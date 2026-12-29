@@ -16,6 +16,7 @@ import { PLAN_BLOCKS_CSS } from "./plan-blocks-css";
 
 /** Rules only site pages use, under the same `.ael-c` as the homepage's. */
 export const SITE_CSS = `
+.ael-site{color-scheme:light}
 .ael-site .ael-c .ael-title{padding:36px max(24px,calc((100% - 1032px) / 2)) 40px}
 .ael-site .ael-c .ael-draft{margin:0 24px;padding:10px 14px;border-radius:10px;background:rgb(255 200 0 / 0.16);font-size:14px}
 .ael-site .ael-c .ael-hero-shot{display:none}
@@ -47,6 +48,8 @@ export function SitePage({
 	openHref = "/",
 	mcpUrl = "/api/mcp",
 	clientPlan,
+	packages,
+	plan,
 	planSections,
 	addIdea,
 	notice,
@@ -62,8 +65,10 @@ export function SitePage({
 	draft?: boolean;
 	openHref?: string | null;
 	mcpUrl?: string;
-	/** On a client's plan, and in the preview of its layout. */
+	/** On a plan, and in the preview of the layout clients' plans have: its research, what the site sells with it, and what it has of its pipeline. */
 	clientPlan?: BlockViewContext["clientPlan"];
+	packages?: BlockViewContext["packages"];
+	plan?: BlockViewContext["plan"];
 	/** On a plan: its working parts and, for whoever may edit it, a way to post an idea (lib/pages/types.ts). */
 	planSections?: BlockViewContext["planSections"];
 	addIdea?: BlockViewContext["addIdea"];
@@ -74,7 +79,7 @@ export function SitePage({
 }) {
 	const t = useTranslations("publicPages.sitePage");
 	const signUpHref = guestSignInHref();
-	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan, planSections, addIdea };
+	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan, packages, plan, planSections, addIdea };
 	const runs: { own: boolean; blocks: PageBlock[] }[] = [];
 	for (const block of blocks) {
 		// A plan's working part has the app's own styles, which the copy's rules would undo.

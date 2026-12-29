@@ -8,6 +8,7 @@ export const CLIENT_PLAN_PARTS = [
 	{ value: "watch", label: "Account Inspiration" },
 	{ value: "ideas", label: "Ideas to post" },
 	{ value: "rules", label: "Rules to follow" },
+	{ value: "note", label: "Note about the research" },
 ] as const;
 
 /**

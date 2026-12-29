@@ -164,7 +164,7 @@ test("public plan routes: own templates only, attach needs the owner, edit only 
 	assert.match(list, /if \(!userId\) return Response\.json\(\[\]\)/);
 	assert.match(list, /\.eq\("user_id", userId\)/);
 	const plan = read("app/api/plan/[planId]/route.ts");
-	assert.match(plan, /\.eq\("id", body\.shotstack_template_id\)\s*\.eq\("user_id", userId\)/);
+	assert.match(plan, /\.eq\("id", body\.shotstack_template_id\)\s*\.eq\("user_id", viewer\)/);
 	assert.match(read("lib/social/promotion-plan.ts"), /plan\.shotstack_template_id && canOpenTemplate/);
 });
 
@@ -174,14 +174,6 @@ test("UGC writes need a session, and an existing creator", () => {
 	assert.match(src, /Sign in to edit this plan/);
 	assert.match(src, /plan\.createdBy && plan\.createdBy !== userId/);
 	assert.match(src, /MAX_UGC_DATA_CHARS/);
-});
-
-test("saving a social version needs a session the plan recognises and a size cap", () => {
-	const route = read("app/api/social/[socialId]/route.ts");
-	assert.match(route, /op === "saveVersion"\) \{\s*\/\/[^\n]*\n\s*if \(!userId\)/);
-	const lib = read("lib/social/board-actions.ts");
-	assert.match(lib, /canSaveSocialVersion\(\{/);
-	assert.match(lib, /MAX_SOCIAL_EDIT_CHARS/);
 });
 
 test("queue rows move only to a pipeline the caller edits; offload args are whitelisted", () => {

@@ -1,14 +1,15 @@
-/** The browser's side of /api/account/business, /api/account/business/places, /api/research/industry-accounts, /api/research/plan and /api/research/ideas. Each throws when the answer is not a good one. */
-import { type ClientPlans, type ClientStep, clientOfSteer, planOfClient } from "./client-plan";
-import type { PlanState, PostNumbers, Vote } from "./plan";
+/** The browser's side of /api/account/business, /api/account/business/places, /api/research/* and /api/plan/<name>/research. Each throws when the answer is not a good one. */
+import type { Goal } from "@/lib/onboarding/goals";
+import type { ClientStep, ResearchState } from "./client-plan";
+import type { ContentPlan, PlanState, PostNumbers, Vote } from "./plan";
 import type { BusinessState, IndustryAccount, Option, Reach } from "./profile";
 
 const BUSINESS = "/api/account/business";
 const ACCOUNTS = "/api/research/industry-accounts";
 const PLAN = "/api/research/plan";
 
-/** What the server did not take of a client: which field, or the person's own key and what is wrong with it. */
-export class ClientRefused extends Error {
+/** What the server did not take of a plan's research: which field, or the person's own key and what is wrong with it. */
+export class ResearchRefused extends Error {
 	constructor(
 		readonly problem: string,
 		readonly key = false,
@@ -63,12 +64,10 @@ async function plan(answer: Promise<PlanState>): Promise<PlanState> {
 export const loadPlan = () => plan(ask(PLAN));
 /** Takes a few minutes. */
 export const makePlan = (locale: string) => plan(ask(PLAN, "POST", { locale }));
-/** One of the plan's lines, for a pipeline steered by it: "" when the plan is someone else's or cannot be read. */
-export async function planLineFor(listId: string, lineOf: (plan: PlanState["plan"]) => string): Promise<string> {
-	const client = clientOfSteer(listId);
-	if (client) return lineOf(planOfClient((await loadClients().catch(() => null))?.clients.find((c) => c.id === client)));
-	const state = await loadPlan().catch(() => null);
-	return state?.steerId === listId ? lineOf(state.plan) : "";
+/** A line of the plan a pipeline is steered by: "" when it is someone else's or cannot be read. */
+export async function planLineFor(listId: string, lineOf: (plan: ContentPlan | null) => string): Promise<string> {
+	const got = await ask<{ plan: ContentPlan | null }>(`${PLAN}?${new URLSearchParams({ steer: listId })}`).catch(() => null);
+	return lineOf(got?.plan ?? null);
 }
 
 export const changeIdea = (id: string, change: { vote?: Vote; used?: true }) => ask<{ ok: true }>("/api/research/ideas", "PATCH", { id, ...change });
@@ -83,23 +82,23 @@ export const loadPosts = () => posts(ask("/api/research/posts"));
 /** Takes up to a few minutes, and may use their Apify credit. */
 export const readPosts = (which: "own" | "market") => posts(ask("/api/research/posts", "POST", { which }));
 
-const CLIENTS = "/api/research/clients";
-async function askClients<T extends ClientPlans>(url: string, method = "GET", body?: unknown): Promise<T> {
+/** The research of the plan page at /plan/<name>. */
+const researchOf = (plan: string) => `/api/plan/${encodeURIComponent(plan)}/research`;
+async function askResearch<T extends ResearchState>(url: string, method = "GET", body?: unknown): Promise<T> {
 	const res = await fetch(url, { method, credentials: "same-origin", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
 	const got = (await res.json().catch(() => null)) as (T & { problem?: string; error?: string; key?: boolean }) | null;
-	if (res.ok && Array.isArray(got?.clients)) return got;
-	throw got?.key ? new ClientRefused(got.error ?? "", true) : got?.problem ? new ClientRefused(got.problem) : new Error(`${url} ${res.status}`);
+	if (res.ok && Array.isArray(got?.industries)) return got;
+	throw got?.key ? new ResearchRefused(got.error ?? "", true) : got?.problem ? new ResearchRefused(got.problem) : new Error(`${url} ${res.status}`);
 }
-export interface ClientFields {
-	name: string;
+export interface ResearchFields {
 	website: string;
+	/** Profile addresses. */
 	accounts: string[];
+	goals: Goal[];
 	industry: string;
 	area: string;
 }
-export const loadClients = () => askClients(CLIENTS);
-export const addClient = (fields: ClientFields) => askClients<ClientPlans & { added: string }>(CLIENTS, "POST", fields);
-export const changeClient = (id: string, change: Partial<ClientFields> & { shared?: boolean }) => askClients(CLIENTS, "PATCH", { id, ...change });
-export const removeClient = (id: string) => askClients(CLIENTS, "DELETE", { id });
-/** One step of a client's plan. Takes up to a few minutes. */
-export const runClientStep = (id: string, step: ClientStep, locale: string) => askClients<ClientPlans & { failed: string[] }>(`${CLIENTS}/run`, "POST", { id, step, locale });
+export const loadResearch = (plan: string) => askResearch(researchOf(plan));
+export const changeResearch = (plan: string, change: Partial<ResearchFields>) => askResearch(researchOf(plan), "PATCH", change);
+/** One step of the work. Takes up to a few minutes. */
+export const runResearchStep = (plan: string, step: ClientStep, locale: string) => askResearch<ResearchState & { failed: string[] }>(`${researchOf(plan)}/run`, "POST", { step, locale });

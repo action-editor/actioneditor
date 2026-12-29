@@ -302,10 +302,7 @@
 			"openInEditor": "{ratio} è aperto nell’editor",
 			"loadTemplate": "Carica il modello {ratio}",
 			"open": "Apri",
-			"load": "Carica",
-			"outputTitle": "I piani possono riprodurre il video finito di questo modello. Resta nascosto finché non lo attivi. Gli altri modelli non cambiano.",
-			"outputAria": "Mostra il video renderizzato del modello {ratio} nei piani",
-			"output": "Output"
+			"load": "Carica"
 		},
 		"notices": {
 			"renderingInTab": "<b>Rendering in questa scheda.</b> Tienila aperta e lo schermo acceso finché non finisce. Sui telefoni, non bloccare lo schermo e non cambiare app: il rendering si ferma in background.",

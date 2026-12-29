@@ -17,7 +17,8 @@
  * Not imported, on purpose: the account, plan, payments, teams and keys
  * (only the server sets those); connections (they need a fresh sign-in);
  * scheduled posts and posting rules (they would post on their own); jobs,
- * renders and queues; the file index and media library (the files live in
+ * renders and queues; plan pages (an address is one page's, and others wrote on
+ * them); the file index and media library (the files live in
  * storage the import does not move); wallets of people you follow (they can
  * trade on their own).
  *

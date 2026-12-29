@@ -59,8 +59,6 @@ const libs = [
 	"lib/pipeline/ghl-sync.ts",
 	"lib/pipeline/post.ts",
 	"lib/posting/rules-save.ts",
-	"lib/social/pipeline.ts",
-	"lib/social/board-actions.ts",
 	"lib/rss/feeds.ts",
 	"lib/rss/types.ts",
 	"lib/website/create.ts",

@@ -1,17 +1,15 @@
 /**
- * A plan made for someone else's business, a client or a prospect: their posts, their market's, ideas
- * and how Action Editor helps with each. Browser-safe: the shape and what steers a pipeline. Made and
- * kept by client-plan-store.ts; docs in docs/business-profiles.md.
+ * The research on a plan page (/plan/<name>): the posts of the business it is for, a client's or a
+ * prospect's, their market's, ideas and how Action Editor helps with each. Browser-safe: the shape and
+ * what steers a pipeline. Made and kept by client-plan-store.ts; docs in docs/business-profiles.md.
  */
 import type { FormatId } from "@/lib/inspiration/format-taxonomy";
+import type { Goal } from "@/lib/onboarding/goals";
 import type { TypedAccount } from "@/lib/social/typed-accounts";
-import type { ContentPlan, PlanIdea, PlanReview, RankedPost } from "./plan";
+import type { ContentPlan, PlanIdea, PlanReview, RankedPost, Vote } from "./plan";
 
-export const MAX_CLIENTS = 100;
 export const MAX_CLIENT_ACCOUNTS = 8;
-export const CLIENT_NAME_MAX = 80;
 
-/** What is kept when a plan is made. The page behind its link shows this copy until it is made again. */
 /** An account in the market worth learning from, and why. */
 export interface WatchedAccount {
 	platform: string;
@@ -22,6 +20,7 @@ export interface WatchedAccount {
 	why: string;
 }
 
+/** What is kept when research is made. The page shows this copy until it is made again. */
 export interface ClientReport {
 	summary: string;
 	audience: string;
@@ -40,38 +39,35 @@ export function usualViews(posts: readonly RankedPost[]): number | null {
 	return usual.length ? Math.round(usual[Math.floor((usual.length - 1) / 2)]) : null;
 }
 
-export interface ClientPlan {
-	id: string;
-	name: string;
+/** What a plan's research starts from, for whoever may edit the plan. */
+export interface ResearchState {
 	website: string;
 	accounts: TypedAccount[];
+	goals: Goal[];
+	/** Empty: Claude finds it, and the area, on the business's own pages. */
 	industry: string;
 	area: string;
 	/** The area's name; empty for the whole world. */
 	place: string;
-	report: ClientReport | null;
 	madeAt: string | null;
 	running: boolean;
-	shared: boolean;
-	/** The page the link opens, once it is on: /plan/<token>. */
-	path: string;
-}
-
-export interface ClientPlans {
-	clients: ClientPlan[];
 	industries: Array<{ id: string; label: string }>;
-	/** The person's own keys the work runs on. */
-	hasClaude: boolean;
-	/** The Claude key is the site's: its owner is asking and has none of their own. */
-	siteKey: boolean;
+	signedIn: boolean;
+	/** Whose Claude key the work runs on for this person: their own, the site's because they own it, or the site's for the one plan everybody gets; null: none. */
+	claude: "own" | "site" | "free" | null;
+	/** On a site that researches one plan for free, what this person's is waiting for, or that they had it; null: nothing, or the site gives none. */
+	free: "account" | "newsletter" | "used" | null;
 	hasApify: boolean;
 }
 
 /** The work, a request each: none outlasts what the server gives one. */
-export const CLIENT_STEPS = ["accounts", "posts", "plan"] as const;
+export const CLIENT_STEPS = ["business", "accounts", "posts", "plan"] as const;
 export type ClientStep = (typeof CLIENT_STEPS)[number];
 
-/** Something sold at the foot of a shared plan. */
+/** The steps that are left to do: Claude is not asked what the person said, and posts are read by Apify alone. */
+export const stepsFor = (state: Pick<ResearchState, "industry" | "hasApify">): ClientStep[] => CLIENT_STEPS.filter((step) => (step !== "business" || !state.industry) && (step !== "posts" || state.hasApify));
+
+/** Something sold at the foot of a plan the site's owner made. */
 export interface PlanPackage {
 	name: string;
 	summary: string;
@@ -83,28 +79,35 @@ export interface PlanPackage {
 	path: string;
 }
 
-/** What anyone with the link sees. */
-export interface SharedPlan {
-	/** False: only who made it sees this page. */
-	shared: boolean;
+/** The research as everyone who sees the plan sees it. */
+export interface PlanResearch {
+	/** The plan's title. */
 	name: string;
 	website: string;
 	accounts: TypedAccount[];
 	madeAt: string;
 	report: ClientReport;
-	packages: PlanPackage[];
 }
 
-const STEER = "content-plan:client:";
-/** What a pipeline's `agent.steerList` holds to be steered by this client's plan. */
-export const clientSteerId = (id: string): string => STEER + id;
-export const clientOfSteer = (listId: string): string | null => (listId.startsWith(STEER) ? listId.slice(STEER.length) : null);
+const STEER = "content-plan:plan:";
+/** What a pipeline's `agent.steerList` holds to be steered by what is on this plan page (its `pages` id). */
+export const pageSteerId = (pageId: string): string => STEER + pageId;
+export const pageOfSteer = (listId: string): string | null => (listId.startsWith(STEER) ? listId.slice(STEER.length) : null);
 
-/** A client's report as a plan, for the lines that steer clip ideas and post texts. */
-export function planOfClient(client: Pick<ClientPlan, "report" | "madeAt"> | null | undefined): ContentPlan | null {
-	const { report, madeAt } = client ?? {};
-	if (!report || !madeAt) return null;
-	return { ...report, watch: [], ideas: report.ideas.map((idea, i) => ({ ...idea, id: String(i), vote: 0, usedAt: null, madeAt })) };
+/** A post to approve on the plan page: what the client says of it is the vote. */
+export type PostToApprove = Pick<PlanIdea, "opening" | "style"> & { vote: Vote };
+
+/** What is on a plan page as a plan, for the lines that steer clip ideas and post texts: its posts to approve, then the research's other ideas. */
+export function planOfPage(research: Pick<PlanResearch, "report" | "madeAt"> | null, posts: readonly PostToApprove[]): ContentPlan | null {
+	const wanted = posts.filter((p) => p.opening);
+	if (!research && wanted.length === 0) return null;
+	const { report, madeAt } = research ?? { report: null, madeAt: "" };
+	const said = new Set(wanted.map((p) => p.opening));
+	const ideas = [
+		...wanted.map((p) => ({ format: "" as const, platform: "", why: "", sourceUrl: "", ...p })),
+		...(report?.ideas ?? []).filter((i) => !said.has(i.opening)).map((i) => ({ ...i, vote: 0 as Vote })),
+	];
+	return { summary: "", audience: "", reviews: [], rules: [], ...report, watch: [], ideas: ideas.map((idea, i) => ({ ...idea, id: String(i), usedAt: null, madeAt })) };
 }
 
 export const HELPS = ["captions", "graphics", "screen", "voice", "any"] as const;

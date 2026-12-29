@@ -1,11 +1,11 @@
 /**
  * The tables of ./fake-tables.ts behind the addresses the Supabase client calls (/rest/v1/<table>),
- * for code that makes its own client: a route, or a whole server run beside it. Knows eq, neq, is,
- * in, gt(e), lt(e), order, limit, one row, and counts.
+ * for code that makes its own client: a route, or a whole server run beside it. Knows eq, neq, is, ilike, or,
+ * in, gt(e), lt(e), order, limit, one row, counts and upserts.
  */
 import type { FakeTables } from "./fake-tables";
 
-const OPS = ["eq", "neq", "is", "in", "gt", "gte", "lt", "lte"];
+const OPS = ["eq", "neq", "is", "in", "gt", "gte", "lt", "lte", "ilike"];
 const typed = (v: string) => (v === "null" ? null : v === "true" ? true : v === "false" ? false : v);
 
 export async function fakeRest(db: FakeTables, request: Request): Promise<Response> {
@@ -18,17 +18,19 @@ export async function fakeRest(db: FakeTables, request: Request): Promise<Respon
 	const from = db.client.from(table);
 	const back = prefer.includes("return=representation");
 	const counted = prefer.includes("count=") ? { count: "exact", head: request.method === "HEAD" } : undefined;
-	let q = request.method === "POST" ? from.insert(body) : request.method === "PATCH" ? from.update(body) : request.method === "DELETE" ? from.delete() : from.select("*", counted);
-	if (body && back) q = q.select();
+	const merge = prefer.includes("resolution=") ? { onConflict: url.searchParams.get("on_conflict") ?? undefined, ignoreDuplicates: prefer.includes("ignore-duplicates") } : null;
+	let q = request.method === "POST" ? (merge ? from.upsert(body, merge) : from.insert(body)) : request.method === "PATCH" ? from.update(body) : request.method === "DELETE" ? from.delete() : from.select(url.searchParams.get("select") ?? "*", counted);
+	if (back) q = q.select(url.searchParams.get("select") ?? "*");
 	for (const [key, value] of url.searchParams) {
-		if (key === "select" || key === "columns" || key === "offset" || key === "or") continue;
+		if (["select", "columns", "offset", "on_conflict"].includes(key)) continue;
 		if (key === "limit") q = q.limit(Number(value));
+		else if (key === "or") q = q.or(value.slice(1, -1));
 		else if (key === "order") {
 			const [col, dir] = value.split(",")[0].split(".");
 			q = q.order(col, { ascending: dir !== "desc" });
 		} else {
 			const [op, ...rest] = value.split(".");
-			if (!OPS.includes(op)) continue;
+			if (!OPS.includes(op)) throw new Error(`fake-rest: unsupported ${key}=${value}`);
 			const given = rest.join(".");
 			q = op === "in" ? q.in(key, given.slice(1, -1).split(",").map((v) => v.replace(/^"|"$/g, ""))) : q[op](key, typed(given));
 		}

@@ -23,7 +23,9 @@ import { embedFor, videoFor } from "@/lib/pages/embeds";
 import { downloadFiles } from "@/lib/pages/downloads";
 import { ids, items, lines, num, phoneHref, safeEmail, str } from "@/lib/pages/fields";
 import { linkRel, type TextPart, textParts, textSegments } from "@/lib/pages/links";
-import type { AppBlockData, BlockViewContext, PageBlock } from "@/lib/pages/types";
+import type { PlanPipeline } from "@/lib/pages/plan-items";
+import { firstWays } from "@/lib/pages/estimate";
+import type { AppBlockData, BlockViewContext, PageBlock, PlanOnPage } from "@/lib/pages/types";
 import { UPGRADE_TIERS } from "@/lib/plan/tiers";
 import { ClientPlanPart, planHas } from "./client-plan-parts";
 import { Downloads } from "./downloads";
@@ -31,6 +33,7 @@ import { Estimator } from "./estimator";
 import { Embedded } from "./frame";
 import { Packages } from "./packages";
 import { PageMedia } from "./page-media";
+import { PlanAccounts, PlanCalendar, PlanClips, PlanLinks, PlanSources, PlanWaits } from "./plan-pipeline-parts";
 import { HeaderLogo } from "./site-look";
 
 type View = (input: { id: string; props: Record<string, unknown>; context: BlockViewContext }) => ReactNode;
@@ -268,32 +271,39 @@ function Line({ text: words, paid }: { text: string; paid: boolean }) {
 }
 
 /** Paragraphs and bulleted lists (lib/pages/links.ts textSegments). */
+function Paragraphs({ text: words, paid = false }: { text: string; paid?: boolean }) {
+	return words
+		.split(/\n\s*\n/)
+		.map((p) => p.trim())
+		.filter(Boolean)
+		.flatMap(textSegments)
+		.map((segment, index) =>
+			segment.kind === "list" ? (
+				// biome-ignore lint/suspicious/noArrayIndexKey: paragraphs have no id of their own
+				<ul key={index}>
+					{segment.items.map((item, n) => (
+						// biome-ignore lint/suspicious/noArrayIndexKey: items have no id of their own
+						<li key={n}>
+							<Line text={item} paid={paid} />
+						</li>
+					))}
+				</ul>
+			) : (
+				// biome-ignore lint/suspicious/noArrayIndexKey: paragraphs have no id of their own
+				<p key={index}>
+					<Line text={segment.text} paid={paid} />
+				</p>
+			),
+		);
+}
+
 const text: View = ({ props }) => {
 	const title = str(props, "title");
-	const paid = str(props, "links") === "paid";
-	const paragraphs = str(props, "text").split(/\n\s*\n/).map((p) => p.trim()).filter(Boolean);
-	if (!title && paragraphs.length === 0) return null;
+	if (!title && !str(props, "text").trim()) return null;
 	return (
 		<div className="ael-sec ael-flow ael-text">
 			{title ? <h2>{title}</h2> : null}
-			{paragraphs.flatMap(textSegments).map((segment, index) =>
-				segment.kind === "list" ? (
-					// biome-ignore lint/suspicious/noArrayIndexKey: paragraphs have no id of their own
-					<ul key={index}>
-						{segment.items.map((item, n) => (
-							// biome-ignore lint/suspicious/noArrayIndexKey: items have no id of their own
-							<li key={n}>
-								<Line text={item} paid={paid} />
-							</li>
-						))}
-					</ul>
-				) : (
-					// biome-ignore lint/suspicious/noArrayIndexKey: paragraphs have no id of their own
-					<p key={index}>
-						<Line text={segment.text} paid={paid} />
-					</p>
-				),
-			)}
+			<Paragraphs text={str(props, "text")} paid={str(props, "links") === "paid"} />
 		</div>
 	);
 };
@@ -386,7 +396,7 @@ function titled(props: Record<string, unknown>, children: ReactNode) {
 
 const packages: View = ({ props, context }) => {
 	const cards = items(props, "items").map((i) => ({ name: str(i, "name"), badge: str(i, "badge"), price: str(i, "price"), period: str(i, "period"), line: str(i, "line"), points: lines(i, "points"), note: str(i, "note"), button: str(i, "button"), link: str(i, "link") }));
-	const products = context.clientPlan?.packages ?? [];
+	const products = context.packages ?? [];
 	if (!cards.length && !products.length) return null;
 	return titled(
 		props,
@@ -396,13 +406,15 @@ const packages: View = ({ props, context }) => {
 
 const estimator: View = ({ props, context }) => {
 	const own = context.clientPlan ? usualViews(context.clientPlan.report.ownPosts) : null;
+	const paid = { buy: num(props, "buy"), order: num(props, "order"), lead: num(props, "lead"), sale: num(props, "sale"), value: num(props, "value"), perLead: num(props, "perLead"), perThousand: num(props, "perThousand"), join: num(props, "join"), emails: num(props, "emails"), perEmail: num(props, "perEmail") };
 	return titled(
 		props,
 		<Estimator
 			start={{
 				now: { posts: num(props, "nowPosts"), accounts: num(props, "nowAccounts") },
 				choices: items(props, "choices").map((c) => ({ name: str(c, "name"), posts: num(c, "posts"), accounts: num(c, "accounts"), pages: num(c, "pages"), ads: num(c, "ads") })),
-				rates: { views: own ?? num(props, "views"), newViews: num(props, "newViews"), cpm: num(props, "cpm"), click: num(props, "click"), lead: num(props, "lead"), sale: num(props, "sale"), value: num(props, "value") },
+				rates: { views: own ?? num(props, "views"), newViews: num(props, "newViews"), cpm: num(props, "cpm"), click: num(props, "click"), ...paid },
+				ways: firstWays(context.plan?.goals ?? [], paid),
 				currency: str(props, "currency") || "USD",
 				known: own !== null,
 			}}
@@ -410,14 +422,58 @@ const estimator: View = ({ props, context }) => {
 	);
 };
 
-const clientPlan: View = ({ props, context }) => {
+const clientPlan: View = ({ id, props, context }) => {
 	const part = str(props, "part");
 	if (!context.clientPlan || !planHas(context.clientPlan, part)) return null;
+	// The page's own words, left out where there is no research for them to be about.
+	if (part === "note") return text({ id, props: { title: str(props, "title"), text: str(props, "sub") }, context });
 	return titled(
 		props,
 		<ClientPlanPart plan={context.clientPlan} part={part} max={num(props, "max") || 10} embedded={str(props, "embed") !== "no"} helped={str(props, "help") !== "no"} addIdea={context.addIdea} />,
 	);
 };
+
+/** A letter to whoever opens a plan, with the pipeline's logo, one of its own, or none. */
+const letter: View = ({ props, context }) => {
+	const title = str(props, "title");
+	const words = str(props, "text");
+	const logo = { own: str(props, "image"), none: "" }[str(props, "logo")] ?? context.plan?.pipeline?.logo;
+	if (!title && !words && !logo) return null;
+	return (
+		<div className="ael-sec ael-text">
+			<div className="ael-letter-body">
+				{/* biome-ignore lint/performance/noImgElement: a client's own logo, at its own shape */}
+				{logo ? <img className="ael-letter-logo" src={logo} alt="" decoding="async" /> : null}
+				{title ? <h2>{title}</h2> : null}
+				<Paragraphs text={words} />
+			</div>
+		</div>
+	);
+};
+
+/**
+ * A part of a plan's pipeline (lib/pages/plan-items.ts). With nothing in it the block is left out for
+ * visitors, and whoever edits the plan is told what it waits for.
+ */
+const fromPipeline =
+	(what: Parameters<typeof PlanWaits>[0]["what"], part: (pipeline: PlanPipeline, props: Record<string, unknown>, plan: PlanOnPage) => ReactNode): View =>
+	({ props, context: { plan } }) => {
+		const drawn = plan?.pipeline ? part(plan.pipeline, props, plan) : null;
+		return drawn || plan?.edit ? titled(props, drawn || <PlanWaits what={plan?.pipeline ? what : "pipeline"} />) : null;
+	};
+
+const planVideos = fromPipeline("clips", ({ items: all }, props, plan) => {
+	const show = str(props, "show");
+	const shown = all.filter((i) => show !== (i.kind === "clip" ? "videos" : "ideas"));
+	return shown.length > 0 && <PlanClips items={shown} plan={plan} max={num(props, "max") || 24} />;
+});
+
+const planCalendar = fromPipeline("calendar", ({ dates }, props) => {
+	const shown = str(props, "show") === "next" ? dates.filter((d) => !d.posted) : dates;
+	return shown.length > 0 && <PlanCalendar dates={shown} max={num(props, "max") || 20} />;
+});
+
+const planLinks: View = ({ props, context: { plan } }) => (plan && (plan.adding || plan.links.length) ? titled(props, <PlanLinks plan={plan} />) : null);
 
 /** A plan's working part, drawn by the plan (app/(shared)/plan/[planId]/plan-client.tsx). */
 const planSection =
@@ -595,6 +651,12 @@ export const BLOCK_VIEWS: Record<string, View> = {
 	packages,
 	estimator,
 	"client-plan": clientPlan,
+	"plan-letter": letter,
+	"plan-videos": planVideos,
+	"plan-calendar": planCalendar,
+	"plan-accounts": fromPipeline("accounts", ({ accounts }) => accounts.length > 0 && <PlanAccounts accounts={accounts} />),
+	"plan-sources": fromPipeline("sources", ({ sources }) => sources.length > 0 && <PlanSources sources={sources} />),
+	"plan-links": planLinks,
 	"plan-summary": planSection("plan-summary"),
 	"plan-objective": planSection("plan-objective"),
 	"plan-comparison": planSection("plan-comparison"),

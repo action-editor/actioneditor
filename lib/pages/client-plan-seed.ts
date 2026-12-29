@@ -1,5 +1,5 @@
 /**
- * How a client's plan looks until the site's owner saves their own page at CLIENT_PLAN_PATH in
+ * How a pipeline's plan looks until the site's owner saves their own page at CLIENT_PLAN_PATH in
  * /admin → Pages: headings and the plan, with no offer of anyone's in it. A site's own words,
  * packages and prices are in its database, so a copy of this code does not carry them.
  */
@@ -7,12 +7,22 @@ import { blockType } from "./blocks";
 import { PLAN_COMMENTS } from "./sections";
 import type { PageBlock, PageProps } from "./types";
 
+type Words = (key: string, values?: Record<string, string>) => string;
+
+const block = (id: string, type: string, props: PageProps): PageBlock => ({ id, type, props: { ...blockType(type)?.empty(), ...props } });
+
+/** What a page about a pipeline shows of it, where its layout says nothing of that (plan-items.ts withPipelineBlocks). Without words, only which blocks. */
+export const usualPipelineBlocks = (t: Words = () => ""): PageBlock[] => [
+	block("clips", "plan-videos", { title: t("clips"), sub: t("clipsAbout") }),
+	block("calendar", "plan-calendar", { title: t("calendar") }),
+];
+
 /** `t`: the messages at clientPlans.page. */
-export function clientPlanSeed(t: (key: string, values?: Record<string, string>) => string): PageBlock[] {
-	const block = (id: string, type: string, props: PageProps): PageBlock => ({ id, type, props: { ...blockType(type)?.empty(), ...props } });
+export function clientPlanSeed(t: Words): PageBlock[] {
 	const part = (name: string, title: string, sub = "", max = 10) => block(name, "client-plan", { part: name, title, sub, max });
 	return [
 		block("top", "hero", { eyebrow: "", headline: t("title", { name: "{name}" }), lead: "", openLabel: "", signUpLabel: "", note: t("madeOn", { date: "{date}" }), shotAlt: "" }),
+		...usualPipelineBlocks(t),
 		part("summary", ""),
 		part("accounts", t("accounts")),
 		part("own", t("own"), t("ownAbout"), 6),
@@ -21,9 +31,11 @@ export function clientPlanSeed(t: (key: string, values?: Record<string, string>)
 		part("ideas", t("ideas"), t("ideasAbout")),
 		part("rules", t("rules")),
 		block("posts", "plan-platforms", {}),
+		block("links", "plan-links", { title: t("links"), sub: t("linksAbout") }),
+		block("estimate", "estimator", { title: t("estimate"), sub: t("estimateAbout") }),
 		block("packages", "packages", { title: t("packages"), sub: t("packagesAbout") }),
 		block("comments", PLAN_COMMENTS, {}),
-		block("note", "text", { text: t("note") }),
+		part("note", "", t("note", { date: "{date}" })),
 	];
 }
 

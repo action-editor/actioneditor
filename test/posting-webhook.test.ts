@@ -285,10 +285,9 @@ function hookAccount(id: string) {
 	};
 }
 
-test("the queue and the composer refuse to schedule through it, and send nothing early", async () => {
+test("the queue refuses to schedule through it, and sends nothing early", async () => {
 	const { fakeTables } = await import("./helpers/fake-tables");
 	const { scheduleQueueItem } = await import("../lib/posting/queue");
-	const { postToAccountNow } = await import("../lib/posting/direct");
 	let calls = 0;
 	const hook = createWebhookPublisher({
 		request: async () => {
@@ -320,19 +319,4 @@ test("the queue and the composer refuse to schedule through it, and send nothing
 	assert.match(res.error ?? "", /cannot schedule a post/);
 	assert.equal(calls, 0, "nothing was sent early");
 	assert.equal((db.tables.publish_receipts as unknown[]).length, 0, "and no intent was recorded");
-
-	const direct = await postToAccountNow(
-		{
-			userId: "u1",
-			connectionId: "a",
-			source: "composer",
-			item: { source_video_url: "https://cdn.example.com/a.mp4", clip_title: "A clip", social_meta: {} },
-			intentId: "press-1",
-			scheduledFor: FUTURE,
-		},
-		{ supabase: db.client, publishers: [hook] },
-	);
-	assert.ok(direct.outcome.state === "failed" && direct.outcome.code === "unsupported");
-	assert.equal(direct.receiptId, null);
-	assert.equal(calls, 0);
 });

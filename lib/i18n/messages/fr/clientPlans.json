@@ -1,46 +1,35 @@
 {
-	"title": "Clients",
-	"about": "Créez un plan de contenu pour un client ou une personne avec qui vous voulez travailler, et partagez-le sous forme de page. Vous seul le voyez tant que son lien n'est pas activé.",
 	"loading": "Chargement…",
-	"loadFailed": "Vos clients n'ont pas pu être chargés. Réessayez plus tard.",
+	"loadFailed": "Le chargement a échoué. Réessayez plus tard.",
 	"cost": "Il utilise vos propres clés Claude et Apify, seulement quand vous appuyez sur le bouton. Claude et Apify le facturent sur vos comptes.",
 	"costSite": "Cela utilise la clé Claude de ce site et votre propre clé Apify, uniquement quand vous appuyez sur le bouton.",
-	"needClaude": "Pour créer des plans, ajoutez votre clé Claude dans Paramètres → Clés, enregistrée sur votre compte.",
-	"needApify": "Pour inclure les publications et leurs chiffres, ajoutez votre clé Apify dans Paramètres → Clés, enregistrée sur votre compte.",
-	"add": "Ajouter un client",
-	"name": "Nom de l'entreprise",
+	"needClaude": "Pour lancer une analyse, ajoutez votre propre clé Claude dans <keys>Paramètres → Clés</keys>.",
+	"needApify": "Pour inclure les publications et leurs vues, ajoutez aussi votre propre clé Apify dans <keys>Paramètres → Clés</keys>.",
 	"website": "Site web",
 	"accounts": "Profils sociaux",
 	"accountsAbout": "Une adresse par ligne, {max} au maximum.",
 	"industry": "Secteur",
-	"industryPlaceholder": "Rechercher un secteur",
+	"industryPlaceholder": "Laissez vide et Claude le trouve",
 	"place": "Ville, région ou pays",
 	"placePlaceholder": "Laissez vide pour le monde entier",
 	"world": "Monde entier",
 	"save": "Enregistrer",
-	"cancel": "Annuler",
-	"saveFailed": "L'enregistrement a échoué. Réessayez.",
 	"problems": {
-		"name": "Indiquez le nom de l'entreprise.",
 		"website": "Ce n'est pas l'adresse d'un site web. Essayez par exemple example.com.",
 		"accounts": "L'un des profils n'est pas l'adresse d'un profil social.",
 		"industry": "Choisissez un secteur dans la liste.",
 		"area": "Choisissez un lieu dans la liste.",
 		"pages": "Ajoutez un site web ou au moins un profil.",
-		"full": "Vous avez atteint le nombre maximal de clients. Retirez-en un d'abord."
+		"running": "Elle est déjà en cours.",
+		"used": "Votre analyse gratuite est utilisée."
 	},
-	"make": "Créer le plan",
-	"update": "Mettre à jour le plan",
-	"edit": "Modifier",
-	"remove": "Retirer",
-	"removeSure": "Retirer ce client et son plan ? Son lien ne marchera plus. C'est définitif.",
-	"removeYes": "Oui, retirer",
-	"madeOn": "Créé le {date}",
-	"notMade": "Pas encore de plan",
+	"make": "Lancer l'analyse",
+	"update": "La relancer",
 	"steps": {
-		"accounts": "Étape 1 sur 3 : recherche des meilleurs comptes du secteur. Gardez cette fenêtre ouverte.",
-		"posts": "Étape 2 sur 3 : lecture des publications. Gardez cette fenêtre ouverte.",
-		"plan": "Étape 3 sur 3 : Claude écrit le plan. Cela peut prendre cinq minutes."
+		"accounts": "Étape {n} sur {total} : recherche des meilleurs comptes du secteur. Gardez cette page ouverte.",
+		"posts": "Étape {n} sur {total} : lecture des publications. Gardez cette page ouverte.",
+		"plan": "Étape {n} sur {total} : Claude rédige l'analyse. Cela peut prendre cinq minutes.",
+		"business": "Étape {n} sur {total} : recherche du secteur et de la zone. Gardez cette page ouverte."
 	},
 	"skipped": {
 		"accounts": "Aucun nouveau compte n'a été recherché.",
@@ -48,13 +37,7 @@
 	},
 	"notRead": "Non lus : {names}.",
 	"keyProblem": "Votre clé n'a pas pu être utilisée : {problem}",
-	"failed": "Le plan n'a pas été terminé. Réessayez plus tard.",
-	"open": "Voir la page",
-	"share": "Toute personne ayant le lien peut le voir",
-	"link": "Lien vers le plan de {name}",
-	"copy": "Copier le lien",
-	"copied": "Copié",
-	"pipelines": "Pour guider un pipeline avec le plan d'un client, choisissez-le sous « Orienter avec une liste », dans l'onglet Générer du pipeline.",
+	"failed": "Elle n'a pas été terminée. Réessayez plus tard.",
 	"help": {
 		"captions": "Action Editor écrit les sous-titres à partir de ce que vous dites et les cale sur vos mots.",
 		"graphics": "Action Editor ajoute des titres, du texte et des graphismes animés sur votre vidéo.",
@@ -65,7 +48,6 @@
 	"page": {
 		"title": "Plan de contenu pour {name}",
 		"madeOn": "Créé le {date}",
-		"draft": "Vous seul voyez cette page. Pour la partager, activez son lien dans Recherche → Clients.",
 		"own": "Vos publications qui ont le mieux marché",
 		"ownAbout": "Chacune est comparée à l'habitude de ce compte.",
 		"market": "Les meilleures publications de votre marché",
@@ -75,7 +57,7 @@
 		"packages": "Vous préférez qu'on s'en occupe ?",
 		"packagesAbout": "Choisissez une formule.",
 		"choose": "Souscrire",
-		"note": "Les chiffres des publications sont publics et ont été lus à la date ci-dessus ou avant. Claude, une IA d'Anthropic, a écrit le plan à partir de pages publiques : vérifiez-le avant de filmer.",
+		"note": "Les chiffres des publications sont publics et ont été lus le {date} ou avant. Claude, une IA d'Anthropic, a écrit le plan à partir de pages publiques : vérifiez-le avant de filmer.",
 		"missingTitle": "Ce plan n'est pas disponible",
 		"missing": "Son lien a été désactivé ou l'adresse est incomplète. Demandez à la personne qui vous l'a envoyé.",
 		"accounts": "Vos pages aujourd'hui",
@@ -92,7 +74,14 @@
 			"fix": "Ce qu'il faut corriger"
 		},
 		"missingPlaces": "Aucun profil indiqué pour : {places}.",
-		"lastPost": "dernière publication vue le {date}"
+		"lastPost": "dernière publication vue le {date}",
+		"clips": "Vidéos et clips à approuver",
+		"clipsAbout": "Regardez chacun, puis approuvez-le ou dites ce qu'il faut changer.",
+		"calendar": "Calendrier",
+		"links": "Liens pour nous",
+		"linksAbout": "Des images, des photos ou une page à nous faire connaître : ajoutez le lien ici.",
+		"estimate": "Ce que plus de publications pourraient rapporter",
+		"estimateAbout": "Changez n'importe quel nombre pour l'adapter à votre activité."
 	},
 	"estimate": {
 		"compare": "Comparer une formule",
@@ -108,7 +97,8 @@
 			"visits": "Visites du site",
 			"leads": "Contacts",
 			"sales": "Ventes",
-			"income": "Valeur des ventes"
+			"orders": "Commandes",
+			"subscribers": "Nouveaux abonnés"
 		},
 		"postsMonth": "De <b>{before}</b> à <b>{after}</b> publications par mois, tous endroits compris.",
 		"assumptions": "Changer les hypothèses",
@@ -118,10 +108,45 @@
 			"newViews": "Vues d'une publication à un nouvel endroit",
 			"cpm": "Coût de 1 000 vues publicitaires ({currency})",
 			"click": "Spectateurs qui visitent votre site (%)",
-			"lead": "Visiteurs qui vous contactent (%)",
+			"lead": "Visiteurs qui s'inscrivent ou vous contactent (%)",
 			"sale": "Contacts qui achètent (%)",
-			"value": "Valeur d'une vente ({currency})"
+			"value": "Valeur d'une vente ({currency})",
+			"buy": "Visiteurs qui achètent (%)",
+			"order": "Panier moyen ({currency})",
+			"perLead": "Paiement pour un contact ou une inscription ({currency})",
+			"perThousand": "Paiement pour 1 000 vues de vos publications ({currency})",
+			"join": "Visiteurs qui s'abonnent à votre newsletter (%)",
+			"emails": "E-mails envoyés par mois",
+			"perEmail": "Revenu publicitaire de chaque e-mail, par abonné ({currency})"
 		},
-		"note": "Une estimation à partir des nombres affichés ici, pas une promesse. Les vues réelles varient selon la publication, l'endroit et le marché."
-	}
+		"note": "Une estimation à partir des nombres affichés ici, pas une promesse. Les vues réelles varient selon la publication, l'endroit et le marché.",
+		"earn": "Vos sources de revenus",
+		"ways": {
+			"products": "Produits",
+			"services": "Services",
+			"leads": "Payé par contact",
+			"views": "Payé pour les vues",
+			"newsletter": "Publicités dans la newsletter"
+		},
+		"income": {
+			"products": "Des produits",
+			"services": "Des services",
+			"leads": "Des contacts",
+			"views": "Des vues",
+			"newsletter": "Des nouveaux abonnés",
+			"all": "En tout"
+		}
+	},
+	"goals": "Que doivent apporter les publications ?",
+	"saving": "Enregistrement…",
+	"saved": "Enregistré.",
+	"made": "L'analyse est terminée.",
+	"costFree": "Celle-ci est gratuite : elle utilise la clé Claude de ce site. Les suivantes utilisent vos propres clés.",
+	"freeNewsletter": "Votre première analyse est gratuite avec notre newsletter : vos publications, vos concurrents et des idées pour vos prochaines publications. Les suivantes utilisent vos propres clés Claude et Apify.",
+	"joinNewsletter": "Envoyez-moi la newsletter. Je peux me désabonner à tout moment.",
+	"usedFree": "Votre analyse gratuite est utilisée. Pour en lancer d'autres, ajoutez votre propre clé Claude dans <keys>Paramètres → Clés</keys>.",
+	"signUpFree": "Inscrivez-vous et abonnez-vous à notre newsletter, et votre première analyse est gratuite : vos publications, vos concurrents et des idées pour vos prochaines publications. Ce que vous saisissez ici est conservé.",
+	"signUpKeys": "Inscrivez-vous pour faire analyser vos publications et vos concurrents, avec des idées pour vos prochaines publications, avec vos propres clés Claude et Apify. Ce que vous saisissez ici est conservé.",
+	"signUp": "S'inscrire gratuitement",
+	"runningElsewhere": "L'analyse est en cours. Elle s'affichera ici une fois terminée."
 }

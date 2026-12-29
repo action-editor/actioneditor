@@ -1,6 +1,6 @@
 # MCP Tool Reference
 
-Generated from `lib/mcp/registry.ts` by `scripts/generate-tool-reference.ts` — do not edit by hand. 363 tools: **server** tools run on the API; **browser** tools relay to a signed-in editor tab.
+Generated from `lib/mcp/registry.ts` by `scripts/generate-tool-reference.ts` — do not edit by hand. 355 tools: **server** tools run on the API; **browser** tools relay to a signed-in editor tab.
 
 ## Finding the right tool
 
@@ -74,6 +74,7 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 | `pipeline_share` | server | Owner: add/remove a collaborator or mint an invite link for a pipeline. — `role`: viewer \| editor |
 | `pipeline_set_agent` | server | Enable or update Auto generation (timeSlots / activeDays / timezone / ideasPerRun / brandIdeasPerRun / narrateSlides / karaokeCaptions + karaoke style) and Auto posting (postingEnabled / postingTimeSlots / postingTimezo… — `publish`: review \| post_now \| next_slot \| scheduled_for; `documentTreatment`: slideshow \| storyline; `ctaKind`: visit_website \| comment \| like \| share \| buy \| subscribe \| join \| follow \| save \| custom |
 | `pipeline_plan_from_sources` | server, long-running | Run the Qwen 3.8 planner on a pipeline now: read selected PDFs/text, RSS article body_text, and footage, emit a JSON plan, apply template groups + merge rows, and enqueue sibling jobs (OCR / SVG / T2V / generate_run). |
+| `pipeline_plan_link` | server | The public page of a pipeline, where a client sees its videos, clip ideas and calendar, approves them and comments without an account. — `op`: get \| connect \| open \| close \| disconnect |
 | `pipeline_generate_ai_content` | server, long-running | Generate a Wan T2V/I2V clip from chosen avatar and object stills. — `layout`: alternate \| shared_scene; `ratio`: 16:9 \| 9:16 \| 1:1 |
 | `pipeline_set_avatars` | server | Set which avatars this pipeline uses, whether they are required, presence, and uniqueness. — `requirePresence`: full \| appearance; `uniqueness`: off \| generative \| strict \| strictest |
 | `pipeline_set_objects` | server | Set which objects this pipeline uses, whether they are required, and presence. — `requirePresence`: full \| appearance |
@@ -251,15 +252,6 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 |------|---------|--------------|
 | `social_accounts_list` | server | List the connected social accounts the caller can post to (their own + accounts shared with them; pass pipelineId to instead list the pipeline OWNER's accounts, which is what a shared pipeline actually posts through). |
 | `social_accounts_import_own` | server | Import the social accounts in the Social Planner of the caller's own HighLevel (every location they linked by signing in to HighLevel, not our shared one) so they can be posted to. |
-| `social_plan_get` | server | Support@ only. |
-| `social_plan_attach_template` | server | Support@ only. |
-| `social_plan_find_templates` | server | Support@ only. |
-| `social_plan_attach_template_group` | server | Support@ only. |
-| `social_plan_attach_video` | server | Support@ only. |
-| `social_plan_import_clip_ideas` | server | Support@ only. |
-| `social_plan_add_account` | server | Support@ only. |
-| `social_plan_import` | server | Support@ only. |
-| `social_plan_from_pipeline` | server | Support@ only. |
 
 ## Account, links & handoff
 
@@ -513,7 +505,7 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 
 ## Runtime summary
 
-- **278 server tools** — no browser tab required
+- **270 server tools** — no browser tab required
 - **85 browser tools** — require a signed-in tab + relay
 - **47 long-running** — return `{ status: 'running', jobId }`; poll `mcp_job_status` (or `check_status`) until `done`
 

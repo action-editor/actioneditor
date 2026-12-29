@@ -88,10 +88,6 @@ test("cloud-only requests cannot land on the user's tab", () => {
 		read("app/api/editor/export/offload/route.ts"),
 		/preferContainer: true,[\s\S]{0,200}__workerOnly: true/,
 	);
-	assert.match(
-		read("app/api/social/[socialId]/route.ts"),
-		/\{ preferContainer: true, __workerOnly: true \}/,
-	);
 	const relay = read("lib/mcp/relay.ts");
 	assert.match(
 		relay,

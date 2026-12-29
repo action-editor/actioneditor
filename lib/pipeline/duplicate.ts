@@ -131,19 +131,6 @@ export function duplicateGenerationSettings(
 		},
 	};
 
-	// ── The plan link stays with the original. ──
-	if (gen.socialPlan !== undefined) {
-		const plan = rec(gen.socialPlan);
-		const board = rec(plan.board);
-		gen.socialPlan = {
-			...plan,
-			slug: "",
-			...(plan.board && typeof plan.board === "object"
-				? { board: { ...board, pipelineLinks: [] } }
-				: {}),
-		};
-	}
-
 	// ── Template groups: same templates, no row forks, no ingest URL. ──
 	const bulk = rec(gen.bulkGenerate);
 	if (gen.bulkGenerate !== undefined) {

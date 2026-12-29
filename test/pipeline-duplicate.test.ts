@@ -135,7 +135,6 @@ const SETTINGS = {
 			accountIds: ["acct1"],
 		},
 	},
-	socialPlan: { slug: "my-plan", title: "Plan", board: { cards: [1], pipelineLinks: ["a"] } },
 	bulkGenerate: {
 		selectedGroupId: "g1",
 		groups: [
@@ -195,10 +194,6 @@ test("the copy is off and remembers nothing of the original's runs", () => {
 
 	const raw = settings.agent as Row;
 	assert.equal("workGraph" in raw, false);
-
-	const plan = settings.socialPlan as { slug: string; board: { cards: number[]; pipelineLinks: unknown[] } };
-	assert.equal(plan.slug, "");
-	assert.deepEqual(plan.board, { cards: [1], pipelineLinks: [] });
 
 	assert.equal(droppedFeedFiles, 2);
 	assert.deepEqual(Object.keys(settings.selectedFiles as Row), ["__shared_storage__::f1"]);

@@ -1,8 +1,10 @@
 import type { AppRequest } from "@/src/web/http";
 import { isPlaceholderAuthEmail } from "@/lib/auth/app-user";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
+import { announcePlans } from "@/lib/business/plan-mail";
 import { newsletterStatusForUser, setNewsletterOptIn } from "@/lib/marketing";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { waitUntil } from "@/lib/util/wait-until";
 
 /**
  * The Settings "Email updates" card. GET reads consent and the newsletter
@@ -76,6 +78,7 @@ export async function POST(request: AppRequest) {
 		}
 		// Awaited, so the answer carries the status the list now has.
 		await setNewsletterOptIn(supabase, { id: user.id, email, name: user.name }, body.optIn, { source: body.source === "onboarding" ? "app" : "settings" });
+		if (body.optIn) waitUntil(announcePlans(supabase, user.id));
 		return Response.json(await shape(supabase, await loadUser(supabase, userId)));
 	} catch (err) {
 		return Response.json(

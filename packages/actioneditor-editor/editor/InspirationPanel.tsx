@@ -4,8 +4,8 @@ import type { IndustryAccount } from "@/lib/business/profile";
 import { loadPlan } from "@/lib/business/client";
 import type { PlanState } from "@/lib/business/plan";
 import { writeInHelp } from "@/lib/help/panel-queue";
-import { ClientsTab } from "./ClientsTab";
 import { ContentPlanTab } from "./ContentPlanTab";
+import { EmailPlansTab } from "./EmailPlansTab";
 import { IndustryTab } from "./IndustryTab";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -115,7 +115,7 @@ export function InspirationPanel({
 	const store: ResearchStore = onDevice ? deviceResearchStore : accountResearchStore;
 	const t = useTranslations("research");
 
-	const [tab, setTab] = useState<"following" | "industry" | "plan" | "clients" | "saved">("following");
+	const [tab, setTab] = useState<"following" | "industry" | "plan" | "updates" | "saved">("following");
 	const [libraries, setLibraries] = useState<LibraryRow[]>([]);
 	const [openLibraryId, setOpenLibraryId] = useState<string | null>(null);
 	const [libraryItems, setLibraryItems] = useState<LibraryItem[]>([]);
@@ -490,16 +490,16 @@ export function InspirationPanel({
 									{t("panel.tabs.plan")}
 								</button>
 							) : null}
-							{!store.onDevice && plan?.forClients ? (
+							{store.onDevice ? null : (
 								<button
 									type="button"
-									aria-pressed={tab === "clients"}
-									className={`text-1 px-3 py-1.5 rounded-lg font-medium ${tab === "clients" ? "bg-primary text-primary-foreground" : "text-text-secondary hover:bg-background-elevated"}`}
-									onClick={() => setTab("clients")}
+									aria-pressed={tab === "updates"}
+									className={`text-1 px-3 py-1.5 rounded-lg font-medium ${tab === "updates" ? "bg-primary text-primary-foreground" : "text-text-secondary hover:bg-background-elevated"}`}
+									onClick={() => setTab("updates")}
 								>
-									{t("panel.tabs.clients")}
+									{t("panel.tabs.updates")}
 								</button>
-							) : null}
+							)}
 							<button
 								type="button"
 								aria-pressed={tab === "saved"}
@@ -679,7 +679,7 @@ export function InspirationPanel({
 						/>
 					) : null}
 
-					{tab === "clients" && !store.onDevice ? <ClientsTab /> : null}
+					{tab === "updates" && !store.onDevice ? <EmailPlansTab /> : null}
 
 					{tab === "saved" && (
 						<div className="flex-1 overflow-hidden flex min-h-ui-360">

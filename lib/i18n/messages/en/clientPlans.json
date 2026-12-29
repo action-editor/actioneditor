@@ -1,46 +1,35 @@
 {
-	"title": "Clients",
-	"about": "Make a content plan for a client or someone you want to work with, and share it as a page. Only you can see it until you turn its link on.",
 	"loading": "Loading…",
-	"loadFailed": "Your clients could not be loaded. Try again later.",
+	"loadFailed": "This could not be loaded. Try again later.",
 	"cost": "It runs on your own Claude and Apify keys, only when you press the button. Claude and Apify charge your accounts for it.",
 	"costSite": "It runs on this site's Claude key and your own Apify key, only when you press the button.",
-	"needClaude": "Add your Claude key in Settings → Keys, saved on your account, to make plans.",
-	"needApify": "Add your Apify key in Settings → Keys, saved on your account, to include posts with their numbers.",
-	"add": "Add a client",
-	"name": "Business name",
+	"needClaude": "To run an analysis, add your own Claude key under <keys>Settings → Keys</keys>.",
+	"needApify": "To include posts with their view counts, add your own Apify key under <keys>Settings → Keys</keys> too.",
 	"website": "Website",
 	"accounts": "Social profiles",
 	"accountsAbout": "One address on each line, {max} at most.",
 	"industry": "Industry",
-	"industryPlaceholder": "Search industries",
+	"industryPlaceholder": "Leave empty and Claude works it out",
 	"place": "City, state or country",
 	"placePlaceholder": "Leave empty for the whole world",
 	"world": "Worldwide",
 	"save": "Save",
-	"cancel": "Cancel",
-	"saveFailed": "That was not saved. Try again.",
 	"problems": {
-		"name": "Give the business a name.",
 		"website": "That is not a website address. Try one like example.com.",
 		"accounts": "One of the profiles is not an address of a social profile.",
 		"industry": "Pick an industry from the list.",
 		"area": "Pick a place from the list.",
 		"pages": "Add a website or at least one profile.",
-		"full": "You have the most clients you can keep. Remove one first."
+		"running": "It is running already.",
+		"used": "Your free analysis is used."
 	},
-	"make": "Make plan",
-	"update": "Update plan",
-	"edit": "Edit",
-	"remove": "Remove",
-	"removeSure": "Remove this client and its plan? Its link stops working. This cannot be undone.",
-	"removeYes": "Yes, remove",
-	"madeOn": "Made {date}",
-	"notMade": "No plan yet",
+	"make": "Run the analysis",
+	"update": "Run it again",
 	"steps": {
-		"accounts": "Step 1 of 3: finding top accounts in this industry. Keep this window open.",
-		"posts": "Step 2 of 3: reading posts. Keep this window open.",
-		"plan": "Step 3 of 3: Claude is writing the plan. This can take five minutes."
+		"accounts": "Step {n} of {total}: finding top accounts in this industry. Keep this page open.",
+		"posts": "Step {n} of {total}: reading posts. Keep this page open.",
+		"plan": "Step {n} of {total}: Claude is writing it up. This can take five minutes.",
+		"business": "Step {n} of {total}: finding the industry and the area. Keep this page open."
 	},
 	"skipped": {
 		"accounts": "No new top accounts were looked up.",
@@ -48,13 +37,7 @@
 	},
 	"notRead": "Not read: {names}.",
 	"keyProblem": "Your key could not be used: {problem}",
-	"failed": "The plan was not finished. Try again later.",
-	"open": "See the page",
-	"share": "Anyone with the link can see it",
-	"link": "Link to the plan for {name}",
-	"copy": "Copy link",
-	"copied": "Copied",
-	"pipelines": "To steer a pipeline with a client's plan, pick it under “Steer with a list” on the pipeline's Generate tab.",
+	"failed": "It was not finished. Try again later.",
 	"help": {
 		"captions": "Action Editor writes the captions from what you say and times them to your words.",
 		"graphics": "Action Editor adds titles, text and moving graphics over your video.",
@@ -65,7 +48,6 @@
 	"page": {
 		"title": "Content plan for {name}",
 		"madeOn": "Made {date}",
-		"draft": "Only you can see this page. Turn its link on under Research → Clients to share it.",
 		"own": "Your posts that did best",
 		"ownAbout": "Each is measured against what that account usually gets.",
 		"market": "Top posts in your market",
@@ -75,7 +57,7 @@
 		"packages": "Want it done for you?",
 		"packagesAbout": "Pick a plan.",
 		"choose": "Sign up",
-		"note": "The post numbers are public and were read on or before the date above. Claude, an AI by Anthropic, wrote the plan from public pages, so check it before you film.",
+		"note": "Post numbers are public and were read on or before {date}. Claude, an AI by Anthropic, wrote the plan from public pages, so check it before you film.",
 		"missingTitle": "This plan is not available",
 		"missing": "Its link was turned off, or the address is not complete. Ask whoever sent it to you.",
 		"accounts": "Your pages today",
@@ -92,7 +74,14 @@
 			"fix": "What to fix"
 		},
 		"missingPlaces": "No profile was given for: {places}.",
-		"lastPost": "last post seen {date}"
+		"lastPost": "last post seen {date}",
+		"clips": "Videos and clips to approve",
+		"clipsAbout": "Watch each one, then approve it or say what to change.",
+		"calendar": "Calendar",
+		"links": "Links for us",
+		"linksAbout": "Footage, photos or a page we should know: add the link here.",
+		"estimate": "What more posts could bring in",
+		"estimateAbout": "Change any number to match your business."
 	},
 	"estimate": {
 		"compare": "Compare a plan",
@@ -108,7 +97,8 @@
 			"visits": "Website visits",
 			"leads": "Leads",
 			"sales": "Sales",
-			"income": "Sales value"
+			"orders": "Orders",
+			"subscribers": "New subscribers"
 		},
 		"postsMonth": "From <b>{before}</b> to <b>{after}</b> posts a month, counting every place.",
 		"assumptions": "Change the assumptions",
@@ -118,10 +108,45 @@
 			"newViews": "Views of a post in a new place",
 			"cpm": "Cost of 1,000 ad views ({currency})",
 			"click": "Viewers who visit your site (%)",
-			"lead": "Visitors who get in touch (%)",
+			"lead": "Visitors who sign up or get in touch (%)",
 			"sale": "Leads who buy (%)",
-			"value": "Value of one sale ({currency})"
+			"value": "Value of one sale ({currency})",
+			"buy": "Visitors who buy (%)",
+			"order": "Average order ({currency})",
+			"perLead": "Pay for one lead or sign-up ({currency})",
+			"perThousand": "Pay for 1,000 views of your posts ({currency})",
+			"join": "Visitors who join your newsletter (%)",
+			"emails": "Emails you send a month",
+			"perEmail": "Ad pay for each email, per subscriber ({currency})"
 		},
-		"note": "An estimate from the numbers you see here, not a promise. Real views differ by post, place and market."
-	}
+		"note": "An estimate from the numbers you see here, not a promise. Real views differ by post, place and market.",
+		"earn": "How you earn",
+		"ways": {
+			"products": "Products",
+			"services": "Services",
+			"leads": "Paid per lead",
+			"views": "Paid for views",
+			"newsletter": "Newsletter ads"
+		},
+		"income": {
+			"products": "From products",
+			"services": "From services",
+			"leads": "From leads",
+			"views": "From views",
+			"newsletter": "From new subscribers",
+			"all": "In all"
+		}
+	},
+	"goals": "What should the posts bring?",
+	"saving": "Saving…",
+	"saved": "Saved.",
+	"made": "The analysis is done.",
+	"costFree": "This one is free: it runs on this site's Claude key. Later ones run on your own keys.",
+	"freeNewsletter": "Your first analysis is free with our newsletter: your posts, your competitors and ideas for what to post next. Later ones run on your own Claude and Apify keys.",
+	"joinNewsletter": "Send me the newsletter. I can leave it any time.",
+	"usedFree": "Your free analysis is used. To run more, add your own Claude key under <keys>Settings → Keys</keys>.",
+	"signUpFree": "Sign up and join our newsletter, and your first analysis is free: your posts, your competitors and ideas for what to post next. What you enter here is kept.",
+	"signUpKeys": "Sign up to have your posts and your competitors analyzed, with ideas for what to post next, on your own Claude and Apify keys. What you enter here is kept.",
+	"signUp": "Sign up free",
+	"runningElsewhere": "The analysis is running. It shows here when it is done."
 }

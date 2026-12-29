@@ -14,16 +14,13 @@ export const SITE_PATH_PARTS = 3;
 export const REPLACEABLE_PATHS: readonly string[] = ["privacy"];
 
 /**
- * The address the layout of every client's plan is saved at: the pages are at /plan/<token>
- * (lib/pages/site.ts clientPlanLayout). The address itself, and every other address under it, are
- * promotion plans (src/routes/plan).
+ * The address the layout of the plans of the site owner's pipelines is saved at (lib/pages/site.ts
+ * clientPlanLayout). The address itself is where plans are found and started, and every address under it
+ * is a plan (src/routes/plan).
  */
 export const CLIENT_PLAN_PATH = "plan";
 
-/** Whether what follows /plan/ is a client's plan and not the name of a promotion plan. */
-export const isClientPlanToken = (id: string): boolean => /^[0-9a-f]{32}$/.test(id);
-
-/** Shows the site's owner the layout with a made-up plan in it, and everyone else nothing. */
+/** The plan's name that shows the site's owner the layout with a made-up plan in it. Nobody can start a plan with it. */
 export const CLIENT_PLAN_SAMPLE_TOKEN = "0".repeat(32);
 
 /** Where a saved page is opened from /admin → Pages: its address, or the sample for the layout of clients' plans. */
@@ -39,7 +36,7 @@ export const RESERVED_PATHS: readonly string[] = [
 	"admin", "ai-window", "api", "avatar-invite", "buy", "claim", "cloned-voice-invite", "coming-soon", "connect",
 	"content-rewards-ai", "developers", "document", "ext", "guest", "help", "host", "inspiration-invite", "licenses", "live",
 	"login", "mcp", "oauth", "object-invite", "plan", "plugins", "recorder", "set", "set-invite", "setup", "signup",
-	"social", "start", "storyline-invite", "team", "u", "ugc", "unlock", "upgrade", "upload", "worker", "workspace",
+	"start", "storyline-invite", "team", "u", "ugc", "unlock", "upgrade", "upload", "worker", "workspace",
 	// Addresses another rule answers (proxy.ts, src/site-rules.ts, lib/site/account-pages.ts) and the server's own
 	"app", "assets", "experiences", "extension", "node_modules", "src",
 	// Folders under public/

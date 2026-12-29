@@ -230,7 +230,6 @@ test("no publisher id is written into the core seam", () => {
 		"lib/posting/accounts.ts",
 		"lib/posting/connect-link.ts",
 		"lib/posting/connections.ts",
-		"lib/posting/direct.ts",
 		"lib/posting/publishers.ts",
 		"lib/posting/queue.ts",
 		"lib/posting/planner-targets.ts",

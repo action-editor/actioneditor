@@ -392,7 +392,8 @@
 		"editInEditor": "Editar en el editor",
 		"textOnly": "Publicación solo de texto: no hay nada que reproducir.",
 		"titleImage": "Revisar publicación de imagen",
-		"titleText": "Revisar publicación de texto"
+		"titleText": "Revisar publicación de texto",
+		"planAnswer": "En la página del plan"
 	},
 	"generationPromptsFields": {
 		"title": "Prompts de generación",

@@ -94,9 +94,8 @@
 		}
 	},
 	"sharedPlan": {
-		"planTitleFallback": "{brand} - प्रमोशन प्लान",
+		"planTitleFallback": "{brand} - प्लान",
 		"ugcTitleFallback": "{brand} - UGC वितरण प्लान",
-		"socialTitleFallback": "{brand} - सोशल प्लान",
 		"planInvalidLink": "अमान्य प्लान लिंक",
 		"ugcInvalidLink": "अमान्य UGC प्लान लिंक",
 		"backHome": "होम पर वापस",
@@ -125,10 +124,8 @@
 		"connectDescription": "OAuth के ज़रिए अपने सोशल मीडिया अकाउंट सुरक्षित रूप से जोड़ें। Facebook, Instagram, Google Business Profile, YouTube, LinkedIn, TikTok, Pinterest और Threads समर्थित हैं।",
 		"setTourTitle": "प्रॉपर्टी टूर",
 		"guestLiveTitle": "लाइवस्ट्रीम प्लेयर",
-		"planIndexTitle": "{brand} - प्रमोशन प्लान बनाएँ",
-		"planIndexDescription": "{brand} पर शेयर करने लायक प्रमोशन प्लान बनाने या खोलने के लिए एक slug डालें।",
-		"socialIndexTitle": "{brand} - सोशल प्लान",
-		"socialIndexDescription": "{brand} पर शेयर करने लायक सोशल समीक्षा प्लान खोलने के लिए एक slug डालें।",
+		"planIndexTitle": "{brand} - प्लान शुरू करें",
+		"planIndexDescription": "{brand} पर नाम से प्लान शुरू करें या खोलें। नाम ही उसका लिंक बनता है।",
 		"ugcIndexTitle": "{brand} - UGC वितरण प्लान",
 		"ugcIndexDescription": "{brand} पर शेयर करने लायक UGC वितरण लागत अनुमानक बनाने या खोलने के लिए एक slug डालें।"
 	},

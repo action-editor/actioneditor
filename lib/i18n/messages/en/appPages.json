@@ -94,9 +94,8 @@
 		}
 	},
 	"sharedPlan": {
-		"planTitleFallback": "{brand} - Promotion Plan",
+		"planTitleFallback": "{brand} - Plan",
 		"ugcTitleFallback": "{brand} - UGC Distribution Plan",
-		"socialTitleFallback": "{brand} - Social plan",
 		"planInvalidLink": "Invalid plan link",
 		"ugcInvalidLink": "Invalid UGC plan link",
 		"backHome": "Back to home",
@@ -125,10 +124,8 @@
 		"connectDescription": "Connect your social media accounts securely via OAuth. Supports Facebook, Instagram, Google Business Profile, YouTube, LinkedIn, TikTok, Pinterest, and Threads.",
 		"setTourTitle": "Listing tour",
 		"guestLiveTitle": "Livestream player",
-		"planIndexTitle": "{brand} - Create a Promotion Plan",
-		"planIndexDescription": "Enter a slug to create or open a shareable promotion plan on {brand}.",
-		"socialIndexTitle": "{brand} - Social plan",
-		"socialIndexDescription": "Enter a slug to open a shareable social review plan on {brand}.",
+		"planIndexTitle": "{brand} - Start a plan",
+		"planIndexDescription": "Start a plan on {brand}, or open one, by its name. The name becomes its link.",
 		"ugcIndexTitle": "{brand} - UGC Distribution Plan",
 		"ugcIndexDescription": "Enter a slug to create or open a shareable UGC distribution cost estimator on {brand}."
 	},

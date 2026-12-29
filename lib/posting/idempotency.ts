@@ -15,11 +15,6 @@ export function queueReceiptKey(queueId: string, connectionId: string, generatio
 	return `${queueId}:${connectionId}:${generation}`;
 }
 
-/** A post with no queue row. The caller supplies `intentId`, so a double click is one post. */
-export function directReceiptKey(intentId: string, connectionId: string): string {
-	return `direct:${intentId}:${connectionId}`;
-}
-
 /** What a publisher's answer means for the receipt. */
 export function receiptStatusFor(outcome: PublishOutcome): ReceiptStatus {
 	if (outcome.state === "failed") return "failed";

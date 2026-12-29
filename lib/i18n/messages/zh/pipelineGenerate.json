@@ -302,10 +302,7 @@
 			"openInEditor": "{ratio} 已在编辑器中打开",
 			"loadTemplate": "加载 {ratio} 模板",
 			"open": "打开",
-			"load": "加载",
-			"outputTitle": "计划中可以播放此模板的成品视频。在你开启之前它会保持隐藏。其他模板不受影响。",
-			"outputAria": "在计划中显示 {ratio} 模板的渲染视频",
-			"output": "输出"
+			"load": "加载"
 		},
 		"notices": {
 			"renderingInTab": "<b>正在此标签页中渲染。</b>完成前请保持其打开并让屏幕常亮。在手机上请勿锁屏或切换应用 — 渲染会在后台暂停。",

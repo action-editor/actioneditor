@@ -302,10 +302,7 @@
 			"openInEditor": "{ratio} está abierta en el editor",
 			"loadTemplate": "Cargar la plantilla {ratio}",
 			"open": "Abierta",
-			"load": "Cargar",
-			"outputTitle": "Los planes pueden reproducir el video terminado de esta plantilla. Permanece oculto hasta que lo actives. Las demás plantillas no cambian.",
-			"outputAria": "Mostrar en los planes el video renderizado de la plantilla {ratio}",
-			"output": "Salida"
+			"load": "Cargar"
 		},
 		"notices": {
 			"renderingInTab": "<b>Renderizando en esta pestaña.</b> Mantenla abierta y la pantalla encendida hasta que termine. En el teléfono, no bloquees la pantalla ni cambies de app: el render se pausa en segundo plano.",

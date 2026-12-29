@@ -1,7 +1,7 @@
 /**
- * What Claude is asked on the site's key (lib/site-ai): a person's industries, reach and places
- * from their website and public profiles, and the top accounts of an industry in an area. Each is
- * kept, so it is asked once. Only addresses the person gave as public are sent: no name, no email.
+ * What Claude is asked on the site's key (lib/site-ai), or on a person's own for a plan page: a
+ * business's industries, reach and places from its website and public profiles, and the top accounts
+ * of an industry in an area. Each is kept, so it is asked once. Only addresses the person gave as public are sent: no name, no email.
  * Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -10,7 +10,7 @@ import { PROFILE_PLATFORMS, readTypedAccount } from "@/lib/social/typed-accounts
 import { FORMAT_IDS, parseFormatId } from "@/lib/inspiration/format-taxonomy";
 import { type Asker, line, list, object, pagesSeen, pastDay, rowsIn, text, UNTRUSTED, WEB_POSTS, webPosts, webPostsAsk } from "./answers";
 import type { Finding } from "./plan";
-import { type IndustryAccount, isReach, MAX_INDUSTRIES, MAX_PLACES, WORLD } from "./profile";
+import { type IndustryAccount, isReach, MAX_INDUSTRIES, MAX_PLACES, type Reach, WORLD } from "./profile";
 import { addIndustry, endLookup, findPlace, isCity, largestNear, listIndustries, placesById, readProfile, startLookup } from "./store";
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
@@ -22,51 +22,64 @@ const PROFILE_SCHEMA = object({
 	places: list(object({ city: text, state: text, country: text })),
 });
 
-/** Asks, then keeps the answer on the profile. Throws `SiteAiError` for what the person can be told. */
+/** What a business does and where, as far as its public pages say. */
+export interface FoundBusiness {
+	industries: string[];
+	reach: Reach | null;
+	/** Ids from the places table. */
+	places: string[];
+}
+
+/** Asks what a business does and where, from its website and profiles. Nothing is kept but an industry the list did not have. */
+export async function askBusiness(db: SupabaseClient, ask: Asker, website: string, accounts: readonly string[]): Promise<FoundBusiness> {
+	const industries = await listIndustries(db);
+	const { json } = await ask({
+		system: `You work out what a business does and where from its public pages. ${UNTRUSTED} Say only what the pages show; leave out what they do not.`,
+		prompt: [
+			website ? `Website: ${website}` : "",
+			accounts.length ? `Social profiles:\n${accounts.slice(0, 10).join("\n")}` : "",
+			"Read the website first. Read one more of its pages, such as About or Contact, only if the first does not say what it does and where. Search for a social profile only if there is no website or it could not be read.",
+			"industries: the ids from the list below that fit, the closest first, five at most.",
+			"new_industry: when none of them says what the business does, a general name of one to four words in English for its industry; otherwise empty.",
+			"reach: local when it serves customers in and around certain cities or states, national when it serves one country, international when it serves several countries or anyone online, unknown when the pages do not show it.",
+			"places: for local, the cities it serves, or the states when it serves whole states, ten at most; for national, the country alone; for international, the country it is based in if shown. A city by its own name, not a part of it: New York, not Manhattan. English names, the country in full (United States), empty text for a part that does not apply.",
+			`Industries (id: name):\n${industries.map((i) => `${i.id}: ${i.label}`).join("\n")}`,
+		]
+			.filter(Boolean)
+			.join("\n\n"),
+		schema: PROFILE_SCHEMA,
+		maxFetches: 3,
+		maxSearches: 2,
+	});
+	const said = (json ?? {}) as { industries?: unknown; new_industry?: unknown; reach?: unknown; places?: unknown };
+	const known = new Set(industries.map((i) => i.id));
+	const ids = strings(said.industries).filter((id) => known.has(id));
+	if (ids.length === 0 && typeof said.new_industry === "string") {
+		const added = await addIndustry(db, said.new_industry);
+		if (added) ids.push(added);
+	}
+	const places: string[] = [];
+	for (const at of (Array.isArray(said.places) ? said.places : []).slice(0, 10) as Array<Record<string, unknown> | null>) {
+		const part = (v: unknown) => (typeof v === "string" ? v : "");
+		const id = await findPlace(db, { city: part(at?.city), state: part(at?.state), country: part(at?.country) });
+		if (id) places.push(id);
+	}
+	return {
+		industries: [...new Set(ids)].slice(0, MAX_INDUSTRIES),
+		reach: isReach(said.reach) ? said.reach : null,
+		places: [...new Set(places)].slice(0, MAX_PLACES),
+	};
+}
+
+/** Asks about the person's own business, then keeps the answer on their profile. Throws `SiteAiError` for what they can be told. */
 export async function lookUpBusiness(db: SupabaseClient, userId: string, accounts: string[]): Promise<void> {
 	const { website } = await readProfile(db, userId);
 	if (!website && accounts.length === 0) throw new SiteAiError("Add a website or a social account first.", 400);
 	const startedAt = new Date().toISOString();
 	if (!(await startLookup(db, userId, startedAt))) throw new SiteAiError("This is already being looked up.", 409);
-	let found: Parameters<typeof endLookup>[3] = null;
+	let found: FoundBusiness | null = null;
 	try {
-		const industries = await listIndustries(db);
-		const { json } = await askSiteAi(db, userId, "business_profile", {
-			system: `You work out what a business does and where from its public pages. ${UNTRUSTED} Say only what the pages show; leave out what they do not.`,
-			prompt: [
-				website ? `Website: ${website}` : "",
-				accounts.length ? `Social profiles:\n${accounts.slice(0, 10).join("\n")}` : "",
-				"Read the website first. Read one more of its pages, such as About or Contact, only if the first does not say what it does and where. Search for a social profile only if there is no website or it could not be read.",
-				"industries: the ids from the list below that fit, the closest first, five at most.",
-				"new_industry: when none of them says what the business does, a general name of one to four words in English for its industry; otherwise empty.",
-				"reach: local when it serves customers in and around certain cities or states, national when it serves one country, international when it serves several countries or anyone online, unknown when the pages do not show it.",
-				"places: for local, the cities it serves, or the states when it serves whole states, ten at most; for national, the country alone; for international, the country it is based in if shown. A city by its own name, not a part of it: New York, not Manhattan. English names, the country in full (United States), empty text for a part that does not apply.",
-				`Industries (id: name):\n${industries.map((i) => `${i.id}: ${i.label}`).join("\n")}`,
-			]
-				.filter(Boolean)
-				.join("\n\n"),
-			schema: PROFILE_SCHEMA,
-			maxFetches: 3,
-			maxSearches: 2,
-		});
-		const said = (json ?? {}) as { industries?: unknown; new_industry?: unknown; reach?: unknown; places?: unknown };
-		const known = new Set(industries.map((i) => i.id));
-		const ids = strings(said.industries).filter((id) => known.has(id));
-		if (ids.length === 0 && typeof said.new_industry === "string") {
-			const added = await addIndustry(db, said.new_industry);
-			if (added) ids.push(added);
-		}
-		const places: string[] = [];
-		for (const at of (Array.isArray(said.places) ? said.places : []).slice(0, 10) as Array<Record<string, unknown> | null>) {
-			const part = (v: unknown) => (typeof v === "string" ? v : "");
-			const id = await findPlace(db, { city: part(at?.city), state: part(at?.state), country: part(at?.country) });
-			if (id) places.push(id);
-		}
-		found = {
-			industries: [...new Set(ids)].slice(0, MAX_INDUSTRIES),
-			reach: isReach(said.reach) ? said.reach : null,
-			places: [...new Set(places)].slice(0, MAX_PLACES),
-		};
+		found = await askBusiness(db, (q) => askSiteAi(db, userId, "business_profile", q), website, accounts);
 	} finally {
 		await endLookup(db, userId, startedAt, found);
 	}

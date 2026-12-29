@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * The parts of a client's plan on a page (lib/pages/blocks/client-plan.ts): their posts, their
+ * The parts of a plan's research on a page (lib/pages/blocks/client-plan.ts): their posts, their
  * market's, who to learn from, ideas. What it says of posts and pages came from the web, so it is
  * shown as text, every address is a plain link, and a post is framed only by its own network
  * (lib/pages/embeds.ts). `page` props (title, sub) are the site owner's words.
@@ -9,7 +9,7 @@
 
 import { useFormatter, useTranslations } from "use-intl";
 import { type ReactNode, useState } from "react";
-import { helpFor, type SharedPlan } from "@/lib/business/client-plan";
+import { helpFor, type PlanResearch } from "@/lib/business/client-plan";
 import type { RankedPost } from "@/lib/business/plan";
 import { embedFor } from "@/lib/pages/embeds";
 import type { BlockViewContext } from "@/lib/pages/types";
@@ -51,7 +51,7 @@ function Post({ post, embedded }: { post: RankedPost; embedded: boolean }) {
 	);
 }
 
-function Summary({ plan }: { plan: SharedPlan }) {
+function Summary({ plan }: { plan: PlanResearch }) {
 	const t = useTranslations("clientPlans.page");
 	const { report } = plan;
 	const pages = [plan.website, ...plan.accounts.map((a) => a.profileUrl)].filter(Boolean);
@@ -80,7 +80,7 @@ function Summary({ plan }: { plan: SharedPlan }) {
 	);
 }
 
-function Accounts({ plan }: { plan: SharedPlan }) {
+function Accounts({ plan }: { plan: PlanResearch }) {
 	const t = useTranslations("clientPlans.page");
 	const have = new Set(plan.accounts.map((a) => a.platform));
 	const missing = PLACES.filter((p) => !have.has(p));
@@ -114,7 +114,7 @@ function Accounts({ plan }: { plan: SharedPlan }) {
 	);
 }
 
-function Watch({ plan, max }: { plan: SharedPlan; max: number }) {
+function Watch({ plan, max }: { plan: PlanResearch; max: number }) {
 	const t = useTranslations("clientPlans.page");
 	const format = useFormatter();
 	return (
@@ -164,7 +164,7 @@ function AddToPosts({ idea, add }: { idea: Parameters<AddIdea>[0]; add: AddIdea 
 	);
 }
 
-function Ideas({ plan, max, helped, addIdea }: { plan: SharedPlan; max: number; helped: boolean; addIdea?: AddIdea }) {
+function Ideas({ plan, max, helped, addIdea }: { plan: PlanResearch; max: number; helped: boolean; addIdea?: AddIdea }) {
 	const business = useTranslations("business");
 	const help = useTranslations("clientPlans.help");
 	return (
@@ -185,7 +185,7 @@ function Ideas({ plan, max, helped, addIdea }: { plan: SharedPlan; max: number; 
 	);
 }
 
-function Rules({ plan, max }: { plan: SharedPlan; max: number }) {
+function Rules({ plan, max }: { plan: PlanResearch; max: number }) {
 	const business = useTranslations("business.plan");
 	return (
 		<ul className="ael-points">
@@ -199,7 +199,7 @@ function Rules({ plan, max }: { plan: SharedPlan; max: number }) {
 }
 
 /** Whether the plan has anything for a part; without, its heading is left out too. */
-export function planHas(plan: SharedPlan, part: string): boolean {
+export function planHas(plan: PlanResearch, part: string): boolean {
 	const { report } = plan;
 	switch (part) {
 		case "own":
@@ -217,7 +217,7 @@ export function planHas(plan: SharedPlan, part: string): boolean {
 	}
 }
 
-export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea }: { plan: SharedPlan; part: string; max: number; embedded: boolean; helped: boolean; addIdea?: AddIdea }) {
+export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea }: { plan: PlanResearch; part: string; max: number; embedded: boolean; helped: boolean; addIdea?: AddIdea }) {
 	switch (part) {
 		case "accounts":
 			return <Accounts plan={plan} />;

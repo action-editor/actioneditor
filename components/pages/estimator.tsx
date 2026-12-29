@@ -4,7 +4,7 @@
 
 import { useId, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
-import { type Estimate, type EstimateInput, estimateMonth } from "@/lib/pages/estimate";
+import { type Estimate, type EstimateInput, estimateMonth, WAY_RATES, WAYS, type Way, type WayRates } from "@/lib/pages/estimate";
 
 export interface EstimatorChoice {
 	name: string;
@@ -13,12 +13,14 @@ export interface EstimatorChoice {
 	pages: number;
 	ads: number;
 }
-type Rates = Pick<EstimateInput, "views" | "newViews" | "cpm" | "click" | "lead" | "sale" | "value">;
+type Rates = WayRates & Pick<EstimateInput, "views" | "newViews" | "cpm" | "click">;
 
 export interface EstimatorStart {
 	now: { posts: number; accounts: number };
 	choices: EstimatorChoice[];
 	rates: Rates;
+	/** The ways of earning that are ticked. */
+	ways: Way[];
 	currency: string;
 	/** The views of an own account's post came from the client's own numbers. */
 	known: boolean;
@@ -30,16 +32,33 @@ const SLIDERS = [
 	["pages", 50, 1],
 	["ads", 10_000, 100],
 ] as const;
-const RATES = [
-	["views", 10_000_000, 10],
-	["newViews", 10_000_000, 10],
-	["cpm", 1000, 1],
-	["click", 100, 0.1],
-	["lead", 100, 0.1],
-	["sale", 100, 0.1],
-	["value", 10_000_000, 1],
-] as const;
-const STEPS = ["views", "visits", "leads", "sales"] as const;
+/** The most each may be, and what an arrow key adds. */
+const RATES = {
+	views: [10_000_000, 10],
+	newViews: [10_000_000, 10],
+	cpm: [1000, 1],
+	click: [100, 0.1],
+	buy: [100, 0.1],
+	order: [10_000_000, 1],
+	lead: [100, 0.1],
+	sale: [100, 0.1],
+	value: [10_000_000, 1],
+	perLead: [1_000_000, 1],
+	perThousand: [10_000, 0.1],
+	join: [100, 0.1],
+	emails: [100, 1],
+	perEmail: [1000, 0.01],
+} as const satisfies Record<keyof Rates, readonly [max: number, step: number]>;
+const REACH = ["views", "newViews", "cpm", "click"] as const;
+/** The rows of the result, and the ways of earning that have each. */
+const STEPS = [
+	["views", WAYS],
+	["visits", WAYS],
+	["orders", ["products"]],
+	["leads", ["services", "leads"]],
+	["sales", ["services"]],
+	["subscribers", ["newsletter"]],
+] as const satisfies ReadonlyArray<readonly [Exclude<keyof Estimate, "posts" | "income">, readonly Way[]]>;
 
 function Entry({ label, value, max, step, onChange }: { label: string; value: number; max: number; step: number; onChange: (n: number) => void }) {
 	const id = useId();
@@ -72,15 +91,21 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 	const base = useId();
 	const [now, setNow] = useState(start.now);
 	const [rates, setRates] = useState(start.rates);
+	const [ways, setWays] = useState(start.ways);
 	const [picked, setPicked] = useState(0);
 	const [plan, setPlan] = useState<Omit<EstimatorChoice, "name">>(start.choices[0] ?? { posts: 5, accounts: 3, pages: 0, ads: 0 });
-	const money = (n: number) => format.number(n, { style: "currency", currency: start.currency, maximumFractionDigits: 0 });
+	const money = (n: number) => format.number(n, { style: "currency", currency: start.currency, maximumFractionDigits: n > 0 && n < 100 ? 2 : 0 });
 	const count = (n: number) => format.number(n, { maximumFractionDigits: n > 0 && n < 10 ? 1 : 0 });
 	const before = estimateMonth({ ...rates, ...now, newPlaces: 0, ads: 0 });
 	const after = estimateMonth({ ...rates, posts: plan.posts, ads: plan.ads, accounts: Math.min(plan.accounts, now.accounts), newPlaces: Math.max(0, plan.accounts - now.accounts) + plan.pages });
 	const show = (key: (typeof SLIDERS)[number][0]) => (key !== "ads" && key !== "pages") || start.choices.length === 0 || start.choices.some((c) => c[key] > 0);
-	const showsAds = show("ads");
-	const cell = (e: Estimate, step: (typeof STEPS)[number]) => {
+	const used = new Set<string>(ways.flatMap((way) => WAY_RATES[way].rates));
+	const paid = ways.filter((way) => rates[WAY_RATES[way].price] > 0);
+	const all = (e: Estimate) => paid.reduce((sum, way) => sum + e.income[way], 0);
+	const entry = (key: keyof Rates) => (
+		<Entry key={key} label={t(`rates.${key}`, { currency: start.currency })} value={rates[key]} max={RATES[key][0]} step={RATES[key][1]} onChange={(n) => setRates({ ...rates, [key]: n })} />
+	);
+	const cell = (e: Estimate, step: (typeof STEPS)[number][0]) => {
 		const most = Math.max(before[step], after[step]);
 		return (
 			<td>
@@ -130,6 +155,18 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 					<Entry label={t("posts")} value={now.posts} max={21} step={1} onChange={(posts) => setNow({ ...now, posts })} />
 					<Entry label={t("accounts")} value={now.accounts} max={10} step={1} onChange={(accounts) => setNow({ ...now, accounts })} />
 				</fieldset>
+				<fieldset>
+					<legend>{t("earn")}</legend>
+					<div className="ael-es-ways">
+						{WAYS.map((way) => (
+							<label key={way}>
+								<input type="checkbox" checked={ways.includes(way)} onChange={(e) => setWays(WAYS.filter((w) => (w === way ? e.target.checked : ways.includes(w))))} />
+								{t(`ways.${way}`)}
+							</label>
+						))}
+					</div>
+					<div className="ael-es-pair">{(Object.keys(RATES) as (keyof Rates)[]).filter((key) => used.has(key)).map(entry)}</div>
+				</fieldset>
 			</div>
 			<div className="ael-es-result">
 				<p className="ael-es-posts" aria-live="polite">
@@ -144,21 +181,32 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 						</tr>
 					</thead>
 					<tbody>
-						{STEPS.map((step) => (
+						{STEPS.filter(([, of]) => of === WAYS || of.some((way) => ways.includes(way))).map(([step]) => (
 							<tr key={step}>
 								<th scope="row">{t(`steps.${step}`)}</th>
 								{cell(before, step)}
 								{cell(after, step)}
 							</tr>
 						))}
-						{rates.value > 0 ? (
-							<tr>
-								<th scope="row">{t("steps.income")}</th>
+						{paid.map((way) => (
+							<tr key={way}>
+								<th scope="row">{t(`income.${way}`)}</th>
 								<td>
-									<strong>{money(before.income)}</strong>
+									<strong>{money(before.income[way])}</strong>
 								</td>
 								<td>
-									<strong>{money(after.income)}</strong>
+									<strong>{money(after.income[way])}</strong>
+								</td>
+							</tr>
+						))}
+						{paid.length > 1 ? (
+							<tr className="ael-es-all">
+								<th scope="row">{t("income.all")}</th>
+								<td>
+									<strong>{money(all(before))}</strong>
+								</td>
+								<td>
+									<strong>{money(all(after))}</strong>
 								</td>
 							</tr>
 						) : null}
@@ -167,13 +215,7 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 				<details>
 					<summary>{t("assumptions")}</summary>
 					{start.known ? <p className="ael-cp-small">{t("known")}</p> : null}
-					<div className="ael-es-rates">
-						{RATES.map(([key, max, step]) =>
-							key === "cpm" && !showsAds ? null : (
-								<Entry key={key} label={t(`rates.${key}`, { currency: start.currency })} value={rates[key]} max={max} step={step} onChange={(n) => setRates({ ...rates, [key]: n })} />
-							),
-						)}
-					</div>
+					<div className="ael-es-rates">{REACH.filter((key) => key !== "cpm" || show("ads")).map(entry)}</div>
 				</details>
 				<p className="ael-cp-small">{t("note")}</p>
 			</div>

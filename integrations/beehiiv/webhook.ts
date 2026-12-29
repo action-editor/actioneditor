@@ -11,6 +11,9 @@ export type BeehiivWebhookPayload = {
 	uid?: unknown;
 	event_type?: unknown;
 	type?: unknown;
+	email?: unknown;
+	subscriber?: { email?: unknown } | null;
+	subscription?: { email?: unknown } | null;
 	data?: {
 		id?: unknown;
 		email?: unknown;
@@ -30,10 +33,10 @@ export function beehiivEventId(payload: BeehiivWebhookPayload | null, rawBody: s
 	return `sha256:${createHash("sha256").update(rawBody).digest("hex")}`;
 }
 
-/** The subscriber's email, lower-cased, from either payload shape; "" when absent. */
+/** The subscriber's email, lower-cased; "" when absent. An event has it under `data`; what an automation's webhook step sends is not documented. */
 export function beehiivEventEmail(payload: BeehiivWebhookPayload | null): string {
 	const data = payload?.data;
-	const email = str(data?.email) || str(data?.subscription?.email);
+	const email = str(data?.email) || str(data?.subscription?.email) || str(payload?.email) || str(payload?.subscriber?.email) || str(payload?.subscription?.email);
 	return email.toLowerCase();
 }
 

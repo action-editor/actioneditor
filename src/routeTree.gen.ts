@@ -57,8 +57,6 @@ import { Route as PluginsSubmitRouteImport } from './routes/plugins/submit'
 import { Route as RecorderIndexRouteImport } from './routes/recorder/index'
 import { Route as SetInviteTokenRouteImport } from './routes/set-invite/$token'
 import { Route as SetSetIdRouteImport } from './routes/set/$setId'
-import { Route as SocialIndexRouteImport } from './routes/social/index'
-import { Route as SocialSocialIdRouteImport } from './routes/social/$socialId'
 import { Route as StorylineInviteTokenRouteImport } from './routes/storyline-invite/$token'
 import { Route as UHandleRouteImport } from './routes/u.$handle'
 import { Route as UgcIndexRouteImport } from './routes/ugc/index'
@@ -99,6 +97,7 @@ import { Route as ApiPipelineGenerateIdeasIndexRouteImport } from './routes/api/
 import { Route as ApiPipelineGroupForkIndexRouteImport } from './routes/api/pipeline-group-fork/index'
 import { Route as ApiPipelineImportIndexRouteImport } from './routes/api/pipeline-import/index'
 import { Route as ApiPipelineMergeIngestIndexRouteImport } from './routes/api/pipeline-merge-ingest/index'
+import { Route as ApiPipelinePlanIndexRouteImport } from './routes/api/pipeline-plan/index'
 import { Route as ApiPipelineQueueIndexRouteImport } from './routes/api/pipeline-queue/index'
 import { Route as ApiPipelineRatioAdaptIndexRouteImport } from './routes/api/pipeline-ratio-adapt/index'
 import { Route as ApiPipelineRowForkIndexRouteImport } from './routes/api/pipeline-row-fork/index'
@@ -106,6 +105,7 @@ import { Route as ApiPipelineRssFeedsIndexRouteImport } from './routes/api/pipel
 import { Route as ApiPipelineWebhookForwardIndexRouteImport } from './routes/api/pipeline-webhook-forward/index'
 import { Route as ApiPipelineWebsitesIndexRouteImport } from './routes/api/pipeline-websites/index'
 import { Route as ApiPlacesIndexRouteImport } from './routes/api/places/index'
+import { Route as ApiPlansIndexRouteImport } from './routes/api/plans/index'
 import { Route as ApiPostingRulesIndexRouteImport } from './routes/api/posting-rules/index'
 import { Route as ApiPresenceIndexRouteImport } from './routes/api/presence/index'
 import { Route as ApiSetsIndexRouteImport } from './routes/api/sets/index'
@@ -311,6 +311,7 @@ import { Route as ApiPipelineRssFeedsIdIndexRouteImport } from './routes/api/pip
 import { Route as ApiPipelineWebsitesIdIndexRouteImport } from './routes/api/pipeline-websites/$id/index'
 import { Route as ApiPipelineWebsitesDiscoverIndexRouteImport } from './routes/api/pipeline-websites/discover/index'
 import { Route as ApiPlacesPlaceIdIndexRouteImport } from './routes/api/places/$placeId/index'
+import { Route as ApiPlanPictureNameIndexRouteImport } from './routes/api/plan-picture/$name/index'
 import { Route as ApiPlanPlanIdIndexRouteImport } from './routes/api/plan/$planId/index'
 import { Route as ApiPlanTemplatesIndexRouteImport } from './routes/api/plan/templates/index'
 import { Route as ApiPostingConnectionsIndexRouteImport } from './routes/api/posting/connections/index'
@@ -321,7 +322,6 @@ import { Route as ApiProductLabPipelinesIndexRouteImport } from './routes/api/pr
 import { Route as ApiProductLabPlanIndexRouteImport } from './routes/api/product-lab/plan/index'
 import { Route as ApiRecorderCompleteIndexRouteImport } from './routes/api/recorder/complete/index'
 import { Route as ApiRecorderTokenIndexRouteImport } from './routes/api/recorder/token/index'
-import { Route as ApiResearchClientsIndexRouteImport } from './routes/api/research/clients/index'
 import { Route as ApiResearchIdeasIndexRouteImport } from './routes/api/research/ideas/index'
 import { Route as ApiResearchIndustryAccountsIndexRouteImport } from './routes/api/research/industry-accounts/index'
 import { Route as ApiResearchPlanIndexRouteImport } from './routes/api/research/plan/index'
@@ -347,8 +347,6 @@ import { Route as ApiSocialConnectionsSharesIndexRouteImport } from './routes/ap
 import { Route as ApiSocialConnectionsTypedIndexRouteImport } from './routes/api/social-connections/typed/index'
 import { Route as ApiSocialMetaJobIndexRouteImport } from './routes/api/social-meta/job/index'
 import { Route as ApiSocialMetaOffloadIndexRouteImport } from './routes/api/social-meta/offload/index'
-import { Route as ApiSocialSocialIdIndexRouteImport } from './routes/api/social/$socialId/index'
-import { Route as ApiSocialFromPipelineIndexRouteImport } from './routes/api/social/from-pipeline/index'
 import { Route as ApiSourceTranscribeOffloadIndexRouteImport } from './routes/api/source-transcribe/offload/index'
 import { Route as ApiSourceVisionDetailsIndexRouteImport } from './routes/api/source-vision/details/index'
 import { Route as ApiSourceVisionEntityIndexRouteImport } from './routes/api/source-vision/entity/index'
@@ -507,8 +505,12 @@ import { Route as ApiPipelineWebsitesIdRefreshIndexRouteImport } from './routes/
 import { Route as ApiPipelinesPipelineIdAvatarCalendarIndexRouteImport } from './routes/api/pipelines/$pipelineId/avatar-calendar/index'
 import { Route as ApiPlanPlanIdCommentsIndexRouteImport } from './routes/api/plan/$planId/comments/index'
 import { Route as ApiPlanPlanIdContentIndexRouteImport } from './routes/api/plan/$planId/content/index'
+import { Route as ApiPlanPlanIdItemsIndexRouteImport } from './routes/api/plan/$planId/items/index'
+import { Route as ApiPlanPlanIdLinksIndexRouteImport } from './routes/api/plan/$planId/links/index'
 import { Route as ApiPlanPlanIdPageIndexRouteImport } from './routes/api/plan/$planId/page/index'
 import { Route as ApiPlanPlanIdPlatformsIndexRouteImport } from './routes/api/plan/$planId/platforms/index'
+import { Route as ApiPlanPlanIdResearchIndexRouteImport } from './routes/api/plan/$planId/research/index'
+import { Route as ApiPlanPlanIdUnlockIndexRouteImport } from './routes/api/plan/$planId/unlock/index'
 import { Route as ApiPostingConnectLinkTokenIndexRouteImport } from './routes/api/posting/connect-link/$token/index'
 import { Route as ApiProductLabOffersOfferIdIndexRouteImport } from './routes/api/product-lab/offers/$offerId/index'
 import { Route as ApiProvidersProviderBrowseIndexRouteImport } from './routes/api/providers/$provider/browse/index'
@@ -518,7 +520,6 @@ import { Route as ApiProvidersProviderModelsIndexRouteImport } from './routes/ap
 import { Route as ApiProvidersJobsJobIdIndexRouteImport } from './routes/api/providers/jobs/$jobId/index'
 import { Route as ApiProvidersJobsMineIndexRouteImport } from './routes/api/providers/jobs/mine/index'
 import { Route as ApiProvidersWebhookTokenIndexRouteImport } from './routes/api/providers/webhook/$token/index'
-import { Route as ApiResearchClientsRunIndexRouteImport } from './routes/api/research/clients/run/index'
 import { Route as ApiScheduledCallsIdRunIndexRouteImport } from './routes/api/scheduled-calls/$id/run/index'
 import { Route as ApiSetsSetIdFileSplatRouteImport } from './routes/api/sets/$setId/file/$'
 import { Route as ApiSetsSetIdGenerateRoomIndexRouteImport } from './routes/api/sets/$setId/generate-room/index'
@@ -568,6 +569,8 @@ import { Route as ApiPipelineRssFeedsIdItemsItemIdIndexRouteImport } from './rou
 import { Route as ApiPipelineWebsitesIdPagesPageIdIndexRouteImport } from './routes/api/pipeline-websites/$id/pages/$pageId/index'
 import { Route as ApiPlanPlanIdContentContentIdIndexRouteImport } from './routes/api/plan/$planId/content/$contentId/index'
 import { Route as ApiPlanPlanIdPlatformsPlatformIdIndexRouteImport } from './routes/api/plan/$planId/platforms/$platformId/index'
+import { Route as ApiPlanPlanIdResearchRunIndexRouteImport } from './routes/api/plan/$planId/research/run/index'
+import { Route as ApiPlanPlanIdVideoQueueIdIndexRouteImport } from './routes/api/plan/$planId/video/$queueId/index'
 import { Route as ApiProductLabInvitesTokenAcceptIndexRouteImport } from './routes/api/product-lab/invites/$token/accept/index'
 import { Route as ApiProductLabOffersOfferIdBuildIndexRouteImport } from './routes/api/product-lab/offers/$offerId/build/index'
 import { Route as ApiProductLabOffersOfferIdDuplicateIndexRouteImport } from './routes/api/product-lab/offers/$offerId/duplicate/index'
@@ -828,16 +831,6 @@ const SetSetIdRoute = SetSetIdRouteImport.update({
   path: '/set/$setId',
   getParentRoute: () => rootRouteImport,
 } as any)
-const SocialIndexRoute = SocialIndexRouteImport.update({
-  id: '/social/',
-  path: '/social/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SocialSocialIdRoute = SocialSocialIdRouteImport.update({
-  id: '/social/$socialId',
-  path: '/social/$socialId',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const StorylineInviteTokenRoute = StorylineInviteTokenRouteImport.update({
   id: '/storyline-invite/$token',
   path: '/storyline-invite/$token',
@@ -1047,6 +1040,11 @@ const ApiPipelineMergeIngestIndexRoute =
     path: '/api/pipeline-merge-ingest/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPipelinePlanIndexRoute = ApiPipelinePlanIndexRouteImport.update({
+  id: '/api/pipeline-plan/',
+  path: '/api/pipeline-plan/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPipelineQueueIndexRoute = ApiPipelineQueueIndexRouteImport.update({
   id: '/api/pipeline-queue/',
   path: '/api/pipeline-queue/',
@@ -1084,6 +1082,11 @@ const ApiPipelineWebsitesIndexRoute =
 const ApiPlacesIndexRoute = ApiPlacesIndexRouteImport.update({
   id: '/api/places/',
   path: '/api/places/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPlansIndexRoute = ApiPlansIndexRouteImport.update({
+  id: '/api/plans/',
+  path: '/api/plans/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiPostingRulesIndexRoute = ApiPostingRulesIndexRouteImport.update({
@@ -2200,6 +2203,11 @@ const ApiPlacesPlaceIdIndexRoute = ApiPlacesPlaceIdIndexRouteImport.update({
   path: '/api/places/$placeId/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPlanPictureNameIndexRoute = ApiPlanPictureNameIndexRouteImport.update({
+  id: '/api/plan-picture/$name/',
+  path: '/api/plan-picture/$name/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPlanPlanIdIndexRoute = ApiPlanPlanIdIndexRouteImport.update({
   id: '/api/plan/$planId/',
   path: '/api/plan/$planId/',
@@ -2253,11 +2261,6 @@ const ApiRecorderCompleteIndexRoute =
 const ApiRecorderTokenIndexRoute = ApiRecorderTokenIndexRouteImport.update({
   id: '/api/recorder/token/',
   path: '/api/recorder/token/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiResearchClientsIndexRoute = ApiResearchClientsIndexRouteImport.update({
-  id: '/api/research/clients/',
-  path: '/api/research/clients/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiResearchIdeasIndexRoute = ApiResearchIdeasIndexRouteImport.update({
@@ -2391,17 +2394,6 @@ const ApiSocialMetaOffloadIndexRoute =
   ApiSocialMetaOffloadIndexRouteImport.update({
     id: '/api/social-meta/offload/',
     path: '/api/social-meta/offload/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiSocialSocialIdIndexRoute = ApiSocialSocialIdIndexRouteImport.update({
-  id: '/api/social/$socialId/',
-  path: '/api/social/$socialId/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const ApiSocialFromPipelineIndexRoute =
-  ApiSocialFromPipelineIndexRouteImport.update({
-    id: '/api/social/from-pipeline/',
-    path: '/api/social/from-pipeline/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiSourceTranscribeOffloadIndexRoute =
@@ -3307,6 +3299,16 @@ const ApiPlanPlanIdContentIndexRoute =
     path: '/api/plan/$planId/content/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPlanPlanIdItemsIndexRoute = ApiPlanPlanIdItemsIndexRouteImport.update({
+  id: '/api/plan/$planId/items/',
+  path: '/api/plan/$planId/items/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiPlanPlanIdLinksIndexRoute = ApiPlanPlanIdLinksIndexRouteImport.update({
+  id: '/api/plan/$planId/links/',
+  path: '/api/plan/$planId/links/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPlanPlanIdPageIndexRoute = ApiPlanPlanIdPageIndexRouteImport.update({
   id: '/api/plan/$planId/page/',
   path: '/api/plan/$planId/page/',
@@ -3316,6 +3318,18 @@ const ApiPlanPlanIdPlatformsIndexRoute =
   ApiPlanPlanIdPlatformsIndexRouteImport.update({
     id: '/api/plan/$planId/platforms/',
     path: '/api/plan/$planId/platforms/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPlanPlanIdResearchIndexRoute =
+  ApiPlanPlanIdResearchIndexRouteImport.update({
+    id: '/api/plan/$planId/research/',
+    path: '/api/plan/$planId/research/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPlanPlanIdUnlockIndexRoute =
+  ApiPlanPlanIdUnlockIndexRouteImport.update({
+    id: '/api/plan/$planId/unlock/',
+    path: '/api/plan/$planId/unlock/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiPostingConnectLinkTokenIndexRoute =
@@ -3370,12 +3384,6 @@ const ApiProvidersWebhookTokenIndexRoute =
   ApiProvidersWebhookTokenIndexRouteImport.update({
     id: '/api/providers/webhook/$token/',
     path: '/api/providers/webhook/$token/',
-    getParentRoute: () => rootRouteImport,
-  } as any)
-const ApiResearchClientsRunIndexRoute =
-  ApiResearchClientsRunIndexRouteImport.update({
-    id: '/api/research/clients/run/',
-    path: '/api/research/clients/run/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiScheduledCallsIdRunIndexRoute =
@@ -3666,6 +3674,18 @@ const ApiPlanPlanIdPlatformsPlatformIdIndexRoute =
     path: '/api/plan/$planId/platforms/$platformId/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPlanPlanIdResearchRunIndexRoute =
+  ApiPlanPlanIdResearchRunIndexRouteImport.update({
+    id: '/api/plan/$planId/research/run/',
+    path: '/api/plan/$planId/research/run/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPlanPlanIdVideoQueueIdIndexRoute =
+  ApiPlanPlanIdVideoQueueIdIndexRouteImport.update({
+    id: '/api/plan/$planId/video/$queueId/',
+    path: '/api/plan/$planId/video/$queueId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiProductLabInvitesTokenAcceptIndexRoute =
   ApiProductLabInvitesTokenAcceptIndexRouteImport.update({
     id: '/api/product-lab/invites/$token/accept/',
@@ -3814,7 +3834,6 @@ export interface FileRoutesByFullPath {
   '/plugins/submit': typeof PluginsSubmitRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/set/$setId': typeof SetSetIdRoute
-  '/social/$socialId': typeof SocialSocialIdRoute
   '/storyline-invite/$token': typeof StorylineInviteTokenRoute
   '/u/$handle': typeof UHandleRoute
   '/ugc/$ugcId': typeof UgcUgcIdRoute
@@ -3828,7 +3847,6 @@ export interface FileRoutesByFullPath {
   '/plan/': typeof PlanIndexRoute
   '/plugins/': typeof PluginsIndexRoute
   '/recorder/': typeof RecorderIndexRoute
-  '/social/': typeof SocialIndexRoute
   '/ugc/': typeof UgcIndexRoute
   '/upload/': typeof UploadIndexRoute
   '/worker/': typeof WorkerIndexRoute
@@ -3880,6 +3898,7 @@ export interface FileRoutesByFullPath {
   '/api/pipeline-group-fork/': typeof ApiPipelineGroupForkIndexRoute
   '/api/pipeline-import/': typeof ApiPipelineImportIndexRoute
   '/api/pipeline-merge-ingest/': typeof ApiPipelineMergeIngestIndexRoute
+  '/api/pipeline-plan/': typeof ApiPipelinePlanIndexRoute
   '/api/pipeline-queue/': typeof ApiPipelineQueueIndexRoute
   '/api/pipeline-ratio-adapt/': typeof ApiPipelineRatioAdaptIndexRoute
   '/api/pipeline-row-fork/': typeof ApiPipelineRowForkIndexRoute
@@ -3887,6 +3906,7 @@ export interface FileRoutesByFullPath {
   '/api/pipeline-webhook-forward/': typeof ApiPipelineWebhookForwardIndexRoute
   '/api/pipeline-websites/': typeof ApiPipelineWebsitesIndexRoute
   '/api/places/': typeof ApiPlacesIndexRoute
+  '/api/plans/': typeof ApiPlansIndexRoute
   '/api/posting-rules/': typeof ApiPostingRulesIndexRoute
   '/api/presence/': typeof ApiPresenceIndexRoute
   '/api/sets/': typeof ApiSetsIndexRoute
@@ -4076,6 +4096,7 @@ export interface FileRoutesByFullPath {
   '/api/pipeline-websites/$id/': typeof ApiPipelineWebsitesIdIndexRoute
   '/api/pipeline-websites/discover/': typeof ApiPipelineWebsitesDiscoverIndexRoute
   '/api/places/$placeId/': typeof ApiPlacesPlaceIdIndexRoute
+  '/api/plan-picture/$name/': typeof ApiPlanPictureNameIndexRoute
   '/api/plan/$planId/': typeof ApiPlanPlanIdIndexRoute
   '/api/plan/templates/': typeof ApiPlanTemplatesIndexRoute
   '/api/posting/connections/': typeof ApiPostingConnectionsIndexRoute
@@ -4086,7 +4107,6 @@ export interface FileRoutesByFullPath {
   '/api/product-lab/plan/': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete/': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token/': typeof ApiRecorderTokenIndexRoute
-  '/api/research/clients/': typeof ApiResearchClientsIndexRoute
   '/api/research/ideas/': typeof ApiResearchIdeasIndexRoute
   '/api/research/industry-accounts/': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/research/plan/': typeof ApiResearchPlanIndexRoute
@@ -4112,8 +4132,6 @@ export interface FileRoutesByFullPath {
   '/api/social-connections/typed/': typeof ApiSocialConnectionsTypedIndexRoute
   '/api/social-meta/job/': typeof ApiSocialMetaJobIndexRoute
   '/api/social-meta/offload/': typeof ApiSocialMetaOffloadIndexRoute
-  '/api/social/$socialId/': typeof ApiSocialSocialIdIndexRoute
-  '/api/social/from-pipeline/': typeof ApiSocialFromPipelineIndexRoute
   '/api/source-transcribe/offload/': typeof ApiSourceTranscribeOffloadIndexRoute
   '/api/source-vision/details/': typeof ApiSourceVisionDetailsIndexRoute
   '/api/source-vision/entity/': typeof ApiSourceVisionEntityIndexRoute
@@ -4271,8 +4289,12 @@ export interface FileRoutesByFullPath {
   '/api/pipelines/$pipelineId/avatar-calendar/': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
   '/api/plan/$planId/comments/': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content/': typeof ApiPlanPlanIdContentIndexRoute
+  '/api/plan/$planId/items/': typeof ApiPlanPlanIdItemsIndexRoute
+  '/api/plan/$planId/links/': typeof ApiPlanPlanIdLinksIndexRoute
   '/api/plan/$planId/page/': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms/': typeof ApiPlanPlanIdPlatformsIndexRoute
+  '/api/plan/$planId/research/': typeof ApiPlanPlanIdResearchIndexRoute
+  '/api/plan/$planId/unlock/': typeof ApiPlanPlanIdUnlockIndexRoute
   '/api/posting/connect-link/$token/': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId/': typeof ApiProductLabOffersOfferIdIndexRoute
   '/api/providers/$provider/browse/': typeof ApiProvidersProviderBrowseIndexRoute
@@ -4282,7 +4304,6 @@ export interface FileRoutesByFullPath {
   '/api/providers/jobs/$jobId/': typeof ApiProvidersJobsJobIdIndexRoute
   '/api/providers/jobs/mine/': typeof ApiProvidersJobsMineIndexRoute
   '/api/providers/webhook/$token/': typeof ApiProvidersWebhookTokenIndexRoute
-  '/api/research/clients/run/': typeof ApiResearchClientsRunIndexRoute
   '/api/scheduled-calls/$id/run/': typeof ApiScheduledCallsIdRunIndexRoute
   '/api/sets/$setId/generate-room/': typeof ApiSetsSetIdGenerateRoomIndexRoute
   '/api/sets/$setId/rooms/': typeof ApiSetsSetIdRoomsIndexRoute
@@ -4331,6 +4352,8 @@ export interface FileRoutesByFullPath {
   '/api/pipeline-websites/$id/pages/$pageId/': typeof ApiPipelineWebsitesIdPagesPageIdIndexRoute
   '/api/plan/$planId/content/$contentId/': typeof ApiPlanPlanIdContentContentIdIndexRoute
   '/api/plan/$planId/platforms/$platformId/': typeof ApiPlanPlanIdPlatformsPlatformIdIndexRoute
+  '/api/plan/$planId/research/run/': typeof ApiPlanPlanIdResearchRunIndexRoute
+  '/api/plan/$planId/video/$queueId/': typeof ApiPlanPlanIdVideoQueueIdIndexRoute
   '/api/product-lab/invites/$token/accept/': typeof ApiProductLabInvitesTokenAcceptIndexRoute
   '/api/product-lab/offers/$offerId/build/': typeof ApiProductLabOffersOfferIdBuildIndexRoute
   '/api/product-lab/offers/$offerId/duplicate/': typeof ApiProductLabOffersOfferIdDuplicateIndexRoute
@@ -4389,7 +4412,6 @@ export interface FileRoutesByTo {
   '/plugins/submit': typeof PluginsSubmitRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/set/$setId': typeof SetSetIdRoute
-  '/social/$socialId': typeof SocialSocialIdRoute
   '/storyline-invite/$token': typeof StorylineInviteTokenRoute
   '/u/$handle': typeof UHandleRoute
   '/ugc/$ugcId': typeof UgcUgcIdRoute
@@ -4403,7 +4425,6 @@ export interface FileRoutesByTo {
   '/plan': typeof PlanIndexRoute
   '/plugins': typeof PluginsIndexRoute
   '/recorder': typeof RecorderIndexRoute
-  '/social': typeof SocialIndexRoute
   '/ugc': typeof UgcIndexRoute
   '/upload': typeof UploadIndexRoute
   '/worker': typeof WorkerIndexRoute
@@ -4455,6 +4476,7 @@ export interface FileRoutesByTo {
   '/api/pipeline-group-fork': typeof ApiPipelineGroupForkIndexRoute
   '/api/pipeline-import': typeof ApiPipelineImportIndexRoute
   '/api/pipeline-merge-ingest': typeof ApiPipelineMergeIngestIndexRoute
+  '/api/pipeline-plan': typeof ApiPipelinePlanIndexRoute
   '/api/pipeline-queue': typeof ApiPipelineQueueIndexRoute
   '/api/pipeline-ratio-adapt': typeof ApiPipelineRatioAdaptIndexRoute
   '/api/pipeline-row-fork': typeof ApiPipelineRowForkIndexRoute
@@ -4462,6 +4484,7 @@ export interface FileRoutesByTo {
   '/api/pipeline-webhook-forward': typeof ApiPipelineWebhookForwardIndexRoute
   '/api/pipeline-websites': typeof ApiPipelineWebsitesIndexRoute
   '/api/places': typeof ApiPlacesIndexRoute
+  '/api/plans': typeof ApiPlansIndexRoute
   '/api/posting-rules': typeof ApiPostingRulesIndexRoute
   '/api/presence': typeof ApiPresenceIndexRoute
   '/api/sets': typeof ApiSetsIndexRoute
@@ -4651,6 +4674,7 @@ export interface FileRoutesByTo {
   '/api/pipeline-websites/$id': typeof ApiPipelineWebsitesIdIndexRoute
   '/api/pipeline-websites/discover': typeof ApiPipelineWebsitesDiscoverIndexRoute
   '/api/places/$placeId': typeof ApiPlacesPlaceIdIndexRoute
+  '/api/plan-picture/$name': typeof ApiPlanPictureNameIndexRoute
   '/api/plan/$planId': typeof ApiPlanPlanIdIndexRoute
   '/api/plan/templates': typeof ApiPlanTemplatesIndexRoute
   '/api/posting/connections': typeof ApiPostingConnectionsIndexRoute
@@ -4661,7 +4685,6 @@ export interface FileRoutesByTo {
   '/api/product-lab/plan': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token': typeof ApiRecorderTokenIndexRoute
-  '/api/research/clients': typeof ApiResearchClientsIndexRoute
   '/api/research/ideas': typeof ApiResearchIdeasIndexRoute
   '/api/research/industry-accounts': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/research/plan': typeof ApiResearchPlanIndexRoute
@@ -4687,8 +4710,6 @@ export interface FileRoutesByTo {
   '/api/social-connections/typed': typeof ApiSocialConnectionsTypedIndexRoute
   '/api/social-meta/job': typeof ApiSocialMetaJobIndexRoute
   '/api/social-meta/offload': typeof ApiSocialMetaOffloadIndexRoute
-  '/api/social/$socialId': typeof ApiSocialSocialIdIndexRoute
-  '/api/social/from-pipeline': typeof ApiSocialFromPipelineIndexRoute
   '/api/source-transcribe/offload': typeof ApiSourceTranscribeOffloadIndexRoute
   '/api/source-vision/details': typeof ApiSourceVisionDetailsIndexRoute
   '/api/source-vision/entity': typeof ApiSourceVisionEntityIndexRoute
@@ -4846,8 +4867,12 @@ export interface FileRoutesByTo {
   '/api/pipelines/$pipelineId/avatar-calendar': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
   '/api/plan/$planId/comments': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content': typeof ApiPlanPlanIdContentIndexRoute
+  '/api/plan/$planId/items': typeof ApiPlanPlanIdItemsIndexRoute
+  '/api/plan/$planId/links': typeof ApiPlanPlanIdLinksIndexRoute
   '/api/plan/$planId/page': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms': typeof ApiPlanPlanIdPlatformsIndexRoute
+  '/api/plan/$planId/research': typeof ApiPlanPlanIdResearchIndexRoute
+  '/api/plan/$planId/unlock': typeof ApiPlanPlanIdUnlockIndexRoute
   '/api/posting/connect-link/$token': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId': typeof ApiProductLabOffersOfferIdIndexRoute
   '/api/providers/$provider/browse': typeof ApiProvidersProviderBrowseIndexRoute
@@ -4857,7 +4882,6 @@ export interface FileRoutesByTo {
   '/api/providers/jobs/$jobId': typeof ApiProvidersJobsJobIdIndexRoute
   '/api/providers/jobs/mine': typeof ApiProvidersJobsMineIndexRoute
   '/api/providers/webhook/$token': typeof ApiProvidersWebhookTokenIndexRoute
-  '/api/research/clients/run': typeof ApiResearchClientsRunIndexRoute
   '/api/scheduled-calls/$id/run': typeof ApiScheduledCallsIdRunIndexRoute
   '/api/sets/$setId/generate-room': typeof ApiSetsSetIdGenerateRoomIndexRoute
   '/api/sets/$setId/rooms': typeof ApiSetsSetIdRoomsIndexRoute
@@ -4906,6 +4930,8 @@ export interface FileRoutesByTo {
   '/api/pipeline-websites/$id/pages/$pageId': typeof ApiPipelineWebsitesIdPagesPageIdIndexRoute
   '/api/plan/$planId/content/$contentId': typeof ApiPlanPlanIdContentContentIdIndexRoute
   '/api/plan/$planId/platforms/$platformId': typeof ApiPlanPlanIdPlatformsPlatformIdIndexRoute
+  '/api/plan/$planId/research/run': typeof ApiPlanPlanIdResearchRunIndexRoute
+  '/api/plan/$planId/video/$queueId': typeof ApiPlanPlanIdVideoQueueIdIndexRoute
   '/api/product-lab/invites/$token/accept': typeof ApiProductLabInvitesTokenAcceptIndexRoute
   '/api/product-lab/offers/$offerId/build': typeof ApiProductLabOffersOfferIdBuildIndexRoute
   '/api/product-lab/offers/$offerId/duplicate': typeof ApiProductLabOffersOfferIdDuplicateIndexRoute
@@ -4968,7 +4994,6 @@ export interface FileRoutesById {
   '/plugins/submit': typeof PluginsSubmitRoute
   '/set-invite/$token': typeof SetInviteTokenRoute
   '/set/$setId': typeof SetSetIdRoute
-  '/social/$socialId': typeof SocialSocialIdRoute
   '/storyline-invite/$token': typeof StorylineInviteTokenRoute
   '/u/$handle': typeof UHandleRoute
   '/ugc/$ugcId': typeof UgcUgcIdRoute
@@ -4982,7 +5007,6 @@ export interface FileRoutesById {
   '/plan/': typeof PlanIndexRoute
   '/plugins/': typeof PluginsIndexRoute
   '/recorder/': typeof RecorderIndexRoute
-  '/social/': typeof SocialIndexRoute
   '/ugc/': typeof UgcIndexRoute
   '/upload/': typeof UploadIndexRoute
   '/worker/': typeof WorkerIndexRoute
@@ -5034,6 +5058,7 @@ export interface FileRoutesById {
   '/api/pipeline-group-fork/': typeof ApiPipelineGroupForkIndexRoute
   '/api/pipeline-import/': typeof ApiPipelineImportIndexRoute
   '/api/pipeline-merge-ingest/': typeof ApiPipelineMergeIngestIndexRoute
+  '/api/pipeline-plan/': typeof ApiPipelinePlanIndexRoute
   '/api/pipeline-queue/': typeof ApiPipelineQueueIndexRoute
   '/api/pipeline-ratio-adapt/': typeof ApiPipelineRatioAdaptIndexRoute
   '/api/pipeline-row-fork/': typeof ApiPipelineRowForkIndexRoute
@@ -5041,6 +5066,7 @@ export interface FileRoutesById {
   '/api/pipeline-webhook-forward/': typeof ApiPipelineWebhookForwardIndexRoute
   '/api/pipeline-websites/': typeof ApiPipelineWebsitesIndexRoute
   '/api/places/': typeof ApiPlacesIndexRoute
+  '/api/plans/': typeof ApiPlansIndexRoute
   '/api/posting-rules/': typeof ApiPostingRulesIndexRoute
   '/api/presence/': typeof ApiPresenceIndexRoute
   '/api/sets/': typeof ApiSetsIndexRoute
@@ -5230,6 +5256,7 @@ export interface FileRoutesById {
   '/api/pipeline-websites/$id/': typeof ApiPipelineWebsitesIdIndexRoute
   '/api/pipeline-websites/discover/': typeof ApiPipelineWebsitesDiscoverIndexRoute
   '/api/places/$placeId/': typeof ApiPlacesPlaceIdIndexRoute
+  '/api/plan-picture/$name/': typeof ApiPlanPictureNameIndexRoute
   '/api/plan/$planId/': typeof ApiPlanPlanIdIndexRoute
   '/api/plan/templates/': typeof ApiPlanTemplatesIndexRoute
   '/api/posting/connections/': typeof ApiPostingConnectionsIndexRoute
@@ -5240,7 +5267,6 @@ export interface FileRoutesById {
   '/api/product-lab/plan/': typeof ApiProductLabPlanIndexRoute
   '/api/recorder/complete/': typeof ApiRecorderCompleteIndexRoute
   '/api/recorder/token/': typeof ApiRecorderTokenIndexRoute
-  '/api/research/clients/': typeof ApiResearchClientsIndexRoute
   '/api/research/ideas/': typeof ApiResearchIdeasIndexRoute
   '/api/research/industry-accounts/': typeof ApiResearchIndustryAccountsIndexRoute
   '/api/research/plan/': typeof ApiResearchPlanIndexRoute
@@ -5266,8 +5292,6 @@ export interface FileRoutesById {
   '/api/social-connections/typed/': typeof ApiSocialConnectionsTypedIndexRoute
   '/api/social-meta/job/': typeof ApiSocialMetaJobIndexRoute
   '/api/social-meta/offload/': typeof ApiSocialMetaOffloadIndexRoute
-  '/api/social/$socialId/': typeof ApiSocialSocialIdIndexRoute
-  '/api/social/from-pipeline/': typeof ApiSocialFromPipelineIndexRoute
   '/api/source-transcribe/offload/': typeof ApiSourceTranscribeOffloadIndexRoute
   '/api/source-vision/details/': typeof ApiSourceVisionDetailsIndexRoute
   '/api/source-vision/entity/': typeof ApiSourceVisionEntityIndexRoute
@@ -5425,8 +5449,12 @@ export interface FileRoutesById {
   '/api/pipelines/$pipelineId/avatar-calendar/': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
   '/api/plan/$planId/comments/': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content/': typeof ApiPlanPlanIdContentIndexRoute
+  '/api/plan/$planId/items/': typeof ApiPlanPlanIdItemsIndexRoute
+  '/api/plan/$planId/links/': typeof ApiPlanPlanIdLinksIndexRoute
   '/api/plan/$planId/page/': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms/': typeof ApiPlanPlanIdPlatformsIndexRoute
+  '/api/plan/$planId/research/': typeof ApiPlanPlanIdResearchIndexRoute
+  '/api/plan/$planId/unlock/': typeof ApiPlanPlanIdUnlockIndexRoute
   '/api/posting/connect-link/$token/': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId/': typeof ApiProductLabOffersOfferIdIndexRoute
   '/api/providers/$provider/browse/': typeof ApiProvidersProviderBrowseIndexRoute
@@ -5436,7 +5464,6 @@ export interface FileRoutesById {
   '/api/providers/jobs/$jobId/': typeof ApiProvidersJobsJobIdIndexRoute
   '/api/providers/jobs/mine/': typeof ApiProvidersJobsMineIndexRoute
   '/api/providers/webhook/$token/': typeof ApiProvidersWebhookTokenIndexRoute
-  '/api/research/clients/run/': typeof ApiResearchClientsRunIndexRoute
   '/api/scheduled-calls/$id/run/': typeof ApiScheduledCallsIdRunIndexRoute
   '/api/sets/$setId/generate-room/': typeof ApiSetsSetIdGenerateRoomIndexRoute
   '/api/sets/$setId/rooms/': typeof ApiSetsSetIdRoomsIndexRoute
@@ -5485,6 +5512,8 @@ export interface FileRoutesById {
   '/api/pipeline-websites/$id/pages/$pageId/': typeof ApiPipelineWebsitesIdPagesPageIdIndexRoute
   '/api/plan/$planId/content/$contentId/': typeof ApiPlanPlanIdContentContentIdIndexRoute
   '/api/plan/$planId/platforms/$platformId/': typeof ApiPlanPlanIdPlatformsPlatformIdIndexRoute
+  '/api/plan/$planId/research/run/': typeof ApiPlanPlanIdResearchRunIndexRoute
+  '/api/plan/$planId/video/$queueId/': typeof ApiPlanPlanIdVideoQueueIdIndexRoute
   '/api/product-lab/invites/$token/accept/': typeof ApiProductLabInvitesTokenAcceptIndexRoute
   '/api/product-lab/offers/$offerId/build/': typeof ApiProductLabOffersOfferIdBuildIndexRoute
   '/api/product-lab/offers/$offerId/duplicate/': typeof ApiProductLabOffersOfferIdDuplicateIndexRoute
@@ -5548,7 +5577,6 @@ export interface FileRouteTypes {
     | '/plugins/submit'
     | '/set-invite/$token'
     | '/set/$setId'
-    | '/social/$socialId'
     | '/storyline-invite/$token'
     | '/u/$handle'
     | '/ugc/$ugcId'
@@ -5562,7 +5590,6 @@ export interface FileRouteTypes {
     | '/plan/'
     | '/plugins/'
     | '/recorder/'
-    | '/social/'
     | '/ugc/'
     | '/upload/'
     | '/worker/'
@@ -5614,6 +5641,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-group-fork/'
     | '/api/pipeline-import/'
     | '/api/pipeline-merge-ingest/'
+    | '/api/pipeline-plan/'
     | '/api/pipeline-queue/'
     | '/api/pipeline-ratio-adapt/'
     | '/api/pipeline-row-fork/'
@@ -5621,6 +5649,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-webhook-forward/'
     | '/api/pipeline-websites/'
     | '/api/places/'
+    | '/api/plans/'
     | '/api/posting-rules/'
     | '/api/presence/'
     | '/api/sets/'
@@ -5810,6 +5839,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id/'
     | '/api/pipeline-websites/discover/'
     | '/api/places/$placeId/'
+    | '/api/plan-picture/$name/'
     | '/api/plan/$planId/'
     | '/api/plan/templates/'
     | '/api/posting/connections/'
@@ -5820,7 +5850,6 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan/'
     | '/api/recorder/complete/'
     | '/api/recorder/token/'
-    | '/api/research/clients/'
     | '/api/research/ideas/'
     | '/api/research/industry-accounts/'
     | '/api/research/plan/'
@@ -5846,8 +5875,6 @@ export interface FileRouteTypes {
     | '/api/social-connections/typed/'
     | '/api/social-meta/job/'
     | '/api/social-meta/offload/'
-    | '/api/social/$socialId/'
-    | '/api/social/from-pipeline/'
     | '/api/source-transcribe/offload/'
     | '/api/source-vision/details/'
     | '/api/source-vision/entity/'
@@ -6005,8 +6032,12 @@ export interface FileRouteTypes {
     | '/api/pipelines/$pipelineId/avatar-calendar/'
     | '/api/plan/$planId/comments/'
     | '/api/plan/$planId/content/'
+    | '/api/plan/$planId/items/'
+    | '/api/plan/$planId/links/'
     | '/api/plan/$planId/page/'
     | '/api/plan/$planId/platforms/'
+    | '/api/plan/$planId/research/'
+    | '/api/plan/$planId/unlock/'
     | '/api/posting/connect-link/$token/'
     | '/api/product-lab/offers/$offerId/'
     | '/api/providers/$provider/browse/'
@@ -6016,7 +6047,6 @@ export interface FileRouteTypes {
     | '/api/providers/jobs/$jobId/'
     | '/api/providers/jobs/mine/'
     | '/api/providers/webhook/$token/'
-    | '/api/research/clients/run/'
     | '/api/scheduled-calls/$id/run/'
     | '/api/sets/$setId/generate-room/'
     | '/api/sets/$setId/rooms/'
@@ -6065,6 +6095,8 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id/pages/$pageId/'
     | '/api/plan/$planId/content/$contentId/'
     | '/api/plan/$planId/platforms/$platformId/'
+    | '/api/plan/$planId/research/run/'
+    | '/api/plan/$planId/video/$queueId/'
     | '/api/product-lab/invites/$token/accept/'
     | '/api/product-lab/offers/$offerId/build/'
     | '/api/product-lab/offers/$offerId/duplicate/'
@@ -6123,7 +6155,6 @@ export interface FileRouteTypes {
     | '/plugins/submit'
     | '/set-invite/$token'
     | '/set/$setId'
-    | '/social/$socialId'
     | '/storyline-invite/$token'
     | '/u/$handle'
     | '/ugc/$ugcId'
@@ -6137,7 +6168,6 @@ export interface FileRouteTypes {
     | '/plan'
     | '/plugins'
     | '/recorder'
-    | '/social'
     | '/ugc'
     | '/upload'
     | '/worker'
@@ -6189,6 +6219,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-group-fork'
     | '/api/pipeline-import'
     | '/api/pipeline-merge-ingest'
+    | '/api/pipeline-plan'
     | '/api/pipeline-queue'
     | '/api/pipeline-ratio-adapt'
     | '/api/pipeline-row-fork'
@@ -6196,6 +6227,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-webhook-forward'
     | '/api/pipeline-websites'
     | '/api/places'
+    | '/api/plans'
     | '/api/posting-rules'
     | '/api/presence'
     | '/api/sets'
@@ -6385,6 +6417,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id'
     | '/api/pipeline-websites/discover'
     | '/api/places/$placeId'
+    | '/api/plan-picture/$name'
     | '/api/plan/$planId'
     | '/api/plan/templates'
     | '/api/posting/connections'
@@ -6395,7 +6428,6 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan'
     | '/api/recorder/complete'
     | '/api/recorder/token'
-    | '/api/research/clients'
     | '/api/research/ideas'
     | '/api/research/industry-accounts'
     | '/api/research/plan'
@@ -6421,8 +6453,6 @@ export interface FileRouteTypes {
     | '/api/social-connections/typed'
     | '/api/social-meta/job'
     | '/api/social-meta/offload'
-    | '/api/social/$socialId'
-    | '/api/social/from-pipeline'
     | '/api/source-transcribe/offload'
     | '/api/source-vision/details'
     | '/api/source-vision/entity'
@@ -6580,8 +6610,12 @@ export interface FileRouteTypes {
     | '/api/pipelines/$pipelineId/avatar-calendar'
     | '/api/plan/$planId/comments'
     | '/api/plan/$planId/content'
+    | '/api/plan/$planId/items'
+    | '/api/plan/$planId/links'
     | '/api/plan/$planId/page'
     | '/api/plan/$planId/platforms'
+    | '/api/plan/$planId/research'
+    | '/api/plan/$planId/unlock'
     | '/api/posting/connect-link/$token'
     | '/api/product-lab/offers/$offerId'
     | '/api/providers/$provider/browse'
@@ -6591,7 +6625,6 @@ export interface FileRouteTypes {
     | '/api/providers/jobs/$jobId'
     | '/api/providers/jobs/mine'
     | '/api/providers/webhook/$token'
-    | '/api/research/clients/run'
     | '/api/scheduled-calls/$id/run'
     | '/api/sets/$setId/generate-room'
     | '/api/sets/$setId/rooms'
@@ -6640,6 +6673,8 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id/pages/$pageId'
     | '/api/plan/$planId/content/$contentId'
     | '/api/plan/$planId/platforms/$platformId'
+    | '/api/plan/$planId/research/run'
+    | '/api/plan/$planId/video/$queueId'
     | '/api/product-lab/invites/$token/accept'
     | '/api/product-lab/offers/$offerId/build'
     | '/api/product-lab/offers/$offerId/duplicate'
@@ -6701,7 +6736,6 @@ export interface FileRouteTypes {
     | '/plugins/submit'
     | '/set-invite/$token'
     | '/set/$setId'
-    | '/social/$socialId'
     | '/storyline-invite/$token'
     | '/u/$handle'
     | '/ugc/$ugcId'
@@ -6715,7 +6749,6 @@ export interface FileRouteTypes {
     | '/plan/'
     | '/plugins/'
     | '/recorder/'
-    | '/social/'
     | '/ugc/'
     | '/upload/'
     | '/worker/'
@@ -6767,6 +6800,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-group-fork/'
     | '/api/pipeline-import/'
     | '/api/pipeline-merge-ingest/'
+    | '/api/pipeline-plan/'
     | '/api/pipeline-queue/'
     | '/api/pipeline-ratio-adapt/'
     | '/api/pipeline-row-fork/'
@@ -6774,6 +6808,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-webhook-forward/'
     | '/api/pipeline-websites/'
     | '/api/places/'
+    | '/api/plans/'
     | '/api/posting-rules/'
     | '/api/presence/'
     | '/api/sets/'
@@ -6963,6 +6998,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id/'
     | '/api/pipeline-websites/discover/'
     | '/api/places/$placeId/'
+    | '/api/plan-picture/$name/'
     | '/api/plan/$planId/'
     | '/api/plan/templates/'
     | '/api/posting/connections/'
@@ -6973,7 +7009,6 @@ export interface FileRouteTypes {
     | '/api/product-lab/plan/'
     | '/api/recorder/complete/'
     | '/api/recorder/token/'
-    | '/api/research/clients/'
     | '/api/research/ideas/'
     | '/api/research/industry-accounts/'
     | '/api/research/plan/'
@@ -6999,8 +7034,6 @@ export interface FileRouteTypes {
     | '/api/social-connections/typed/'
     | '/api/social-meta/job/'
     | '/api/social-meta/offload/'
-    | '/api/social/$socialId/'
-    | '/api/social/from-pipeline/'
     | '/api/source-transcribe/offload/'
     | '/api/source-vision/details/'
     | '/api/source-vision/entity/'
@@ -7158,8 +7191,12 @@ export interface FileRouteTypes {
     | '/api/pipelines/$pipelineId/avatar-calendar/'
     | '/api/plan/$planId/comments/'
     | '/api/plan/$planId/content/'
+    | '/api/plan/$planId/items/'
+    | '/api/plan/$planId/links/'
     | '/api/plan/$planId/page/'
     | '/api/plan/$planId/platforms/'
+    | '/api/plan/$planId/research/'
+    | '/api/plan/$planId/unlock/'
     | '/api/posting/connect-link/$token/'
     | '/api/product-lab/offers/$offerId/'
     | '/api/providers/$provider/browse/'
@@ -7169,7 +7206,6 @@ export interface FileRouteTypes {
     | '/api/providers/jobs/$jobId/'
     | '/api/providers/jobs/mine/'
     | '/api/providers/webhook/$token/'
-    | '/api/research/clients/run/'
     | '/api/scheduled-calls/$id/run/'
     | '/api/sets/$setId/generate-room/'
     | '/api/sets/$setId/rooms/'
@@ -7218,6 +7254,8 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id/pages/$pageId/'
     | '/api/plan/$planId/content/$contentId/'
     | '/api/plan/$planId/platforms/$platformId/'
+    | '/api/plan/$planId/research/run/'
+    | '/api/plan/$planId/video/$queueId/'
     | '/api/product-lab/invites/$token/accept/'
     | '/api/product-lab/offers/$offerId/build/'
     | '/api/product-lab/offers/$offerId/duplicate/'
@@ -7278,7 +7316,6 @@ export interface RootRouteChildren {
   PluginsSubmitRoute: typeof PluginsSubmitRoute
   SetInviteTokenRoute: typeof SetInviteTokenRoute
   SetSetIdRoute: typeof SetSetIdRoute
-  SocialSocialIdRoute: typeof SocialSocialIdRoute
   StorylineInviteTokenRoute: typeof StorylineInviteTokenRoute
   UHandleRoute: typeof UHandleRoute
   UgcUgcIdRoute: typeof UgcUgcIdRoute
@@ -7288,7 +7325,6 @@ export interface RootRouteChildren {
   PlanIndexRoute: typeof PlanIndexRoute
   PluginsIndexRoute: typeof PluginsIndexRoute
   RecorderIndexRoute: typeof RecorderIndexRoute
-  SocialIndexRoute: typeof SocialIndexRoute
   UgcIndexRoute: typeof UgcIndexRoute
   UploadIndexRoute: typeof UploadIndexRoute
   DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
@@ -7332,6 +7368,7 @@ export interface RootRouteChildren {
   ApiPipelineGroupForkIndexRoute: typeof ApiPipelineGroupForkIndexRoute
   ApiPipelineImportIndexRoute: typeof ApiPipelineImportIndexRoute
   ApiPipelineMergeIngestIndexRoute: typeof ApiPipelineMergeIngestIndexRoute
+  ApiPipelinePlanIndexRoute: typeof ApiPipelinePlanIndexRoute
   ApiPipelineQueueIndexRoute: typeof ApiPipelineQueueIndexRoute
   ApiPipelineRatioAdaptIndexRoute: typeof ApiPipelineRatioAdaptIndexRoute
   ApiPipelineRowForkIndexRoute: typeof ApiPipelineRowForkIndexRoute
@@ -7339,6 +7376,7 @@ export interface RootRouteChildren {
   ApiPipelineWebhookForwardIndexRoute: typeof ApiPipelineWebhookForwardIndexRoute
   ApiPipelineWebsitesIndexRoute: typeof ApiPipelineWebsitesIndexRoute
   ApiPlacesIndexRoute: typeof ApiPlacesIndexRoute
+  ApiPlansIndexRoute: typeof ApiPlansIndexRoute
   ApiPostingRulesIndexRoute: typeof ApiPostingRulesIndexRoute
   ApiPresenceIndexRoute: typeof ApiPresenceIndexRoute
   ApiSetsIndexRoute: typeof ApiSetsIndexRoute
@@ -7519,6 +7557,7 @@ export interface RootRouteChildren {
   ApiPipelineWebsitesIdIndexRoute: typeof ApiPipelineWebsitesIdIndexRoute
   ApiPipelineWebsitesDiscoverIndexRoute: typeof ApiPipelineWebsitesDiscoverIndexRoute
   ApiPlacesPlaceIdIndexRoute: typeof ApiPlacesPlaceIdIndexRoute
+  ApiPlanPictureNameIndexRoute: typeof ApiPlanPictureNameIndexRoute
   ApiPlanPlanIdIndexRoute: typeof ApiPlanPlanIdIndexRoute
   ApiPlanTemplatesIndexRoute: typeof ApiPlanTemplatesIndexRoute
   ApiPostingConnectionsIndexRoute: typeof ApiPostingConnectionsIndexRoute
@@ -7529,7 +7568,6 @@ export interface RootRouteChildren {
   ApiProductLabPlanIndexRoute: typeof ApiProductLabPlanIndexRoute
   ApiRecorderCompleteIndexRoute: typeof ApiRecorderCompleteIndexRoute
   ApiRecorderTokenIndexRoute: typeof ApiRecorderTokenIndexRoute
-  ApiResearchClientsIndexRoute: typeof ApiResearchClientsIndexRoute
   ApiResearchIdeasIndexRoute: typeof ApiResearchIdeasIndexRoute
   ApiResearchIndustryAccountsIndexRoute: typeof ApiResearchIndustryAccountsIndexRoute
   ApiResearchPlanIndexRoute: typeof ApiResearchPlanIndexRoute
@@ -7555,8 +7593,6 @@ export interface RootRouteChildren {
   ApiSocialConnectionsTypedIndexRoute: typeof ApiSocialConnectionsTypedIndexRoute
   ApiSocialMetaJobIndexRoute: typeof ApiSocialMetaJobIndexRoute
   ApiSocialMetaOffloadIndexRoute: typeof ApiSocialMetaOffloadIndexRoute
-  ApiSocialSocialIdIndexRoute: typeof ApiSocialSocialIdIndexRoute
-  ApiSocialFromPipelineIndexRoute: typeof ApiSocialFromPipelineIndexRoute
   ApiSourceTranscribeOffloadIndexRoute: typeof ApiSourceTranscribeOffloadIndexRoute
   ApiSourceVisionDetailsIndexRoute: typeof ApiSourceVisionDetailsIndexRoute
   ApiSourceVisionEntityIndexRoute: typeof ApiSourceVisionEntityIndexRoute
@@ -7713,8 +7749,12 @@ export interface RootRouteChildren {
   ApiPipelinesPipelineIdAvatarCalendarIndexRoute: typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
   ApiPlanPlanIdCommentsIndexRoute: typeof ApiPlanPlanIdCommentsIndexRoute
   ApiPlanPlanIdContentIndexRoute: typeof ApiPlanPlanIdContentIndexRoute
+  ApiPlanPlanIdItemsIndexRoute: typeof ApiPlanPlanIdItemsIndexRoute
+  ApiPlanPlanIdLinksIndexRoute: typeof ApiPlanPlanIdLinksIndexRoute
   ApiPlanPlanIdPageIndexRoute: typeof ApiPlanPlanIdPageIndexRoute
   ApiPlanPlanIdPlatformsIndexRoute: typeof ApiPlanPlanIdPlatformsIndexRoute
+  ApiPlanPlanIdResearchIndexRoute: typeof ApiPlanPlanIdResearchIndexRoute
+  ApiPlanPlanIdUnlockIndexRoute: typeof ApiPlanPlanIdUnlockIndexRoute
   ApiPostingConnectLinkTokenIndexRoute: typeof ApiPostingConnectLinkTokenIndexRoute
   ApiProductLabOffersOfferIdIndexRoute: typeof ApiProductLabOffersOfferIdIndexRoute
   ApiProvidersProviderBrowseIndexRoute: typeof ApiProvidersProviderBrowseIndexRoute
@@ -7724,7 +7764,6 @@ export interface RootRouteChildren {
   ApiProvidersJobsJobIdIndexRoute: typeof ApiProvidersJobsJobIdIndexRoute
   ApiProvidersJobsMineIndexRoute: typeof ApiProvidersJobsMineIndexRoute
   ApiProvidersWebhookTokenIndexRoute: typeof ApiProvidersWebhookTokenIndexRoute
-  ApiResearchClientsRunIndexRoute: typeof ApiResearchClientsRunIndexRoute
   ApiScheduledCallsIdRunIndexRoute: typeof ApiScheduledCallsIdRunIndexRoute
   ApiSetsSetIdGenerateRoomIndexRoute: typeof ApiSetsSetIdGenerateRoomIndexRoute
   ApiSetsSetIdRoomsIndexRoute: typeof ApiSetsSetIdRoomsIndexRoute
@@ -7773,6 +7812,8 @@ export interface RootRouteChildren {
   ApiPipelineWebsitesIdPagesPageIdIndexRoute: typeof ApiPipelineWebsitesIdPagesPageIdIndexRoute
   ApiPlanPlanIdContentContentIdIndexRoute: typeof ApiPlanPlanIdContentContentIdIndexRoute
   ApiPlanPlanIdPlatformsPlatformIdIndexRoute: typeof ApiPlanPlanIdPlatformsPlatformIdIndexRoute
+  ApiPlanPlanIdResearchRunIndexRoute: typeof ApiPlanPlanIdResearchRunIndexRoute
+  ApiPlanPlanIdVideoQueueIdIndexRoute: typeof ApiPlanPlanIdVideoQueueIdIndexRoute
   ApiProductLabInvitesTokenAcceptIndexRoute: typeof ApiProductLabInvitesTokenAcceptIndexRoute
   ApiProductLabOffersOfferIdBuildIndexRoute: typeof ApiProductLabOffersOfferIdBuildIndexRoute
   ApiProductLabOffersOfferIdDuplicateIndexRoute: typeof ApiProductLabOffersOfferIdDuplicateIndexRoute
@@ -8130,20 +8171,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SetSetIdRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/social/': {
-      id: '/social/'
-      path: '/social'
-      fullPath: '/social/'
-      preLoaderRoute: typeof SocialIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/social/$socialId': {
-      id: '/social/$socialId'
-      path: '/social/$socialId'
-      fullPath: '/social/$socialId'
-      preLoaderRoute: typeof SocialSocialIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
     '/storyline-invite/$token': {
       id: '/storyline-invite/$token'
       path: '/storyline-invite/$token'
@@ -8424,6 +8451,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPipelineMergeIngestIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/pipeline-plan/': {
+      id: '/api/pipeline-plan/'
+      path: '/api/pipeline-plan'
+      fullPath: '/api/pipeline-plan/'
+      preLoaderRoute: typeof ApiPipelinePlanIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/pipeline-queue/': {
       id: '/api/pipeline-queue/'
       path: '/api/pipeline-queue'
@@ -8471,6 +8505,13 @@ declare module '@tanstack/react-router' {
       path: '/api/places'
       fullPath: '/api/places/'
       preLoaderRoute: typeof ApiPlacesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/plans/': {
+      id: '/api/plans/'
+      path: '/api/plans'
+      fullPath: '/api/plans/'
+      preLoaderRoute: typeof ApiPlansIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/posting-rules/': {
@@ -9908,6 +9949,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlacesPlaceIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/plan-picture/$name/': {
+      id: '/api/plan-picture/$name/'
+      path: '/api/plan-picture/$name'
+      fullPath: '/api/plan-picture/$name/'
+      preLoaderRoute: typeof ApiPlanPictureNameIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/plan/$planId/': {
       id: '/api/plan/$planId/'
       path: '/api/plan/$planId'
@@ -9976,13 +10024,6 @@ declare module '@tanstack/react-router' {
       path: '/api/recorder/token'
       fullPath: '/api/recorder/token/'
       preLoaderRoute: typeof ApiRecorderTokenIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/research/clients/': {
-      id: '/api/research/clients/'
-      path: '/api/research/clients'
-      fullPath: '/api/research/clients/'
-      preLoaderRoute: typeof ApiResearchClientsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/research/ideas/': {
@@ -10158,20 +10199,6 @@ declare module '@tanstack/react-router' {
       path: '/api/social-meta/offload'
       fullPath: '/api/social-meta/offload/'
       preLoaderRoute: typeof ApiSocialMetaOffloadIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/social/$socialId/': {
-      id: '/api/social/$socialId/'
-      path: '/api/social/$socialId'
-      fullPath: '/api/social/$socialId/'
-      preLoaderRoute: typeof ApiSocialSocialIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/social/from-pipeline/': {
-      id: '/api/social/from-pipeline/'
-      path: '/api/social/from-pipeline'
-      fullPath: '/api/social/from-pipeline/'
-      preLoaderRoute: typeof ApiSocialFromPipelineIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/source-transcribe/offload/': {
@@ -11280,6 +11307,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlanPlanIdContentIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/plan/$planId/items/': {
+      id: '/api/plan/$planId/items/'
+      path: '/api/plan/$planId/items'
+      fullPath: '/api/plan/$planId/items/'
+      preLoaderRoute: typeof ApiPlanPlanIdItemsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/plan/$planId/links/': {
+      id: '/api/plan/$planId/links/'
+      path: '/api/plan/$planId/links'
+      fullPath: '/api/plan/$planId/links/'
+      preLoaderRoute: typeof ApiPlanPlanIdLinksIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/plan/$planId/page/': {
       id: '/api/plan/$planId/page/'
       path: '/api/plan/$planId/page'
@@ -11292,6 +11333,20 @@ declare module '@tanstack/react-router' {
       path: '/api/plan/$planId/platforms'
       fullPath: '/api/plan/$planId/platforms/'
       preLoaderRoute: typeof ApiPlanPlanIdPlatformsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/plan/$planId/research/': {
+      id: '/api/plan/$planId/research/'
+      path: '/api/plan/$planId/research'
+      fullPath: '/api/plan/$planId/research/'
+      preLoaderRoute: typeof ApiPlanPlanIdResearchIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/plan/$planId/unlock/': {
+      id: '/api/plan/$planId/unlock/'
+      path: '/api/plan/$planId/unlock'
+      fullPath: '/api/plan/$planId/unlock/'
+      preLoaderRoute: typeof ApiPlanPlanIdUnlockIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/posting/connect-link/$token/': {
@@ -11355,13 +11410,6 @@ declare module '@tanstack/react-router' {
       path: '/api/providers/webhook/$token'
       fullPath: '/api/providers/webhook/$token/'
       preLoaderRoute: typeof ApiProvidersWebhookTokenIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/api/research/clients/run/': {
-      id: '/api/research/clients/run/'
-      path: '/api/research/clients/run'
-      fullPath: '/api/research/clients/run/'
-      preLoaderRoute: typeof ApiResearchClientsRunIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/scheduled-calls/$id/run/': {
@@ -11707,6 +11755,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlanPlanIdPlatformsPlatformIdIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/plan/$planId/research/run/': {
+      id: '/api/plan/$planId/research/run/'
+      path: '/api/plan/$planId/research/run'
+      fullPath: '/api/plan/$planId/research/run/'
+      preLoaderRoute: typeof ApiPlanPlanIdResearchRunIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/plan/$planId/video/$queueId/': {
+      id: '/api/plan/$planId/video/$queueId/'
+      path: '/api/plan/$planId/video/$queueId'
+      fullPath: '/api/plan/$planId/video/$queueId/'
+      preLoaderRoute: typeof ApiPlanPlanIdVideoQueueIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/product-lab/invites/$token/accept/': {
       id: '/api/product-lab/invites/$token/accept/'
       path: '/api/product-lab/invites/$token/accept'
@@ -11968,7 +12030,6 @@ const rootRouteChildren: RootRouteChildren = {
   PluginsSubmitRoute: PluginsSubmitRoute,
   SetInviteTokenRoute: SetInviteTokenRoute,
   SetSetIdRoute: SetSetIdRoute,
-  SocialSocialIdRoute: SocialSocialIdRoute,
   StorylineInviteTokenRoute: StorylineInviteTokenRoute,
   UHandleRoute: UHandleRoute,
   UgcUgcIdRoute: UgcUgcIdRoute,
@@ -11978,7 +12039,6 @@ const rootRouteChildren: RootRouteChildren = {
   PlanIndexRoute: PlanIndexRoute,
   PluginsIndexRoute: PluginsIndexRoute,
   RecorderIndexRoute: RecorderIndexRoute,
-  SocialIndexRoute: SocialIndexRoute,
   UgcIndexRoute: UgcIndexRoute,
   UploadIndexRoute: UploadIndexRoute,
   DotwellKnownOauthProtectedResourceSplatRoute:
@@ -12025,6 +12085,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPipelineGroupForkIndexRoute: ApiPipelineGroupForkIndexRoute,
   ApiPipelineImportIndexRoute: ApiPipelineImportIndexRoute,
   ApiPipelineMergeIngestIndexRoute: ApiPipelineMergeIngestIndexRoute,
+  ApiPipelinePlanIndexRoute: ApiPipelinePlanIndexRoute,
   ApiPipelineQueueIndexRoute: ApiPipelineQueueIndexRoute,
   ApiPipelineRatioAdaptIndexRoute: ApiPipelineRatioAdaptIndexRoute,
   ApiPipelineRowForkIndexRoute: ApiPipelineRowForkIndexRoute,
@@ -12032,6 +12093,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPipelineWebhookForwardIndexRoute: ApiPipelineWebhookForwardIndexRoute,
   ApiPipelineWebsitesIndexRoute: ApiPipelineWebsitesIndexRoute,
   ApiPlacesIndexRoute: ApiPlacesIndexRoute,
+  ApiPlansIndexRoute: ApiPlansIndexRoute,
   ApiPostingRulesIndexRoute: ApiPostingRulesIndexRoute,
   ApiPresenceIndexRoute: ApiPresenceIndexRoute,
   ApiSetsIndexRoute: ApiSetsIndexRoute,
@@ -12219,6 +12281,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPipelineWebsitesIdIndexRoute: ApiPipelineWebsitesIdIndexRoute,
   ApiPipelineWebsitesDiscoverIndexRoute: ApiPipelineWebsitesDiscoverIndexRoute,
   ApiPlacesPlaceIdIndexRoute: ApiPlacesPlaceIdIndexRoute,
+  ApiPlanPictureNameIndexRoute: ApiPlanPictureNameIndexRoute,
   ApiPlanPlanIdIndexRoute: ApiPlanPlanIdIndexRoute,
   ApiPlanTemplatesIndexRoute: ApiPlanTemplatesIndexRoute,
   ApiPostingConnectionsIndexRoute: ApiPostingConnectionsIndexRoute,
@@ -12229,7 +12292,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProductLabPlanIndexRoute: ApiProductLabPlanIndexRoute,
   ApiRecorderCompleteIndexRoute: ApiRecorderCompleteIndexRoute,
   ApiRecorderTokenIndexRoute: ApiRecorderTokenIndexRoute,
-  ApiResearchClientsIndexRoute: ApiResearchClientsIndexRoute,
   ApiResearchIdeasIndexRoute: ApiResearchIdeasIndexRoute,
   ApiResearchIndustryAccountsIndexRoute: ApiResearchIndustryAccountsIndexRoute,
   ApiResearchPlanIndexRoute: ApiResearchPlanIndexRoute,
@@ -12256,8 +12318,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSocialConnectionsTypedIndexRoute: ApiSocialConnectionsTypedIndexRoute,
   ApiSocialMetaJobIndexRoute: ApiSocialMetaJobIndexRoute,
   ApiSocialMetaOffloadIndexRoute: ApiSocialMetaOffloadIndexRoute,
-  ApiSocialSocialIdIndexRoute: ApiSocialSocialIdIndexRoute,
-  ApiSocialFromPipelineIndexRoute: ApiSocialFromPipelineIndexRoute,
   ApiSourceTranscribeOffloadIndexRoute: ApiSourceTranscribeOffloadIndexRoute,
   ApiSourceVisionDetailsIndexRoute: ApiSourceVisionDetailsIndexRoute,
   ApiSourceVisionEntityIndexRoute: ApiSourceVisionEntityIndexRoute,
@@ -12439,8 +12499,12 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPipelinesPipelineIdAvatarCalendarIndexRoute,
   ApiPlanPlanIdCommentsIndexRoute: ApiPlanPlanIdCommentsIndexRoute,
   ApiPlanPlanIdContentIndexRoute: ApiPlanPlanIdContentIndexRoute,
+  ApiPlanPlanIdItemsIndexRoute: ApiPlanPlanIdItemsIndexRoute,
+  ApiPlanPlanIdLinksIndexRoute: ApiPlanPlanIdLinksIndexRoute,
   ApiPlanPlanIdPageIndexRoute: ApiPlanPlanIdPageIndexRoute,
   ApiPlanPlanIdPlatformsIndexRoute: ApiPlanPlanIdPlatformsIndexRoute,
+  ApiPlanPlanIdResearchIndexRoute: ApiPlanPlanIdResearchIndexRoute,
+  ApiPlanPlanIdUnlockIndexRoute: ApiPlanPlanIdUnlockIndexRoute,
   ApiPostingConnectLinkTokenIndexRoute: ApiPostingConnectLinkTokenIndexRoute,
   ApiProductLabOffersOfferIdIndexRoute: ApiProductLabOffersOfferIdIndexRoute,
   ApiProvidersProviderBrowseIndexRoute: ApiProvidersProviderBrowseIndexRoute,
@@ -12451,7 +12515,6 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProvidersJobsJobIdIndexRoute: ApiProvidersJobsJobIdIndexRoute,
   ApiProvidersJobsMineIndexRoute: ApiProvidersJobsMineIndexRoute,
   ApiProvidersWebhookTokenIndexRoute: ApiProvidersWebhookTokenIndexRoute,
-  ApiResearchClientsRunIndexRoute: ApiResearchClientsRunIndexRoute,
   ApiScheduledCallsIdRunIndexRoute: ApiScheduledCallsIdRunIndexRoute,
   ApiSetsSetIdGenerateRoomIndexRoute: ApiSetsSetIdGenerateRoomIndexRoute,
   ApiSetsSetIdRoomsIndexRoute: ApiSetsSetIdRoomsIndexRoute,
@@ -12517,6 +12580,8 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPlanPlanIdContentContentIdIndexRoute,
   ApiPlanPlanIdPlatformsPlatformIdIndexRoute:
     ApiPlanPlanIdPlatformsPlatformIdIndexRoute,
+  ApiPlanPlanIdResearchRunIndexRoute: ApiPlanPlanIdResearchRunIndexRoute,
+  ApiPlanPlanIdVideoQueueIdIndexRoute: ApiPlanPlanIdVideoQueueIdIndexRoute,
   ApiProductLabInvitesTokenAcceptIndexRoute:
     ApiProductLabInvitesTokenAcceptIndexRoute,
   ApiProductLabOffersOfferIdBuildIndexRoute:

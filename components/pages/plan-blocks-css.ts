@@ -11,7 +11,7 @@ const onAccent = designVar("onAccent");
 const link = designVar("link");
 const tint = designVar("tint");
 
-/** The packages, estimator and client plan blocks, printed with the other rules of site pages (site-page.tsx SITE_CSS). */
+/** The packages, estimator, research and pipeline blocks of plans, printed with the other rules of site pages (site-page.tsx SITE_CSS). */
 export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-small{color:${muted};font-size:14px;line-height:1.45;overflow-wrap:anywhere}
 .ael-c .ael-cp-muted{color:${muted};font-size:15px;overflow-wrap:anywhere}
@@ -46,6 +46,50 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-ideas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
 .ael-c .ael-cp-ideas h3{font-size:20px}
 .ael-c .ael-cp-help{margin-top:auto;padding-top:12px;border-top:1px solid ${border};color:${link};font-size:14px;font-weight:600}
+.ael-c .ael-cp-count{font-weight:600}
+.ael-c .ael-cp-count+*{margin-top:20px}
+.ael-c .ael-cp-name{max-width:320px}
+.ael-c .ael-cp-name+.ael-cp-posts{margin-top:24px}
+.ael-c .ael-cp-more{margin-top:24px}
+.ael-c .ael-cp-clip h3{font-size:17px;line-height:1.35;overflow-wrap:anywhere}
+.ael-c .ael-cp-clip:target{border-color:${accent};box-shadow:0 0 0 3px color-mix(in srgb,${accent} 28%,transparent)}
+.ael-c .ael-cp-clip .ael-media{margin:0}
+.ael-c .ael-cp-clip .ael-media video,.ael-c .ael-cp-clip .ael-media img{display:block;width:100%;max-height:min(70vh,560px);border-radius:12px;background:#000;object-fit:contain}
+.ael-c .ael-cp-clip .ael-media-gone{padding:28px 16px;border:1px dashed ${strong};border-radius:12px;color:${muted};font-size:14px;text-align:center}
+.ael-c .ael-cp-clip summary{min-height:28px;color:${link};font-size:15px;font-weight:600;cursor:pointer}
+.ael-c .ael-cp-clip details>*+*{margin-top:10px}
+.ael-c .ael-cp-lines{font-size:15px;white-space:pre-line;overflow-wrap:anywhere}
+.ael-c .ael-cp-answers{display:flex;flex-wrap:wrap;gap:8px;min-width:0;margin:0;padding:12px 0 0;border:0;border-top:1px solid ${border}}
+.ael-c .ael-cp-answers legend{float:left;width:100%;padding:0;color:${muted};font-size:14px}
+.ael-c .ael-cp-answers [aria-pressed="true"]::before{content:"";flex:none;width:6px;height:11px;margin:-3px 9px 0 2px;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(42deg)}
+.ael-c .ael-cp-answers .ael-btn-ghost[aria-pressed="true"]{background:${text};border-color:${text};color:${page}}
+.ael-c .ael-cp-comments{display:grid;gap:12px;font-size:15px;overflow-wrap:anywhere}
+.ael-c .ael-cp-comments li{padding-left:12px;border-left:2px solid ${border}}
+.ael-c .ael-cp-comments li>p:last-child{white-space:pre-line}
+.ael-c .ael-cp-field{display:grid;gap:6px;justify-items:start;font-size:14px;font-weight:600}
+.ael-c .ael-cp-field input,.ael-c .ael-cp-field textarea{width:100%;min-height:44px;padding:9px 12px;border:1px solid ${strong};border-radius:10px;background:${page};color:${text};font:inherit;font-size:16px;font-weight:400}
+.ael-c .ael-cp-field textarea{resize:vertical}
+.ael-c .ael-cp-calendar{display:grid;gap:40px}
+.ael-c .ael-cp-calendar h3{font-size:20px}
+.ael-c .ael-cp-days{margin:12px 0 0;padding:0;list-style:none}
+.ael-c .ael-cp-days>li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:8px 32px;padding:18px 0;border-top:1px solid ${border}}
+.ael-c .ael-cp-days>li>p{font-weight:600}
+.ael-c .ael-cp-days>li>ul{display:grid;gap:16px}
+.ael-c .ael-cp-days>li>ul>li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:4px 12px;overflow-wrap:anywhere}
+.ael-c .ael-cp-days time{color:${muted};font-variant-numeric:tabular-nums}
+.ael-c .ael-cp-accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px 24px}
+.ael-c .ael-cp-accounts li{display:flex;gap:12px;align-items:center;min-width:0;overflow-wrap:anywhere}
+.ael-c .ael-cp-avatar{display:grid;flex:none;place-items:center;width:44px;height:44px;overflow:hidden;border-radius:999px;background:${tint};color:${link};font-weight:700}
+.ael-c .ael-cp-avatar img{width:100%;height:100%;object-fit:cover}
+.ael-c .ael-cp-list{border-top:1px solid ${border}}
+.ael-c .ael-cp-list li{display:flex;gap:4px 24px;align-items:flex-start;justify-content:space-between;padding:14px 0;border-bottom:1px solid ${border};overflow-wrap:anywhere}
+.ael-c .ael-cp-list li>:first-child{min-width:0}
+.ael-c .ael-cp-send{max-width:560px;gap:16px}
+.ael-c .ael-cp-list+.ael-cp-send{margin-top:24px}
+.ael-c .ael-cp-send .ael-btn{align-self:flex-start}
+.ael-c .ael-letter-body{max-width:720px;margin:0 auto}
+.ael-c .ael-letter-body>*+*{margin-top:16px}
+.ael-c .ael-letter-logo{display:block;width:auto;max-width:220px;max-height:88px;object-fit:contain}
 .ael-c .ael-pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;align-items:stretch}
 .ael-c .ael-pk[data-count="1"]{max-width:440px}
 .ael-c .ael-pk-card{position:relative;display:flex;flex-direction:column;gap:14px;min-width:0;padding:32px 28px;border:1px solid ${border};border-radius:20px;background:${page};overflow-wrap:anywhere}
@@ -77,6 +121,9 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-es-slide output{font-weight:700;font-variant-numeric:tabular-nums}
 .ael-c .ael-es-slide input{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:${accent}}
 .ael-c .ael-es-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ael-c .ael-es-ways{display:flex;flex-wrap:wrap;gap:2px 20px;margin-bottom:12px}
+.ael-c .ael-es-ways label{display:flex;align-items:center;gap:8px;min-height:32px;font-size:15px;cursor:pointer}
+.ael-c .ael-es-ways input{width:18px;height:18px;margin:0;accent-color:${accent}}
 .ael-c .ael-es-entry{display:flex;flex-direction:column;justify-content:space-between;gap:6px;font-size:14px}
 .ael-c .ael-es-entry input{width:100%;min-height:44px;padding:8px 12px;border:1px solid ${strong};border-radius:10px;background:${page};color:${text};font:inherit;font-size:16px}
 .ael-c .ael-es-posts{font-size:18px;line-height:1.4}
@@ -85,6 +132,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-es thead th{padding-top:0;border-top:0;color:${muted};font-size:14px}
 .ael-c .ael-es td strong{font-size:20px;font-weight:700;overflow-wrap:anywhere}
 .ael-c .ael-es td:last-child strong{font-size:24px;font-weight:800;color:${link}}
+.ael-c .ael-es-all th{font-weight:700}
 .ael-c .ael-es-bar{display:block;height:6px;margin-top:8px;border-radius:3px;background:${raised}}
 .ael-c .ael-es-bar span{display:block;height:100%;border-radius:3px;background:${strong};transition:width .2s}
 .ael-c .ael-es td:last-child .ael-es-bar span{background:${accent}}
@@ -103,7 +151,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-es-side,.ael-c .ael-es-result{padding:22px 18px}
 }
 @media (max-width:560px){
-.ael-c .ael-cp-watch>li{grid-template-columns:minmax(0,1fr)}
+.ael-c .ael-cp-watch>li,.ael-c .ael-cp-days>li{grid-template-columns:minmax(0,1fr)}
 .ael-c .ael-es td strong{font-size:17px}
 .ael-c .ael-es td:last-child strong{font-size:19px}
 }

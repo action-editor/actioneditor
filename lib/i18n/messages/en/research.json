@@ -24,7 +24,7 @@
 			"saved": "Saved",
 			"industry": "My industry",
 			"plan": "Content Ideas",
-			"clients": "Clients"
+			"updates": "Email updates"
 		},
 		"close": "Close"
 	},
@@ -192,8 +192,26 @@
 		"notePlaceholder": "What do you like about it?",
 		"noteLabel": "What you like about this video",
 		"plan": "Content Ideas",
-		"planClient": "Client: {name}",
-		"planOther": "Someone else's Content Ideas",
-		"planApplies": "Used when its owner finds clip ideas or writes posts for this pipeline."
+		"planOther": "Another plan",
+		"planApplies": "Used when someone who can see that plan finds clip ideas or writes posts for this pipeline.",
+		"planPage": "This pipeline's plan page"
+	},
+	"updates": {
+		"title": "Plans in your email updates",
+		"about": "Your email updates are about these plans, first to last. Choose up to {max}.",
+		"none": "You have no plans yet. Make one with Plan link in a pipeline.",
+		"loading": "Loading…",
+		"loadFailed": "Your plans could not be loaded.",
+		"failed": "That was not saved. Try again.",
+		"newsletter": "Email updates come with the newsletter, and you do not get it now.",
+		"join": "Join the newsletter",
+		"up": "Move {name} up",
+		"down": "Move {name} down",
+		"take": "Take out",
+		"takeName": "Take out {name}",
+		"others": "Your other plans",
+		"add": "Add",
+		"addName": "Add {name}",
+		"full": "{max} are chosen. Take one out to add another."
 	}
 }

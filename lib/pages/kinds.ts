@@ -5,6 +5,7 @@
  */
 
 import { blockType } from "./blocks";
+import { planPipelineBlocks } from "./blocks/plan-pipeline";
 import { PLAN_COMMENTS, PROMOTION_SECTIONS, type SectionDef, UGC_SECTIONS } from "./sections";
 import { type PageBlock, PageInputError } from "./types";
 
@@ -37,6 +38,9 @@ export const HOMEPAGE_KIND: PageKind = {
 	maxBlocks: 60,
 };
 
+/** What a plan holds and no other page fills in: research, and what its pipeline has. */
+const PLAN_BLOCKS: readonly string[] = ["client-plan", ...planPipelineBlocks.map((b) => b.type)];
+
 /**
  * A page of the site owner's own at any free address (/press, /about): the
  * homepage's blocks without the live editor (lib/pages/site.ts). Made and
@@ -45,7 +49,7 @@ export const HOMEPAGE_KIND: PageKind = {
 export const SITE_KIND: PageKind = {
 	id: "site",
 	name: "Site page",
-	blockTypes: [...HOMEPAGE_KIND.blockTypes.filter((t) => t !== "editor"), "packages", "estimator", "client-plan", "plan-platforms", PLAN_COMMENTS],
+	blockTypes: [...HOMEPAGE_KIND.blockTypes.filter((t) => t !== "editor"), "packages", "estimator", ...PLAN_BLOCKS, "plan-platforms", PLAN_COMMENTS],
 	required: [],
 	once: ["header", "footer"],
 	maxBlocks: 60,
@@ -73,7 +77,7 @@ export const MEMBER_KIND: PageKind = {
 export const PROMOTION_KIND: PageKind = {
 	id: "promotion",
 	name: "Promotion plan",
-	blockTypes: ["hero", "heading", "text", "image", "video", "embed", "button", "features", "cards", "quote", "facts", "contact", "faq", "cta", "packages", "estimator", "client-plan", ...PROMOTION_SECTIONS.map((s) => s.type), PLAN_COMMENTS],
+	blockTypes: ["hero", "heading", "text", "image", "video", "embed", "button", "features", "cards", "quote", "facts", "contact", "faq", "cta", "packages", "estimator", ...PLAN_BLOCKS, ...PROMOTION_SECTIONS.map((s) => s.type), PLAN_COMMENTS],
 	required: [],
 	maxBlocks: 60,
 	sections: PROMOTION_SECTIONS,

@@ -202,8 +202,8 @@ test("an id an AI app made up is its first user's; one that looks like storage's
 		const w = world().transcribed(word, BEN, provider).pipeline("p-ana", ANA, [word], { provider });
 		assert.deepEqual(await opened(w, ANA, provider, undefined, word), NOTHING, provider);
 	}
-	const plan = world().transcribed(word, BEN, "social-board").pipeline("p-ana", ANA, [word], { provider: "social-board" });
-	assert.deepEqual(await opened(plan, ANA, "social-board", undefined, word), all, "a plan's sources are those of everybody who has the plan");
+	const page = world().transcribed(word, BEN, "Website").pipeline("p-ana", ANA, [word], { provider: "Website" });
+	assert.deepEqual(await opened(page, ANA, "Website", undefined, word), all, "a site's pages are those of everybody who has the pipeline");
 	// Somebody else's words under the id of one's own file, which no listing of ours has yet, do not take it away.
 	for (const id of [FILE, "6aebd2f1fd27ee9265fd1ca6"]) {
 		const w = world().transcribed(id, BEN, "url").transcribed(id, BEN, "Editor").transcribed(id, ANA).pipeline("p-ana", ANA, [id]);
@@ -415,9 +415,9 @@ test("a finished job's words are not saved over somebody else's, and a file of o
 	assert.equal((await saved(world().item(ANA, FILE).transcribed(FILE, BEN, "url"), "url")).rows[0]?.created_by, ANA);
 	assert.equal((await saved(world().item(BEN, FILE).transcribed(FILE, BEN, "url"), "url")).failed, "File not found");
 	assert.equal((await saved(world().transcribed("interview", BEN, "url"), "url", "interview")).failed, "File not found");
-	// A plan's words are everybody's who has the plan.
-	const plan = await saved(world().transcribed("plan-source", BEN, "social-board"), "social-board", "plan-source");
-	assert.deepEqual([plan.failed, plan.rows.length, "created_by" in (plan.rows[0] ?? {})], [null, 1, false]);
+	// A page's words are everybody's who has the pipeline.
+	const page = await saved(world().transcribed("page-1", BEN, "Website"), "Website", "page-1");
+	assert.deepEqual([page.failed, page.rows.length, "created_by" in (page.rows[0] ?? {})], [null, 1, false]);
 });
 
 // ─── Putting a file on a pipeline ────────────────────────────────────────────
@@ -478,10 +478,6 @@ test("every way a file gets onto a pipeline asks first", () => {
 	assert.equal(tool.match(/generation_settings: (?:\{ \.\.\.gen, selectedFiles \}|next),/g)?.length, 3);
 	assert.match(read("app/api/recorder/complete/route.ts"), /othersFiles\(supabase, claims\.userId, \[body\.fileId\]\)/);
 	assert.match(read("app/api/upload-link/complete/route.ts"), /othersFiles\(supabase, claims\.userId, \[body\.fileId\]\)/);
-	assert.equal(read("lib/social/pipeline.ts").match(/await withOwnFileNames\(supabase, \{/g)?.length, 2, "a social plan's import and its sync");
-	const board = read("app/api/social/[socialId]/route.ts");
-	assert.ok(board.indexOf("listReadableTranscriptFileIds(supabase, userId, fromProvider, [fromFileId])") > 0);
-	assert.ok(board.indexOf("listReadableTranscriptFileIds(supabase") < board.indexOf("await copyTranscriptToSocialBoard("), "a transcript is copied to a plan only for somebody who may read it");
 });
 
 test("a pipeline from an account's export file is saved with no more of others' files than any other", async () => {

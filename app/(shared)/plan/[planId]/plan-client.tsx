@@ -39,11 +39,14 @@ import { PlanPageTools } from "@/components/pages/plan-page-tools";
 import { ReportPage } from "@/components/pages/report-page";
 import { SitePage } from "@/components/pages/site-page";
 import { VisitorBlocks } from "@/components/pages/visitor-blocks";
-import { clientPlanSeed, fillWords } from "@/lib/pages/client-plan-seed";
+import { PlanOffer } from "@/components/plans/plan-offer";
+import { clientPlanSeed, fillWords, usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
 import { PROMOTION_KIND } from "@/lib/pages/kinds";
+import { addPlanLink, keepClaim, removePlanLink, sayOnPlan } from "@/lib/pages/plan-browser";
+import { addBefore, withPipelineBlocks } from "@/lib/pages/plan-items";
 import { PLAN_COMMENTS, type PlanVisitorSwitches, planVisitorRules, type SectionPageView, type VisitorRules } from "@/lib/pages/sections";
 import type { BlockViewContext, PageBlock } from "@/lib/pages/types";
-import type { PlanPageData } from "@/src/screens/shared-plan-server";
+import type { PlanFound, PlanPageData, StartOffer } from "@/src/screens/shared-plan-server";
 import {
 	ALLOWED_MEDIA_KINDS,
 	ALLOWED_OBJECTIVES,
@@ -224,14 +227,11 @@ function toEmbedSrc(url: string): string {
 
 interface PlanClientProps {
 	planId: string;
-	initialDetail: PromotionPlanDetail | null;
-	/** The site owner's settings for promotion plans (lib/pages/entries.ts promotionPageView): section order, what visitors may add, their blocks. */
-	view?: SectionPageView | null;
-	/** Its blocks, its research and what the viewer may do. Missing: a plan not made yet, or one drawn as it was before those. */
-	page?: PlanPageData | null;
+	/** `view`: the site owner's settings for promotion plans (lib/pages/entries.ts promotionPageView): section order, what visitors may add, their blocks. Null: there is no plan at this address yet. */
+	found: (PlanFound & { view: SectionPageView }) | null;
+	/** What starting one comes with, while there is none. */
+	offer?: StartOffer;
 }
-
-const OPEN_PAGE: PlanPageData = { edit: true, mine: false, locked: false, signedIn: false, build: false, blocks: null, research: null, researchId: null, client: null };
 
 /** Whether the viewer changes the plan, or only reads it, comments and answers. */
 const CanEditContext = createContext(true);
@@ -239,18 +239,13 @@ const CanEditContext = createContext(true);
 /** What visitors may add here (/admin → Pages → Page kinds); everything, as before, when the page has no settings. */
 const VisitorRulesContext = createContext<VisitorRules>({ comments: true, contentRows: true, blocks: [] });
 
-export function PlanClient({ planId, initialDetail, view = null, page = null }: PlanClientProps) {
-	const t = useTranslations("publicPages.planClient");
-	const [detail, setDetail] = useState<PromotionPlanDetail | null>(initialDetail);
-	const [planNotFound, setPlanNotFound] = useState(initialDetail === null);
-	const [creating, setCreating] = useState(false);
-	const [createError, setCreateError] = useState<string | null>(null);
+export function PlanClient({ planId, found, offer }: PlanClientProps) {
+	const [detail, setDetail] = useState<PromotionPlanDetail | null>(found?.detail ?? null);
 
 	const refreshDetail = useCallback(async () => {
 		try {
 			const res = await fetch(`/api/plan/${planId}`, { cache: "no-store" });
 			if (res.status === 404) {
-				setPlanNotFound(true);
 				setDetail(null);
 				return;
 			}
@@ -264,103 +259,69 @@ export function PlanClient({ planId, initialDetail, view = null, page = null }: 
 				contentComments: data.contentComments,
 				template: data.template,
 			});
-			setPlanNotFound(false);
 		} catch (err) {
 			console.error("[plan] refreshDetail failed:", err);
 		}
 	}, [planId]);
 
-	const createPlan = useCallback(async () => {
-		setCreating(true);
-		setCreateError(null);
-		try {
-			const res = await fetch(`/api/plan/${planId}`, { method: "PUT" });
-			if (!res.ok) {
-				const body = (await res.json().catch(() => ({}))) as { error?: string };
-				throw new Error(body.error ?? t("createFailedHttp", { status: res.status }));
-			}
-			// Loaded anew: what its maker may do with the page comes with it.
-			window.location.reload();
-		} catch (err) {
-			setCreateError(err instanceof Error ? err.message : t("createFailed"));
-		} finally {
-			setCreating(false);
-		}
-	}, [planId, t]);
+	if (!found || !detail) return <StartPlan planId={planId} offer={offer ?? { signedIn: found?.page.signedIn ?? false, free: false }} />;
 
-	if (planNotFound) {
-		return (
-			<NotFoundView
-				planId={planId}
-				creating={creating}
-				createError={createError}
-				onCreate={createPlan}
-			/>
-		);
-	}
-
-	if (!detail) {
-		return (
-			<div
-				data-plan-root
-				className="min-h-screen bg-gray-2 flex items-center justify-center"
-			>
-				<p className="text-gray-11">{t("loading")}</p>
-			</div>
-		);
-	}
-
+	const { view, page } = found;
 	return (
 		<VisitorRulesContext.Provider
 			value={
-				view?.siteVisitors
+				view.siteVisitors
 					? planVisitorRules(view.siteVisitors, detail.plan.visitors)
-					: (view?.visitors ?? { comments: true, contentRows: true, blocks: [] })
+					: (view.visitors ?? { comments: true, contentRows: true, blocks: [] })
 			}
 		>
-			<CanEditContext.Provider value={page?.edit ?? true}>
-				<PlanView planId={planId} detail={detail} setDetail={setDetail} refreshDetail={refreshDetail} view={view} page={page ?? OPEN_PAGE} />
+			<CanEditContext.Provider value={page.edit}>
+				<PlanView planId={planId} detail={detail} setDetail={setDetail} refreshDetail={refreshDetail} view={view} page={page} />
 			</CanEditContext.Provider>
 		</VisitorRulesContext.Provider>
 	);
 }
 
 // ---------------------------------------------------------------------------
-// "Plan does not exist" landing
+// An address without a plan: anyone may start one
 // ---------------------------------------------------------------------------
 
-interface NotFoundProps {
-	planId: string;
-	creating: boolean;
-	createError: string | null;
-	onCreate: () => void;
-}
-
-function NotFoundView({ planId, creating, createError, onCreate }: NotFoundProps) {
+function StartPlan({ planId, offer }: { planId: string; offer: StartOffer }) {
 	const t = useTranslations("publicPages.planClient");
+	const [state, setState] = useState<{ busy: boolean; problem: string }>({ busy: false, problem: "" });
+
+	async function start() {
+		setState({ busy: true, problem: "" });
+		try {
+			const res = await fetch(`/api/plan/${planId}`, { method: "PUT" });
+			const body = (await res.json().catch(() => ({}))) as { error?: string; claim?: string };
+			if (!res.ok) throw new Error(body.error ?? t("createFailedHttp", { status: res.status }));
+			if (body.claim) keepClaim(planId, body.claim);
+			// Loaded anew: what its maker may do with the page comes with it.
+			window.location.reload();
+		} catch (err) {
+			setState({ busy: false, problem: err instanceof Error ? err.message : t("createFailed") });
+		}
+	}
+
 	return (
-		<div
-			data-plan-root
-			className="min-h-screen bg-gray-2 flex items-center justify-center p-8"
-		>
-			<div className="max-w-lg w-full bg-gray-1 rounded-2xl shadow-sm border border-gray-6 p-8 text-center">
-				<div className="mx-auto w-12 h-12 rounded-full bg-emerald-2 text-emerald-11 flex items-center justify-center mb-4">
-					<Target className="w-6 h-6" />
+		<div data-plan-root className="flex min-h-screen items-center justify-center bg-gray-2 p-6">
+			<main className="w-full max-w-lg rounded-2xl border border-gray-6 bg-gray-1 p-8 text-center shadow-sm">
+				<div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-full bg-emerald-2 text-emerald-11">
+					<Target className="h-6 w-6" aria-hidden />
 				</div>
-				<h1 className="text-5 font-bold text-gray-12 mb-1">{t("notFound.title", { planId })}</h1>
-				<p className="text-2 text-gray-11 mb-6">
-					{t("notFound.body")}
-				</p>
-				{createError ? <p className="text-2 text-red-11 mb-4">{createError}</p> : null}
-				<button
-					type="button"
-					onClick={onCreate}
-					disabled={creating}
-					className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold rounded-lg px-5 py-2.5"
-				>
-					{creating ? t("notFound.creating") : t("notFound.create")}
+				<h1 className="mb-1 break-words text-5 font-bold text-gray-12">{t("notFound.title", { planId })}</h1>
+				<p className="mb-6 text-2 text-gray-11">{t(offer.signedIn ? "notFound.bodyMine" : "notFound.body")}</p>
+				{state.problem ? (
+					<p role="alert" className="mb-4 text-2 text-red-11">
+						{state.problem}
+					</p>
+				) : null}
+				<button type="button" onClick={() => void start()} disabled={state.busy} className="rounded-lg bg-emerald-700 px-5 py-2.5 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50">
+					{t(state.busy ? "notFound.creating" : "notFound.create")}
 				</button>
-			</div>
+				<PlanOffer offer={offer} path={`/plan/${planId}`} />
+			</main>
 		</div>
 	);
 }
@@ -374,7 +335,7 @@ interface PlanViewProps {
 	detail: PromotionPlanDetail;
 	setDetail: React.Dispatch<React.SetStateAction<PromotionPlanDetail | null>>;
 	refreshDetail: () => Promise<void>;
-	view: SectionPageView | null;
+	view: SectionPageView;
 	page: PlanPageData;
 }
 
@@ -798,21 +759,24 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 	/>
 		),
 	};
-	const layout = view?.layout ?? {
+	const layout = view.layout ?? {
 		main: ["plan-summary", "plan-objective", "plan-comparison"],
 		side: ["plan-insights"],
 		full: ["plan-platforms"],
 	};
 	const draw = (types: string[]) => types.map((type) => <Fragment key={type}>{sectionViews[type]?.()}</Fragment>);
 
-	// ---- The page: its own blocks, a client's usual page, or the sections ----
+	// ---- The page: its own blocks, a pipeline's usual page, or the sections ----
 	const { client, research, edit } = page;
-	const seed = clientPlanSeed((key, values) => seedWords(key as never, values as never));
+	const say = (key: string, values?: Record<string, string>) => seedWords(key as never, values as never);
+	const seed = clientPlanSeed(say);
+	const ofResearch = seed.filter((b) => b.type === "client-plan" || b.type === "estimator");
 	const usual: PageBlock[] = client
-		? (client.blocks ?? seed).filter((b) => PROMOTION_KIND.blockTypes.includes(b.type))
-		: [...layout.main, ...layout.side, ...layout.full].map((type) => ({ id: type, type, props: {} }));
-	const laidOut = draft ?? page.blocks ?? (client ? usual : null);
-	const words = { name: research?.name || plan.title, date: format.dateTime(new Date(research?.madeAt ?? plan.created_at), { dateStyle: "long" }) };
+		? withPipelineBlocks(client.blocks ?? seed, usualPipelineBlocks(say)).filter((b) => PROMOTION_KIND.blockTypes.includes(b.type))
+		: [...(research ? ofResearch : []), ...[...layout.main, ...layout.side, ...layout.full].map((type) => ({ id: type, type, props: {} }))];
+	const laidOut = draft ?? page.blocks ?? (client || research ? usual : null);
+	const withResearch = page.build && research && page.blocks && !page.blocks.some((b) => b.type === "client-plan") ? addBefore(page.blocks, ["plan-platforms", "estimator", "packages", PLAN_COMMENTS], ofResearch.filter((b) => !page.blocks?.some((had) => had.type === b.type))) : null;
+	const words = { name: plan.title.trim() || planId, date: format.dateTime(new Date(research?.madeAt ?? plan.created_at), { dateStyle: "long" }) };
 	const shown = laidOut && fillWords(laidOut.filter((b) => !b.hidden), words);
 	const drawsItself = shown?.some((b) => b.type === "plan-platforms");
 	if (shown && !drawsItself && !draft && detail.platforms.length > 0) {
@@ -821,6 +785,33 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 		shown.splice(at < 0 ? shown.length : at, 0, { id: "posts-to-approve", type: "plan-platforms", props: {} });
 	}
 	const separateComments = shown?.some((b) => b.type === PLAN_COMMENTS) ?? false;
+	// Its usual page says what there is; before there is anything, that it is being made.
+	const empty = !edit && client !== null && page.blocks === null && !research && !page.pipeline?.items.length && !page.pipeline?.dates.length && detail.content.length === 0;
+
+	// ---- What its blocks show of the pipeline, and what is said of it ----
+	const rules = useContext(VisitorRulesContext);
+	const change = (part: (was: PlanPageData) => Partial<PlanPageData>) => setPage((was) => ({ ...was, ...part(was) }));
+	const onPage: NonNullable<BlockViewContext["plan"]> = {
+		goals: page.goals,
+		pipeline: page.pipeline,
+		links: page.links,
+		edit,
+		comments: rules.comments,
+		adding: page.adding,
+		signedIn: page.signedIn,
+		say: async (key, said, by) => {
+			const now = await sayOnPlan(planId, key, said, by);
+			change(({ pipeline }) => ({ pipeline: pipeline && { ...pipeline, items: pipeline.items.map((item) => (item.key === key ? { ...item, ...now } : item)) } }));
+		},
+		addLink: async (link, by) => {
+			const added = await addPlanLink(planId, link, by);
+			change(({ links }) => ({ links: [...links, added] }));
+		},
+		removeLink: async (id) => {
+			await removePlanLink(planId, id);
+			change(({ links }) => ({ links: links.filter((l) => l.id !== id) }));
+		},
+	};
 
 	const tools = edit ? (
 		<PlanPageTools
@@ -828,28 +819,21 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 			page={page}
 			draft={draft}
 			usual={usual}
+			withResearch={withResearch}
 			saved={pageSaved}
 			onDraft={(blocks) => {
 				setDraft(blocks);
 				if (blocks) setPageSaved(false);
 			}}
-			onSaved={({ plan: found, research: researchId, ...change }) => {
+			onSaved={(saved) => {
 				setPageSaved(true);
-				setPage((was) => ({ ...was, ...change, ...(researchId === undefined ? {} : { research: found ?? null, researchId }) }));
-				// Research shows in blocks: a page without any is offered them, to save or leave.
-				if (researchId && page.build && !(page.blocks ?? usual).some((b) => b.type === "client-plan")) {
-					setDraft([...seed.filter((b) => b.type === "client-plan"), ...(page.blocks ?? usual)]);
-				}
+				change(() => saved);
 			}}
 		/>
 	) : null;
-	const header =
-		client || (shown && !edit) ? null : (
-			<HeaderBar planId={planId} title={plan.title} onRenameTitle={(v) => patchPlan({ title: v })} onRefresh={() => refreshDetail()} saveStatus={saveStatus} />
-		);
+	const header = shown && !edit ? null : <HeaderBar planId={planId} title={plan.title} onRenameTitle={(v) => patchPlan({ title: v })} onRefresh={() => refreshDetail()} saveStatus={saveStatus} />;
 	const visitors = <PlanVisitorBlocks planId={planId} view={view} switches={plan.visitors} canRemove={edit} />;
-	const switches =
-		edit && view?.siteVisitors ? <PlanVisitorSwitchesBox site={view.siteVisitors} switches={plan.visitors ?? {}} onChange={(visitors) => patchPlan({ visitors })} /> : null;
+	const switches = edit && view.siteVisitors ? <PlanVisitorSwitchesBox site={view.siteVisitors} switches={plan.visitors ?? {}} onChange={(visitors) => patchPlan({ visitors })} /> : null;
 
 	if (shown) {
 		const site = (
@@ -863,15 +847,18 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 					openHref={client?.links.openHref}
 					mcpUrl={client?.links.mcpUrl}
 					clientPlan={research ?? undefined}
+					packages={page.packages}
+					plan={onPage}
 					planSections={sectionViews}
 					addIdea={edit ? addIdea : undefined}
-					notice={client && research && !research.shared ? seedWords("draft") : undefined}
+					notice={page.on ? (empty ? t("page.empty") : undefined) : t("page.linkOff")}
 					wide
 				/>
 			</SeparateCommentsContext.Provider>
 		);
 		return (
-			<>
+			// The site's blocks have the site's colours, light in either theme, so the parts around them do too (plan.css).
+			<div data-plan-light className="light min-h-screen bg-gray-2">
 				<div className={draft ? "lg:grid lg:grid-cols-[minmax(320px,26rem)_minmax(0,1fr)]" : ""}>
 					<div data-plan-root className={`font-sans text-gray-12 ${header || tools ? "p-4" : ""} ${draft ? "lg:sticky lg:top-0 lg:max-h-screen lg:self-start lg:overflow-y-auto" : "md:px-8"}`}>
 						<div className="mx-auto max-w-6xl space-y-4">
@@ -886,7 +873,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 						<div className="mx-auto max-w-ui-984 space-y-8">
 							{visitors}
 							{switches}
-							{client ? null : <ReportPage plan={planId} />}
+							{page.report ? <ReportPage plan={planId} /> : null}
 						</div>
 					</div>
 				)}
@@ -895,7 +882,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 						{saveStatus.message ?? t("save.failed")}
 					</p>
 				) : null}
-			</>
+			</div>
 		);
 	}
 
@@ -907,6 +894,11 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 			<div className="max-w-6xl mx-auto space-y-8">
 				{header}
 				{tools}
+				{page.on ? null : (
+					<p role="status" className="rounded-lg border border-gray-6 bg-gray-1 p-4 text-2">
+						{t("page.linkOff")}
+					</p>
+				)}
 
 				{layout.main.length || layout.side.length ? (
 					<div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -994,9 +986,6 @@ function HeaderBar({ planId, title, onRenameTitle, onRefresh, saveStatus }: Head
 	return (
 		<div className="bg-gray-1 p-6 rounded-2xl shadow-sm border border-gray-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
 			<div className="flex items-center gap-3 min-w-0 flex-1">
-				<div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-black text-4 shrink-0">
-					EC
-				</div>
 				<div className="min-w-0 flex-1">
 					<p className="text-1 uppercase tracking-wider text-gray-11">{t("eyebrow")}</p>
 					{edit ? (
@@ -1020,7 +1009,7 @@ function HeaderBar({ planId, title, onRenameTitle, onRefresh, saveStatus }: Head
 						href={`${publicSiteOrigin()}/plan/${planId}`}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-11px text-gray-11 hover:text-emerald-12 mt-0.5 truncate block"
+						className="block truncate py-1 text-11px text-gray-11 hover:text-emerald-12"
 						title={t("openInNewTab")}
 					>
 						{publicSiteOrigin()}/plan/{planId}
@@ -3051,6 +3040,7 @@ function MediaSurface({
 			<iframe
 				src={toEmbedSrc(content.media_url)}
 				title={t("mediaTitle")}
+				referrerPolicy="strict-origin-when-cross-origin"
 				allow="autoplay; encrypted-media; picture-in-picture"
 				allowFullScreen
 				className="absolute inset-0 w-full h-full"

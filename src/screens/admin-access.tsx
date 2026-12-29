@@ -25,7 +25,7 @@ interface AdminProduct {
 	setup_fee: string;
 	unlocks: string[];
 	on_sale: boolean;
-	/** Shown at the foot of a client's plan (Research → Clients). */
+	/** Shown at the foot of the plans the site's owner makes. */
 	on_client_plans: boolean;
 	holders: number;
 	sold: number;

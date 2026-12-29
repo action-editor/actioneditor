@@ -37,6 +37,7 @@ test.beforeAll(async () => {
 	css = (await postcss([(tailwind.default ?? tailwind)()]).process(await readFile(from, "utf8"), { from })).css;
 	// Its first line asks Google for the font.
 	marketing = (await readFile(path.join(import.meta.dirname, "..", "..", "app", "theme", "marketing.css"), "utf8")).replace(/^@import.*$/m, "");
+	marketing += await readFile(path.join(import.meta.dirname, "..", "..", "app", "(shared)", "plan", "plan.css"), "utf8");
 });
 
 interface Site {
@@ -673,83 +674,322 @@ const REPORT = {
 	ownPosts: POSTS.own.posts,
 	marketPosts: [{ ...POSTS.own.posts[0], account: "nychomes", text: "What $2M buys in Queens", views: 812000, times: 9.6 }],
 };
-const CLIENT = { id: "00000000-0000-4000-8000-0000000000aa", name: "Jane Homes", website: "https://homes.com", accounts: [{ platform: "instagram", handle: "janehomes", profileUrl: "https://www.instagram.com/janehomes" }], industry: "real-estate", area: "world", place: "", report: null as unknown, madeAt: null as string | null, running: false, shared: false, path: "/plan/0123456789abcdef0123456789abcdef" };
+const NAME = "jane-homes";
+const RESEARCH = { name: "Jane Homes", website: "https://homes.com", accounts: [{ platform: "instagram", handle: "janehomes", profileUrl: "https://www.instagram.com/janehomes" }], madeAt: "2026-12-28T10:00:00Z", report: REPORT };
+/** What a plan page's server gives someone who only has the link, and `over`. */
+function planData(over: Record<string, unknown> = {}) {
+	return {
+		planId: NAME,
+		found: {
+			detail: {
+				plan: { id: NAME, title: "Jane Homes", intro: "", objective: "", objective_description: "", budget_type: "monthly", daily_budget: 0, end_date: null, estimates: {}, comparison: {}, shotstack_template_id: null, created_at: "2026-12-27T10:00:00Z", updated_at: "2026-12-27T10:00:00Z" },
+				platforms: [],
+				content: [],
+				planComments: [],
+				contentComments: {},
+				template: null,
+			},
+			view: { layout: { main: [], side: [], full: [] }, visitors: { comments: true, contentRows: false, blocks: [] }, entries: [] },
+			page: { edit: false, mine: false, locked: true, on: true, hasPassword: false, hasPipeline: true, unclaimed: false, signedIn: false, build: false, adding: true, blocks: null, goals: [], research: null, packages: [], pipeline: null, links: [], client: { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks: null }, report: false, ...over },
+		},
+	};
+}
+async function openPlan(page: Page, theme: "light" | "dark", over: Record<string, unknown> = {}, props: Record<string, unknown> = {}): Promise<void> {
+	await page.addStyleTag({ content: css });
+	await page.addStyleTag({ content: marketing });
+	await addSpecBundle(page, bundle);
+	await page.evaluate(([t, d]) => window.__onboarding.mountPlan(t, d as never), [theme, { ...planData(over), ...props }] as const);
+}
+/** Nothing axe finds, and nothing wider than a phone. */
+async function reads(page: Page, shot: string): Promise<void> {
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${shot}.png`, fullPage: true });
+	const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+	expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+}
+const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
+
+/** A plan's research on the server, with Claude's and Apify's parts played. */
+async function research(page: Page, over: Record<string, unknown> = {}) {
+	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], industry: "", area: "world", place: "", madeAt: null, running: false, industries: [{ id: "real-estate", label: "Real estate" }], signedIn: true, claude: "own", free: null, hasApify: true, ...over };
+	const done = { state, saved: [] as unknown[], steps: [] as string[], joined: 0, keyWorks: true };
+	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/research`, (route) => {
+		if (route.request().method() === "PATCH") {
+			const change = route.request().postDataJSON() as { accounts?: string[] };
+			done.saved.push(change);
+			if (change.accounts?.includes("nonsense")) return route.fulfill(json({ problem: "accounts" }, 400));
+			Object.assign(state, change, change.accounts ? { accounts: change.accounts.map((profileUrl) => ({ platform: "instagram", handle: "janehomes", profileUrl })) } : {});
+		}
+		return route.fulfill(json(state));
+	});
+	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/research/run`, (route) => {
+		const { step } = route.request().postDataJSON() as { step: string };
+		done.steps.push(step);
+		if (!done.keyWorks) return route.fulfill(json({ error: "Claude did not accept that key.", key: true }, 400));
+		if (step === "accounts") return route.fulfill(json({}, 502));
+		if (step === "business") Object.assign(state, { industry: "real-estate" });
+		if (step === "plan") Object.assign(state, { madeAt: "2026-12-29T10:00:00Z", ...(state.claude === "free" ? { claude: null, free: "used" } : {}) });
+		return route.fulfill(json({ ...state, failed: step === "posts" ? ["nychomes"] : [] }));
+	});
+	await page.route(`${HARNESS_ORIGIN}/api/account/newsletter`, (route) => {
+		done.joined++;
+		Object.assign(state, { claude: "free", free: null });
+		return route.fulfill(json({}));
+	});
+	return done;
+}
+
+const ITEMS = [
+	{ key: "video:a1", kind: "video", title: "Three things buyers miss", text: "Look up.\n\n#homes", src: "https://files.example/a1.mp4", seconds: 34, source: "", posts: [{ platform: "instagram", account: "janehomes", text: "" }], at: "2027-01-04T14:00:00Z", answer: { status: "approved", by: "Jane", at: "2026-12-28T10:00:00Z" }, comments: [] },
+	{ key: "video:a2", kind: "video", title: "Tour of the kitchen", text: "", src: "https://files.example/a2.mp4", seconds: 21, source: "", posts: [], at: null, answer: null, comments: [{ id: "c1", by: "Sam", text: "Can the price be first?", at: "2026-12-28T10:00:00Z" }] },
+	{ key: "clip:b1", kind: "clip", title: "Why listings sit", text: "Most sit because of the first photo.", src: null, seconds: 40, source: "Interview", posts: [], at: null, answer: null, comments: [] },
+];
+const PIPELINE = {
+	items: ITEMS,
+	dates: [
+		{ id: "d1", title: "Three things buyers miss", at: "2027-01-04T14:00:00Z", posted: false, places: [{ platform: "instagram", account: "janehomes", url: "" }] },
+		{ id: "d2", title: "Moving day", at: "2026-12-20T14:00:00Z", posted: true, places: [{ platform: "tiktok", account: "janehomes", url: "https://www.tiktok.com/@janehomes/video/1" }] },
+	],
+	accounts: [{ platform: "instagram", name: "janehomes", avatarUrl: "", profileUrl: "https://www.instagram.com/janehomes" }],
+	sources: [{ name: "Interview", seconds: 1840 }],
+	logo: "",
+};
 
 for (const theme of ["light", "dark"] as const) {
-	test(`a client is added, its plan made in three steps, and its link turned on, on a phone and past axe (${theme})`, async ({ page }) => {
+	test(`whoever has the link approves a video, asks for changes, comments and leaves a link, on a phone and past axe (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);
-		await business(page);
-		const state = { clients: [] as Array<typeof CLIENT>, industries: [{ id: "real-estate", label: "Real estate" }], hasClaude: true, hasApify: true };
+		await page.route("https://files.example/**", (route) => route.fulfill({ status: 404, body: "" }));
+		const sent: Array<Record<string, unknown>> = [];
+		const said: Record<string, { answer: unknown; comments: unknown[] }> = Object.fromEntries(ITEMS.map((i) => [i.key, { answer: i.answer, comments: [...i.comments] }]));
+		let works = false;
+		await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/items`, (route) => {
+			const body = route.request().postDataJSON() as { key: string; status?: string; comment?: string; name: string };
+			sent.push(body);
+			if (!works) return route.fulfill(json({ error: "no" }, 500));
+			const now = said[body.key];
+			const at = "2026-12-29T10:00:00Z";
+			if (body.status !== undefined) now.answer = body.status ? { status: body.status, by: body.name, at } : null;
+			if (body.comment) now.comments.push({ id: `c${sent.length}`, by: body.name, text: body.comment, at });
+			return route.fulfill(json(now));
+		});
+		await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/links`, (route) => {
+			const body = route.request().postDataJSON() as { url: string; note: string; name: string };
+			sent.push(body);
+			return route.fulfill(json({ id: "l1", url: `https://${body.url}`, note: body.note, by: body.name, at: "2026-12-29T10:00:00Z", mine: false }, 201));
+		});
+		await openPlan(page, theme, { pipeline: PIPELINE });
+
+		// What waits is first, with nothing of the page's tools.
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Content plan for Jane Homes");
+		await expect(page.locator("[data-plan-tools]")).toHaveCount(0);
+		await expect(page.getByText("2 wait for your answer.")).toBeVisible();
+		const cards = page.locator(".ael-cp-clip");
+		await expect(cards.locator("h3")).toHaveText(["Tour of the kitchen", "Why listings sit", "Three things buyers miss"]);
+		await expect(cards.nth(1)).toContainText("Clip idea · 0:40 · Interview");
+		await expect(cards.nth(2)).toContainText("Approved by Jane, Dec 28, 2026");
+
+		await page.getByLabel("Your name").first().fill("Jane");
+		await cards.nth(0).getByRole("button", { name: "Approve" }).click();
+		await expect(cards.nth(0).getByRole("alert")).toHaveText("That didn't work. Try again.");
+		works = true;
+		await cards.nth(0).getByRole("button", { name: "Approve" }).click();
+		await expect(cards.nth(0).getByRole("group", { name: "Approved by Jane, Dec 29, 2026" })).toBeVisible();
+		await expect(cards.nth(0).getByRole("button", { name: "Approve" })).toHaveAttribute("aria-pressed", "true");
+		await expect(cards.locator("h3")).toHaveText(["Tour of the kitchen", "Why listings sit", "Three things buyers miss"]);
+		// Asking for changes goes on to say which.
+		await cards.nth(1).getByRole("button", { name: "Ask for changes" }).click();
+		await expect(cards.nth(1).getByLabel("What should change?")).toBeFocused();
+		await page.keyboard.type("Say the street first");
+		await cards.nth(1).getByRole("button", { name: "Send" }).click();
+		await expect(cards.nth(1).getByRole("listitem")).toContainText("Say the street first");
+		await expect(page.getByText("Nothing waits for your answer.")).toBeVisible();
+		// The same button again takes an answer back.
+		await cards.nth(0).getByRole("button", { name: "Approve" }).click();
+		await expect(page.getByText("1 waits for your answer.")).toBeVisible();
+		expect(sent.slice(1)).toEqual([
+			{ key: "video:a2", status: "approved", name: "Jane" },
+			{ key: "clip:b1", status: "rejected", name: "Jane" },
+			{ key: "clip:b1", comment: "Say the street first", name: "Jane" },
+			{ key: "video:a2", status: "", name: "Jane" },
+		]);
+
+		const next = page.locator(".ael-cp-calendar section").first();
+		await expect(next).toContainText("Coming up");
+		await expect(next).toContainText("Monday, January 4, 2027");
+		await expect(page.getByRole("link", { name: "See the post" })).toHaveAttribute("href", "https://www.tiktok.com/@janehomes/video/1");
+
+		await page.getByLabel("Web address").fill("drive.example/footage");
+		await page.getByLabel("What is it? (optional)").fill("Drone footage");
+		await page.getByRole("button", { name: "Add link" }).click();
+		await expect(page.getByRole("link", { name: "drive.example/footage" })).toHaveAttribute("href", "https://drive.example/footage");
+		await expect(page.getByLabel("Web address")).toHaveValue("");
+		expect(sent.at(-1)).toEqual({ url: "drive.example/footage", note: "Drone footage", name: "Jane" });
+		await reads(page, `plan-visitor-${theme}`);
+	});
+
+	test(`a plan's maker says what it is for and has it researched, on a phone and past axe (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const done = await research(page, { hasApify: false });
+		await openPlan(page, theme, { edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null });
+		const form = page.locator("[data-plan-research]");
+		await expect(form.getByRole("link", { name: "Settings → Keys" })).toHaveAttribute("href", "/app/media?settings=api-keys");
+		await form.getByLabel("Get more leads").check();
+		await form.getByLabel("Website").fill("homes.com");
+		await form.getByLabel("Social profiles").fill("nonsense");
+		await form.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(form.getByRole("alert")).toBeVisible();
+		await form.getByLabel("Social profiles").fill("https://www.instagram.com/janehomes\n");
+		await reads(page, `plan-research-${theme}`);
+		// A key that does not work stops it.
+		done.keyWorks = false;
+		await form.getByRole("button", { name: "Run the analysis" }).click();
+		await expect(form.getByRole("alert")).toHaveText("Your key could not be used: Claude did not accept that key.");
+		expect(done.saved.at(-1)).toEqual({ goals: ["get-leads"], website: "homes.com", accounts: ["https://www.instagram.com/janehomes"], industry: "", area: "world" });
+		expect(done.steps).toEqual(["business"]);
+		// With an Apify key added in another tab posts are read too; a lookup that fails stops nothing.
+		done.keyWorks = true;
+		done.state.hasApify = true;
+		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+		await expect(form.getByRole("link", { name: "Settings → Keys" })).toHaveCount(0);
+		await form.getByRole("button", { name: "Run the analysis" }).click();
+		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "plan"]);
+	});
+
+	test(`the first analysis is free for whoever joins the newsletter, and one made elsewhere is waited for (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const done = await research(page, { claude: null, free: "newsletter", hasApify: false, industry: "real-estate" });
+		await openPlan(page, theme, { edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null });
+		const form = page.locator("[data-plan-research]");
+		const run = form.getByRole("button", { name: "Run the analysis" });
+		await expect(run).toBeDisabled();
+		await expect(form).toContainText("Your first analysis is free with our newsletter");
+		await form.getByLabel("Send me the newsletter. I can leave it any time.").check();
+		await reads(page, `plan-free-${theme}`);
+		await run.click();
+		await expect.poll(() => done.steps).toEqual(["accounts", "plan"]);
+		expect(done.joined).toBe(1);
+	});
+
+	test(`a pipeline gets its plan link, reads what was answered, and sets who opens it, past axe (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		await research(page);
+		const PIPE = "00000000-0000-4000-8000-00000000000a";
+		const none = { plan: null as unknown, ideas: [], said: [] as unknown[], links: [] as unknown[], free: [{ id: "old-plan", title: "An old plan" }] };
+		let state = { ...none };
 		const sent: Array<{ method: string; body: Record<string, unknown> }> = [];
-		const steps: unknown[] = [];
-		let key = false;
-		await page.route(`${HARNESS_ORIGIN}/api/research/clients`, (route) => {
+		await page.route(`${HARNESS_ORIGIN}/api/pipeline-plan*`, (route) => {
 			const method = route.request().method();
 			if (method !== "GET") {
-				const body = route.request().postDataJSON() as Record<string, unknown>;
+				const body = route.request().postDataJSON() as { pipelineId: string; plan?: string };
 				sent.push({ method, body });
-				if (method === "POST" && body.industry === "") return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ problem: "industry" }) });
-				if (method === "POST") state.clients = [{ ...CLIENT }];
-				if (method === "PATCH") Object.assign(state.clients[0], body);
-				if (method === "DELETE") state.clients = [];
+				if (body.plan === "taken-name") return route.fulfill(json({ error: "taken", problem: "taken" }, 409));
+				state = method === "DELETE" ? { ...none } : { ...none, plan: { name: body.plan, title: "Jane Homes", on: true, hasPassword: false, steerId: "content-plan:plan:p1" }, free: [] };
 			}
-			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) });
+			return route.fulfill(json(state));
 		});
-		await page.route(`${HARNESS_ORIGIN}/api/research/clients/run`, (route) => {
-			const { step } = route.request().postDataJSON() as { step: string };
-			steps.push(step);
-			if (!key) return route.fulfill({ status: 400, contentType: "application/json", body: JSON.stringify({ error: "Add your Claude key.", key: true }) });
-			if (step === "accounts") return route.fulfill({ status: 502, contentType: "application/json", body: "{}" });
-			if (step === "plan") Object.assign(state.clients[0], { report: REPORT, madeAt: "2026-12-28T10:00:00Z" });
-			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ ...state, failed: step === "posts" ? ["nychomes"] : [] }) });
+		await page.route(`${HARNESS_ORIGIN}/api/plan/*/page`, (route) => {
+			const body = route.request().postDataJSON() as { on?: boolean; password?: string };
+			sent.push({ method: "PUT", body });
+			return route.fulfill(json({ ...(body.on === undefined ? {} : { on: body.on }), ...(body.password === undefined ? {} : { hasPassword: body.password !== "" }) }));
 		});
 		await page.addStyleTag({ content: css });
 		await addSpecBundle(page, bundle);
-		await page.evaluate((t) => window.__onboarding.mountPage(t, "clients"), theme);
+		await page.evaluate((t) => window.__onboarding.mountPage(t, "plan-link"), theme);
 
-		await page.getByRole("button", { name: "Add a client" }).click();
-		await page.getByLabel("Business name").fill("Jane Homes");
-		await page.getByLabel("Website").fill("homes.com");
-		await page.getByLabel("Social profiles").fill("https://www.instagram.com/janehomes\n");
-		await page.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(page.getByRole("alert")).toHaveText("Pick an industry from the list.");
-		await page.getByRole("combobox", { name: "Industry" }).fill("real");
-		await page.getByRole("option", { name: "Real estate" }).click();
-		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/client-form-${theme}.png`, fullPage: true });
-		await page.getByRole("button", { name: "Save", exact: true }).click();
-		const make = page.getByRole("button", { name: "Make plan: Jane Homes" });
-		await expect(make).toBeVisible();
-		expect(sent.at(-1)?.body).toEqual({ name: "Jane Homes", website: "homes.com", accounts: ["https://www.instagram.com/janehomes"], industry: "real-estate", area: "world" });
+		const box = page.locator("[data-plan-link-box]");
+		const window_ = page.locator("[data-plan-window]");
+		await box.getByRole("button", { name: "Create plan link" }).click();
+		// The pipeline's name, and letters nobody guesses.
+		await expect(window_.getByLabel("Name in the link")).toHaveValue(/^jane-homes-[a-z0-9]{5}$/);
+		await reads(page, `plan-link-create-${theme}`);
+		await window_.getByLabel("Name in the link").fill("Taken Name");
+		await window_.getByRole("button", { name: "Create plan link" }).click();
+		await expect(window_.getByRole("alert")).toHaveText("There is a plan with that name already. Pick another name.");
+		await window_.getByLabel("Name in the link").fill("Jane Homes!");
+		await window_.getByRole("button", { name: "Create plan link" }).click();
+		expect(sent.map((s) => s.body)).toEqual([{ pipelineId: PIPE, plan: "taken-name" }, { pipelineId: PIPE, plan: "jane-homes" }]);
+		// Nothing was answered yet: what there is to do is the analysis.
+		await expect(window_.locator("[data-plan-research]")).toBeVisible();
+		await window_.getByRole("button", { name: "Link and password" }).click();
+		await window_.getByLabel("Anyone with the link can open it").click();
+		await expect(window_.getByText("Only you and the people of its pipeline can open it now.")).toBeVisible();
+		await window_.getByLabel("Password (optional)").fill("open sesame");
+		await window_.getByRole("button", { name: "Set password" }).click();
+		await expect(window_.getByLabel("New password")).toHaveValue("");
+		expect(sent.slice(2)).toEqual([{ method: "PUT", body: { on: false } }, { method: "PUT", body: { password: "open sesame" } }]);
+		await reads(page, `plan-link-who-${theme}`);
+		await window_.getByRole("button", { name: "Close" }).click();
+		await expect(box).toContainText("/plan/jane-homes");
+		await expect(box).toContainText("The link is off.");
 
-		// A key that does not work stops it; a lookup that fails does not.
-		await make.click();
-		await expect(page.getByRole("alert")).toHaveText("Your key could not be used: Add your Claude key.");
-		expect(steps).toEqual(["accounts"]);
-		key = true;
-		await make.click();
-		await expect(page.getByText("No new top accounts were looked up. Not read: nychomes.")).toBeVisible();
-		expect(steps).toEqual(["accounts", "accounts", "posts", "plan"]);
-		await expect(page.getByRole("link", { name: "See the page" })).toHaveAttribute("href", CLIENT.path);
-		await expect(page.getByLabel("Link to the plan for Jane Homes")).toHaveCount(0);
-		await page.getByLabel("Anyone with the link can see it").click();
-		await expect(page.getByLabel("Link to the plan for Jane Homes")).toHaveValue(HARNESS_ORIGIN + CLIENT.path);
-		expect(sent.at(-1)).toEqual({ method: "PATCH", body: { id: CLIENT.id, shared: true } });
-		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/clients-${theme}.png`, fullPage: true });
+		// What people answered, and what they left.
+		Object.assign(state, { said: [{ key: "video:a2", title: "Tour of the kitchen", answer: { status: "rejected", by: "Jane", at: "2026-12-29T10:00:00Z" }, comments: [{ id: "c1", by: "Jane", text: "Say the street first", at: "2026-12-29T10:00:00Z" }] }], links: [{ id: "l1", url: "https://drive.example/footage", note: "Drone footage", by: "Jane", at: "2026-12-29T10:00:00Z", mine: false }] });
+		await box.getByRole("button", { name: "Manage" }).click();
+		await expect(window_).toContainText("Changes asked by Jane, Dec 29, 2026");
+		await expect(window_).toContainText("Say the street first");
+		await expect(window_.getByRole("link", { name: "Drone footage" })).toHaveAttribute("href", "https://drive.example/footage");
+		await reads(page, `plan-link-answers-${theme}`);
+		await window_.getByRole("button", { name: "Link and password" }).click();
+		await window_.getByRole("button", { name: "Disconnect from this pipeline" }).click();
+		await expect(window_).toHaveCount(0);
+		await expect(box.getByRole("button", { name: "Create plan link" })).toBeVisible();
+		expect(sent.at(-1)).toEqual({ method: "DELETE", body: { pipelineId: PIPE } });
+		// One made before is put on the pipeline instead.
+		await box.getByRole("button", { name: "Create plan link" }).click();
+		await window_.getByLabel("Or use a plan you made").selectOption("old-plan");
+		await window_.getByRole("button", { name: "Connect", exact: true }).click();
+		await expect(box).toContainText("/plan/old-plan");
+	});
 
-		await page.getByRole("button", { name: "Remove: Jane Homes" }).click();
-		expect(sent.at(-1)?.method).toBe("PATCH");
-		await page.getByRole("button", { name: "Yes, remove" }).click();
-		await expect(make).toHaveCount(0);
-		await expect(page.locator("[data-client]")).toHaveCount(0);
+	test(`the plans of the email updates are put in order, up to five, past axe (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const plans = ["one", "two", "three", "four", "five", "six"].map((id, i) => ({ id, pageId: `p${i + 1}`, title: `Plan ${id}`, pipeline: i === 0 ? "Jane Homes" : "", on: true, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" }));
+		const mine = { plans, pipelines: [], emailed: ["p1"], newsletter: false };
+		const orders: string[][] = [];
+		await page.route(`${HARNESS_ORIGIN}/api/plans`, (route) => {
+			if (route.request().method() === "PUT") {
+				const { emailed } = route.request().postDataJSON() as { emailed: string[] };
+				orders.push(emailed);
+				if (orders.length === 1) return route.fulfill(json({}, 500));
+				mine.emailed = emailed;
+			}
+			return route.fulfill(json(mine));
+		});
+		await page.route(`${HARNESS_ORIGIN}/api/account/newsletter`, (route) => {
+			mine.newsletter = true;
+			return route.fulfill(json({}));
+		});
+		await page.addStyleTag({ content: css });
+		await addSpecBundle(page, bundle);
+		await page.evaluate((t) => window.__onboarding.mountPage(t, "updates"), theme);
+		await page.getByRole("button", { name: "Join the newsletter" }).click();
+		await expect(page.getByRole("button", { name: "Join the newsletter" })).toHaveCount(0);
+
+		const chosen = page.locator("ol [data-email-plan]");
+		// One that was not saved is as it was.
+		await page.getByRole("button", { name: "Add Plan two" }).click();
+		await expect(page.getByRole("alert")).toHaveText("That was not saved. Try again.");
+		await expect(chosen).toHaveCount(1);
+		for (const id of ["two", "three", "four", "five"]) await page.getByRole("button", { name: `Add Plan ${id}` }).click();
+		await expect(chosen).toHaveCount(5);
+		await expect(page.getByText("5 are chosen. Take one out to add another.")).toBeVisible();
+		await expect(page.getByRole("button", { name: "Add Plan six" })).toBeDisabled();
+		await page.getByRole("button", { name: "Move Plan two up" }).click();
+		await page.getByRole("button", { name: "Move Plan two up" }).press("Enter");
+		await page.getByRole("button", { name: "Move Plan three down" }).click();
+		await page.getByRole("button", { name: "Take out Plan five" }).click();
+		await expect(chosen.locator("a")).toHaveText(["Plan two", "Plan one", "Plan four", "Plan three"]);
+		await expect.poll(() => orders.at(-1)).toEqual(["p2", "p1", "p4", "p3"]);
+		await reads(page, `email-plans-${theme}`);
 	});
 
 	test(`a post that is gone or whose player is blocked is a link, one that plays stays a player (${theme})`, async ({ page }) => {
 		await gotoHarness(page);
-		await addSpecBundle(page, bundle);
 		const html = (script: string) => ({ contentType: "text/html", body: `<script>${script}</script>` });
 		const answer = (say: string) => html(`addEventListener("message", () => parent.postMessage(${JSON.stringify(say)}, "*"))`);
 		await page.route("https://www.youtube-nocookie.com/**", (r) => {
@@ -764,8 +1004,7 @@ for (const theme of ["light", "dark"] as const) {
 			post("Blocked video", "youtube", "https://www.youtube.com/watch?v=mute_Video1"),
 			post("Gone clip", "tiktok", "https://www.tiktok.com/@a/video/6718335390845095999"),
 		];
-		const data = { shared: true, name: CLIENT.name, website: "", accounts: [], madeAt: "2026-12-28T10:00:00Z", report: { ...REPORT, ownPosts: [], marketPosts }, packages: [] };
-		await page.evaluate(([t, d]) => window.__onboarding.mountShared(t, d as never), [theme, data] as const);
+		await openPlan(page, theme, { research: { ...RESEARCH, report: { ...REPORT, ownPosts: [], marketPosts } } });
 		await expect(page.getByRole("link", { name: "Gone clip" })).toBeVisible();
 		await expect(page.getByRole("link", { name: "Gone video" })).toHaveAttribute("href", "https://www.youtube.com/watch?v=goneVideo01");
 		await page.locator('iframe[title="Blocked video"]').scrollIntoViewIfNeeded();
@@ -773,32 +1012,36 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(page.locator('iframe[title="Good video"]')).toBeVisible();
 	});
 
-	test(`a shared plan shows the posts, the ideas with how the app helps, and what is sold, past axe (${theme})`, async ({ page }) => {
+	test(`a plan shows the posts, the ideas with how the app helps, what is sold, and what each way of earning brings, past axe (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);
-		await page.addStyleTag({ content: css });
-		await page.addStyleTag({ content: marketing });
-		await addSpecBundle(page, bundle);
-		const pack = (name: string, amount: string, summary: string) => ({ name, amount, summary, currency: "USD", monthly: true, path: `/buy/${amount}` });
+		const pack = (name: string, amount: string, summary: string) => ({ name, amount, summary, currency: "USD", monthly: true, setupFee: null, path: `/buy/${amount}` });
 		const packages = [
 			pack("Posting", "500", "We post for you on your main accounts."),
 			pack("Posting and fan pages", "1000", "Posting on your main accounts, and clips of your own content on up to 5 fan pages on each of up to 5 platforms."),
 			pack("Posting, fan pages and ads", "2000", "Everything in Posting, fan pages that we run, and management of up to $3,000 a month in ads. The ad budget is paid separately."),
 		];
 		const watch = [{ platform: "instagram", name: "NYC Homes", profileUrl: "https://www.instagram.com/nychomes", style: "Price first", lastPostOn: "2026-12-20", why: "Openings." }];
-		const data = { shared: false, name: CLIENT.name, website: CLIENT.website, accounts: CLIENT.accounts, madeAt: "2026-12-28T10:00:00Z", report: { ...REPORT, watch }, packages };
+		const found = { research: { ...RESEARCH, report: { ...REPORT, watch } }, packages, goals: ["sell-products", "monetize-social"] };
 		// The starter: no page saved, so the site's own products and nobody's sales copy.
-		await page.evaluate(([t, d]) => window.__onboarding.mountShared(t, d as never), [theme, data] as const);
+		await openPlan(page, theme, found);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Content plan for Jane Homes");
-		await expect(page.getByText("Only you can see this page.")).toBeVisible();
 		await expect(page.getByText("9.6× this account's usual")).toBeVisible();
 		await expect(page.getByText("Action Editor writes the captions from what you say")).toHaveCount(2);
 		await expect(page.getByRole("link", { name: "Sign up: Posting", exact: true })).toHaveAttribute("href", "/buy/500");
 		await expect(page.getByText("$1,000")).toBeVisible();
 		await expect(page.getByRole("link", { name: "NYC Homes" })).toBeVisible();
 		await expect(page.getByText("No profile was given for: Facebook, TikTok, YouTube, LinkedIn.")).toBeVisible();
+		// The site's blocks are light in either theme, so the plan's own parts and its form fields are too.
+		const looks = (sel: string) => page.locator(sel).first().evaluate((el) => [getComputedStyle(el).colorScheme, getComputedStyle(el).getPropertyValue("--gray-12").trim()]);
+		const [scheme, ink] = await looks(".ael-for-client input[type=checkbox]");
+		expect(scheme).toBe("light");
+		expect((await looks("[data-plan-light]"))[1]).toBe(ink);
+		expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--gray-12").trim() === getComputedStyle(document.querySelector("[data-plan-light]") as Element).getPropertyValue("--gray-12").trim())).toBe(theme === "light");
 		// Pages that Claude could not read are not shown as reviewed.
 		await expect(page.getByText("tiktok.com/@janehomes")).toHaveCount(0);
+		// The calculator opens with what the plan's goals earn by.
+		for (const [way, on] of [["Products", true], ["Services", false], ["Paid per lead", false], ["Paid for views", true], ["Newsletter ads", true]] as const) await expect(page.getByLabel(way, { exact: true })).toBeChecked({ checked: on });
 
 		// The owner's own page: their words with the client's name, their packages at the product's price, and the calculator.
 		await page.evaluate(() => {
@@ -809,14 +1052,15 @@ for (const theme of ["light", "dark"] as const) {
 			{ id: "b", type: "estimator", props: { title: "What it could bring in", nowPosts: 3, nowAccounts: 1, choices: [{ name: "Posting", posts: 3, accounts: 4, pages: 0, ads: 0 }, { name: "Fan pages", posts: 3, accounts: 4, pages: 20, ads: 2000 }], views: 1000, newViews: 100, cpm: 20, click: 1, lead: 10, sale: 10, value: 0, currency: "USD" } },
 			{ id: "c", type: "packages", props: { title: "Plans", items: [{ name: "Posting plan", badge: "Start here", price: "$1", period: "a month", line: "We post.", points: ["Captions", "Scheduling"], note: "", button: "Start", link: "/buy/500" }] } },
 		];
-		await page.evaluate(([t, d, b]) => window.__onboarding.mountShared(t, d as never, b as never), [theme, data, blocks] as const);
+		await page.evaluate(([t, d]) => window.__onboarding.mountPlan(t, d as never), [theme, planData({ ...found, goals: [], blocks })] as const);
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText("What Jane Homes should post");
 		await expect(page.getByText("$500")).toBeVisible();
 		await expect(page.getByText("$1", { exact: true })).toHaveCount(0);
 		await expect(page.getByRole("link", { name: "Start: Posting plan" })).toHaveAttribute("href", "/buy/500");
 		await page.getByText("Change the assumptions").click();
 		await page.getByLabel("Views of a post on an account you have").fill("1000");
-		const views = page.getByRole("row", { name: /^Views/ }).getByRole("cell");
+		const row = (name: RegExp) => page.getByRole("row", { name }).getByRole("cell");
+		const views = row(/^Views/);
 		await expect(views).toHaveText(["13,000", "16,900"]);
 		await expect(page.getByLabel("Ads a month")).toHaveValue("0");
 		await page.getByLabel("Fan pages", { exact: true }).first().check();
@@ -824,16 +1068,54 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(views).toHaveText(["13,000", "142,900"]);
 		await page.getByRole("slider", { name: "Ads a month" }).fill("0");
 		await expect(views).toHaveText(["13,000", "42,900"]);
-		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+		// Each way of earning asks for its own numbers, and they are added up.
+		await expect(page.getByRole("row", { name: /^From/ })).toHaveCount(0);
+		await page.getByLabel("Services", { exact: true }).uncheck();
+		await page.getByLabel("Paid per lead", { exact: true }).check();
+		await page.getByLabel("Pay for one lead or sign-up (USD)").fill("5");
+		await expect(row(/^From leads/)).toHaveText(["$65.00", "$215"]);
+		await page.getByLabel("Paid for views", { exact: true }).check();
+		await page.getByLabel("Pay for 1,000 views of your posts (USD)").fill("2");
+		await expect(row(/^From views/)).toHaveText(["$26.00", "$85.80"]);
+		await page.getByLabel("Newsletter ads", { exact: true }).check();
+		await page.getByLabel("Visitors who join your newsletter (%)").fill("10");
+		await page.getByLabel("Emails you send a month").fill("4");
+		await page.getByLabel("Ad pay for each email, per subscriber (USD)").fill("0.05");
+		await expect(row(/^New subscribers/)).toHaveText(["13", "43"]);
+		await expect(row(/^From new subscribers/)).toHaveText(["$2.60", "$8.58"]);
+		await page.getByLabel("Products", { exact: true }).check();
+		await page.getByLabel("Visitors who buy (%)").fill("1");
+		await page.getByLabel("Average order (USD)").fill("40");
+		await expect(row(/^From products/)).toHaveText(["$52.00", "$172"]);
+		await expect(row(/^In all/)).toHaveText(["$146", "$480"]);
 		if (process.env.SHOTS) {
-			await page.screenshot({ path: `${process.env.SHOTS}/shared-${theme}.png`, fullPage: true });
 			await page.setViewportSize({ width: 1100, height: 900 });
 			await page.screenshot({ path: `${process.env.SHOTS}/shared-wide-${theme}.png`, fullPage: true });
+			await page.setViewportSize({ width: 375, height: 800 });
 		}
+		await reads(page, `shared-${theme}`);
 	});
 }
+
+test("an address without a plan can be started without an account, and says what signing up is good for", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 800 });
+	await gotoHarness(page);
+	let started = 0;
+	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}`, (route) => {
+		expect(route.request().method()).toBe("PUT");
+		started++;
+		return route.fulfill(started === 1 ? json({ error: "Too many new plans. Wait a few minutes." }, 429) : json({ id: NAME, created: true, claim: "a-claim" }, 201));
+	});
+	await openPlan(page, "light", {}, { found: null, offer: { signedIn: false, free: true } });
+	await expect(page.locator("[data-plan-offer]")).toContainText("Sign up free and join our newsletter, and we analyze one business for you");
+	await expect(page.getByRole("link", { name: "Sign up free" })).toHaveAttribute("href", /next=%2Fplan%2Fjane-homes.*updates=1/);
+	await reads(page, "plan-start");
+	await page.getByRole("button", { name: "Start this plan" }).click();
+	await expect(page.getByRole("alert")).toHaveText("Too many new plans. Wait a few minutes.");
+	// What lets its maker have it once they sign up stays in their browser.
+	await Promise.all([page.waitForEvent("load"), page.getByRole("button", { name: "Start this plan" }).click()]);
+	expect(await page.evaluate((name) => localStorage.getItem(`ae-plan-claim:${name}`), NAME)).toBe("a-claim");
+});
 
 test("the owner saves a key that is not shown again, and switches a use on", async ({ page }) => {
 	await gotoHarness(page);

@@ -88,7 +88,7 @@ test("what is saved is checked: address, title, share picture, the homepage's bl
 	assert.throws(() => sanitizeSitePage({ ...page, path: "/admin" }), /app's own addresses/);
 	assert.throws(() => sanitizeSitePage({ ...page, image: "javascript:alert(1)" }), PageInputError);
 	assert.throws(() => sanitizeSitePage({ ...page, blocks: [{ id: "e", type: "editor", props: {} }] }), /cannot hold "editor"/);
-	assert.deepEqual([...SITE_KIND.blockTypes, "editor"].sort(), [...HOMEPAGE_KIND.blockTypes, "packages", "estimator", "client-plan", "plan-platforms", "plan-comments"].sort());
+	assert.deepEqual([...SITE_KIND.blockTypes, "editor"].sort(), [...HOMEPAGE_KIND.blockTypes, "packages", "estimator", "client-plan", "plan-platforms", "plan-comments", "plan-letter", "plan-videos", "plan-calendar", "plan-accounts", "plan-sources", "plan-links"].sort());
 	assert.equal(kindIsEditable("site"), false, "members never make one, and it is not shared with other installs");
 });
 

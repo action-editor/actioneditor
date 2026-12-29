@@ -33,3 +33,14 @@
 	color: var(--gray-12);
 	background-color: var(--gray-1);
 }
+
+/*
+ * A plan laid out with the site's own blocks: their colours are the site's
+ * (lib/site/design.ts), light in either theme, and the page around them goes
+ * with them through `.light` (app/theme/colors.css). The editor's colours and
+ * the browser's own form controls have to be told.
+ */
+[data-plan-light],
+[data-plan-light] .openreel-editor {
+	color-scheme: light;
+}

@@ -23,8 +23,10 @@ export const SITE_AI_USES = {
 	business_profile: { column: "profiles_on", perAccount: 3 },
 	industry_accounts: { column: "accounts_on", perAccount: 10 },
 	content_plan: { column: "plans_on", perAccount: 5 },
-	/** Plans for clients, by the site's owner alone (client-plan-store.ts): pressing the button is the switch. */
+	/** The research of a plan page, for the site's owner alone (client-plan-store.ts): pressing the button is the switch. */
 	client_plan: { column: null, perAccount: Number.POSITIVE_INFINITY },
+	/** The one plan researched for free for everybody who says yes to the newsletter: four questions, and as many again when a step fails. */
+	free_plan: { column: "free_plans_on", perAccount: 8 },
 } as const;
 export type SiteAiUse = keyof typeof SITE_AI_USES;
 
@@ -35,6 +37,7 @@ interface Row {
 	profiles_on: boolean;
 	accounts_on: boolean;
 	plans_on: boolean;
+	free_plans_on: boolean;
 	monthly_limit: number;
 }
 
@@ -49,7 +52,7 @@ export class SiteAiError extends Error {
 }
 
 async function load(db: SupabaseClient): Promise<Row | null> {
-	const { data, error } = await db.from(TABLE).select("sealed_key, key_hint, model, profiles_on, accounts_on, plans_on, monthly_limit").eq("id", true).maybeSingle<Row>();
+	const { data, error } = await db.from(TABLE).select("sealed_key, key_hint, model, profiles_on, accounts_on, plans_on, free_plans_on, monthly_limit").eq("id", true).maybeSingle<Row>();
 	if (error) throw new Error(error.message);
 	return data;
 }
@@ -66,14 +69,14 @@ function monthStart(now = new Date()): Date {
 	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
-/** Whether this account may have Claude asked now. */
-export async function siteAiReady(db: SupabaseClient, userId: string, use: SiteAiUse): Promise<boolean> {
+/** Whether this account may have Claude asked now; null: whether the site gives this use at all now. */
+export async function siteAiReady(db: SupabaseClient, userId: string | null, use: SiteAiUse): Promise<boolean> {
 	const row = await load(db);
 	const { column } = SITE_AI_USES[use];
 	if (!row?.sealed_key || !row.model || (column && !row[column])) return false;
 	const [month, mine] = await Promise.all([
 		countSince(db, monthStart()),
-		countSince(db, new Date(Date.now() - 30 * DAY), { userId, use }),
+		userId ? countSince(db, new Date(Date.now() - 30 * DAY), { userId, use }) : 0,
 	]);
 	return month < row.monthly_limit && mine < SITE_AI_USES[use].perAccount;
 }
@@ -111,6 +114,7 @@ export interface SiteAiSettings {
 	profilesOn: boolean;
 	accountsOn: boolean;
 	plansOn: boolean;
+	freePlansOn: boolean;
 	monthlyLimit: number;
 	usedThisMonth: number;
 	inputTokens: number;
@@ -137,6 +141,7 @@ export async function siteAiSettings(db: SupabaseClient): Promise<SiteAiSettings
 		profilesOn: row?.profiles_on ?? false,
 		accountsOn: row?.accounts_on ?? false,
 		plansOn: row?.plans_on ?? false,
+		freePlansOn: row?.free_plans_on ?? false,
 		monthlyLimit: row?.monthly_limit ?? 200,
 		usedThisMonth: await countSince(db, monthStart()),
 		inputTokens: sum((r) => r.input_units),
@@ -152,13 +157,14 @@ export interface SiteAiChange {
 	profilesOn?: boolean;
 	accountsOn?: boolean;
 	plansOn?: boolean;
+	freePlansOn?: boolean;
 	monthlyLimit?: number;
 }
 
 /** Throws `SiteAiError`, or what Anthropic said about the key (`OwnKeyProviderError`). */
 export async function saveSiteAi(db: SupabaseClient, ownerId: string, change: SiteAiChange): Promise<void> {
 	const next: Record<string, unknown> = { id: true, updated_by: ownerId, updated_at: new Date().toISOString() };
-	if (change.key === null) Object.assign(next, { sealed_key: null, key_hint: null, profiles_on: false, accounts_on: false, plans_on: false });
+	if (change.key === null) Object.assign(next, { sealed_key: null, key_hint: null, profiles_on: false, accounts_on: false, plans_on: false, free_plans_on: false });
 	else if (change.key !== undefined) {
 		const key = change.key.trim();
 		if (!canSeal()) throw new SiteAiError("This site has no secret to seal a key with (CREDENTIALS_KEY).", 503);
@@ -181,6 +187,7 @@ export async function saveSiteAi(db: SupabaseClient, ownerId: string, change: Si
 	if (change.profilesOn !== undefined) next.profiles_on = change.profilesOn;
 	if (change.accountsOn !== undefined) next.accounts_on = change.accountsOn;
 	if (change.plansOn !== undefined) next.plans_on = change.plansOn;
+	if (change.freePlansOn !== undefined) next.free_plans_on = change.freePlansOn;
 	const { error } = await db.from(TABLE).upsert(next, { onConflict: "id" });
 	if (error) throw new Error(error.message);
 }

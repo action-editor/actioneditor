@@ -10,7 +10,6 @@
  * adapted for the editor's dark theme and vertical drawer layout.
  */
 
-import { publicSiteOrigin } from "@/lib/site/public-site";
 import { RunLater, scheduleToolCallLater } from "./RunLater";
 import { PastPostsList } from "./PastPostsList";
 import {
@@ -52,6 +51,9 @@ import {
 	type SourceFileForClipping,
 } from "@/app/(workspace)/workspace/media/components/clip-ideas-panel";
 import { ClipSteerPicker } from "./ClipSteerPicker";
+import { PlanIdeas } from "./PlanIdeas";
+import { PlanLinkBox, usePipelinePlan } from "./PlanLinkBox";
+import type { PipelinePlan } from "@/lib/pages/plan-items";
 import { CLIP_STEER_SET_EVENT, type SteerSetDetail } from "./clip-steer-store";
 import {
 	type AILength,
@@ -938,8 +940,6 @@ interface PipelineDetailDrawerProps {
 	pipelineId: string;
 	pipeline: PipelineConfig | undefined;
 	onRename?: (id: string, name: string) => void;
-	/** Reload the pipeline list after a plan link is saved or duplicated. */
-	onPlanSaved?: () => void;
 	/** Delete the pipeline. Resolves true when the deletion succeeded. */
 	onDelete?: (id: string) => Promise<boolean> | void;
 	/** A copy of this pipeline was made: reload the list and open the copy. */
@@ -958,283 +958,6 @@ interface PipelineDetailDrawerProps {
 	requestedTabKey?: number;
 }
 
-function withoutPlanLink<T extends object>(settings: T): Omit<T, "socialPlan"> {
-	const { socialPlan: _plan, ...rest } = settings as T & {
-		socialPlan?: unknown;
-	};
-	void _plan;
-	return rest;
-}
-
-function readPlanLink(settings: unknown): {
-	slug: string;
-	title: string;
-	letter: string;
-	logoUrl: string;
-	sales: boolean;
-	passwordEnabled: boolean;
-	password: string;
-} {
-	const plan =
-		settings && typeof settings === "object" && "socialPlan" in settings
-			? ((settings as { socialPlan?: unknown }).socialPlan ?? {})
-			: {};
-	const record =
-		plan && typeof plan === "object" ? (plan as Record<string, unknown>) : {};
-	const board =
-		record.board && typeof record.board === "object"
-			? (record.board as Record<string, unknown>)
-			: {};
-	const brand =
-		board.brandKit && typeof board.brandKit === "object"
-			? (board.brandKit as { logo?: { url?: unknown } })
-			: {};
-	const logo = brand.logo?.url;
-	return {
-		slug: typeof record.slug === "string" ? record.slug : "",
-		title: typeof record.title === "string" ? record.title : "",
-		letter: typeof board.letter === "string" ? board.letter : "",
-		logoUrl: typeof logo === "string" ? logo : "",
-		sales: board.salesMessaging === true,
-		passwordEnabled: record.passwordEnabled === true,
-		password: typeof record.password === "string" ? record.password : "",
-	};
-}
-
-function planPublicUrl(slug: string): string {
-	return `${publicSiteOrigin()}/social/${slug}`;
-}
-
-function slugifyPlan(raw: string): string {
-	return raw
-		.toLowerCase()
-		.trim()
-		.replace(/[^a-z0-9-]/g, "-")
-		.replace(/-+/g, "-")
-		.replace(/^-|-$/g, "");
-}
-
-function PlanLinkSettings({
-	pipelineId,
-	settings,
-	onPlanSaved,
-}: {
-	pipelineId: string;
-	settings: unknown;
-	onPlanSaved?: () => void;
-}) {
-	const t = useTranslations("pipelineSources.drawer.planLink");
-	const initial = readPlanLink(settings);
-	const saved = useRef(initial);
-	const [title, setTitle] = useState(initial.title);
-	const [slug, setSlug] = useState(initial.slug);
-	const [letter, setLetter] = useState(initial.letter);
-	const [logoUrl, setLogoUrl] = useState(initial.logoUrl);
-	const [sales, setSales] = useState(initial.sales);
-	const [passwordOn, setPasswordOn] = useState(initial.passwordEnabled);
-	const [password, setPassword] = useState(initial.password);
-	const [savedSlug, setSavedSlug] = useState(initial.slug);
-	const [note, setNote] = useState<string | null>(null);
-	const [busy, setBusy] = useState(false);
-	const [open, setOpen] = useState(false);
-	const nextSlug = slugifyPlan(slug);
-	const slugChanged = Boolean(savedSlug) && nextSlug !== savedSlug;
-	const save = (mode: "rename" | "duplicate") => {
-		setBusy(true);
-		setNote(null);
-		void fetch("/api/social/from-pipeline", {
-			method: "POST",
-			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({
-				pipelineId,
-				slug: nextSlug,
-				title,
-				mode,
-				letter,
-				logoUrl,
-				salesMessaging: sales,
-				passwordEnabled: passwordOn,
-				password,
-			}),
-		})
-			.then(async (res) => {
-				const body = (await res.json().catch(() => null)) as {
-					error?: string;
-					slug?: string;
-				} | null;
-				if (!res.ok || !body?.slug) {
-					setNote(body?.error || t("couldNotSave"));
-					return;
-				}
-				if (mode === "duplicate") {
-					const kept = saved.current;
-					setTitle(kept.title);
-					setSlug(kept.slug);
-					setSavedSlug(kept.slug);
-					setLetter(kept.letter);
-					setLogoUrl(kept.logoUrl);
-					setSales(kept.sales);
-					setPasswordOn(kept.passwordEnabled);
-					setPassword(kept.password);
-					setNote(t("duplicatedOnto", { url: planPublicUrl(body.slug) }));
-				} else {
-					saved.current = {
-						slug: body.slug,
-						title,
-						letter,
-						logoUrl,
-						sales,
-						passwordEnabled: passwordOn,
-						password,
-					};
-					setSlug(body.slug);
-					setSavedSlug(body.slug);
-					setNote(t("saved"));
-				}
-				onPlanSaved?.();
-			})
-			.catch(() => setNote(t("couldNotSave")))
-			.finally(() => setBusy(false));
-	};
-	return (
-		<div className="rounded-md border border-border bg-background-tertiary/60 p-2 space-y-1.5">
-			<div className="flex items-center gap-1 min-w-0">
-				<button
-					type="button"
-					aria-expanded={open}
-					onClick={() => setOpen((value) => !value)}
-					className="shrink-0 flex items-center gap-1 text-left"
-				>
-					<span className="text-10px font-semibold uppercase tracking-wide text-text-muted">
-						{t("title")}
-					</span>
-					<ChevronRight
-						size={12}
-						className={`text-text-muted transition-transform ${open ? "rotate-90" : ""}`}
-					/>
-				</button>
-				{!open && savedSlug ? (
-					<a
-						href={planPublicUrl(savedSlug)}
-						target="_blank"
-						rel="noreferrer"
-						className="min-w-0 text-10px text-primary truncate hover:underline"
-					>
-						{planPublicUrl(savedSlug)}
-					</a>
-				) : !open ? (
-					<span className="text-10px text-text-muted">{t("none")}</span>
-				) : null}
-			</div>
-			{open ? (
-			<>
-			{savedSlug ? (
-				<a
-					href={planPublicUrl(savedSlug)}
-					target="_blank"
-					rel="noreferrer"
-					className="block text-10px text-primary truncate hover:underline"
-				>
-					{planPublicUrl(savedSlug)}
-				</a>
-			) : (
-				<p className="text-10px text-text-muted">{t("none")}</p>
-			)}
-			<input
-				value={title}
-				onChange={(event) => setTitle(event.target.value)}
-				placeholder={t("namePlaceholder")}
-				aria-label={t("namePlaceholder")}
-				className="w-full px-2 py-1 rounded-md bg-background border border-border text-11px text-text-primary"
-			/>
-			<div className="flex items-center rounded-md border border-border overflow-hidden bg-background">
-				<span className="px-1.5 text-10px text-text-muted">/social/</span>
-				<input
-					value={slug}
-					onChange={(event) => setSlug(event.target.value)}
-					placeholder="plan-name"
-					aria-label={t("slugLabel")}
-					className="flex-1 min-w-0 px-1 py-1 bg-transparent text-11px text-text-primary outline-none"
-				/>
-			</div>
-			<input
-				value={logoUrl}
-				onChange={(event) => setLogoUrl(event.target.value)}
-				placeholder={t("logoPlaceholder")}
-				aria-label={t("logoLabel")}
-				className="w-full px-2 py-1 rounded-md bg-background border border-border text-11px text-text-primary"
-			/>
-			<textarea
-				value={letter}
-				onChange={(event) => setLetter(event.target.value)}
-				placeholder={t("welcomeMessage")}
-				aria-label={t("welcomeMessage")}
-				rows={3}
-				className="w-full px-2 py-1 rounded-md bg-background border border-border text-11px text-text-primary resize-y"
-			/>
-			<label className="flex items-center gap-1.5 text-10px text-text-secondary">
-				<input
-					type="checkbox"
-					checked={sales}
-					onChange={(event) => setSales(event.target.checked)}
-				/>
-				{t("salesLinks")}
-			</label>
-			<label className="flex items-center gap-1.5 text-10px text-text-secondary">
-				<input
-					type="checkbox"
-					checked={passwordOn}
-					onChange={(event) => setPasswordOn(event.target.checked)}
-				/>
-				{t("passwordToggle")}
-			</label>
-			{passwordOn ? (
-				<input
-					type="password"
-					value={password}
-					onChange={(event) => setPassword(event.target.value)}
-					placeholder={t("passwordPlaceholder")}
-					aria-label={t("passwordLabel")}
-					autoComplete="new-password"
-					className="w-full px-2 py-1 rounded-md bg-background border border-border text-11px text-text-primary"
-				/>
-			) : null}
-			{note ? <p className="text-10px text-text-muted">{note}</p> : null}
-			{slugChanged ? (
-				<div className="flex gap-1">
-					<button
-						type="button"
-						disabled={busy || !nextSlug}
-						onClick={() => save("rename")}
-						className="flex-1 text-10px font-semibold px-2 py-1 rounded-md border border-border hover:bg-background disabled:opacity-40"
-					>
-						{t("changeLink")}
-					</button>
-					<button
-						type="button"
-						disabled={busy || !nextSlug}
-						onClick={() => save("duplicate")}
-						className="flex-1 text-10px font-semibold px-2 py-1 rounded-md border border-border hover:bg-background disabled:opacity-40"
-					>
-						{t("duplicatePipeline")}
-					</button>
-				</div>
-			) : (
-				<button
-					type="button"
-					disabled={busy || !nextSlug}
-					onClick={() => save("rename")}
-					className="w-full text-10px font-semibold px-2 py-1 rounded-md border border-border hover:bg-background disabled:opacity-40"
-				>
-					{savedSlug ? t("savePlan") : t("createPlanLink")}
-				</button>
-			)}
-			</>
-			) : null}
-		</div>
-	);
-}
-
 const TABS: { id: DrawerTab; icon: React.ElementType }[] = [
 	{ id: "sources", icon: Folder },
 	{ id: "generate", icon: Wand2 },
@@ -1249,7 +972,6 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 	pipelineId,
 	pipeline,
 	onRename,
-	onPlanSaved,
 	onDelete,
 	onDuplicated,
 	onCollapse,
@@ -1364,6 +1086,11 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 		window.addEventListener(CLIP_STEER_SET_EVENT, take);
 		return () => window.removeEventListener(CLIP_STEER_SET_EVENT, take);
 	}, [pipelineId]);
+	// The pipeline's plan page: its Plan link box, and what of it Generate offers.
+	const planPage = usePipelinePlan(pipelineId);
+	const planSteer = planPage.state?.plan?.steerId;
+	/** Clip ideas follow an analysis made here, unless they follow something already. */
+	const followPlan = useCallback((steerId: string) => setPipelineAgent((prev) => (prev.steerList ? prev : { ...prev, steerList: { where: "account", listId: steerId } })), []);
 	// Posting Rules saved in the old Schedule panel, offered under Auto post
 	// while this pipeline has no Auto post times.
 	const [legacyPostingRules, setLegacyPostingRules] =
@@ -1962,7 +1689,7 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 				await patchPipelineConfig({
 						id: pipelineId,
 						generationSettings: {
-							...withoutPlanLink(latestGenSettingsRef.current),
+							...latestGenSettingsRef.current,
 							selectedFiles,
 							minClipLength: clipLength.min,
 							maxClipLength: clipLength.max,
@@ -2491,11 +2218,14 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 
 				{/* A plan link is a page on our server, which the Claude artifact cannot reach. */}
 				{isClaudeArtifact() ? null : (
-					<PlanLinkSettings
+					<PlanLinkBox
 						key={pipelineId}
 						pipelineId={pipelineId}
-						settings={pipeline?.generation_settings}
-						onPlanSaved={onPlanSaved}
+						name={name}
+						mayEdit={pipeline?.shared_role !== "viewer"}
+						loaded={planPage}
+						steers={planSteer !== undefined && pipelineAgent.steerList?.listId === planSteer}
+						onMade={followPlan}
 					/>
 				)}
 
@@ -2757,6 +2487,7 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 					{/* Below Templates: Auto generation + AI Model + output quality + Generate Ideas Now. The
               panel stays mounted so model state survives tab switches. */}
 					<ClipIdeasGenerateSection
+						planPage={planPage.state}
 						avatarIds={pipelineAvatars.avatarIds}
 						state={clipState}
 						controllerRef={clipControllerRef}
@@ -4100,6 +3831,8 @@ const PublishingProfilesSection: React.FC<{
 /* ------------------------------------------------------------------ */
 
 const ClipIdeasGenerateSection: React.FC<{
+	/** The pipeline's plan page, when it has one. */
+	planPage: PipelinePlan | null;
 	avatarIds?: string[];
 	state: ClipIdeasControllerState | null;
 	controllerRef: React.MutableRefObject<ClipIdeasController | null>;
@@ -4138,6 +3871,7 @@ const ClipIdeasGenerateSection: React.FC<{
 	bulkGenerate: BulkGenerateConfig;
 	onBulkGenerateChange: (next: BulkGenerateConfig) => void;
 }> = ({
+	planPage,
 	avatarIds,
 	state,
 	controllerRef,
@@ -4748,6 +4482,7 @@ const ClipIdeasGenerateSection: React.FC<{
 						)}
 						<ClipSteerPicker
 							value={agent.steerList}
+							planPage={planPage?.ideas.length ? planPage.plan?.steerId : undefined}
 							onChange={(next) => onAgentChange({ ...agent, steerList: next })}
 						/>
 						{graphLabel && (
@@ -4801,6 +4536,7 @@ const ClipIdeasGenerateSection: React.FC<{
 								{tc("contentIdeas")}
 							</button>
 						) : null}
+						<PlanIdeas ideas={planPage?.ideas ?? []} />
 						{runsHere && canRunHere && (
 							<p className="text-10px text-text-muted text-center leading-relaxed">
 								{tc(isClaudeArtifact() ? "here.runsHereArtifact" : "here.runsHereHelp")}

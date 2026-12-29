@@ -1,16 +1,18 @@
 import { defineBlock } from "./define";
 
 const rate = (key: string, label: string) => ({ key, label, kind: "number", min: 0, max: 100, step: 0.1 }) as const;
+const price = (key: string, label: string, max: number, help?: string) => ({ key, label, kind: "number", min: 0, max, step: 0.01, help }) as const;
 
 /**
- * A calculator visitors change: posts, places and ads now and with a plan, and the views, visits,
- * leads and sales they could bring (lib/pages/estimate.ts). Every number here is only where it
- * starts. Its own words (Views, Leads) are the app's, in the visitor's language.
+ * A calculator visitors change: posts, places and ads now and with a plan, the views and visits they
+ * could bring, and what those earn from products, services, leads, views and a newsletter
+ * (lib/pages/estimate.ts). Every number here is only where it starts. Its own words (Views, Leads)
+ * are the app's, in the visitor's language.
  */
 export const estimatorBlock = defineBlock({
 	type: "estimator",
 	label: "Traffic estimator",
-	summary: "A calculator: posts and places into views, visits, leads and sales",
+	summary: "A calculator: posts and places into views, visits and what they earn",
 	fields: [
 		{ key: "title", label: "Title", kind: "text", max: 160 },
 		{ key: "sub", label: "Text under the title", kind: "textarea", max: 600 },
@@ -35,11 +37,18 @@ export const estimatorBlock = defineBlock({
 		{ key: "newViews", label: "Views of a post in a new place", kind: "number", min: 0, max: 10_000_000, help: "On an account they do not have yet, and on a fan page." },
 		{ key: "cpm", label: "Cost of 1,000 ad views", kind: "number", min: 0, max: 1000 },
 		rate("click", "Viewers who visit the website (%)"),
-		rate("lead", "Visitors who get in touch (%)"),
-		rate("sale", "Leads who buy (%)"),
-		{ key: "value", label: "What one sale brings in", kind: "number", min: 0, max: 10_000_000, help: "0 leaves the money out." },
+		rate("buy", "Products: visitors who buy (%)"),
+		price("order", "Products: average order", 10_000_000, "On a plan, the calculator opens with the ways to earn its goals name. Elsewhere it opens with those that have a price here."),
+		rate("lead", "Services and leads: visitors who get in touch (%)"),
+		rate("sale", "Services: leads who buy (%)"),
+		price("value", "Services: what one sale brings in", 10_000_000, "0 leaves the money out."),
+		price("perLead", "Leads: pay for one lead", 1_000_000),
+		price("perThousand", "Views: pay for 1,000 views", 10_000),
+		rate("join", "Newsletter: visitors who subscribe (%)"),
+		{ key: "emails", label: "Newsletter: emails a month", kind: "number", min: 0, max: 100 },
+		{ key: "perEmail", label: "Newsletter: pay for each email to each subscriber", kind: "number", min: 0, max: 1000, step: 0.001 },
 		{ key: "currency", label: "Currency", kind: "select", options: ["USD", "EUR", "GBP", "CAD", "AUD", "INR", "JPY", "BRL", "MXN"].map((c) => ({ value: c, label: c })) },
 		{ key: "note", label: "Small print", kind: "textarea", max: 500 },
 	],
-	empty: () => ({ title: "", sub: "", nowPosts: 2, nowAccounts: 1, choices: [], views: 500, newViews: 100, cpm: 20, click: 0.5, lead: 5, sale: 10, value: 0, currency: "USD", note: "" }),
+	empty: () => ({ title: "", sub: "", nowPosts: 2, nowAccounts: 1, choices: [], views: 500, newViews: 100, cpm: 20, click: 0.5, buy: 0, order: 0, lead: 5, sale: 10, value: 0, perLead: 0, perThousand: 0, join: 0, emails: 0, perEmail: 0, currency: "USD", note: "" }),
 });

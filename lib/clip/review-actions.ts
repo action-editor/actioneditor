@@ -21,6 +21,7 @@ import type {
 } from "@/app/(workspace)/workspace/media/components/review-card";
 import type { ClipWord } from "@/app/(workspace)/workspace/media/components/clip-transcript-editor";
 import type { SubtitleSettings } from "@/lib/caption/subtitle-builder";
+import type { Said } from "@/lib/pages/plan-items";
 import type { ReframeSettings } from "@/lib/pipeline/pipeline-settings";
 
 /** The subset of a pipeline_queue row the Review card + actions rely on. */
@@ -42,6 +43,8 @@ export interface ReviewQueueItem {
 	pipeline_id?: string | null;
 	/** The last queue_qc_render verdict (lib/pipeline/queue-qc.ts QueueQcRecord), null until one ran. */
 	qc?: Record<string, unknown> | null;
+	/** What people with the plan's link said of it (lib/pages/plan-answers.ts). */
+	plan_answer?: Said;
 	created_at?: string;
 	updated_at?: string;
 	[key: string]: unknown;

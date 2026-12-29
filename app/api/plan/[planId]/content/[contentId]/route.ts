@@ -1,15 +1,12 @@
 import type { AppRequest } from "@/src/web/http";
-import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import {
 	detectMediaKind,
 	isValidAdBudgetMode,
 	isValidMediaKind,
 	isValidReviewStatus,
-	parsePlanId,
 } from "@/lib/social/promotion-plan";
 import { type ContentFields, deleteContent, updateContent } from "@/lib/pages/plan-store";
-import { NOT_YOURS, planAccess, REVIEW_FIELDS } from "@/lib/pages/plan-access";
-import { getServiceSupabase } from "@/lib/supabase/service";
+import { NOT_YOURS, openPlan, REVIEW_FIELDS } from "@/lib/pages/plan-access";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -22,7 +19,7 @@ interface RouteContext {
  * PATCH /api/plan/:planId/content/:contentId
  *
  * Anyone with the URL can edit any field of an open plan's content piece, and
- * answer (the reviews) on one its maker keeps to themselves:
+ * answer (the reviews) on any other plan they can open:
  *   - distribution: is_post, is_ad
  *   - reviews: post_status, ad_status
  *   - ad config: ad_budget_mode, ad_budget_amount, targeting
@@ -34,17 +31,13 @@ interface RouteContext {
  * image).
  */
 export async function PATCH(request: AppRequest, { params }: RouteContext) {
-	const { planId: rawPlanId, contentId } = await params;
-	const parsed = parsePlanId(rawPlanId);
-	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+	const { planId, contentId } = await params;
 	if (!UUID_RE.test(contentId)) {
 		return Response.json({ error: "Invalid content id" }, { status: 400 });
 	}
-
-	const supabase = getServiceSupabase();
-	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
-	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
-	const { plan, page: { id: pageId } } = access;
+	const open = await openPlan(request, planId);
+	if (open instanceof Response) return open;
+	const { db: supabase, plan, page: { id: pageId } } = open;
 
 	let body: Record<string, unknown>;
 	try {
@@ -53,7 +46,7 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
 
-	if (!access.edit && Object.keys(body).some((k) => !REVIEW_FIELDS.includes(k))) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	if (!open.edit && Object.keys(body).some((k) => !REVIEW_FIELDS.includes(k))) return Response.json({ error: NOT_YOURS }, { status: 403 });
 
 	const dailyBudget = Number(plan.daily_budget) || 0;
 	const updates: Record<string, unknown> = {};
@@ -165,25 +158,18 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 /**
  * DELETE /api/plan/:planId/content/:contentId
  *
- * **Public.** Anyone with the plan URL can remove a content piece.
- * Cascades through to that content's review comments via FK.
+ * Whoever may change the plan removes a content piece. Cascades through to that content's review comments via FK.
  */
 export async function DELETE(request: AppRequest, { params }: RouteContext) {
-	const { planId: rawPlanId, contentId } = await params;
-	const parsed = parsePlanId(rawPlanId);
-	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+	const { planId, contentId } = await params;
 	if (!UUID_RE.test(contentId)) {
 		return Response.json({ error: "Invalid content id" }, { status: 400 });
 	}
-
-	const supabase = getServiceSupabase();
-	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
-	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
-	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
-	const pageId = access.page.id;
+	const open = await openPlan(request, planId, "edit");
+	if (open instanceof Response) return open;
 
 	try {
-		await deleteContent(supabase, pageId, contentId);
+		await deleteContent(open.db, open.page.id, contentId);
 	} catch (e) {
 		return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
 	}

@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { addEntry, removeEntry } from "@/lib/pages/entries";
+import { passCookie } from "@/lib/pages/plan-passes";
 import { PageInputError } from "@/lib/pages/types";
 import { guestCheckoutRateLimited } from "@/lib/payments/guest-checkout";
 import { parsePlanId } from "@/lib/social/promotion-plan";
@@ -44,7 +45,7 @@ export async function POST(request: AppRequest) {
 		name = ((data as { name?: string | null } | null)?.name ?? "").trim().slice(0, 80);
 	}
 	try {
-		const entry = await addEntry(body.kind as string, key, body.block, { userId: userId ?? null, name: name || (body.kind === "promotion" ? "Guest" : "") });
+		const entry = await addEntry(body.kind as string, key, body.block, { userId: userId ?? null, name: name || (body.kind === "promotion" ? "Guest" : ""), pass: request.cookies.get(passCookie(key))?.value });
 		return Response.json({ entry });
 	} catch (e) {
 		if (e instanceof PageInputError) return Response.json({ error: e.message }, { status: 400 });
@@ -58,7 +59,7 @@ export async function DELETE(request: AppRequest) {
 	if (!body || !key || typeof body.id !== "string") return Response.json({ error: "Unknown block." }, { status: 400 });
 	try {
 		const userId = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value);
-		return (await removeEntry(body.kind as string, key, body.id, userId ?? null))
+		return (await removeEntry(body.kind as string, key, body.id, userId ?? null, request.cookies.get(passCookie(key))?.value))
 			? Response.json({ ok: true })
 			: Response.json({ error: "Not found." }, { status: 404 });
 	} catch (e) {

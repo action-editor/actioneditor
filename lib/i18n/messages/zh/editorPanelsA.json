@@ -392,7 +392,8 @@
 		"editInEditor": "在编辑器中编辑",
 		"textOnly": "纯文字帖子：没有可播放的内容。",
 		"titleImage": "审核图片帖子",
-		"titleText": "审核文字帖子"
+		"titleText": "审核文字帖子",
+		"planAnswer": "方案页面上的回复"
 	},
 	"generationPromptsFields": {
 		"title": "生成提示词",

@@ -83,11 +83,12 @@ async function memberTarget(handle: string): Promise<EntryTarget | null> {
 	};
 }
 
-async function entryTarget(kindId: string, key: string, viewer: string | null): Promise<EntryTarget | null> {
+/** `pass`: that a plan's password was given (plan-passes.ts). */
+async function entryTarget(kindId: string, key: string, viewer: string | null, pass?: string): Promise<EntryTarget | null> {
 	if (kindId === MEMBER_KIND.id) return memberTarget(key);
 	if (kindId !== PROMOTION_KIND.id) return null;
 	const db = getServiceSupabase();
-	const access = await planAccess(db, key, viewer);
+	const access = await planAccess(db, key, viewer, pass);
 	if (!access?.edit) return null;
 	const rules = planVisitorRules((await kindSettings(PROMOTION_KIND)).permissions.visitors, access.plan.visitors);
 	return { kind: PROMOTION_KIND, pageId: access.page.id, key, rules, ownerId: null, signInNeeded: false };
@@ -134,11 +135,11 @@ export async function addEntry(
 	kindId: string,
 	key: string,
 	raw: unknown,
-	author: { userId: string | null; name: string },
+	author: { userId: string | null; name: string; pass?: string },
 ): Promise<PageEntryView & { pending: boolean }> {
 	if (!ENTRY_KINDS[kindId]) throw new PageInputError("Visitors can't add blocks to this kind of page.");
 	const db = getServiceSupabase();
-	const target = await entryTarget(kindId, key, author.userId);
+	const target = await entryTarget(kindId, key, author.userId, author.pass);
 	if (!target) throw new PageInputError(kindId === MEMBER_KIND.id ? "This page isn't available." : "This page doesn't exist.");
 	if (target.signInNeeded && !author.userId) throw new PageInputError("Sign in to add a block to this page.");
 	const rules = target.rules;
@@ -244,7 +245,7 @@ export async function reviewEntry(id: string, approve: boolean): Promise<boolean
  * Takes a visitor block off its page. Returns false when there was none (or,
  * on a member page, when `callerId` is neither its member nor who added it).
  */
-export async function removeEntry(kindId: string, key: string, id: string, callerId: string | null = null): Promise<boolean> {
+export async function removeEntry(kindId: string, key: string, id: string, callerId: string | null = null, pass?: string): Promise<boolean> {
 	if (!ENTRY_KINDS[kindId] || !/^[0-9a-f-]{36}$/i.test(id)) return false;
 	let pageKey = key;
 	let author: string | null = null;
@@ -253,7 +254,7 @@ export async function removeEntry(kindId: string, key: string, id: string, calle
 		if (!target || !callerId) return false;
 		pageKey = target.key;
 		if (callerId !== target.ownerId) author = callerId;
-	} else if (!(await entryTarget(kindId, key, callerId))) return false;
+	} else if (!(await entryTarget(kindId, key, callerId, pass))) return false;
 	let q = getServiceSupabase()
 		.from("page_entries")
 		.delete()

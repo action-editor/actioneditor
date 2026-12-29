@@ -66,7 +66,6 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
 	own("account", "content_reviews", "user_id", ["url"]),
 	own("account", "content_watch", "user_id", ["account_id"]),
 	own("account", "content_rules"),
-	own("account", "client_plans"),
 	own("account", "own_posts", "user_id", ["platform", "post_id"]),
 	own("account", "api_keys"),
 	// Projects and templates
@@ -92,6 +91,11 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
 	child("pipelines", "inspiration_library_items", "inspiration_libraries", "library_id"),
 	own("pipelines", "livestream_playlists"),
 	child("pipelines", "livestream_playlist_items", "livestream_playlists", "playlist_id"),
+	// Plan pages (/plan/<name>) they made, what was written on each, and its research
+	{ name: "plans", table: "pages", owner: "created_by", order: ["id"], drop: ["updated_by", "guest_origin"], group: "plans" },
+	// Who wrote something is the name they gave there, not their account.
+	{ name: "page_entries", table: "page_entries", parent: { section: "plans", column: "page_id" }, order: ["id"], drop: ["author_user_id"], group: "plans" },
+	child("plans", "plan_research", "plans", "page_id", ["page_id"]),
 	// Sources
 	own("sources", "provider_file_index", "user_id", ["provider", "location_id", "file_id"]),
 	own("sources", "source_vision_index"),

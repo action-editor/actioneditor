@@ -392,7 +392,8 @@
 		"editInEditor": "Modifica nell’editor",
 		"textOnly": "Post solo testo: niente da riprodurre.",
 		"titleImage": "Rivedi post con immagine",
-		"titleText": "Rivedi post di testo"
+		"titleText": "Rivedi post di testo",
+		"planAnswer": "Nella pagina del piano"
 	},
 	"generationPromptsFields": {
 		"title": "Prompt di generazione",

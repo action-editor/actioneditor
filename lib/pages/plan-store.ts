@@ -69,12 +69,14 @@ interface PageRow {
 	slug: string;
 	blocks: unknown;
 	data: Record<string, unknown> | null;
+	status: string;
 	created_by: string | null;
+	pipeline_id: string | null;
 	created_at: string;
 	updated_at: string;
 }
 
-const PAGE_COLUMNS = "id, slug, blocks, data, created_by, created_at, updated_at";
+const PAGE_COLUMNS = "id, slug, blocks, data, status, created_by, pipeline_id, created_at, updated_at";
 
 async function planPage(db: SupabaseClient, kind: string, slug: string): Promise<PageRow | null> {
 	const { data, error } = await db.from("pages").select(PAGE_COLUMNS).eq("kind", kind).eq("slug", slug).eq("language", LANGUAGE).maybeSingle();
@@ -124,18 +126,37 @@ export async function getPromotionPlan(db: SupabaseClient, id: string): Promise<
 export interface PlanPage {
 	id: string;
 	createdBy: string | null;
+	/** Only its maker edits it. */
 	locked: boolean;
+	/** Made for a client, from a pipeline: drawn as a page of the site, with its header and footer, and not as a planning sheet. */
+	client: boolean;
+	/** The pipeline whose page it is (plan-access.ts). */
+	pipelineId: string | null;
+	/** Its link opens for others than its own people. */
+	on: boolean;
+	/** What is kept of its password (plan-passes.ts); it stays on the server. */
+	password: string | null;
 	/** Its own blocks; null: drawn with the site's layout. */
 	blocks: PageBlock[] | null;
-	/** The client (client_plans) whose research its blocks show. */
-	research: string | null;
 }
 
 export async function promotionPage(db: SupabaseClient, id: string): Promise<{ plan: ReturnType<typeof toPlanRow>; page: PlanPage } | null> {
 	const row = await planPage(db, PROMOTION_KIND.id, id);
 	if (!row) return null;
-	const { locked, research } = row.data ?? {};
-	return { plan: toPlanRow(row), page: { id: row.id, createdBy: row.created_by, locked: locked === true, blocks: storedBlocks(row.blocks), research: typeof research === "string" ? research : null } };
+	const { locked, client, password } = row.data ?? {};
+	return {
+		plan: toPlanRow(row),
+		page: {
+			id: row.id,
+			createdBy: row.created_by,
+			locked: locked === true,
+			client: client === true,
+			pipelineId: row.pipeline_id,
+			on: row.status !== "hidden",
+			password: typeof password === "string" ? password : null,
+			blocks: storedBlocks(row.blocks),
+		},
+	};
 }
 
 /** Blocks read back: one that no longer passes is left out, never failing the page. */
@@ -151,15 +172,73 @@ function storedBlocks(raw: unknown): PageBlock[] | null {
 	return kept.length ? kept : null;
 }
 
-/** Changes how a plan's page is laid out, who may edit it, or whose research it shows. `blocks` null: the site's layout again. */
-export async function updatePlanPage(db: SupabaseClient, id: string, change: { blocks?: PageBlock[] | null; locked?: boolean; research?: string | null }): Promise<void> {
+/** `blocks` null: the site's layout again. `password`: hashed (plan-passes.ts); null takes it off. */
+export interface PlanPageChange {
+	blocks?: PageBlock[] | null;
+	locked?: boolean;
+	on?: boolean;
+	password?: string | null;
+	title?: string;
+	pipelineId?: string | null;
+	createdBy?: string;
+}
+
+/** Changes a plan's page: how it is laid out, whose it is and who opens it. False when another page took the pipeline first. */
+export async function updatePlanPage(db: SupabaseClient, id: string, change: PlanPageChange): Promise<boolean> {
 	const row = await planPage(db, PROMOTION_KIND.id, id);
-	if (!row) return;
-	const { blocks, ...fields } = change;
+	if (!row) return false;
+	const { blocks, on, pipelineId, createdBy, ...fields } = change;
 	const { error } = await db
 		.from("pages")
-		.update({ ...(blocks === undefined ? {} : { blocks: blocks ?? [] }), data: { ...(row.data ?? {}), ...fields }, updated_at: new Date().toISOString() })
+		.update({
+			...(blocks === undefined ? {} : { blocks: blocks ?? [] }),
+			...(on === undefined ? {} : { status: on ? "published" : "hidden" }),
+			...(pipelineId === undefined ? {} : { pipeline_id: pipelineId }),
+			...(createdBy === undefined ? {} : { created_by: createdBy }),
+			...(Object.keys(fields).length ? { data: { ...(row.data ?? {}), ...fields } } : {}),
+			updated_at: new Date().toISOString(),
+		})
 		.eq("id", row.id);
+	if (error?.code === "23505") return false;
+	if (error) throw new Error(error.message);
+	return true;
+}
+
+/** A plan as its own people list it. */
+export interface PlanListed {
+	/** Its name: the page is at /plan/<id>. */
+	id: string;
+	/** Its `pages` id. */
+	pageId: string;
+	title: string;
+	pipelineId: string | null;
+	on: boolean;
+	createdAt: string;
+	updatedAt: string;
+}
+
+const LIST_COLUMNS = "id, slug, data, status, pipeline_id, created_at, updated_at";
+const toListed = (r: Omit<PageRow, "blocks" | "created_by">): PlanListed => ({ id: r.slug, pageId: r.id, title: str(r.data?.title), pipelineId: r.pipeline_id, on: r.status !== "hidden", createdAt: r.created_at, updatedAt: r.updated_at });
+
+/** The plans this person made, newest change first: those of no pipeline, and those of `pipelines`. */
+export async function listPlans(db: SupabaseClient, userId: string, pipelines: readonly string[]): Promise<PlanListed[]> {
+	const plans = () => db.from("pages").select(LIST_COLUMNS).eq("kind", PROMOTION_KIND.id).order("updated_at", { ascending: false }).limit(200);
+	const [own, theirs] = await Promise.all([plans().eq("created_by", userId).is("pipeline_id", null), pipelines.length ? plans().in("pipeline_id", [...pipelines]) : { data: [], error: null }]);
+	const error = own.error ?? theirs.error;
+	if (error) throw new Error(error.message);
+	return ([...(own.data ?? []), ...(theirs.data ?? [])] as PageRow[]).map(toListed).sort((a, b) => (a.updatedAt < b.updatedAt ? 1 : -1));
+}
+
+/** The plan of a pipeline, by name; null when it has none. */
+export async function planOfPipeline(db: SupabaseClient, pipelineId: string): Promise<string | null> {
+	const { data, error } = await db.from("pages").select("slug").eq("kind", PROMOTION_KIND.id).eq("pipeline_id", pipelineId).maybeSingle<{ slug: string }>();
+	if (error) throw new Error(error.message);
+	return data?.slug ?? null;
+}
+
+/** Takes a plan away with everything on it. */
+export async function deletePlan(db: SupabaseClient, pageId: string): Promise<void> {
+	const { error } = await db.from("pages").delete().eq("kind", PROMOTION_KIND.id).eq("id", pageId);
 	if (error) throw new Error(error.message);
 }
 
@@ -168,18 +247,21 @@ export async function promotionPageId(db: SupabaseClient, id: string): Promise<s
 	return (await planPage(db, PROMOTION_KIND.id, id))?.id ?? null;
 }
 
-/** Makes the plan with these fields; false when it was already there. `locked`: only `createdBy` edits it. */
-export async function createPromotionPlan(db: SupabaseClient, id: string, fields: PlanFields, createdBy: string | null = null, locked = false): Promise<boolean> {
-	const data: Record<string, unknown> = { comparison: defaultComparison(), ...(locked ? { locked } : {}) };
+/** Makes the plan with these fields and answers its `pages` id; null when it was already there, or its pipeline has one. */
+export async function createPromotionPlan(db: SupabaseClient, id: string, fields: PlanFields, createdBy: string | null = null, pipelineId: string | null = null): Promise<string | null> {
+	// A pipeline's plan is still only its maker's when the pipeline is gone.
+	const data: Record<string, unknown> = { comparison: defaultComparison(), ...(pipelineId ? { client: true, locked: true } : {}) };
 	for (const k of PLAN_FIELDS) if (fields[k] !== undefined) data[k] = fields[k];
-	const { error } = await db
+	const { data: row, error } = await db
 		.from("pages")
-		.insert({ kind: PROMOTION_KIND.id, slug: id, language: LANGUAGE, blocks: [], status: "published", data, created_by: createdBy });
+		.insert({ kind: PROMOTION_KIND.id, slug: id, language: LANGUAGE, blocks: [], status: "published", data, created_by: createdBy, pipeline_id: pipelineId })
+		.select("id")
+		.single<{ id: string }>();
 	if (error) {
-		if (/duplicate key|unique/i.test(error.message)) return false;
+		if (/duplicate key|unique/i.test(error.message)) return null;
 		throw new Error(error.message);
 	}
-	return true;
+	return row.id;
 }
 
 /** Changes the plan's own fields (only those given). False when there is no such plan. */
@@ -286,8 +368,12 @@ export async function promotionPlanEntries(
 	pageId: string,
 ): Promise<{ platforms: PromotionPlanPlatformRow[]; content: PromotionPlanContentRow[]; comments: PromotionPlanCommentRow[] }> {
 	const [p, c, m] = await Promise.all([entries(db, pageId, "platform"), entries(db, pageId, "content"), entries(db, pageId, "comment")]);
-	return { platforms: p.map(toPlatform), content: c.map(toContent), comments: m.map(toComment) };
+	// Those on the pipeline's videos and clip ideas are shown with them (plan-answers.ts).
+	return { platforms: p.map(toPlatform), content: c.map(toContent), comments: m.filter((r) => r.block?.kind !== "item").map(toComment) };
 }
+
+/** A plan's posts and ads alone. */
+export const planPosts = async (db: SupabaseClient, pageId: string): Promise<PromotionPlanContentRow[]> => (await entries(db, pageId, "content")).map(toContent);
 
 async function oneEntry(db: SupabaseClient, pageId: string, type: string, id: string): Promise<EntryRow | null> {
 	const { data, error } = await db.from("page_entries").select(ENTRY_COLUMNS).eq("id", id).eq("page_id", pageId).eq("entry_type", type).maybeSingle();

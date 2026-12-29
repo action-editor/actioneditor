@@ -1,46 +1,35 @@
 {
-	"title": "客户",
-	"about": "为客户或您想合作的人制作内容计划，并以网页形式分享。在您开启链接之前，只有您能看到。",
 	"loading": "正在加载…",
-	"loadFailed": "无法加载您的客户。请稍后再试。",
+	"loadFailed": "加载失败。请稍后再试。",
 	"cost": "使用您自己的 Claude 和 Apify 密钥，只在您按下按钮时运行。费用由 Claude 和 Apify 从您的账户收取。",
 	"costSite": "仅在您按下按钮时运行，使用本站的 Claude 密钥和您自己的 Apify 密钥。",
-	"needClaude": "要制作计划，请在“设置 → 密钥”中添加 Claude 密钥并保存到您的账户。",
-	"needApify": "要包含帖子及其数据，请在“设置 → 密钥”中添加 Apify 密钥并保存到您的账户。",
-	"add": "添加客户",
-	"name": "企业名称",
+	"needClaude": "要运行分析，请在<keys>设置 → 密钥</keys>中添加您自己的 Claude 密钥。",
+	"needApify": "要包含帖子及其观看量，请在<keys>设置 → 密钥</keys>中同时添加您自己的 Apify 密钥。",
 	"website": "网站",
 	"accounts": "社交主页",
 	"accountsAbout": "每行一个地址，最多 {max} 个。",
 	"industry": "行业",
-	"industryPlaceholder": "搜索行业",
+	"industryPlaceholder": "留空则由 Claude 判断",
 	"place": "城市、州或国家",
 	"placePlaceholder": "留空表示全球",
 	"world": "全球",
 	"save": "保存",
-	"cancel": "取消",
-	"saveFailed": "未能保存。请重试。",
 	"problems": {
-		"name": "请填写企业名称。",
 		"website": "这不是网站地址。请试试 example.com 这样的地址。",
 		"accounts": "其中有一个不是社交主页的地址。",
 		"industry": "请从列表中选择行业。",
 		"area": "请从列表中选择地点。",
 		"pages": "请添加网站或至少一个主页。",
-		"full": "客户数量已达上限。请先移除一个。"
+		"running": "已在运行。",
+		"used": "您的免费分析已用完。"
 	},
-	"make": "制作计划",
-	"update": "更新计划",
-	"edit": "编辑",
-	"remove": "移除",
-	"removeSure": "要移除此客户及其计划吗？链接将失效，且无法撤销。",
-	"removeYes": "是，移除",
-	"madeOn": "制作于 {date}",
-	"notMade": "还没有计划",
+	"make": "运行分析",
+	"update": "再次运行",
 	"steps": {
-		"accounts": "第 1 步（共 3 步）：正在查找该行业的热门账号。请保持此窗口打开。",
-		"posts": "第 2 步（共 3 步）：正在读取帖子。请保持此窗口打开。",
-		"plan": "第 3 步（共 3 步）：Claude 正在撰写计划，可能需要五分钟。"
+		"accounts": "第 {n} 步（共 {total} 步）：正在查找该行业的热门账号。请保持此页面打开。",
+		"posts": "第 {n} 步（共 {total} 步）：正在读取帖子。请保持此页面打开。",
+		"plan": "第 {n} 步（共 {total} 步）：Claude 正在撰写，可能需要五分钟。",
+		"business": "第 {n} 步（共 {total} 步）：正在确定行业和地区。请保持此页面打开。"
 	},
 	"skipped": {
 		"accounts": "没有查找新的热门账号。",
@@ -48,13 +37,7 @@
 	},
 	"notRead": "未读取：{names}。",
 	"keyProblem": "无法使用您的密钥：{problem}",
-	"failed": "计划未完成。请稍后再试。",
-	"open": "查看页面",
-	"share": "任何拥有链接的人都可以查看",
-	"link": "{name} 的计划链接",
-	"copy": "复制链接",
-	"copied": "已复制",
-	"pipelines": "要用客户的计划引导流水线，请在流水线“生成”标签页的“用列表引导”中选择它。",
+	"failed": "未完成。请稍后再试。",
 	"help": {
 		"captions": "Action Editor 根据您说的话生成字幕，并与您的话语同步。",
 		"graphics": "Action Editor 在视频上添加标题、文字和动态图形。",
@@ -65,7 +48,6 @@
 	"page": {
 		"title": "{name} 的内容计划",
 		"madeOn": "制作于 {date}",
-		"draft": "只有您能看到此页面。要分享，请在“调研 → 客户”中开启链接。",
 		"own": "您表现最好的帖子",
 		"ownAbout": "每条都与该账号平时的表现相比。",
 		"market": "您所在市场的热门帖子",
@@ -75,7 +57,7 @@
 		"packages": "想让我们替您做？",
 		"packagesAbout": "选择一个方案。",
 		"choose": "注册",
-		"note": "帖子数据是公开的，读取于上述日期或之前。本计划由 Anthropic 的 AI Claude 根据公开网页撰写，拍摄前请先核对。",
+		"note": "帖子数据是公开的，读取于 {date} 或之前。本计划由 Anthropic 的 AI Claude 根据公开网页撰写，拍摄前请先核对。",
 		"missingTitle": "此计划不可用",
 		"missing": "链接已关闭，或地址不完整。请询问发给您的人。",
 		"accounts": "您目前的主页",
@@ -92,7 +74,14 @@
 			"fix": "需要改进"
 		},
 		"missingPlaces": "未提供以下平台的主页：{places}。",
-		"lastPost": "最近看到的帖子：{date}"
+		"lastPost": "最近看到的帖子：{date}",
+		"clips": "待批准的视频和片段",
+		"clipsAbout": "逐个观看，然后批准，或说明需要改什么。",
+		"calendar": "日历",
+		"links": "给我们的链接",
+		"linksAbout": "素材、照片或我们应该了解的页面：在这里添加链接。",
+		"estimate": "多发帖可能带来什么",
+		"estimateAbout": "可修改任何数字，使其符合您的业务。"
 	},
 	"estimate": {
 		"compare": "比较方案",
@@ -108,7 +97,8 @@
 			"visits": "网站访问",
 			"leads": "潜在客户",
 			"sales": "成交",
-			"income": "成交金额"
+			"orders": "订单",
+			"subscribers": "新订阅者"
 		},
 		"postsMonth": "算上所有平台，每月发帖从 <b>{before}</b> 条增加到 <b>{after}</b> 条。",
 		"assumptions": "更改假设",
@@ -118,10 +108,45 @@
 			"newViews": "新平台每条帖子的观看量",
 			"cpm": "每 1,000 次广告观看的费用（{currency}）",
 			"click": "访问网站的观众（%）",
-			"lead": "主动联系的访客（%）",
+			"lead": "注册或主动联系的访客（%）",
 			"sale": "购买的潜在客户（%）",
-			"value": "单笔成交金额（{currency}）"
+			"value": "单笔成交金额（{currency}）",
+			"buy": "购买的访客（%）",
+			"order": "平均订单金额（{currency}）",
+			"perLead": "每个潜在客户或注册的报酬（{currency}）",
+			"perThousand": "帖子每 1,000 次观看的报酬（{currency}）",
+			"join": "订阅您通讯的访客（%）",
+			"emails": "每月发送的邮件数",
+			"perEmail": "每封邮件每位订阅者的广告收入（{currency}）"
 		},
-		"note": "这是根据此处数字得出的估算，不是承诺。实际观看量因帖子、平台和市场而异。"
-	}
+		"note": "这是根据此处数字得出的估算，不是承诺。实际观看量因帖子、平台和市场而异。",
+		"earn": "您的收入方式",
+		"ways": {
+			"products": "产品",
+			"services": "服务",
+			"leads": "按潜在客户付费",
+			"views": "按观看量付费",
+			"newsletter": "通讯广告"
+		},
+		"income": {
+			"products": "来自产品",
+			"services": "来自服务",
+			"leads": "来自潜在客户",
+			"views": "来自观看量",
+			"newsletter": "来自新订阅者",
+			"all": "总计"
+		}
+	},
+	"goals": "希望帖子带来什么？",
+	"saving": "正在保存…",
+	"saved": "已保存。",
+	"made": "分析已完成。",
+	"costFree": "这一次免费：使用本站的 Claude 密钥运行。以后的分析使用您自己的密钥。",
+	"freeNewsletter": "订阅我们的通讯，第一次分析免费：您的帖子、您的竞争对手，以及接下来可以发什么的创意。以后的分析使用您自己的 Claude 和 Apify 密钥。",
+	"joinNewsletter": "给我发送通讯。我可以随时退订。",
+	"usedFree": "您的免费分析已用完。要继续运行，请在<keys>设置 → 密钥</keys>中添加您自己的 Claude 密钥。",
+	"signUpFree": "注册并订阅我们的通讯，第一次分析免费：您的帖子、您的竞争对手，以及接下来可以发什么的创意。您在这里填写的内容会保留。",
+	"signUpKeys": "注册后，可用您自己的 Claude 和 Apify 密钥分析您的帖子和竞争对手，并获得接下来可以发什么的创意。您在这里填写的内容会保留。",
+	"signUp": "免费注册",
+	"runningElsewhere": "分析正在运行。完成后会显示在这里。"
 }

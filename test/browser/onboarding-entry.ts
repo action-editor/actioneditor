@@ -1,4 +1,4 @@
-/** Browser bundle entry for onboarding.spec.ts: the first-visit question, the Welcome tour that waits for it, and the goals in Settings. */
+/** Browser bundle entry for onboarding.spec.ts: the first-visit question, the Welcome tour that waits for it, the goals in Settings, Research, and the plan pages. */
 import { TooltipProvider } from "@actioneditor/ui";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -7,14 +7,13 @@ import GuestWelcome from "../../components/guest-editor/guest-welcome";
 import messages from "../../lib/i18n/messages/en";
 import { GoalsSetting } from "../../packages/actioneditor-editor/editor/GoalsPicker";
 import { SocialAccountsPanel } from "../../packages/actioneditor-editor/editor/SocialAccountsPanel";
-import { SharedPlanPage } from "../../components/shared-plan-page";
-import type { PageBlock } from "../../lib/pages/types";
+import { PlanClient } from "../../app/(shared)/plan/[planId]/plan-client";
 import { loadPlan } from "../../lib/business/client";
-import type { SharedPlan } from "../../lib/business/client-plan";
 import type { PlanState } from "../../lib/business/plan";
-import { ClientsTab } from "../../packages/actioneditor-editor/editor/ClientsTab";
 import { ContentPlanTab } from "../../packages/actioneditor-editor/editor/ContentPlanTab";
+import { EmailPlansTab } from "../../packages/actioneditor-editor/editor/EmailPlansTab";
 import { IndustryTab } from "../../packages/actioneditor-editor/editor/IndustryTab";
+import { PlanLinkBox, usePipelinePlan } from "../../packages/actioneditor-editor/editor/PlanLinkBox";
 import { SiteAiSection } from "../../src/screens/admin-site-ai";
 import { OnboardingDialog } from "../../packages/actioneditor-editor/editor/OnboardingDialog";
 import { GenericTour } from "../../packages/actioneditor-editor/tour";
@@ -91,37 +90,56 @@ function PlanPage(): React.ReactElement | null {
 	return state && React.createElement(React.Fragment, null, React.createElement(ContentPlanTab, { state, onState: setState, onFollow: follow, onStart: setRequest, onIndustry: () => setRequest("industry") }), React.createElement("output", null, request));
 }
 
-/** A client's plan, as whoever has its link sees it. */
-function mountShared(theme: "light" | "dark", data: SharedPlan, blocks: PageBlock[] | null = null): void {
-	const layout = { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks };
+/** The page at /plan/<name>, with what its server gave this visitor. */
+function mountPlan(theme: "light" | "dark", props: React.ComponentProps<typeof PlanClient>): void {
 	document.documentElement.lang = "en";
 	document.documentElement.classList.add(theme);
 	document.documentElement.style.colorScheme = theme;
 	const host = document.createElement("div");
 	document.body.appendChild(host);
-	createRoot(host).render(React.createElement(IntlProvider, { locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>, React.createElement(SharedPlanPage, { data, layout })));
+	createRoot(host).render(React.createElement(IntlProvider, { locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>, React.createElement(PlanClient, props)));
 }
 
-/** Research's My industry, Content Ideas or Clients, or /admin's Site AI. */
-function mountPage(theme: "light" | "dark", page: "industry" | "plan" | "clients" | "site-ai"): void {
+/** A pipeline's Plan link, as its drawer shows it. */
+function PlanLinkOf({ pipelineId }: { pipelineId: string }): React.ReactElement {
+	const [steer, setSteer] = React.useState("");
+	return React.createElement(
+		"div",
+		{ className: "openreel-editor bg-background text-text-primary p-4" },
+		React.createElement(PlanLinkBox, { pipelineId, name: "Jane Homes", mayEdit: true, loaded: usePipelinePlan(pipelineId), steers: steer !== "", onMade: setSteer }),
+		React.createElement("output", null, steer),
+	);
+}
+
+const PAGES = {
+	industry: () => React.createElement(IndustryTab, { onFollow: follow }),
+	plan: () => React.createElement(PlanPage),
+	updates: () => React.createElement(EmailPlansTab),
+	"plan-link": () => React.createElement(PlanLinkOf, { pipelineId: "00000000-0000-4000-8000-00000000000a" }),
+	"site-ai": () => React.createElement(SiteAiSection),
+};
+
+/** Research's My industry, Content Ideas or Email updates, a pipeline's Plan link, or /admin's Site AI. */
+function mountPage(theme: "light" | "dark", page: keyof typeof PAGES): void {
 	document.documentElement.lang = "en";
 	document.documentElement.classList.add(theme);
 	document.documentElement.style.colorScheme = theme;
 	const host = document.createElement("main");
-	host.className = "bg-background text-text-primary";
+	// /admin has the site's colours, the others the editor's.
+	host.className = page === "site-ai" ? "bg-background text-text-primary" : "openreel-editor bg-background text-text-primary";
 	document.body.appendChild(host);
 	createRoot(host).render(
 		React.createElement(
 			IntlProvider,
 			{ locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>,
-			page === "industry" ? React.createElement(IndustryTab, { onFollow: follow }) : page === "plan" ? React.createElement(PlanPage) : page === "clients" ? React.createElement(ClientsTab) : React.createElement(SiteAiSection),
+			React.createElement(TooltipProvider, null, PAGES[page]()),
 		),
 	);
 }
 
 declare global {
 	interface Window {
-		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage; mountShared: typeof mountShared };
+		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage; mountPlan: typeof mountPlan };
 	}
 }
-window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage, mountShared };
+window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage, mountPlan };

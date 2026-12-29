@@ -1,109 +1,103 @@
 "use client";
 
+import { type FormEvent, useId, useState } from "react";
+import { useFormatter, useTranslations } from "use-intl";
+import { PlanOffer } from "@/components/plans/plan-offer";
+import type { MyPlan } from "@/lib/pages/my-plans";
+import { planName } from "@/lib/pages/plan-browser";
+import { parsePlanId } from "@/lib/social/promotion-plan";
+import type { StartOffer } from "@/src/screens/shared-plan-server";
 import { useRouter } from "@/src/web/navigation";
-import { useTranslations } from "use-intl";
-import { useCallback, useState } from "react";
 
-const PLAN_ID_RE = /^[a-z0-9][a-z0-9-]{2,63}$/;
+const CARD = "w-full rounded-2xl border border-gray-6 bg-gray-1 p-8 shadow-sm";
 
-function slugify(raw: string): string {
-	return raw
-		.toLowerCase()
-		.trim()
-		.replace(/[^a-z0-9-]/g, "-")
-		.replace(/-+/g, "-")
-		.replace(/^-|-$/g, "");
-}
-
-export function PlanIndexClient({ brand }: { brand: string }) {
+export function PlanIndexClient({ brand, offer, plans }: { brand: string; offer: StartOffer; plans: MyPlan[] }) {
 	const t = useTranslations("publicPages.planIndex");
 	const router = useRouter();
-	const [raw, setRaw] = useState("");
-	const [error, setError] = useState<string | null>(null);
+	const [typed, setTyped] = useState("");
+	const [problem, setProblem] = useState(false);
+	const id = useId();
+	const name = planName(typed);
 
-	const slug = slugify(raw);
-	const isValid = PLAN_ID_RE.test(slug);
-
-	const handleSubmit = useCallback(
-		(e: React.FormEvent) => {
-			e.preventDefault();
-			if (!slug) {
-				setError(t("errorEmpty"));
-				return;
-			}
-			if (!isValid) {
-				setError(t("errorInvalid"));
-				return;
-			}
-			setError(null);
-			router.push(`/plan/${slug}`);
-		},
-		[slug, isValid, router, t],
-	);
+	function open(e: FormEvent) {
+		e.preventDefault();
+		if (parsePlanId(name).ok) router.push(`/plan/${name}`);
+		else setProblem(true);
+	}
 
 	return (
-		<div
-			data-plan-root
-			className="min-h-screen bg-gray-2 flex items-center justify-center p-8"
-		>
-			<div className="max-w-lg w-full bg-gray-1 rounded-2xl shadow-sm border border-gray-6 p-8">
-				<h1 className="text-6 font-bold text-gray-12 mb-2 text-center">
-					{brand}
-				</h1>
-				<p className="text-2 text-gray-11 mb-8 text-center">
-					{t("intro")}
-				</p>
-
-				<form onSubmit={handleSubmit}>
-					<label
-						htmlFor="plan-slug"
-						className="block text-2 font-semibold text-gray-12 mb-2"
-					>
-						{t("slugLabel")}
-					</label>
-
-					<div className="flex items-stretch gap-0 rounded-lg border border-gray-7 overflow-hidden focus-within:ring-2 focus-within:ring-emerald-8 focus-within:border-emerald-8 transition-shadow mb-1">
-						<span className="flex items-center bg-gray-3 text-gray-11 text-2 px-3 select-none border-r border-gray-7 whitespace-nowrap">
-							/plan/
-						</span>
-						<input
-							id="plan-slug"
-							type="text"
-							value={raw}
-							onChange={(e) => {
-								setRaw(e.target.value);
-								setError(null);
-							}}
-							placeholder="summer-campaign"
-							autoFocus
-							autoComplete="off"
-							spellCheck={false}
-							className="flex-1 min-w-0 px-3 py-3 text-2 text-gray-12 bg-gray-1 outline-none"
-						/>
-					</div>
-
-					{raw && slug && slug !== raw.toLowerCase().trim() && (
-						<p className="text-1 text-gray-10 mb-2">
-							{t("savedAs")}{" "}
-							<span className="font-mono text-gray-11">
-								{slug}
-							</span>
-						</p>
-					)}
-
-					{error && (
-						<p className="text-1 text-red-11 mb-2">{error}</p>
-					)}
-
-					<button
-						type="submit"
-						disabled={!slug}
-						className="mt-4 w-full rounded-lg bg-emerald-9 hover:bg-emerald-10 disabled:opacity-50 disabled:cursor-not-allowed text-white px-5 py-3 text-2 font-semibold transition-colors"
-					>
-						{t("submit")}
-					</button>
-				</form>
-			</div>
+		<div data-plan-root className="flex min-h-screen items-center justify-center bg-gray-2 p-4 md:p-8">
+			<main className="flex w-full max-w-lg flex-col gap-6">
+				<div className={CARD}>
+					<h1 className="mb-2 text-center text-6 font-bold text-gray-12">{brand}</h1>
+					<p className="mb-8 text-center text-2 text-gray-11">{t("intro")}</p>
+					<form onSubmit={open}>
+						<label htmlFor={id} className="mb-2 block text-2 font-semibold text-gray-12">
+							{t("slugLabel")}
+						</label>
+						<div className="mb-1 flex items-stretch overflow-hidden rounded-lg border border-gray-7 transition-shadow focus-within:border-emerald-8 focus-within:ring-2 focus-within:ring-emerald-8">
+							<span className="flex select-none items-center whitespace-nowrap border-r border-gray-7 bg-gray-3 px-3 text-2 text-gray-11">/plan/</span>
+							<input
+								id={id}
+								type="text"
+								value={typed}
+								onChange={(e) => {
+									setTyped(e.target.value);
+									setProblem(false);
+								}}
+								placeholder="summer-campaign"
+								autoComplete="off"
+								autoCapitalize="none"
+								spellCheck={false}
+								aria-invalid={problem}
+								aria-describedby={`${id}-about`}
+								className="min-w-0 flex-1 bg-gray-1 px-3 py-3 text-2 text-gray-12 outline-none"
+							/>
+						</div>
+						<div id={`${id}-about`} className="text-1">
+							{name && name !== typed.trim() ? (
+								<p className="text-gray-11">
+									{t("savedAs")} <span className="font-mono">{name}</span>
+								</p>
+							) : null}
+							{problem ? (
+								<p role="alert" className="text-red-11">
+									{t(name ? "errorInvalid" : "errorEmpty")}
+								</p>
+							) : null}
+						</div>
+						<button type="submit" className="mt-4 w-full rounded-lg bg-emerald-700 px-5 py-3 text-2 font-semibold text-white transition-colors hover:bg-emerald-800">
+							{t("submit")}
+						</button>
+					</form>
+					<PlanOffer offer={offer} path="/plan" />
+				</div>
+				{plans.length ? <YourPlans plans={plans} /> : null}
+			</main>
 		</div>
+	);
+}
+
+function YourPlans({ plans }: { plans: MyPlan[] }) {
+	const t = useTranslations("publicPages.planIndex");
+	const format = useFormatter();
+	return (
+		<section className={CARD} aria-labelledby="your-plans">
+			<h2 id="your-plans" className="mb-4 text-4 font-bold text-gray-12">
+				{t("yours")}
+			</h2>
+			<ul className="divide-y divide-gray-5">
+				{plans.map((plan) => (
+					<li key={plan.id} className="py-3 text-2">
+						<a href={`/plan/${plan.id}`} className="break-words font-semibold text-gray-12 underline underline-offset-2">
+							{plan.title || plan.id}
+						</a>
+						<p className="break-words text-1 text-gray-11">
+							{[`/plan/${plan.id}`, plan.pipeline && t("pipeline", { name: plan.pipeline }), plan.on ? "" : t("linkOff"), t("changed", { date: format.dateTime(new Date(plan.updatedAt), { dateStyle: "medium" }) })].filter(Boolean).join(" · ")}
+						</p>
+					</li>
+				))}
+			</ul>
+		</section>
 	);
 }

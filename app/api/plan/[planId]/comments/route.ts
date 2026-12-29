@@ -1,10 +1,8 @@
 import type { AppRequest } from "@/src/web/http";
-import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { type CommentKind, parsePlanId } from "@/lib/social/promotion-plan";
+import type { CommentKind } from "@/lib/social/promotion-plan";
 import { promotionVisitorRules } from "@/lib/pages/entries";
-import { addComment, contentExists, getPromotionPlan } from "@/lib/pages/plan-store";
-import { planAccess } from "@/lib/pages/plan-access";
-import { getServiceSupabase } from "@/lib/supabase/service";
+import { addComment, contentExists } from "@/lib/pages/plan-store";
+import { commentAuthor, openPlan } from "@/lib/pages/plan-access";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -21,16 +19,15 @@ interface RouteContext {
  *     body: string (1..2000 chars),
  *     content_id?: uuid (required when kind != "plan"),
  *     kind?: "plan" | "post" | "ad" (default "plan"),
- *     author_name?: string (defaults to "Guest" or the signed-in user's email)
+ *     author_name?: string (defaults to the signed-in user's own name, or "Guest")
  *   }
  *
  * If the caller is signed in, we record their user id for
  * attribution but the operation itself does not require auth.
  */
 export async function POST(request: AppRequest, { params }: RouteContext) {
-	const parsed = parsePlanId((await params).planId);
-	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
-	// The site's owner may switch these off for promotion plans (/admin → Pages → Page kinds).
+	const open = await openPlan(request, (await params).planId);
+	if (open instanceof Response) return open;
 
 	let body: {
 		body?: unknown;
@@ -69,31 +66,16 @@ export async function POST(request: AppRequest, { params }: RouteContext) {
 		);
 	}
 
-	const supabase = getServiceSupabase();
-
-	// Confirm the plan / content row exists & belongs together.
-	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
-	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
-	const { plan, page: { id: pageId } } = access;
+	const { db: supabase, plan, page: { id: pageId } } = open;
+	// The site's owner may switch these off for promotion plans (/admin → Pages → Page kinds).
 	if (!(await promotionVisitorRules(plan.visitors)).comments) return Response.json({ error: "Comments are off on this plan." }, { status: 403 });
 
 	if (contentId && !(await contentExists(supabase, pageId, contentId))) {
 		return Response.json({ error: "Content not found" }, { status: 404 });
 	}
 
-	const userId = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value);
-	let authorEmail: string | null = null;
-	if (userId) {
-		const { data } = await supabase.from("users").select("email").eq("id", userId).maybeSingle();
-		authorEmail = (data?.email as string | undefined) ?? null;
-	}
-	const authorName =
-		typeof body.author_name === "string" && body.author_name.trim().length > 0
-			? body.author_name.trim().slice(0, 80)
-			: (authorEmail?.split("@")[0]?.slice(0, 80) ?? "Guest");
-
 	try {
-		const row = await addComment(supabase, parsed.id, pageId, { contentId, kind, body: text, authorName, userId: userId ?? null });
+		const row = await addComment(supabase, open.id, pageId, { contentId, kind, body: text, authorName: await commentAuthor(open, body.author_name), userId: open.viewer });
 		return Response.json(row, { status: 201 });
 	} catch (e) {
 		return Response.json({ error: e instanceof Error ? e.message : "Insert failed" }, { status: 500 });

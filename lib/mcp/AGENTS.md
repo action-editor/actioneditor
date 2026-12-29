@@ -38,7 +38,7 @@ This folder holds the MCP server's tool registry and everything around a tool ca
 4. A long-running tool must be named in `docs/mcp/overview.md`. A long-running `editor_*` tool needs a label in `MCP_JOB_TOOL_LABELS`.
 5. A tool that queues GPU or render work gets `idempotencyKey` added to its schema automatically, but only if its name matches the pattern in `isIdempotentTool` or it is `longRunning`. Check that pattern when you name the tool.
 6. If the tool belongs in the guided catalog, add it to `guided-names.ts`. If `capabilities_find` should suggest it, add or change a recipe in `tools/guided.ts`. A recipe must not name a tool that its catalog does not carry.
-7. Support-only tools go in `SUPPORT_OPS_TOOLS` (`tools/worker-fleet.ts`), `SUPPORT_LIVESTREAM_TOOLS` (`registry.ts`) or `SOCIAL_PLAN_TOOLS` (`tools/social-board.ts`). A tool that posts, schedules or changes the fleet goes in `MCP_LIVE_BLOCKED_TOOLS`.
+7. Support-only tools go in `SUPPORT_OPS_TOOLS` (`tools/worker-fleet.ts`) or `SUPPORT_LIVESTREAM_TOOLS` (`registry.ts`). A tool that posts, schedules or changes the fleet goes in `MCP_LIVE_BLOCKED_TOOLS`.
 8. Regenerate the catalog page with `pnpm gen:tool-reference`. It writes `docs/mcp/tool-reference.md` from the registry, and `--check` (`pnpm exec tsx scripts/generate-tool-reference.ts --check`) exits 1 when the page is out of date. Commit the page with the change.
 9. Update any skill page in `docs/mcp/` that describes the tool. `test/mcp-skill-docs.test.ts` checks facts those pages state against the code. A new skill page also needs an entry in `MCP_DOCS` in `markdown-loader.ts`.
 10. Run `pnpm test:unit`, `pnpm exec tsc --noEmit` and `pnpm lint` (`pnpm lint` runs `biome lint`; do not run `biome check --write`).
@@ -54,7 +54,7 @@ All of these are in the `test:unit` chain in `package.json`. That chain is a lis
 - `test/feature-coverage-matrix.test.ts`: every tool has a coverage row, blocked tools are marked, every `editor_*` tool is in the tool reference.
 - `test/mcp-eval.test.ts` (offline eval harness in `scripts/mcp-eval`), `test/mcp-live-blocklist.test.ts`, `test/mcp-quality-defaults.test.ts`, `test/mcp-shares-paging.test.ts`, `test/mcp-live-test-fixes.test.ts`, `test/mcp-tool-behaviour-fixes.test.ts`, `test/mcp-signup-upgrade-replies.test.ts`.
 - Queue: `test/mcp-jobs.test.ts`, `test/mcp-job-progress.test.ts`, `test/mcp-jobs-scan-indexes.test.ts`, `test/mcp-jobs-lanes-migration.test.ts`, `test/mcp-relay-claim-v2.test.ts`, `test/job-lanes.test.ts`, `test/save-first.test.ts`.
-- One family each: `test/video-format.test.ts`, `test/product-lab-mcp.test.ts`, `test/social-board.test.ts`, `test/source-transcript-mcp.test.ts`, `test/editor-set-motion.test.ts`.
+- One family each: `test/video-format.test.ts`, `test/product-lab-mcp.test.ts`, `test/pipeline-plan.test.ts`, `test/source-transcript-mcp.test.ts`, `test/editor-set-motion.test.ts`.
 
 ## Traps
 

@@ -94,9 +94,8 @@
 		}
 	},
 	"sharedPlan": {
-		"planTitleFallback": "{brand} - 推广计划",
+		"planTitleFallback": "{brand} - 方案",
 		"ugcTitleFallback": "{brand} - UGC 分发计划",
-		"socialTitleFallback": "{brand} - 社交计划",
 		"planInvalidLink": "计划链接无效",
 		"ugcInvalidLink": "UGC 计划链接无效",
 		"backHome": "返回首页",
@@ -125,10 +124,8 @@
 		"connectDescription": "通过 OAuth 安全连接你的社交媒体账户。支持 Facebook、Instagram、Google Business Profile、YouTube、LinkedIn、TikTok、Pinterest 和 Threads。",
 		"setTourTitle": "房源导览",
 		"guestLiveTitle": "直播播放器",
-		"planIndexTitle": "{brand} - 创建推广计划",
-		"planIndexDescription": "输入一个 slug，在 {brand} 上创建或打开可分享的推广计划。",
-		"socialIndexTitle": "{brand} - 社交计划",
-		"socialIndexDescription": "输入一个 slug，在 {brand} 上打开可分享的社交审核计划。",
+		"planIndexTitle": "{brand} - 新建方案",
+		"planIndexDescription": "在 {brand} 上输入名称来新建或打开方案。名称会成为它的链接。",
 		"ugcIndexTitle": "{brand} - UGC 分发计划",
 		"ugcIndexDescription": "输入一个 slug，在 {brand} 上创建或打开可分享的 UGC 分发成本估算器。"
 	},

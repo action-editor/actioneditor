@@ -1,31 +1,38 @@
 "use client";
 
 /**
- * What whoever may edit a plan (/plan/<name>) does with its page: lay it out with blocks, choose the
- * research it shows, and keep it to themselves. The page itself is drawn beside it by plan-client.tsx.
+ * What whoever may edit a plan (/plan/<name>) does with its page: lay it out with blocks, have it
+ * researched, say who opens it, and give it a pipeline. The page itself is drawn beside it by
+ * plan-client.tsx.
  */
 
-import { useLocale, useTranslations } from "use-intl";
-import { useEffect, useId, useState } from "react";
-import { ClientRefused, loadClients, runClientStep } from "@/lib/business/client";
-import { CLIENT_STEPS, type ClientPlans, type ClientStep, type SharedPlan } from "@/lib/business/client-plan";
+import { type ReactNode, useEffect, useId, useState } from "react";
+import { useTranslations } from "use-intl";
+import { PlanLinkSettings } from "@/components/plans/plan-link-settings";
+import { PlanResearch } from "@/components/plans/plan-research";
 import { guestSignInHref } from "@/lib/editor/session";
 import { PROMOTION_KIND } from "@/lib/pages/kinds";
+import type { MyPlans } from "@/lib/pages/my-plans";
+import { changePlan, claimOf, connectPlan, loadMyPlans, type PlanChange, PlanRefused, pipelineForPlan, pipelineHref, planSignUpHref } from "@/lib/pages/plan-browser";
 import type { PageBlock } from "@/lib/pages/types";
 import type { PlanPageData } from "@/src/screens/shared-plan-server";
 import { PageEditor } from "./page-editor";
 import { usePageEditorLabels } from "./page-editor-labels";
 
-const BUTTON = "rounded-lg border border-gray-7 bg-gray-1 px-4 py-2 text-2 font-semibold text-gray-12 hover:bg-gray-3 disabled:opacity-50";
+const BUTTON = "rounded-lg border border-gray-7 bg-gray-1 px-4 py-2 text-2 font-semibold text-gray-12 hover:bg-gray-3 disabled:opacity-50 aria-expanded:border-gray-12";
 const MAIN = "rounded-lg bg-emerald-700 px-4 py-2 text-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50";
 
-type Saved = { blocks?: PageBlock[] | null; locked?: boolean; research?: string | null; plan?: SharedPlan | null };
+type Panel = "research" | "link" | "pipeline";
+
+/** Its data is the server's to say again: who may do what follows from it. */
+const reload = () => window.location.reload();
 
 export function PlanPageTools({
 	planId,
 	page,
 	draft,
 	usual,
+	withResearch,
 	saved,
 	onDraft,
 	onSaved,
@@ -36,32 +43,32 @@ export function PlanPageTools({
 	draft: PageBlock[] | null;
 	/** What the page shows without blocks of its own. */
 	usual: PageBlock[];
+	/** Its own blocks with the research in them, while they show none of the research it has. */
+	withResearch: PageBlock[] | null;
 	/** Say that the last change is kept. Held by the page, since saving can change where this is drawn. */
 	saved: boolean;
 	onDraft: (blocks: PageBlock[] | null) => void;
-	onSaved: (change: Saved) => void;
+	onSaved: (change: { blocks?: PageBlock[] | null; locked?: boolean; on?: boolean; hasPassword?: boolean }) => void;
 }) {
 	const t = useTranslations("publicPages.planClient.page");
 	const { labels, translate } = usePageEditorLabels();
 	const [busy, setBusy] = useState(false);
 	const [problem, setProblem] = useState("");
+	const [open, setOpen] = useState<Panel | null>(page.research ? null : "research");
 	const id = useId();
 
-	async function send(change: Record<string, unknown>): Promise<Saved | null> {
+	async function send(change: PlanChange) {
 		setBusy(true);
 		setProblem("");
 		try {
-			const resp = await fetch(`/api/plan/${planId}/page`, { method: "PUT", credentials: "same-origin", headers: { "content-type": "application/json" }, body: JSON.stringify(change) });
-			const out = (await resp.json().catch(() => ({}))) as Saved & { error?: string; conflict?: boolean };
-			if (resp.ok) return out;
+			return await changePlan(planId, change);
+		} catch (err) {
 			// What a block says is wrong with it is worth more than "try again".
-			setProblem(out.conflict ? t("conflict") : resp.status === 400 && out.error ? out.error : t("failed"));
-		} catch {
-			setProblem(t("failed"));
+			setProblem(err instanceof PlanRefused && err.conflict ? t("conflict") : err instanceof PlanRefused && err.status === 400 ? err.message : t("failed"));
+			return null;
 		} finally {
 			setBusy(false);
 		}
-		return null;
 	}
 
 	async function save() {
@@ -72,6 +79,15 @@ export function PlanPageTools({
 		onSaved({ blocks: out.blocks });
 		onDraft(null);
 	}
+
+	// A plan started here before its maker had an account is theirs once they do.
+	const { signedIn, unclaimed } = page;
+	useEffect(() => {
+		const claim = signedIn && unclaimed ? claimOf(planId) : undefined;
+		if (claim) void changePlan(planId, { claim }).then(reload, () => undefined);
+	}, [signedIn, unclaimed, planId]);
+
+	const panels: Panel[] = ["research", ...(page.mine ? (["link", ...(page.hasPipeline ? [] : ["pipeline" as const])] as const) : [])];
 
 	return (
 		<section data-plan-tools aria-label={t("tools")} className="space-y-4 rounded-2xl border border-gray-6 bg-gray-1 p-4 shadow-sm">
@@ -88,42 +104,72 @@ export function PlanPageTools({
 							{t("usual")}
 						</button>
 					</>
-				) : page.build ? (
-					<button type="button" className={MAIN} onClick={() => onDraft(page.blocks ?? usual)}>
-						{t("edit")}
-					</button>
 				) : (
-					<a className={BUTTON} href={guestSignInHref({ next: `/plan/${planId}` })}>
-						{t("signInToEdit")}
-					</a>
+					<>
+						{page.build ? (
+							<button type="button" className={MAIN} onClick={() => onDraft(page.blocks ?? usual)}>
+								{t("edit")}
+							</button>
+						) : (
+							<a className={BUTTON} href={guestSignInHref({ next: `/plan/${planId}` })}>
+								{t("signInToEdit")}
+							</a>
+						)}
+						{panels.map((panel) => (
+							<button key={panel} type="button" className={BUTTON} aria-expanded={open === panel} aria-controls={open === panel ? `${id}-${panel}` : undefined} onClick={() => setOpen(open === panel ? null : panel)}>
+								{t(`panels.${panel}`)}
+							</button>
+						))}
+						{page.mine && !page.hasPipeline ? (
+							<div className="flex flex-wrap items-center gap-x-2 text-2">
+								<label className="flex items-center gap-2">
+									<input
+										type="checkbox"
+										checked={page.locked}
+										disabled={busy}
+										aria-describedby={`${id}-only`}
+										onChange={(e) => void send({ locked: e.target.checked }).then((out) => out && onSaved({ locked: out.locked }))}
+									/>
+									{t("onlyMe")}
+								</label>
+								<span id={`${id}-only`} className="text-1 text-gray-11">
+									{t("onlyMeHelp")}
+								</span>
+							</div>
+						) : null}
+					</>
 				)}
-				{page.mine && !page.client ? (
-					<label className="flex items-center gap-2 text-2" title={t("onlyMeHelp")}>
-						<input
-							type="checkbox"
-							checked={page.locked}
-							disabled={busy}
-							aria-describedby={`${id}-only`}
-							onChange={(e) => void send({ locked: e.target.checked }).then((out) => out && onSaved({ locked: out.locked }))}
-						/>
-						{t("onlyMe")}
-						<span id={`${id}-only`} className="text-1 text-gray-11">
-							{t("onlyMeHelp")}
-						</span>
-					</label>
-				) : null}
 			</div>
-			{draft ? null : page.signedIn ? (
-				<Research page={page} busy={busy} onPick={(research) => void send({ research }).then((out) => out && onSaved({ research: out.research, plan: out.plan ?? null }))} />
-			) : (
-				<p className="text-2">
-					<a className="underline" href={guestSignInHref({ next: `/plan/${planId}` })}>
-						{t("researchSignIn")}
-					</a>
-				</p>
+			{draft ? null : (
+				<>
+					{/* The research form offers it itself. */}
+					{signedIn || open === "research" ? null : (
+						<div className="flex flex-wrap items-center gap-3 rounded-xl bg-emerald-2 p-4 text-2 text-gray-12">
+							<p className="min-w-0 flex-1 basis-64">{t("signUp")}</p>
+							<a className={MAIN} href={planSignUpHref(`/plan/${planId}`)}>
+								{t("signUpButton")}
+							</a>
+						</div>
+					)}
+					{withResearch ? (
+						<div className="flex flex-wrap items-center gap-3 text-2">
+							<p>{t("notShown")}</p>
+							<button type="button" className={BUTTON} onClick={() => onDraft(withResearch)}>
+								{t("addResearch")}
+							</button>
+						</div>
+					) : null}
+					{open ? (
+						// The pickers and buttons of the editor, in its colours.
+						<div id={`${id}-${open}`} className="openreel-editor max-w-2xl border-t border-gray-5 pt-4">
+							{open === "research" ? <PlanResearch plan={planId} onMade={reload} /> : open === "link" ? <PlanLinkSettings plan={planId} on={page.on} hasPassword={page.hasPassword} onChanged={onSaved} onRemoved={() => window.location.assign("/plan")} /> : <PipelineOf plan={planId} />}
+						</div>
+					) : null}
+				</>
 			)}
 			<p role="status" className="text-2 text-gray-12 empty:hidden">
-				{saved ? t("saved") : ""}
+				{/* The link's own panel says it there. */}
+				{saved && open !== "link" ? t("saved") : ""}
 			</p>
 			{problem ? (
 				<p role="alert" className="text-2 text-red-11">
@@ -135,71 +181,52 @@ export function PlanPageTools({
 	);
 }
 
-/** Whose research the page shows, and making it anew: on the person's own keys, when they press the button. */
-function Research({ page, busy, onPick }: { page: PlanPageData; busy: boolean; onPick: (client: string | null) => void }) {
-	const t = useTranslations("publicPages.planClient.page");
-	const clients = useTranslations("clientPlans");
-	const locale = useLocale();
-	const [mine, setMine] = useState<ClientPlans | null>(null);
-	const [step, setStep] = useState<ClientStep | null>(null);
-	const [problem, setProblem] = useState("");
+/** Gives a plan to one of its maker's pipelines, or makes a pipeline for it. */
+function PipelineOf({ plan }: { plan: string }) {
+	const t = useTranslations("publicPages.planClient.pipeline");
+	const [mine, setMine] = useState<MyPlans | null>(null);
+	const [picked, setPicked] = useState("");
+	const [state, setState] = useState<"idle" | "busy" | "failed">("idle");
 	const id = useId();
-	useEffect(() => void loadClients().then(setMine, () => undefined), []);
-	if (!mine) return null;
-	const ready = mine.clients.filter((c) => c.report);
-	const picked = mine.clients.find((c) => c.id === page.researchId);
-
-	async function update(client: string) {
-		setProblem("");
-		for (const next of CLIENT_STEPS) {
-			if (next === "posts" && !mine?.hasApify) continue;
-			setStep(next);
-			try {
-				await runClientStep(client, next, locale);
-			} catch (err) {
-				const key = err instanceof ClientRefused && err.key;
-				// Without new accounts or posts a plan can still be made; without a working key nothing can.
-				if (!key && next !== "plan") continue;
-				setProblem(key ? clients("keyProblem", { problem: err.problem }) : clients("failed"));
-				setStep(null);
-				return;
-			}
-		}
-		window.location.reload();
-	}
-
+	useEffect(() => void loadMyPlans().then(setMine, () => setState("failed")), []);
+	const run = (work: () => Promise<void>) => {
+		setState("busy");
+		void work().catch(() => setState("failed"));
+	};
+	const button = (words: ReactNode, disabled: boolean, work: () => Promise<void>) => (
+		<button type="button" className={BUTTON} disabled={disabled || state === "busy"} onClick={() => run(work)}>
+			{words}
+		</button>
+	);
 	return (
-		<div className="flex flex-wrap items-center gap-3 border-t border-gray-5 pt-4 text-2">
-			{page.client ? null : (
-				<>
-					<label htmlFor={id}>{t("research")}</label>
-					<select id={id} className="rounded-lg border border-gray-7 bg-gray-1 p-2 text-2" value={picked?.id ?? (page.research ? "other" : "")} disabled={busy || step !== null} onChange={(e) => onPick(e.target.value || null)}>
-						<option value="">{t("researchNone")}</option>
-						{page.research && !picked ? (
-							<option value="other" disabled>
-								{page.research.name}
-							</option>
-						) : null}
-						{ready.map((c) => (
-							<option key={c.id} value={c.id}>
-								{c.name}
-							</option>
-						))}
-					</select>
-				</>
-			)}
-			{picked ? (
-				<button type="button" className={BUTTON} disabled={step !== null || picked.running || !mine.hasClaude} onClick={() => void update(picked.id)}>
-					{t("update")}
-				</button>
+		<div className="flex flex-col gap-3 text-2 text-gray-12" data-plan-pipeline>
+			<p>{t("about")}</p>
+			{mine?.pipelines.length ? (
+				<div className="flex flex-wrap items-end gap-3">
+					<div className="flex min-w-0 flex-1 basis-48 flex-col gap-1">
+						<label htmlFor={id}>{t("pick")}</label>
+						<select id={id} className="rounded-lg border border-gray-7 bg-gray-1 p-2 text-2" value={picked} onChange={(e) => setPicked(e.target.value)}>
+							<option value="">{t("none")}</option>
+							{mine.pipelines.map((p) => (
+								<option key={p.id} value={p.id}>
+									{p.name || t("untitled")}
+								</option>
+							))}
+						</select>
+					</div>
+					{button(t("connect"), !picked, async () => {
+						await connectPlan(picked, plan);
+						reload();
+					})}
+				</div>
 			) : null}
-			<span className="text-1 text-gray-11">{picked ? clients(mine.hasClaude ? (mine.siteKey ? "costSite" : "cost") : "needClaude") : t("researchHelp")}</span>
-			<p role="status" className="basis-full empty:hidden">
-				{step ? clients(`steps.${step}`) : ""}
-			</p>
-			{problem ? (
-				<p role="alert" className="basis-full text-red-11">
-					{problem}
+			<div className="flex flex-wrap items-center gap-3">
+				{button(t("make"), false, async () => window.location.assign(pipelineHref((await pipelineForPlan(plan)).pipelineId)))}
+				<p className="text-1 text-gray-11">{t("makeAbout")}</p>
+			</div>
+			{state === "failed" ? (
+				<p role="alert" className="text-red-11">
+					{t("failed")}
 				</p>
 			) : null}
 		</div>

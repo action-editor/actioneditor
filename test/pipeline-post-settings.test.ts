@@ -63,8 +63,8 @@ test("the pipeline's settings go before what AI copy fills in, the account's bef
 	assert.equal(posts(written([{ platform: "facebook", title: "", description: "Hello.", tags: [] }]), pipeline(platformCard({ type: "story" }, "facebook")), "fb", "facebook").type, "story");
 });
 
-test("a field a card leaves empty says nothing, and its title or social plan is not a setting", () => {
-	const card = accountCard("yt1", { privacyLevel: "", categoryId: null, title: "Same title for every video", socialPlan: { x: 1 }, defaultLanguage: "en" });
+test("a field a card leaves empty says nothing, and its title is not a setting", () => {
+	const card = accountCard("yt1", { privacyLevel: "", categoryId: null, title: "Same title for every video", defaultLanguage: "en" });
 	assert.deepEqual(accountPublishSettings(pipeline(card), "youtube", "yt1"), { defaultLanguage: "en" });
 	assert.equal(posts(written(), pipeline(platformCard({ privacyLevel: "unlisted" }), card)).privacyLevel, "unlisted", "an empty field does not hide the platform's");
 });

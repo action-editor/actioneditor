@@ -67,8 +67,8 @@ export function isLibraryItemId(id: string): boolean {
 	return UUID.test(id);
 }
 
-/** Providers whose ids the app makes for one plan, page or feed: whoever has the plan or the pipeline has those. */
-const NAMED_BY_PLACE: ReadonlySet<string> = new Set(["social-board", "Website", "Rss"]);
+/** Providers whose ids the app makes for one page or feed: whoever has the pipeline has those. */
+const NAMED_BY_PLACE: ReadonlySet<string> = new Set(["Website", "Rss"]);
 
 /** The ids storage gives: a uuid, or the 24 hex digits of HighLevel's older files. */
 const looksStored = (id: string): boolean => UUID.test(id) || /^[0-9a-f]{24}$/i.test(id);

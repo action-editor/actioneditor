@@ -302,10 +302,7 @@
 			"openInEditor": "{ratio} est ouvert dans l’éditeur",
 			"loadTemplate": "Charger le modèle {ratio}",
 			"open": "Ouvrir",
-			"load": "Charger",
-			"outputTitle": "Les plans peuvent lire la vidéo finale de ce modèle. Elle reste masquée jusqu’à ce que vous l’activiez. Les autres modèles ne changent pas.",
-			"outputAria": "Afficher la vidéo rendue du modèle {ratio} dans les plans",
-			"output": "Sortie"
+			"load": "Charger"
 		},
 		"notices": {
 			"renderingInTab": "<b>Rendu dans cet onglet.</b> Gardez-le ouvert et votre écran allumé jusqu’à la fin. Sur téléphone, ne verrouillez pas l’écran et ne changez pas d’app — le rendu se met en pause en arrière-plan.",

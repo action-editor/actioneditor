@@ -91,7 +91,7 @@ export function accountReadme(manifest: AccountManifest): string {
 		`Exported ${manifest.exportedAt}`,
 		"",
 		"account/     what is saved under your account, one file per kind of record (JSON).",
-		"             Grouped: account, projects, pipelines, sources, library, social, links, connections, director.",
+		"             Grouped: account, projects, pipelines, plans, sources, library, social, links, connections, director.",
 		"files/       index.csv lists every cloud file you transcribed or indexed, with its address.",
 		manifest.files.included
 			? "             Each file has a folder with its transcript (SRT, VTT, text), what the vision models saw (CSV) and a complete copy (JSON)."

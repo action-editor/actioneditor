@@ -6,9 +6,8 @@
  * Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isInstallOwner } from "@/lib/auth/admin";
 import { FORMAT_IDS, parseFormatId } from "@/lib/inspiration/format-taxonomy";
-import { goalsIn } from "@/lib/onboarding/goals";
+import { type Goal, goalsIn } from "@/lib/onboarding/goals";
 import { askSiteAi, SiteAiError, siteAiReady } from "@/lib/site-ai";
 import { PROFILE_PLATFORMS } from "@/lib/social/typed-accounts";
 import { type Asker, line, list, object, pagesSeen, perPage, rowsIn, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
@@ -101,15 +100,15 @@ async function setting(db: SupabaseClient, userId: string) {
 	const [profile, accounts, { data: user, error }] = await Promise.all([
 		readProfile(db, userId),
 		profilePages(db, userId),
-		db.from("users").select("email_opt_in, goals, email").eq("id", userId).maybeSingle<{ email_opt_in: boolean | null; goals: unknown; email: string | null }>(),
+		db.from("users").select("email_opt_in, goals").eq("id", userId).maybeSingle<{ email_opt_in: boolean | null; goals: unknown }>(),
 	]);
 	if (error) throw new Error(error.message);
-	return { profile, pages: [profile.website, ...accounts].filter(Boolean).slice(0, MAX_PAGES), optedIn: user?.email_opt_in === true, goals: goalsIn(user?.goals), forClients: isInstallOwner(user) };
+	return { profile, pages: [profile.website, ...accounts].filter(Boolean).slice(0, MAX_PAGES), optedIn: user?.email_opt_in === true, goals: goalsIn(user?.goals) };
 }
 
 /** `filter`: which ideas are in it. */
 export async function planState(db: SupabaseClient, userId: string, filter?: IdeaFilter): Promise<PlanState> {
-	const [row, { profile, pages, optedIn, forClients }, ready] = await Promise.all([readRow(db, userId), setting(db, userId), siteAiReady(db, userId, "content_plan")]);
+	const [row, { profile, pages, optedIn }, ready] = await Promise.all([readRow(db, userId), setting(db, userId), siteAiReady(db, userId, "content_plan")]);
 	const industry = profile.industries[0] ?? "";
 	const area = mainArea(profile);
 	const [plan, market] = await Promise.all([readWhole(db, userId, row, filter), industry ? industryFindings(db, industry, area) : []]);
@@ -123,7 +122,6 @@ export async function planState(db: SupabaseClient, userId: string, filter?: Ide
 		industry,
 		area,
 		steerId: planSteerId(userId),
-		forClients,
 	};
 }
 
@@ -138,10 +136,11 @@ const SCHEMA = object({
 });
 
 const NUMBERS = ["views", "likes", "comments", "shares"] as const;
-const GOAL_WORDS: Record<string, string> = {
+const GOAL_WORDS: Record<Goal, string> = {
 	"grow-following": "grow a following",
 	"sell-products": "sell products",
 	"sell-services": "sell services",
+	"get-leads": "get leads: people who sign up or leave their contact details",
 	"monetize-social": "earn money from social media",
 };
 
@@ -194,7 +193,7 @@ export interface Ask {
 	area: string;
 	language: string;
 	pages: string[];
-	goals: string[];
+	goals: readonly Goal[];
 	places: string[];
 	market: Finding[];
 	ownPosts: RankedPost[];
@@ -236,7 +235,7 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 		system: `You plan short videos and posts for one business, from its public pages and from what works in its industry. ${UNTRUSTED} Say only what the pages show. Never state a number, result, award or client that no page you read states. Do not put a private person's details in the plan.`,
 		prompt: [
 			`The business's own pages:\n${a.pages.join("\n")}`,
-			`Industry: ${industries.find((i) => i.id === a.industry)?.label ?? a.industry}.${a.places.length ? ` Where: ${a.places.join("; ")}.` : ""}${a.goals.length ? ` Goals: ${a.goals.map((g) => GOAL_WORDS[g] ?? g).join(", ")}.` : ""}`,
+			`Industry: ${industries.find((i) => i.id === a.industry)?.label ?? a.industry}.${a.places.length ? ` Where: ${a.places.join("; ")}.` : ""}${a.goals.length ? ` Goals: ${a.goals.map((g) => GOAL_WORDS[g]).join(", ")}.` : ""}`,
 			"Read the website first, then try each profile. When a profile cannot be opened, one search for its address may show what is public. Another account with the same name is not theirs: leave it out.",
 			others.length ? `Accounts in this industry (id: name, address, what they do):\n${others.map((o, i) => `${i + 1}: ${o.name}, ${o.profileUrl}, ${[o.about, o.style].filter(Boolean).join("; ")}`).join("\n")}` : "",
 			`Write in ${a.language}, in plain words, except the address and id values.`,

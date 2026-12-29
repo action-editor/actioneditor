@@ -24,7 +24,7 @@
 			"saved": "Enregistrés",
 			"industry": "Mon secteur",
 			"plan": "Idées de contenu",
-			"clients": "Clients"
+			"updates": "Nouvelles par e-mail"
 		},
 		"close": "Fermer"
 	},
@@ -192,8 +192,26 @@
 		"notePlaceholder": "Qu’est-ce qui vous plaît dans cette vidéo ?",
 		"noteLabel": "Ce qui vous plaît dans cette vidéo",
 		"plan": "Idées de contenu",
-		"planClient": "Client : {name}",
-		"planOther": "Idées de contenu de quelqu'un d'autre",
-		"planApplies": "Utilisé quand son propriétaire cherche des idées de clips ou rédige des publications pour ce pipeline."
+		"planOther": "Un autre plan",
+		"planApplies": "Utilisé quand quelqu'un qui peut voir ce plan cherche des idées de clips ou rédige des publications pour ce pipeline.",
+		"planPage": "La page du plan de ce pipeline"
+	},
+	"updates": {
+		"title": "Plans dans vos nouvelles par e-mail",
+		"about": "Vos nouvelles par e-mail portent sur ces plans, du premier au dernier. Choisissez-en jusqu'à {max}.",
+		"none": "Vous n'avez pas encore de plan. Créez-en un avec Lien du plan dans un pipeline.",
+		"loading": "Chargement…",
+		"loadFailed": "Vos plans n'ont pas pu être chargés.",
+		"failed": "Cela n'a pas été enregistré. Réessayez.",
+		"newsletter": "Les nouvelles par e-mail arrivent avec la newsletter, et vous ne la recevez pas actuellement.",
+		"join": "M'abonner à la newsletter",
+		"up": "Monter {name}",
+		"down": "Descendre {name}",
+		"take": "Retirer",
+		"takeName": "Retirer {name}",
+		"others": "Vos autres plans",
+		"add": "Ajouter",
+		"addName": "Ajouter {name}",
+		"full": "{max} sont choisis. Retirez-en un pour en ajouter un autre."
 	}
 }

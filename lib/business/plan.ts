@@ -106,8 +106,6 @@ export interface PlanState {
 	area: string;
 	/** What a pipeline's `agent.steerList` holds to be steered by this person's plan. */
 	steerId: string;
-	/** They may make plans for clients (client-plan.ts). */
-	forClients: boolean;
 }
 
 const STEER = "content-plan:";

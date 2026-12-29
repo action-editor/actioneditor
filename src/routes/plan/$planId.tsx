@@ -4,75 +4,63 @@ import { useTranslations } from "use-intl";
 import { PlanClient } from "@/app/(shared)/plan/[planId]/plan-client";
 import planCss from "@/app/(shared)/plan/plan.css?url";
 import marketingCss from "@/app/theme/marketing.css?url";
-import { SharedPlanMissing, SharedPlanPage } from "@/components/shared-plan-page";
-import type { ClientPlanLayout } from "@/lib/pages/site";
-import { isClientPlanToken } from "@/lib/pages/site-paths";
+import { PlanPassword, SamplePlanPage, SharedPlanMissing } from "@/components/shared-plan-page";
+import { fillWords } from "@/lib/pages/client-plan-seed";
 import { translateIdError } from "@/lib/social/id-error-key";
 import { parsePlanId } from "@/lib/social/promotion-plan";
-import { headFromMetadata } from "@/src/web/metadata";
 import { getTranslations } from "@/src/web/intl-server";
 import type { Json } from "@/src/json";
 import { requestBrandName } from "@/src/screens/shared-brand";
 import { sharedPlanHead } from "@/src/screens/shared-plan";
-import { type PlanPageData, planPage, planView, samplePlanPage } from "@/src/screens/shared-plan-server";
+import { type PlanPageData, planPage, planView, samplePlanPage, startOffer } from "@/src/screens/shared-plan-server";
 
 /**
- * Public, link-shareable promotion plan page.
+ * A plan's page, for whoever has its link: /plan/<name>.
  *
- *   /plan/<slug>
+ * It belongs to a pipeline, whose people alone change it, or to nobody but its link: anyone who opens
+ * the address of a plan that is not there may start one, and whoever has the link then edits it unless
+ * its maker keeps it to themselves (lib/pages/plan-access.ts). Everyone who sees one may comment and
+ * answer.
  *
- * A 32-character code in place of the slug is a client's content plan (Research → Clients), a page
- * of its own that only its maker can change, though anyone with the link comments and answers
- * (lib/pages/plan-access.ts).
- *
- * Any other is a fully open document unless its maker keeps it to themselves — anyone who knows the slug can create the plan
- * (if it doesn't exist yet), edit every field, add platforms / content
- * / comments, approve or reject content, and choose a ShotStack
- * template for the Fabric.js canvas at the bottom. The only thing the API does NOT expose is a
- * delete-the-plan path.
- *
- * The server function does the initial fetch so the page is
- * SSR-friendly; the client component takes over for interaction.
+ * The server function does the first fetch, so the page is drawn on the server; the client component
+ * takes over from there.
  */
 const getPlanPage = createServerFn({ method: "GET" })
 	.validator((data: { planId: string }) => data)
 	.handler(async ({ data }) => {
 		const sample = await samplePlanPage(data.planId);
-		if (sample) return { ok: true as const, client: sample };
+		if (sample) return { is: "sample" as const, title: sample.plan.name, description: "", sample };
 
 		const brand = requestBrandName();
 		const t = await getTranslations("appPages.sharedPlan");
-		const titleFallback = t("planTitleFallback", { brand });
+		const plain = { title: t("planTitleFallback", { brand }), description: "" };
 
 		const parsed = parsePlanId(data.planId);
-		if (!parsed.ok) return { ok: false as const, title: titleFallback, error: parsed.error };
+		if (!parsed.ok) return { is: "badName" as const, ...plain, error: parsed.error };
+		const planId = parsed.id;
 
-		let found: Awaited<ReturnType<typeof planPage>> = null;
-		try {
-			found = await planPage(parsed.id);
-		} catch (err) {
-			if (isClientPlanToken(parsed.id)) throw err;
-			// Supabase not configured locally → render the client shell anyway so
-			// the developer sees a useful error rather than a server error page.
-			console.error("[/plan/[planId]] failed to load plan:", err);
-		}
+		const found = await planPage(planId);
+		if (found === "off") throw notFound();
+		if (found === "password") return { is: "password" as const, ...plain, planId };
+		if (!found) return { is: "none" as const, ...plain, planId, offer: await startOffer() };
 
-		if (!found && isClientPlanToken(parsed.id)) throw notFound();
-		const { detail = null, page = null } = found ?? {};
-		const view = await planView(parsed.id, page?.edit ?? true);
-
-		// The browser tab's title: the plan's own, after the product name.
-		const planTitle = typeof detail?.plan.title === "string" ? detail.plan.title.trim() : "";
+		const { detail, page } = found;
+		const view = await planView(planId, page.edit);
+		const name = detail.plan.title.trim();
+		const words = { name, date: (page.research?.madeAt ?? detail.plan.created_at).slice(0, 10) };
+		// What the site's owner wrote for the preview of the link, else the plan's own title after the product name.
+		const title = page.client ? fillWords(page.client.title, words) || name : name && `${brand} - ${name}`;
 		return {
-			ok: true as const,
-			title: planTitle ? `${brand} - ${planTitle}` : titleFallback,
-			planId: parsed.id,
-			page: page && { ...page, blocks: page.blocks as Json, client: page.client as Json },
+			is: "plan" as const,
+			title: title || plain.title,
+			description: page.client ? fillWords(page.client.description, words) : "",
+			planId,
+			page: { ...page, blocks: page.blocks as Json, client: page.client as Json },
 			view: {
 				...view,
 				entries: view.entries.map((e) => ({ ...e, block: { ...e.block, props: e.block.props as { [key: string]: Json } } })),
 			},
-			initialDetail: detail && {
+			initialDetail: {
 				...detail,
 				template: detail.template && {
 					...detail.template,
@@ -84,26 +72,25 @@ const getPlanPage = createServerFn({ method: "GET" })
 
 export const Route = createFileRoute("/plan/$planId")({
 	loader: ({ params }) => getPlanPage({ data: { planId: params.planId } }),
-	head: ({ loaderData, params }) => {
-		const links = [planCss, marketingCss].map((href) => ({ rel: "stylesheet", href }));
-		if (isClientPlanToken(params.planId)) {
-			const page = loaderData && "page" in loaderData ? loaderData.page : null;
-			const client = page?.research && page.client ? { plan: page.research, layout: page.client as unknown as ClientPlanLayout } : undefined;
-			return { ...sharedPlanHead(loaderData && "client" in loaderData ? loaderData.client : client), links };
-		}
-		// Anyone can make one: a plan is for whoever is given its link, not for search engines.
-		const head = headFromMetadata({ title: loaderData && "title" in loaderData ? loaderData.title : undefined, robots: { index: false, follow: false } });
-		return { ...head, links: [...head.links, ...links] };
-	},
+	head: ({ loaderData }) => ({ ...sharedPlanHead(loaderData), links: [planCss, marketingCss].map((href) => ({ rel: "stylesheet", href })) }),
 	component: PlanPage,
 	notFoundComponent: SharedPlanMissing,
 });
 
 function PlanPage() {
 	const data = Route.useLoaderData();
-	if ("client" in data && data.client) return <SharedPlanPage data={data.client.plan} layout={data.client.layout} />;
-	if (!data.ok) return <PlanIdError message={data.error} />;
-	return <PlanClient planId={data.planId} initialDetail={data.initialDetail} view={data.view} page={data.page as PlanPageData | null} />;
+	switch (data.is) {
+		case "sample":
+			return <SamplePlanPage {...data.sample} />;
+		case "badName":
+			return <PlanIdError message={data.error} />;
+		case "password":
+			return <PlanPassword planId={data.planId} />;
+		case "none":
+			return <PlanClient planId={data.planId} found={null} offer={data.offer} />;
+		case "plan":
+			return <PlanClient planId={data.planId} found={{ detail: data.initialDetail, view: data.view, page: data.page as unknown as PlanPageData }} />;
+	}
 }
 
 function PlanIdError({ message }: { message: string }) {

@@ -55,6 +55,13 @@ export type MarketingEvent =
 			newsletter: boolean;
 	  }
 	| {
+			/** What their email updates tell of their plan pages (lib/business/plan-mail.ts). Every field is here: an empty one is cleared. */
+			type: "plans";
+			fields: ReadonlyArray<{ name: string; value: string }>;
+			/** As for goals. */
+			newsletter: boolean;
+	  }
+	| {
 			/** A payment for a plan. `planKey` is `STARTER` or `TEAM`; a retired product sends its old key (`CREATOR_AI`, `CONTENT_REWARDS`). */
 			type: "paid";
 			planKey: string;

@@ -1,78 +1,166 @@
 /**
- * plan-page.test.ts: who may change what on a plan at /plan/<name>, through its real routes: an open
- * plan by anyone, a client's plan and one its maker keeps by the maker alone while everyone with the
- * link comments and answers; blocks are checked and never written over someone else's; research goes
- * on a plan only by whoever made it.
+ * Who may see and change what on a plan at /plan/<name>, through its real routes: an open plan by anyone,
+ * one its maker keeps by the maker, a pipeline's by the pipeline's people, while everyone with the link
+ * comments and answers. A link that is off and a password hide all of it, its videos included.
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { SESSION_COOKIE, signSessionCookie } from "../lib/ghl/sso";
 import { LOCALES } from "../lib/i18n/locales";
 import { PROMOTION_KIND, sanitizePageBlocks } from "../lib/pages/kinds";
-import { AppRequest } from "../src/web/http";
-import { fakeRest } from "./helpers/fake-rest";
-import { type FakeTables, fakeTables } from "./helpers/fake-tables";
+import type { FakeTables } from "./helpers/fake-tables";
+import { ask, CLIENT_PAGE, clipKey, EDITOR, ELSEWHERE, FAILED, MAKER, OPEN_PAGE, OTHER, OWN_PAGE, OWNER, PIPELINE, planWorld, POSTED, TEMPLATE, useSite, VIEWER, WAITING } from "./helpers/plan-world";
 
-const MAKER = "00000000-0000-4000-8000-000000000001";
-const OTHER = "00000000-0000-4000-8000-000000000002";
-const OWNER = "00000000-0000-4000-8000-000000000003";
-const CLIENT = "00000000-0000-4000-8000-0000000000aa";
-const POST = "00000000-0000-4000-8000-0000000000bb";
-const TOKEN = "0123456789abcdef0123456789abcdef";
-const saved = { fetch: globalThis.fetch, env: { ...process.env } };
 let db: FakeTables;
-
-const plan = (id: string, slug: string, created_by: string | null, data: Record<string, unknown> = {}) => ({ id, kind: "promotion", slug, language: "en", blocks: [], status: "published", data: { title: slug, ...data }, created_by, created_at: "2026-12-29T00:00:00Z", updated_at: "2026-12-29T00:00:00Z" });
-const entry = (id: string, page_id: string, page_key: string, entry_type: string, parent_id: string | null, block: Record<string, unknown>) => ({ id, page_kind: "promotion", page_id, page_key, entry_type, parent_id, block, position: 0, status: "shown", author_user_id: null, author_name: "", created_at: "2026-12-29T00:00:00Z" });
-
+let restore: () => void;
 beforeEach(() => {
-	Object.assign(process.env, { PUBLIC_SUPABASE_URL: "https://db.example", SUPABASE_SERVICE_ROLE_KEY: "x", GHL_SHARED_SECRET: "test-secret", ADMIN_EMAILS: "owner@site.example" });
-	db = fakeTables({
-		users: [{ id: MAKER, email: "maker@site.example" }, { id: OTHER, email: "other@site.example" }, { id: OWNER, email: "owner@site.example" }],
-		pages: [plan("p-open", "spring-launch", null), plan("p-kept", "kept", MAKER, { locked: true }), plan("p-client", TOKEN, MAKER, { locked: true })],
-		page_entries: [
-			entry("00000000-0000-4000-8000-0000000000b1", "p-kept", "kept", "platform", null, { name: "TikTok" }),
-			entry(POST, "p-kept", "kept", "content", "00000000-0000-4000-8000-0000000000b1", { is_post: true, title: "Tour" }),
-		],
-		client_plans: [{ id: CLIENT, user_id: MAKER, token: TOKEN, shared: false, name: "Jane Homes", website: "", accounts: [], industry: null, area: "world", report: { summary: "Film tours." }, made_at: "2026-12-28T00:00:00Z", started_at: null }],
-	});
-	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-		const request = new Request(input, init);
-		assert.ok(request.url.startsWith("https://db.example/"), request.url);
-		return fakeRest(db, request);
-	}) as typeof fetch;
+	db = planWorld();
+	restore = useSite(() => db, () => new Response("the file", { headers: { "content-type": "video/mp4" } }));
 });
-afterEach(() => {
-	globalThis.fetch = saved.fetch;
-	process.env = { ...saved.env };
-});
+afterEach(() => restore());
 
-function send(method: string, body: unknown, viewer: string | null) {
-	return new AppRequest("https://site.example/api/plan/x", { method, headers: { "content-type": "application/json", ...(viewer ? { cookie: `${SESSION_COOKIE}=${signSessionCookie(viewer)}` } : {}) }, body: JSON.stringify(body) });
-}
-async function page(planId: string, body: unknown, viewer: string | null) {
-	const { PUT } = await import("../app/api/plan/[planId]/page/route");
-	const res = await PUT(send("PUT", body, viewer), { params: Promise.resolve({ planId }) });
-	return { status: res.status, body: (await res.json()) as Record<string, unknown> };
-}
-async function content(planId: string, body: unknown, viewer: string | null) {
-	const { PATCH } = await import("../app/api/plan/[planId]/content/[contentId]/route");
-	return (await PATCH(send("PATCH", body, viewer), { params: Promise.resolve({ planId, contentId: POST }) })).status;
-}
-const row = (slug: string) => db.tables.pages.find((p) => p.slug === slug) as { blocks: unknown[]; data: Record<string, unknown> };
+const at = (planId: string) => ({ planId });
+const plan = async (method: "GET" | "PUT" | "PATCH" | "DELETE", planId: string, viewer: string | null, body?: unknown, more = {}) => ask((await import("../app/api/plan/[planId]/route"))[method], method, at(planId), viewer, body, more);
+const page = async (planId: string, body: unknown, viewer: string | null) => ask((await import("../app/api/plan/[planId]/page/route")).PUT, "PUT", at(planId), viewer, body);
+const items = async (planId: string, body: unknown, viewer: string | null, more = {}) => ask((await import("../app/api/plan/[planId]/items/route")).POST, "POST", at(planId), viewer, body, more);
+const links = async (method: "POST" | "DELETE", body: unknown, viewer: string | null, planId = "jane-homes") => ask((await import("../app/api/plan/[planId]/links/route"))[method], method, at(planId), viewer, body);
+const unlock = async (password: unknown, more = {}) => ask((await import("../app/api/plan/[planId]/unlock/route")).POST, "POST", at("jane-homes"), null, { password }, more);
+const video = async (queueId: string, viewer: string | null, more = {}) => ask((await import("../app/api/plan/[planId]/video/[queueId]/route")).GET, "GET", { planId: "jane-homes", queueId }, viewer, undefined, more);
+const row = (id: string) => db.tables.pages.find((p) => p.id === id) as { blocks: unknown[]; data: Record<string, unknown>; status: string; created_by: string | null; pipeline_id: string | null };
 const BLOCKS = [{ id: "a", type: "heading", props: { text: "Hello", sub: "" } }, { id: "b", type: "plan-platforms", props: {} }];
 
 test("anyone lays out an open plan; one its maker keeps, only the maker and the site's owner", async () => {
 	assert.equal((await page("spring-launch", { blocks: BLOCKS, before: null }, null)).status, 200);
-	assert.deepEqual(row("spring-launch").blocks, sanitizePageBlocks(PROMOTION_KIND, BLOCKS));
-	for (const [viewer, status] of [[null, 403], [OTHER, 403], [MAKER, 200]] as const) assert.equal((await page("kept", { blocks: BLOCKS, before: null }, viewer)).status, status);
-	assert.equal((await page("kept", { blocks: null, before: row("kept").blocks }, OWNER)).status, 200);
-	assert.deepEqual(row("kept").blocks, []);
+	assert.deepEqual(row(OPEN_PAGE).blocks, sanitizePageBlocks(PROMOTION_KIND, BLOCKS));
+	for (const [viewer, status] of [[null, 403], [OTHER, 403], [MAKER, 200]] as const) assert.equal((await page("own-plan", { blocks: BLOCKS, before: null }, viewer)).status, status);
+	assert.equal((await page("own-plan", { blocks: null, before: row(OWN_PAGE).blocks }, OWNER)).status, 200);
+	assert.deepEqual(row(OWN_PAGE).blocks, []);
 	assert.equal((await page("nothing-here", { blocks: BLOCKS, before: null }, MAKER)).status, 404);
 });
 
+test("a pipeline's plan is changed by those who may change the pipeline, whoever made the page", async () => {
+	for (const [viewer, status] of [[null, 403], [OTHER, 403], [VIEWER, 403], [MAKER, 200], [EDITOR, 200], [OWNER, 200]] as const) assert.equal((await plan("PATCH", "jane-homes", viewer, { title: "Jane" })).status, status, String(viewer));
+	assert.deepEqual([(await plan("GET", "jane-homes", null)).body.isAdmin, (await plan("GET", "jane-homes", EDITOR)).body.isAdmin], [false, true]);
+	// Its link, its password and its end are theirs alone: the site's owner may only take things down.
+	for (const change of [{ on: false }, { password: "x" }]) assert.equal((await page("jane-homes", change, OWNER)).status, 403);
+	// Whoever made it does not keep it from the pipeline's other people.
+	assert.equal((await page("jane-homes", { locked: false }, EDITOR)).status, 200);
+	assert.equal(row(CLIENT_PAGE).data.locked, true);
+});
+
+test("a link that is off opens for the pipeline's own people alone", async () => {
+	assert.equal((await page("jane-homes", { on: false }, EDITOR)).status, 200);
+	for (const [viewer, status] of [[null, 404], [OTHER, 404], [OWNER, 404], [VIEWER, 200], [MAKER, 200]] as const) assert.equal((await plan("GET", "jane-homes", viewer)).status, status, String(viewer));
+	assert.equal((await video(WAITING, null)).status, 404);
+	assert.equal((await items("jane-homes", { key: `video:${WAITING}`, status: "approved" }, null)).status, 404);
+	assert.equal((await page("jane-homes", { on: true }, MAKER)).status, 200);
+	assert.equal((await plan("GET", "jane-homes", null)).status, 200);
+});
+
+test("a password shows nothing until it is typed, is kept only as a hash, and a new one asks everybody again", async () => {
+	const set = await page("jane-homes", { password: "  open sesame " }, MAKER);
+	assert.deepEqual(set.body, { hasPassword: true });
+	assert.ok(!JSON.stringify(db.tables.pages).includes("sesame"));
+	for (const viewer of [null, OTHER]) {
+		const shut = await plan("GET", "jane-homes", viewer);
+		assert.deepEqual([shut.status, shut.body.password, Object.keys(shut.body).sort()], [401, true, ["error", "password"]]);
+	}
+	assert.equal((await video(WAITING, null)).status, 401);
+	assert.equal((await plan("GET", "jane-homes", VIEWER)).status, 200);
+	assert.equal((await unlock("wrong")).status, 403);
+	const opened = await unlock("open sesame");
+	const cookie = (opened.headers.get("set-cookie") ?? "").split(";")[0];
+	assert.match(opened.headers.get("set-cookie") ?? "", /^ae_plan_jane-homes=.*HttpOnly/i);
+	const seen = await plan("GET", "jane-homes", null, undefined, { cookie });
+	assert.equal(seen.status, 200);
+	assert.ok(!seen.text.includes(String(row(CLIENT_PAGE).data.password)));
+	assert.equal((await plan("GET", "own-plan", null, undefined, { cookie: cookie.replace("jane-homes", "own-plan") })).status, 200);
+	await page("jane-homes", { password: "another" }, MAKER);
+	assert.equal((await plan("GET", "jane-homes", null, undefined, { cookie })).status, 401);
+	assert.deepEqual((await page("jane-homes", { password: "" }, MAKER)).body, { hasPassword: false });
+	assert.equal((await plan("GET", "jane-homes", null)).status, 200);
+});
+
+test("a password cannot be guessed at speed", async () => {
+	await page("jane-homes", { password: "open sesame" }, MAKER);
+	const tries = [];
+	for (let i = 0; i < 12; i++) tries.push((await unlock(`guess ${i}`, { ip: "10.9.9.9" })).status);
+	assert.deepEqual([tries.slice(0, 10).every((s) => s === 403), tries.at(-1)], [true, 429]);
+	assert.equal((await unlock("open sesame", { ip: "10.9.9.9" })).status, 429);
+});
+
+test("with the link, people answer the pipeline's videos and clip ideas, and nothing else happens to them", async () => {
+	const clip = await clipKey(db);
+	const queue = structuredClone(db.tables.pipeline_queue);
+	const said = await items("jane-homes", { key: `video:${WAITING}`, status: "approved", comment: "Love it", name: "Jane" }, null);
+	assert.equal(said.status, 200);
+	const { answer, comments } = said.body as { answer: { status: string; by: string }; comments: Array<{ by: string; text: string }> };
+	assert.deepEqual([answer.status, answer.by, comments.map((c) => [c.by, c.text])], ["approved", "Jane", [["Jane", "Love it"]]]);
+	// Signed in without a typed name: the account's own, never its address.
+	assert.equal(((await items("jane-homes", { key: clip, status: "rejected" }, OTHER)).body as { answer: { by: string } }).answer.by, "Other");
+	assert.equal(((await items("jane-homes", { key: clip, comment: "?" }, EDITOR)).body as { comments: Array<{ by: string }> }).comments[0].by, "Guest");
+	assert.equal(((await items("jane-homes", { key: clip, status: "" }, null)).body as { answer: unknown }).answer, null);
+	assert.deepEqual(db.tables.pipeline_queue, queue);
+	assert.equal(db.tables.page_entries.filter((e) => e.entry_type === "item").length, 2);
+	// Only what the page shows can be answered.
+	for (const key of [`video:${FAILED}`, `video:${POSTED}`, `video:${ELSEWHERE}`, "video:x", "clip:nothing", ""]) assert.equal((await items("jane-homes", { key, status: "approved" }, null)).status, 404, key);
+	assert.equal((await items("spring-launch", { key: `video:${WAITING}`, status: "approved" }, null)).status, 404);
+	assert.equal((await items("jane-homes", { key: `video:${WAITING}`, status: "posted" }, null)).status, 400);
+});
+
+test("comments and links stop where the plan's people turn them off for others", async () => {
+	await plan("PATCH", "jane-homes", MAKER, { visitors: { comments: false, contentRows: false } });
+	const key = `video:${WAITING}`;
+	assert.deepEqual([(await items("jane-homes", { key, comment: "Hi" }, null)).status, (await items("jane-homes", { key, status: "approved" }, null)).status, (await items("jane-homes", { key, comment: "Hi" }, EDITOR)).status], [403, 200, 200]);
+	assert.deepEqual([(await links("POST", { url: "drive.example/a" }, null)).status, (await links("POST", { url: "drive.example/a" }, MAKER)).status], [403, 201]);
+});
+
+test("a video plays for whoever may see the plan, while the page shows it", async () => {
+	const played = await video(WAITING, null);
+	assert.ok([200, 302].includes(played.status), String(played.status));
+	for (const id of [ELSEWHERE, FAILED, POSTED, "x"]) assert.equal((await video(id, null)).status, 404, id);
+	// A page without the block that shows videos has none to give; its own people still get them, to lay one out.
+	await page("jane-homes", { blocks: BLOCKS, before: null }, MAKER);
+	assert.deepEqual([(await video(WAITING, null)).status, (await video(WAITING, EDITOR)).status === 404], [404, false]);
+});
+
+test("people leave links: a web address and nothing else, taken away by who added it or the plan's people", async () => {
+	for (const url of ["javascript:alert(1)", "ftp://x.example/a", "https://user:pass@x.example/", "not a link", "", 7]) assert.equal((await links("POST", { url }, null)).status, 400, String(url));
+	const byOther = await links("POST", { url: "drive.example/footage", note: "Raw" }, OTHER);
+	assert.deepEqual([byOther.body.url, byOther.body.note, byOther.body.by, byOther.body.mine], ["https://drive.example/footage", "Raw", "Other", true]);
+	const byGuest = await links("POST", { url: "https://x.example/" }, null);
+	assert.equal(byGuest.body.mine, false);
+	assert.deepEqual([(await links("DELETE", { id: byOther.body.id }, null)).status, (await links("DELETE", { id: byGuest.body.id }, OTHER)).status], [403, 404]);
+	assert.deepEqual([(await links("DELETE", { id: byOther.body.id }, OTHER)).status, (await links("DELETE", { id: byGuest.body.id }, EDITOR)).status], [204, 204]);
+	assert.deepEqual(db.tables.page_entries, []);
+});
+
+test("a plan started without an account becomes its maker's with what their browser kept, and nobody else's", async () => {
+	const made = await plan("PUT", "summer-launch", null, {});
+	assert.deepEqual([made.status, made.body.created, typeof made.body.claim], [201, true, "string"]);
+	const id = String(db.tables.pages.at(-1)?.id);
+	// The claim is for that page alone, and useless to someone who is not signed in.
+	assert.deepEqual([(await page("spring-launch", { claim: made.body.claim }, OTHER)).status, (await page("summer-launch", { claim: made.body.claim }, null)).status], [403, 403]);
+	assert.equal((await page("summer-launch", { claim: made.body.claim }, OTHER)).status, 200);
+	assert.equal(row(id).created_by, OTHER);
+	assert.equal((await page("summer-launch", { claim: made.body.claim }, MAKER)).status, 403);
+	// Signed in, it is theirs from the start; a name that is taken makes nothing.
+	assert.equal((await plan("PUT", "autumn-launch", MAKER, {})).body.claim, null);
+	assert.equal(db.tables.pages.at(-1)?.created_by, MAKER);
+	assert.deepEqual([(await plan("PUT", "autumn-launch", OTHER, {})).body.created, (await plan("PUT", "0".repeat(32), MAKER, {})).status], [false, 400]);
+	// A script is slowed down; a plan that is there already still opens for it.
+	const more = async (name: string) => (await plan("PUT", name, null, {}, { ip: "10.9.9.9" })).status;
+	for (let i = 0; i < 20; i++) assert.equal(await more(`many-${i}`), 201);
+	assert.deepEqual([await more("one-more"), await more("many-1")], [429, 200]);
+});
+
+test("its own people delete a plan, and nobody else", async () => {
+	for (const [viewer, status] of [[null, 403], [OTHER, 403], [VIEWER, 403], [OWNER, 403], [EDITOR, 204]] as const) assert.equal((await plan("DELETE", "jane-homes", viewer)).status, status, String(viewer));
+	assert.equal(db.tables.pages.some((p) => p.id === CLIENT_PAGE), false);
+	assert.ok(db.tables.pipeline_configs.some((p) => p.id === PIPELINE));
+	assert.equal((await plan("DELETE", "spring-launch", OTHER)).status, 403);
+});
+
 test("the site's owner may leave laying plans out to people who are signed in", async () => {
-	db.tables.page_kinds = [];
 	const { sanitizeKindSettings } = await import("../lib/pages/kind-settings");
 	assert.equal(sanitizeKindSettings(PROMOTION_KIND, { layout: [], permissions: { visitors: { build: false } } }).permissions.visitors.build, false);
 	assert.equal("build" in sanitizeKindSettings(PROMOTION_KIND, { layout: [], permissions: { visitors: {} } }).permissions.visitors, false);
@@ -81,52 +169,35 @@ test("the site's owner may leave laying plans out to people who are signed in", 
 test("a page changed by someone else meanwhile is not written over, whatever order its keys come back in", async () => {
 	await page("spring-launch", { blocks: BLOCKS, before: null }, null);
 	const stale = await page("spring-launch", { blocks: [BLOCKS[1]], before: null }, null);
-	assert.deepEqual([stale.status, stale.body.conflict, row("spring-launch").blocks.length], [409, true, 2]);
-	const turned = row("spring-launch").blocks.map((b) => Object.fromEntries(Object.entries(b as object).reverse()));
+	assert.deepEqual([stale.status, stale.body.conflict, row(OPEN_PAGE).blocks.length], [409, true, 2]);
+	const turned = row(OPEN_PAGE).blocks.map((b) => Object.fromEntries(Object.entries(b as object).reverse()));
 	assert.equal((await page("spring-launch", { blocks: [BLOCKS[1]], before: turned }, null)).status, 200);
+});
+
+test("a template is attached by its owner alone, and its edit shown to who can open it", async () => {
+	for (const [viewer, status] of [[null, 401], [OTHER, 404], [MAKER, 200]] as const) assert.equal((await plan("PATCH", "spring-launch", viewer, { shotstack_template_id: TEMPLATE })).status, status, String(viewer));
+	for (const viewer of [null, OTHER]) assert.ok(!(await plan("GET", "spring-launch", viewer)).text.includes("private"), String(viewer));
+	assert.deepEqual((await plan("GET", "spring-launch", MAKER)).body.template, { id: TEMPLATE, name: "Reels", edit: { timeline: "private" } });
+	// Someone else's change of the plan shows them no more of it.
+	assert.ok(!(await plan("PATCH", "spring-launch", OTHER, { title: "Summer" })).text.includes("private"));
 });
 
 test("blocks are checked as every page's are", async () => {
 	for (const bad of [[{ id: "a", type: "editor", props: {} }], [{ id: "a", type: "button", props: { label: "x", href: "javascript:alert(1)" } }], "no", [BLOCKS[0], BLOCKS[0]]]) {
-		const res = await page("spring-launch", { blocks: bad, before: null }, null);
-		assert.equal(res.status, 400, JSON.stringify(bad));
+		assert.equal((await page("spring-launch", { blocks: bad, before: null }, null)).status, 400, JSON.stringify(bad));
 	}
-	assert.deepEqual(row("spring-launch").blocks, []);
+	assert.deepEqual(row(OPEN_PAGE).blocks, []);
 });
 
 test("with the link, people answer a kept plan's posts and change nothing else", async () => {
-	assert.equal(await content("kept", { post_status: "approved" }, null), 200);
-	assert.equal((db.tables.page_entries.find((e) => e.id === POST)?.block as { post_status: string }).post_status, "approved");
-	assert.equal(await content("kept", { title: "Mine now" }, OTHER), 403);
-	assert.equal(await content("kept", { post_status: "rejected", title: "Mine now" }, null), 403);
-	assert.equal(await content("kept", { title: "Better" }, MAKER), 200);
-});
-
-test("only its maker keeps a plan to themselves", async () => {
-	assert.equal((await page("spring-launch", { locked: true }, OTHER)).status, 403);
-	assert.equal((await page("kept", { locked: false }, OWNER)).status, 403);
-	assert.equal((await page("kept", { locked: false }, MAKER)).status, 200);
-	assert.equal((await page("kept", { blocks: BLOCKS, before: null }, null)).status, 200);
-});
-
-test("a client's plan is its maker's alone, the site's owner included, and nobody else's while its link is off", async () => {
-	for (const viewer of [null, OTHER, OWNER]) assert.equal((await page(TOKEN, { blocks: BLOCKS, before: null }, viewer)).status, 404);
-	db.tables.client_plans[0].shared = true;
-	for (const viewer of [null, OTHER, OWNER]) assert.equal((await page(TOKEN, { blocks: BLOCKS, before: null }, viewer)).status, 403);
-	assert.equal((await page(TOKEN, { blocks: BLOCKS, before: null }, MAKER)).status, 200);
-	const { PUT } = await import("../app/api/plan/[planId]/route");
-	assert.equal((await PUT(send("PUT", {}, OTHER), { params: Promise.resolve({ planId: "f".repeat(32) }) })).status, 400);
-});
-
-test("research goes on a plan by whoever made it, and says nothing of who that is", async () => {
-	for (const viewer of [null, OTHER, OWNER]) assert.equal((await page("spring-launch", { research: CLIENT }, viewer)).status, 403);
-	const on = await page("spring-launch", { research: CLIENT }, MAKER);
-	assert.equal(on.status, 200);
-	assert.equal((on.body.plan as { report: { summary: string } }).report.summary, "Film tours.");
-	assert.ok(!JSON.stringify(on.body).includes(MAKER) && !JSON.stringify(on.body).includes(TOKEN));
-	assert.equal(row("spring-launch").data.research, CLIENT);
-	assert.equal((await page("spring-launch", { research: null }, null)).status, 200);
-	assert.equal(row("spring-launch").data.research, null);
+	const post = "00000000-0000-4000-8000-0000000000f2";
+	const entry = (id: string, entry_type: string, parent_id: string | null, block: Record<string, unknown>) => ({ id, page_kind: "promotion", page_id: OWN_PAGE, page_key: "own-plan", entry_type, parent_id, block, position: 0, status: "shown", author_user_id: null, author_name: "", created_at: "2026-12-29T00:00:00Z" });
+	db.tables.page_entries = [entry("00000000-0000-4000-8000-0000000000f1", "platform", null, { name: "TikTok" }), entry(post, "content", "00000000-0000-4000-8000-0000000000f1", { is_post: true, title: "Tour" })];
+	const { PATCH } = await import("../app/api/plan/[planId]/content/[contentId]/route");
+	const content = async (body: unknown, viewer: string | null) => (await ask(PATCH, "PATCH", { planId: "own-plan", contentId: post }, viewer, body)).status;
+	assert.equal(await content({ post_status: "approved" }, null), 200);
+	assert.equal((db.tables.page_entries.find((e) => e.id === post)?.block as { post_status: string }).post_status, "approved");
+	assert.deepEqual([await content({ title: "Mine now" }, OTHER), await content({ post_status: "rejected", title: "Mine now" }, null), await content({ title: "Better" }, MAKER)], [403, 403, 200]);
 });
 
 test("the plan page's words, and a name for every block it can hold, are there in every language", async () => {

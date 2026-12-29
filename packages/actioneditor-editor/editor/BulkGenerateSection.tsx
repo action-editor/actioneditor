@@ -174,9 +174,7 @@ import {
 	normalizeBulkGenerate,
 	OUTPUT_FIELD_KEYS,
 	selectedGroup,
-	setRenderTemplateVisible,
 	type TemplateGroup,
-	visibleRenderTemplateIds,
 } from "@/lib/bulk-generate/types";
 import type { MergeTableWrite } from "@/lib/bulk-generate/table-write";
 import { isPipelineRenderTool } from "@/lib/pipeline/agent/render-tools";
@@ -287,8 +285,6 @@ function GroupSizeLoadButtons({
 	disabled,
 	selectedSlots,
 	onToggleSlot,
-	visibleRenderIds,
-	onToggleRender,
 }: {
 	groupId: string;
 	ratioIds: string[];
@@ -298,8 +294,6 @@ function GroupSizeLoadButtons({
 	disabled?: boolean;
 	selectedSlots: ReadonlySet<string>;
 	onToggleSlot: (groupId: string, ratioId: string) => void;
-	visibleRenderIds: ReadonlySet<string>;
-	onToggleRender: (templateId: string) => void;
 }): React.ReactElement | null {
 	const t = useTranslations("pipelineGenerate.bulkGenerate.sizeButtons");
 	if (ratioIds.length === 0) return null;
@@ -347,23 +341,6 @@ function GroupSizeLoadButtons({
 							<span className="font-mono font-bold">{ratioId}</span>
 							{id ? (active ? t("open") : t("load")) : "—"}
 						</button>
-						{id ? (
-							<label
-								className="inline-flex items-center gap-0.5 text-9px text-text-muted"
-								title={t("outputTitle")}
-							>
-								<input
-									type="checkbox"
-									disabled={disabled}
-									checked={visibleRenderIds.has(id)}
-									aria-label={t("outputAria", { ratio: ratioId })}
-									onChange={() => onToggleRender(id)}
-									onClick={(e) => e.stopPropagation()}
-									className="rounded border-border"
-								/>
-								{t("output")}
-							</label>
-						) : null}
 					</span>
 				);
 			})}
@@ -498,10 +475,6 @@ export const BulkGenerateSection: React.FC<{
 	const currentTemplateId = useEditorTemplateId();
 
 	const normalized = useMemo(() => normalizeBulkGenerate(config), [config]);
-	const visibleRenderIds = useMemo(
-		() => new Set(visibleRenderTemplateIds(normalized)),
-		[normalized],
-	);
 	const group = useMemo(() => selectedGroup(normalized), [normalized]);
 	const groups = normalized.groups ?? [];
 	const templateMetaById = useMemo(() => {
@@ -2834,12 +2807,6 @@ export const BulkGenerateSection: React.FC<{
 											selectedSlots={generateSlots}
 											onToggleSlot={(gid, rid) =>
 												setGenerateSlots((prev) => toggleSlot(prev, gid, rid))
-											}
-											visibleRenderIds={visibleRenderIds}
-											onToggleRender={(templateId) =>
-												onChange((prev) =>
-													setRenderTemplateVisible(prev, templateId),
-												)
 											}
 										/>
 									) : null}

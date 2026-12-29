@@ -189,7 +189,7 @@ test("callers announce events; none reaches BeeHiiv or the HighLevel contact tag
 	// The webhook logs to marketing_events under its provider, and the status comes from a re-read.
 	const webhook = read("integrations/beehiiv/routes/webhook.ts");
 	assert.ok(webhook.includes('supabase.from("marketing_events").insert({\n\t\tprovider: "beehiiv",'));
-	assert.ok(webhook.includes("await reconcileMarketingForUser(supabase, user);"));
+	assert.ok(webhook.includes("withAccounts(email, reconcileMarketingForUser)"));
 	const vercel = JSON.parse(read("lib/cron/schedule.json")) as { crons: { path: string }[] };
 	assert.ok(vercel.crons.some((c) => c.path === "/api/cron/marketing-reconcile"));
 });

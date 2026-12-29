@@ -72,17 +72,6 @@ export const GhlSettingsPage = dynamic(() => import("@/app/(embeds)/ext/settings
 /** /connect/<account id>: connecting social accounts. */
 export const ConnectSocialsPage = dynamic(() => import("@/app/(auth)/connect/[userId]/page"), { ssr: false });
 
-/** /social/<id>: a shared social plan, and the password form in front of a locked one. */
-export const SocialClient = dynamic(
-	() => import("@/app/(shared)/social/[socialId]/social-client").then((m) => m.SocialClient),
-	{ ssr: false },
-);
-
-export const PlanPasswordForm = dynamic(
-	() => import("@/app/(shared)/social/[socialId]/social-client").then((m) => m.PlanPasswordForm),
-	{ ssr: false },
-);
-
 /** /host/editor: the editor inside WordPress. */
 export const WpEditorPage = dynamic(() => import("@/integrations/wordpress/host").then((m) => m.WpEditorPage), {
 	ssr: false,

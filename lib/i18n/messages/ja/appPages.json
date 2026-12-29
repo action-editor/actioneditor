@@ -94,9 +94,8 @@
 		}
 	},
 	"sharedPlan": {
-		"planTitleFallback": "{brand} - プロモーションプラン",
+		"planTitleFallback": "{brand} - プラン",
 		"ugcTitleFallback": "{brand} - UGC 配信プラン",
-		"socialTitleFallback": "{brand} - ソーシャルプラン",
 		"planInvalidLink": "無効なプランリンク",
 		"ugcInvalidLink": "無効な UGC プランリンク",
 		"backHome": "ホームに戻る",
@@ -125,10 +124,8 @@
 		"connectDescription": "OAuth でソーシャルメディアアカウントを安全に接続します。Facebook、Instagram、Google Business Profile、YouTube、LinkedIn、TikTok、Pinterest、Threads に対応しています。",
 		"setTourTitle": "物件ツアー",
 		"guestLiveTitle": "ライブ配信プレーヤー",
-		"planIndexTitle": "{brand} - プロモーションプランを作成",
-		"planIndexDescription": "slug を入力して、{brand} で共有できるプロモーションプランを作成または開きます。",
-		"socialIndexTitle": "{brand} - ソーシャルプラン",
-		"socialIndexDescription": "slug を入力して、{brand} で共有できるソーシャルレビュープランを開きます。",
+		"planIndexTitle": "{brand} - プランを始める",
+		"planIndexDescription": "{brand} で名前からプランを始めるか、開きます。名前がそのままリンクになります。",
 		"ugcIndexTitle": "{brand} - UGC 配信プラン",
 		"ugcIndexDescription": "slug を入力して、{brand} で共有できる UGC 配信コスト見積もりツールを作成または開きます。"
 	},

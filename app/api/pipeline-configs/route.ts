@@ -1,7 +1,6 @@
 import { cookies } from "@/src/web/request";
 import type { AppRequest } from "@/src/web/http";
 import { withoutIngestTokens } from "@/lib/bulk-generate/merge-ingest";
-import { visibleRenderTemplateIds } from "@/lib/bulk-generate/types";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import {
 	assertPipelineAccess,
@@ -13,7 +12,6 @@ import { withOwnFileNames } from "@/lib/pipeline/selection-names";
 import { foreignTemplateIds } from "@/lib/pipeline/template-refs";
 import { effectiveSourceKit } from "@/lib/source/project-kit";
 import { indexSelectedFiles } from "@/lib/storage/provider-file-index";
-import { canImportSocialPlan } from "@/lib/social/pipeline";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
@@ -249,18 +247,10 @@ export async function PATCH(request: AppRequest) {
 				"@/lib/bulk-generate/template-groups"
 			);
 			const prevBulk = (prev.bulkGenerate as Record<string, unknown>) ?? {};
-			const nextBulk = mergeBulkGeneratePatch(
+			mergedSettings.bulkGenerate = mergeBulkGeneratePatch(
 				prevBulk,
 				patch.bulkGenerate as Record<string, unknown>,
 			);
-			const prevVisible = visibleRenderTemplateIds(prevBulk);
-			const nextVisible = visibleRenderTemplateIds(nextBulk);
-			const visibilityChanged =
-				prevVisible.join("\0") !== nextVisible.join("\0");
-			if (visibilityChanged && !(await canImportSocialPlan(userId))) {
-				nextBulk.visibleRenderTemplateIds = prevVisible;
-			}
-			mergedSettings.bulkGenerate = nextBulk;
 		}
 		if (tableWrite) {
 			let written: ReturnType<typeof writeMergeTable>;

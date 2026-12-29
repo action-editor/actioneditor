@@ -22,6 +22,7 @@ import {
 } from "@/lib/clip/review-actions";
 import { askConfirm } from "@/lib/editor/web-confirm";
 import { getEditorTemplateId } from "./editor-template-id";
+import { PlanSaid } from "./PlanSaid";
 import { getEditorHost } from "@/packages/editor-host";
 
 function ratioToAspectStyle(ratio?: string): string | undefined {
@@ -297,6 +298,13 @@ export const GeneratedVideoReview: React.FC<GeneratedVideoReviewProps> = ({
 					)}
 					{isCurrentTemplate ? t("editThis") : t("editInEditor")}
 				</button>
+				) : null}
+
+				{item.plan_answer ? (
+					<section aria-label={t("planAnswer")} className="space-y-1 rounded-xl border border-border bg-background-secondary p-3">
+						<h3 className="text-1 font-semibold text-text-secondary">{t("planAnswer")}</h3>
+						<PlanSaid said={item.plan_answer} />
+					</section>
 				) : null}
 
 				{/* Reused review card (light theme) */}

@@ -159,6 +159,26 @@ test("a child section is read through the caller's parents only", async () => {
 	assert.deepEqual((await readAccountSection(client, "nobody", "following_emails")).rows, []);
 });
 
+test("a person's plan pages are in an export with what was written there, without a password or anybody's account", async () => {
+	const client = db({
+		pages: [
+			{ id: "p1", kind: "promotion", slug: "mine", created_by: "me", updated_by: "them", guest_key_hash: "h", data: { title: "Mine", password: "salt:hash" } },
+			{ id: "p2", kind: "promotion", slug: "theirs", created_by: "them", data: {} },
+		],
+		page_entries: [
+			{ id: "e1", page_id: "p1", entry_type: "comment", author_name: "Jane", author_user_id: "them", block: { text: "Good" } },
+			{ id: "e2", page_id: "p2", entry_type: "comment", author_name: "Sam", block: {} },
+		],
+		plan_research: [
+			{ page_id: "p1", website: "https://homes.example" },
+			{ page_id: "p2", website: "https://other.example" },
+		],
+	});
+	assert.deepEqual((await readAccountSection(client, "me", "plans")).rows, [{ id: "p1", kind: "promotion", slug: "mine", created_by: "me", data: { title: "Mine" } }]);
+	assert.deepEqual((await readAccountSection(client, "me", "page_entries")).rows, [{ id: "e1", page_id: "p1", entry_type: "comment", author_name: "Jane", block: { text: "Good" } }]);
+	assert.deepEqual((await readAccountSection(client, "me", "plan_research")).rows, [{ page_id: "p1", website: "https://homes.example" }]);
+});
+
 test("the account route answers for the signed-in account only", () => {
 	const route = read("app/api/account/export/route.ts");
 	assert.match(route, /getInternalUser\(\)/);

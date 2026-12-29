@@ -6,8 +6,8 @@
  * Publish keeps one card per platform or account in
  * `generation_settings.publishingProfiles`; a pipeline saved before that has
  * only the two lists derived from the cards. Left out here: a title, which is
- * text and written for each post; a field nobody filled in yet, which a new
- * card holds as ""; and the social plan, which is not a setting.
+ * text and written for each post, and a field nobody filled in yet, which a new
+ * card holds as "".
  *
  * `accountPublishSettings` is pure, and both posting and the review card ask
  * it, so the card shows what goes out.
@@ -46,6 +46,9 @@ function cardsOf(pipeline: PublishSettings): Card[] {
 	];
 }
 
+/** The accounts the pipeline has settings for, as connection ids. */
+export const pipelineAccountIds = (pipeline: PublishSettings): string[] => [...new Set(cardsOf(pipeline).flatMap((card) => (card.scope === "account" && card.accountId ? [card.accountId] : [])))];
+
 /** The settings of the account's platform, with the account's own on top. `accountId` is a connection id. */
 export function accountPublishSettings(
 	pipeline: PublishSettings | null | undefined,
@@ -59,7 +62,7 @@ export function accountPublishSettings(
 	const out: Settings = {};
 	for (const card of [...forPlatform, ...forAccount]) {
 		for (const [key, value] of Object.entries(appNames(p, isObject(card.settings) ? card.settings : {}))) {
-			if (key === "title" || key === "socialPlan" || value === "" || value == null) continue;
+			if (key === "title" || value === "" || value == null) continue;
 			out[key] = value;
 		}
 	}

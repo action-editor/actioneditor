@@ -402,9 +402,9 @@ test("transcription never expires, and unmapped tools keep the hour", async () =
 		for (const tool of ["source_transcribe", "project_transcribe", "editor_captions_from_audio"]) {
 			assert.equal(isPendingUnclaimed(job({ id: tool, tool, created_at: ago(10 * HOUR) }), NOW, dead), false, tool);
 		}
-		assert.equal(laneForTool("social_plan_import"), null);
-		assert.equal(isPendingUnclaimed(job({ id: "m1", tool: "social_plan_import", created_at: ago(30 * MIN) }), NOW, null), false);
-		assert.equal(isPendingUnclaimed(job({ id: "m2", tool: "social_plan_import", created_at: ago(61 * MIN) }), NOW, null), true);
+		assert.equal(laneForTool("pipeline_plan_link"), null);
+		assert.equal(isPendingUnclaimed(job({ id: "m1", tool: "pipeline_plan_link", created_at: ago(30 * MIN) }), NOW, null), false);
+		assert.equal(isPendingUnclaimed(job({ id: "m2", tool: "pipeline_plan_link", created_at: ago(61 * MIN) }), NOW, null), true);
 	});
 });
 
@@ -418,7 +418,7 @@ test("without liveness a lane job waits for the sweep, and a failed fleet read k
 				...fleetTables([]),
 				mcp_jobs: [
 					job({ id: "job-lane", tool: "media_understand" }),
-					job({ id: "job-server", tool: "social_plan_import", created_at: ago(2 * HOUR) }),
+					job({ id: "job-server", tool: "pipeline_plan_link", created_at: ago(2 * HOUR) }),
 				],
 			},
 			{ fail: ["worker_instances"] },
@@ -674,7 +674,7 @@ test("the queue says which kind of machine a job waits for", async () => {
 		assert.equal(label(row({ tool: "editor_animate_scene" })), "a GPU machine");
 		assert.equal(label(row({ created_at: new Date().toISOString() })), null, "not in the first minute");
 		assert.equal(label(row({ status: "running" })), null);
-		assert.equal(label(row({ tool: "social_plan_import" })), null);
+		assert.equal(label(row({ tool: "pipeline_plan_link" })), null);
 		// A job ahead of it is named instead.
 		const running = row({ id: "job-r1", tool: "template_render_video", status: "running" });
 		const next = row({ tool: "generate_run" });

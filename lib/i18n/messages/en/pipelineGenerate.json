@@ -302,10 +302,7 @@
 			"openInEditor": "{ratio} is open in the editor",
 			"loadTemplate": "Load the {ratio} template",
 			"open": "Open",
-			"load": "Load",
-			"outputTitle": "Plans can play this template's finished video. It stays hidden until you turn it on. Other templates are unchanged.",
-			"outputAria": "Show the rendered video for the {ratio} template on plans",
-			"output": "Output"
+			"load": "Load"
 		},
 		"notices": {
 			"renderingInTab": "<b>Rendering in this tab.</b> Keep it open and your screen on until it finishes. On phones, don't lock the screen or switch apps — the render pauses in the background.",

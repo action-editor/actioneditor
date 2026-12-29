@@ -5,14 +5,14 @@
  * shapes this pipeline's clip ideas. The choice is a pipeline setting
  * (`agent.steerList`), saved by the drawer with the rest; the words are on the
  * list itself (clip-steer-store.ts). Account lists for a signed-in person,
- * this browser's for a guest.
+ * this browser's for a guest. A person's Content Ideas and the pipeline's own
+ * plan page are offered with the lists.
  */
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { SteerChoice } from "@/lib/inspiration/clip-steer";
-import { loadClients, loadPlan } from "@/lib/business/client";
-import { type ClientPlan, clientSteerId } from "@/lib/business/client-plan";
+import { loadPlan } from "@/lib/business/client";
 import { isPlanSteer } from "@/lib/business/plan";
 import { getEditorHost } from "@/packages/editor-host";
 import { useInspirationStore } from "../stores/inspiration-store";
@@ -23,8 +23,10 @@ import { LOCAL_RESEARCH_CHANGED_EVENT } from "@/lib/inspiration/local-research";
 
 export const ClipSteerPicker: React.FC<{
 	value: SteerChoice | null | undefined;
+	/** What to hold to be steered by the pipeline's plan page, while that has something to film on it. */
+	planPage?: string;
 	onChange: (next: SteerChoice | null) => void;
-}> = ({ value, onChange }) => {
+}> = ({ value, planPage, onChange }) => {
 	const t = useTranslations("research.steer");
 	const guest = useGuestSession();
 	const where = guest || !getEditorHost().libraries.account ? "device" : "account";
@@ -33,7 +35,6 @@ export const ClipSteerPicker: React.FC<{
 	const [line, setLine] = useState("");
 	/** The id that steers by the person's own content plan, once they have one. */
 	const [planId, setPlanId] = useState("");
-	const [clients, setClients] = useState<ClientPlan[]>([]);
 	const listId = value && value.where === where ? value.listId : "";
 
 	const loadLists = useCallback(() => {
@@ -57,12 +58,8 @@ export const ClipSteerPicker: React.FC<{
 		if (where !== "account") return;
 		let cancelled = false;
 		void loadPlan()
-			.then(async (s) => {
-				if (cancelled) return;
-				if (s.plan) setPlanId(s.steerId);
-				if (!s.forClients) return;
-				const all = (await loadClients()).clients.filter((c) => c.report);
-				if (!cancelled) setClients(all);
+			.then((s) => {
+				if (!cancelled && s.plan) setPlanId(s.steerId);
 			})
 			.catch(() => undefined);
 		return () => {
@@ -97,12 +94,8 @@ export const ClipSteerPicker: React.FC<{
 				>
 					<option value="">{t("none")}</option>
 					{planId ? <option value={planId}>{t("plan")}</option> : null}
-					{clients.map((c) => (
-						<option key={c.id} value={clientSteerId(c.id)}>
-							{t("planClient", { name: c.name })}
-						</option>
-					))}
-					{listId && isPlanSteer(listId) && listId !== planId && !clients.some((c) => clientSteerId(c.id) === listId) ? <option value={listId}>{t("planOther")}</option> : null}
+					{planPage && where === "account" ? <option value={planPage}>{t("planPage")}</option> : null}
+					{isPlanSteer(listId) && listId !== planId && listId !== planPage ? <option value={listId}>{t("planOther")}</option> : null}
 					{lists.map((l) => (
 						<option key={l.id} value={l.id}>
 							{l.name}

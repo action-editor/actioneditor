@@ -392,7 +392,8 @@
 		"editInEditor": "エディターで編集",
 		"textOnly": "テキストのみの投稿です。再生するものはありません。",
 		"titleImage": "画像投稿を確認",
-		"titleText": "テキスト投稿を確認"
+		"titleText": "テキスト投稿を確認",
+		"planAnswer": "プランページでの回答"
 	},
 	"generationPromptsFields": {
 		"title": "生成プロンプト",

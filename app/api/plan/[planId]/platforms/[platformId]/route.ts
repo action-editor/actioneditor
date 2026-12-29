@@ -1,9 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
-import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { parsePlanId } from "@/lib/social/promotion-plan";
 import { deletePlatform, updatePlatform } from "@/lib/pages/plan-store";
-import { NOT_YOURS, planAccess } from "@/lib/pages/plan-access";
-import { getServiceSupabase } from "@/lib/supabase/service";
+import { openPlan } from "@/lib/pages/plan-access";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -12,26 +9,18 @@ interface RouteContext {
 }
 
 /**
- * Both endpoints below are **public** by design — `/plan/<slug>` is a
- * fully open collaborative document. Anyone with the link can rename
- * profiles, edit follower counts, and remove platforms (cascading to
- * the platform's content + comments). The plan slug itself has no
- * delete path.
+ * Whoever may change the plan (lib/pages/plan-access.ts: on an open one, anyone
+ * with its link) renames profiles, edits follower counts, and removes platforms,
+ * whose content and comments go with them.
  */
 
 export async function PATCH(request: AppRequest, { params }: RouteContext) {
-	const { planId: rawPlanId, platformId } = await params;
-	const parsed = parsePlanId(rawPlanId);
-	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+	const { planId, platformId } = await params;
 	if (!UUID_RE.test(platformId)) {
 		return Response.json({ error: "Invalid platform id" }, { status: 400 });
 	}
-
-	const supabase = getServiceSupabase();
-	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
-	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
-	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
-	const pageId = access.page.id;
+	const open = await openPlan(request, planId, "edit");
+	if (open instanceof Response) return open;
 
 	let body: { name?: unknown; followers?: unknown; position?: unknown };
 	try {
@@ -66,7 +55,7 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 	}
 
 	try {
-		const row = await updatePlatform(supabase, pageId, platformId, updates as { name?: string; followers?: number; position?: number });
+		const row = await updatePlatform(open.db, open.page.id, platformId, updates as { name?: string; followers?: number; position?: number });
 		if (!row) return Response.json({ error: "Platform not found" }, { status: 404 });
 		return Response.json(row);
 	} catch (e) {
@@ -75,21 +64,15 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 }
 
 export async function DELETE(request: AppRequest, { params }: RouteContext) {
-	const { planId: rawPlanId, platformId } = await params;
-	const parsed = parsePlanId(rawPlanId);
-	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+	const { planId, platformId } = await params;
 	if (!UUID_RE.test(platformId)) {
 		return Response.json({ error: "Invalid platform id" }, { status: 400 });
 	}
-
-	const supabase = getServiceSupabase();
-	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
-	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
-	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
-	const pageId = access.page.id;
+	const open = await openPlan(request, planId, "edit");
+	if (open instanceof Response) return open;
 
 	try {
-		await deletePlatform(supabase, pageId, platformId);
+		await deletePlatform(open.db, open.page.id, platformId);
 	} catch (e) {
 		return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
 	}

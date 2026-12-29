@@ -13,6 +13,7 @@ import { applyRulesToSocialMeta, readdedNote } from "@/lib/posting/required-text
 import { queuePauseOf, resumeTimeOf, withQueuePause, withoutQueuePause } from "@/lib/pipeline/queue-pause";
 import { followUpUnattendedRender } from "@/lib/pipeline/agent/finish-render";
 import { footageGapsFromSocialMeta, withoutFootageGaps } from "@/lib/render/gate";
+import { saidOfVideos } from "@/lib/pages/plan-answers";
 
 /**
  * Pipeline Queue API
@@ -23,6 +24,7 @@ import { footageGapsFromSocialMeta, withoutFootageGaps } from "@/lib/render/gate
  *        optional sourceFileId=id or comma-separated ids (source_ref.providerFileId)
  *        Rows are the caller's own, or the owner's for a pipeline shared with
  *        them (pipeline_shares). An `experienceId` a stale client sends is ignored.
+ *        `plan_answer`: what was said of the video on the pipeline's plan page.
  * POST   /api/pipeline-queue  (create new queue item)
  *        `followUp: true` on a video a press of Generate made: where After videos approves by
  *        itself, its text and its check start now.
@@ -228,7 +230,9 @@ export async function GET(request: AppRequest) {
 		return Response.json({ error: error.message }, { status: 500 });
 	}
 
-	return Response.json({ items: data ?? [] });
+	const items = (data ?? []) as Array<{ id: string; pipeline_id: string | null }>;
+	const said = await saidOfVideos(supabase, items.flatMap((item) => item.pipeline_id ?? []));
+	return Response.json({ items: said.size ? items.map((item) => ({ ...item, plan_answer: said.get(item.id) })) : items });
 }
 
 // ─── POST (create) ──────────────────────────────────────────────────────────

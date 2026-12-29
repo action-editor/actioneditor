@@ -59,6 +59,8 @@ export function SearchPicker({
 	const picked = new Set(value.map((v) => v.id));
 	const shown = (found ?? []).filter((o) => !picked.has(o.id));
 	const full = value.length >= max;
+	/** A field for one choice is out of the way once that is made; taking it back brings the field. */
+	const settled = full && max === 1;
 	const add = (option: Option | undefined) => {
 		if (!option || full) return;
 		onChange([...value, option]);
@@ -93,9 +95,13 @@ export function SearchPicker({
 
 	return (
 		<div className="flex flex-col gap-1">
-			<label htmlFor={id} className="text-2 text-text-primary">
-				{label}
-			</label>
+			{settled ? (
+				<p className="text-2 text-text-primary">{label}</p>
+			) : (
+				<label htmlFor={id} className="text-2 text-text-primary">
+					{label}
+				</label>
+			)}
 			{value.length > 0 ? (
 				<ul className="flex flex-wrap gap-1" aria-label={t("picked", { label })}>
 					{value.map((v) => (
@@ -106,7 +112,10 @@ export function SearchPicker({
 								disabled={disabled}
 								aria-label={t("remove", { name: v.label })}
 								className="rounded p-1 text-text-secondary hover:text-text-primary focus-visible:outline-2 focus-visible:outline-primary"
-								onClick={() => onChange(value.filter((o) => o.id !== v.id))}
+								onClick={() => {
+									onChange(value.filter((o) => o.id !== v.id));
+									if (settled) requestAnimationFrame(() => document.getElementById(id)?.focus());
+								}}
 							>
 								<X size={12} aria-hidden="true" />
 							</button>
@@ -114,25 +123,27 @@ export function SearchPicker({
 					))}
 				</ul>
 			) : null}
-			<Input
-				id={id}
-				role="combobox"
-				aria-expanded={listed}
-				aria-controls={listed ? `${id}-list` : undefined}
-				aria-activedescendant={listed ? `${id}-${active}` : undefined}
-				aria-autocomplete="list"
-				autoComplete="off"
-				placeholder={full ? t("full", { max }) : placeholder}
-				value={text}
-				disabled={disabled || full}
-				onFocus={() => setOpen(true)}
-				onBlur={() => setOpen(false)}
-				onChange={(e) => {
-					setText(e.target.value);
-					setOpen(true);
-				}}
-				onKeyDown={onKeyDown}
-			/>
+			{settled ? null : (
+				<Input
+					id={id}
+					role="combobox"
+					aria-expanded={listed}
+					aria-controls={listed ? `${id}-list` : undefined}
+					aria-activedescendant={listed ? `${id}-${active}` : undefined}
+					aria-autocomplete="list"
+					autoComplete="off"
+					placeholder={full ? t("full", { max }) : placeholder}
+					value={text}
+					disabled={disabled || full}
+					onFocus={() => setOpen(true)}
+					onBlur={() => setOpen(false)}
+					onChange={(e) => {
+						setText(e.target.value);
+						setOpen(true);
+					}}
+					onKeyDown={onKeyDown}
+				/>
+			)}
 			{listed ? (
 				<div id={`${id}-list`} role="listbox" aria-label={label} className="max-h-44 overflow-y-auto rounded-md border border-border bg-background">
 					{shown.map((o, i) => (

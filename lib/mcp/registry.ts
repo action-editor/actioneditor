@@ -31,13 +31,13 @@ import { linkTools } from "./tools/links";
 import { livestreamTools } from "./tools/livestream";
 import { mediaUnderstandTools } from "./tools/media-understand";
 import { motionGraphicsTools } from "./tools/motion-graphics";
+import { pipelinePlanLinkTools } from "./tools/pipeline-plan-link";
 import { pipelineTools } from "./tools/pipelines";
 import { placeTools } from "./tools/places";
 import { productLabTools } from "./tools/product-lab";
 import { queueTools } from "./tools/queue";
 import { rssSourceTools } from "./tools/rss-sources";
 import { scheduleTools } from "./tools/schedule";
-import { SOCIAL_PLAN_TOOLS, socialBoardTools } from "./tools/social-board";
 import { setTools } from "./tools/sets";
 import { sourceCardsTools } from "./tools/source-cards";
 import { sourceVisionTools } from "./tools/source-vision";
@@ -54,6 +54,7 @@ import type { JsonSchema, ToolDef } from "./types";
 
 export const ALL_TOOLS: ToolDef[] = [
 	...pipelineTools,
+	...pipelinePlanLinkTools,
 	...sourceTools,
 	...sourceCardsTools,
 	...rssSourceTools,
@@ -68,7 +69,6 @@ export const ALL_TOOLS: ToolDef[] = [
 	...aiAccountTools,
 	...toolServerTools,
 	...queueAddVideoTools,
-	...socialBoardTools,
 	...handoffTools,
 	...aiModelTools,
 	...templateTools,
@@ -156,7 +156,6 @@ export function listToolDescriptors(opts?: {
 		if (SUPPORT_LIVESTREAM_TOOLS.has(t.name) && !includeLivestream)
 			return false;
 		if (SUPPORT_OPS_TOOLS.has(t.name) && !includeSupportOps) return false;
-		if (SOCIAL_PLAN_TOOLS.has(t.name) && !includeSupportOps) return false;
 		return true;
 	}).map((t) => ({
 		name: t.name,
@@ -166,7 +165,7 @@ export function listToolDescriptors(opts?: {
 	}));
 }
 
-export { SUPPORT_OPS_TOOLS, SOCIAL_PLAN_TOOLS };
+export { SUPPORT_OPS_TOOLS };
 
 /** A tool that can wait also takes `scheduledFor` (lib/mcp/scheduled-calls.ts). */
 function withScheduledFor(schema: JsonSchema): JsonSchema {

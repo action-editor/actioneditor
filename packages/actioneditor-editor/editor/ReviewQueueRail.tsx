@@ -23,6 +23,7 @@ import { postKindOf } from "@/lib/posting/post-kind";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
 import { groundingForReviewClip } from "@/lib/social/review-grounding";
 import { ContentWritingModelPicker } from "./ContentWritingModelPicker";
+import { PlanSaidLine } from "./PlanSaid";
 import { useEditorPipelineScope } from "./useEditorPipelineScope";
 import { RunLater, scheduleToolCallLater } from "./RunLater";
 import { useUIStore } from "../stores/ui-store";
@@ -811,6 +812,7 @@ export const ReviewQueueRail: React.FC<ReviewQueueRailProps> = ({
                             {qc}
                           </span>
                         ) : null}
+                        {item.plan_answer ? <PlanSaidLine said={item.plan_answer} /> : null}
                         <span className="text-9px text-text-muted truncate">
                           {status
                             ? status

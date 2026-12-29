@@ -348,7 +348,7 @@
 			},
 			"estimator": {
 				"_name": "Estimateur de trafic",
-				"_summary": "Un calculateur : des posts et des lieux aux vues, visites, contacts et ventes",
+				"_summary": "Un calculateur : des publications et des endroits aux vues, aux visites et à ce qu'elles rapportent",
 				"title": "Titre",
 				"sub": "Texte sous le titre",
 				"nowPosts": "Actuellement : posts par semaine sur chaque compte",
@@ -367,12 +367,20 @@
 				"newViews_help": "Sur un compte qu'ils n'ont pas encore et sur une page de fans.",
 				"cpm": "Coût de 1 000 vues publicitaires",
 				"click": "Spectateurs qui visitent le site (%)",
-				"lead": "Visiteurs qui prennent contact (%)",
-				"sale": "Contacts qui achètent (%)",
-				"value": "Ce que rapporte une vente",
+				"lead": "Services et contacts : visiteurs qui vous contactent (%)",
+				"sale": "Services : contacts qui achètent (%)",
+				"value": "Services : ce que rapporte une vente",
 				"value_help": "0 laisse l'argent de côté.",
 				"currency": "Devise",
-				"note": "Petits caractères"
+				"note": "Petits caractères",
+				"buy": "Produits : visiteurs qui achètent (%)",
+				"order": "Produits : panier moyen",
+				"order_help": "Sur un plan, le calculateur s'ouvre avec les sources de revenus que ses objectifs indiquent. Ailleurs, il s'ouvre avec celles qui ont un prix ici.",
+				"perLead": "Contacts : paiement pour un contact",
+				"perThousand": "Vues : paiement pour 1 000 vues",
+				"join": "Newsletter : visiteurs qui s'abonnent (%)",
+				"emails": "Newsletter : e-mails par mois",
+				"perEmail": "Newsletter : paiement pour chaque e-mail à chaque abonné"
 			},
 			"client-plan": {
 				"_name": "Étude du client",
@@ -385,6 +393,7 @@
 				"part_watch": "Comptes inspirants",
 				"part_ideas": "Idées de posts",
 				"part_rules": "Règles à suivre",
+				"part_note": "Note sur l'étude",
 				"title": "Titre",
 				"sub": "Texte sous le titre",
 				"max": "Afficher au plus",
@@ -418,6 +427,56 @@
 			"plan-comments": {
 				"_name": "Commentaires",
 				"_summary": "Notes de toute personne ayant le lien"
+			},
+			"plan-letter": {
+				"_name": "Lettre",
+				"_summary": "Quelques mots à qui ouvre la page, sous un logo",
+				"logo": "Logo",
+				"logo_pipeline": "Celui de la charte de marque du pipeline",
+				"logo_own": "L'image ci-dessous",
+				"logo_none": "Aucun",
+				"image": "Image",
+				"text": "Lettre",
+				"title": "Titre"
+			},
+			"plan-videos": {
+				"_name": "Clips à approuver",
+				"_summary": "Les vidéos et idées de clips du pipeline, à approuver ou à commenter",
+				"show": "Afficher",
+				"show_both": "Vidéos et idées de clips",
+				"show_videos": "Vidéos seulement",
+				"show_ideas": "Idées de clips seulement",
+				"title": "Titre",
+				"sub": "Texte sous le titre",
+				"max": "Afficher au plus"
+			},
+			"plan-calendar": {
+				"_name": "Calendrier",
+				"_summary": "Ce que le pipeline a programmé et ce qu'il a publié",
+				"show": "Afficher",
+				"show_both": "Programmé et publié",
+				"show_next": "Programmé seulement",
+				"max": "Afficher au plus, de chaque",
+				"title": "Titre",
+				"sub": "Texte sous le titre"
+			},
+			"plan-accounts": {
+				"_name": "Comptes où il publie",
+				"_summary": "Les comptes des réglages Publier du pipeline",
+				"title": "Titre",
+				"sub": "Texte sous le titre"
+			},
+			"plan-sources": {
+				"_name": "Enregistrements",
+				"_summary": "Noms et durées des enregistrements dont les clips sont tirés",
+				"title": "Titre",
+				"sub": "Texte sous le titre"
+			},
+			"plan-links": {
+				"_name": "Liens à envoyer",
+				"_summary": "Où toute personne ayant la page dépose des images, des dossiers et des pages",
+				"title": "Titre",
+				"sub": "Texte sous le titre"
 			}
 		},
 		"guest": {

@@ -454,7 +454,18 @@ export const EditorInterface: React.FC = () => {
 			const railScope = guestSession ? "guest" : "account";
 			const savedLive = readActiveRail("livestream", railScope);
 			const saved = readActiveRail("pipeline", railScope);
-			if (savedLive && livestreams.some((p) => p.id === savedLive)) {
+			// `?pipeline=<id>` (a plan page's link) opens that one, once.
+			const address = new URL(window.location.href);
+			const asked = address.searchParams.get("pipeline");
+			if (asked !== null) {
+				address.searchParams.delete("pipeline");
+				window.history.replaceState(window.history.state, "", address);
+			}
+			if (asked && pipelines.some((p) => p.id === asked)) {
+				setActivePipelineId(asked);
+				setActiveLivestreamId(null);
+				setPipelineDetailCollapsed(false);
+			} else if (savedLive && livestreams.some((p) => p.id === savedLive)) {
 				setActiveLivestreamId(savedLive);
 				setActivePipelineId(null);
 			} else if (saved && pipelines.some((p) => p.id === saved)) {
@@ -1578,7 +1589,6 @@ export const EditorInterface: React.FC = () => {
 														(p) => p.id === activePipelineId,
 													)}
 													onRename={updatePipelineName}
-													onPlanSaved={refreshPipelines}
 													onDuplicated={async (id) => {
 														await refreshPipelines();
 														setActivePipelineId(id);
@@ -1705,7 +1715,6 @@ export const EditorInterface: React.FC = () => {
 								pipelineId={activePipelineId}
 								pipeline={pipelines.find((p) => p.id === activePipelineId)}
 								onRename={updatePipelineName}
-								onPlanSaved={refreshPipelines}
 								onDuplicated={async (id) => {
 									await refreshPipelines();
 									setActivePipelineId(id);

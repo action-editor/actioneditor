@@ -95,7 +95,7 @@ test("the plan routes and pages read the owner's settings", () => {
 	assert.match(src("app/api/plan/[planId]/comments/route.ts"), /promotionVisitorRules\(plan\.visitors\)\)\.comments/);
 	assert.match(src("app/api/plan/[planId]/content/route.ts"), /promotionVisitorRules\(plan\.visitors\)\)\.contentRows/);
 	assert.match(src("src/routes/plan/$planId.tsx"), /planView\(/);
-	assert.match(src("src/screens/shared-plan-server.ts"), /promotionPageView\(id\)/);
+	assert.match(src("src/screens/shared-plan-server.ts"), /promotionPageView\(name\)/);
 	assert.match(src("src/routes/ugc/$ugcId.tsx"), /ugcPageView\(/);
 	const entries = src("lib/pages/entries.ts");
 	assert.match(entries, /rules\.blocks\.includes\(type\)/, "only allowed types");

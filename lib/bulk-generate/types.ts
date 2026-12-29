@@ -457,11 +457,6 @@ export interface BulkGenerateConfig {
 	 * Optional. Missing / a deleted or folder id is treated as unset.
 	 */
 	masterGroupId?: string | null;
-	/**
-	 * Template ids whose finished renders may play on a plan. Missing or empty
-	 * means none of them are viewable. Each id is turned on by itself.
-	 */
-	visibleRenderTemplateIds?: string[];
 }
 
 /** Default always-present merge fields for CRM-style personalization. */
@@ -698,46 +693,7 @@ export function normalizeBulkGenerate(
 			? { deletedGroupIds }
 			: { deletedGroupIds: undefined }),
 		...(masterGroupId ? { masterGroupId } : { masterGroupId: undefined }),
-		visibleRenderTemplateIds: visibleRenderTemplateIds(config),
 	};
-}
-
-/** Template ids allowed to show a finished render. Empty means none. */
-export function visibleRenderTemplateIds(
-	config: { visibleRenderTemplateIds?: unknown } | null | undefined,
-): string[] {
-	const raw = config?.visibleRenderTemplateIds;
-	if (!Array.isArray(raw)) return [];
-	const out: string[] = [];
-	const seen = new Set<string>();
-	for (const item of raw) {
-		if (typeof item !== "string") continue;
-		const id = item.trim();
-		if (!id || id.length > 80 || seen.has(id)) continue;
-		seen.add(id);
-		out.push(id);
-		if (out.length === 200) break;
-	}
-	return out;
-}
-
-/** Turn one template's finished render on or off. Other ids stay as they are. */
-export function setRenderTemplateVisible(
-	config: BulkGenerateConfig,
-	templateId: string,
-	visible?: boolean,
-): BulkGenerateConfig {
-	const id = templateId.trim();
-	const current = visibleRenderTemplateIds(config);
-	const on = visible ?? !current.includes(id);
-	const next = !id
-		? current
-		: on
-			? current.includes(id)
-				? current
-				: [...current, id]
-			: current.filter((item) => item !== id);
-	return normalizeBulkGenerate({ ...config, visibleRenderTemplateIds: next });
 }
 
 export function coerceMasterGroupId(

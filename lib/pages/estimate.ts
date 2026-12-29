@@ -1,11 +1,45 @@
 /**
  * The traffic estimator's sums (lib/pages/blocks/estimator.ts): posts a month in each place, times
- * what a post gets there, and what share of the viewers goes on to visit, ask and buy. Pure.
+ * what a post gets there, what share of the viewers goes on to visit, and what they bring in by each
+ * way of earning. Pure.
  */
+import type { Goal } from "@/lib/onboarding/goals";
 
 const WEEKS = 52 / 12;
 
-export interface EstimateInput {
+/** How views become money. An id is a message key (clientPlans.estimate.ways and .income). */
+export const WAYS = ["products", "services", "leads", "views", "newsletter"] as const;
+export type Way = (typeof WAYS)[number];
+
+/** What a way is worked out from, beside the views and visits. `price`: without it, it brings no money in. */
+export const WAY_RATES = {
+	products: { rates: ["buy", "order"], price: "order" },
+	services: { rates: ["lead", "sale", "value"], price: "value" },
+	leads: { rates: ["lead", "perLead"], price: "perLead" },
+	views: { rates: ["perThousand"], price: "perThousand" },
+	newsletter: { rates: ["join", "emails", "perEmail"], price: "perEmail" },
+} as const satisfies Record<Way, { rates: readonly (keyof WayRates)[]; price: keyof WayRates }>;
+
+/** "Per cent" is of the step before. */
+export interface WayRates {
+	/** Visitors who buy, in per cent, and what an order comes to. */
+	buy: number;
+	order: number;
+	/** Visitors who get in touch and leads who buy, in per cent, and what one sale brings in. */
+	lead: number;
+	sale: number;
+	value: number;
+	/** What someone pays for one lead. */
+	perLead: number;
+	/** What 1,000 views of a post pay. */
+	perThousand: number;
+	/** Visitors who subscribe, in per cent, the emails they get a month, and what ads pay for each email to each subscriber. */
+	join: number;
+	emails: number;
+	perEmail: number;
+}
+
+export interface EstimateInput extends WayRates {
 	/** Posts a week in each place. */
 	posts: number;
 	/** Accounts it posts on already, and places new to it: more accounts of its own, or fan pages. */
@@ -17,21 +51,19 @@ export interface EstimateInput {
 	/** Money for ads a month, and what 1,000 views of an ad cost. */
 	ads: number;
 	cpm: number;
-	/** Per cent of the step before. */
+	/** Viewers who visit, in per cent. */
 	click: number;
-	lead: number;
-	sale: number;
-	/** What one sale brings in. */
-	value: number;
 }
 
 export interface Estimate {
 	posts: number;
 	views: number;
 	visits: number;
+	orders: number;
 	leads: number;
 	sales: number;
-	income: number;
+	subscribers: number;
+	income: Record<Way, number>;
 }
 
 const amount = (n: number): number => (Number.isFinite(n) && n > 0 ? n : 0);
@@ -40,9 +72,38 @@ const share = (n: number): number => Math.min(amount(n), 100) / 100;
 /** A month of it. Not rounded: small businesses have parts of a sale a month. */
 export function estimateMonth(i: EstimateInput): Estimate {
 	const each = amount(i.posts) * WEEKS;
-	const views = each * (amount(i.accounts) * amount(i.views) + amount(i.newPlaces) * amount(i.newViews)) + (amount(i.cpm) ? (amount(i.ads) / amount(i.cpm)) * 1000 : 0);
+	const unpaid = each * (amount(i.accounts) * amount(i.views) + amount(i.newPlaces) * amount(i.newViews));
+	const views = unpaid + (amount(i.cpm) ? (amount(i.ads) / amount(i.cpm)) * 1000 : 0);
 	const visits = views * share(i.click);
+	const orders = visits * share(i.buy);
 	const leads = visits * share(i.lead);
 	const sales = leads * share(i.sale);
-	return { posts: each * (amount(i.accounts) + amount(i.newPlaces)), views, visits, leads, sales, income: sales * amount(i.value) };
+	const subscribers = visits * share(i.join);
+	return {
+		posts: each * (amount(i.accounts) + amount(i.newPlaces)),
+		views,
+		visits,
+		orders,
+		leads,
+		sales,
+		subscribers,
+		income: {
+			products: orders * amount(i.order),
+			services: sales * amount(i.value),
+			leads: leads * amount(i.perLead),
+			// Nobody pays for views that were bought.
+			views: (unpaid / 1000) * amount(i.perThousand),
+			// A month of emails to the month's new subscribers.
+			newsletter: subscribers * amount(i.emails) * amount(i.perEmail),
+		},
+	};
+}
+
+const GOAL_WAYS: Partial<Record<Goal, readonly Way[]>> = { "sell-products": ["products"], "sell-services": ["services"], "get-leads": ["leads"], "monetize-social": ["views", "newsletter"] };
+
+/** The ways a calculator opens with: those of the plan's goals, else those its owner gave a price, else sales to leads. */
+export function firstWays(goals: readonly Goal[], rates: WayRates): Way[] {
+	const wanted = goals.flatMap((g) => GOAL_WAYS[g] ?? []);
+	const ways = WAYS.filter((w) => (wanted.length ? wanted.includes(w) : rates[WAY_RATES[w].price] > 0));
+	return ways.length ? ways : ["services"];
 }

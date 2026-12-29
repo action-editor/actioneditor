@@ -5,6 +5,6 @@ import { appRoute } from "@/src/web/route-handlers";
 
 export const Route = createFileRoute("/api/plan/$planId/")({
 	server: {
-		handlers: appRoute(() => import("@/app/api/plan/[planId]/route"), ["GET","PUT","PATCH"]),
+		handlers: appRoute(() => import("@/app/api/plan/[planId]/route"), ["GET","PUT","PATCH","DELETE"]),
 	},
 });

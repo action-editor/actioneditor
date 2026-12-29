@@ -11,7 +11,7 @@ import { useTranslations } from "use-intl";
 import { FileField } from "@/components/pages/file-field";
 import { PageEditor } from "@/components/pages/page-editor";
 import { SitePage } from "@/components/pages/site-page";
-import { SAMPLE_PLAN } from "@/lib/business/client-plan-sample";
+import { SAMPLE_ON_PAGE, SAMPLE_PLAN } from "@/lib/business/client-plan-sample";
 import { guestSignInHref } from "@/lib/editor/session";
 import { clientPlanSeed } from "@/lib/pages/client-plan-seed";
 import { SITE_KIND } from "@/lib/pages/kinds";
@@ -239,6 +239,8 @@ function Field({ label, help, children }: { label: string; help: ReactNode; chil
 	);
 }
 
+const SAMPLE = { clientPlan: SAMPLE_PLAN, plan: SAMPLE_ON_PAGE };
+
 function SitePageForm({
 	draft,
 	chrome,
@@ -265,11 +267,11 @@ function SitePageForm({
 	const [visual, setVisual] = useVisualEditorChoice();
 	// The layout of clients' plans is edited with a made-up plan in it.
 	const forClients = normalizeSitePath(draft.path) === CLIENT_PLAN_PATH;
-	const clientPlan = forClients ? SAMPLE_PLAN : undefined;
+	const sample = forClients ? SAMPLE : undefined;
 	const canvasContext = useMemo(() => {
 		const signUpHref = guestSignInHref();
-		return { signUpHref, mcpUrl: chrome.links?.mcpUrl ?? "/api/mcp", openHref: chrome.links?.openHref ?? signUpHref, homeHref: "/", clientPlan };
-	}, [chrome, clientPlan]);
+		return { signUpHref, mcpUrl: chrome.links?.mcpUrl ?? "/api/mcp", openHref: chrome.links?.openHref ?? signUpHref, homeHref: "/", ...sample };
+	}, [chrome, sample]);
 	const homepageChrome = useMemo(() => ({ header: chrome.header, footer: chrome.footer }), [chrome]);
 	// The address the page has now: leaving it breaks links already given out.
 	const savedPath = useRef(draft.path);
@@ -293,7 +295,7 @@ function SitePageForm({
 						) : moving ? (
 							`The page moves to /${path}. Links to /${savedPath.current} stop working.`
 						) : forClients ? (
-							"Every client's plan (Research → Clients) looks like this page, with that client's posts and ideas in its Client plan blocks. {name} and {date} in any text become the client's name and the day the plan was made. The address itself shows you the example below, and visitors nothing."
+							"The plan pages of your own pipelines (Plan link, in a pipeline) look like this page, with that client's videos, posts and ideas in its blocks, unless a page was given blocks of its own. {name} and {date} in any text become the plan's title and the day its research was made. The address itself is where people start and find plans."
 						) : path ? (
 							`The page is at /${path}.`
 						) : (
@@ -396,7 +398,7 @@ function SitePageForm({
 						footer={own("footer")}
 						openHref={chrome.links?.openHref}
 						mcpUrl={chrome.links?.mcpUrl}
-						clientPlan={clientPlan}
+						{...sample}
 					/>
 				</section>
 			)}

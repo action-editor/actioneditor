@@ -1,0 +1,271 @@
+"use client";
+
+/**
+ * What a plan's research starts from, and the button that has it made (lib/business/client-plan.ts): on
+ * /plan/<name> and in a pipeline's Plan link box. Work starts only when someone presses the button, on
+ * their own Claude and Apify keys, or on the site's for the one plan it gives everybody who joins the
+ * newsletter. In the editor's colours: another page puts it inside `openreel-editor`.
+ */
+
+import { Button, Input } from "@actioneditor/ui";
+import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { useLocale, useTranslations } from "use-intl";
+import { changeResearch, loadResearch, ResearchRefused, runResearchStep, searchPlaces } from "@/lib/business/client";
+import { type ClientStep, MAX_CLIENT_ACCOUNTS, type ResearchState, stepsFor } from "@/lib/business/client-plan";
+import { type Option, searchKey, WORLD } from "@/lib/business/profile";
+import { joinNewsletter } from "@/lib/onboarding/client";
+import { type Goal, GOALS } from "@/lib/onboarding/goals";
+import { KEYS_HREF, planSignUpHref } from "@/lib/pages/plan-browser";
+import { SearchPicker } from "@/packages/actioneditor-editor/editor/SearchPicker";
+
+/** How often a page that did not start the work asks whether it is done. */
+const CHECK_MS = 10_000;
+const PROBLEMS = ["website", "accounts", "industry", "area", "pages", "running", "used"] as const;
+const LINK = "text-(--brand-text) underline underline-offset-2";
+
+interface Fields {
+	goals: Goal[];
+	website: string;
+	/** One address a line. */
+	accounts: string;
+	industry: Option[];
+	place: Option[];
+}
+
+const fieldsOf = (s: ResearchState): Fields => ({
+	goals: s.goals,
+	website: s.website,
+	accounts: s.accounts.map((a) => a.profileUrl).join("\n"),
+	industry: s.industries.filter((i) => i.id === s.industry),
+	place: s.place ? [{ id: s.area, label: s.place }] : [],
+});
+
+export function PlanResearch({ plan, onKeys, onMade }: { plan: string; /** Opens Settings → Keys, inside the editor. */ onKeys?: () => void; onMade: () => void }) {
+	const t = useTranslations("clientPlans");
+	const goalWords = useTranslations("onboarding.goals");
+	const locale = useLocale();
+	const id = useId();
+	const [state, setState] = useState<ResearchState | null>(null);
+	const [fields, setFields] = useState<Fields | null>(null);
+	const [unread, setUnread] = useState(false);
+	/** What is being done, in words. */
+	const [doing, setDoing] = useState<string | null>(null);
+	const [join, setJoin] = useState(false);
+	const [notes, setNotes] = useState("");
+	const [problem, setProblem] = useState("");
+	const change = (part: Partial<Fields>) => {
+		setProblem("");
+		setFields((was) => was && { ...was, ...part });
+	};
+
+	useEffect(
+		() =>
+			void loadResearch(plan).then(
+				(got) => {
+					setState(got);
+					setFields(fieldsOf(got));
+				},
+				() => setUnread(true),
+			),
+		[plan],
+	);
+	const elsewhere = Boolean(state?.running) && !doing;
+	useEffect(() => {
+		if (!elsewhere) return;
+		const timer = setInterval(
+			() =>
+				void loadResearch(plan).then(
+					(got) => {
+						setState(got);
+						if (!got.running && got.madeAt) onMade();
+					},
+					() => undefined,
+				),
+			CHECK_MS,
+		);
+		return () => clearInterval(timer);
+	}, [elsewhere, plan, onMade]);
+
+	// A key they add in another tab is one to work with when they come back.
+	const keyless = state !== null && state.signedIn && (state.claude === null || !state.hasApify);
+	useEffect(() => {
+		if (!keyless) return;
+		const look = () => void loadResearch(plan).then(setState, () => undefined);
+		window.addEventListener("focus", look);
+		return () => window.removeEventListener("focus", look);
+	}, [keyless, plan]);
+
+	const industries = state?.industries;
+	const searchIndustry = useCallback(
+		(text: string) => {
+			const words = searchKey(text).split(" ").filter(Boolean);
+			return (industries ?? []).filter((i) => words.every((w) => searchKey(i.label).includes(w)));
+		},
+		[industries],
+	);
+
+	if (!state || !fields) {
+		return (
+			<p role={unread ? "alert" : "status"} className="text-2 text-text-primary">
+				{t(unread ? "loadFailed" : "loading")}
+			</p>
+		);
+	}
+
+	/** Runs what a button asks for; what stopped it is said in words. */
+	async function run(words: string, work: () => Promise<void>) {
+		setDoing(words);
+		setProblem("");
+		setNotes("");
+		try {
+			await work();
+		} catch (err) {
+			const known = err instanceof ResearchRefused ? PROBLEMS.find((p) => p === err.problem) : undefined;
+			setProblem(err instanceof ResearchRefused && err.key ? t("keyProblem", { problem: err.problem }) : known ? t(`problems.${known}`) : t("failed"));
+		} finally {
+			setDoing(null);
+		}
+	}
+
+	async function keep(f: Fields): Promise<ResearchState> {
+		const got = await changeResearch(plan, {
+			goals: f.goals,
+			website: f.website,
+			accounts: f.accounts.split(/[\n,]+/).map((a) => a.trim()).filter(Boolean),
+			// Without an account there is nothing to search places with: Claude finds both.
+			...(state?.signedIn ? { industry: f.industry[0]?.id ?? "", area: f.place[0]?.id ?? WORLD } : {}),
+		});
+		setState(got);
+		setFields(fieldsOf(got));
+		return got;
+	}
+
+	async function make(f: Fields) {
+		let now = await keep(f);
+		if (now.free === "newsletter" && join) {
+			await joinNewsletter();
+			now = await loadResearch(plan);
+			setState(now);
+		}
+		const steps = stepsFor(now);
+		const said: string[] = [];
+		const skipped = (step: ClientStep) => (step === "accounts" || step === "posts" ? step : null);
+		for (const [i, step] of steps.entries()) {
+			setDoing(t(`steps.${step}`, { n: i + 1, total: steps.length }));
+			try {
+				const { failed, ...got } = await runResearchStep(plan, step, locale);
+				setState(got);
+				setFields(fieldsOf(got));
+				if (failed.length) said.push(t("notRead", { names: failed.join(", ") }));
+			} catch (err) {
+				// Without new accounts or posts it can still be made; without a key that works nothing can.
+				const without = err instanceof ResearchRefused && err.key ? null : skipped(step);
+				if (!without) throw err;
+				said.push(t(`skipped.${without}`));
+			}
+		}
+		setNotes([t("made"), ...said].join(" "));
+		onMade();
+	}
+
+	const busy = doing !== null || state.running;
+	const offered = state.free === "newsletter";
+	const able = state.claude !== null || (offered && join);
+	const save = (e: FormEvent) => {
+		e.preventDefault();
+		void run(t("saving"), async () => {
+			await keep(fields);
+			setNotes(t("saved"));
+		});
+	};
+	const keys = (words: ReactNode) =>
+		onKeys ? (
+			// What was typed is there when they come back.
+			<button type="button" className={LINK} onClick={() => void keep(fields).then(onKeys, onKeys)}>
+				{words}
+			</button>
+		) : (
+			<a className={LINK} href={KEYS_HREF} target="_blank" rel="noopener">
+				{words}
+			</a>
+		);
+	const input = "rounded-md border border-border bg-background px-3 py-2 text-2 text-text-primary";
+
+	return (
+		<form onSubmit={save} className="flex flex-col gap-4 text-2" data-plan-research>
+			<fieldset disabled={busy} className="flex flex-col gap-2">
+				<legend className="mb-1 text-2 text-text-primary">{t("goals")}</legend>
+				<div className="flex flex-wrap gap-2">
+					{GOALS.map((goal) => (
+						<label key={goal} className="flex cursor-pointer items-center gap-2 rounded-md border border-border px-3 py-1.5 text-2 text-text-primary has-checked:border-primary">
+							<input type="checkbox" className="h-4 w-4 accent-primary" checked={fields.goals.includes(goal)} onChange={(e) => change({ goals: GOALS.filter((g) => (g === goal ? e.target.checked : fields.goals.includes(g))) })} />
+							{goalWords(goal)}
+						</label>
+					))}
+				</div>
+			</fieldset>
+			<label htmlFor={`${id}-website`} className="flex flex-col gap-1 text-2 text-text-primary">
+				{t("website")}
+				<Input id={`${id}-website`} value={fields.website} disabled={busy} inputMode="url" autoCapitalize="none" spellCheck={false} placeholder="example.com" onChange={(e) => change({ website: e.target.value })} />
+			</label>
+			<div className="flex flex-col gap-1">
+				<label htmlFor={`${id}-accounts`} className="text-2 text-text-primary">
+					{t("accounts")}
+				</label>
+				<textarea id={`${id}-accounts`} aria-describedby={`${id}-accounts-about`} rows={3} spellCheck={false} value={fields.accounts} disabled={busy} placeholder="instagram.com/yourname" onChange={(e) => change({ accounts: e.target.value })} className={input} />
+				<p id={`${id}-accounts-about`} className="text-1 text-text-secondary">
+					{t("accountsAbout", { max: MAX_CLIENT_ACCOUNTS })}
+				</p>
+			</div>
+			{state.signedIn ? (
+				<>
+					<SearchPicker label={t("industry")} placeholder={t("industryPlaceholder")} value={fields.industry} onChange={(industry) => change({ industry })} search={searchIndustry} max={1} disabled={busy} />
+					<SearchPicker label={t("place")} placeholder={t("placePlaceholder")} value={fields.place} onChange={(place) => change({ place })} search={searchPlaces} max={1} disabled={busy} />
+				</>
+			) : null}
+
+			<div className="flex flex-col gap-2 text-2 text-text-primary">
+				{offered ? (
+					<>
+						<p>{t("freeNewsletter")}</p>
+						<label className="flex items-start gap-2">
+							<input type="checkbox" className="mt-1 accent-primary" checked={join} disabled={busy} onChange={(e) => setJoin(e.target.checked)} />
+							{t("joinNewsletter")}
+						</label>
+					</>
+				) : null}
+				{state.claude === "free" ? <p>{t("costFree")}</p> : state.claude === "site" ? <p>{t("costSite")}</p> : state.claude === "own" ? <p>{t("cost")}</p> : null}
+				{state.claude === null && state.signedIn && !offered ? <p>{t.rich(state.free === "used" ? "usedFree" : "needClaude", { keys })}</p> : null}
+				{state.signedIn && !state.hasApify ? <p className="text-text-secondary">{t.rich("needApify", { keys })}</p> : null}
+				{state.signedIn ? null : <p>{t(state.free === "account" ? "signUpFree" : "signUpKeys")}</p>}
+			</div>
+
+			<div className="flex flex-wrap gap-2">
+				{state.signedIn ? (
+					<Button type="button" size="sm" disabled={busy || !able} onClick={() => void run(t("saving"), () => make(fields))}>
+						{t(state.madeAt ? "update" : "make")}
+					</Button>
+				) : (
+					<Button type="button" size="sm" disabled={busy} onClick={() => void run(t("saving"), async () => {
+						// What was typed waits for them.
+						await keep(fields);
+						window.location.assign(planSignUpHref(`/plan/${plan}`));
+					})}>
+						{t("signUp")}
+					</Button>
+				)}
+				<Button type="submit" size="sm" variant="outline" disabled={busy}>
+					{t("save")}
+				</Button>
+			</div>
+			<p role="status" className="text-2 text-text-primary empty:hidden">
+				{doing ?? (state.running ? t("runningElsewhere") : notes)}
+			</p>
+			{problem ? (
+				<p role="alert" className="break-words text-2 text-red-11">
+					{problem}
+				</p>
+			) : null}
+		</form>
+	);
+}

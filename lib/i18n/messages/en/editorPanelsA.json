@@ -392,7 +392,8 @@
 		"editInEditor": "Edit in editor",
 		"textOnly": "Text-only post: nothing to play.",
 		"titleImage": "Review image post",
-		"titleText": "Review text post"
+		"titleText": "Review text post",
+		"planAnswer": "On the plan page"
 	},
 	"generationPromptsFields": {
 		"title": "Generation prompts",

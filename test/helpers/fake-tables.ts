@@ -24,6 +24,17 @@ function cell(row: Row, col: string): unknown {
 	return key === undefined ? row[name] : ((row[name] as Row | null)?.[key] ?? null);
 }
 
+/** The columns a select names anew, "name:col->key->>key", as the text they answer with. */
+function renamed(columns: string): Array<[string, (row: Row) => unknown]> {
+	return [...columns.matchAll(/(\w+):(\w+(?:->>?\w+)+)/g)].map(([, name, path]) => {
+		const [col, ...keys] = path.split(/->>?/);
+		return [name, (row) => {
+			const value = keys.reduce<unknown>((v, key) => (v as Row | null | undefined)?.[key], row[col]);
+			return value == null ? null : String(value);
+		}];
+	});
+}
+
 /** Negative, zero or positive, as the database orders the two: numbers by size, anything else as text. */
 function compare(a: unknown, b: unknown): number {
 	if (typeof a === "number" && typeof b === "number") return a - b;
@@ -62,13 +73,15 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	private orderBy: { col: string; asc: boolean } | null = null;
 	private max: number | null = null;
 	private from: number | null = null;
+	private renames: Array<[string, (row: Row) => unknown]> = [];
 
 	constructor(
 		private db: FakeTables,
 		private table: string,
 	) {}
 
-	select(_cols?: string, opts?: { count?: string; head?: boolean }) {
+	select(cols?: string, opts?: { count?: string; head?: boolean }) {
+		this.renames = renamed(cols ?? "");
 		if (this.op !== "select") this.returning = true;
 		if (opts?.head) this.head = true;
 		if (opts?.count) this.wantCount = true;
@@ -141,6 +154,12 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 			}
 		} else {
 			const matched = rows.filter((r) => this.filters.every((f) => f(r)));
+			const change = this.op === "update" ? (this.payload as Row) : {};
+			for (const col of this.db.unique[this.table] ?? []) {
+				if (matched.length && change[col] != null && rows.some((r) => r[col] === change[col] && r !== matched[0])) {
+					return { data: null, error: { message: `duplicate key value violates unique constraint on ${col}`, code: "23505" } };
+				}
+			}
 			if (this.op === "update") for (const r of matched) Object.assign(r, this.payload);
 			if (this.op === "delete") this.db.tables[this.table] = rows.filter((r) => !matched.includes(r));
 			out = matched;
@@ -154,7 +173,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 		if (this.max != null) out = out.slice(0, this.max);
 		if (this.head) return { data: null, error: null, count };
 		if (this.op !== "select" && !this.returning) return { data: null, error: null, count };
-		const copies = out.map((r) => ({ ...r }));
+		const copies = out.map((r) => ({ ...r, ...Object.fromEntries(this.renames.map(([name, of]) => [name, of(r)])) }));
 		if (this.one) {
 			if (copies.length === 0) return this.one === "single" ? { data: null, error: { message: "no rows" } } : { data: null, error: null };
 			return { data: copies[0], error: null };

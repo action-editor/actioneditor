@@ -8,11 +8,14 @@ import {
 	parsePlanId,
 	sanitiseComparison,
 } from "@/lib/social/promotion-plan";
-import { createPromotionPlan, type PlanFields, promotionPageId, sanitizePlanVisitors, updatePromotionPlan } from "@/lib/pages/plan-store";
-import { NOT_YOURS, planAccess } from "@/lib/pages/plan-access";
-import { isClientPlanToken } from "@/lib/pages/site-paths";
+import { createPromotionPlan, deletePlan, type PlanFields, promotionPageId, sanitizePlanVisitors, updatePromotionPlan } from "@/lib/pages/plan-store";
+import { openPlan } from "@/lib/pages/plan-access";
+import { signClaim } from "@/lib/pages/plan-passes";
+import { CLIENT_PLAN_SAMPLE_TOKEN } from "@/lib/pages/site-paths";
+import { guestCheckoutRateLimited } from "@/lib/payments/guest-checkout";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { userCanSeeTemplate } from "@/lib/template/visibility";
+import { clientIp } from "@/lib/util/client-ip";
 
 interface RouteContext {
 	params: Promise<{ planId: string }>;
@@ -23,11 +26,9 @@ interface RouteContext {
  *
  * Permission model (lib/pages/plan-access.ts): anyone with the slug can
  * create a plan, edit its fields, and contribute platforms/content/comments,
- * unless its maker keeps it to themselves. A client's code is never a name
- * to create a plan at. Attaching a
+ * unless its maker keeps it to themselves or it is a pipeline's. Attaching a
  * ShotStack template is the exception: it needs the template owner's
  * session, and its edit is returned only to callers who can open it.
- * The plan slug itself has no `DELETE` route.
  */
 
 const ALL_PLAN_FIELDS = new Set([
@@ -48,21 +49,15 @@ const ALL_PLAN_FIELDS = new Set([
  * GET /api/plan/:planId — public read.
  *
  * Returns the full plan detail (platforms, content, comments, attached
- * ShotStack template). The legacy `isAdmin` flag is retained as `true`
- * for any future caller that still inspects it; effectively everyone
- * is now an editor.
+ * ShotStack template). `isAdmin`: the caller may change it.
  */
 export async function GET(request: AppRequest, { params }: RouteContext) {
-	const parsed = parsePlanId((await params).planId);
-	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
-
-	const supabase = getServiceSupabase();
-	const access = await planAccess(supabase, parsed.id, callerId(request));
-	if (!access) return Response.json({ error: "Not found" }, { status: 404 });
-	const detail = await getPlanWithDetails(supabase, parsed.id, templateCheck(supabase, callerId(request)));
+	const open = await openPlan(request, (await params).planId);
+	if (open instanceof Response) return open;
+	const detail = await getPlanWithDetails(open.db, open.id, templateCheck(open.db, open.viewer));
 	if (!detail) return Response.json({ error: "Not found" }, { status: 404 });
 
-	return Response.json({ ...detail, isAdmin: access.edit, viewer: null });
+	return Response.json({ ...detail, isAdmin: open.edit, viewer: null });
 }
 
 /**
@@ -70,16 +65,23 @@ export async function GET(request: AppRequest, { params }: RouteContext) {
  *
  * Idempotent: if the plan already exists this is a no-op (200);
  * otherwise we insert a fresh row with sensible defaults.
- * A signed-in caller is kept as its maker, who may later keep it to themselves.
+ * A signed-in caller is kept as its maker, who may later keep it to themselves;
+ * anyone else gets a `claim` to it, for their browser to keep (plan-passes.ts).
  */
 export async function PUT(request: AppRequest, { params }: RouteContext) {
 	const parsed = parsePlanId((await params).planId);
 	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 
+	// Where the site's owner sees the layout on a made-up business.
+	if (parsed.id === CLIENT_PLAN_SAMPLE_TOKEN) return Response.json({ error: "Pick another name." }, { status: 400 });
+
 	const supabase = getServiceSupabase();
-	if (isClientPlanToken(parsed.id)) return Response.json({ error: "Choose another name." }, { status: 400 });
+	const viewer = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null;
 	if (await promotionPageId(supabase, parsed.id)) {
 		return Response.json({ id: parsed.id, created: false }, { status: 200 });
+	}
+	if (guestCheckoutRateLimited(`plan-new:${clientIp(request.headers) ?? "unknown"}`, Date.now(), 20)) {
+		return Response.json({ error: "Too many new plans. Wait a few minutes." }, { status: 429 });
 	}
 
 	const created = await createPromotionPlan(supabase, parsed.id, {
@@ -94,18 +96,19 @@ export async function PUT(request: AppRequest, { params }: RouteContext) {
 		end_date: null,
 		comparison: defaultComparison(),
 		shotstack_template_id: null,
-	}, callerId(request)).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
+	}, viewer).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
 
 	if (created instanceof Error) return Response.json({ error: created.message }, { status: 500 });
-	return Response.json({ id: parsed.id, created }, { status: created ? 201 : 200 });
+	return Response.json({ id: parsed.id, created: created !== null, claim: created !== null && !viewer ? signClaim(created) : null }, { status: created === null ? 200 : 201 });
 }
 
 /**
- * PATCH /api/plan/:planId — public edit of any plan field.
+ * PATCH /api/plan/:planId — edit of any plan field, by whoever may change the plan.
  */
 export async function PATCH(request: AppRequest, { params }: RouteContext) {
-	const parsed = parsePlanId((await params).planId);
-	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
+	const open = await openPlan(request, (await params).planId, "edit");
+	if (open instanceof Response) return open;
+	const { db: supabase, id, viewer } = open;
 
 	let body: Record<string, unknown>;
 	try {
@@ -118,11 +121,6 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 	if (unknownKey) {
 		return Response.json({ error: `Unknown field: ${unknownKey}` }, { status: 400 });
 	}
-
-	const supabase = getServiceSupabase();
-	const access = await planAccess(supabase, parsed.id, callerId(request));
-	if (!access) return Response.json({ error: "Not found" }, { status: 404 });
-	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
 
 	const updates: Record<string, unknown> = {};
 
@@ -194,15 +192,14 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 		} else if (typeof body.shotstack_template_id === "string") {
 			// The plan is public, so the attached template's edit is shown to
 			// anyone who can open it: only its owner may attach it.
-			const userId = callerId(request);
-			if (!userId) {
+			if (!viewer) {
 				return Response.json({ error: "Sign in to attach a template" }, { status: 401 });
 			}
 			const { data: tpl } = await supabase
 				.from("shotstack_templates")
 				.select("id")
 				.eq("id", body.shotstack_template_id)
-				.eq("user_id", userId)
+				.eq("user_id", viewer)
 				.maybeSingle();
 			if (!tpl) {
 				return Response.json({ error: "Template not found" }, { status: 404 });
@@ -221,17 +218,21 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 	}
 
 	try {
-		await updatePromotionPlan(supabase, parsed.id, updates as PlanFields);
+		await updatePromotionPlan(supabase, id, updates as PlanFields);
 	} catch (e) {
 		return Response.json({ error: e instanceof Error ? e.message : String(e) }, { status: 500 });
 	}
 
-	const detail = await getPlanWithDetails(supabase, parsed.id, templateCheck(supabase, callerId(request)));
+	const detail = await getPlanWithDetails(supabase, id, templateCheck(supabase, viewer));
 	return Response.json({ ...detail, isAdmin: true, viewer: null });
 }
 
-function callerId(request: AppRequest): string | null {
-	return readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value);
+/** DELETE /api/plan/:planId — its own people take it away, with everything on it. */
+export async function DELETE(request: AppRequest, { params }: RouteContext) {
+	const open = await openPlan(request, (await params).planId, "own");
+	if (open instanceof Response) return open;
+	await deletePlan(open.db, open.page.id);
+	return new Response(null, { status: 204 });
 }
 
 /** Who may see the attached template's edit: a signed-in caller who can open it. */

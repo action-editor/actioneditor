@@ -31,7 +31,12 @@ const USES = [
 	{
 		name: "plansOn",
 		label: "Write Content Ideas",
-		hint: "In Research → Content Ideas, when someone who said yes to the newsletter presses the button. Claude reads their website, public profiles and best posts and suggests what to fix, who to watch and what to film. It is private to them. This is the longest question of the three. At most 5 times for one account in 30 days.",
+		hint: "In Research → Content Ideas, when someone who said yes to the newsletter presses the button. Claude reads their website, public profiles and best posts and suggests what to fix, who to watch and what to film. It is private to them. This is the longest question. At most 5 times for one account in 30 days.",
+	},
+	{
+		name: "freePlansOn",
+		label: "Research one plan for free for everyone who signs up",
+		hint: "At /plan and in a pipeline's Plan link: someone with an account who said yes to the newsletter gets one plan researched, once. Claude reads the website and public profiles, finds others in the industry and writes ten ideas. It takes up to four questions of the monthly limit. After that they use their own Claude key.",
 	},
 ] as const;
 

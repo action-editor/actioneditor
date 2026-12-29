@@ -24,6 +24,7 @@ import { headingBlock } from "./heading";
 import { heroBlock } from "./hero";
 import { imageBlock } from "./image";
 import { packagesBlock } from "./packages";
+import { planPipelineBlocks } from "./plan-pipeline";
 import { planSectionBlocks } from "./plan-sections";
 import { plansBlock } from "./plans";
 import { quoteBlock } from "./quote";
@@ -53,6 +54,7 @@ export const BLOCK_TYPES: readonly BlockDefinition[] = [
 	packagesBlock,
 	estimatorBlock,
 	clientPlanBlock,
+	...planPipelineBlocks,
 	...planSectionBlocks,
 	faqBlock,
 	ctaBlock,

@@ -392,7 +392,8 @@
 		"editInEditor": "Modifier dans l’éditeur",
 		"textOnly": "Publication texte seul : rien à lire.",
 		"titleImage": "Vérifier la publication image",
-		"titleText": "Vérifier la publication texte"
+		"titleText": "Vérifier la publication texte",
+		"planAnswer": "Sur la page du plan"
 	},
 	"generationPromptsFields": {
 		"title": "Prompts de génération",

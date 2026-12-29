@@ -89,7 +89,6 @@ test("posting paths use ghlFetchForPosting; raw proxies keep the strict ghlFetch
 	}
 	// Queue posts (videos, images, text: Publish → New post) go through core, which takes only accounts the poster owns or had shared with them.
 	assert.match(read("lib/pipeline/post.ts"), /publisherSupports\(publisher, normalizePlatform\(account\.platform\), postKind\)/);
-	assert.match(read("lib/posting/direct.ts"), /loadPostingAccounts\(/);
 });
 
 test("only shared-location accounts count toward the plan's social limit", () => {

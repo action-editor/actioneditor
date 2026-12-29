@@ -7,7 +7,9 @@
  */
 
 import type { ReactNode } from "react";
-import type { SharedPlan } from "@/lib/business/client-plan";
+import type { PlanPackage, PlanResearch } from "@/lib/business/client-plan";
+import type { Goal } from "@/lib/onboarding/goals";
+import type { Answer, PlanLink, PlanPipeline } from "./plan-items";
 
 /** A value a block's props can hold: plain JSON, so a page passes through a server function's loader data as it is. */
 export type PageJson = string | number | boolean | null | PageJson[] | { [key: string]: PageJson };
@@ -109,10 +111,34 @@ export interface AppViewLabels {
 	scene: (n: number) => string;
 }
 
+/** On a plan page (/plan/<name>): what it has of its pipeline, the links left there, and what the viewer may do with them. */
+export interface PlanOnPage {
+	/** What it is for: the ways of earning its calculator opens with. */
+	goals: Goal[];
+	/** Null: the plan has no pipeline. */
+	pipeline: PlanPipeline | null;
+	links: PlanLink[];
+	/** May change the plan, and is told what an empty block waits for. */
+	edit: boolean;
+	comments: boolean;
+	/** May leave links. */
+	adding: boolean;
+	/** What they write carries their account's name; anyone else is asked for one. */
+	signedIn: boolean;
+	/** Each of these rejects when it was not kept. `status` "" takes an answer back. */
+	say: (key: string, said: { status?: Answer | ""; comment?: string }, name: string) => Promise<void>;
+	addLink: (link: { url: string; note: string }, name: string) => Promise<void>;
+	removeLink: (id: string) => Promise<void>;
+}
+
 /** What a block's view is given besides its own props. */
 export interface BlockViewContext {
-	/** On a client's plan (/plan/<token>), and in the editor of its layout: the plan the client plan blocks show. Missing elsewhere: they show nothing. */
-	clientPlan?: SharedPlan;
+	/** On a plan with research, and in the editor of the layout clients' plans have: what the client plan blocks show. Missing elsewhere: they show nothing. */
+	clientPlan?: PlanResearch;
+	/** On a plan the site's owner made: what they sell (/admin → Access, "Show on client plans"). */
+	packages?: PlanPackage[];
+	/** On a plan: what the blocks of its pipeline show. Missing elsewhere: they show nothing. */
+	plan?: PlanOnPage;
 	/** On a plan at /plan/<name>: its working parts, by block type (lib/pages/blocks/plan-sections.ts). */
 	planSections?: Record<string, () => ReactNode>;
 	/** On a plan the viewer may edit: puts an idea among the posts to approve. */

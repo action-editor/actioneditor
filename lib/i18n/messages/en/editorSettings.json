@@ -348,7 +348,7 @@
 			},
 			"estimator": {
 				"_name": "Traffic estimator",
-				"_summary": "A calculator: posts and places into views, visits, leads and sales",
+				"_summary": "A calculator: posts and places into views, visits and what they earn",
 				"title": "Title",
 				"sub": "Text under the title",
 				"nowPosts": "Now: posts a week on each account",
@@ -367,12 +367,20 @@
 				"newViews_help": "On an account they do not have yet, and on a fan page.",
 				"cpm": "Cost of 1,000 ad views",
 				"click": "Viewers who visit the website (%)",
-				"lead": "Visitors who get in touch (%)",
-				"sale": "Leads who buy (%)",
-				"value": "What one sale brings in",
+				"lead": "Services and leads: visitors who get in touch (%)",
+				"sale": "Services: leads who buy (%)",
+				"value": "Services: what one sale brings in",
 				"value_help": "0 leaves the money out.",
 				"currency": "Currency",
-				"note": "Small print"
+				"note": "Small print",
+				"buy": "Products: visitors who buy (%)",
+				"order": "Products: average order",
+				"order_help": "On a plan, the calculator opens with the ways to earn its goals name. Elsewhere it opens with those that have a price here.",
+				"perLead": "Leads: pay for one lead",
+				"perThousand": "Views: pay for 1,000 views",
+				"join": "Newsletter: visitors who subscribe (%)",
+				"emails": "Newsletter: emails a month",
+				"perEmail": "Newsletter: pay for each email to each subscriber"
 			},
 			"client-plan": {
 				"_name": "Research",
@@ -385,6 +393,7 @@
 				"part_watch": "Account Inspiration",
 				"part_ideas": "Ideas to post",
 				"part_rules": "Rules to follow",
+				"part_note": "Note about the research",
 				"title": "Title",
 				"sub": "Text under the title",
 				"max": "Show at most",
@@ -418,6 +427,56 @@
 			"plan-comments": {
 				"_name": "Comments",
 				"_summary": "Notes from anyone with the link"
+			},
+			"plan-letter": {
+				"_name": "Letter",
+				"_summary": "A few words to whoever opens the page, under a logo",
+				"logo": "Logo",
+				"logo_pipeline": "The one in the pipeline's brand guide",
+				"logo_own": "The picture below",
+				"logo_none": "None",
+				"image": "Picture",
+				"text": "Letter",
+				"title": "Title"
+			},
+			"plan-videos": {
+				"_name": "Clips to approve",
+				"_summary": "The pipeline's videos and clip ideas, to approve or comment on",
+				"show": "Show",
+				"show_both": "Videos and clip ideas",
+				"show_videos": "Videos only",
+				"show_ideas": "Clip ideas only",
+				"title": "Title",
+				"sub": "Text under the title",
+				"max": "Show at most"
+			},
+			"plan-calendar": {
+				"_name": "Calendar",
+				"_summary": "What the pipeline has scheduled, and what it posted",
+				"show": "Show",
+				"show_both": "Scheduled and posted",
+				"show_next": "Scheduled only",
+				"max": "Show at most, of each",
+				"title": "Title",
+				"sub": "Text under the title"
+			},
+			"plan-accounts": {
+				"_name": "Accounts it posts to",
+				"_summary": "The accounts in the pipeline's Publish settings",
+				"title": "Title",
+				"sub": "Text under the title"
+			},
+			"plan-sources": {
+				"_name": "Recordings",
+				"_summary": "Names and lengths of the recordings the clips are cut from",
+				"title": "Title",
+				"sub": "Text under the title"
+			},
+			"plan-links": {
+				"_name": "Links to send",
+				"_summary": "Where anyone with the page leaves footage, folders and pages",
+				"title": "Title",
+				"sub": "Text under the title"
 			}
 		},
 		"guest": {

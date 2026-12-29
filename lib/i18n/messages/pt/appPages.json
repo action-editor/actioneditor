@@ -94,9 +94,8 @@
 		}
 	},
 	"sharedPlan": {
-		"planTitleFallback": "{brand} - Plano de promoção",
+		"planTitleFallback": "{brand} - Plano",
 		"ugcTitleFallback": "{brand} - Plano de distribuição UGC",
-		"socialTitleFallback": "{brand} - Plano social",
 		"planInvalidLink": "Link de plano inválido",
 		"ugcInvalidLink": "Link de plano UGC inválido",
 		"backHome": "Voltar ao início",
@@ -125,10 +124,8 @@
 		"connectDescription": "Conecte suas contas de redes sociais com segurança via OAuth. Compatível com Facebook, Instagram, Google Business Profile, YouTube, LinkedIn, TikTok, Pinterest e Threads.",
 		"setTourTitle": "Tour do imóvel",
 		"guestLiveTitle": "Player de transmissão ao vivo",
-		"planIndexTitle": "{brand} - Criar um plano de promoção",
-		"planIndexDescription": "Digite um slug para criar ou abrir um plano de promoção compartilhável no {brand}.",
-		"socialIndexTitle": "{brand} - Plano social",
-		"socialIndexDescription": "Digite um slug para abrir um plano de revisão social compartilhável no {brand}.",
+		"planIndexTitle": "{brand} - Criar um plano",
+		"planIndexDescription": "Crie um plano no {brand}, ou abra um, pelo nome. O nome vira o link dele.",
 		"ugcIndexTitle": "{brand} - Plano de distribuição UGC",
 		"ugcIndexDescription": "Digite um slug para criar ou abrir um estimador compartilhável de custos de distribuição UGC no {brand}."
 	},

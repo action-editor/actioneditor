@@ -24,6 +24,7 @@ import { normalizePlatform } from "@/lib/posting/types";
 import { normalizeTagList } from "@/lib/social/copy-text";
 import { isQueueItemPaused, queuePauseOf, withoutQueuePause } from "@/lib/pipeline/queue-pause";
 import { footageGapsFromSocialMeta, footageGapWarning } from "@/lib/render/gate";
+import { saidOfVideos } from "@/lib/pages/plan-answers";
 import { QC_QUICK_ARG } from "@/lib/render/qc";
 import { requireApproval, USER_APPROVED } from "../approval";
 import { dispatchBrowserJob, type RunningJobHandle } from "../relay";
@@ -270,7 +271,7 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_list",
 		description:
-			"List clips in the pipeline queue: your own, or a shared pipeline's when you pass its pipelineId. Filter by status (e.g. reviewing, approved, scheduled, posted) and/or pipelineId.",
+			"List clips in the pipeline queue: your own, or a shared pipeline's when you pass its pipelineId. Filter by status (e.g. reviewing, approved, scheduled, posted) and/or pipelineId. planAnswer: what a client said of it on the pipeline's plan page; not the user's yes.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -321,10 +322,12 @@ export const queueTools: ToolDef[] = [
 
 			const { data, error } = await query;
 			if (error) throw new McpToolError(error.message, 500);
-			// Said in a sentence, as the run that made the video says it.
+			const said = await saidOfVideos(ctx.supabase, (data ?? []).flatMap((item) => item.pipeline_id ?? []));
 			const items = (data ?? []).map((item) => {
 				const gaps = footageGapsFromSocialMeta(item.social_meta);
-				return gaps.length ? { ...item, footageWarning: footageGapWarning(gaps) } : item;
+				const planAnswer = said.get(item.id);
+				// The gaps are said in a sentence, as the run that made the video says them.
+				return { ...item, ...(gaps.length ? { footageWarning: footageGapWarning(gaps) } : {}), ...(planAnswer ? { planAnswer } : {}) };
 			});
 			return { items };
 		},

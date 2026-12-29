@@ -24,7 +24,7 @@
 			"saved": "已保存",
 			"industry": "我的行业",
 			"plan": "内容创意",
-			"clients": "客户"
+			"updates": "邮件动态"
 		},
 		"close": "关闭"
 	},
@@ -192,8 +192,26 @@
 		"notePlaceholder": "你喜欢这个视频的哪一点？",
 		"noteLabel": "你喜欢这个视频的地方",
 		"plan": "内容创意",
-		"planClient": "客户：{name}",
-		"planOther": "他人的内容创意",
-		"planApplies": "当其所有者为此流水线查找剪辑创意或撰写帖子时使用。"
+		"planOther": "其他方案",
+		"planApplies": "当能查看该方案的人为此流水线查找片段创意或撰写帖子时使用。",
+		"planPage": "此流水线的方案页面"
+	},
+	"updates": {
+		"title": "邮件动态中的方案",
+		"about": "您的邮件动态按从前到后的顺序介绍这些方案。最多选择 {max} 个。",
+		"none": "您还没有方案。请在流水线中用“方案链接”创建一个。",
+		"loading": "正在加载…",
+		"loadFailed": "您的方案加载失败。",
+		"failed": "未保存。请重试。",
+		"newsletter": "邮件动态随通讯一起发送，而您目前没有订阅。",
+		"join": "订阅通讯",
+		"up": "上移 {name}",
+		"down": "下移 {name}",
+		"take": "取出",
+		"takeName": "取出 {name}",
+		"others": "您的其他方案",
+		"add": "添加",
+		"addName": "添加 {name}",
+		"full": "已选择 {max} 个。请先取出一个再添加。"
 	}
 }
