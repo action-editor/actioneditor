@@ -23,6 +23,7 @@ export function clientPlanSeed(t: Words): PageBlock[] {
 	return [
 		block("top", "hero", { eyebrow: "", headline: t("title", { name: "{name}" }), lead: "", openLabel: "", signUpLabel: "", note: t("madeOn", { date: "{date}" }), shotAlt: "" }),
 		...usualPipelineBlocks(t),
+		block("numbers", "plan-numbers", { title: t("numbers.title"), sub: t("numbers.about") }),
 		part("summary", ""),
 		part("accounts", t("accounts")),
 		part("own", t("own"), t("ownAbout"), 6),

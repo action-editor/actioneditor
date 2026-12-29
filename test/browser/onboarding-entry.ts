@@ -14,6 +14,7 @@ import { ContentPlanTab } from "../../packages/actioneditor-editor/editor/Conten
 import { EmailPlansTab } from "../../packages/actioneditor-editor/editor/EmailPlansTab";
 import { IndustryTab } from "../../packages/actioneditor-editor/editor/IndustryTab";
 import { PlanLinkBox, usePipelinePlan } from "../../packages/actioneditor-editor/editor/PlanLinkBox";
+import { PlanEmailsSection } from "../../src/screens/admin-plan-emails";
 import { SiteAiSection } from "../../src/screens/admin-site-ai";
 import { OnboardingDialog } from "../../packages/actioneditor-editor/editor/OnboardingDialog";
 import { useNotificationStore } from "../../packages/actioneditor-editor/stores/notification-store";
@@ -118,16 +119,18 @@ const PAGES = {
 	updates: () => React.createElement(EmailPlansTab),
 	"plan-link": () => React.createElement(PlanLinkOf, { pipelineId: "00000000-0000-4000-8000-00000000000a" }),
 	"site-ai": () => React.createElement(SiteAiSection),
+	"plan-emails": () => React.createElement(PlanEmailsSection),
 };
+const ADMIN: ReadonlyArray<keyof typeof PAGES> = ["site-ai", "plan-emails"];
 
-/** Research's My industry, Content Ideas or Email updates, a pipeline's Plan link, or /admin's Site AI. */
+/** Research's My industry, Content Ideas or Email updates, a pipeline's Plan link, or a tab of /admin. */
 function mountPage(theme: "light" | "dark", page: keyof typeof PAGES): void {
 	document.documentElement.lang = "en";
 	document.documentElement.classList.add(theme);
 	document.documentElement.style.colorScheme = theme;
 	const host = document.createElement("main");
 	// /admin has the site's colours, the others the editor's.
-	host.className = page === "site-ai" ? "bg-background text-text-primary" : "openreel-editor bg-background text-text-primary";
+	host.className = ADMIN.includes(page) ? "bg-background text-text-primary" : "openreel-editor bg-background text-text-primary";
 	document.body.appendChild(host);
 	createRoot(host).render(
 		React.createElement(

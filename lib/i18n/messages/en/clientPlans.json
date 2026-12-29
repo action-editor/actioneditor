@@ -50,7 +50,7 @@
 	},
 	"page": {
 		"title": "Content plan for {name}",
-		"madeOn": "Made {date}",
+		"madeOn": "Updated {date}",
 		"own": "Your posts that did best",
 		"ownAbout": "Each is measured against what that account usually gets.",
 		"market": "Top posts in your market",
@@ -84,7 +84,29 @@
 		"links": "Links for us",
 		"linksAbout": "Footage, photos or a page we should know: add the link here.",
 		"estimate": "What more posts could bring in",
-		"estimateAbout": "Change any number to match your business."
+		"estimateAbout": "Change any number to match your business.",
+		"numbers": {
+			"title": "Numbers by week",
+			"about": "What was posted in seven days, and what it got.",
+			"until": "7 days to {date}",
+			"views": "<b>{count, number, ::compact-short}</b> views",
+			"reactions": "<b>{count, number, ::compact-short}</b> likes, comments and shares",
+			"change": "{change} from the week before",
+			"posts": "{count, plural, one {# post} other {# posts}}",
+			"nothing": "Nothing was posted.",
+			"byWeek": "Week by week, {dates}",
+			"best": "Best post",
+			"table": "Every week as a table",
+			"columns": {
+				"read": "Read",
+				"network": "Network",
+				"posts": "Posts",
+				"views": "Views",
+				"likes": "Likes",
+				"comments": "Comments",
+				"shares": "Shares"
+			}
+		}
 	},
 	"estimate": {
 		"compare": "Compare a plan",
@@ -151,5 +173,29 @@
 	"signUpFree": "Sign up and join our newsletter, and your first analysis is free: your posts, your competitors and ideas for what to post next. What you enter here is kept.",
 	"signUpKeys": "Sign up to have your posts and your competitors analyzed, with ideas for what to post next, on your own Claude and Apify keys. What you enter here is kept.",
 	"signUp": "Sign up free",
-	"runningElsewhere": "The analysis is running. It shows here when it is done."
+	"runningElsewhere": "The analysis is running. It shows here when it is done.",
+	"weekly": {
+		"title": "Numbers every week",
+		"about": "One network a day is read, before the email updates about this plan go out: what was posted in the last seven days, and what it got. While nobody gets those emails, nothing is read.",
+		"aboutByHand": "What was posted in the last seven days, and what it got, as of when the posts were read.",
+		"none": "Add a Facebook, TikTok, YouTube or Instagram profile to have its numbers read.",
+		"day": "{place}: {day}",
+		"lastRead": "last read {date}",
+		"never": "not read yet",
+		"cost": "It uses the Apify credit of whoever turns it on: {usd} a week at most.",
+		"limit": "Most to use in 30 days, in US dollars",
+		"short": "A month can cost {usd}. With less, some readings are left out.",
+		"turnOn": "Turn on",
+		"turnOff": "Turn off",
+		"change": "Change the limit",
+		"isOn": "On, with your Apify key. In the last 30 days it used at most {spent} of {limit}.",
+		"isOnOther": "On, with the Apify key of someone else on this plan. In the last 30 days it used at most {spent} of {limit}.",
+		"turnedOn": "Saved. It is on.",
+		"turnedOff": "Saved. It is off.",
+		"readNow": "Read now",
+		"reading": "Reading posts. Keep this page open.",
+		"done": "The numbers are up to date.",
+		"needKey": "Reading posts needs your own Apify key. Add it under <keys>Settings → Keys</keys>.",
+		"amount": "Enter an amount from 1 to {max}."
+	}
 }

@@ -271,6 +271,12 @@ export interface SiteSettings {
 	/** Whether a thread's author is emailed when someone replies (they can turn it off from the email). */
 	communityReplyEmails: boolean;
 	/**
+	 * This site sends daily updates about plan pages, so the numbers of a plan's accounts can be read each
+	 * week, one network a weekday, for plans whose own people switch it on (lib/business/plan-readings.ts).
+	 * Off by default.
+	 */
+	planUpdates: boolean;
+	/**
 	 * Whether Training and Community also show Action Editor's own courses and boards
 	 * (actioneditor.com), which members open by linking their account there.
 	 * On by default; never on actioneditor.com itself.
@@ -443,6 +449,7 @@ export const SITE_SETTING_DEFAULTS: Readonly<SiteSettings> = Object.freeze({
 	railSections: null,
 	communityApproveFirstPost: true,
 	communityReplyEmails: true,
+	planUpdates: false,
 	actionEditorSource: true,
 	learnRemotes: [],
 	affiliatePercent: 0,
@@ -498,6 +505,7 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 		case "supportChatEmailAway":
 		case "communityApproveFirstPost":
 		case "communityReplyEmails":
+		case "planUpdates":
 		case "actionEditorSource":
 		case "memberPages":
 		case "sharePageKinds":

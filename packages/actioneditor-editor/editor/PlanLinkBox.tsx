@@ -297,6 +297,7 @@ function Manage({
 					<>
 						<PlanResearch
 							plan={plan.name}
+							own
 							onMade={made}
 							onKeys={() => {
 								onClose();

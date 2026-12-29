@@ -200,7 +200,7 @@ function Clip({ item, plan }: { item: PlanItem; plan: PlanOnPage }) {
 	const own = item.posts.filter((p) => p.text);
 	return (
 		<li id={clipAnchor(item.key)} className="ael-cp-post ael-cp-clip">
-			{item.src ? <PageMedia media={{ id: item.key, name: "", kind: item.kind === "image" ? "image" : "video", src: item.src, poster: null }} unavailable={t("gone")} /> : null}
+			{item.src ? <PageMedia media={{ id: item.key, name: "", kind: item.kind === "image" ? "image" : "video", src: item.src, poster: item.poster }} unavailable={t("gone")} /> : null}
 			<div className="ael-cp-post-top">
 				<h3>{item.title || t("untitled")}</h3>
 				<p className="ael-cp-small">{facts.join(" · ")}</p>
@@ -440,7 +440,7 @@ export function PlanLinks({ plan }: { plan: PlanOnPage }) {
 }
 
 /** Said to whoever edits the plan of a block with nothing in it yet; visitors see nothing of it. */
-export function PlanWaits({ what }: { what: "pipeline" | "clips" | "calendar" | "accounts" | "sources" }) {
+export function PlanWaits({ what }: { what: "pipeline" | "clips" | "calendar" | "accounts" | "sources" | "numbers" }) {
 	const t = useTranslations(`${WORDS}.empty`);
 	return <p className="ael-cp-missing">{t(what)}</p>;
 }

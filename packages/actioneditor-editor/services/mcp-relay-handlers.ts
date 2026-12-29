@@ -2223,6 +2223,8 @@ export async function addRenderToReviewQueue(input: {
 		throw new Error(j.error || `Queue insert failed (${res.status})`);
 	}
 	const body = (await res.json()) as { item?: { id?: string } };
+	const { keepStill } = await import("@/lib/clip/still");
+	await keepStill(body.item?.id, input.videoUrl);
 	return body.item?.id;
 }
 

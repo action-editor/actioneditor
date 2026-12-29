@@ -212,6 +212,8 @@
 		"others": "Vos autres plans",
 		"add": "Ajouter",
 		"addName": "Ajouter {name}",
-		"full": "{max} sont choisis. Retirez-en un pour en ajouter un autre."
+		"full": "{max} sont choisis. Retirez-en un pour en ajouter un autre.",
+		"weeklyOn": "Des chiffres chaque semaine : activé",
+		"weeklyOff": "Des chiffres chaque semaine : désactivé"
 	}
 }

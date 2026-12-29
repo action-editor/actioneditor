@@ -79,6 +79,24 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-days>li>ul{display:grid;gap:16px}
 .ael-c .ael-cp-days>li>ul>li{display:grid;grid-template-columns:88px minmax(0,1fr);gap:4px 12px;overflow-wrap:anywhere}
 .ael-c .ael-cp-days time{color:${muted};font-variant-numeric:tabular-nums}
+.ael-c .ael-cp-figure strong{font-size:32px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
+.ael-c .ael-cp-weeks{margin-top:8px}
+.ael-c .ael-cp-weeks ol{position:relative;display:flex;gap:6px;height:80px;margin:0 0 8px;padding:0;border-bottom:1px solid ${border};list-style:none}
+.ael-c .ael-cp-weeks li{display:flex;flex:1 1 0;align-items:flex-end;max-width:24px;height:100%}
+.ael-c .ael-cp-weeks li>span{width:100%;min-height:2px;border-radius:4px 4px 0 0;background:${strong}}
+.ael-c .ael-cp-weeks li[data-last]>span{background:${accent}}
+.ael-c .ael-cp-weeks li:hover>span{background:${text}}
+.ael-c .ael-cp-weeks li>p{position:absolute;bottom:calc(100% + 6px);left:0;display:none;padding:6px 12px;border-radius:8px;background:${text};color:${page};font-size:14px}
+.ael-c .ael-cp-weeks li:hover>p{display:block}
+.ael-c .ael-cp-best{display:grid;gap:4px;margin-top:auto;padding-top:12px;border-top:1px solid ${border};font-size:15px}
+.ael-c .ael-cp-best a{display:-webkit-box;overflow:hidden;-webkit-box-orient:vertical;-webkit-line-clamp:2}
+.ael-c .ael-cp-table{margin-top:20px}
+.ael-c .ael-cp-table summary{min-height:28px;color:${link};font-weight:600;cursor:pointer}
+.ael-c .ael-cp-table>div{overflow-x:auto;margin-top:12px}
+.ael-c .ael-cp-table table{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.ael-c .ael-cp-table :is(th,td){padding:10px 16px 10px 0;border-top:1px solid ${border};font-weight:400;text-align:left;white-space:nowrap}
+.ael-c .ael-cp-table :is(th,td):nth-child(n+3){text-align:right}
+.ael-c .ael-cp-table thead th{border-top:0;color:${muted};font-size:14px}
 .ael-c .ael-cp-accounts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,240px),1fr));gap:16px 24px}
 .ael-c .ael-cp-accounts li{display:flex;gap:12px;align-items:center;min-width:0;overflow-wrap:anywhere}
 .ael-c .ael-cp-avatar{display:grid;flex:none;place-items:center;width:44px;height:44px;overflow:hidden;border-radius:999px;background:${tint};color:${link};font-weight:700}

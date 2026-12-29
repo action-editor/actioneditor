@@ -338,7 +338,8 @@
 				"clips": "Pas encore de vidéos ni d'idées de clips dans le pipeline.",
 				"calendar": "Rien n'est encore programmé ni publié.",
 				"accounts": "Le pipeline ne publie encore sur aucun compte.",
-				"sources": "Le pipeline n'a pas encore de vidéos à lui."
+				"sources": "Le pipeline n'a pas encore de vidéos à lui.",
+				"numbers": "Les publications d'aucune semaine n'ont encore été lues. Cela se fait sous Analyse."
 			}
 		}
 	},

@@ -50,7 +50,7 @@
 	},
 	"page": {
 		"title": "{name} 的内容计划",
-		"madeOn": "制作于 {date}",
+		"madeOn": "更新于 {date}",
 		"own": "您表现最好的帖子",
 		"ownAbout": "每条都与该账号平时的表现相比。",
 		"market": "您所在市场的热门帖子",
@@ -84,7 +84,29 @@
 		"links": "给我们的链接",
 		"linksAbout": "素材、照片或我们应该了解的页面：在这里添加链接。",
 		"estimate": "多发帖可能带来什么",
-		"estimateAbout": "可修改任何数字，使其符合您的业务。"
+		"estimateAbout": "可修改任何数字，使其符合您的业务。",
+		"numbers": {
+			"title": "每周数据",
+			"about": "七天内发布的内容及其反响。",
+			"until": "截至 {date} 的 7 天",
+			"views": "<b>{count, number, ::compact-short}</b> 次观看",
+			"reactions": "<b>{count, number, ::compact-short}</b> 次点赞、评论和分享",
+			"change": "较前一周 {change}",
+			"posts": "{count, plural, other {# 条帖子}}",
+			"nothing": "没有发布内容。",
+			"byWeek": "逐周变化，{dates}",
+			"best": "表现最好的帖子",
+			"table": "以表格查看每一周",
+			"columns": {
+				"read": "读取日期",
+				"network": "平台",
+				"posts": "帖子",
+				"views": "观看",
+				"likes": "点赞",
+				"comments": "评论",
+				"shares": "分享"
+			}
+		}
 	},
 	"estimate": {
 		"compare": "比较方案",
@@ -151,5 +173,29 @@
 	"signUpFree": "注册并订阅我们的通讯，第一次分析免费：您的帖子、您的竞争对手，以及接下来可以发什么的创意。您在这里填写的内容会保留。",
 	"signUpKeys": "注册后，可用您自己的 Claude 和 Apify 密钥分析您的帖子和竞争对手，并获得接下来可以发什么的创意。您在这里填写的内容会保留。",
 	"signUp": "免费注册",
-	"runningElsewhere": "分析正在运行。完成后会显示在这里。"
+	"runningElsewhere": "分析正在运行。完成后会显示在这里。",
+	"weekly": {
+		"title": "每周读取数据",
+		"about": "在有关此计划的邮件动态发出之前，每天读取一个平台：过去七天发布的内容及其反响。没有人接收这些邮件时，不会读取任何内容。",
+		"aboutByHand": "读取帖子之前七天内发布的内容及其反响。",
+		"none": "请添加 Facebook、TikTok、YouTube 或 Instagram 主页，以便读取其数据。",
+		"day": "{place}：{day}",
+		"lastRead": "上次读取：{date}",
+		"never": "尚未读取",
+		"cost": "使用开启者的 Apify 额度：每周最多 {usd}。",
+		"limit": "30 天内最多使用（美元）",
+		"short": "一个月可能需要 {usd}。若设得更低，会略过部分读取。",
+		"turnOn": "开启",
+		"turnOff": "关闭",
+		"change": "更改上限",
+		"isOn": "已开启，使用您的 Apify 密钥。过去 30 天最多用了 {limit} 中的 {spent}。",
+		"isOnOther": "已开启，使用此计划中其他人的 Apify 密钥。过去 30 天最多用了 {limit} 中的 {spent}。",
+		"turnedOn": "已保存，已开启。",
+		"turnedOff": "已保存，已关闭。",
+		"readNow": "立即读取",
+		"reading": "正在读取帖子。请保持此页面打开。",
+		"done": "数据已是最新。",
+		"needKey": "读取帖子需要您自己的 Apify 密钥。请在<keys>设置 → 密钥</keys>中添加。",
+		"amount": "请输入 1 到 {max} 之间的金额。"
+	}
 }

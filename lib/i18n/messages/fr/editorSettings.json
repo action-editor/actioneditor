@@ -472,6 +472,13 @@
 				"title": "Titre",
 				"sub": "Texte sous le titre"
 			},
+			"plan-numbers": {
+				"_name": "Chiffres par semaine",
+				"_summary": "Ce que les comptes du plan ont publié chaque semaine, et ce que cela a donné",
+				"title": "Titre",
+				"sub": "Texte sous le titre",
+				"max": "Nombre maximal de semaines à afficher"
+			},
 			"plan-links": {
 				"_name": "Liens à envoyer",
 				"_summary": "Où toute personne ayant la page dépose des images, des dossiers et des pages",

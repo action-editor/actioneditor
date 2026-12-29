@@ -313,6 +313,7 @@ import { Route as ApiPipelineWebsitesIdIndexRouteImport } from './routes/api/pip
 import { Route as ApiPipelineWebsitesDiscoverIndexRouteImport } from './routes/api/pipeline-websites/discover/index'
 import { Route as ApiPlacesPlaceIdIndexRouteImport } from './routes/api/places/$placeId/index'
 import { Route as ApiPlanPictureNameIndexRouteImport } from './routes/api/plan-picture/$name/index'
+import { Route as ApiPlanReadNameIndexRouteImport } from './routes/api/plan-read/$name/index'
 import { Route as ApiPlanPlanIdIndexRouteImport } from './routes/api/plan/$planId/index'
 import { Route as ApiPlanTemplatesIndexRouteImport } from './routes/api/plan/templates/index'
 import { Route as ApiPostingConnectionsIndexRouteImport } from './routes/api/posting/connections/index'
@@ -337,6 +338,7 @@ import { Route as ApiSiteAiIndexRouteImport } from './routes/api/site/ai/index'
 import { Route as ApiSiteDevKeyIndexRouteImport } from './routes/api/site/dev-key/index'
 import { Route as ApiSiteFontIndexRouteImport } from './routes/api/site/font/index'
 import { Route as ApiSiteManifestIndexRouteImport } from './routes/api/site/manifest/index'
+import { Route as ApiSitePlanEmailsIndexRouteImport } from './routes/api/site/plan-emails/index'
 import { Route as ApiSitePluginsIndexRouteImport } from './routes/api/site/plugins/index'
 import { Route as ApiSiteSettingsIndexRouteImport } from './routes/api/site/settings/index'
 import { Route as ApiSiteStoreSitesIndexRouteImport } from './routes/api/site/store-sites/index'
@@ -572,6 +574,7 @@ import { Route as ApiPipelineWebsitesIdPagesPageIdIndexRouteImport } from './rou
 import { Route as ApiPlanPlanIdContentContentIdIndexRouteImport } from './routes/api/plan/$planId/content/$contentId/index'
 import { Route as ApiPlanPlanIdPlatformsPlatformIdIndexRouteImport } from './routes/api/plan/$planId/platforms/$platformId/index'
 import { Route as ApiPlanPlanIdResearchRunIndexRouteImport } from './routes/api/plan/$planId/research/run/index'
+import { Route as ApiPlanPlanIdResearchWeeklyIndexRouteImport } from './routes/api/plan/$planId/research/weekly/index'
 import { Route as ApiPlanPlanIdVideoQueueIdIndexRouteImport } from './routes/api/plan/$planId/video/$queueId/index'
 import { Route as ApiProductLabInvitesTokenAcceptIndexRouteImport } from './routes/api/product-lab/invites/$token/accept/index'
 import { Route as ApiProductLabOffersOfferIdBuildIndexRouteImport } from './routes/api/product-lab/offers/$offerId/build/index'
@@ -2216,6 +2219,11 @@ const ApiPlanPictureNameIndexRoute = ApiPlanPictureNameIndexRouteImport.update({
   path: '/api/plan-picture/$name/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiPlanReadNameIndexRoute = ApiPlanReadNameIndexRouteImport.update({
+  id: '/api/plan-read/$name/',
+  path: '/api/plan-read/$name/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPlanPlanIdIndexRoute = ApiPlanPlanIdIndexRouteImport.update({
   id: '/api/plan/$planId/',
   path: '/api/plan/$planId/',
@@ -2341,6 +2349,11 @@ const ApiSiteFontIndexRoute = ApiSiteFontIndexRouteImport.update({
 const ApiSiteManifestIndexRoute = ApiSiteManifestIndexRouteImport.update({
   id: '/api/site/manifest/',
   path: '/api/site/manifest/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiSitePlanEmailsIndexRoute = ApiSitePlanEmailsIndexRouteImport.update({
+  id: '/api/site/plan-emails/',
+  path: '/api/site/plan-emails/',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ApiSitePluginsIndexRoute = ApiSitePluginsIndexRouteImport.update({
@@ -3694,6 +3707,12 @@ const ApiPlanPlanIdResearchRunIndexRoute =
     path: '/api/plan/$planId/research/run/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPlanPlanIdResearchWeeklyIndexRoute =
+  ApiPlanPlanIdResearchWeeklyIndexRouteImport.update({
+    id: '/api/plan/$planId/research/weekly/',
+    path: '/api/plan/$planId/research/weekly/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPlanPlanIdVideoQueueIdIndexRoute =
   ApiPlanPlanIdVideoQueueIdIndexRouteImport.update({
     id: '/api/plan/$planId/video/$queueId/',
@@ -4112,6 +4131,7 @@ export interface FileRoutesByFullPath {
   '/api/pipeline-websites/discover/': typeof ApiPipelineWebsitesDiscoverIndexRoute
   '/api/places/$placeId/': typeof ApiPlacesPlaceIdIndexRoute
   '/api/plan-picture/$name/': typeof ApiPlanPictureNameIndexRoute
+  '/api/plan-read/$name/': typeof ApiPlanReadNameIndexRoute
   '/api/plan/$planId/': typeof ApiPlanPlanIdIndexRoute
   '/api/plan/templates/': typeof ApiPlanTemplatesIndexRoute
   '/api/posting/connections/': typeof ApiPostingConnectionsIndexRoute
@@ -4136,6 +4156,7 @@ export interface FileRoutesByFullPath {
   '/api/site/dev-key/': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font/': typeof ApiSiteFontIndexRoute
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
+  '/api/site/plan-emails/': typeof ApiSitePlanEmailsIndexRoute
   '/api/site/plugins/': typeof ApiSitePluginsIndexRoute
   '/api/site/settings/': typeof ApiSiteSettingsIndexRoute
   '/api/site/store-sites/': typeof ApiSiteStoreSitesIndexRoute
@@ -4369,6 +4390,7 @@ export interface FileRoutesByFullPath {
   '/api/plan/$planId/content/$contentId/': typeof ApiPlanPlanIdContentContentIdIndexRoute
   '/api/plan/$planId/platforms/$platformId/': typeof ApiPlanPlanIdPlatformsPlatformIdIndexRoute
   '/api/plan/$planId/research/run/': typeof ApiPlanPlanIdResearchRunIndexRoute
+  '/api/plan/$planId/research/weekly/': typeof ApiPlanPlanIdResearchWeeklyIndexRoute
   '/api/plan/$planId/video/$queueId/': typeof ApiPlanPlanIdVideoQueueIdIndexRoute
   '/api/product-lab/invites/$token/accept/': typeof ApiProductLabInvitesTokenAcceptIndexRoute
   '/api/product-lab/offers/$offerId/build/': typeof ApiProductLabOffersOfferIdBuildIndexRoute
@@ -4692,6 +4714,7 @@ export interface FileRoutesByTo {
   '/api/pipeline-websites/discover': typeof ApiPipelineWebsitesDiscoverIndexRoute
   '/api/places/$placeId': typeof ApiPlacesPlaceIdIndexRoute
   '/api/plan-picture/$name': typeof ApiPlanPictureNameIndexRoute
+  '/api/plan-read/$name': typeof ApiPlanReadNameIndexRoute
   '/api/plan/$planId': typeof ApiPlanPlanIdIndexRoute
   '/api/plan/templates': typeof ApiPlanTemplatesIndexRoute
   '/api/posting/connections': typeof ApiPostingConnectionsIndexRoute
@@ -4716,6 +4739,7 @@ export interface FileRoutesByTo {
   '/api/site/dev-key': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font': typeof ApiSiteFontIndexRoute
   '/api/site/manifest': typeof ApiSiteManifestIndexRoute
+  '/api/site/plan-emails': typeof ApiSitePlanEmailsIndexRoute
   '/api/site/plugins': typeof ApiSitePluginsIndexRoute
   '/api/site/settings': typeof ApiSiteSettingsIndexRoute
   '/api/site/store-sites': typeof ApiSiteStoreSitesIndexRoute
@@ -4949,6 +4973,7 @@ export interface FileRoutesByTo {
   '/api/plan/$planId/content/$contentId': typeof ApiPlanPlanIdContentContentIdIndexRoute
   '/api/plan/$planId/platforms/$platformId': typeof ApiPlanPlanIdPlatformsPlatformIdIndexRoute
   '/api/plan/$planId/research/run': typeof ApiPlanPlanIdResearchRunIndexRoute
+  '/api/plan/$planId/research/weekly': typeof ApiPlanPlanIdResearchWeeklyIndexRoute
   '/api/plan/$planId/video/$queueId': typeof ApiPlanPlanIdVideoQueueIdIndexRoute
   '/api/product-lab/invites/$token/accept': typeof ApiProductLabInvitesTokenAcceptIndexRoute
   '/api/product-lab/offers/$offerId/build': typeof ApiProductLabOffersOfferIdBuildIndexRoute
@@ -5276,6 +5301,7 @@ export interface FileRoutesById {
   '/api/pipeline-websites/discover/': typeof ApiPipelineWebsitesDiscoverIndexRoute
   '/api/places/$placeId/': typeof ApiPlacesPlaceIdIndexRoute
   '/api/plan-picture/$name/': typeof ApiPlanPictureNameIndexRoute
+  '/api/plan-read/$name/': typeof ApiPlanReadNameIndexRoute
   '/api/plan/$planId/': typeof ApiPlanPlanIdIndexRoute
   '/api/plan/templates/': typeof ApiPlanTemplatesIndexRoute
   '/api/posting/connections/': typeof ApiPostingConnectionsIndexRoute
@@ -5300,6 +5326,7 @@ export interface FileRoutesById {
   '/api/site/dev-key/': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font/': typeof ApiSiteFontIndexRoute
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
+  '/api/site/plan-emails/': typeof ApiSitePlanEmailsIndexRoute
   '/api/site/plugins/': typeof ApiSitePluginsIndexRoute
   '/api/site/settings/': typeof ApiSiteSettingsIndexRoute
   '/api/site/store-sites/': typeof ApiSiteStoreSitesIndexRoute
@@ -5533,6 +5560,7 @@ export interface FileRoutesById {
   '/api/plan/$planId/content/$contentId/': typeof ApiPlanPlanIdContentContentIdIndexRoute
   '/api/plan/$planId/platforms/$platformId/': typeof ApiPlanPlanIdPlatformsPlatformIdIndexRoute
   '/api/plan/$planId/research/run/': typeof ApiPlanPlanIdResearchRunIndexRoute
+  '/api/plan/$planId/research/weekly/': typeof ApiPlanPlanIdResearchWeeklyIndexRoute
   '/api/plan/$planId/video/$queueId/': typeof ApiPlanPlanIdVideoQueueIdIndexRoute
   '/api/product-lab/invites/$token/accept/': typeof ApiProductLabInvitesTokenAcceptIndexRoute
   '/api/product-lab/offers/$offerId/build/': typeof ApiProductLabOffersOfferIdBuildIndexRoute
@@ -5861,6 +5889,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/discover/'
     | '/api/places/$placeId/'
     | '/api/plan-picture/$name/'
+    | '/api/plan-read/$name/'
     | '/api/plan/$planId/'
     | '/api/plan/templates/'
     | '/api/posting/connections/'
@@ -5885,6 +5914,7 @@ export interface FileRouteTypes {
     | '/api/site/dev-key/'
     | '/api/site/font/'
     | '/api/site/manifest/'
+    | '/api/site/plan-emails/'
     | '/api/site/plugins/'
     | '/api/site/settings/'
     | '/api/site/store-sites/'
@@ -6118,6 +6148,7 @@ export interface FileRouteTypes {
     | '/api/plan/$planId/content/$contentId/'
     | '/api/plan/$planId/platforms/$platformId/'
     | '/api/plan/$planId/research/run/'
+    | '/api/plan/$planId/research/weekly/'
     | '/api/plan/$planId/video/$queueId/'
     | '/api/product-lab/invites/$token/accept/'
     | '/api/product-lab/offers/$offerId/build/'
@@ -6441,6 +6472,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/discover'
     | '/api/places/$placeId'
     | '/api/plan-picture/$name'
+    | '/api/plan-read/$name'
     | '/api/plan/$planId'
     | '/api/plan/templates'
     | '/api/posting/connections'
@@ -6465,6 +6497,7 @@ export interface FileRouteTypes {
     | '/api/site/dev-key'
     | '/api/site/font'
     | '/api/site/manifest'
+    | '/api/site/plan-emails'
     | '/api/site/plugins'
     | '/api/site/settings'
     | '/api/site/store-sites'
@@ -6698,6 +6731,7 @@ export interface FileRouteTypes {
     | '/api/plan/$planId/content/$contentId'
     | '/api/plan/$planId/platforms/$platformId'
     | '/api/plan/$planId/research/run'
+    | '/api/plan/$planId/research/weekly'
     | '/api/plan/$planId/video/$queueId'
     | '/api/product-lab/invites/$token/accept'
     | '/api/product-lab/offers/$offerId/build'
@@ -7024,6 +7058,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/discover/'
     | '/api/places/$placeId/'
     | '/api/plan-picture/$name/'
+    | '/api/plan-read/$name/'
     | '/api/plan/$planId/'
     | '/api/plan/templates/'
     | '/api/posting/connections/'
@@ -7048,6 +7083,7 @@ export interface FileRouteTypes {
     | '/api/site/dev-key/'
     | '/api/site/font/'
     | '/api/site/manifest/'
+    | '/api/site/plan-emails/'
     | '/api/site/plugins/'
     | '/api/site/settings/'
     | '/api/site/store-sites/'
@@ -7281,6 +7317,7 @@ export interface FileRouteTypes {
     | '/api/plan/$planId/content/$contentId/'
     | '/api/plan/$planId/platforms/$platformId/'
     | '/api/plan/$planId/research/run/'
+    | '/api/plan/$planId/research/weekly/'
     | '/api/plan/$planId/video/$queueId/'
     | '/api/product-lab/invites/$token/accept/'
     | '/api/product-lab/offers/$offerId/build/'
@@ -7585,6 +7622,7 @@ export interface RootRouteChildren {
   ApiPipelineWebsitesDiscoverIndexRoute: typeof ApiPipelineWebsitesDiscoverIndexRoute
   ApiPlacesPlaceIdIndexRoute: typeof ApiPlacesPlaceIdIndexRoute
   ApiPlanPictureNameIndexRoute: typeof ApiPlanPictureNameIndexRoute
+  ApiPlanReadNameIndexRoute: typeof ApiPlanReadNameIndexRoute
   ApiPlanPlanIdIndexRoute: typeof ApiPlanPlanIdIndexRoute
   ApiPlanTemplatesIndexRoute: typeof ApiPlanTemplatesIndexRoute
   ApiPostingConnectionsIndexRoute: typeof ApiPostingConnectionsIndexRoute
@@ -7609,6 +7647,7 @@ export interface RootRouteChildren {
   ApiSiteDevKeyIndexRoute: typeof ApiSiteDevKeyIndexRoute
   ApiSiteFontIndexRoute: typeof ApiSiteFontIndexRoute
   ApiSiteManifestIndexRoute: typeof ApiSiteManifestIndexRoute
+  ApiSitePlanEmailsIndexRoute: typeof ApiSitePlanEmailsIndexRoute
   ApiSitePluginsIndexRoute: typeof ApiSitePluginsIndexRoute
   ApiSiteSettingsIndexRoute: typeof ApiSiteSettingsIndexRoute
   ApiSiteStoreSitesIndexRoute: typeof ApiSiteStoreSitesIndexRoute
@@ -7841,6 +7880,7 @@ export interface RootRouteChildren {
   ApiPlanPlanIdContentContentIdIndexRoute: typeof ApiPlanPlanIdContentContentIdIndexRoute
   ApiPlanPlanIdPlatformsPlatformIdIndexRoute: typeof ApiPlanPlanIdPlatformsPlatformIdIndexRoute
   ApiPlanPlanIdResearchRunIndexRoute: typeof ApiPlanPlanIdResearchRunIndexRoute
+  ApiPlanPlanIdResearchWeeklyIndexRoute: typeof ApiPlanPlanIdResearchWeeklyIndexRoute
   ApiPlanPlanIdVideoQueueIdIndexRoute: typeof ApiPlanPlanIdVideoQueueIdIndexRoute
   ApiProductLabInvitesTokenAcceptIndexRoute: typeof ApiProductLabInvitesTokenAcceptIndexRoute
   ApiProductLabOffersOfferIdBuildIndexRoute: typeof ApiProductLabOffersOfferIdBuildIndexRoute
@@ -9991,6 +10031,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlanPictureNameIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/plan-read/$name/': {
+      id: '/api/plan-read/$name/'
+      path: '/api/plan-read/$name'
+      fullPath: '/api/plan-read/$name/'
+      preLoaderRoute: typeof ApiPlanReadNameIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/plan/$planId/': {
       id: '/api/plan/$planId/'
       path: '/api/plan/$planId'
@@ -10157,6 +10204,13 @@ declare module '@tanstack/react-router' {
       path: '/api/site/manifest'
       fullPath: '/api/site/manifest/'
       preLoaderRoute: typeof ApiSiteManifestIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/site/plan-emails/': {
+      id: '/api/site/plan-emails/'
+      path: '/api/site/plan-emails'
+      fullPath: '/api/site/plan-emails/'
+      preLoaderRoute: typeof ApiSitePlanEmailsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/site/plugins/': {
@@ -11804,6 +11858,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlanPlanIdResearchRunIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/plan/$planId/research/weekly/': {
+      id: '/api/plan/$planId/research/weekly/'
+      path: '/api/plan/$planId/research/weekly'
+      fullPath: '/api/plan/$planId/research/weekly/'
+      preLoaderRoute: typeof ApiPlanPlanIdResearchWeeklyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/plan/$planId/video/$queueId/': {
       id: '/api/plan/$planId/video/$queueId/'
       path: '/api/plan/$planId/video/$queueId'
@@ -12325,6 +12386,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPipelineWebsitesDiscoverIndexRoute: ApiPipelineWebsitesDiscoverIndexRoute,
   ApiPlacesPlaceIdIndexRoute: ApiPlacesPlaceIdIndexRoute,
   ApiPlanPictureNameIndexRoute: ApiPlanPictureNameIndexRoute,
+  ApiPlanReadNameIndexRoute: ApiPlanReadNameIndexRoute,
   ApiPlanPlanIdIndexRoute: ApiPlanPlanIdIndexRoute,
   ApiPlanTemplatesIndexRoute: ApiPlanTemplatesIndexRoute,
   ApiPostingConnectionsIndexRoute: ApiPostingConnectionsIndexRoute,
@@ -12349,6 +12411,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSiteDevKeyIndexRoute: ApiSiteDevKeyIndexRoute,
   ApiSiteFontIndexRoute: ApiSiteFontIndexRoute,
   ApiSiteManifestIndexRoute: ApiSiteManifestIndexRoute,
+  ApiSitePlanEmailsIndexRoute: ApiSitePlanEmailsIndexRoute,
   ApiSitePluginsIndexRoute: ApiSitePluginsIndexRoute,
   ApiSiteSettingsIndexRoute: ApiSiteSettingsIndexRoute,
   ApiSiteStoreSitesIndexRoute: ApiSiteStoreSitesIndexRoute,
@@ -12626,6 +12689,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPlanPlanIdPlatformsPlatformIdIndexRoute:
     ApiPlanPlanIdPlatformsPlatformIdIndexRoute,
   ApiPlanPlanIdResearchRunIndexRoute: ApiPlanPlanIdResearchRunIndexRoute,
+  ApiPlanPlanIdResearchWeeklyIndexRoute: ApiPlanPlanIdResearchWeeklyIndexRoute,
   ApiPlanPlanIdVideoQueueIdIndexRoute: ApiPlanPlanIdVideoQueueIdIndexRoute,
   ApiProductLabInvitesTokenAcceptIndexRoute:
     ApiProductLabInvitesTokenAcceptIndexRoute,

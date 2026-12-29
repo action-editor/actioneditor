@@ -1,6 +1,7 @@
 /** The browser's side of /api/account/business, /api/account/business/places, /api/research/* and /api/plan/<name>/research. Each throws when the answer is not a good one. */
 import type { Goal } from "@/lib/onboarding/goals";
 import type { ClientStep, ResearchState } from "./client-plan";
+import type { WeeklyState } from "./plan-week";
 import type { ContentPlan, PlanState, PostNumbers, Vote } from "./plan";
 import type { BusinessState, IndustryAccount, Option, Reach } from "./profile";
 
@@ -84,10 +85,11 @@ export const readPosts = (which: "own" | "market") => posts(ask("/api/research/p
 
 /** The research of the plan page at /plan/<name>. */
 const researchOf = (plan: string) => `/api/plan/${encodeURIComponent(plan)}/research`;
-async function askResearch<T extends ResearchState>(url: string, method = "GET", body?: unknown): Promise<T> {
+/** `list`: something every good answer has. */
+async function askResearch<T extends object>(url: string, method = "GET", body?: unknown, list = "industries"): Promise<T> {
 	const res = await fetch(url, { method, credentials: "same-origin", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
 	const got = (await res.json().catch(() => null)) as (T & { problem?: string; error?: string; key?: boolean }) | null;
-	if (res.ok && Array.isArray(got?.industries)) return got;
+	if (res.ok && Array.isArray((got as Record<string, unknown> | null)?.[list])) return got as T;
 	throw got?.key ? new ResearchRefused(got.error ?? "", true) : got?.problem ? new ResearchRefused(got.problem) : new Error(`${url} ${res.status}`);
 }
 export interface ResearchFields {
@@ -98,7 +100,10 @@ export interface ResearchFields {
 	industry: string;
 	area: string;
 }
-export const loadResearch = (plan: string) => askResearch(researchOf(plan));
-export const changeResearch = (plan: string, change: Partial<ResearchFields>) => askResearch(researchOf(plan), "PATCH", change);
+export const loadResearch = (plan: string) => askResearch<ResearchState>(researchOf(plan));
+export const changeResearch = (plan: string, change: Partial<ResearchFields>) => askResearch<ResearchState>(researchOf(plan), "PATCH", change);
+/** The weekly readings of its numbers, for the plan's own people. `usd`: the most to use of their Apify credit in 30 days; null: off. */
+export const loadWeekly = (plan: string) => askResearch<WeeklyState>(`${researchOf(plan)}/weekly`, "GET", undefined, "reads");
+export const switchWeekly = (plan: string, usd: number | null) => askResearch<WeeklyState>(`${researchOf(plan)}/weekly`, "PUT", { usd }, "reads");
 /** One step of the work. Takes up to a few minutes. */
 export const runResearchStep = (plan: string, step: ClientStep, locale: string) => askResearch<ResearchState & { failed: string[] }>(`${researchOf(plan)}/run`, "POST", { step, locale });

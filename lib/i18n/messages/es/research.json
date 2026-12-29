@@ -212,6 +212,8 @@
 		"others": "Tus otros planes",
 		"add": "Añadir",
 		"addName": "Añadir {name}",
-		"full": "Hay {max} elegidos. Quita uno para añadir otro."
+		"full": "Hay {max} elegidos. Quita uno para añadir otro.",
+		"weeklyOn": "Cifras cada semana: activado",
+		"weeklyOff": "Cifras cada semana: desactivado"
 	}
 }

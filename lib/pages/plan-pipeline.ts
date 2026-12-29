@@ -19,6 +19,7 @@ import type { ShareRead } from "@/lib/storage/providers/types";
 import { freshRead } from "./app-blocks";
 import { saidOnPlan } from "./plan-answers";
 import { CLIP, NOTHING_SAID, type PlanDate, type PlanItem, type PlanPipeline, pipelineParts, type Said, VIDEO } from "./plan-items";
+import { signPicture } from "./plan-passes";
 
 /** What someone can still say something about. */
 const WAITING = ["reviewing", "approved", "scheduled", "posting"];
@@ -31,6 +32,7 @@ interface QueueRow {
 	status: string;
 	source_video_url: string | null;
 	trimmed_video_url: string | null;
+	still_url: string | null;
 	start_sec: number | string | null;
 	end_sec: number | string | null;
 	clip_title: string | null;
@@ -58,7 +60,7 @@ interface Receipt {
 	created_at: string;
 }
 
-const QUEUE = "id, status, source_video_url, trimmed_video_url, start_sec, end_sec, clip_title, social_meta, selected_account_ids, scheduled_for, updated_at";
+const QUEUE = "id, status, source_video_url, trimmed_video_url, still_url, start_sec, end_sec, clip_title, social_meta, selected_account_ids, scheduled_for, updated_at";
 const none = Promise.resolve({ data: [], error: null });
 
 function rowsOf<T>({ data, error }: { data: unknown; error: { message: string } | null }): T[] {
@@ -116,6 +118,7 @@ function itemOf(row: QueueRow, name: string, accounts: ReadonlyMap<string, Accou
 		title: titleOf(row),
 		text,
 		src: kind === "text" ? null : `/api/plan/${name}/video/${row.id}`,
+		poster: kind === "video" && row.still_url ? `/api/plan-picture/${signPicture(row.id)}` : null,
 		seconds: kind === "video" && seconds > 0 ? seconds : null,
 		source: "",
 		posts: (row.selected_account_ids ?? []).flatMap((id) => {
@@ -165,7 +168,7 @@ export async function planPipeline(db: SupabaseClient, page: { id: string; pipel
 			...ideas.map((idea): PlanItem => {
 				const { answer, comments } = saidOf.get(ideaKey(idea.id)) ?? NOTHING_SAID;
 				const seconds = idea.spans ? spansTotalSec(idea.spans) : idea.endSec - idea.startSec;
-				return { key: ideaKey(idea.id), kind: "clip", title: contentTitle(idea.title), text: idea.text ?? "", src: null, seconds: seconds > 0 ? seconds : null, source: idea.sourceName ?? "", posts: [], at: null, answer, comments };
+				return { key: ideaKey(idea.id), kind: "clip", title: contentTitle(idea.title), text: idea.text ?? "", src: null, poster: null, seconds: seconds > 0 ? seconds : null, source: idea.sourceName ?? "", posts: [], at: null, answer, comments };
 			}),
 		],
 		dates: parts.dates
@@ -218,12 +221,14 @@ export async function planVideo(db: SupabaseClient, pipelineId: string | null, q
 	return row ? freshRead(db, postMediaUrl(row)) : null;
 }
 
-/** A still picture of a video for an email: a picture post itself, or how its template looks. Null when it has none or is gone. */
+/** A picture of a video that does not play: a picture post itself, a still of the video, or how its template looks. Null when it has none or is gone. */
 export async function planPicture(db: SupabaseClient, queueId: string): Promise<ShareRead | null> {
 	if (!UUID.test(queueId)) return null;
-	const [row] = rowsOf<QueueRow & { template_id: string | null }>(await db.from("pipeline_queue").select("source_video_url, trimmed_video_url, template_id, social_meta").eq("id", queueId));
+	const [row] = rowsOf<QueueRow & { template_id: string | null }>(await db.from("pipeline_queue").select("source_video_url, trimmed_video_url, still_url, template_id, social_meta").eq("id", queueId));
 	if (!row) return null;
 	if (postKindOf(row) === "image") return freshRead(db, postMediaUrl(row));
+	const still = await freshRead(db, row.still_url);
+	if (still) return still;
 	if (!row.template_id || !UUID.test(row.template_id)) return null;
 	const [template] = rowsOf<{ thumbnail_url: string | null }>(await db.from("shotstack_templates").select("thumbnail_url").eq("id", row.template_id));
 	return freshRead(db, template?.thumbnail_url);

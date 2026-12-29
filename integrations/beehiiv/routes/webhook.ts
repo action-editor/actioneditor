@@ -2,6 +2,8 @@ import { waitUntil } from "@/lib/util/wait-until";
 import type { AppRequest } from "@/src/web/http";
 import { emailLikePattern } from "@/lib/auth/app-user";
 import { announcePlans } from "@/lib/business/plan-mail";
+import { startReadings } from "@/lib/business/plan-readings";
+import { today } from "@/lib/business/plan-week";
 import { reconcileMarketingForUser } from "@/lib/marketing";
 import {
 	beehiivEventEmail,
@@ -23,7 +25,9 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * Always 200 once authenticated so BeeHiiv does not retry forever.
  *
  * With `&refresh=plans` it is a step of an automation, before one of its emails (docs/marketing-fields.md):
- * the subscriber's plan fields are brought up to date (lib/business/plan-mail.ts), and nothing is logged.
+ * the subscriber's plan fields are brought up to date (lib/business/plan-mail.ts), the day's readings of
+ * their plans are started, which bring them up to date again (lib/business/plan-readings.ts), and nothing
+ * is logged. `&zone=` is the time zone that says what day it is, such as America/New_York; UTC without one.
  */
 export async function POST(request: AppRequest): Promise<Response> {
 	const expected = process.env.BEEHIIV_WEBHOOK_TOKEN?.trim();
@@ -48,7 +52,8 @@ export async function POST(request: AppRequest): Promise<Response> {
 
 	const email = beehiivEventEmail(payload);
 	if (request.nextUrl.searchParams.get("refresh") === "plans") {
-		if (email) waitUntil(withAccounts(email, (supabase, user) => announcePlans(supabase, user.id)));
+		const day = today(request.nextUrl.searchParams.get("zone") ?? undefined);
+		if (email) waitUntil(withAccounts(email, async (supabase, user) => void (await Promise.all([announcePlans(supabase, user.id, day), startReadings(supabase, user.id, day)]))));
 		return Response.json({ ok: Boolean(email) });
 	}
 	const eventId = beehiivEventId(payload, rawBody);

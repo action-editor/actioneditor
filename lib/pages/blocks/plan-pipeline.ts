@@ -4,9 +4,9 @@ const title = { key: "title", label: "Title", kind: "text", max: 160 } as const;
 const sub = { key: "sub", label: "Text under the title", kind: "textarea", max: 600 } as const;
 
 /**
- * What a plan page (/plan/<name>) shows of the pipeline it belongs to, and a place for what a client sends
- * (lib/pages/plan-items.ts). Each is filled in from the pipeline when the page is opened; without one, and on
- * any other page, only the letter shows anything.
+ * What a plan page (/plan/<name>) shows of the pipeline it belongs to, the weekly numbers of its accounts
+ * (lib/business/plan-week.ts), and a place for what a client sends (lib/pages/plan-items.ts). Each is filled
+ * in when the page is opened; on any other page only the letter shows anything.
  */
 export const planPipelineBlocks = [
 	defineBlock({
@@ -42,5 +42,12 @@ export const planPipelineBlocks = [
 	}),
 	defineBlock({ type: "plan-accounts", label: "Accounts it posts to", summary: "The accounts in the pipeline's Publish settings", fields: [title, sub], empty: () => ({ title: "", sub: "" }) }),
 	defineBlock({ type: "plan-sources", label: "Recordings", summary: "Names and lengths of the recordings the clips are cut from", fields: [title, sub], empty: () => ({ title: "", sub: "" }) }),
+	defineBlock({
+		type: "plan-numbers",
+		label: "Numbers by week",
+		summary: "What the plan's accounts posted each week, and what it got",
+		fields: [title, sub, { key: "max", label: "Weeks to show at most", kind: "number", min: 1, max: 12 }],
+		empty: () => ({ title: "", sub: "", max: 8 }),
+	}),
 	defineBlock({ type: "plan-links", label: "Links to send", summary: "Where anyone with the page leaves footage, folders and pages", fields: [title, sub], empty: () => ({ title: "", sub: "" }) }),
 ];

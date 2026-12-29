@@ -23,6 +23,8 @@ import { type ClientReport, type ClientStep, MAX_CLIENT_ACCOUNTS, type PlanPacka
 import { askBusiness, findIndustryAccounts, industryAccounts, industryFindings } from "./lookup";
 import { type ContentPlan, planSteerId } from "./plan";
 import { askForPlan, type Made, readPlan } from "./plan-store";
+import { type Day, READ_ON, today, turnOf } from "./plan-week";
+import { accountId, keepWeek } from "./plan-week-store";
 import { bestPosts, marketPosts, type PostRow, readMarketPosts, readPublicPosts } from "./post-numbers";
 import { type IndustryAccount, mainArea, readWebsite, WORLD } from "./profile";
 import { listIndustries, placesById } from "./store";
@@ -156,17 +158,19 @@ export async function runResearchStep(db: SupabaseClient, userId: string, pageId
 		rowsOf(await db.from(TABLE).update({ industry: found.industries[0], area }).eq("page_id", pageId).select("page_id"));
 		return [];
 	}
+	if (step === "posts") {
+		// One after the other: a free Apify plan runs two at a time.
+		const own = await readPublicPosts(db, userId, row.accounts);
+		await keepPosts(db, pageId, today().week, own.rows);
+		const unread = row.industry ? await readMarketPosts(db, userId, { industry: row.industry, area: row.area }) : [];
+		await freshenReport(db, userId, pageId);
+		return [...own.failed, ...unread];
+	}
 	if (!row.industry) throw new SiteAiError("industry", 400);
 	const where = { industry: row.industry, area: row.area };
 	if (step === "accounts") {
 		await findIndustryAccounts(db, userId, where.industry, where.area, false, ask);
 		return [];
-	}
-	if (step === "posts") {
-		// One after the other: a free Apify plan runs two at a time.
-		const own = await readPublicPosts(db, userId, row.accounts);
-		if (own.rows.length) rowsOf(await db.from(TABLE).update({ posts: own.rows }).eq("page_id", pageId).select("page_id"));
-		return [...own.failed, ...(await readMarketPosts(db, userId, where))];
 	}
 	if (claude !== "free") {
 		await writeReport(db, userId, pageId, row, where, ask, language);
@@ -184,35 +188,59 @@ export async function runResearchStep(db: SupabaseClient, userId: string, pageId
 	return [];
 }
 
+/** Keeps the newest posts of a plan's accounts, in place of those kept of the same accounts, and what they say of this week. */
+export async function keepPosts(db: SupabaseClient, pageId: string, week: string, rows: readonly PostRow[]): Promise<void> {
+	if (!rows.length) return;
+	const kept = rowsOf<{ accounts: TypedAccount[]; posts: PostRow[] | null }>(await db.from(TABLE).select("accounts, posts").eq("page_id", pageId))[0];
+	if (!kept) return;
+	const read = new Set(rows.map((r) => r.account_id));
+	rowsOf(await db.from(TABLE).update({ posts: [...(kept.posts ?? []).filter((p) => !read.has(p.account_id)), ...rows] }).eq("page_id", pageId).select("page_id"));
+	await keepWeek(db, pageId, week, kept.accounts, rows);
+}
+
+/** From what is kept: the client's own posts that did best, its market's, and the accounts of its market. */
+async function postsToShow(db: SupabaseClient, userId: string, pageId: string, row: Row, where: { industry: string; area: string }) {
+	const [kept, market, { accounts }] = await Promise.all([
+		db.from(TABLE).select("posts").eq("page_id", pageId).maybeSingle<{ posts: PostRow[] | null }>(),
+		marketPosts(db, userId, where),
+		industryAccounts(db, where.industry, where.area),
+	]);
+	const name = new Map(row.accounts.map((a) => [accountId(a), { name: a.handle, platform: a.platform }]));
+	// Rows of an account since taken off are left out.
+	const rows = (kept.data?.posts ?? []).filter((p) => name.has(p.account_id));
+	// A client's own account can be among the industry's; its posts are not a competitor's.
+	const theirs = new Set(row.accounts.map((a) => a.profileUrl.toLowerCase()));
+	const own = new Set(accounts.filter((a) => theirs.has(a.profileUrl.toLowerCase())).map((a) => a.id));
+	return {
+		ownPosts: bestPosts(rows, (id) => name.get(id) ?? { name: "", platform: "" }, POSTS_SHOWN).posts,
+		marketPosts: market.filter((p) => !own.has(p.accountId)),
+		others: accounts.filter((a) => !own.has(a.id)),
+	};
+}
+
+/** That no report is being written, or one was started too long ago to still be. */
+const notRunning = () => `started_at.is.null,started_at.lt.${new Date(Date.now() - STALE).toISOString()}`;
+
+/** Shows the newest posts in the research that was made; what Claude wrote stays. One being made again has them by itself. */
+export async function freshenReport(db: SupabaseClient, userId: string, pageId: string): Promise<void> {
+	const row = await readRow(db, pageId);
+	if (!row.report || !row.made_at || !row.industry) return;
+	const { ownPosts, marketPosts } = await postsToShow(db, userId, pageId, row, { industry: row.industry, area: row.area });
+	rowsOf(await db.from(TABLE).update({ report: { ...row.report, ownPosts, marketPosts, postsAt: new Date().toISOString() } }).eq("page_id", pageId).eq("made_at", row.made_at).or(notRunning()).select("page_id"));
+}
+
 async function writeReport(db: SupabaseClient, userId: string, pageId: string, row: Row, where: { industry: string; area: string }, ask: Asker, language: string): Promise<void> {
 	const startedAt = new Date().toISOString();
-	const taken = rowsOf(
-		await db
-			.from(TABLE)
-			.update({ started_at: startedAt })
-			.eq("page_id", pageId)
-			.or(`started_at.is.null,started_at.lt.${new Date(Date.now() - STALE).toISOString()}`)
-			.select("page_id"),
-	);
+	const taken = rowsOf(await db.from(TABLE).update({ started_at: startedAt }).eq("page_id", pageId).or(notRunning()).select("page_id"));
 	if (taken.length === 0) throw new SiteAiError("running", 409);
 	const finish = async (change: Partial<Row>) => rowsOf(await db.from(TABLE).update({ ...change, started_at: null }).eq("page_id", pageId).eq("started_at", startedAt).select("page_id"));
 	try {
-		const [kept, market, findings, places, before] = await Promise.all([
-			db.from(TABLE).select("posts").eq("page_id", pageId).maybeSingle<{ posts: PostRow[] | null }>(),
-			marketPosts(db, userId, where),
+		const [{ ownPosts, marketPosts, others }, findings, places, before] = await Promise.all([
+			postsToShow(db, userId, pageId, row, where),
 			industryFindings(db, where.industry, where.area),
 			where.area === WORLD ? [] : placesById(db, [where.area]),
 			onPage(db, pageId, row),
 		]);
-		const name = new Map(row.accounts.map((a) => [`${a.platform}:${a.handle}`, { name: a.handle, platform: a.platform }]));
-		// Rows of an account since taken off are left out.
-		const rows = (kept.data?.posts ?? []).filter((p) => name.has(p.account_id));
-		const ownPosts = bestPosts(rows, (id) => name.get(id) ?? { name: "", platform: "" }, POSTS_SHOWN).posts;
-		// A client's own account can be among the industry's; its posts are not a competitor's.
-		const theirs = new Set(row.accounts.map((a) => a.profileUrl.toLowerCase()));
-		const { accounts } = await industryAccounts(db, where.industry, where.area);
-		const own = new Set(accounts.filter((a) => theirs.has(a.profileUrl.toLowerCase())).map((a) => a.id));
-		const others = market.filter((p) => !own.has(p.accountId));
 		const { plan } = await askForPlan(db, ask, {
 			...where,
 			language,
@@ -222,9 +250,9 @@ async function writeReport(db: SupabaseClient, userId: string, pageId: string, r
 			market: findings,
 			before: before?.ideas ?? [],
 			ownPosts,
-			marketPosts: others,
+			marketPosts,
 		});
-		await finish({ report: toReport(plan, ownPosts, others, accounts.filter((a) => !own.has(a.id))), made_at: new Date().toISOString() });
+		await finish({ report: toReport(plan, ownPosts, marketPosts, others), made_at: new Date().toISOString() });
 	} catch (err) {
 		await finish({}).catch((e) => console.warn("[business] client plan not freed:", e instanceof Error ? e.message : e));
 		throw err;
@@ -276,11 +304,20 @@ const approvedFirst = (plan: ContentPlan | null): PostToApprove[] => (plan?.idea
 /** What there is to film on a plan page, with the client's answers: the approved first, the rejected last. */
 export const ideasOnPage = async (db: SupabaseClient, pageId: string): Promise<PostToApprove[]> => approvedFirst(await onPage(db, pageId, await readRow(db, pageId)));
 
-/** What an email tells of a plan's own page (plan-mail.ts): its best idea and its market's best post. `waiting`: posts nobody answered yet. */
-export async function planNews(db: SupabaseClient, pageId: string): Promise<{ website: string; idea: string; post: ClientReport["marketPosts"][number] | null; waiting: number }> {
+/**
+ * What an email of a day tells of a plan's own page (plan-mail.ts). The idea is one of those approved, or
+ * while none is of those nobody turned down, for the day's network where there is one, and another one each
+ * day; the post, the market's best on that network or else of all. `waiting`: posts nobody answered yet.
+ */
+export async function planNews(db: SupabaseClient, pageId: string, day: Day): Promise<{ website: string; idea: string; post: ClientReport["marketPosts"][number] | null; waiting: number }> {
 	const [row, posts] = await Promise.all([readRow(db, pageId), postsToApprove(db, pageId)]);
-	const [best] = approvedFirst(planOfPage(made(row), posts));
-	return { website: row.website, idea: best && best.vote >= 0 ? best.opening : "", post: row.report?.marketPosts[0] ?? null, waiting: posts.filter((p) => p.opening && p.vote === 0).length };
+	const ideas = planOfPage(made(row), posts)?.ideas ?? [];
+	const market = row.report?.marketPosts ?? [];
+	const ofDay = <T extends { platform: string }>(list: readonly T[]) => list.filter((x) => x.platform === READ_ON[day.weekday]);
+	const [approved, open] = [1, 0].map((vote) => ideas.filter((i) => i.opening && i.vote === vote));
+	const good = approved.length ? approved : open;
+	const fit = ofDay(good);
+	return { website: row.website, idea: turnOf(fit.length ? fit : good, day)?.opening ?? "", post: ofDay(market)[0] ?? market[0] ?? null, waiting: posts.filter((p) => p.opening && p.vote === 0).length };
 }
 
 /** The plan a pipeline's `agent.steerList` names, when it is this person's: their own, or the plan page of a pipeline they are in or that they made. */

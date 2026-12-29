@@ -2,6 +2,8 @@ import { readFirstPartyInternalUserId } from "@/lib/auth/first-party-session";
 import type { PlanPackage, PlanResearch } from "@/lib/business/client-plan";
 import { SAMPLE_PLAN } from "@/lib/business/client-plan-sample";
 import { claudeFor, isSiteOwner, planPackages, shownResearch } from "@/lib/business/client-plan-store";
+import type { PlanWeek } from "@/lib/business/plan-week";
+import { planWeeks } from "@/lib/business/plan-week-store";
 import type { Goal } from "@/lib/onboarding/goals";
 import { usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
 import { promotionPageView, promotionVisitorRules } from "@/lib/pages/entries";
@@ -52,6 +54,8 @@ export interface PlanPageData {
 	packages: PlanPackage[];
 	pipeline: PlanPipeline | null;
 	links: PlanLink[];
+	/** The numbers of its accounts, the newest week first. */
+	weeks: PlanWeek[];
 	/** On a pipeline's plan: the site's header and footer around it, and on the site owner's own the layout they saved for clients. */
 	client: ClientPlanLayout | null;
 	/** Someone else's words on the owner's site: whoever reads it may report it to them. */
@@ -111,11 +115,12 @@ export async function planPage(name: string): Promise<PlanFound | "off" | "passw
 	if (!detail) return null;
 	const client = layout && { ...layout, blocks: owners ? layout.blocks : null, draft: owners && layout.draft };
 	const parts = edit ? ALL_PARTS : pipelineParts(page.blocks ?? (client?.blocks ? withPipelineBlocks(client.blocks, usualPipelineBlocks()) : null));
-	const [shown, packages, pipeline, links] = await Promise.all([
+	const [shown, packages, pipeline, links, weeks] = await Promise.all([
 		shownResearch(db, page.id, detail.plan.title.trim() || name),
 		owners ? planPackages(db) : [],
 		planPipeline(db, page, name, parts),
 		parts.links ? planLinks(db, page.id, viewer) : [],
+		parts.numbers ? planWeeks(db, page.id) : [],
 	]);
 	return {
 		detail,
@@ -138,6 +143,7 @@ export async function planPage(name: string): Promise<PlanFound | "off" | "passw
 			packages,
 			pipeline,
 			links,
+			weeks,
 			client,
 			report: !owners && !mine,
 		},

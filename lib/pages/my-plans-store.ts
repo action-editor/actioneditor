@@ -1,8 +1,14 @@
 /** Reads a person's plan pages and keeps which of them their email updates are about (my-plans.ts). Server only. */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { listSharedPipelines, roleSatisfies } from "@/lib/pipeline/access";
+import { listSharedPipelines, type PipelineRole, roleSatisfies } from "@/lib/pipeline/access";
 import { EMAILED_MAX, emailedOf, type MyPlans } from "./my-plans";
 import { listPlans } from "./plan-store";
+
+function rowsOf<T>({ data, error }: { data: unknown; error: { message: string } | null }): T[] {
+	if (error) throw new Error(error.message);
+	return (data ?? []) as T[];
+}
+type Pipeline = { id: string; name: string | null };
 
 export async function myPlans(db: SupabaseClient, userId: string): Promise<MyPlans> {
 	const [own, shared, { data: user }] = await Promise.all([
@@ -10,15 +16,18 @@ export async function myPlans(db: SupabaseClient, userId: string): Promise<MyPla
 		listSharedPipelines(db, userId),
 		db.from("users").select("email_plans, email_opt_in").eq("id", userId).maybeSingle<{ email_plans: string[] | null; email_opt_in: boolean | null }>(),
 	]);
-	const edited = shared.filter((s) => roleSatisfies(s.role, "editor")).map((s) => s.id);
-	const others = edited.length ? await db.from("pipeline_configs").select("id, name").in("id", edited) : { data: [], error: null };
-	const error = own.error ?? others.error;
-	if (error) throw new Error(error.message);
-	const pipelines = ([...(own.data ?? []), ...(others.data ?? [])] as { id: string; name: string | null }[]).map((p) => ({ id: p.id, name: p.name ?? "" }));
-	const name = new Map(pipelines.map((p) => [p.id, p.name]));
-	const plans = (await listPlans(db, userId, [...name.keys()])).map((p) => ({ ...p, pipeline: (p.pipelineId && name.get(p.pipelineId)) || "" }));
+	const others = shared.length ? rowsOf<Pipeline>(await db.from("pipeline_configs").select("id, name").in("id", shared.map((s) => s.id))) : [];
+	const role = new Map<string, PipelineRole>(shared.map((s) => [s.id, s.role]));
+	const pipelines = [...rowsOf<Pipeline>(own), ...others].map((p) => ({ id: p.id, name: p.name ?? "", role: role.get(p.id) ?? "owner" }));
+	const listed = await listPlans(db, userId, pipelines.map((p) => p.id));
+	const weekly = new Set(listed.length ? rowsOf<{ page_id: string }>(await db.from("plan_research").select("page_id").in("page_id", listed.map((p) => p.pageId)).not("weekly_usd", "is", null)).map((r) => r.page_id) : []);
+	const plans = listed.map((p) => {
+		const pipeline = pipelines.find((x) => x.id === p.pipelineId);
+		const mine = pipeline?.role ?? "owner";
+		return { ...p, pipeline: pipeline?.name ?? "", edit: roleSatisfies(mine, "editor"), approve: p.approvers !== "owner" || mine === "owner", weekly: weekly.has(p.pageId) };
+	});
 	const taken = new Set(plans.map((p) => p.pipelineId));
-	return { plans, pipelines: pipelines.filter((p) => !taken.has(p.id)), emailed: emailedOf(user?.email_plans ?? [], plans), newsletter: user?.email_opt_in === true };
+	return { plans, pipelines: pipelines.filter((p) => roleSatisfies(p.role, "editor") && !taken.has(p.id)).map(({ id, name }) => ({ id, name })), emailed: emailedOf(user?.email_plans ?? [], plans), newsletter: user?.email_opt_in === true };
 }
 
 /** Keeps which of their plans the emails are about, first to last; anything that is not a plan of theirs is left out. */

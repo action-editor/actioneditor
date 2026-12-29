@@ -1,15 +1,17 @@
 /**
- * What a person's email updates hold of their plans: the plans they chose, in their order, every field each
- * time so an old one is cleared, only on the list of someone who said yes to the newsletter; and the step of
- * BeeHiiv's automation that asks for it before an email goes out.
+ * What a person's email updates hold of their plans: the plans they chose, in their order, what is new on the
+ * day, every field each time so an old one is cleared, only on the list of someone who said yes to the
+ * newsletter; and the step of BeeHiiv's automation that asks for it before an email goes out.
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { announcePlans, PLAN_FIELDS, planFields } from "../lib/business/plan-mail";
+import { addDays, dayOf, today } from "../lib/business/plan-week";
 import type { MarketingEvent, MarketingProvider } from "../lib/marketing/types";
 import { EMAILED_MAX, emailedOf } from "../lib/pages/my-plans";
 import { chooseEmailed, myPlans } from "../lib/pages/my-plans-store";
 import { signPicture } from "../lib/pages/plan-passes";
+import { setSiteSettingsSnapshot, SITE_SETTING_DEFAULTS } from "../lib/site/settings";
 import type { FakeTables } from "./helpers/fake-tables";
 import { ask, CLIENT_PAGE, EDITOR, MAKER, OPEN_PAGE, OTHER, OTHERS_PAGE, OWN_PAGE, planWorld, SCHEDULED, SECOND_PIPELINE, useSite, VIEWER, WAITING } from "./helpers/plan-world";
 
@@ -19,6 +21,7 @@ let beehiiv: Array<{ method: string; path: string; body: Record<string, unknown>
 beforeEach(() => {
 	db = planWorld();
 	beehiiv = [];
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
 	restore = useSite(
 		() => db,
 		async (request) => {
@@ -44,7 +47,8 @@ beforeEach(() => {
 });
 afterEach(() => restore());
 
-const told = async (who: string) => Object.fromEntries((await planFields(db.client, await myPlans(db.client, who))).map((f) => [f.name, f.value]));
+const [MONDAY, TUESDAY, WEDNESDAY, THURSDAY, FRIDAY, SATURDAY] = [0, 1, 2, 3, 4, 5].map((n) => dayOf(addDays(today().week, n)));
+const told = async (who: string, day = MONDAY) => Object.fromEntries((await planFields(db.client, await myPlans(db.client, who), day)).map((f) => [f.name, f.value]));
 const until = async (done: () => boolean) => {
 	for (let i = 0; i < 200 && !done(); i++) await new Promise((next) => setTimeout(next, 5));
 };
@@ -52,15 +56,20 @@ const until = async (done: () => boolean) => {
 test("until someone chooses, their emails are about the plan they had first", async () => {
 	const mine = await myPlans(db.client, MAKER);
 	assert.deepEqual([mine.plans.map((p) => p.id), mine.emailed, mine.newsletter, mine.pipelines.map((p) => p.id)], [["jane-homes", "own-plan"], [OWN_PAGE], true, [SECOND_PIPELINE]]);
-	// Who may edit a pipeline has its plan too; who may only look has none.
-	assert.deepEqual([(await myPlans(db.client, EDITOR)).emailed, (await myPlans(db.client, VIEWER)).plans, (await myPlans(db.client, OTHER)).emailed], [[CLIENT_PAGE], [], [OTHERS_PAGE]]);
+	// Whoever the pipeline is shared with has its plan too: a client who may only look, to read and to approve.
+	const [editor, viewer, other] = await Promise.all([EDITOR, VIEWER, OTHER].map((who) => myPlans(db.client, who)));
+	assert.deepEqual([editor.emailed, viewer.emailed, other.emailed], [[CLIENT_PAGE], [CLIENT_PAGE], [OTHERS_PAGE]]);
+	assert.deepEqual([mine, editor, viewer].map((m) => m.plans[0]).map((p) => [p.edit, p.approve, p.weekly]), [[true, true, false], [true, true, false], [false, true, false]]);
+	assert.deepEqual([editor.pipelines, viewer.pipelines], [[], []]);
 	assert.deepEqual(emailedOf([], []), []);
+	// One of their own comes before an older one that is only shared with them.
+	assert.deepEqual(emailedOf([], [{ pageId: "shared", createdAt: "2026-01-01", edit: false }, { pageId: "own", createdAt: "2026-02-01", edit: true }]), ["own"]);
 });
 
 test("they choose up to five of their own plans, in their order", async () => {
 	const { emailed } = await chooseEmailed(db.client, MAKER, [CLIENT_PAGE, OTHERS_PAGE, OPEN_PAGE, OWN_PAGE, CLIENT_PAGE, 7]);
 	assert.deepEqual([emailed, db.tables.users.find((u) => u.id === MAKER)?.email_plans], [[CLIENT_PAGE, OWN_PAGE], [CLIENT_PAGE, OWN_PAGE]]);
-	const many = Array.from({ length: 9 }, (_, i) => ({ pageId: `p${i}`, createdAt: "" }));
+	const many = Array.from({ length: 9 }, (_, i) => ({ pageId: `p${i}`, createdAt: "", edit: true }));
 	assert.equal(emailedOf(many.map((p) => p.pageId), many).length, EMAILED_MAX);
 	// One that is gone since makes room, and with none left it is the first again.
 	db.tables.pages = db.tables.pages.filter((p) => p.id !== CLIENT_PAGE);
@@ -70,7 +79,7 @@ test("they choose up to five of their own plans, in their order", async () => {
 
 test("the fields tell of each plan, and every field is there each time", async () => {
 	await chooseEmailed(db.client, MAKER, [CLIENT_PAGE, OWN_PAGE]);
-	const fields = await planFields(db.client, await myPlans(db.client, MAKER));
+	const fields = await planFields(db.client, await myPlans(db.client, MAKER), MONDAY);
 	assert.deepEqual(fields.map((f) => f.name), [...PLAN_FIELDS]);
 	assert.equal(new Set(PLAN_FIELDS).size, PLAN_FIELDS.length);
 	for (const { name, value } of fields) assert.ok(typeof value === "string" && value.length <= 500 && !value.includes("\n"), name);
@@ -79,18 +88,67 @@ test("the fields tell of each plan, and every field is there each time", async (
 	assert.deepEqual([f.plan_1_post_link, f.plan_1_post_views, f.plan_1_post_times, f.plan_1_post.length], ["https://www.instagram.com/p/9", "1,234,567", "9.3", 200]);
 	assert.deepEqual([f.plan_2_name, f.plan_2_website, f.plan_2_waiting, f.plan_2_video_1], ["own-plan", "", "0", ""]);
 	assert.ok(PLAN_FIELDS.filter((name) => /^plan_[345]_/.test(name)).every((name) => f[name] === ""));
+	// A plan that is there has an address in every link and picture, whatever it has to tell: an empty one breaks the email.
+	for (const name of PLAN_FIELDS.filter((n) => /^plan_[12]_.*(link|picture)$/.test(n))) assert.match(f[name], /^https:\/\//, name);
+	assert.deepEqual([f.plan_2_post_link, f.plan_2_best_link, f.plan_2_video_3_link, f.plan_2_video_3_picture], ["https://site.example/plan/own-plan", "https://site.example/plan/own-plan", "https://site.example/plan/own-plan", "https://site.example/landing/email-none.png"]);
+});
+
+const numbers = (platform: string, week: string, views: number, over = {}) => ({ page_id: CLIENT_PAGE, platform, week, read_at: `${week}T12:00:00Z`, accounts: ["jane"], posts: 3, views, likes: 9, comments: 1, shares: null, best: { accountId: "", account: "jane", platform, url: `https://www.${platform}.com/best`, text: "Tour", postedAt: null, views, likes: 9, comments: 1, shares: null, times: 4.25, sourceUrl: "" }, ...over });
+
+test("each day has its own network, post and idea, and says whether there is anything new to send", async () => {
+	await chooseEmailed(db.client, MAKER, [CLIENT_PAGE]);
+	const report = db.tables.plan_research[0].report as { ideas: unknown[]; marketPosts: Array<Record<string, unknown>> };
+	report.marketPosts.push({ ...report.marketPosts[0], platform: "tiktok", account: "onTikTok", url: "https://www.tiktok.com/@a/video/1" });
+	report.ideas = ["One", "Two", "Three"].map((opening) => ({ opening, style: "", format: "", platform: opening === "Three" ? "tiktok" : "", why: "", sourceUrl: "" }));
+	db.tables.plan_numbers = [numbers("facebook", addDays(MONDAY.week, -7), 1000), numbers("facebook", MONDAY.week, 1350), numbers("tiktok", MONDAY.week, 40000)];
+	const shown = async (day: typeof MONDAY) => {
+		const f = await told(MAKER, day);
+		return [f.plan_1_places, f.plan_1_posts, f.plan_1_views, f.plan_1_change, f.plan_1_best_link];
+	};
+	assert.deepEqual(await shown(MONDAY), ["Facebook", "3", "1,350", "+35%", "https://www.facebook.com/best"]);
+	assert.deepEqual(await shown(TUESDAY), ["TikTok", "3", "40,000", "", "https://www.tiktok.com/best"]);
+	assert.deepEqual((await shown(FRIDAY)).slice(0, 4), ["Facebook, TikTok", "6", "41,350", "+35%"]);
+	const [monday, tuesday, wednesday] = [await told(MAKER, MONDAY), await told(MAKER, TUESDAY), await told(MAKER, WEDNESDAY)];
+	assert.deepEqual([tuesday.plan_1_idea, tuesday.plan_1_post_link, monday.plan_1_post_link, monday.plan_1_best, monday.plan_1_best_times], ["Three", "https://www.tiktok.com/@a/video/1", "https://www.instagram.com/p/9", "jane: Tour", "4.3"]);
+	assert.notEqual(monday.plan_1_idea, wednesday.plan_1_idea);
+
+	// Videos wait: every day has news. Once they are answered, only a day with numbers of its own does, and the last of the week.
+	assert.equal((await told(MAKER, SATURDAY)).plan_news, "yes");
+	db.tables.pipeline_queue = [];
+	Object.assign(db.tables.pipeline_configs[0], { generation_settings: {} });
+	const news = async () => (await Promise.all([MONDAY, TUESDAY, THURSDAY, FRIDAY, SATURDAY].map((day) => told(MAKER, day)))).map((f) => f.plan_news);
+	assert.deepEqual(await news(), ["yes", "yes", "", "yes", ""]);
+	db.tables.plan_numbers = [];
+	assert.deepEqual(await news(), ["", "", "", "yes", ""]);
+	Object.assign(db.tables.plan_research[0], { report: null, made_at: null });
+	assert.deepEqual(await news(), ["", "", "", "", ""]);
+});
+
+test("an approved idea is told before the others, and one turned down never", async () => {
+	await chooseEmailed(db.client, MAKER, [CLIENT_PAGE]);
+	const post = (title: string, post_status: string) => ({ id: title, page_id: CLIENT_PAGE, page_key: "jane-homes", entry_type: "content", parent_id: null, position: 0, created_at: "2026-12-28T00:00:00Z", block: { is_post: true, title, body: "", post_status } });
+	db.tables.page_entries = [post("Turned down", "rejected"), post("Good one", "approved")];
+	const ideas = async () => new Set(await Promise.all([MONDAY, TUESDAY, THURSDAY, FRIDAY].map(async (day) => (await told(MAKER, day)).plan_1_idea)));
+	assert.deepEqual([...(await ideas())], ["Good one"]);
+	db.tables.page_entries = [post("Turned down", "rejected"), post("What $900k buys\nhere", "rejected")];
+	assert.deepEqual([...(await ideas())], [""]);
 });
 
 test("its videos wait in the email until someone answers, each with a picture and a link that answers nothing by itself", async () => {
 	await chooseEmailed(db.client, MAKER, [CLIENT_PAGE]);
 	const f = await told(MAKER);
-	assert.deepEqual([f.plan_1_waiting, f.plan_1_video_1, f.plan_1_video_2, f.plan_1_video_3, f.plan_1_video_3_picture], ["3", "Three things buyers miss", "Tour of the kitchen", "", ""]);
+	assert.deepEqual([f.plan_1_waiting, f.plan_1_video_1, f.plan_1_video_2, f.plan_1_video_3, f.plan_1_video_3_picture], ["3", "Three things buyers miss", "Tour of the kitchen", "", "https://site.example/landing/email-none.png"]);
 	assert.equal(f.plan_1_video_2_link, `https://site.example/plan/jane-homes#video-${WAITING}`);
 	assert.match(f.plan_1_video_2_picture, /^https:\/\/site\.example\/api\/plan-picture\/[\w-]+\.[\w-]+$/);
 	const { POST } = await import("../app/api/plan/[planId]/items/route");
 	await ask(POST, "POST", { planId: "jane-homes" }, null, { key: `video:${SCHEDULED}`, status: "approved" });
 	const after = await told(MAKER);
-	assert.deepEqual([after.plan_1_waiting, after.plan_1_video_1, after.plan_1_video_2, after.plan_1_video_2_link], ["2", "Tour of the kitchen", "", ""]);
+	assert.deepEqual([after.plan_1_waiting, after.plan_1_video_1, after.plan_1_video_2, after.plan_1_video_2_link], ["2", "Tour of the kitchen", "", "https://site.example/plan/jane-homes"]);
+	// Where only the owner approves, nobody else is asked to.
+	assert.equal((await told(VIEWER)).plan_1_waiting, "2");
+	Object.assign(db.tables.pages.find((p) => p.id === CLIENT_PAGE)?.data as object, { approvers: "owner" });
+	const [client, owner] = [await told(VIEWER), await told(MAKER)];
+	assert.deepEqual([client.plan_1_waiting, client.plan_1_video_1, client.plan_news, owner.plan_1_waiting], ["0", "", "", "2"]);
 });
 
 test("a picture opens for a mail app that has its name, and is the site's own where the video has none", async () => {
@@ -113,9 +171,9 @@ test("a picture opens for a mail app that has its name, and is the site's own wh
 test("nothing is told of anyone who did not say yes to the newsletter", async () => {
 	const events: MarketingEvent[] = [];
 	const provider = { id: "test", label: "Test", configured: () => true, recordsSignUps: false, handle: async (_: unknown, event: MarketingEvent) => (events.push(event), null) } as MarketingProvider;
-	for (const who of [VIEWER, EDITOR, OTHER]) await announcePlans(db.client, who, [provider]);
+	for (const who of [VIEWER, EDITOR, OTHER]) await announcePlans(db.client, who, MONDAY, [provider]);
 	assert.equal(events.length, 0);
-	await announcePlans(db.client, MAKER, [provider]);
+	await announcePlans(db.client, MAKER, MONDAY, [provider]);
 	assert.deepEqual(events.map((e) => [e.type, e.type === "plans" && e.newsletter, e.type === "plans" && e.fields.length]), [["plans", true, PLAN_FIELDS.length]]);
 	const { beehiivMarketingProvider } = await import("../integrations/beehiiv/provider");
 	const contact = { userId: MAKER, email: "maker@site.example", name: null };

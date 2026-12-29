@@ -29,6 +29,8 @@ export interface ClientReport {
 	rules: ContentPlan["rules"];
 	ownPosts: RankedPost[];
 	marketPosts: RankedPost[];
+	/** When the posts were read again after the report was made. */
+	postsAt?: string;
 	/** Missing from a report made before this was kept. */
 	watch?: WatchedAccount[];
 }
@@ -90,6 +92,9 @@ export interface PlanResearch {
 	madeAt: string;
 	report: ClientReport;
 }
+
+/** The day its page says it is of: when it was made, or its posts were read again. */
+export const dayOfPlan = ({ madeAt, report }: Pick<PlanResearch, "madeAt" | "report">): string => (report.postsAt && report.postsAt > madeAt ? report.postsAt : madeAt);
 
 const STEER = "content-plan:plan:";
 /** What a pipeline's `agent.steerList` holds to be steered by what is on this plan page (its `pages` id). */

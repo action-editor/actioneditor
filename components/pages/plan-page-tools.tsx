@@ -162,7 +162,7 @@ export function PlanPageTools({
 					{open ? (
 						// The pickers and buttons of the editor, in its colours.
 						<div id={`${id}-${open}`} className="openreel-editor max-w-2xl border-t border-gray-5 pt-4">
-							{open === "research" ? <PlanResearch plan={planId} onMade={reload} /> : open === "link" ? <PlanLinkSettings plan={planId} on={page.on} hasPassword={page.hasPassword} approvers={page.approvers} owner={page.owner} hasPipeline={page.hasPipeline} onChanged={onSaved} onRemoved={() => window.location.assign("/plan")} /> : <PipelineOf plan={planId} />}
+							{open === "research" ? <PlanResearch plan={planId} own={page.mine} onMade={reload} onRead={reload} /> : open === "link" ? <PlanLinkSettings plan={planId} on={page.on} hasPassword={page.hasPassword} approvers={page.approvers} owner={page.owner} hasPipeline={page.hasPipeline} onChanged={onSaved} onRemoved={() => window.location.assign("/plan")} /> : <PipelineOf plan={planId} />}
 						</div>
 					) : null}
 				</>

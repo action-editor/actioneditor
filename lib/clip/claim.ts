@@ -309,6 +309,8 @@ export async function finalizeClaim(params: {
 	if (res.status === 409) return { ok: false, claimLost: true };
 	if (!res.ok) return { ok: false };
 	const json = await res.json();
+	const { keepStill } = await import("./still");
+	await keepStill(params.id, params.trimmedVideoUrl);
 	return { ok: true, item: json.item };
 }
 

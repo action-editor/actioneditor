@@ -20,7 +20,7 @@ interface WebhooksView {
 
 const PORTAL = "https://marketplace.gohighlevel.com";
 
-function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
+export function Copy({ text, label = "Copy" }: { text: string; label?: string }) {
 	const [done, setDone] = useState(false);
 	return (
 		<button

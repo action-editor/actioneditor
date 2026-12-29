@@ -142,6 +142,8 @@ export interface PlanPage {
 	blocks: PageBlock[] | null;
 }
 
+const approversOf = (kept: unknown): Approvers => APPROVERS.find((a) => a === kept) ?? "link";
+
 export async function promotionPage(db: SupabaseClient, id: string): Promise<{ plan: ReturnType<typeof toPlanRow>; page: PlanPage } | null> {
 	const row = await planPage(db, PROMOTION_KIND.id, id);
 	if (!row) return null;
@@ -156,7 +158,7 @@ export async function promotionPage(db: SupabaseClient, id: string): Promise<{ p
 			pipelineId: row.pipeline_id,
 			on: row.status !== "hidden",
 			password: typeof password === "string" ? password : null,
-			approvers: APPROVERS.find((a) => a === approvers) ?? "link",
+			approvers: approversOf(approvers),
 			blocks: storedBlocks(row.blocks),
 		},
 	};
@@ -217,12 +219,13 @@ export interface PlanListed {
 	title: string;
 	pipelineId: string | null;
 	on: boolean;
+	approvers: Approvers;
 	createdAt: string;
 	updatedAt: string;
 }
 
 const LIST_COLUMNS = "id, slug, data, status, pipeline_id, created_at, updated_at";
-const toListed = (r: Omit<PageRow, "blocks" | "created_by">): PlanListed => ({ id: r.slug, pageId: r.id, title: str(r.data?.title), pipelineId: r.pipeline_id, on: r.status !== "hidden", createdAt: r.created_at, updatedAt: r.updated_at });
+const toListed = (r: Omit<PageRow, "blocks" | "created_by">): PlanListed => ({ id: r.slug, pageId: r.id, title: str(r.data?.title), pipelineId: r.pipeline_id, on: r.status !== "hidden", approvers: approversOf(r.data?.approvers), createdAt: r.created_at, updatedAt: r.updated_at });
 
 /** The plans this person made, newest change first: those of no pipeline, and those of `pipelines`. */
 export async function listPlans(db: SupabaseClient, userId: string, pipelines: readonly string[]): Promise<PlanListed[]> {

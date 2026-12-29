@@ -338,7 +338,8 @@
 				"clips": "Ainda não há vídeos nem ideias de clipes no pipeline.",
 				"calendar": "Nada foi agendado ou publicado ainda.",
 				"accounts": "O pipeline ainda não publica em nenhuma conta.",
-				"sources": "O pipeline ainda não tem vídeos próprios."
+				"sources": "O pipeline ainda não tem vídeos próprios.",
+				"numbers": "As publicações de nenhuma semana foram lidas ainda. Isso se faz em Análise."
 			}
 		}
 	},

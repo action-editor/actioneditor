@@ -212,6 +212,8 @@
 		"others": "Your other plans",
 		"add": "Add",
 		"addName": "Add {name}",
-		"full": "{max} are chosen. Take one out to add another."
+		"full": "{max} are chosen. Take one out to add another.",
+		"weeklyOn": "Numbers every week: on",
+		"weeklyOff": "Numbers every week: off"
 	}
 }

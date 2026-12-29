@@ -39,6 +39,8 @@ export interface PlanItem extends Said {
 	text: string;
 	/** Where it plays; null when there is nothing to play. */
 	src: string | null;
+	/** A still of it, shown before it plays. */
+	poster: string | null;
 	seconds: number | null;
 	/** The recording a clip idea is from. */
 	source: string;
@@ -114,10 +116,10 @@ export function addBefore(blocks: readonly PageBlock[], types: readonly string[]
 export const withPipelineBlocks = (blocks: readonly PageBlock[], added: readonly PageBlock[]): PageBlock[] => (blocks.some((b) => PIPELINE_BLOCKS.includes(b.type)) ? [...blocks] : addBefore(blocks, ["client-plan", "plan-platforms", "packages", "estimator"], added));
 
 /**
- * What of its pipeline and its links a page shows, for the server to load no more than that for people who
- * only have the link. `blocks` null: the usual layout.
+ * What of its pipeline, its links and its weekly numbers a page shows, for the server to load no more than
+ * that for people who only have the link. `blocks` null: the usual layout.
  */
-export function pipelineParts(blocks: readonly PageBlock[] | null): { videos: boolean; ideas: boolean; dates: boolean; accounts: boolean; sources: boolean; logo: boolean; links: boolean } {
+export function pipelineParts(blocks: readonly PageBlock[] | null): { videos: boolean; ideas: boolean; dates: boolean; accounts: boolean; sources: boolean; logo: boolean; links: boolean; numbers: boolean } {
 	const shown = blocks?.filter((b) => !b.hidden);
 	const has = (type: string) => shown?.some((b) => b.type === type) ?? false;
 	const clips = shown?.filter((b) => b.type === "plan-videos").map((b) => b.props.show);
@@ -129,8 +131,9 @@ export function pipelineParts(blocks: readonly PageBlock[] | null): { videos: bo
 		sources: has("plan-sources"),
 		logo: shown?.some((b) => b.type === "plan-letter" && b.props.logo === "pipeline") ?? false,
 		links: shown ? has("plan-links") : true,
+		numbers: shown ? has("plan-numbers") : true,
 	};
 }
 
 /** For whoever edits a page: a block they add has something in it at once. */
-export const ALL_PARTS: ReturnType<typeof pipelineParts> = { videos: true, ideas: true, dates: true, accounts: true, sources: true, logo: true, links: true };
+export const ALL_PARTS: ReturnType<typeof pipelineParts> = { videos: true, ideas: true, dates: true, accounts: true, sources: true, logo: true, links: true, numbers: true };

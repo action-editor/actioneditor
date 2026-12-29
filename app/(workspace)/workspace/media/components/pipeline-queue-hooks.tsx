@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { keepStills } from "@/lib/clip/still";
 import { useVisiblePoll } from "@/lib/hooks/use-visible-poll";
 import { onPostsChanged } from "@/lib/pipeline/posts-changed";
 import { useInternalUserId, usePagePresence } from "./use-page-presence";
@@ -51,6 +52,7 @@ export function accountLabel(a: Pick<SocialConnection, "display_name" | "platfor
 
 export interface PipelineQueueItem {
 	id: string;
+	user_id: string;
 	status: string;
 	source_video_url: string;
 	source_video_name: string | null;
@@ -61,6 +63,8 @@ export interface PipelineQueueItem {
 	clip_reason: string | null;
 	suggested_platform: string;
 	trimmed_video_url: string | null;
+	/** A still of that video (lib/clip/still.ts). */
+	still_url?: string | null;
 	template_id: string | null;
 	social_meta: Record<string, unknown>;
 	selected_account_ids: string[];
@@ -183,6 +187,8 @@ export function usePipelineQueue(enabled: boolean, statusFilter?: string, pipeli
 
 	const userId = useInternalUserId();
 	usePagePresence({ userId });
+	// Stills are kept with the videos, in their owner's storage.
+	useEffect(() => keepStills(items.filter((item) => item.user_id === userId)), [items, userId]);
 
 	// Rows change elsewhere too (another device claims or finishes a clip, a
 	// teammate reviews one, a machine renders one): re-read while on screen.

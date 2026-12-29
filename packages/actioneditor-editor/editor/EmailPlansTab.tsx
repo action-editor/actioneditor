@@ -4,11 +4,18 @@ import { Button } from "@actioneditor/ui";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
+import { PlanWeekly } from "@/components/plans/plan-weekly";
 import { joinNewsletter } from "@/lib/onboarding/client";
 import { EMAILED_MAX, type MyPlan, type MyPlans } from "@/lib/pages/my-plans";
-import { loadMyPlans, saveEmailPlans } from "@/lib/pages/plan-browser";
+import { KEYS_HREF, loadMyPlans, saveEmailPlans } from "@/lib/pages/plan-browser";
 
-/** Research → Email updates: which of the person's plan pages their emails tell about, first to last (lib/pages/my-plans.ts). */
+const keys = (words: ReactNode) => (
+	<a className="text-(--brand-text) underline underline-offset-2" href={KEYS_HREF} target="_blank" rel="noopener">
+		{words}
+	</a>
+);
+
+/** Research → Email updates: which of the person's plan pages their emails tell about, first to last (lib/pages/my-plans.ts), and whose numbers are read for them each week. */
 export function EmailPlansTab() {
 	const t = useTranslations("research.updates");
 	const plan = useTranslations("publicPages.planIndex");
@@ -54,6 +61,7 @@ export function EmailPlansTab() {
 				{p.pipeline ? <p className="break-words text-1 text-text-secondary">{plan("pipeline", { name: p.pipeline })}</p> : null}
 			</div>
 			<div className="flex shrink-0 items-center gap-1">{buttons}</div>
+			{place && p.edit ? <Weekly plan={p} onSwitch={load} /> : null}
 		</li>
 	);
 	const chosen = emailed.flatMap((id) => mine.plans.find((p) => p.pageId === id) ?? []);
@@ -115,5 +123,21 @@ export function EmailPlansTab() {
 				</section>
 			) : null}
 		</div>
+	);
+}
+
+/** The weekly numbers of one of their own plans; read once it is opened. */
+function Weekly({ plan, onSwitch }: { plan: MyPlan; onSwitch: () => void }) {
+	const t = useTranslations("research.updates");
+	const [open, setOpen] = useState(false);
+	return (
+		<details className="basis-full text-2" onToggle={(e) => setOpen(e.currentTarget.open)}>
+			<summary className="cursor-pointer text-1 text-text-secondary">{t(plan.weekly ? "weeklyOn" : "weeklyOff")}</summary>
+			{open ? (
+				<div className="pt-3">
+					<PlanWeekly plan={plan.id} keys={keys} onSwitch={onSwitch} />
+				</div>
+			) : null}
+		</details>
 	);
 }

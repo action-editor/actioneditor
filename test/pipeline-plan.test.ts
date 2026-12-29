@@ -94,9 +94,9 @@ test("the page shows what waits, what is planned and what was posted, and not wh
 
 test("only the parts a page's blocks show are read for it", () => {
 	const block = (type: string, props = {}, hidden = false): PageBlock => ({ id: type, type, props, ...(hidden ? { hidden } : {}) });
-	assert.deepEqual(pipelineParts(null), { videos: true, ideas: true, dates: true, accounts: false, sources: false, logo: false, links: true });
-	assert.deepEqual(pipelineParts([block("text"), block("plan-calendar", {}, true)]), { videos: false, ideas: false, dates: false, accounts: false, sources: false, logo: false, links: false });
-	assert.deepEqual(pipelineParts([block("plan-videos", { show: "ideas" }), block("plan-letter", { logo: "pipeline" })]), { videos: false, ideas: true, dates: false, accounts: false, sources: false, logo: true, links: false });
+	assert.deepEqual(pipelineParts(null), { videos: true, ideas: true, dates: true, accounts: false, sources: false, logo: false, links: true, numbers: true });
+	assert.deepEqual(pipelineParts([block("text"), block("plan-calendar", {}, true)]), { videos: false, ideas: false, dates: false, accounts: false, sources: false, logo: false, links: false, numbers: false });
+	assert.deepEqual(pipelineParts([block("plan-videos", { show: "ideas" }), block("plan-letter", { logo: "pipeline" })]), { videos: false, ideas: true, dates: false, accounts: false, sources: false, logo: true, links: false, numbers: false });
 	const added = [block("plan-videos"), block("plan-calendar")];
 	assert.deepEqual(withPipelineBlocks([block("hero"), block("packages")], added).map((b) => b.type), ["hero", "plan-videos", "plan-calendar", "packages"]);
 	for (const type of PIPELINE_BLOCKS) assert.deepEqual(withPipelineBlocks([block(type)], added).map((b) => b.type), [type]);

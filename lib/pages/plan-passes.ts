@@ -2,7 +2,7 @@
  * What a browser or an email holds about a plan at /plan/<name>, signed here so nobody can write one:
  * that the plan's password was given (a cookie, until the password changes), that a plan started
  * without an account was started there (kept by the page, so its maker can put it on a pipeline once
- * they have an account), and which video a picture in an email is of. Server only.
+ * they have an account), which video a picture in an email is of, and which reading of posts is over. Server only.
  */
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "node:crypto";
 import { signState, verifyState } from "@/lib/ghl/sso";
@@ -51,4 +51,12 @@ export const signPicture = (queueId: string): string => signState({ k: "plan-pic
 export function pictured(name: string): string | null {
 	const said = verifyState<{ k?: unknown; q?: unknown; exp?: unknown }>(name);
 	return said?.k === "plan-picture" && typeof said.q === "string" && typeof said.exp === "number" && said.exp > Date.now() ? said.q : null;
+}
+
+/** The name Apify calls when a reading of plans' numbers is over (/api/plan-read/<name>); `date`: the day it is for. */
+export const signReading = (reading: string, date: string): string => signState({ k: "plan-read", r: reading, d: date, exp: Date.now() + 2 * DAY });
+
+export function readingOf(name: string): { reading: string; date: string } | null {
+	const said = verifyState<{ k?: unknown; r?: unknown; d?: unknown; exp?: unknown }>(name);
+	return said?.k === "plan-read" && typeof said.r === "string" && typeof said.d === "string" && typeof said.exp === "number" && said.exp > Date.now() ? { reading: said.r, date: said.d } : null;
 }

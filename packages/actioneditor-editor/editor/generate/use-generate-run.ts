@@ -31,6 +31,7 @@ import {
 import type { CaptionWord } from "@/lib/bulk-generate/combine";
 import type { FootageGap } from "@/lib/clip/timing";
 import { runSttOnVideo } from "@/lib/clip/pipeline";
+import { keepStill } from "@/lib/clip/still";
 import { spanHasOwnFile } from "@/lib/bulk-generate/clip-spans";
 import { resolveWindowToPart } from "@/lib/bulk-generate/source-parts";
 import { reframeClipToRatios } from "@/lib/bulk-generate/reframe-clip";
@@ -962,6 +963,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			const body = (await res.json().catch(() => null)) as {
 				item?: { id?: string };
 			} | null;
+			await keepStill(body?.item?.id, r.videoUrl);
 			return { queueItemId: body?.item?.id, durationSec };
 		},
 		[pipelineId, pipelineName, transcribeVideo, deviceQueue],

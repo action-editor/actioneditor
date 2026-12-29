@@ -180,7 +180,8 @@
 			"affiliates": "Afiliados",
 			"payments": "Pagos y correo",
 			"tutorials": "Tutoriales",
-			"ai": "IA del sitio"
+			"ai": "IA del sitio",
+			"emails": "Correos de planes"
 		},
 		"signInButton": "Iniciar sesión",
 		"saved": {

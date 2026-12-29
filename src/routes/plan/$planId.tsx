@@ -5,6 +5,7 @@ import { PlanClient } from "@/app/(shared)/plan/[planId]/plan-client";
 import planCss from "@/app/(shared)/plan/plan.css?url";
 import marketingCss from "@/app/theme/marketing.css?url";
 import { PlanPassword, SamplePlanPage, SharedPlanMissing } from "@/components/shared-plan-page";
+import { dayOfPlan } from "@/lib/business/client-plan";
 import { fillWords } from "@/lib/pages/client-plan-seed";
 import { translateIdError } from "@/lib/social/id-error-key";
 import { parsePlanId } from "@/lib/social/promotion-plan";
@@ -47,7 +48,7 @@ const getPlanPage = createServerFn({ method: "GET" })
 		const { detail, page } = found;
 		const view = await planView(planId, page.edit);
 		const name = detail.plan.title.trim();
-		const words = { name, date: (page.research?.madeAt ?? detail.plan.created_at).slice(0, 10) };
+		const words = { name, date: (page.research ? dayOfPlan(page.research) : detail.plan.created_at).slice(0, 10) };
 		// What the site's owner wrote for the preview of the link, else the plan's own title after the product name.
 		const title = page.client ? fillWords(page.client.title, words) || name : name && `${brand} - ${name}`;
 		return {

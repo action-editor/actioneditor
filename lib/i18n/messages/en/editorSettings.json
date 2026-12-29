@@ -472,6 +472,13 @@
 				"title": "Title",
 				"sub": "Text under the title"
 			},
+			"plan-numbers": {
+				"_name": "Numbers by week",
+				"_summary": "What the plan's accounts posted each week, and what it got",
+				"title": "Title",
+				"sub": "Text under the title",
+				"max": "Weeks to show at most"
+			},
 			"plan-links": {
 				"_name": "Links to send",
 				"_summary": "Where anyone with the page leaves footage, folders and pages",

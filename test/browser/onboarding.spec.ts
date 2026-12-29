@@ -4,6 +4,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { build } from "esbuild";
+import { type PlanEmail, planEmail, previewOf } from "../../lib/business/plan-email";
 import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, type SpecBundle, specBundle, specBundleOutput, specResolve } from "./harness";
 
 /** The first-visit question comes before the Welcome tour, once, and never stands in anyone's way. */
@@ -786,7 +787,7 @@ function planData(over: Record<string, unknown> = {}) {
 				template: null,
 			},
 			view: { layout: { main: [], side: [], full: [] }, visitors: { comments: true, contentRows: false, blocks: [] }, entries: [] },
-			page: { edit: false, mine: false, locked: true, on: true, hasPassword: false, approvers: "link", owner: false, approve: true, hasPipeline: true, unclaimed: false, signedIn: false, build: false, adding: true, blocks: null, goals: [], research: null, packages: [], pipeline: null, links: [], client: { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks: null }, report: false, ...over },
+			page: { edit: false, mine: false, locked: true, on: true, hasPassword: false, approvers: "link", owner: false, approve: true, hasPipeline: true, unclaimed: false, signedIn: false, build: false, adding: true, blocks: null, goals: [], research: null, weeks: [], packages: [], pipeline: null, links: [], client: { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks: null }, report: false, ...over },
 		},
 	};
 }
@@ -809,6 +810,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 async function research(page: Page, over: Record<string, unknown> = {}) {
 	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], industry: "", area: "world", place: "", madeAt: null, running: false, industries: [{ id: "real-estate", label: "Real estate" }], signedIn: true, claude: "own", free: null, hasApify: true, shared: { claude: false, apify: false }, ...over };
 	const done = { state, saved: [] as unknown[], steps: [] as string[], joined: 0, keyWorks: true };
+	await weekly(page);
 	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/research`, (route) => {
 		if (route.request().method() === "PATCH") {
 			const change = route.request().postDataJSON() as { accounts?: string[] };
@@ -835,10 +837,29 @@ async function research(page: Page, over: Record<string, unknown> = {}) {
 	return done;
 }
 
+/** The weekly readings of the plans, on the server. */
+async function weekly(page: Page, over: Record<string, unknown> = {}) {
+	const read = (platform: string, weekday: number, usd: number, readAt: string | null) => ({ platform, weekday, usd, readAt });
+	const state: Record<string, unknown> = { offered: true, usd: null, by: null, spent: 0, hasApify: true, reads: [read("facebook", 1, 0.25, null), read("instagram", 4, 0.14, "2026-12-24T14:00:00Z")], ...over };
+	const limits: Array<number | null> = [];
+	await page.route(`${HARNESS_ORIGIN}/api/plan/*/research/weekly`, (route) => {
+		if (route.request().method() === "PUT") {
+			const { usd } = route.request().postDataJSON() as { usd: number | null };
+			limits.push(usd);
+			if (usd !== null && usd > 1000) return route.fulfill(json({ problem: "usd" }, 400));
+			Object.assign(state, { usd, by: usd === null ? null : "me" });
+		}
+		return route.fulfill(json(state));
+	});
+	return { state, limits };
+}
+
+const VIDEO = path.join(import.meta.dirname, "fixtures", "vision-preview-60s.webm");
+const PICTURE = path.join(import.meta.dirname, "..", "..", "public", "landing", "short-form-600.webp");
 const ITEMS = [
-	{ key: "video:a1", kind: "video", title: "Three things buyers miss", text: "Look up.\n\n#homes", src: "https://files.example/a1.mp4", seconds: 34, source: "", posts: [{ platform: "instagram", account: "janehomes", text: "" }], at: "2027-01-04T14:00:00Z", answer: { status: "approved", by: "Jane", at: "2026-12-28T10:00:00Z" }, comments: [] },
-	{ key: "video:a2", kind: "video", title: "Tour of the kitchen", text: "", src: "https://files.example/a2.mp4", seconds: 21, source: "", posts: [], at: null, answer: null, comments: [{ id: "c1", by: "Sam", text: "Can the price be first?", at: "2026-12-28T10:00:00Z" }] },
-	{ key: "clip:b1", kind: "clip", title: "Why listings sit", text: "Most sit because of the first photo.", src: null, seconds: 40, source: "Interview", posts: [], at: null, answer: null, comments: [] },
+	{ key: "video:a1", kind: "video", title: "Three things buyers miss", text: "Look up.\n\n#homes", src: "https://files.example/a1.mp4", poster: "https://files.example/a1.jpg", seconds: 34, source: "", posts: [{ platform: "instagram", account: "janehomes", text: "" }], at: "2027-01-04T14:00:00Z", answer: { status: "approved", by: "Jane", at: "2026-12-28T10:00:00Z" }, comments: [] },
+	{ key: "video:a2", kind: "video", title: "Tour of the kitchen", text: "", src: "https://files.example/a2.mp4", poster: null, seconds: 21, source: "", posts: [], at: null, answer: null, comments: [{ id: "c1", by: "Sam", text: "Can the price be first?", at: "2026-12-28T10:00:00Z" }] },
+	{ key: "clip:b1", kind: "clip", title: "Why listings sit", text: "Most sit because of the first photo.", src: null, poster: null, seconds: 40, source: "Interview", posts: [], at: null, answer: null, comments: [] },
 ];
 const PIPELINE = {
 	items: ITEMS,
@@ -851,11 +872,52 @@ const PIPELINE = {
 	logo: "",
 };
 
+/** Weeks of a plan's numbers, the newest first: one network each day of the week, read at two in the afternoon. */
+const week = (platform: string, date: string, over: Record<string, unknown>) => ({ platform, week: date, readAt: `${date}T14:00:00Z`, accounts: ["janehomes"], posts: 3, views: null, likes: null, comments: null, shares: null, best: null, ...over });
+const views = (n: number) => ({ views: n, likes: Math.round(n / 40), comments: Math.round(n / 800) });
+const on = (platform: string, day: number, date: string, over: Record<string, unknown>) => ({ ...week(platform, date, over), readAt: new Date(Date.parse(`${date}T14:00:00Z`) + (day - 1) * 86_400_000).toISOString() });
+const WEEKS = [
+	on("instagram", 4, "2026-12-28", { ...views(9400), posts: 4, best: { ...POSTS.own.posts[0], account: "janehomes", text: "Three things buyers miss", url: "https://www.instagram.com/p/1/", times: 2.4 } }),
+	on("youtube", 3, "2026-12-28", { posts: 0, views: 0, likes: 0, comments: 0 }),
+	on("tiktok", 2, "2026-12-28", { ...views(15_200), shares: 210 }),
+	on("facebook", 1, "2026-12-28", { likes: 80, comments: 9, shares: 7 }),
+	on("instagram", 4, "2026-12-21", views(6900)),
+	on("facebook", 1, "2026-12-21", { likes: 41, comments: 3, shares: 2 }),
+	on("instagram", 4, "2026-12-14", views(7300)),
+	on("tiktok", 2, "2026-12-14", views(9900)),
+	on("instagram", 4, "2026-12-07", views(5100)),
+	on("instagram", 4, "2026-11-30", views(4800)),
+];
+
+const NO_PICTURE = path.join(import.meta.dirname, "..", "..", "public", "landing", "email-none.png");
+const EMAIL: PlanEmail = planEmail("Action Editor", null);
+/** What the fields hold for someone with two plans: one with news, and one where nothing was read yet. */
+const EMAIL_VALUES: Record<string, string> = {
+	plan_count: "2",
+	plan_news: "yes",
+	...Object.fromEntries([1, 2].flatMap((n) => ["link", "best_link", "post_link", "video_1_link", "video_2_link", "video_3_link"].map((key) => [`plan_${n}_${key}`, "https://site.example/plan/jane-homes"]))),
+	...Object.fromEntries([1, 2].flatMap((n) => [1, 2, 3].map((v) => [`plan_${n}_video_${v}_picture`, `https://site.example/${n === 1 && v < 3 ? `still-${v}.webp` : "none.png"}`]))),
+	plan_1_name: "Jane Homes",
+	plan_1_website: "homes.com",
+	plan_1_places: "Instagram",
+	plan_1_posts: "4",
+	plan_1_views: "9,400",
+	plan_1_change: "+36%",
+	plan_1_best: "janehomes: Three things buyers miss before they walk into an open house",
+	plan_1_waiting: "2",
+	plan_1_video_1: "Tour of the kitchen",
+	plan_1_video_2: "What $2M buys in Queens, and why the one next door sells first",
+	plan_1_idea: "Stand at the street door and say the price first.",
+	plan_1_post: "nychomes: What $2M buys in Queens",
+	plan_2_name: "Second <plan>",
+	plan_2_waiting: "0",
+};
+
 for (const theme of ["light", "dark"] as const) {
 	test(`whoever has the link approves a video, asks for changes, comments and leaves a link, on a phone and past axe (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);
-		await page.route("https://files.example/**", (route) => route.fulfill({ status: 404, body: "" }));
+		await page.route("https://files.example/**", (route) => route.fulfill(route.request().url().endsWith(".jpg") ? { contentType: "image/webp", path: PICTURE } : { contentType: "video/webm", path: VIDEO }));
 		const sent: Array<Record<string, unknown>> = [];
 		const said: Record<string, { answer: unknown; comments: unknown[] }> = Object.fromEntries(ITEMS.map((i) => [i.key, { answer: i.answer, comments: [...i.comments] }]));
 		let works = false;
@@ -884,6 +946,9 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(cards.locator("h3")).toHaveText(["Tour of the kitchen", "Why listings sit", "Three things buyers miss"]);
 		await expect(cards.nth(1)).toContainText("Clip idea · 0:40 · Interview");
 		await expect(cards.nth(2)).toContainText("Approved by Jane, Dec 28, 2026");
+		// A finished video shows its still until it is played.
+		await expect(cards.nth(2).locator("video")).toHaveAttribute("poster", "https://files.example/a1.jpg");
+		await expect(cards.nth(0).locator("video")).not.toHaveAttribute("poster");
 
 		await page.getByLabel("Your name").first().fill("Jane");
 		await cards.nth(0).getByRole("button", { name: "Approve" }).click();
@@ -1114,6 +1179,138 @@ for (const theme of ["light", "dark"] as const) {
 		await reads(page, `email-plans-${theme}`);
 	});
 
+	test(`a plan's people have its numbers read each week, for at most what they say, past axe (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const plan = { id: NAME, pageId: "p1", title: "Jane Homes", pipeline: "", on: true, edit: true, approve: true, weekly: false, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" };
+		await page.route(`${HARNESS_ORIGIN}/api/plans`, (route) => route.fulfill(json({ plans: [plan], pipelines: [], emailed: ["p1"], newsletter: true })));
+		const done = await research(page);
+		const { state, limits } = await weekly(page);
+		await page.addStyleTag({ content: css });
+		await addSpecBundle(page, bundle);
+		await page.evaluate((t) => window.__onboarding.mountPage(t, "updates"), theme);
+		await page.getByText("Numbers every week: off").click();
+		const box = page.locator("[data-plan-weekly]");
+		await expect(box.getByRole("listitem")).toHaveText(["Facebook: Monday (not read yet)", "Instagram: Thursday (last read Dec 24, 2026)"]);
+		await expect(box).toContainText("$0.39 a week at most");
+		// What a month costs is there to start from; with less, some readings are left out.
+		const limit = box.getByLabel("Most to use in 30 days, in US dollars");
+		await expect(limit).toHaveValue("2");
+		await limit.fill("1");
+		await expect(limit).toHaveAccessibleDescription("A month can cost $2.00. With less, some readings are left out.");
+		await limit.fill("5000");
+		await box.getByRole("button", { name: "Turn on" }).click();
+		await expect(box.getByRole("alert")).toHaveText("Enter an amount from 1 to 1000.");
+		await limit.fill("5");
+		plan.weekly = true;
+		await box.getByRole("button", { name: "Turn on" }).click();
+		await expect(box.getByRole("status")).toHaveText("Saved. It is on.");
+		await expect(page.getByText("Numbers every week: on")).toBeVisible();
+		await expect(box).toContainText("On, with your Apify key. In the last 30 days it used at most $0.00 of $5.00.");
+		await expect(box.getByRole("button", { name: "Change the limit" })).toBeDisabled();
+		await limit.fill("10");
+		await box.getByRole("button", { name: "Change the limit" }).click();
+		await expect(box).toContainText("$0.00 of $10.00");
+		Object.assign(state, { spent: 0.39, reads: (state.reads as object[]).map((r) => ({ ...r, readAt: "2026-12-29T14:00:00Z" })) });
+		await box.getByRole("button", { name: "Read now" }).click();
+		await expect(box.getByRole("status")).toHaveText("The numbers are up to date. Not read: nychomes.");
+		await expect(box.getByRole("listitem").first()).toHaveText("Facebook: Monday (last read Dec 29, 2026)");
+		await expect(box).toContainText("$0.39 of $10.00");
+		expect(done.steps).toEqual(["posts"]);
+		await reads(page, `weekly-${theme}`);
+		await box.getByRole("button", { name: "Turn off" }).click();
+		await expect(box.getByRole("status")).toHaveText("Saved. It is off.");
+		expect(limits).toEqual([5000, 5, 10, null]);
+	});
+
+	test(`a plan's numbers are shown week by week, with every one of them in a table, past axe (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		await openPlan(page, theme, { weeks: WEEKS });
+		await expect(page.getByRole("heading", { name: "Numbers by week" })).toBeVisible();
+		const card = (name: string) => page.locator(".ael-cp-card").filter({ has: page.getByRole("heading", { name, exact: true }) });
+		await expect(card("Instagram").locator(".ael-cp-figure")).toHaveText("9.4K views");
+		await expect(card("Instagram")).toContainText("+36% from the week before");
+		await expect(card("Instagram")).toContainText("4 posts · 235 likes · 12 comments");
+		await expect(card("Instagram").getByRole("link", { name: "Three things buyers miss" })).toHaveAttribute("href", "https://www.instagram.com/p/1/");
+		await expect(card("Instagram")).toContainText("2.4× this account's usual");
+		// A network that does not say how often a post was seen is told by what people did.
+		await expect(card("Facebook").locator(".ael-cp-figure")).toHaveText("96 likes, comments and shares");
+		// The week between was not read: nothing to compare with.
+		await expect(card("TikTok")).not.toContainText("from the week before");
+		await expect(card("YouTube")).toContainText("Nothing was posted.");
+		// A column says its week's number under the pointer.
+		const columns = card("Instagram").locator(".ael-cp-weeks li");
+		await expect(columns).toHaveCount(5);
+		await expect(columns.nth(3).locator("p")).toBeHidden();
+		await columns.nth(3).hover();
+		await expect(columns.nth(3).locator("p")).toBeVisible();
+		await expect(columns.nth(3).locator("p")).toHaveText("6.9K views 7 days to Dec 24");
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/numbers-pointer-${theme}.png` });
+		await page.getByText("Every week as a table").click();
+		await expect(page.getByRole("row", { name: /Dec 24, 2026.*Instagram/ }).getByRole("cell")).toHaveText(["Instagram", "3", "6,900", "173", "9", "–"]);
+		await reads(page, `numbers-${theme}`);
+		if (process.env.SHOTS) {
+			await page.setViewportSize({ width: 1100, height: 900 });
+			await page.screenshot({ path: `${process.env.SHOTS}/numbers-wide-${theme}.png`, fullPage: true });
+		}
+	});
+
+	test(`the site's owner sees the email about plans and copies it, past axe (${theme})`, async ({ page, context }) => {
+		await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: HARNESS_ORIGIN });
+		await gotoHarness(page);
+		await page.route("https://site.example/**", (route) => route.fulfill({ contentType: route.request().url().endsWith("none.png") ? "image/png" : "image/webp", path: route.request().url().endsWith("none.png") ? NO_PICTURE : PICTURE }));
+		const setup = { on: false, key: true, token: false, webhook: "https://site.example/api/beehiiv/webhook", email: EMAIL, plans: 2, fields: EMAIL_VALUES };
+		const days: string[] = [];
+		const saved: unknown[] = [];
+		await page.route(`${HARNESS_ORIGIN}/api/site/plan-emails*`, (route) => {
+			days.push(new URL(route.request().url()).searchParams.get("day") ?? "");
+			return route.fulfill(json({ ...setup, fields: days.at(-1) === "5" ? { ...EMAIL_VALUES, plan_news: "" } : EMAIL_VALUES }));
+		});
+		await page.route(`${HARNESS_ORIGIN}/api/site/settings`, (route) => {
+			saved.push(route.request().postDataJSON());
+			return route.fulfill(saved.length === 1 ? json({ error: "Only the site's owner can change this." }, 403) : json({}));
+		});
+		await page.addStyleTag({ content: css });
+		await addSpecBundle(page, bundle);
+		await page.evaluate((t) => window.__onboarding.mountPage(t, "plan-emails"), theme);
+		await expect(page.getByText("BEEHIIV_WEBHOOK_TOKEN is missing from this site's secrets (Keys), so BeeHiiv gets no values yet.")).toBeVisible();
+
+		const reading = page.getByRole("checkbox", { name: /Read the numbers of plans for these emails/ });
+		await reading.click();
+		await expect(page.getByRole("alert")).toHaveText("Only the site's owner can change this.");
+		await expect(reading).not.toBeChecked();
+		await reading.click();
+		await expect(reading).toBeChecked();
+		expect(saved).toEqual([{ planUpdates: true }, { planUpdates: true }]);
+
+		await expect(page.getByText("Subject: Jane Homes: what is new today")).toBeVisible();
+		const email = page.frameLocator('iframe[title="Preview of the email"]');
+		await expect(email.getByRole("heading", { level: 2 })).toHaveText(["Jane Homes", "Second <plan>"]);
+		await page.getByLabel("Weekday").selectOption("Friday");
+		await expect(page.getByText("There is nothing new for that day, so this email would not go out.")).toBeVisible();
+		expect(days.at(-1)).toBe("5");
+
+		const copied = async (name: string) => {
+			const button = page.getByRole("button", { name, exact: true });
+			await button.click();
+			await expect(page.getByRole("button", { name: "Copied" })).toBeVisible();
+			await expect(button).toBeVisible();
+			return page.evaluate(() => navigator.clipboard.readText());
+		};
+		expect(await copied("Copy the subject")).toBe(EMAIL.subject);
+		expect(await copied("Copy the HTML of plan 3")).toBe(EMAIL.parts[2].html);
+		// The address is without the token, which nobody reads off a screen.
+		expect(await copied("Copy the address")).toMatch(/^https:\/\/site\.example\/api\/beehiiv\/webhook\?token=<BEEHIIV_WEBHOOK_TOKEN>&refresh=plans&zone=[\w/]+$/);
+		await expect(page.getByText("plan_count is 3 or 4 or 5")).toBeVisible();
+		await page.evaluate(() => window.scrollTo(0, 0));
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/admin-emails-${theme}.png`, fullPage: true });
+		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
+		await page.setViewportSize({ width: 375, height: 800 });
+		await reads(page, `admin-emails-phone-${theme}`);
+	});
+
 	test(`a post that is gone or whose player is blocked is a link, one that plays stays a player (${theme})`, async ({ page }) => {
 		await gotoHarness(page);
 		const html = (script: string) => ({ contentType: "text/html", body: `<script>${script}</script>` });
@@ -1243,6 +1440,43 @@ test("an address without a plan can be started without an account, and says what
 	expect(await page.evaluate((name) => localStorage.getItem(`ae-plan-claim:${name}`), NAME)).toBe("a-claim");
 });
 
+test("weekly numbers say whose key pays, ask for a key, and are read by hand where no updates are sent; a plan of somebody else's has none", async ({ page }) => {
+	await gotoHarness(page);
+	const plan = (id: string, edit: boolean) => ({ id, pageId: id, title: id, pipeline: "", on: true, edit, approve: true, weekly: false, createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z" });
+	await page.route(`${HARNESS_ORIGIN}/api/plans`, (route) => route.fulfill(json({ plans: [plan("mine", true), plan("shared", false)], pipelines: [], emailed: ["mine", "shared"], newsletter: true })));
+	const { state, limits } = await weekly(page, { hasApify: false });
+	await page.addStyleTag({ content: css });
+	await addSpecBundle(page, bundle);
+	await page.evaluate(() => window.__onboarding.mountPage("light", "updates"));
+	const summary = page.getByText("Numbers every week: off");
+	await expect(summary).toHaveCount(1);
+	const box = page.locator("[data-plan-weekly]");
+	const buttons = box.getByRole("button");
+	/** Read anew each time it is opened. */
+	const opened = async (over: Record<string, unknown>) => {
+		if (await box.count()) await summary.click();
+		await expect(box).toHaveCount(0);
+		Object.assign(state, over);
+		await summary.click();
+		await expect(box.getByRole("listitem")).toHaveCount(2);
+	};
+	await opened({});
+	await expect(box).toContainText("Reading posts needs your own Apify key.");
+	await expect(box.getByRole("link", { name: "Settings → Keys" })).toHaveAttribute("href", "/app/media?settings=api-keys");
+	await expect(buttons).toHaveCount(0);
+	// On someone else's key: anyone of the plan can stop it, and nobody but its payer sets how much.
+	await opened({ usd: 10, by: "other", spent: 1.5 });
+	await expect(box).toContainText("On, with the Apify key of someone else on this plan. In the last 30 days it used at most $1.50 of $10.00.");
+	await expect(box).not.toContainText("needs your own Apify key");
+	await expect(box.getByRole("spinbutton")).toHaveCount(0);
+	await expect(buttons).toHaveText(["Turn off"]);
+	await opened({ offered: false, usd: null, by: null, spent: 0, hasApify: true });
+	await expect(box).toContainText("as of when the posts were read.");
+	await expect(box.getByRole("listitem")).toHaveText(["Facebook (not read yet)", "Instagram (last read Dec 24, 2026)"]);
+	await expect(buttons).toHaveText(["Read now"]);
+	expect(limits).toEqual([]);
+});
+
 test("the owner saves a key that is not shown again, and switches a use on", async ({ page }) => {
 	await gotoHarness(page);
 	const state = { canKeep: true, keyHint: null as string | null, model: null as string | null, models: [] as unknown[], profilesOn: false, accountsOn: false, plansOn: false, monthlyLimit: 200, usedThisMonth: 0, inputTokens: 0, outputTokens: 0, searches: 0 };
@@ -1270,4 +1504,30 @@ test("the owner saves a key that is not shown again, and switches a use on", asy
 	const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
 	expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
 	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/site-ai.png`, fullPage: true });
+});
+
+test("the email about plans reads on a phone and past axe, with its pictures or without, and where a mail app turns colours dark", async ({ page }) => {
+	await page.setViewportSize({ width: 375, height: 800 });
+	await gotoHarness(page);
+	await page.route("https://site.example/**", (route) => {
+		const url = route.request().url();
+		return url.endsWith("?off") ? route.abort() : route.fulfill(url.endsWith("none.png") ? { contentType: "image/png", path: NO_PICTURE } : { contentType: "image/webp", path: PICTURE });
+	});
+	await page.setContent(previewOf(EMAIL, EMAIL_VALUES), { waitUntil: "networkidle" });
+	await expect(page.getByRole("heading", { level: 1 })).toHaveText("Action Editor: new on your plans");
+	// Two of three videos wait: the third row is there for nobody to see.
+	const heights = await page.locator("img").evaluateAll((all) => all.map((img) => img.getBoundingClientRect().height));
+	expect(heights.slice(0, 2).every((h) => h > 50)).toBe(true);
+	expect(heights.slice(2).every((h) => h <= 1)).toBe(true);
+	await reads(page, "email-phone");
+	await page.setViewportSize({ width: 800, height: 900 });
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/email-wide.png`, fullPage: true });
+	// Most mail apps with a dark look turn light boxes and dark words around, and leave pictures as they are.
+	await page.addStyleTag({ content: "html { filter: invert(1) hue-rotate(180deg); } img { filter: invert(1) hue-rotate(180deg); }" });
+	await page.setViewportSize({ width: 375, height: 800 });
+	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/email-phone-dark.png`, fullPage: true });
+	const off = Object.fromEntries(Object.entries(EMAIL_VALUES).map(([name, value]) => [name, name.endsWith("_picture") ? `${value}?off` : value]));
+	await page.setContent(previewOf(EMAIL, off), { waitUntil: "networkidle" });
+	await expect(page.getByRole("link", { name: "Tour of the kitchen" })).toBeVisible();
+	await reads(page, "email-no-pictures");
 });

@@ -33,6 +33,7 @@ import { Estimator } from "./estimator";
 import { Embedded } from "./frame";
 import { Packages } from "./packages";
 import { PageMedia } from "./page-media";
+import { PlanNumbers } from "./plan-numbers";
 import { PlanAccounts, PlanCalendar, PlanClips, PlanLinks, PlanSources, PlanWaits } from "./plan-pipeline-parts";
 import { HeaderLogo } from "./site-look";
 
@@ -473,6 +474,11 @@ const planCalendar = fromPipeline("calendar", ({ dates }, props) => {
 	return shown.length > 0 && <PlanCalendar dates={shown} max={num(props, "max") || 20} />;
 });
 
+const planNumbers: View = ({ props, context: { plan } }) => {
+	if (!plan?.weeks.length) return plan?.edit ? titled(props, <PlanWaits what="numbers" />) : null;
+	return titled(props, <PlanNumbers weeks={plan.weeks} max={num(props, "max") || 8} />);
+};
+
 const planLinks: View = ({ props, context: { plan } }) => (plan && (plan.adding || plan.links.length) ? titled(props, <PlanLinks plan={plan} />) : null);
 
 /** A plan's working part, drawn by the plan (app/(shared)/plan/[planId]/plan-client.tsx). */
@@ -656,6 +662,7 @@ export const BLOCK_VIEWS: Record<string, View> = {
 	"plan-calendar": planCalendar,
 	"plan-accounts": fromPipeline("accounts", ({ accounts }) => accounts.length > 0 && <PlanAccounts accounts={accounts} />),
 	"plan-sources": fromPipeline("sources", ({ sources }) => sources.length > 0 && <PlanSources sources={sources} />),
+	"plan-numbers": planNumbers,
 	"plan-links": planLinks,
 	"plan-summary": planSection("plan-summary"),
 	"plan-objective": planSection("plan-objective"),

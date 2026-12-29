@@ -18,6 +18,7 @@ import { joinNewsletter } from "@/lib/onboarding/client";
 import { type Goal, GOALS } from "@/lib/onboarding/goals";
 import { KEYS_HREF, planSignUpHref } from "@/lib/pages/plan-browser";
 import { SearchPicker } from "@/packages/actioneditor-editor/editor/SearchPicker";
+import { PlanWeekly } from "./plan-weekly";
 
 /** How often a page that did not start the work asks whether it is done. */
 const CHECK_MS = 10_000;
@@ -41,7 +42,7 @@ const fieldsOf = (s: ResearchState): Fields => ({
 	place: s.place ? [{ id: s.area, label: s.place }] : [],
 });
 
-export function PlanResearch({ plan, onKeys, onMade }: { plan: string; /** Opens Settings → Keys, inside the editor. */ onKeys?: () => void; onMade: () => void }) {
+export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: string; /** The plan is the viewer's. */ own: boolean; /** Opens Settings → Keys, inside the editor. */ onKeys?: () => void; onMade: () => void; /** Only its numbers were read. */ onRead?: () => void }) {
 	const t = useTranslations("clientPlans");
 	const goalWords = useTranslations("onboarding.goals");
 	const locale = useLocale();
@@ -183,7 +184,7 @@ export function PlanResearch({ plan, onKeys, onMade }: { plan: string; /** Opens
 		);
 	const input = "rounded-md border border-border bg-background px-3 py-2 text-2 text-text-primary";
 
-	return (
+	const form = (
 		<form onSubmit={save} className="flex flex-col gap-4 text-2" data-plan-research>
 			<fieldset disabled={busy} className="flex flex-col gap-2">
 				<legend className="mb-1 text-2 text-text-primary">{t("goals")}</legend>
@@ -260,5 +261,18 @@ export function PlanResearch({ plan, onKeys, onMade }: { plan: string; /** Opens
 				</p>
 			) : null}
 		</form>
+	);
+	if (!own || !state.signedIn) return form;
+	return (
+		<div className="flex flex-col gap-4">
+			{form}
+			<section aria-labelledby={`${id}-weekly`} className="flex flex-col gap-3 border-t border-border pt-4">
+				<h3 id={`${id}-weekly`} className="text-2 font-semibold text-text-primary">
+					{t("weekly.title")}
+				</h3>
+				{/* Again for other accounts. */}
+				<PlanWeekly key={state.accounts.map((a) => a.profileUrl).join()} plan={plan} keys={keys} onRead={onRead} />
+			</section>
+		</div>
 	);
 }

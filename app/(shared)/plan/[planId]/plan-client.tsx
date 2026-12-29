@@ -41,6 +41,7 @@ import { ReportPage } from "@/components/pages/report-page";
 import { SitePage } from "@/components/pages/site-page";
 import { VisitorBlocks } from "@/components/pages/visitor-blocks";
 import { PlanOffer } from "@/components/plans/plan-offer";
+import { dayOfPlan } from "@/lib/business/client-plan";
 import { guestSignInHref } from "@/lib/editor/session";
 import { clientPlanSeed, fillWords, usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
 import { PROMOTION_KIND } from "@/lib/pages/kinds";
@@ -778,13 +779,14 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 	const { client, research, edit } = page;
 	const say = (key: string, values?: Record<string, string>) => seedWords(key as never, values as never);
 	const seed = clientPlanSeed(say);
-	const ofResearch = seed.filter((b) => b.type === "client-plan" || b.type === "estimator");
+	const learned = research !== null || page.weeks.length > 0;
+	const ofResearch = seed.filter((b) => ["client-plan", "plan-numbers", "estimator"].includes(b.type));
 	const usual: PageBlock[] = client
 		? withPipelineBlocks(client.blocks ?? seed, usualPipelineBlocks(say)).filter((b) => PROMOTION_KIND.blockTypes.includes(b.type))
-		: [...(research ? ofResearch : []), ...[...layout.main, ...layout.side, ...layout.full].map((type) => ({ id: type, type, props: {} }))];
-	const laidOut = draft ?? page.blocks ?? (client || research ? usual : null);
+		: [...(learned ? ofResearch : []), ...[...layout.main, ...layout.side, ...layout.full].map((type) => ({ id: type, type, props: {} }))];
+	const laidOut = draft ?? page.blocks ?? (client || learned ? usual : null);
 	const withResearch = page.build && research && page.blocks && !page.blocks.some((b) => b.type === "client-plan") ? addBefore(page.blocks, ["plan-platforms", "estimator", "packages", PLAN_COMMENTS], ofResearch.filter((b) => !page.blocks?.some((had) => had.type === b.type))) : null;
-	const words = { name: plan.title.trim() || planId, date: format.dateTime(new Date(research?.madeAt ?? plan.created_at), { dateStyle: "long" }) };
+	const words = { name: plan.title.trim() || planId, date: format.dateTime(new Date(research ? dayOfPlan(research) : plan.created_at), { dateStyle: "long" }) };
 	const shown = laidOut && fillWords(laidOut.filter((b) => !b.hidden), words);
 	const drawsItself = shown?.some((b) => b.type === "plan-platforms");
 	if (shown && !drawsItself && !draft && detail.platforms.length > 0) {
@@ -794,7 +796,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 	}
 	const separateComments = shown?.some((b) => b.type === PLAN_COMMENTS) ?? false;
 	// Its usual page says what there is; before there is anything, that it is being made.
-	const empty = !edit && client !== null && page.blocks === null && !research && !page.pipeline?.items.length && !page.pipeline?.dates.length && detail.content.length === 0;
+	const empty = !edit && client !== null && page.blocks === null && !learned && !page.pipeline?.items.length && !page.pipeline?.dates.length && detail.content.length === 0;
 
 	// ---- What its blocks show of the pipeline, and what is said of it ----
 	const rules = useContext(VisitorRulesContext);
@@ -805,6 +807,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 		goals: page.goals,
 		pipeline: page.pipeline,
 		links: page.links,
+		weeks: page.weeks,
 		edit,
 		comments: rules.comments,
 		adding: page.adding,

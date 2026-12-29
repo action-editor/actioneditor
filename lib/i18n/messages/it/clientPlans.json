@@ -50,7 +50,7 @@
 	},
 	"page": {
 		"title": "Piano di contenuti per {name}",
-		"madeOn": "Creato il {date}",
+		"madeOn": "Aggiornato il {date}",
 		"own": "I tuoi post andati meglio",
 		"ownAbout": "Ognuno è confrontato con il solito di quell'account.",
 		"market": "I migliori post del tuo mercato",
@@ -84,7 +84,29 @@
 		"links": "Link per noi",
 		"linksAbout": "Riprese, foto o una pagina da farci conoscere: aggiungi qui il link.",
 		"estimate": "Cosa potrebbero portare più post",
-		"estimateAbout": "Cambia qualsiasi numero per adattarlo alla tua attività."
+		"estimateAbout": "Cambia qualsiasi numero per adattarlo alla tua attività.",
+		"numbers": {
+			"title": "Numeri per settimana",
+			"about": "Cosa è stato pubblicato in sette giorni e che risultati ha avuto.",
+			"until": "7 giorni fino al {date}",
+			"views": "<b>{count, number, ::compact-short}</b> visualizzazioni",
+			"reactions": "<b>{count, number, ::compact-short}</b> Mi piace, commenti e condivisioni",
+			"change": "{change} rispetto alla settimana prima",
+			"posts": "{count, plural, one {# post} other {# post}}",
+			"nothing": "Non è stato pubblicato nulla.",
+			"byWeek": "Settimana per settimana, {dates}",
+			"best": "Post migliore",
+			"table": "Tutte le settimane in una tabella",
+			"columns": {
+				"read": "Letto il",
+				"network": "Rete",
+				"posts": "Post",
+				"views": "Visualizzazioni",
+				"likes": "Mi piace",
+				"comments": "Commenti",
+				"shares": "Condivisioni"
+			}
+		}
 	},
 	"estimate": {
 		"compare": "Confronta un piano",
@@ -151,5 +173,29 @@
 	"signUpFree": "Registrati e iscriviti alla nostra newsletter, e la tua prima analisi è gratuita: i tuoi post, i tuoi concorrenti e idee per i prossimi post. Ciò che inserisci qui resta salvato.",
 	"signUpKeys": "Registrati per far analizzare i tuoi post e i tuoi concorrenti, con idee per i prossimi post, con le tue chiavi Claude e Apify. Ciò che inserisci qui resta salvato.",
 	"signUp": "Registrati gratis",
-	"runningElsewhere": "L'analisi è in corso. Apparirà qui quando è pronta."
+	"runningElsewhere": "L'analisi è in corso. Apparirà qui quando è pronta.",
+	"weekly": {
+		"title": "Numeri ogni settimana",
+		"about": "Ogni giorno viene letta una rete, prima che partano gli aggiornamenti via email su questo piano: cosa è stato pubblicato negli ultimi sette giorni e che risultati ha avuto. Finché nessuno riceve quelle email, non viene letto nulla.",
+		"aboutByHand": "Cosa è stato pubblicato nei sette giorni prima della lettura dei post e che risultati ha avuto.",
+		"none": "Aggiungi un profilo Facebook, TikTok, YouTube o Instagram per farne leggere i numeri.",
+		"day": "{place}: {day}",
+		"lastRead": "ultima lettura {date}",
+		"never": "non ancora letto",
+		"cost": "Usa il credito Apify di chi lo attiva: al massimo {usd} a settimana.",
+		"limit": "Massimo da usare in 30 giorni, in dollari statunitensi",
+		"short": "Un mese può costare {usd}. Con meno, alcune letture saltano.",
+		"turnOn": "Attiva",
+		"turnOff": "Disattiva",
+		"change": "Cambia il limite",
+		"isOn": "Attivo, con la tua chiave Apify. Negli ultimi 30 giorni ha usato al massimo {spent} su {limit}.",
+		"isOnOther": "Attivo, con la chiave Apify di un'altra persona di questo piano. Negli ultimi 30 giorni ha usato al massimo {spent} su {limit}.",
+		"turnedOn": "Salvato. È attivo.",
+		"turnedOff": "Salvato. Non è più attivo.",
+		"readNow": "Leggi ora",
+		"reading": "Lettura dei post. Tieni aperta questa pagina.",
+		"done": "I numeri sono aggiornati.",
+		"needKey": "Per leggere i post serve la tua chiave Apify. Aggiungila in <keys>Impostazioni → Chiavi</keys>.",
+		"amount": "Inserisci un importo da 1 a {max}."
+	}
 }

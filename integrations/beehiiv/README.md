@@ -24,6 +24,7 @@ them sent, so they go out once a list provider is on). HighLevel's contact tags 
 | goals | tag `goal:<id>` for each and take off the ones dropped (`lib/onboarding/goals.ts`); only for someone who said yes to the newsletter |
 | paid | tag `member`, untag `free` |
 | referral | tag `ghl-affiliate`, the phase (`ghl-lead` / `ghl-trial` / `ghl-paid` / `ghl-unpaid`) and the agency plan (`ghl-97` / `ghl-297` / `ghl-497-saas`); start the welcome or a reminder automation |
+| plans | the plan fields of their email updates (`docs/marketing-fields.md`); only for someone who said yes to the newsletter |
 | signed up, lifetime licence | nothing (the list is opt-in) |
 
 Its status is BeeHiiv's own word (`active`, `pending`, `inactive`, …). People unsubscribe on
@@ -37,7 +38,10 @@ by the daily core cron `/api/cron/marketing-reconcile`.
    `https://www.actioneditor.com/api/beehiiv/webhook?token=<BEEHIIV_WEBHOOK_TOKEN>` for the
    subscription events (created, confirmed, paused, resumed, deleted, list subscribed and
    unsubscribed). BeeHiiv does not sign deliveries; the token is the check.
-3. For HighLevel referrals, publish API-triggered automations and set their `aut_…` ids
+3. For the emails about plan pages, make the fields (`pnpm exec tsx scripts/beehiiv-fields.ts --yes`) and copy the
+   email and its automation from /admin → Plan emails. That automation calls the same address with
+   `&refresh=plans&zone=<time zone>` before it sends.
+4. For HighLevel referrals, publish API-triggered automations and set their `aut_…` ids
    (`BEEHIIV_GHL_*_AUTOMATION_ID`); the defaults are ours.
 
 ## Files
@@ -46,4 +50,6 @@ by the daily core cron `/api/cron/marketing-reconcile`.
 - `api.ts`: BeeHiiv's API (subscribe, unsubscribe, read by email, tags). No database.
 - `referral.ts`: the HighLevel referral tags and automations.
 - `webhook.ts` and `routes/webhook.ts`: the receiver. It logs each delivery once in
-  `marketing_events` (provider `beehiiv`) and re-reads the accounts with that email.
+  `marketing_events` (provider `beehiiv`) and re-reads the accounts with that email. With
+  `refresh=plans` it logs nothing: it writes the subscriber's plan fields and starts the day's weekly
+  readings of their plans.

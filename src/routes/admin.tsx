@@ -15,6 +15,7 @@ import { DesignSection } from "@/src/screens/admin-design";
 import { LinksSection } from "@/src/screens/admin-links";
 import { AccessSection } from "@/src/screens/admin-access";
 import { SiteAiSection } from "@/src/screens/admin-site-ai";
+import { PlanEmailsSection } from "@/src/screens/admin-plan-emails";
 import { SearchStoreSection } from "@/src/screens/admin-search-store";
 import { lockAdminTokenVault, useAdminTokenVault } from "@/src/screens/admin-token-vault";
 import { AffiliatesSection } from "@/src/screens/admin-affiliates";
@@ -61,6 +62,8 @@ import {
  *   marketplace app's developer portal, refused calls (/api/setup/webhooks).
  * - Payments & email: providers, their settings and tests (lib/settings/setup.ts).
  * - Site AI: the site's own Claude key, what it may be used for and its monthly limit (/api/site/ai).
+ * - Plan emails: the daily email about people's plan pages, to paste into the newsletter's service, and
+ *   whether numbers are read for it (/api/site/plan-emails).
  * - Tutorials: walkthroughs that open beside these tabs, the first one setting up an install on
  *   AI Studio, and Action Editor's live chat (src/screens/admin-tutorials.tsx). Also on the sign-in
  *   page: whoever is setting up a site has no token yet.
@@ -71,7 +74,7 @@ import {
  * owner's English pages.
  */
 
-const TABS = ["keys", "database", "files", "site", "pages", "design", "links", "training", "community", "access", "ai", "search", "affiliates", "questions", "machines", "webhooks", "payments", "tutorials"] as const;
+const TABS = ["keys", "database", "files", "site", "pages", "design", "links", "training", "community", "access", "ai", "emails", "search", "affiliates", "questions", "machines", "webhooks", "payments", "tutorials"] as const;
 type Tab = (typeof TABS)[number];
 
 /** The open tab, and the tutorial open beside it with its step. */
@@ -329,6 +332,7 @@ function AdminTabs({ owner, view }: { owner: boolean; view: Awaited<ReturnType<t
 				{tab === "community" && (owner ? <CommunitySection /> : <OwnerNeeded />)}
 				{tab === "access" && (owner ? <AccessSection /> : <OwnerNeeded />)}
 				{tab === "ai" && (owner ? <SiteAiSection /> : <OwnerNeeded />)}
+				{tab === "emails" && (owner ? <PlanEmailsSection /> : <OwnerNeeded />)}
 				{tab === "search" && (owner ? <SearchStoreSection /> : <OwnerNeeded />)}
 				{tab === "affiliates" && (owner ? <AffiliatesSection /> : <OwnerNeeded />)}
 				{tab === "questions" && (owner ? <QuestionsSection /> : <OwnerNeeded />)}

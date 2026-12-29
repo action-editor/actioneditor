@@ -13,6 +13,7 @@ import { Dialog, DialogContent, DialogTitle } from "@actioneditor/ui";
 import { formatVideoSize, videoReducedNotice } from "@actioneditor/core";
 import { Check, Download, Loader2, Sparkles, X } from "lucide-react";
 import { useTranslations } from "use-intl";
+import { keepStill } from "@/lib/clip/still";
 import { guestSignInHref } from "@/lib/editor/session";
 import { getEditorHost, getExternalHost } from "@/packages/editor-host";
 import { phoneRefusedMessage } from "@/lib/device/phone-local-ai";
@@ -399,6 +400,7 @@ export const ExportCompleteModal: React.FC<ExportCompleteModalProps> = ({
       const created = (await createRes.json()) as { item?: { id?: string } };
       const queueItemId = created.item?.id;
       if (!queueItemId) throw new Error(t("queueNoId"));
+      void keepStill(queueItemId, uploadedUrl);
 
       onQueued(selectedPipelineId);
 

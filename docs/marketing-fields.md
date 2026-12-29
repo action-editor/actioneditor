@@ -18,33 +18,61 @@ profile, Threads profile, Pinterest profile, Snapchat profile, Bluesky profile, 
 
 ## Plan pages in an email (BeeHiiv)
 
-One email template shows each reader their own plans. For people who said yes to the newsletter, the app
-fills in text fields about up to five of their plan pages, in the order they set in Research → Email
-updates (`lib/business/plan-mail.ts`). `plan_count` is how many there are. For each place 1 to 5:
+One email shows each reader their own plans, whatever the weekday. For people who said yes to the
+newsletter, the app fills in text fields about up to five of their plan pages, in the order they set in
+Research → Email updates (`lib/business/plan-mail.ts`). `plan_count` is how many there are, and `plan_news`
+is `yes` when one of them has something new that day (below), else empty. For each place 1 to 5:
 
 | Field | Holds |
 |---|---|
 | `plan_1_name`, `plan_1_website`, `plan_1_link` | the plan's name, the business's website, the page's address |
-| `plan_1_idea` | the first idea to film, one the client approved if there is one |
-| `plan_1_post`, `plan_1_post_link`, `plan_1_post_views`, `plan_1_post_times` | the best post in its market: account and words, address, views, and how many times that account's usual |
-| `plan_1_waiting` | how many videos, clip ideas and posts wait for an answer |
+| `plan_1_places` | the networks the next four are of, by name |
+| `plan_1_posts`, `plan_1_views`, `plan_1_change` | how much was posted there in seven days, its views, and the change from the week before, such as `+35%` |
+| `plan_1_best`, `plan_1_best_link`, `plan_1_best_views`, `plan_1_best_times` | the best of those posts: account and words, address, views, and how many times that account's usual |
+| `plan_1_idea` | an idea to film, another each day; one the client approved if there is one, never one they turned down |
+| `plan_1_post`, `plan_1_post_link`, `plan_1_post_views`, `plan_1_post_times` | a post that did well in its market, on the day's network if there is one |
+| `plan_1_waiting` | how many videos, clip ideas and posts wait for this reader's answer; 0 where they may not give one |
 | `plan_1_video_1`, `plan_1_video_1_picture`, `plan_1_video_1_link` | a video to review: its title, a picture, and the page at that video. Also `video_2` and `video_3` |
 
-A field with nothing to say is empty, so a block can be shown only when its field exists.
+Every field is written each time. One with nothing to say is empty, except that a plan that is there always
+has an address in each `_link` and `_picture`: the plan's own page, or a picture nobody sees. Other people's
+words come without `<`, `>`, `"`, `{` and `}`, because BeeHiiv does not say whether it makes a field safe in
+custom HTML.
 
-They are written when a person changes their list, says yes to the newsletter, or has a plan analysed.
-To send today's state, let BeeHiiv ask for it just before the email, in the automation that sends it:
+**The day.** Monday tells of Facebook, Tuesday of TikTok, Wednesday of YouTube, Thursday of Instagram and
+Friday of the whole week (`READ_ON` in `lib/business/plan-week.ts`). Where the
+day's network was not read this week, the numbers are those of the others that were. `plan_news` is `yes` when
+the day's own network was read this week, when something waits for an answer, and on Friday when there are
+numbers of the week or an idea. How they are read: `docs/business-profiles.md`, "Numbers by week".
 
-1. **Send webhook** to `https://<site>/api/beehiiv/webhook?token=<BEEHIIV_WEBHOOK_TOKEN>&refresh=plans`,
-   method POST, content type JSON.
-2. **Time delay** of ten minutes.
-3. **Send email.** Let people enter the automation again, or it runs once for each.
+**When they are written.** When a person changes their list, says yes to the newsletter, has a plan analysed,
+or a weekly reading of one of their plans ends; and when BeeHiiv asks, just before the email.
 
-In the email:
+### The email and the automation
 
-- Put a video's picture in a custom HTML block, `<a href="{{plan_1_video_1_link}}"><img src="{{plan_1_video_1_picture}}" alt="{{plan_1_video_1}}" width="600"></a>`.
-  Give these no fallback text: inside an address it breaks the address.
-- Show a video's block when `plan_1_video_1` exists. Its picture always has an address.
-- The picture is how the video's template looks, or a plain one with a play sign. The link opens the page
-  at that video, where one press approves it. A link approves nothing by itself: mail scanners open links.
+/admin → Plan emails, for the site's owner, has all of it to copy: the subject, the preview text, a custom
+HTML block for each of the five plans, and the address BeeHiiv asks at. It shows the email with the owner's
+own plans on any weekday. The HTML (`lib/business/plan-email.ts`) has plain words, the site's name and its
+colours, and is a start to change in BeeHiiv.
+
+- The blocks of plans 2 to 5 are shown only to readers who have that many, with BeeHiiv's
+  [dynamic content](https://www.beehiiv.com/support/article/37679600724375-using-dynamic-content-in-your-newsletter)
+  on `plan_count`. Without dynamic content, paste the first alone.
+- Give a `_link` or `_picture` no fallback text: inside an address it breaks the address.
+- A video's picture is a still of it (`lib/clip/still.ts`), or how its template looks, or a plain one with a
+  play sign. The link opens the page at that video, where one press approves it. A link approves nothing by
+  itself: mail scanners open links.
 - The web version of an email shows no picture to a reader who is not signed in.
+
+The steps, as the tab lists them:
+
+1. A segment of people whose `plan_count` is 1 to 5, and an automation people can enter again that starts
+   when someone enters it.
+2. **Wait until** Monday to Friday, an hour before the email should arrive.
+3. **Webhook** to `https://<site>/api/beehiiv/webhook?token=<BEEHIIV_WEBHOOK_TOKEN>&refresh=plans&zone=<time zone>`,
+   method POST, content type JSON. `zone`, such as `America/New_York`, says what day it is; UTC without one.
+4. **Time delay** of an hour. The fields are written at once, and again when the day's numbers are read.
+5. **True/false branch** on `plan_news` is `yes`. On the true side, **Send email**.
+6. After both sides, **Enroll in automation**: a second automation that waits 12 hours and enrolls them in
+   this one again. BeeHiiv has both steps but does not say that they may go round, so try it with a segment
+   that holds only you.

@@ -533,6 +533,14 @@ export async function PATCH(request: AppRequest) {
 		return Response.json({ ok: true });
 	}
 
+	// ── A still of its video (lib/clip/still.ts) ──
+	// Nothing about the post changed, so `updated_at` stays: a post on its way to its service is written back only
+	// while that is as it was, and HighLevel's workflows are told of what is newer. Not of a video made again since.
+	if (typeof body.stillUrl === "string") {
+		const { error } = await supabase.from("pipeline_queue").update({ still_url: body.stillUrl }).eq("id", id).eq("user_id", effectiveUserId).eq("trimmed_video_url", String(body.stillOf ?? ""));
+		return error ? Response.json({ error: error.message }, { status: 500 }) : Response.json({ ok: true });
+	}
+
 	// Optional claim verification: when finalizing a claimed clip, the client
 	// passes its claim_token so a stale device can't overwrite a row another
 	// device has since reclaimed.
@@ -652,6 +660,7 @@ export async function PATCH(request: AppRequest) {
 			.eq("user_id", effectiveUserId)
 			.maybeSingle();
 		const meta = (update.social_meta ?? current?.social_meta) as Record<string, unknown> | null;
+		if (current?.trimmed_video_url !== update.trimmed_video_url) update.still_url = null;
 		if (meta && current?.trimmed_video_url && current.trimmed_video_url !== update.trimmed_video_url && footageGapsFromSocialMeta(meta).length > 0) {
 			update.social_meta = withoutFootageGaps(meta);
 		}

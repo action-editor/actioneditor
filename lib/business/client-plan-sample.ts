@@ -5,6 +5,7 @@
 import type { PlanOnPage } from "@/lib/pages/types";
 import type { PlanResearch } from "./client-plan";
 import type { RankedPost } from "./plan";
+import { addDays, type PlanWeek } from "./plan-week";
 
 const post = (account: string, text: string, views: number, times: number): RankedPost => ({ accountId: account, account, platform: "instagram", url: "", text, postedAt: null, views, likes: Math.round(views / 40), comments: Math.round(views / 900), shares: null, times, sourceUrl: "" });
 
@@ -28,6 +29,13 @@ export const SAMPLE_PLAN: PlanResearch = {
 	},
 };
 
+/** One network's weeks up to the one of January 5, 2026, by the views of each; the last came first. */
+const weeks = (platform: string, account: string, views: number[], best: string): PlanWeek[] =>
+	views.map((n, i) => {
+		const week = addDays("2026-01-05", -7 * i);
+		return { platform, week, readAt: `${week}T12:00:00Z`, accounts: [account], posts: 3 + (i % 3), views: n, likes: Math.round(n / 40), comments: Math.round(n / 900), shares: null, best: i ? null : { ...post(account, best, Math.round(n / 2), 2.4), platform } };
+	});
+
 const nothing = async () => undefined;
 
 /** What the sample's pipeline has. Its buttons do nothing. */
@@ -35,8 +43,8 @@ export const SAMPLE_ON_PAGE: PlanOnPage = {
 	goals: [],
 	pipeline: {
 		items: [
-			{ key: "video:1", kind: "image", title: "Our first tray of the day", text: "Out of the oven at 6. Come before 9.\n\n#bakery", src: "/landing/short-form-600.webp", seconds: null, source: "", posts: [{ platform: "instagram", account: "samplebakery", text: "" }], at: null, answer: null, comments: [{ id: "1", by: "Sam", text: "Can the price be in the first line?", at: "2026-01-06T15:00:00Z" }] },
-			{ key: "clip:1", kind: "clip", title: "Why we rest the dough twice", text: "Most people ask why this one costs more. It rests for two nights.", src: null, seconds: 34, source: "Interview in the kitchen", posts: [], at: null, answer: { status: "approved", by: "Sam", at: "2026-01-06T15:00:00Z" }, comments: [] },
+			{ key: "video:1", kind: "image", title: "Our first tray of the day", text: "Out of the oven at 6. Come before 9.\n\n#bakery", src: "/landing/short-form-600.webp", poster: null, seconds: null, source: "", posts: [{ platform: "instagram", account: "samplebakery", text: "" }], at: null, answer: null, comments: [{ id: "1", by: "Sam", text: "Can the price be in the first line?", at: "2026-01-06T15:00:00Z" }] },
+			{ key: "clip:1", kind: "clip", title: "Why we rest the dough twice", text: "Most people ask why this one costs more. It rests for two nights.", src: null, poster: null, seconds: 34, source: "Interview in the kitchen", posts: [], at: null, answer: { status: "approved", by: "Sam", at: "2026-01-06T15:00:00Z" }, comments: [] },
 		],
 		dates: [
 			{ id: "1", title: "Three things we never do to bread", at: "2026-01-08T14:00:00Z", posted: false, places: [{ platform: "instagram", account: "samplebakery", url: "" }] },
@@ -47,6 +55,7 @@ export const SAMPLE_ON_PAGE: PlanOnPage = {
 		logo: "",
 	},
 	links: [],
+	weeks: [...weeks("instagram", "samplebakery", [9400, 6900, 7300, 5100, 4800], "Our first tray of the day"), ...weeks("tiktok", "samplebakery", [15_200, 17_800, 9900, 11_300, 6100], "How we shape a baguette")].sort((a, b) => b.week.localeCompare(a.week)),
 	edit: false,
 	comments: true,
 	adding: true,

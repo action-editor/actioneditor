@@ -21,7 +21,7 @@ const NUMBERS = ["views", "likes", "comments", "shares"] as const;
 const PLACES = ["instagram", "facebook", "tiktok", "youtube", "linkedin"] as const;
 const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
-function Out({ href, children, inText = false }: { href: string; children: ReactNode; inText?: boolean }) {
+export function Out({ href, children, inText = false }: { href: string; children: ReactNode; inText?: boolean }) {
 	return (
 		<a href={href} className={inText ? "ael-cp-in" : undefined} target="_blank" rel="noopener noreferrer nofollow">
 			{children}

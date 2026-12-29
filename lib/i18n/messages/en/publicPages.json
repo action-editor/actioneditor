@@ -338,7 +338,8 @@
 				"clips": "No videos or clip ideas in the pipeline yet.",
 				"calendar": "Nothing is scheduled or posted yet.",
 				"accounts": "The pipeline posts to no accounts yet.",
-				"sources": "The pipeline has no videos of its own yet."
+				"sources": "The pipeline has no videos of its own yet.",
+				"numbers": "No week's posts were read yet. That is done under Analysis."
 			}
 		}
 	},

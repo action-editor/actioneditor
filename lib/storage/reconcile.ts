@@ -97,6 +97,7 @@ export const REFERENCE_SOURCES: {
 		columns: [
 			"source_video_url",
 			"trimmed_video_url",
+			"still_url",
 			"post_result",
 			"social_meta",
 		],

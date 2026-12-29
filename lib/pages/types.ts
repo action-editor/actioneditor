@@ -8,6 +8,7 @@
 
 import type { ReactNode } from "react";
 import type { PlanPackage, PlanResearch } from "@/lib/business/client-plan";
+import type { PlanWeek } from "@/lib/business/plan-week";
 import type { Goal } from "@/lib/onboarding/goals";
 import type { Answer, Approvers, PlanLink, PlanPipeline } from "./plan-items";
 
@@ -118,6 +119,8 @@ export interface PlanOnPage {
 	/** Null: the plan has no pipeline. */
 	pipeline: PlanPipeline | null;
 	links: PlanLink[];
+	/** The numbers of its accounts, the newest week first. */
+	weeks: PlanWeek[];
 	/** May change the plan, and is told what an empty block waits for. */
 	edit: boolean;
 	comments: boolean;

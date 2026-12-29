@@ -472,6 +472,13 @@
 				"title": "Título",
 				"sub": "Texto bajo el título"
 			},
+			"plan-numbers": {
+				"_name": "Cifras por semana",
+				"_summary": "Lo que publicaron cada semana las cuentas del plan y lo que consiguieron",
+				"title": "Título",
+				"sub": "Texto bajo el título",
+				"max": "Semanas que mostrar como máximo"
+			},
 			"plan-links": {
 				"_name": "Enlaces para enviar",
 				"_summary": "Donde cualquiera con la página deja grabaciones, carpetas y páginas",

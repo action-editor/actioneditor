@@ -50,7 +50,7 @@
 	},
 	"page": {
 		"title": "Plano de conteúdo para {name}",
-		"madeOn": "Criado em {date}",
+		"madeOn": "Atualizado em {date}",
 		"own": "Suas publicações que foram melhor",
 		"ownAbout": "Cada uma é comparada com o normal daquela conta.",
 		"market": "As melhores publicações do seu mercado",
@@ -84,7 +84,29 @@
 		"links": "Links para nós",
 		"linksAbout": "Gravações, fotos ou uma página que devemos conhecer: adicione o link aqui.",
 		"estimate": "O que mais publicações podem trazer",
-		"estimateAbout": "Mude qualquer número para combinar com o seu negócio."
+		"estimateAbout": "Mude qualquer número para combinar com o seu negócio.",
+		"numbers": {
+			"title": "Números por semana",
+			"about": "O que foi publicado em sete dias e o que rendeu.",
+			"until": "7 dias até {date}",
+			"views": "<b>{count, number, ::compact-short}</b> visualizações",
+			"reactions": "<b>{count, number, ::compact-short}</b> curtidas, comentários e compartilhamentos",
+			"change": "{change} em relação à semana anterior",
+			"posts": "{count, plural, one {# publicação} other {# publicações}}",
+			"nothing": "Nada foi publicado.",
+			"byWeek": "Semana a semana, {dates}",
+			"best": "Melhor publicação",
+			"table": "Todas as semanas em uma tabela",
+			"columns": {
+				"read": "Lido em",
+				"network": "Rede",
+				"posts": "Publicações",
+				"views": "Visualizações",
+				"likes": "Curtidas",
+				"comments": "Comentários",
+				"shares": "Compartilhamentos"
+			}
+		}
 	},
 	"estimate": {
 		"compare": "Compare um plano",
@@ -151,5 +173,29 @@
 	"signUpFree": "Cadastre-se e assine nossa newsletter, e sua primeira análise é grátis: suas publicações, seus concorrentes e ideias para o que publicar em seguida. O que você digitar aqui fica guardado.",
 	"signUpKeys": "Cadastre-se para analisar suas publicações e seus concorrentes, com ideias para o que publicar em seguida, com suas próprias chaves do Claude e do Apify. O que você digitar aqui fica guardado.",
 	"signUp": "Cadastre-se grátis",
-	"runningElsewhere": "A análise está em andamento. Ela aparece aqui quando terminar."
+	"runningElsewhere": "A análise está em andamento. Ela aparece aqui quando terminar.",
+	"weekly": {
+		"title": "Números toda semana",
+		"about": "Uma rede por dia é lida, antes de saírem as novidades por e-mail sobre este plano: o que foi publicado nos últimos sete dias e o que rendeu. Enquanto ninguém recebe esses e-mails, nada é lido.",
+		"aboutByHand": "O que foi publicado nos sete dias antes da leitura das publicações e o que rendeu.",
+		"none": "Adicione um perfil do Facebook, TikTok, YouTube ou Instagram para que os números dele sejam lidos.",
+		"day": "{place}: {day}",
+		"lastRead": "última leitura em {date}",
+		"never": "ainda não lido",
+		"cost": "Usa o crédito da Apify de quem ativa: no máximo {usd} por semana.",
+		"limit": "Máximo a usar em 30 dias, em dólares americanos",
+		"short": "Um mês pode custar {usd}. Com menos, algumas leituras ficam de fora.",
+		"turnOn": "Ativar",
+		"turnOff": "Desativar",
+		"change": "Mudar o limite",
+		"isOn": "Ativado, com sua chave da Apify. Nos últimos 30 dias usou no máximo {spent} de {limit}.",
+		"isOnOther": "Ativado, com a chave da Apify de outra pessoa deste plano. Nos últimos 30 dias usou no máximo {spent} de {limit}.",
+		"turnedOn": "Salvo. Está ativado.",
+		"turnedOff": "Salvo. Está desativado.",
+		"readNow": "Ler agora",
+		"reading": "Lendo publicações. Deixe esta página aberta.",
+		"done": "Os números estão em dia.",
+		"needKey": "Para ler publicações é preciso sua própria chave da Apify. Adicione-a em <keys>Configurações → Chaves</keys>.",
+		"amount": "Digite um valor de 1 a {max}."
+	}
 }

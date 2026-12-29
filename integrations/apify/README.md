@@ -19,12 +19,20 @@ accounts that no connected service reads, and of the accounts to watch in their 
 for each platform (Instagram, TikTok, YouTube, Facebook) through
 `POST /v2/acts/<actor>/run-sync-get-dataset-items`. Each post is charged, so the number of posts
 asked for is the limit on the cost; the prices in `posts.ts` are the free plan's, read 2026-12-28.
-An industry's posts are kept for everyone in it and not paid for again within a week.
+An industry's posts are kept for everyone in it and not paid for again within six days.
+
+A plan page's **weekly numbers** (`lib/business/plan-readings.ts`) are the one use nobody presses a button
+for. Someone who may change the plan turns them on for it, with a key of their own (not one shared with them) and the most
+they may use in 30 days, and the site's owner has to have them on in /admin → Plan emails. The run is not
+waited for: `POST /v2/acts/<actor>/runs` with `maxTotalChargeUsd`, which Apify keeps to, and a webhook of
+that one run to `/api/plan-read/<name>` ([docs](https://docs.apify.com/platform/integrations/webhooks/ad-hoc-webhooks)).
+TikTok's reader takes no run capped under $0.50, and Facebook's none under $0.0062; the plan's own limit
+counts what the posts asked for cost.
 
 The server reads the key with `getProviderSecrets(db, userId, "apify")` (`{ apiKey }`), which already
 answers with a shared key the person chose, and records its use with `recordSharedKeyUse`. A key kept
 only in the browser (`getDeviceServiceKey(vault, "apify")`) is not used for this. Apify is paid: run it
-only when a person asks, on their own key, never from a cron or on a key of the site's.
+only when a person asked for it, on their own key, never from a cron or on a key of the site's.
 
 **Nothing to set up.** The install needs only the secret that seals stored keys (`CREDENTIALS_KEY`,
 or `GHL_SHARED_SECRET` when it is unset).
