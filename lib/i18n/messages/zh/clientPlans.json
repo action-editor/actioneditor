@@ -1,8 +1,11 @@
 {
 	"loading": "正在加载…",
 	"loadFailed": "加载失败。请稍后再试。",
-	"cost": "使用您自己的 Claude 和 Apify 密钥，只在您按下按钮时运行。费用由 Claude 和 Apify 从您的账户收取。",
-	"costSite": "仅在您按下按钮时运行，使用本站的 Claude 密钥和您自己的 Apify 密钥。",
+	"cost": "分析只在您按下按钮时运行，使用您自己的 Claude 密钥。费用由 Claude 从您的账户收取。",
+	"costShared": "分析只在您按下按钮时运行，使用他人与您共享的 Claude 密钥。Claude 的费用由对方支付。",
+	"costSite": "分析只在您按下按钮时运行，使用本站的 Claude 密钥。",
+	"apifyOwn": "帖子使用您自己的 Apify 密钥读取。费用由 Apify 从您的账户收取。",
+	"apifyShared": "帖子使用他人与您共享的 Apify 密钥读取。Apify 的费用由对方支付。",
 	"needClaude": "要运行分析，请在<keys>设置 → 密钥</keys>中添加您自己的 Claude 密钥。",
 	"needApify": "要包含帖子及其观看量，请在<keys>设置 → 密钥</keys>中同时添加您自己的 Apify 密钥。",
 	"website": "网站",

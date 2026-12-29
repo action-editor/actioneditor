@@ -35,7 +35,7 @@
 	},
 	"apify": {
 		"title": "Connectez Apify",
-		"body": "Apify lit les données publiques des réseaux sociaux. Action Editor utilisera votre propre compte Apify pour obtenir des nouvelles de comptes sociaux quand vous le demanderez. Cette fonction n’est pas encore disponible : ajoutez votre clé maintenant, ou plus tard dans Paramètres → Clés.",
+		"body": "Apify lit les publications publiques des réseaux sociaux. Avec votre propre clé Apify, Action Editor peut montrer quelles publications marchent le mieux, les vôtres et celles des autres dans votre secteur, seulement quand vous appuyez sur le bouton. Ajoutez votre clé maintenant, ou plus tard dans Paramètres → Clés.",
 		"signUp": "Créer un compte Apify (lien affilié)",
 		"getKey": "Obtenir votre clé API",
 		"keyLabel": "Clé API Apify",

@@ -35,7 +35,7 @@
 	},
 	"apify": {
 		"title": "Conecta Apify",
-		"body": "Apify lee datos públicos de las redes sociales. Action Editor usará tu propia cuenta de Apify para obtener novedades de cuentas sociales cuando las pidas. Las novedades aún no están disponibles: añade tu clave ahora o más tarde en Ajustes → Claves.",
+		"body": "Apify lee publicaciones públicas de las redes sociales. Con tu propia clave de Apify, Action Editor puede mostrar qué publicaciones funcionan mejor, las tuyas y las de otros en tu sector, solo cuando pulsas el botón. Añade tu clave ahora o más tarde en Ajustes → Claves.",
 		"signUp": "Crear una cuenta de Apify (enlace de afiliado)",
 		"getKey": "Obtener tu clave de API",
 		"keyLabel": "Clave de API de Apify",

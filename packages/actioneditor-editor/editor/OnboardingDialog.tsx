@@ -39,7 +39,7 @@ function firstStep(state: OnboardingState): Step {
 	return state.askNewsletter ? "newsletter" : "goals";
 }
 
-/** `askApify`: off while nothing in the app uses the key (integrations/apify/README.md). */
+/** `askApify`: off, so sign-up asks for no key; Settings → Keys takes one (integrations/apify/README.md says what uses it). */
 export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 	const t = useTranslations("onboarding");
 	const keyId = useId();

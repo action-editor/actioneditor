@@ -9,6 +9,7 @@ import { AccessInputError, checkProductShape } from "../lib/access/types";
 import { type ClientStep, HELPS, helpFor, pageSteerId, planOfPage, stepsFor, usualViews } from "../lib/business/client-plan";
 import { changeResearch, claudeFor, ideasOnPage, planPackages, researchState, runResearchStep, shownResearch, startFromProfiles } from "../lib/business/client-plan-store";
 import { planSteerId } from "../lib/business/plan";
+import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 import { seal } from "../lib/credentials/seal";
 import messages from "../lib/i18n/messages/en/clientPlans.json";
 import { FORMAT_IDS } from "../lib/inspiration/format-taxonomy";
@@ -99,6 +100,21 @@ test("what is typed about a business is checked and kept, a part at a time", asy
 	await startFromProfiles(db.client, OPEN_PAGE, ["https://www.instagram.com/another", "not a profile"]);
 	assert.deepEqual(db.tables.plan_research.map((r) => (r.accounts as Array<{ handle: string }>).map((a) => a.handle)), [["janehomes"], ["another"]]);
 	await assert.rejects(run(db, MAKER, "plan", "English", OTHERS_PAGE), /pages/);
+});
+
+test("a plan says which keys are shared ones, whose owners pay", async () => {
+	const db = world();
+	const shared = async () => (await researchState(db.client, MAKER, OWN_PAGE)).shared;
+	assert.deepEqual((await researchState(db.client, null, OWN_PAGE)).shared, { claude: false, apify: false });
+	const share = (provider: string) => ({ id: `share-${provider}`, owner_id: OTHER, user_id: MAKER, provider, in_use: true });
+	db.tables.user_key_shares = [share("anthropic"), share("apify")];
+	assert.deepEqual(await shared(), { claude: false, apify: false }, "a share without its key pays for nothing");
+	await saveOwnKey(db.client, OTHER, "anthropic", KEY);
+	await saveProviderConnection(db.client, OTHER, "apify", { apiKey: "apify_api_0123456789abcdefghij" }, { accountId: "z" });
+	assert.deepEqual(await shared(), { claude: true, apify: true });
+	for (const row of db.tables.user_key_shares) row.in_use = false;
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY);
+	assert.deepEqual(await shared(), { claude: false, apify: false });
 });
 
 test("research runs on the Claude key of whoever presses the button, and not at all without one", async () => {

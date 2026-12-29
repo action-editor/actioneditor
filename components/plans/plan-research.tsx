@@ -3,7 +3,7 @@
 /**
  * What a plan's research starts from, and the button that has it made (lib/business/client-plan.ts): on
  * /plan/<name> and in a pipeline's Plan link box. Work starts only when someone presses the button, on
- * their own Claude and Apify keys, or on the site's for the one plan it gives everybody who joins the
+ * their own Claude and Apify keys (or ones shared with them), or on the site's for the one plan it gives everybody who joins the
  * newsletter. In the editor's colours: another page puts it inside `openreel-editor`.
  */
 
@@ -234,7 +234,8 @@ export function PlanResearch({ plan, onKeys, onMade }: { plan: string; /** Opens
 						</label>
 					</>
 				) : null}
-				{state.claude === "free" ? <p>{t("costFree")}</p> : state.claude === "site" ? <p>{t("costSite")}</p> : state.claude === "own" ? <p>{t("cost")}</p> : null}
+				{state.claude === "free" ? <p>{t("costFree")}</p> : state.claude === "site" ? <p>{t("costSite")}</p> : state.claude === "own" ? <p>{t(state.shared.claude ? "costShared" : "cost")}</p> : null}
+				{state.claude !== null && state.hasApify ? <p>{t(state.shared.apify ? "apifyShared" : "apifyOwn")}</p> : null}
 				{state.claude === null && state.signedIn && !offered ? <p>{t.rich(state.free === "used" ? "usedFree" : "needClaude", { keys })}</p> : null}
 				{state.signedIn && !state.hasApify ? <p className="text-text-secondary">{t.rich("needApify", { keys })}</p> : null}
 				{state.signedIn ? null : <p>{t(state.free === "account" ? "signUpFree" : "signUpKeys")}</p>}

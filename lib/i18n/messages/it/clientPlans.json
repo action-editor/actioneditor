@@ -1,8 +1,11 @@
 {
 	"loading": "Caricamento…",
 	"loadFailed": "Caricamento non riuscito. Riprova più tardi.",
-	"cost": "Usa le tue chiavi Claude e Apify, solo quando premi il pulsante. Claude e Apify lo addebitano sui tuoi account.",
-	"costSite": "Usa la chiave Claude di questo sito e la tua chiave Apify, solo quando premi il pulsante.",
+	"cost": "L'analisi parte solo quando premi il pulsante, con la tua chiave Claude. Claude la addebita sul tuo account.",
+	"costShared": "L'analisi parte solo quando premi il pulsante, con una chiave Claude che qualcuno ha condiviso con te. È quella persona a pagare Claude.",
+	"costSite": "L'analisi parte solo quando premi il pulsante, con la chiave Claude di questo sito.",
+	"apifyOwn": "I post vengono letti con la tua chiave Apify. Apify lo addebita sul tuo account.",
+	"apifyShared": "I post vengono letti con una chiave Apify che qualcuno ha condiviso con te. È quella persona a pagare Apify.",
 	"needClaude": "Per avviare un'analisi, aggiungi la tua chiave Claude in <keys>Impostazioni → Chiavi</keys>.",
 	"needApify": "Per includere i post con le loro visualizzazioni, aggiungi anche la tua chiave Apify in <keys>Impostazioni → Chiavi</keys>.",
 	"website": "Sito web",

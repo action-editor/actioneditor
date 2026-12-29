@@ -58,6 +58,8 @@ export interface ResearchState {
 	/** On a site that researches one plan for free, what this person's is waiting for, or that they had it; null: nothing, or the site gives none. */
 	free: "account" | "newsletter" | "used" | null;
 	hasApify: boolean;
+	/** The key is one somebody shared with them, who pays for the work: beside `claude: "own"` and `hasApify`. */
+	shared: { claude: boolean; apify: boolean };
 }
 
 /** The work, a request each: none outlasts what the server gives one. */

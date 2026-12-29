@@ -1,8 +1,11 @@
 {
 	"loading": "Loading…",
 	"loadFailed": "This could not be loaded. Try again later.",
-	"cost": "It runs on your own Claude and Apify keys, only when you press the button. Claude and Apify charge your accounts for it.",
-	"costSite": "It runs on this site's Claude key and your own Apify key, only when you press the button.",
+	"cost": "The analysis runs only when you press the button, on your own Claude key. Claude charges your account for it.",
+	"costShared": "The analysis runs only when you press the button, on a Claude key somebody shared with you. They pay Claude for it.",
+	"costSite": "The analysis runs only when you press the button, on this site's Claude key.",
+	"apifyOwn": "Posts are read with your own Apify key. Apify charges your account for it.",
+	"apifyShared": "Posts are read with an Apify key somebody shared with you. They pay Apify for it.",
 	"needClaude": "To run an analysis, add your own Claude key under <keys>Settings → Keys</keys>.",
 	"needApify": "To include posts with their view counts, add your own Apify key under <keys>Settings → Keys</keys> too.",
 	"website": "Website",

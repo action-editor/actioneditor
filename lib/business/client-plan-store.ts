@@ -11,6 +11,7 @@ import { toProduct } from "@/lib/access/store";
 import { buyPath } from "@/lib/access/types";
 import { isInstallOwner } from "@/lib/auth/admin";
 import { getProviderSecrets } from "@/lib/credentials/provider-credentials";
+import { keyOwnerFor } from "@/lib/keys/shares";
 import { askWebForUser, readOwnKeysState } from "@/lib/llm/own-keys";
 import { type Goal, goalsIn } from "@/lib/onboarding/goals";
 import { planPosts } from "@/lib/pages/plan-store";
@@ -73,7 +74,7 @@ export async function claudeFor(db: SupabaseClient, viewer: string | null): Prom
 
 /** What a plan's research starts from, and whose keys it would run on for `viewer`. */
 export async function researchState(db: SupabaseClient, viewer: string | null, pageId: string): Promise<ResearchState> {
-	const [row, industries, claude, apify] = await Promise.all([readRow(db, pageId), listIndustries(db), claudeFor(db, viewer), viewer ? getProviderSecrets(db, viewer, "apify") : null]);
+	const [row, industries, claude, apify, claudeOwner, apifyOwner] = await Promise.all([readRow(db, pageId), listIndustries(db), claudeFor(db, viewer), viewer ? getProviderSecrets(db, viewer, "apify") : null, viewer && keyOwnerFor(db, viewer, "anthropic"), viewer && keyOwnerFor(db, viewer, "apify")]);
 	const [place] = row.area === WORLD ? [] : await placesById(db, [row.area]);
 	return {
 		website: row.website,
@@ -88,6 +89,7 @@ export async function researchState(db: SupabaseClient, viewer: string | null, p
 		signedIn: viewer !== null,
 		...claude,
 		hasApify: Boolean(apify),
+		shared: { claude: claude.claude === "own" && claudeOwner !== viewer, apify: Boolean(apify) && apifyOwner !== viewer },
 	};
 }
 

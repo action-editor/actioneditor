@@ -35,7 +35,7 @@
 	},
 	"apify": {
 		"title": "Collega Apify",
-		"body": "Apify legge i dati pubblici dei social network. Action Editor userà il tuo account Apify per ottenere aggiornamenti sugli account social quando li chiedi. Gli aggiornamenti non sono ancora disponibili: aggiungi la chiave ora, o più tardi in Impostazioni → Chiavi.",
+		"body": "Apify legge i post pubblici dei social network. Con la tua chiave Apify, Action Editor può mostrare quali post vanno meglio, i tuoi e quelli di altri nel tuo settore, solo quando premi il pulsante. Aggiungi la chiave ora, o più tardi in Impostazioni → Chiavi.",
 		"signUp": "Crea un account Apify (link di affiliazione)",
 		"getKey": "Ottieni la tua chiave API",
 		"keyLabel": "Chiave API di Apify",

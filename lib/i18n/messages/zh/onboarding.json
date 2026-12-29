@@ -35,7 +35,7 @@
 	},
 	"apify": {
 		"title": "连接 Apify",
-		"body": "Apify 读取社交网络的公开数据。当你要求时，Action Editor 将使用你自己的 Apify 账号获取社交账号的最新动态。此功能尚未推出：你可以现在添加密钥，或稍后在“设置”→“密钥”中添加。",
+		"body": "Apify 读取社交网络上的公开帖子。有了你自己的 Apify 密钥，Action Editor 可以显示哪些帖子效果最好，包括你的和同行业其他人的，只在你按下按钮时读取。你可以现在添加密钥，或稍后在“设置”→“密钥”中添加。",
 		"signUp": "创建 Apify 账号（联盟链接）",
 		"getKey": "获取你的 API 密钥",
 		"keyLabel": "Apify API 密钥",

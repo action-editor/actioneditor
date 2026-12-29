@@ -35,7 +35,7 @@
 	},
 	"apify": {
 		"title": "Connect Apify",
-		"body": "Apify reads public data from social networks. Action Editor will use your own Apify account to get updates on social accounts when you ask for them. Updates are not available yet: add your key now, or later in Settings → Keys.",
+		"body": "Apify reads public posts on social networks. With your own Apify key, Action Editor can show which posts do best, yours and those of others in your industry, only when you press the button. Add your key now, or later in Settings → Keys.",
 		"signUp": "Create an Apify account (affiliate link)",
 		"getKey": "Get your API key",
 		"keyLabel": "Apify API key",

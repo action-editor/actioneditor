@@ -244,7 +244,7 @@ test("someone back from connecting an account goes on from there, and a refused 
 	await expect(dialog(page)).toHaveAttribute("data-onboarding", "social");
 	await press(page, "Continue");
 	await skipBusiness(page);
-	await expect(dialog(page)).toContainText("Updates are not available yet");
+	await expect(dialog(page)).toContainText("only when you press the button");
 	const save = dialog(page).getByRole("button", { name: "Save and finish" });
 	await expect(save).toBeDisabled();
 	await dialog(page).getByLabel("Apify API key").fill(" test-key ");
@@ -714,7 +714,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 
 /** A plan's research on the server, with Claude's and Apify's parts played. */
 async function research(page: Page, over: Record<string, unknown> = {}) {
-	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], industry: "", area: "world", place: "", madeAt: null, running: false, industries: [{ id: "real-estate", label: "Real estate" }], signedIn: true, claude: "own", free: null, hasApify: true, ...over };
+	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], industry: "", area: "world", place: "", madeAt: null, running: false, industries: [{ id: "real-estate", label: "Real estate" }], signedIn: true, claude: "own", free: null, hasApify: true, shared: { claude: false, apify: false }, ...over };
 	const done = { state, saved: [] as unknown[], steps: [] as string[], joined: 0, keyWorks: true };
 	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/research`, (route) => {
 		if (route.request().method() === "PATCH") {
@@ -866,6 +866,8 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(form.getByRole("alert")).toBeVisible();
 		await form.getByLabel("Social profiles").fill("https://www.instagram.com/janehomes\n");
 		await reads(page, `plan-research-${theme}`);
+		await expect(form).toContainText("on your own Claude key. Claude charges your account for it.");
+		await expect(form).not.toContainText("Posts are read");
 		// A key that does not work stops it.
 		done.keyWorks = false;
 		await form.getByRole("button", { name: "Run the analysis" }).click();
@@ -874,8 +876,10 @@ for (const theme of ["light", "dark"] as const) {
 		expect(done.steps).toEqual(["business"]);
 		// With an Apify key added in another tab posts are read too; a lookup that fails stops nothing.
 		done.keyWorks = true;
-		done.state.hasApify = true;
+		Object.assign(done.state, { hasApify: true, shared: { claude: true, apify: true } });
 		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+		await expect(form).toContainText("on a Claude key somebody shared with you. They pay Claude for it.");
+		await expect(form).toContainText("Posts are read with an Apify key somebody shared with you. They pay Apify for it.");
 		await expect(form.getByRole("link", { name: "Settings → Keys" })).toHaveCount(0);
 		await form.getByRole("button", { name: "Run the analysis" }).click();
 		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "plan"]);
