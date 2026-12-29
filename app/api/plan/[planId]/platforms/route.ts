@@ -1,7 +1,8 @@
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { parsePlanId } from "@/lib/social/promotion-plan";
-import { addPlatform, promotionPageId } from "@/lib/pages/plan-store";
+import { addPlatform } from "@/lib/pages/plan-store";
+import { NOT_YOURS, planAccess } from "@/lib/pages/plan-access";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 interface RouteContext {
@@ -40,8 +41,10 @@ export async function POST(request: AppRequest, { params }: RouteContext) {
 	const supabase = getServiceSupabase();
 
 	// Ensure plan exists so we don't insert an orphan FK row.
-	const pageId = await promotionPageId(supabase, parsed.id);
-	if (!pageId) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
+	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
+	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	const pageId = access.page.id;
 
 	// Attribution: a signed-in caller is linked to the row.
 	const userId = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value);

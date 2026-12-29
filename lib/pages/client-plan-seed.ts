@@ -4,6 +4,7 @@
  * packages and prices are in its database, so a copy of this code does not carry them.
  */
 import { blockType } from "./blocks";
+import { PLAN_COMMENTS } from "./sections";
 import type { PageBlock, PageProps } from "./types";
 
 /** `t`: the messages at clientPlans.page. */
@@ -19,7 +20,9 @@ export function clientPlanSeed(t: (key: string, values?: Record<string, string>)
 		part("watch", t("watch"), t("watchAbout"), 14),
 		part("ideas", t("ideas"), t("ideasAbout")),
 		part("rules", t("rules")),
+		block("posts", "plan-platforms", {}),
 		block("packages", "packages", { title: t("packages"), sub: t("packagesAbout") }),
+		block("comments", PLAN_COMMENTS, {}),
 		block("note", "text", { text: t("note") }),
 	];
 }

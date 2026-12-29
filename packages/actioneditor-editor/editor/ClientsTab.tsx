@@ -227,7 +227,7 @@ export function ClientsTab() {
 				<p className="text-2 text-text-secondary">{t("about")}</p>
 				{state ? (
 					<>
-						<p className="text-2 text-text-primary">{t(state.hasClaude ? "cost" : "needClaude")}</p>
+						<p className="text-2 text-text-primary">{t(state.hasClaude ? (state.siteKey ? "costSite" : "cost") : "needClaude")}</p>
 						{state.hasApify ? null : <p className="text-2 text-text-primary">{t("needApify")}</p>}
 						{editing === "new" ? (
 							form(null)

@@ -2,7 +2,8 @@ import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { detectMediaKind, isValidMediaKind, parsePlanId } from "@/lib/social/promotion-plan";
 import { promotionVisitorRules } from "@/lib/pages/entries";
-import { addContent, getPromotionPlan, platformExists, promotionPageId } from "@/lib/pages/plan-store";
+import { addContent, platformExists } from "@/lib/pages/plan-store";
+import { NOT_YOURS, planAccess } from "@/lib/pages/plan-access";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -44,9 +45,10 @@ export async function POST(request: AppRequest, { params }: RouteContext) {
 	const supabase = getServiceSupabase();
 
 	// Confirm the platform belongs to this plan (avoids cross-plan inserts).
-	const plan = await getPromotionPlan(supabase, parsed.id);
-	const pageId = plan ? await promotionPageId(supabase, parsed.id) : null;
-	if (!plan || !pageId) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
+	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
+	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	const { plan, page: { id: pageId } } = access;
 	if (!(await promotionVisitorRules(plan.visitors)).contentRows) return Response.json({ error: "Posts and ads can't be added to this plan." }, { status: 403 });
 	if (!(await platformExists(supabase, pageId, body.platform_id))) return Response.json({ error: "Platform not found" }, { status: 404 });
 

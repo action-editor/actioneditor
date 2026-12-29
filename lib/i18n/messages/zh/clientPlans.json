@@ -4,6 +4,7 @@
 	"loading": "正在加载…",
 	"loadFailed": "无法加载您的客户。请稍后再试。",
 	"cost": "使用您自己的 Claude 和 Apify 密钥，只在您按下按钮时运行。费用由 Claude 和 Apify 从您的账户收取。",
+	"costSite": "仅在您按下按钮时运行，使用本站的 Claude 密钥和您自己的 Apify 密钥。",
 	"needClaude": "要制作计划，请在“设置 → 密钥”中添加 Claude 密钥并保存到您的账户。",
 	"needApify": "要包含帖子及其数据，请在“设置 → 密钥”中添加 Apify 密钥并保存到您的账户。",
 	"add": "添加客户",

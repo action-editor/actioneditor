@@ -117,8 +117,8 @@ function sanitizeSectionOrder(kind: PageKind, layout: unknown[]): PageBlock[] {
 function sanitizeVisitors(raw: unknown): VisitorRules {
 	const v = (raw && typeof raw === "object" && !Array.isArray(raw) ? raw : {}) as Record<string, unknown>;
 	const blocks = Array.isArray(v.blocks) ? VISITOR_BLOCK_TYPES.filter((t) => (v.blocks as unknown[]).includes(t)) : [];
-	// review is kept only when on, so settings saved before it look the same.
-	return { comments: v.comments !== false, contentRows: v.contentRows !== false, blocks, ...(v.review === true ? { review: true } : {}) };
+	// review is kept only when on, build only when off, so settings saved before it look the same.
+	return { comments: v.comments !== false, contentRows: v.contentRows !== false, blocks, ...(v.review === true ? { review: true } : {}), ...(v.build === false ? { build: false } : {}) };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

@@ -4,6 +4,7 @@
 	"loading": "Chargement…",
 	"loadFailed": "Vos clients n'ont pas pu être chargés. Réessayez plus tard.",
 	"cost": "Il utilise vos propres clés Claude et Apify, seulement quand vous appuyez sur le bouton. Claude et Apify le facturent sur vos comptes.",
+	"costSite": "Cela utilise la clé Claude de ce site et votre propre clé Apify, uniquement quand vous appuyez sur le bouton.",
 	"needClaude": "Pour créer des plans, ajoutez votre clé Claude dans Paramètres → Clés, enregistrée sur votre compte.",
 	"needApify": "Pour inclure les publications et leurs chiffres, ajoutez votre clé Apify dans Paramètres → Clés, enregistrée sur votre compte.",
 	"add": "Ajouter un client",

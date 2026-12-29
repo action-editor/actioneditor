@@ -13,6 +13,8 @@
  * member kind (lib/pages/kind-settings.ts, /admin → Pages → Page kinds).
  */
 
+import { parsePlanId } from "@/lib/social/promotion-plan";
+import { promotionPageId } from "./plan-store";
 import { adminEmails } from "@/lib/auth/admin";
 import { sendEmail } from "@/lib/email/send";
 import { refreshSiteSettings, siteSettings } from "@/lib/site/settings";
@@ -431,6 +433,22 @@ export async function reportMemberPage(input: string, reason: unknown, reporterI
 		.insert({ handle, page_id: page?.id ?? null, reporter_user_id: reporterId, reason: text });
 	if (insertError) throw dbError(insertError.message);
 	await emailOwnersAboutReport(handle, text, origin);
+}
+
+/** A plan at /plan/<name> was reported. Plans are not listed in /admin, so the email is the report: throws when none could be sent. */
+export async function reportPlan(input: string, reason: unknown, origin: string | null): Promise<void> {
+	if (typeof reason !== "string" || !reason.trim()) throw new PageInputError("Say what is wrong with this page.");
+	const parsed = parsePlanId(input);
+	if (!parsed.ok || !(await promotionPageId(getServiceSupabase(), parsed.id))) throw new PageInputError("There is no page at that address.");
+	const path = `/plan/${parsed.id}`;
+	const page = `${origin ?? ""}${path}`;
+	const text = `Someone reported ${page}:\n\n${reason.trim().slice(0, 1000)}\n\nOpen it signed in as this site's owner to change or empty it.\n`;
+	const sent = await Promise.all(
+		[...adminEmails()].map((to) =>
+			sendEmail({ to, subject: `A plan was reported: ${path}`, text, html: `<p>${escapeHtml(text).replace(/\n/g, "<br>")}</p>`, idempotencyKey: `plan-report:${parsed.id}:${new Date().toISOString().slice(0, 10)}:${to}`, tags: { kind: "page-report" } }).catch(() => false),
+		),
+	);
+	if (!sent.some(Boolean)) throw new Error("The report could not be sent.");
 }
 
 const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

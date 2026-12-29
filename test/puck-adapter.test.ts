@@ -9,7 +9,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LOCALES } from "../lib/i18n/locales";
 import { BLOCK_TYPES, blockType } from "../lib/pages/blocks";
-import { HOMEPAGE_KIND, MEMBER_KIND, SITE_KIND, sanitizePageBlocks } from "../lib/pages/kinds";
+import { HOMEPAGE_KIND, MEMBER_KIND, PROMOTION_KIND, SITE_KIND, sanitizePageBlocks } from "../lib/pages/kinds";
 import { blocksToPuck, puckToBlocks, UNKNOWN_COMPONENT } from "../lib/pages/puck-adapter";
 import { docToText, type RichNode, textToDoc } from "../lib/pages/rich-text";
 import { homepageSeedFor } from "../lib/pages/store";
@@ -66,7 +66,7 @@ test("the starter and a full homepage round-trip unchanged, and its text through
 test("one block of every type, filled in, round-trips unchanged", () => {
 	for (const definition of BLOCK_TYPES) {
 		const props: PageProps = Object.fromEntries(definition.fields.map((f) => [f.key, sample(f)]));
-		const kind = [HOMEPAGE_KIND, SITE_KIND, MEMBER_KIND].find((k) => k.blockTypes.includes(definition.type)) ?? HOMEPAGE_KIND;
+		const kind = [HOMEPAGE_KIND, SITE_KIND, MEMBER_KIND, PROMOTION_KIND].find((k) => k.blockTypes.includes(definition.type)) ?? HOMEPAGE_KIND;
 		const [block] = sanitizePageBlocks(kind, [{ id: `${definition.type}-1`, type: definition.type, props }]);
 		assert.deepEqual(roundTrip([block]), [block], definition.type);
 		assert.deepEqual(roundTrip([{ ...block, hidden: true }]), [{ ...block, hidden: true }], `${definition.type} hidden`);

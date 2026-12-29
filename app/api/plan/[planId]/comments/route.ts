@@ -2,7 +2,8 @@ import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { type CommentKind, parsePlanId } from "@/lib/social/promotion-plan";
 import { promotionVisitorRules } from "@/lib/pages/entries";
-import { addComment, contentExists, getPromotionPlan, promotionPageId } from "@/lib/pages/plan-store";
+import { addComment, contentExists, getPromotionPlan } from "@/lib/pages/plan-store";
+import { planAccess } from "@/lib/pages/plan-access";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -71,9 +72,9 @@ export async function POST(request: AppRequest, { params }: RouteContext) {
 	const supabase = getServiceSupabase();
 
 	// Confirm the plan / content row exists & belongs together.
-	const plan = await getPromotionPlan(supabase, parsed.id);
-	const pageId = plan ? await promotionPageId(supabase, parsed.id) : null;
-	if (!plan || !pageId) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
+	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const { plan, page: { id: pageId } } = access;
 	if (!(await promotionVisitorRules(plan.visitors)).comments) return Response.json({ error: "Comments are off on this plan." }, { status: 403 });
 
 	if (contentId && !(await contentExists(supabase, pageId, contentId))) {

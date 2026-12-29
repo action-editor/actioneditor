@@ -8,10 +8,11 @@
  */
 
 import { useFormatter, useTranslations } from "use-intl";
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { helpFor, type SharedPlan } from "@/lib/business/client-plan";
 import type { RankedPost } from "@/lib/business/plan";
 import { embedFor } from "@/lib/pages/embeds";
+import type { BlockViewContext } from "@/lib/pages/types";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 import { Embedded } from "./frame";
 
@@ -20,9 +21,9 @@ const NUMBERS = ["views", "likes", "comments", "shares"] as const;
 const PLACES = ["instagram", "facebook", "tiktok", "youtube", "linkedin"] as const;
 const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
-function Out({ href, children }: { href: string; children: ReactNode }) {
+function Out({ href, children, inText = false }: { href: string; children: ReactNode; inText?: boolean }) {
 	return (
-		<a href={href} target="_blank" rel="noopener noreferrer nofollow">
+		<a href={href} className={inText ? "ael-cp-in" : undefined} target="_blank" rel="noopener noreferrer nofollow">
 			{children}
 		</a>
 	);
@@ -43,7 +44,7 @@ function Post({ post, embedded }: { post: RankedPost; embedded: boolean }) {
 			{embed ? <Embedded embed={embed} title={words.slice(0, 120)} /> : <p className="ael-cp-words">{post.url ? <Out href={post.url}>{words}</Out> : words}</p>}
 			{post.times === null && post.sourceUrl ? (
 				<p className="ael-cp-small">
-					{t("web")} <Out href={post.sourceUrl}>{plan("source")}</Out>
+					{t("web")} <Out inText href={post.sourceUrl}>{plan("source")}</Out>
 				</p>
 			) : null}
 		</li>
@@ -136,7 +137,34 @@ function Watch({ plan, max }: { plan: SharedPlan; max: number }) {
 	);
 }
 
-function Ideas({ plan, max, helped }: { plan: SharedPlan; max: number; helped: boolean }) {
+type AddIdea = NonNullable<BlockViewContext["addIdea"]>;
+
+function AddToPosts({ idea, add }: { idea: Parameters<AddIdea>[0]; add: AddIdea }) {
+	const t = useTranslations("publicPages.planClient.page");
+	const [state, setState] = useState<"idle" | "busy" | "done" | "failed">("idle");
+	return (
+		<>
+			<button
+				type="button"
+				className="ael-btn ael-btn-ghost ael-btn-sm ael-cp-add"
+				disabled={state === "busy" || state === "done"}
+				aria-label={`${t(state === "done" ? "ideaAdded" : "addIdea")}: ${idea.title}`}
+				onClick={() => {
+					setState("busy");
+					void add(idea).then(
+						(ok) => setState(ok ? "done" : "failed"),
+						() => setState("failed"),
+					);
+				}}
+			>
+				{t(state === "done" ? "ideaAdded" : "addIdea")}
+			</button>
+			{state === "failed" ? <p role="alert">{t("failed")}</p> : null}
+		</>
+	);
+}
+
+function Ideas({ plan, max, helped, addIdea }: { plan: SharedPlan; max: number; helped: boolean; addIdea?: AddIdea }) {
 	const business = useTranslations("business");
 	const help = useTranslations("clientPlans.help");
 	return (
@@ -147,9 +175,10 @@ function Ideas({ plan, max, helped }: { plan: SharedPlan; max: number; helped: b
 					<h3>“{i.opening}”</h3>
 					<p>{i.style}</p>
 					<p className="ael-cp-muted">
-						{i.why} {i.sourceUrl ? <Out href={i.sourceUrl}>{business("plan.source")}</Out> : null}
+						{i.why} {i.sourceUrl ? <Out inText href={i.sourceUrl}>{business("plan.source")}</Out> : null}
 					</p>
 					{helped ? <p className="ael-cp-help">{help(helpFor(i.format))}</p> : null}
+					{addIdea ? <AddToPosts idea={{ title: i.opening, body: i.style, platform: i.platform ? profilePlatformLabel(i.platform) : "" }} add={addIdea} /> : null}
 				</li>
 			))}
 		</ol>
@@ -162,7 +191,7 @@ function Rules({ plan, max }: { plan: SharedPlan; max: number }) {
 		<ul className="ael-points">
 			{plan.report.rules.slice(0, max).map((r) => (
 				<li key={r.rule}>
-					{r.rule} {r.sourceUrl ? <Out href={r.sourceUrl}>{business("source")}</Out> : null}
+					{r.rule} {r.sourceUrl ? <Out inText href={r.sourceUrl}>{business("source")}</Out> : null}
 				</li>
 			))}
 		</ul>
@@ -188,7 +217,7 @@ export function planHas(plan: SharedPlan, part: string): boolean {
 	}
 }
 
-export function ClientPlanPart({ plan, part, max, embedded, helped }: { plan: SharedPlan; part: string; max: number; embedded: boolean; helped: boolean }) {
+export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea }: { plan: SharedPlan; part: string; max: number; embedded: boolean; helped: boolean; addIdea?: AddIdea }) {
 	switch (part) {
 		case "accounts":
 			return <Accounts plan={plan} />;
@@ -204,7 +233,7 @@ export function ClientPlanPart({ plan, part, max, embedded, helped }: { plan: Sh
 		case "watch":
 			return <Watch plan={plan} max={max} />;
 		case "ideas":
-			return <Ideas plan={plan} max={max} helped={helped} />;
+			return <Ideas plan={plan} max={max} helped={helped} addIdea={addIdea} />;
 		case "rules":
 			return <Rules plan={plan} max={max} />;
 		default:

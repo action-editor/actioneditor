@@ -21,6 +21,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-lead{font-size:clamp(19px,2.2vw,24px);line-height:1.45;font-weight:500;text-wrap:pretty;overflow-wrap:anywhere}
 .ael-c .ael-cp-for{margin-top:14px;color:${muted}}
 .ael-c .ael-cp-links{display:flex;flex-wrap:wrap;gap:8px;margin-top:20px}
+.ael-c .ael-cp-in{text-decoration:underline}
 .ael-c .ael-cp-links a{display:block;padding:6px 12px;border:1px solid ${border};border-radius:999px;background:${page};font-size:14px;overflow-wrap:anywhere}
 .ael-c .ael-cp-facts{display:grid;gap:14px;padding-left:24px;border-left:1px solid ${border};color:${muted};font-size:14px}
 .ael-c .ael-cp-facts strong{display:block;color:${text};font-size:32px;font-weight:800;line-height:1.1;letter-spacing:-.02em}
@@ -52,6 +53,8 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-pk-badge{position:absolute;top:-14px;left:26px;padding:4px 12px;border-radius:999px;background:${accent};color:${onAccent};font-size:13px;font-weight:700}
 .ael-c .ael-pk-card h3{font-size:20px}
 .ael-c .ael-pk-price{font-size:44px;font-weight:800;line-height:1;letter-spacing:-.03em}
+.ael-plan-parts{max-width:1032px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:24px;background:transparent}
+.ael-c .ael-cp-add{margin-top:auto;align-self:flex-start}
 .ael-c .ael-pk-fee{margin:0;font-size:15px;line-height:1.5}
 .ael-c .ael-pk-price span{color:${muted};font-size:15px;font-weight:500;letter-spacing:0}
 .ael-c .ael-pk-line{color:${muted}}

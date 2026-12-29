@@ -4,6 +4,7 @@
 	"loading": "Caricamento…",
 	"loadFailed": "Impossibile caricare i clienti. Riprova più tardi.",
 	"cost": "Usa le tue chiavi Claude e Apify, solo quando premi il pulsante. Claude e Apify lo addebitano sui tuoi account.",
+	"costSite": "Usa la chiave Claude di questo sito e la tua chiave Apify, solo quando premi il pulsante.",
 	"needClaude": "Per creare piani, aggiungi la tua chiave Claude in Impostazioni → Chiavi, salvata nel tuo account.",
 	"needApify": "Per includere i post con i loro numeri, aggiungi la tua chiave Apify in Impostazioni → Chiavi, salvata nel tuo account.",
 	"add": "Aggiungi un cliente",

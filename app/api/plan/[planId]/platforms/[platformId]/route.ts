@@ -1,6 +1,8 @@
 import type { AppRequest } from "@/src/web/http";
+import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { parsePlanId } from "@/lib/social/promotion-plan";
-import { deletePlatform, promotionPageId, updatePlatform } from "@/lib/pages/plan-store";
+import { deletePlatform, updatePlatform } from "@/lib/pages/plan-store";
+import { NOT_YOURS, planAccess } from "@/lib/pages/plan-access";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -26,8 +28,10 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 	}
 
 	const supabase = getServiceSupabase();
-	const pageId = await promotionPageId(supabase, parsed.id);
-	if (!pageId) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
+	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
+	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	const pageId = access.page.id;
 
 	let body: { name?: unknown; followers?: unknown; position?: unknown };
 	try {
@@ -70,7 +74,7 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 	}
 }
 
-export async function DELETE(_request: AppRequest, { params }: RouteContext) {
+export async function DELETE(request: AppRequest, { params }: RouteContext) {
 	const { planId: rawPlanId, platformId } = await params;
 	const parsed = parsePlanId(rawPlanId);
 	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
@@ -79,8 +83,10 @@ export async function DELETE(_request: AppRequest, { params }: RouteContext) {
 	}
 
 	const supabase = getServiceSupabase();
-	const pageId = await promotionPageId(supabase, parsed.id);
-	if (!pageId) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
+	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
+	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	const pageId = access.page.id;
 
 	try {
 		await deletePlatform(supabase, pageId, platformId);

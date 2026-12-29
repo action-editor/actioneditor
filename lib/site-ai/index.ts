@@ -1,7 +1,7 @@
 /**
  * The site's own Claude key: kept sealed in `site_ai` (/admin → Site AI), opened only here for one
  * call, never sent back to a page. It pays for work done for everyone on the site, so each use has
- * its own switch and all of them share one monthly limit.
+ * its own switch (but one only the owner can start) and all of them share one monthly limit.
  *
  * Every question is a `provider_usage` row with billed_to 'site_key', written before the question
  * is asked: one that dies half way still counts. Server only.
@@ -23,6 +23,8 @@ export const SITE_AI_USES = {
 	business_profile: { column: "profiles_on", perAccount: 3 },
 	industry_accounts: { column: "accounts_on", perAccount: 10 },
 	content_plan: { column: "plans_on", perAccount: 5 },
+	/** Plans for clients, by the site's owner alone (client-plan-store.ts): pressing the button is the switch. */
+	client_plan: { column: null, perAccount: Number.POSITIVE_INFINITY },
 } as const;
 export type SiteAiUse = keyof typeof SITE_AI_USES;
 
@@ -67,7 +69,8 @@ function monthStart(now = new Date()): Date {
 /** Whether this account may have Claude asked now. */
 export async function siteAiReady(db: SupabaseClient, userId: string, use: SiteAiUse): Promise<boolean> {
 	const row = await load(db);
-	if (!row?.sealed_key || !row.model || !row[SITE_AI_USES[use].column]) return false;
+	const { column } = SITE_AI_USES[use];
+	if (!row?.sealed_key || !row.model || (column && !row[column])) return false;
 	const [month, mine] = await Promise.all([
 		countSince(db, monthStart()),
 		countSince(db, new Date(Date.now() - 30 * DAY), { userId, use }),

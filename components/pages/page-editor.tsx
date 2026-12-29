@@ -253,7 +253,7 @@ export function PageEditor({
 								) : null}
 								<button
 									type="button"
-									className="min-w-0 flex-1 truncate text-left text-3 hover:underline"
+									className="min-w-0 flex-1 basis-52 truncate text-left text-3 hover:underline"
 									aria-expanded={isOpen}
 									onClick={() => setOpen(isOpen ? null : block.id)}
 								>

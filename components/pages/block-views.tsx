@@ -415,9 +415,14 @@ const clientPlan: View = ({ props, context }) => {
 	if (!context.clientPlan || !planHas(context.clientPlan, part)) return null;
 	return titled(
 		props,
-		<ClientPlanPart plan={context.clientPlan} part={part} max={num(props, "max") || 10} embedded={str(props, "embed") !== "no"} helped={str(props, "help") !== "no"} />,
+		<ClientPlanPart plan={context.clientPlan} part={part} max={num(props, "max") || 10} embedded={str(props, "embed") !== "no"} helped={str(props, "help") !== "no"} addIdea={context.addIdea} />,
 	);
 };
+
+/** A plan's working part, drawn by the plan (app/(shared)/plan/[planId]/plan-client.tsx). */
+const planSection =
+	(type: string): View =>
+	({ context }) => <>{context.planSections?.[type]?.()}</>;
 
 // ── App blocks (stage 4): a member's own things, loaded for the page (context.app) ──
 
@@ -590,6 +595,12 @@ export const BLOCK_VIEWS: Record<string, View> = {
 	packages,
 	estimator,
 	"client-plan": clientPlan,
+	"plan-summary": planSection("plan-summary"),
+	"plan-objective": planSection("plan-objective"),
+	"plan-comparison": planSection("plan-comparison"),
+	"plan-insights": planSection("plan-insights"),
+	"plan-platforms": planSection("plan-platforms"),
+	"plan-comments": planSection("plan-comments"),
 	faq,
 	cta,
 	heading,

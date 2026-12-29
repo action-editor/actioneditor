@@ -62,6 +62,8 @@ export interface ClientPlans {
 	industries: Array<{ id: string; label: string }>;
 	/** The person's own keys the work runs on. */
 	hasClaude: boolean;
+	/** The Claude key is the site's: its owner is asking and has none of their own. */
+	siteKey: boolean;
 	hasApify: boolean;
 }
 

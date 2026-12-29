@@ -443,6 +443,27 @@
 			"switchContent": "Nouvelles publications et annonces",
 			"switchBlocks": "Leurs propres blocs",
 			"switchesHelp": "Toute personne ayant le lien de ce plan peut modifier ces réglages."
+		},
+		"page": {
+			"tools": "Modifier cette page",
+			"edit": "Modifier la mise en page",
+			"signInToEdit": "Connectez-vous pour modifier cette page",
+			"save": "Enregistrer",
+			"cancel": "Annuler",
+			"usual": "Revenir à la mise en page habituelle",
+			"saved": "Enregistré.",
+			"failed": "Cela n'a pas fonctionné. Réessayez.",
+			"conflict": "Quelqu'un a modifié cette page pendant que vous l'éditiez : vos changements n'ont pas été enregistrés. Copiez ce dont vous avez besoin, puis rechargez la page.",
+			"onlyMe": "Moi seul peux modifier cette page",
+			"onlyMeHelp": "Les autres personnes ayant le lien peuvent toujours commenter, approuver et refuser.",
+			"research": "Étude affichée sur cette page",
+			"researchNone": "Aucune",
+			"researchHelp": "Créez-la dans l'application, sous Recherche → Clients.",
+			"researchSignIn": "Connectez-vous pour ajouter une étude à cette page",
+			"update": "Mettre à jour l'étude",
+			"addIdea": "Ajouter aux posts à approuver",
+			"ideaAdded": "Ajoutée aux posts à approuver",
+			"reviewIntro": "Approuvez ou refusez chaque post, ou laissez une note."
 		}
 	},
 	"ugcClient": {

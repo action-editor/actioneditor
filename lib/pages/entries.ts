@@ -25,7 +25,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 import { blockType } from "./blocks";
 import { kindSettings } from "./kind-store";
 import { MEMBER_KIND, PROMOTION_KIND, type PageKind, UGC_KIND } from "./kinds";
-import { getPromotionPlan, promotionPageId } from "./plan-store";
+import { planAccess } from "./plan-access";
+import { getPromotionPlan } from "./plan-store";
 import { type PageEntryView, type PlanVisitorSwitches, planVisitorRules, type SectionPageView, sectionLayoutOf, defaultSectionLayout, type VisitorRules } from "./sections";
 import { PageInputError } from "./types";
 
@@ -82,15 +83,14 @@ async function memberTarget(handle: string): Promise<EntryTarget | null> {
 	};
 }
 
-async function entryTarget(kindId: string, key: string): Promise<EntryTarget | null> {
+async function entryTarget(kindId: string, key: string, viewer: string | null): Promise<EntryTarget | null> {
 	if (kindId === MEMBER_KIND.id) return memberTarget(key);
 	if (kindId !== PROMOTION_KIND.id) return null;
 	const db = getServiceSupabase();
-	const plan = await getPromotionPlan(db, key);
-	const pageId = plan ? await promotionPageId(db, key) : null;
-	if (!plan || !pageId) return null;
-	const rules = planVisitorRules((await kindSettings(PROMOTION_KIND)).permissions.visitors, plan.visitors);
-	return { kind: PROMOTION_KIND, pageId, key, rules, ownerId: null, signInNeeded: false };
+	const access = await planAccess(db, key, viewer);
+	if (!access?.edit) return null;
+	const rules = planVisitorRules((await kindSettings(PROMOTION_KIND)).permissions.visitors, access.plan.visitors);
+	return { kind: PROMOTION_KIND, pageId: access.page.id, key, rules, ownerId: null, signInNeeded: false };
 }
 
 let warned = false;
@@ -138,7 +138,7 @@ export async function addEntry(
 ): Promise<PageEntryView & { pending: boolean }> {
 	if (!ENTRY_KINDS[kindId]) throw new PageInputError("Visitors can't add blocks to this kind of page.");
 	const db = getServiceSupabase();
-	const target = await entryTarget(kindId, key);
+	const target = await entryTarget(kindId, key, author.userId);
 	if (!target) throw new PageInputError(kindId === MEMBER_KIND.id ? "This page isn't available." : "This page doesn't exist.");
 	if (target.signInNeeded && !author.userId) throw new PageInputError("Sign in to add a block to this page.");
 	const rules = target.rules;
@@ -253,7 +253,7 @@ export async function removeEntry(kindId: string, key: string, id: string, calle
 		if (!target || !callerId) return false;
 		pageKey = target.key;
 		if (callerId !== target.ownerId) author = callerId;
-	}
+	} else if (!(await entryTarget(kindId, key, callerId))) return false;
 	let q = getServiceSupabase()
 		.from("page_entries")
 		.delete()

@@ -507,6 +507,7 @@ import { Route as ApiPipelineWebsitesIdRefreshIndexRouteImport } from './routes/
 import { Route as ApiPipelinesPipelineIdAvatarCalendarIndexRouteImport } from './routes/api/pipelines/$pipelineId/avatar-calendar/index'
 import { Route as ApiPlanPlanIdCommentsIndexRouteImport } from './routes/api/plan/$planId/comments/index'
 import { Route as ApiPlanPlanIdContentIndexRouteImport } from './routes/api/plan/$planId/content/index'
+import { Route as ApiPlanPlanIdPageIndexRouteImport } from './routes/api/plan/$planId/page/index'
 import { Route as ApiPlanPlanIdPlatformsIndexRouteImport } from './routes/api/plan/$planId/platforms/index'
 import { Route as ApiPostingConnectLinkTokenIndexRouteImport } from './routes/api/posting/connect-link/$token/index'
 import { Route as ApiProductLabOffersOfferIdIndexRouteImport } from './routes/api/product-lab/offers/$offerId/index'
@@ -3306,6 +3307,11 @@ const ApiPlanPlanIdContentIndexRoute =
     path: '/api/plan/$planId/content/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPlanPlanIdPageIndexRoute = ApiPlanPlanIdPageIndexRouteImport.update({
+  id: '/api/plan/$planId/page/',
+  path: '/api/plan/$planId/page/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPlanPlanIdPlatformsIndexRoute =
   ApiPlanPlanIdPlatformsIndexRouteImport.update({
     id: '/api/plan/$planId/platforms/',
@@ -4265,6 +4271,7 @@ export interface FileRoutesByFullPath {
   '/api/pipelines/$pipelineId/avatar-calendar/': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
   '/api/plan/$planId/comments/': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content/': typeof ApiPlanPlanIdContentIndexRoute
+  '/api/plan/$planId/page/': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms/': typeof ApiPlanPlanIdPlatformsIndexRoute
   '/api/posting/connect-link/$token/': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId/': typeof ApiProductLabOffersOfferIdIndexRoute
@@ -4839,6 +4846,7 @@ export interface FileRoutesByTo {
   '/api/pipelines/$pipelineId/avatar-calendar': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
   '/api/plan/$planId/comments': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content': typeof ApiPlanPlanIdContentIndexRoute
+  '/api/plan/$planId/page': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms': typeof ApiPlanPlanIdPlatformsIndexRoute
   '/api/posting/connect-link/$token': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId': typeof ApiProductLabOffersOfferIdIndexRoute
@@ -5417,6 +5425,7 @@ export interface FileRoutesById {
   '/api/pipelines/$pipelineId/avatar-calendar/': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
   '/api/plan/$planId/comments/': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content/': typeof ApiPlanPlanIdContentIndexRoute
+  '/api/plan/$planId/page/': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms/': typeof ApiPlanPlanIdPlatformsIndexRoute
   '/api/posting/connect-link/$token/': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId/': typeof ApiProductLabOffersOfferIdIndexRoute
@@ -5996,6 +6005,7 @@ export interface FileRouteTypes {
     | '/api/pipelines/$pipelineId/avatar-calendar/'
     | '/api/plan/$planId/comments/'
     | '/api/plan/$planId/content/'
+    | '/api/plan/$planId/page/'
     | '/api/plan/$planId/platforms/'
     | '/api/posting/connect-link/$token/'
     | '/api/product-lab/offers/$offerId/'
@@ -6570,6 +6580,7 @@ export interface FileRouteTypes {
     | '/api/pipelines/$pipelineId/avatar-calendar'
     | '/api/plan/$planId/comments'
     | '/api/plan/$planId/content'
+    | '/api/plan/$planId/page'
     | '/api/plan/$planId/platforms'
     | '/api/posting/connect-link/$token'
     | '/api/product-lab/offers/$offerId'
@@ -7147,6 +7158,7 @@ export interface FileRouteTypes {
     | '/api/pipelines/$pipelineId/avatar-calendar/'
     | '/api/plan/$planId/comments/'
     | '/api/plan/$planId/content/'
+    | '/api/plan/$planId/page/'
     | '/api/plan/$planId/platforms/'
     | '/api/posting/connect-link/$token/'
     | '/api/product-lab/offers/$offerId/'
@@ -7701,6 +7713,7 @@ export interface RootRouteChildren {
   ApiPipelinesPipelineIdAvatarCalendarIndexRoute: typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
   ApiPlanPlanIdCommentsIndexRoute: typeof ApiPlanPlanIdCommentsIndexRoute
   ApiPlanPlanIdContentIndexRoute: typeof ApiPlanPlanIdContentIndexRoute
+  ApiPlanPlanIdPageIndexRoute: typeof ApiPlanPlanIdPageIndexRoute
   ApiPlanPlanIdPlatformsIndexRoute: typeof ApiPlanPlanIdPlatformsIndexRoute
   ApiPostingConnectLinkTokenIndexRoute: typeof ApiPostingConnectLinkTokenIndexRoute
   ApiProductLabOffersOfferIdIndexRoute: typeof ApiProductLabOffersOfferIdIndexRoute
@@ -11267,6 +11280,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlanPlanIdContentIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/plan/$planId/page/': {
+      id: '/api/plan/$planId/page/'
+      path: '/api/plan/$planId/page'
+      fullPath: '/api/plan/$planId/page/'
+      preLoaderRoute: typeof ApiPlanPlanIdPageIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/plan/$planId/platforms/': {
       id: '/api/plan/$planId/platforms/'
       path: '/api/plan/$planId/platforms'
@@ -12419,6 +12439,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPipelinesPipelineIdAvatarCalendarIndexRoute,
   ApiPlanPlanIdCommentsIndexRoute: ApiPlanPlanIdCommentsIndexRoute,
   ApiPlanPlanIdContentIndexRoute: ApiPlanPlanIdContentIndexRoute,
+  ApiPlanPlanIdPageIndexRoute: ApiPlanPlanIdPageIndexRoute,
   ApiPlanPlanIdPlatformsIndexRoute: ApiPlanPlanIdPlatformsIndexRoute,
   ApiPostingConnectLinkTokenIndexRoute: ApiPostingConnectLinkTokenIndexRoute,
   ApiProductLabOffersOfferIdIndexRoute: ApiProductLabOffersOfferIdIndexRoute,

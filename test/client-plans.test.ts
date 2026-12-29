@@ -6,8 +6,9 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { AccessInputError, checkProductShape } from "../lib/access/types";
 import { clientSteerId, HELPS, helpFor, usualViews } from "../lib/business/client-plan";
-import { addClient, changeClient, listClients, mayPlanForClients, planOfSteer, removeClient, runClientStep, sharedPlan } from "../lib/business/client-plan-store";
+import { addClient, changeClient, isSiteOwner, listClients, planOfSteer, removeClient, runClientStep, sharedPlan } from "../lib/business/client-plan-store";
 import { planSteerId } from "../lib/business/plan";
+import { seal } from "../lib/credentials/seal";
 import { FORMAT_IDS } from "../lib/inspiration/format-taxonomy";
 import { accountSteerLine } from "../lib/inspiration/libraries";
 import messages from "../lib/i18n/messages/en/clientPlans.json";
@@ -23,6 +24,7 @@ process.env.ADMIN_EMAILS = "owner@site.example";
 const U = "00000000-0000-4000-8000-000000000001";
 const OTHER = "00000000-0000-4000-8000-000000000002";
 const TOKEN = "0123456789abcdef0123456789abcdef";
+const SITE_KEY = "sk-ant-site-0123456789abcdefghij";
 const KEY = "sk-ant-own-0123456789abcdefghij";
 const realFetch = globalThis.fetch;
 type Sent = { key: string; prompt: string };
@@ -83,9 +85,9 @@ async function withClient(db: World): Promise<string> {
 	return id;
 }
 
-test("only the site's owner makes them, and what is typed is checked", async () => {
+test("everyone has their own, and what is typed is checked", async () => {
 	const db = world();
-	assert.deepEqual([await mayPlanForClients(db.client, U), await mayPlanForClients(db.client, OTHER)], [true, false]);
+	assert.deepEqual([await isSiteOwner(db.client, U), await isSiteOwner(db.client, OTHER)], [true, false]);
 	for (const [change, problem] of [[{ name: " " }, "name"], [{ website: "not a site" }, "website"], [{ accounts: ["janehomes"] }, "accounts"], [{ industry: "made-up" }, "industry"], [{ area: "atlantis" }, "area"], [{ website: "", accounts: [] }, "pages"]] as const) {
 		await assert.rejects(addClient(db.client, U, { ...FIELDS, ...change }), new RegExp(`^SiteAiError: ${problem}$|${problem}`));
 	}
@@ -96,6 +98,8 @@ test("only the site's owner makes them, and what is typed is checked", async () 
 	assert.equal(await changeClient(db.client, OTHER, id, { shared: true }), false);
 	assert.equal(await removeClient(db.client, OTHER, id), false);
 	assert.equal((await listClients(db.client, OTHER)).clients.length, 0);
+	assert.ok(await addClient(db.client, OTHER, FIELDS));
+	assert.deepEqual([(await listClients(db.client, OTHER)).clients.length, (await listClients(db.client, U)).clients.length], [1, 1]);
 	assert.equal(await removeClient(db.client, U, id), true);
 });
 
@@ -117,6 +121,21 @@ test("a plan runs on the maker's own Claude key, and not at all without one", as
 	// The client's own account is in the industry's list: its posts are not a competitor's.
 	assert.deepEqual([...new Set(client.report?.marketPosts.map((p) => p.account))], ["nychomes"]);
 	assert.deepEqual(client.report?.watch?.map((w) => [w.name, w.profileUrl]), [["nychomes", "https://www.instagram.com/nychomes"]]);
+});
+
+test("without a key of their own the site's owner uses the site's, and nobody else does", async () => {
+	const db = world();
+	const id = await withClient(db);
+	Object.assign(db.tables.site_ai[0], { sealed_key: seal("site-ai", "anthropic", SITE_KEY), model: "claude-opus-9" });
+	reply = () => answer();
+	assert.deepEqual([(await listClients(db.client, U)).siteKey, (await listClients(db.client, OTHER)).siteKey], [true, false]);
+	await runClientStep(db.client, U, id, "plan", "English");
+	assert.deepEqual(sent.map((s) => s.key), [SITE_KEY]);
+	const others = await addClient(db.client, OTHER, FIELDS);
+	await assert.rejects(runClientStep(db.client, OTHER, others, "plan", "English"), /Add your .* key/);
+	assert.equal(sent.length, 1);
+	await saveOwnKey(db.client, U, "anthropic", KEY);
+	assert.equal((await listClients(db.client, U)).siteKey, false);
 });
 
 test("a plan that fails leaves the last one, and the next does not repeat it", async () => {
@@ -141,14 +160,14 @@ test("the page opens for its maker, for others once its link is on, and says not
 	await saveOwnKey(db.client, U, "anthropic", KEY);
 	reply = () => answer();
 	await runClientStep(db.client, U, id, "plan", "English");
-	assert.equal((await sharedPlan(db.client, TOKEN, U))?.shared, false);
+	assert.equal((await sharedPlan(db.client, TOKEN, U))?.plan.shared, false);
 	assert.deepEqual([await sharedPlan(db.client, TOKEN, OTHER), await sharedPlan(db.client, TOKEN, null), await sharedPlan(db.client, "%", null)], [null, null, null]);
 	await changeClient(db.client, U, id, { shared: true });
 	db.tables.access_products = [
 		{ id: OTHER, name: "Posting", summary: "We post.", amount: 500, setup_fee: 500, billing: "monthly", unlocks: [], on_sale: true, on_client_plans: true, position: 0, link_name: null },
 		{ id: U, name: "Hidden", summary: "", amount: 9, billing: "monthly", unlocks: [], on_sale: false, on_client_plans: true, position: 1, link_name: null },
 	];
-	const page = await sharedPlan(db.client, TOKEN, null);
+	const page = (await sharedPlan(db.client, TOKEN, null))?.plan;
 	assert.equal(page?.report.summary, "Film tours.");
 	assert.equal(page?.packages[0].setupFee, "500.00");
 	assert.ok(!JSON.stringify(page).includes(U) && !JSON.stringify(page).includes("site.example") && !JSON.stringify(page).includes(TOKEN));

@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * "Report this page" at the foot of a member's page (/u/<handle>): a short
+ * "Report this page" at the foot of a member's page (/u/<handle>) or of a
+ * plan laid out with blocks (/plan/<name>): a short
  * reason, sent to the site's owner (/api/pages/report, /admin → Pages).
  */
 
 import { useTranslations } from "use-intl";
 import { useId, useState } from "react";
 
-export function ReportPage({ handle }: { handle: string }) {
+export function ReportPage(page: { handle: string } | { plan: string }) {
 	const t = useTranslations("publicPages.memberPage");
 	const [open, setOpen] = useState(false);
 	const [reason, setReason] = useState("");
@@ -21,7 +22,7 @@ export function ReportPage({ handle }: { handle: string }) {
 			method: "POST",
 			credentials: "same-origin",
 			headers: { "content-type": "application/json" },
-			body: JSON.stringify({ handle, reason }),
+			body: JSON.stringify({ ...page, reason }),
 		}).catch(() => null);
 		setState(resp?.ok ? "sent" : "failed");
 	}

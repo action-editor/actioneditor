@@ -443,6 +443,27 @@
 			"switchContent": "New posts and ads",
 			"switchBlocks": "Blocks of their own",
 			"switchesHelp": "Anyone with this plan's link can change these."
+		},
+		"page": {
+			"tools": "Change this page",
+			"edit": "Edit this page",
+			"signInToEdit": "Sign in to change this page",
+			"save": "Save",
+			"cancel": "Cancel",
+			"usual": "Back to the usual layout",
+			"saved": "Saved.",
+			"failed": "That didn't work. Try again.",
+			"conflict": "Someone else changed this page while you were editing, so yours was not saved. Copy what you need, then reload the page.",
+			"onlyMe": "Only I can change this page",
+			"onlyMeHelp": "Others with the link can still comment, approve and reject.",
+			"research": "Research shown on this page",
+			"researchNone": "None",
+			"researchHelp": "Make it in the app, under Research → Clients.",
+			"researchSignIn": "Sign in to add research to this page",
+			"update": "Update the research",
+			"addIdea": "Add to posts to approve",
+			"ideaAdded": "Added to posts to approve",
+			"reviewIntro": "Approve or reject each post, or leave a note."
 		}
 	},
 	"ugcClient": {

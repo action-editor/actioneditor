@@ -1,7 +1,8 @@
 /**
  * Makes and keeps plans for clients (client-plan.ts). All of it runs when the person presses the
- * button, on the Claude and Apify keys of their own account; the site's key is never used. Every row
- * is read by its owner's id, except by `sharedPlan`: whoever has the link of a plan that is shared.
+ * button, on the Claude and Apify keys of their own account; only the site's owner, without a Claude
+ * key of their own, uses the site's. Every row is read by its owner's id, except by `sharedPlan`
+ * (whoever has the link of a plan that is shared) and `planResearch` (a plan its owner put it on).
  * Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -11,7 +12,8 @@ import { buyPath } from "@/lib/access/types";
 import { isInstallOwner } from "@/lib/auth/admin";
 import { getProviderSecrets } from "@/lib/credentials/provider-credentials";
 import { askWebForUser, readOwnKeysState } from "@/lib/llm/own-keys";
-import { SiteAiError } from "@/lib/site-ai";
+import { createPromotionPlan } from "@/lib/pages/plan-store";
+import { askSiteAi, SiteAiError, siteAiReady } from "@/lib/site-ai";
 import { readTypedAccount, type TypedAccount } from "@/lib/social/typed-accounts";
 import { isClientPlanToken } from "@/lib/pages/site-paths";
 import { type Asker, line } from "./answers";
@@ -47,8 +49,8 @@ function rowsOf<T>({ data, error }: { data: unknown; error: { message: string } 
 	return (data ?? []) as T[];
 }
 
-/** Only the site's owner makes these for now. */
-export async function mayPlanForClients(db: SupabaseClient, userId: string): Promise<boolean> {
+/** Their plans show what this site sells, on the page they laid out, and may run on the site's own Claude key. */
+export async function isSiteOwner(db: SupabaseClient, userId: string): Promise<boolean> {
 	const { data } = await db.from("users").select("email").eq("id", userId).maybeSingle<{ email: string | null }>();
 	return isInstallOwner(data);
 }
@@ -68,18 +70,26 @@ const toClient = (r: Row, place: string): ClientPlan => ({
 	path: `/plan/${r.token}`,
 });
 
+/** Whose Claude key makes this person's plans: their own, or for the site's owner without one, the site's. */
+async function claudeFor(db: SupabaseClient, userId: string): Promise<"own" | "site" | null> {
+	const keys = await readOwnKeysState(db, userId);
+	if (keys.providers.some((p) => p.id === "anthropic" && p.connected && p.status === "ok")) return "own";
+	return (await isSiteOwner(db, userId)) && (await siteAiReady(db, userId, "client_plan")) ? "site" : null;
+}
+
 export async function listClients(db: SupabaseClient, userId: string): Promise<ClientPlans> {
-	const [rows, industries, keys, apify] = await Promise.all([
+	const [rows, industries, claude, apify] = await Promise.all([
 		db.from(TABLE).select(COLUMNS).eq("user_id", userId).order("created_at", { ascending: false }).limit(MAX_CLIENTS).then((r) => rowsOf<Row>(r)),
 		listIndustries(db),
-		readOwnKeysState(db, userId),
+		claudeFor(db, userId),
 		getProviderSecrets(db, userId, "apify"),
 	]);
 	const places = new Map((await placesById(db, [...new Set(rows.map((r) => r.area).filter((a) => a !== WORLD))])).map((p) => [p.id, p.label]));
 	return {
 		clients: rows.map((r) => toClient(r, places.get(r.area) ?? "")),
 		industries,
-		hasClaude: keys.providers.some((p) => p.id === "anthropic" && p.connected && p.status === "ok"),
+		hasClaude: claude !== null,
+		siteKey: claude === "site",
 		hasApify: Boolean(apify),
 	};
 }
@@ -144,7 +154,15 @@ export async function changeClient(db: SupabaseClient, userId: string, id: strin
 	return rowsOf(await db.from(TABLE).update(row).eq("id", id).eq("user_id", userId).select("id")).length > 0;
 }
 
-export const removeClient = async (db: SupabaseClient, userId: string, id: string): Promise<boolean> => rowsOf(await db.from(TABLE).delete().eq("id", id).eq("user_id", userId).select("id")).length > 0;
+/** Its page goes with it: the comments and answers on it, and its layout. */
+export async function removeClient(db: SupabaseClient, userId: string, id: string): Promise<boolean> {
+	const gone = rowsOf<{ token: string }>(await db.from(TABLE).delete().eq("id", id).eq("user_id", userId).select("token"))[0];
+	if (gone) rowsOf(await db.from("pages").delete().eq("kind", "promotion").eq("slug", gone.token).eq("created_by", userId).select("id"));
+	return Boolean(gone);
+}
+
+/** The page behind a client's code, where people comment and answer. Nothing happens when it is there. */
+export const openClientPage = (db: SupabaseClient, token: string, name: string, userId: string): Promise<boolean> => createPromotionPlan(db, token, { title: name }, userId, true);
 
 /**
  * One step of the work. Answers the names of accounts whose posts could not be read. The first two
@@ -154,7 +172,8 @@ export async function runClientStep(db: SupabaseClient, userId: string, id: stri
 	const client = await readOne(db, userId, id);
 	if (!client?.industry) throw new SiteAiError("industry", 404);
 	const where = { industry: client.industry, area: client.area };
-	const ask: Asker = (question) => askWebForUser(db, userId, "client_plan", question);
+	const site = step !== "posts" && (await claudeFor(db, userId)) === "site";
+	const ask: Asker = (question) => (site ? askSiteAi(db, userId, "client_plan", question) : askWebForUser(db, userId, "client_plan", question));
 	if (step === "accounts") {
 		await findIndustryAccounts(db, userId, where.industry, where.area, false, ask);
 		return [];
@@ -210,6 +229,7 @@ async function writeReport(db: SupabaseClient, userId: string, client: Row, wher
 			marketPosts: others,
 		});
 		await finish({ report: toReport(plan, ownPosts, others, accounts.filter((a) => !own.has(a.id))), made_at: new Date().toISOString() });
+		await openClientPage(db, client.token, client.name, userId);
 	} catch (err) {
 		await finish({}).catch((e) => console.warn("[business] client plan not freed:", e instanceof Error ? e.message : e));
 		throw err;
@@ -238,16 +258,40 @@ export async function planPackages(db: SupabaseClient): Promise<PlanPackage[]> {
 	return ((data ?? []) as Record<string, unknown>[]).map(toProduct).map((p) => ({ name: p.name, summary: p.summary, amount: p.amount, currency: p.currency, monthly: p.billing === "monthly", setupFee: Number(p.setup_fee) > 0 ? p.setup_fee : null, path: buyPath({ id: p.id, link_name: names.get(p.id.toLowerCase()) }) }));
 }
 
+/** A client's plan with what the server needs to know of it; only `plan` is for whoever sees it. */
+export interface FoundPlan {
+	plan: SharedPlan;
+	/** The client (client_plans). */
+	id: string;
+	ownerId: string;
+	/** Made by the site's owner: it may be laid out as their page and shows what the site sells. */
+	siteOwners: boolean;
+}
+
+async function found(db: SupabaseClient, row: (Row & { user_id: string }) | undefined): Promise<FoundPlan | null> {
+	if (!row?.report || !row.made_at) return null;
+	const siteOwners = await isSiteOwner(db, row.user_id);
+	return {
+		plan: { shared: row.shared, name: row.name, website: row.website, accounts: row.accounts, madeAt: row.made_at, report: row.report, packages: siteOwners ? await planPackages(db) : [] },
+		id: row.id,
+		ownerId: row.user_id,
+		siteOwners,
+	};
+}
+
 /**
- * The page behind a link; null when there is none, nothing is made yet, or it is off and `viewer` is
- * not who made it. Nothing in it says who that is.
+ * The plan behind a link; null when there is none, nothing is made yet, or it is off and `viewer` is
+ * not who made it.
  */
-export async function sharedPlan(db: SupabaseClient, token: string, viewer: string | null): Promise<SharedPlan | null> {
+export async function sharedPlan(db: SupabaseClient, token: string, viewer: string | null): Promise<FoundPlan | null> {
 	if (!isClientPlanToken(token)) return null;
 	const row = rowsOf<Row & { user_id: string }>(await db.from(TABLE).select(`${COLUMNS}, user_id`).eq("token", token))[0];
-	if (!row?.report || !row.made_at || !(row.shared || row.user_id === viewer)) return null;
-	return { shared: row.shared, name: row.name, website: row.website, accounts: row.accounts, madeAt: row.made_at, report: row.report, packages: await planPackages(db) };
+	return row && (row.shared || row.user_id === viewer) ? found(db, row) : null;
 }
+
+/** The research its owner put on a plan of another name (plan-store.ts `research`): whoever sees that plan sees this. */
+export const planResearch = async (db: SupabaseClient, id: string): Promise<FoundPlan | null> =>
+	found(db, rowsOf<Row & { user_id: string }>(await db.from(TABLE).select(`${COLUMNS}, user_id`).eq("id", id))[0]);
 
 /** The plan a pipeline's `agent.steerList` names, when it is this person's: their own, or a client's. */
 export async function planOfSteer(db: SupabaseClient, userId: string, listId: string): Promise<ContentPlan | null> {

@@ -26,6 +26,7 @@ export function VisitorBlocks({
 	review = false,
 	owner = false,
 	signedIn = true,
+	canRemove = true,
 	signInHref = "/login",
 }: {
 	kind: "promotion" | "member";
@@ -39,6 +40,8 @@ export function VisitorBlocks({
 	/** Member pages: only signed-in visitors add blocks. */
 	signedIn?: boolean;
 	signInHref?: string;
+	/** A plan its maker keeps to themselves: nobody else takes blocks away. */
+	canRemove?: boolean;
 }) {
 	const member = kind === "member";
 	// Both namespaces hold the same keys; a member page's say "this page" and add signIn.
@@ -114,7 +117,7 @@ export function VisitorBlocks({
 					</div>
 					<div className="flex items-center justify-between gap-3 border-t border-gray-6 px-4 py-2 text-1 text-gray-11">
 						<span>{t("by", { name: entry.authorName || t("guest") })}</span>
-						{!member || owner || entry.mine ? (
+						{(member ? owner || entry.mine : canRemove) ? (
 							<button type="button" className="underline hover:text-gray-12 disabled:opacity-50" disabled={busy} onClick={() => remove(entry.id)}>
 								{t("remove")}
 							</button>
@@ -148,7 +151,7 @@ export function VisitorBlocks({
 							)}
 							<button
 								type="button"
-								className="rounded-lg bg-emerald-9 hover:bg-emerald-10 text-white px-4 py-2 text-2 font-semibold disabled:opacity-50"
+								className="rounded-lg bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 text-2 font-semibold disabled:opacity-50"
 								disabled={busy}
 								onClick={add}
 							>

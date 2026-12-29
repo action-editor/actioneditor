@@ -9,6 +9,8 @@ import {
 	sanitiseComparison,
 } from "@/lib/social/promotion-plan";
 import { createPromotionPlan, type PlanFields, promotionPageId, sanitizePlanVisitors, updatePromotionPlan } from "@/lib/pages/plan-store";
+import { NOT_YOURS, planAccess } from "@/lib/pages/plan-access";
+import { isClientPlanToken } from "@/lib/pages/site-paths";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { userCanSeeTemplate } from "@/lib/template/visibility";
 
@@ -19,8 +21,10 @@ interface RouteContext {
 /**
  * Plan-level CRUD for the open `/plan/<slug>` collaborative document.
  *
- * Permission model: anyone with the slug can create a plan, edit its
- * fields, and contribute platforms/content/comments. Attaching a
+ * Permission model (lib/pages/plan-access.ts): anyone with the slug can
+ * create a plan, edit its fields, and contribute platforms/content/comments,
+ * unless its maker keeps it to themselves. A client's code is never a name
+ * to create a plan at. Attaching a
  * ShotStack template is the exception: it needs the template owner's
  * session, and its edit is returned only to callers who can open it.
  * The plan slug itself has no `DELETE` route.
@@ -53,24 +57,27 @@ export async function GET(request: AppRequest, { params }: RouteContext) {
 	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 
 	const supabase = getServiceSupabase();
+	const access = await planAccess(supabase, parsed.id, callerId(request));
+	if (!access) return Response.json({ error: "Not found" }, { status: 404 });
 	const detail = await getPlanWithDetails(supabase, parsed.id, templateCheck(supabase, callerId(request)));
 	if (!detail) return Response.json({ error: "Not found" }, { status: 404 });
 
-	return Response.json({ ...detail, isAdmin: true, viewer: null });
+	return Response.json({ ...detail, isAdmin: access.edit, viewer: null });
 }
 
 /**
  * PUT /api/plan/:planId — public create.
  *
  * Idempotent: if the plan already exists this is a no-op (200);
- * otherwise we insert a fresh row with sensible defaults. There is no
- * concept of an "owner" any more, so `admin_user_id` stays NULL.
+ * otherwise we insert a fresh row with sensible defaults.
+ * A signed-in caller is kept as its maker, who may later keep it to themselves.
  */
-export async function PUT(_request: AppRequest, { params }: RouteContext) {
+export async function PUT(request: AppRequest, { params }: RouteContext) {
 	const parsed = parsePlanId((await params).planId);
 	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 
 	const supabase = getServiceSupabase();
+	if (isClientPlanToken(parsed.id)) return Response.json({ error: "Choose another name." }, { status: 400 });
 	if (await promotionPageId(supabase, parsed.id)) {
 		return Response.json({ id: parsed.id, created: false }, { status: 200 });
 	}
@@ -87,7 +94,7 @@ export async function PUT(_request: AppRequest, { params }: RouteContext) {
 		end_date: null,
 		comparison: defaultComparison(),
 		shotstack_template_id: null,
-	}).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
+	}, callerId(request)).catch((e: unknown) => (e instanceof Error ? e : new Error(String(e))));
 
 	if (created instanceof Error) return Response.json({ error: created.message }, { status: 500 });
 	return Response.json({ id: parsed.id, created }, { status: created ? 201 : 200 });
@@ -113,7 +120,9 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 	}
 
 	const supabase = getServiceSupabase();
-	if (!(await promotionPageId(supabase, parsed.id))) return Response.json({ error: "Not found" }, { status: 404 });
+	const access = await planAccess(supabase, parsed.id, callerId(request));
+	if (!access) return Response.json({ error: "Not found" }, { status: 404 });
+	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
 
 	const updates: Record<string, unknown> = {};
 

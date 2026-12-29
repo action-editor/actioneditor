@@ -57,7 +57,7 @@ A post is ranked against what its own account usually gets (the median of its la
 
 ## Plans for clients
 
-Research → Clients, for the site's owner only (`mayPlanForClients`). The same plan, made for someone else's business: `client-plan.ts` is its shape, `client-plan-store.ts` makes it, `client_plans` keeps one row for each client.
+Research → Clients, for everyone signed in. The same plan, made for someone else's business, on the person's own Claude and Apify keys (the site's owner uses the site's Claude key when they have none of their own, `claudeFor`): `client-plan.ts` is its shape, `client-plan-store.ts` makes it, `client_plans` keeps one row for each client.
 
 - **Whose keys.** The Claude and Apify keys saved on the maker's own account, never the site's: it is not switched by /admin → Site AI and does not count towards its limit. Without a Claude key there is no plan; without Apify there are no new post numbers.
 - **When it runs.** Only when they press the button, as three requests started by their browser: `accounts` (top accounts in the industry, unless some are kept), `posts` (the client's own profiles and those accounts), `plan`. The first two may fail; the plan is then made from what is kept. What is found of an industry is shared as usual; the client's posts are not.
@@ -66,6 +66,9 @@ Research → Clients, for the site's owner only (`mayPlanForClients`). The same 
 - **Its blocks** (`lib/pages/blocks/`): `client-plan` (one part of the report: summary, accounts, own posts, market posts, Account Inspiration, ideas, rules), `packages`, and `estimator`, whose sums are `lib/pages/estimate.ts`. In the calculator an account they have starts at what their posts usually get (`usualViews`); a new place starts at the page's own lower number.
 - **Posts are shown in their network's player** (`lib/pages/embeds.ts`), in the visitor's browser. YouTube, TikTok and X say when a post is removed, private or not allowed on other sites (`embedMissing`); those, and a player that stays silent because something blocks it, become a link with the post's words. The other networks show their own notice, which the page cannot read.
 - **What is sold there.** The packages typed in the page; one whose button leads to a product shows that product's price. With none typed: products marked "Show on client plans" in /admin → Access that are on sale (`access_products.on_client_plans`). They are work done for the buyer, so they may unlock nothing.
+- **One plan page.** Every `/plan/…` is a `pages` row of kind `promotion`, drawn by `plan-client.tsx`. With blocks of its own (`PROMOTION_KIND`) it is those blocks; a client's without any follows the site's layout; any other without any shows the plan's usual sections. The plan's working parts (posts to approve, comments, budget) are blocks too (`lib/pages/blocks/plan-sections.ts`). Posts are always shown, even when no block asks for them.
+- **Who changes it** (`lib/pages/plan-access.ts`). An open plan: anyone with the link, signed in or not; /admin → Pages can leave laying it out to people who are signed in (`VisitorRules.build`). A client's plan, and one its maker keeps to themselves: the maker. Everyone with the link still comments and approves or rejects posts. `PUT /api/plan/<name>/page` refuses to write over a page someone changed meanwhile (409).
+- **Research on a plan.** Whoever made a client's research may show it on any plan they can edit; everyone who sees that plan then sees it. An idea in it can be added to the posts to approve.
 - **Pipelines.** `agent.steerList` may hold `content-plan:client:<id>`, used only when the plan's maker runs the pipeline.
 
 ## Lists

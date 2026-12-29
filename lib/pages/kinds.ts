@@ -5,7 +5,7 @@
  */
 
 import { blockType } from "./blocks";
-import { PROMOTION_SECTIONS, type SectionDef, UGC_SECTIONS } from "./sections";
+import { PLAN_COMMENTS, PROMOTION_SECTIONS, type SectionDef, UGC_SECTIONS } from "./sections";
 import { type PageBlock, PageInputError } from "./types";
 
 export interface PageKind {
@@ -45,7 +45,7 @@ export const HOMEPAGE_KIND: PageKind = {
 export const SITE_KIND: PageKind = {
 	id: "site",
 	name: "Site page",
-	blockTypes: [...HOMEPAGE_KIND.blockTypes.filter((t) => t !== "editor"), "packages", "estimator", "client-plan"],
+	blockTypes: [...HOMEPAGE_KIND.blockTypes.filter((t) => t !== "editor"), "packages", "estimator", "client-plan", "plan-platforms", PLAN_COMMENTS],
 	required: [],
 	once: ["header", "footer"],
 	maxBlocks: 60,
@@ -65,13 +65,17 @@ export const MEMBER_KIND: PageKind = {
 	maxBlocks: 40,
 };
 
-/** A promotion plan at /plan/<name> (stage 5): anyone with the link creates and edits it, as before (D1). */
+/**
+ * A plan at /plan/<name> (stage 5): anyone with the link creates and edits it unless its maker keeps
+ * it to themselves (plan-access.ts). Without blocks of its own it is drawn with its sections in the
+ * owner's order; "Edit this page" starts from those, and the page is then its blocks.
+ */
 export const PROMOTION_KIND: PageKind = {
 	id: "promotion",
 	name: "Promotion plan",
-	blockTypes: PROMOTION_SECTIONS.map((s) => s.type),
+	blockTypes: ["hero", "heading", "text", "image", "video", "embed", "button", "features", "cards", "quote", "facts", "contact", "faq", "cta", "packages", "estimator", "client-plan", ...PROMOTION_SECTIONS.map((s) => s.type), PLAN_COMMENTS],
 	required: [],
-	maxBlocks: PROMOTION_SECTIONS.length,
+	maxBlocks: 60,
 	sections: PROMOTION_SECTIONS,
 };
 

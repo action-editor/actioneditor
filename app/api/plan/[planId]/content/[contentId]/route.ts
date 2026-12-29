@@ -1,4 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
+import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import {
 	detectMediaKind,
 	isValidAdBudgetMode,
@@ -6,7 +7,8 @@ import {
 	isValidReviewStatus,
 	parsePlanId,
 } from "@/lib/social/promotion-plan";
-import { type ContentFields, deleteContent, getPromotionPlan, promotionPageId, updateContent } from "@/lib/pages/plan-store";
+import { type ContentFields, deleteContent, updateContent } from "@/lib/pages/plan-store";
+import { NOT_YOURS, planAccess, REVIEW_FIELDS } from "@/lib/pages/plan-access";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,7 +21,8 @@ interface RouteContext {
 /**
  * PATCH /api/plan/:planId/content/:contentId
  *
- * **Public.** Anyone with the URL can edit any field on a content piece:
+ * Anyone with the URL can edit any field of an open plan's content piece, and
+ * answer (the reviews) on one its maker keeps to themselves:
  *   - distribution: is_post, is_ad
  *   - reviews: post_status, ad_status
  *   - ad config: ad_budget_mode, ad_budget_amount, targeting
@@ -39,9 +42,9 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 	}
 
 	const supabase = getServiceSupabase();
-	const plan = await getPromotionPlan(supabase, parsed.id);
-	const pageId = plan ? await promotionPageId(supabase, parsed.id) : null;
-	if (!plan || !pageId) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
+	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const { plan, page: { id: pageId } } = access;
 
 	let body: Record<string, unknown>;
 	try {
@@ -49,6 +52,8 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
 	} catch {
 		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
+
+	if (!access.edit && Object.keys(body).some((k) => !REVIEW_FIELDS.includes(k))) return Response.json({ error: NOT_YOURS }, { status: 403 });
 
 	const dailyBudget = Number(plan.daily_budget) || 0;
 	const updates: Record<string, unknown> = {};
@@ -163,7 +168,7 @@ export async function PATCH(request: AppRequest, { params }: RouteContext) {
  * **Public.** Anyone with the plan URL can remove a content piece.
  * Cascades through to that content's review comments via FK.
  */
-export async function DELETE(_request: AppRequest, { params }: RouteContext) {
+export async function DELETE(request: AppRequest, { params }: RouteContext) {
 	const { planId: rawPlanId, contentId } = await params;
 	const parsed = parsePlanId(rawPlanId);
 	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
@@ -172,8 +177,10 @@ export async function DELETE(_request: AppRequest, { params }: RouteContext) {
 	}
 
 	const supabase = getServiceSupabase();
-	const pageId = await promotionPageId(supabase, parsed.id);
-	if (!pageId) return Response.json({ error: "Plan not found" }, { status: 404 });
+	const access = await planAccess(supabase, parsed.id, readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null);
+	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
+	if (!access.edit) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	const pageId = access.page.id;
 
 	try {
 		await deleteContent(supabase, pageId, contentId);

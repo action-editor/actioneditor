@@ -4,6 +4,7 @@
 	"loading": "Loading…",
 	"loadFailed": "Your clients could not be loaded. Try again later.",
 	"cost": "It runs on your own Claude and Apify keys, only when you press the button. Claude and Apify charge your accounts for it.",
+	"costSite": "It runs on this site's Claude key and your own Apify key, only when you press the button.",
 	"needClaude": "Add your Claude key in Settings → Keys, saved on your account, to make plans.",
 	"needApify": "Add your Apify key in Settings → Keys, saved on your account, to include posts with their numbers.",
 	"add": "Add a client",

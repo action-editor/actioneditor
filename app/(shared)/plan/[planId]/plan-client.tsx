@@ -31,11 +31,19 @@ import {
 	Trash2,
 	TrendingUp,
 	Video,
+	ImageOff,
 } from "lucide-react";
-import { useTranslations } from "use-intl";
+import { useFormatter, useTranslations } from "use-intl";
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
+import { PlanPageTools } from "@/components/pages/plan-page-tools";
+import { ReportPage } from "@/components/pages/report-page";
+import { SitePage } from "@/components/pages/site-page";
 import { VisitorBlocks } from "@/components/pages/visitor-blocks";
-import { type PlanVisitorSwitches, planVisitorRules, type SectionPageView, type VisitorRules } from "@/lib/pages/sections";
+import { clientPlanSeed, fillWords } from "@/lib/pages/client-plan-seed";
+import { PROMOTION_KIND } from "@/lib/pages/kinds";
+import { PLAN_COMMENTS, type PlanVisitorSwitches, planVisitorRules, type SectionPageView, type VisitorRules } from "@/lib/pages/sections";
+import type { BlockViewContext, PageBlock } from "@/lib/pages/types";
+import type { PlanPageData } from "@/src/screens/shared-plan-server";
 import {
 	ALLOWED_MEDIA_KINDS,
 	ALLOWED_OBJECTIVES,
@@ -219,12 +227,19 @@ interface PlanClientProps {
 	initialDetail: PromotionPlanDetail | null;
 	/** The site owner's settings for promotion plans (lib/pages/entries.ts promotionPageView): section order, what visitors may add, their blocks. */
 	view?: SectionPageView | null;
+	/** Its blocks, its research and what the viewer may do. Missing: a plan not made yet, or one drawn as it was before those. */
+	page?: PlanPageData | null;
 }
+
+const OPEN_PAGE: PlanPageData = { edit: true, mine: false, locked: false, signedIn: false, build: false, blocks: null, research: null, researchId: null, client: null };
+
+/** Whether the viewer changes the plan, or only reads it, comments and answers. */
+const CanEditContext = createContext(true);
 
 /** What visitors may add here (/admin → Pages → Page kinds); everything, as before, when the page has no settings. */
 const VisitorRulesContext = createContext<VisitorRules>({ comments: true, contentRows: true, blocks: [] });
 
-export function PlanClient({ planId, initialDetail, view = null }: PlanClientProps) {
+export function PlanClient({ planId, initialDetail, view = null, page = null }: PlanClientProps) {
 	const t = useTranslations("publicPages.planClient");
 	const [detail, setDetail] = useState<PromotionPlanDetail | null>(initialDetail);
 	const [planNotFound, setPlanNotFound] = useState(initialDetail === null);
@@ -264,13 +279,14 @@ export function PlanClient({ planId, initialDetail, view = null }: PlanClientPro
 				const body = (await res.json().catch(() => ({}))) as { error?: string };
 				throw new Error(body.error ?? t("createFailedHttp", { status: res.status }));
 			}
-			await refreshDetail();
+			// Loaded anew: what its maker may do with the page comes with it.
+			window.location.reload();
 		} catch (err) {
 			setCreateError(err instanceof Error ? err.message : t("createFailed"));
 		} finally {
 			setCreating(false);
 		}
-	}, [planId, refreshDetail, t]);
+	}, [planId, t]);
 
 	if (planNotFound) {
 		return (
@@ -302,7 +318,9 @@ export function PlanClient({ planId, initialDetail, view = null }: PlanClientPro
 					: (view?.visitors ?? { comments: true, contentRows: true, blocks: [] })
 			}
 		>
-			<PlanView planId={planId} detail={detail} setDetail={setDetail} refreshDetail={refreshDetail} view={view} />
+			<CanEditContext.Provider value={page?.edit ?? true}>
+				<PlanView planId={planId} detail={detail} setDetail={setDetail} refreshDetail={refreshDetail} view={view} page={page ?? OPEN_PAGE} />
+			</CanEditContext.Provider>
 		</VisitorRulesContext.Provider>
 	);
 }
@@ -338,7 +356,7 @@ function NotFoundView({ planId, creating, createError, onCreate }: NotFoundProps
 					type="button"
 					onClick={onCreate}
 					disabled={creating}
-					className="bg-emerald-9 hover:bg-emerald-10 disabled:opacity-50 text-white font-semibold rounded-lg px-5 py-2.5"
+					className="bg-emerald-700 hover:bg-emerald-800 disabled:opacity-50 text-white font-semibold rounded-lg px-5 py-2.5"
 				>
 					{creating ? t("notFound.creating") : t("notFound.create")}
 				</button>
@@ -357,11 +375,18 @@ interface PlanViewProps {
 	setDetail: React.Dispatch<React.SetStateAction<PromotionPlanDetail | null>>;
 	refreshDetail: () => Promise<void>;
 	view: SectionPageView | null;
+	page: PlanPageData;
 }
 
-function PlanView({ planId, detail, setDetail, refreshDetail, view }: PlanViewProps) {
+function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded }: PlanViewProps) {
 	const { plan } = detail;
 	const t = useTranslations("publicPages.planClient");
+	const seedWords = useTranslations("clientPlans.page");
+	const format = useFormatter();
+	const [page, setPage] = useState(loaded);
+	/** The blocks being edited. */
+	const [draft, setDraft] = useState<PageBlock[] | null>(null);
+	const [pageSaved, setPageSaved] = useState(false);
 
 	// ---- Save status pip + tracked fetch -------------------------------
 	const { status: saveStatus, setSaving, setSaved, setError } = useSaveStatus();
@@ -548,6 +573,32 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view }: PlanViewPr
 		[planId, setDetail, trackedFetch],
 	);
 
+	// ---- An idea of the research becomes a post to approve ---------------
+	const latest = useRef(detail);
+	latest.current = detail;
+	const adding = useRef<Promise<unknown>>(Promise.resolve());
+	const addIdea: NonNullable<BlockViewContext["addIdea"]> = (idea) => {
+		// One at a time, so two ideas for a platform the plan does not have yet share one.
+		const next = adding.current.then(async () => {
+			const name = PLATFORMS.find((p) => p.name.toLowerCase() === idea.platform.toLowerCase())?.name ?? latest.current.platforms[0]?.name ?? "Instagram";
+			let platform = latest.current.platforms.find((p) => p.name === name);
+			if (!platform) {
+				const made = await trackedFetch(`/api/plan/${planId}/platforms`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ name, followers: 0 }) });
+				if (!made?.ok) return false;
+				platform = (await made.json()) as PromotionPlanPlatformRow;
+				latest.current = { ...latest.current, platforms: [...latest.current.platforms, platform] };
+				setDetail(latest.current);
+			}
+			const res = await trackedFetch(`/api/plan/${planId}/content`, { method: "POST", headers: jsonHeaders, body: JSON.stringify({ platform_id: platform.id, is_post: true, is_ad: false, title: idea.title, body: idea.body }) });
+			if (!res?.ok) return false;
+			latest.current = { ...latest.current, content: [...latest.current.content, (await res.json()) as PromotionPlanContentRow] };
+			setDetail(latest.current);
+			return true;
+		});
+		adding.current = next.catch(() => undefined);
+		return next;
+	};
+
 	// ---- Recommendations (derived) -------------------------------------
 	const recommendations = useMemo(() => {
 		const recs: { type: "ad" | "software"; message: string; detail: string }[] = [];
@@ -706,6 +757,11 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view }: PlanViewPr
 				onPatch={(next) => patchPlan({ comparison: next })}
 			/>
 		),
+		[PLAN_COMMENTS]: () => (
+			<section className="bg-gray-1 p-6 rounded-2xl shadow-sm border border-gray-5">
+				<PlanComments planComments={detail.planComments} draft={planCommentDraft} setDraft={setPlanCommentDraft} onSubmitComment={submitPlanComment} heading />
+			</section>
+		),
 		"plan-insights": () => <RecommendationsPanel recommendations={recommendations} />,
 		"plan-platforms": () => (
 			<PlatformsSection
@@ -749,19 +805,108 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view }: PlanViewPr
 	};
 	const draw = (types: string[]) => types.map((type) => <Fragment key={type}>{sectionViews[type]?.()}</Fragment>);
 
+	// ---- The page: its own blocks, a client's usual page, or the sections ----
+	const { client, research, edit } = page;
+	const seed = clientPlanSeed((key, values) => seedWords(key as never, values as never));
+	const usual: PageBlock[] = client
+		? (client.blocks ?? seed).filter((b) => PROMOTION_KIND.blockTypes.includes(b.type))
+		: [...layout.main, ...layout.side, ...layout.full].map((type) => ({ id: type, type, props: {} }));
+	const laidOut = draft ?? page.blocks ?? (client ? usual : null);
+	const words = { name: research?.name || plan.title, date: format.dateTime(new Date(research?.madeAt ?? plan.created_at), { dateStyle: "long" }) };
+	const shown = laidOut && fillWords(laidOut.filter((b) => !b.hidden), words);
+	const drawsItself = shown?.some((b) => b.type === "plan-platforms");
+	if (shown && !drawsItself && !draft && detail.platforms.length > 0) {
+		// Posts are never out of sight for want of a block: before what is sold, or last.
+		const at = shown.findIndex((b) => b.type === "packages");
+		shown.splice(at < 0 ? shown.length : at, 0, { id: "posts-to-approve", type: "plan-platforms", props: {} });
+	}
+	const separateComments = shown?.some((b) => b.type === PLAN_COMMENTS) ?? false;
+
+	const tools = edit ? (
+		<PlanPageTools
+			planId={planId}
+			page={page}
+			draft={draft}
+			usual={usual}
+			saved={pageSaved}
+			onDraft={(blocks) => {
+				setDraft(blocks);
+				if (blocks) setPageSaved(false);
+			}}
+			onSaved={({ plan: found, research: researchId, ...change }) => {
+				setPageSaved(true);
+				setPage((was) => ({ ...was, ...change, ...(researchId === undefined ? {} : { research: found ?? null, researchId }) }));
+				// Research shows in blocks: a page without any is offered them, to save or leave.
+				if (researchId && page.build && !(page.blocks ?? usual).some((b) => b.type === "client-plan")) {
+					setDraft([...seed.filter((b) => b.type === "client-plan"), ...(page.blocks ?? usual)]);
+				}
+			}}
+		/>
+	) : null;
+	const header =
+		client || (shown && !edit) ? null : (
+			<HeaderBar planId={planId} title={plan.title} onRenameTitle={(v) => patchPlan({ title: v })} onRefresh={() => refreshDetail()} saveStatus={saveStatus} />
+		);
+	const visitors = <PlanVisitorBlocks planId={planId} view={view} switches={plan.visitors} canRemove={edit} />;
+	const switches =
+		edit && view?.siteVisitors ? <PlanVisitorSwitchesBox site={view.siteVisitors} switches={plan.visitors ?? {}} onChange={(visitors) => patchPlan({ visitors })} /> : null;
+
+	if (shown) {
+		const site = (
+			<SeparateCommentsContext.Provider value={separateComments}>
+				<SitePage
+					title={client ? fillWords(client.title || seedWords("title", { name: words.name }), words) : header && !draft ? "" : plan.title}
+					blocks={shown}
+					header={client?.header ?? null}
+					footer={client?.footer ?? null}
+					draft={client !== null && page.blocks === null && client.draft}
+					openHref={client?.links.openHref}
+					mcpUrl={client?.links.mcpUrl}
+					clientPlan={research ?? undefined}
+					planSections={sectionViews}
+					addIdea={edit ? addIdea : undefined}
+					notice={client && research && !research.shared ? seedWords("draft") : undefined}
+					wide
+				/>
+			</SeparateCommentsContext.Provider>
+		);
+		return (
+			<>
+				<div className={draft ? "lg:grid lg:grid-cols-[minmax(320px,26rem)_minmax(0,1fr)]" : ""}>
+					<div data-plan-root className={`font-sans text-gray-12 ${header || tools ? "p-4" : ""} ${draft ? "lg:sticky lg:top-0 lg:max-h-screen lg:self-start lg:overflow-y-auto" : "md:px-8"}`}>
+						<div className="mx-auto max-w-6xl space-y-4">
+							{draft ? null : header}
+							{tools}
+						</div>
+					</div>
+					<div className="min-w-0">{site}</div>
+				</div>
+				{draft ? null : (
+					<div data-plan-root className="px-6 pb-10 font-sans text-gray-12">
+						<div className="mx-auto max-w-ui-984 space-y-8">
+							{visitors}
+							{switches}
+							{client ? null : <ReportPage plan={planId} />}
+						</div>
+					</div>
+				)}
+				{!header && saveStatus.state === "error" ? (
+					<p role="alert" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-red-6 bg-red-2 px-4 py-2 text-2 text-red-11 shadow-lg">
+						{saveStatus.message ?? t("save.failed")}
+					</p>
+				) : null}
+			</>
+		);
+	}
+
 	return (
 		<div
 			data-plan-root
 			className="min-h-screen bg-gray-2 p-4 md:p-8 font-sans text-gray-12"
 		>
 			<div className="max-w-6xl mx-auto space-y-8">
-				<HeaderBar
-					planId={planId}
-					title={plan.title}
-					onRenameTitle={(v) => patchPlan({ title: v })}
-					onRefresh={() => refreshDetail()}
-					saveStatus={saveStatus}
-				/>
+				{header}
+				{tools}
 
 				{layout.main.length || layout.side.length ? (
 					<div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -772,25 +917,26 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view }: PlanViewPr
 
 				{draw(layout.full)}
 
-				<PlanVisitorBlocks planId={planId} view={view} switches={plan.visitors} />
-				{view?.siteVisitors ? (
-					<PlanVisitorSwitchesBox site={view.siteVisitors} switches={plan.visitors ?? {}} onChange={(visitors) => patchPlan({ visitors })} />
-				) : null}
+				{visitors}
+				{switches}
 			</div>
 		</div>
 	);
 }
 
+/** The page has a comments block of its own, so the summary leaves them out. */
+const SeparateCommentsContext = createContext(false);
+
 // ---------------------------------------------------------------------------
 // Visitors' blocks, and this plan's own switches for what visitors may add
 // ---------------------------------------------------------------------------
 
-function PlanVisitorBlocks({ planId, view, switches }: { planId: string; view: SectionPageView | null | undefined; switches: PlanVisitorSwitches | undefined }) {
+function PlanVisitorBlocks({ planId, view, switches, canRemove }: { canRemove: boolean; planId: string; view: SectionPageView | null | undefined; switches: PlanVisitorSwitches | undefined }) {
 	const rules = useContext(VisitorRulesContext);
 	if (!view?.visitors) return null;
 	const allowed = view.siteVisitors ? planVisitorRules(view.siteVisitors, switches).blocks : view.visitors.blocks;
 	if (allowed.length === 0 && view.entries.length === 0) return null;
-	return <VisitorBlocks kind="promotion" page={planId} allowed={allowed} initial={view.entries} review={rules.review === true} />;
+	return <VisitorBlocks kind="promotion" page={planId} allowed={allowed} initial={view.entries} review={rules.review === true} canRemove={canRemove} />;
 }
 
 /**
@@ -843,15 +989,17 @@ function HeaderBar({ planId, title, onRenameTitle, onRefresh, saveStatus }: Head
 	const t = useTranslations("publicPages.planClient.header");
 	const [localTitle, setLocalTitle] = useState(title);
 	useEffect(() => setLocalTitle(title), [title]);
+	const edit = useContext(CanEditContext);
 
 	return (
 		<div className="bg-gray-1 p-6 rounded-2xl shadow-sm border border-gray-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
 			<div className="flex items-center gap-3 min-w-0 flex-1">
-				<div className="w-10 h-10 rounded-xl bg-emerald-9 text-white flex items-center justify-center font-black text-4 shrink-0">
+				<div className="w-10 h-10 rounded-xl bg-emerald-700 text-white flex items-center justify-center font-black text-4 shrink-0">
 					EC
 				</div>
 				<div className="min-w-0 flex-1">
-					<p className="text-1 uppercase tracking-wider text-gray-10">{t("eyebrow")}</p>
+					<p className="text-1 uppercase tracking-wider text-gray-11">{t("eyebrow")}</p>
+					{edit ? (
 					<input
 						type="text"
 						placeholder={t("untitled")}
@@ -865,11 +1013,14 @@ function HeaderBar({ planId, title, onRenameTitle, onRefresh, saveStatus }: Head
 						}}
 						className="w-full bg-transparent text-5 font-bold text-gray-12 leading-tight outline-none focus:ring-2 focus:ring-emerald-8 rounded px-1 -mx-1 placeholder:text-gray-8"
 					/>
+					) : (
+						<h1 className="text-5 font-bold leading-tight text-gray-12">{title || t("untitled")}</h1>
+					)}
 					<a
 						href={`${publicSiteOrigin()}/plan/${planId}`}
 						target="_blank"
 						rel="noopener noreferrer"
-						className="text-11px text-gray-10 hover:text-emerald-11 mt-0.5 truncate block"
+						className="text-11px text-gray-11 hover:text-emerald-12 mt-0.5 truncate block"
 						title={t("openInNewTab")}
 					>
 						{publicSiteOrigin()}/plan/{planId}
@@ -896,7 +1047,7 @@ function SaveStatusPip({ status }: { status: SaveStatus }) {
 	const styles: Record<SaveState, { dot: string; text: string; label: string }> = {
 		idle: {
 			dot: "bg-gray-5",
-			text: "text-gray-10",
+			text: "text-gray-11",
 			label: t("idle"),
 		},
 		saving: { dot: "bg-amber-9 animate-pulse", text: "text-amber-11", label: t("saving") },
@@ -934,11 +1085,13 @@ interface ExecutiveSummaryProps {
 
 function ExecutiveSummary(props: ExecutiveSummaryProps) {
 	const { intro, onSaveIntro, planComments, draft, setDraft, onSubmitComment } = props;
-	const rules = useContext(VisitorRulesContext);
+	const edit = useContext(CanEditContext);
+	const separate = useContext(SeparateCommentsContext);
 	const t = useTranslations("publicPages.planClient.summary");
 	const fid = useId();
 	const [localIntro, setLocalIntro] = useState(intro);
 	useEffect(() => setLocalIntro(intro), [intro]);
+	if (!edit && !intro.trim() && separate) return null;
 
 	return (
 		<section className="bg-gray-1 p-6 rounded-2xl shadow-sm border border-gray-5">
@@ -946,6 +1099,7 @@ function ExecutiveSummary(props: ExecutiveSummaryProps) {
 				<Target className="w-5 h-5 text-emerald-11" /> {t("title")}
 			</h2>
 			<div className="space-y-6">
+				{edit ? (
 				<div>
 					<label htmlFor={`${fid}-recommendation`} className="block text-2 font-semibold text-gray-12 mb-1">{t("recommendation")}</label>
 					<textarea id={`${fid}-recommendation`}
@@ -958,10 +1112,31 @@ function ExecutiveSummary(props: ExecutiveSummaryProps) {
 						}}
 					/>
 				</div>
+				) : intro.trim() ? (
+					<p className="whitespace-pre-wrap text-3 text-gray-12">{intro}</p>
+				) : null}
+				{separate ? null : <PlanComments {...{ planComments, draft, setDraft, onSubmitComment }} />}
+			</div>
+		</section>
+	);
+}
+
+function PlanComments({
+	planComments,
+	draft,
+	setDraft,
+	onSubmitComment,
+	heading = false,
+}: Pick<ExecutiveSummaryProps, "planComments" | "draft" | "setDraft" | "onSubmitComment"> & { heading?: boolean }) {
+	const rules = useContext(VisitorRulesContext);
+	const t = useTranslations("publicPages.planClient.summary");
+	return (
 				<div>
-					<span className="block text-2 font-semibold text-gray-12 mb-3 border-b pb-2">
-						{t("comments")}
-					</span>
+					{heading ? (
+						<h2 className="text-4 font-bold text-gray-12 mb-3 border-b pb-2">{t("comments")}</h2>
+					) : (
+						<span className="block text-2 font-semibold text-gray-12 mb-3 border-b pb-2">{t("comments")}</span>
+					)}
 					{planComments.length > 0 ? (
 						<div className="space-y-3 mb-4 max-h-60 overflow-y-auto pr-2">
 							{planComments.map((c) => (
@@ -969,7 +1144,7 @@ function ExecutiveSummary(props: ExecutiveSummaryProps) {
 							))}
 						</div>
 					) : (
-						<p className="text-1 italic text-gray-10 mb-4">{t("noComments")}</p>
+						<p className="text-1 italic text-gray-11 mb-4">{t("noComments")}</p>
 					)}
 					{rules.comments ? (
 					<div className="flex flex-col gap-3">
@@ -977,21 +1152,20 @@ function ExecutiveSummary(props: ExecutiveSummaryProps) {
 							className="w-full p-3 border border-emerald-5 bg-emerald-2/30 rounded-lg focus:ring-2 focus:ring-emerald-8 outline-none transition-all text-2 placeholder-emerald-300"
 							rows={2}
 							placeholder={t("placeholder")}
+							aria-label={t("placeholder")}
 							value={draft}
 							onChange={(e) => setDraft(e.target.value)}
 						/>
 						<button
 							type="button"
 							onClick={() => onSubmitComment()}
-							className="self-end inline-flex items-center gap-2 bg-emerald-9 hover:bg-emerald-10 text-white px-4 py-2 rounded-lg text-2 font-semibold"
+							className="self-end inline-flex items-center gap-2 bg-emerald-700 hover:bg-emerald-800 text-white px-4 py-2 rounded-lg text-2 font-semibold"
 						>
 							<Send className="w-4 h-4" /> {t("submit")}
 						</button>
 					</div>
 					) : null}
 				</div>
-			</div>
-		</section>
 	);
 }
 
@@ -1030,6 +1204,27 @@ function ObjectiveBudget({ plan, onPatch, totalBudgetLabel }: ObjectiveBudgetPro
 	const [localBudget, setLocalBudget] = useState<number>(plan.daily_budget);
 	useEffect(() => setLocalObjDesc(plan.objective_description), [plan.objective_description]);
 	useEffect(() => setLocalBudget(plan.daily_budget), [plan.daily_budget]);
+	if (!useContext(CanEditContext)) {
+		const facts = [
+			[t("budget.objective"), t(`objectives.${OBJECTIVE_KEYS[plan.objective]}` as never)],
+			[t("budget.objectiveContext"), plan.objective_description],
+			[t("budget.dailyAdBudget"), plan.daily_budget > 0 ? `$${plan.daily_budget} ${t("budget.perDay")}` : ""],
+			[t("budget.totalSpend"), plan.daily_budget > 0 ? totalBudgetLabel : ""],
+		].filter(([, value]) => value.trim());
+		return (
+			<section className="bg-gray-1 p-6 rounded-2xl shadow-sm border border-gray-5">
+				<h2 className="text-4 font-bold mb-4 border-b pb-2">{t("budget.title")}</h2>
+				<dl className="grid grid-cols-1 gap-4 md:grid-cols-2">
+					{facts.map(([label, value]) => (
+						<div key={label}>
+							<dt className="text-2 text-gray-11">{label}</dt>
+							<dd className="whitespace-pre-wrap text-3 font-semibold text-gray-12">{value}</dd>
+						</div>
+					))}
+				</dl>
+			</section>
+		);
+	}
 
 	return (
 		<section className="bg-gray-1 p-6 rounded-2xl shadow-sm border border-gray-5">
@@ -1230,11 +1425,14 @@ function DistributionComparison({
 		ads: funnel(adViews, local.ads.rates, local.ads.budget),
 	};
 
+	const edit = useContext(CanEditContext);
 	const totalAllocated = local.organic.tier + local.clippers.budget + local.ads.budget;
 	const overspent = totalAllocated > dailyBudget + 0.005;
 
 	return (
 		<section className="bg-gray-1 p-6 rounded-2xl shadow-sm border border-gray-5">
+			{/* Only whoever may edit the plan changes its numbers. */}
+			<fieldset disabled={!edit} className="contents">
 			<div className="mb-6">
 				<h2 className="text-5 font-bold flex items-center gap-2 text-gray-12">
 					<BarChart className="w-6 h-6 text-emerald-11" /> {t("title")}
@@ -1491,9 +1689,10 @@ function DistributionComparison({
 				/>
 			</div>
 
-			<p className="text-10px text-center text-gray-10 mt-6 uppercase tracking-wider font-bold">
+			<p className="text-10px text-center text-gray-11 mt-6 uppercase tracking-wider font-bold">
 				{t("disclaimer")}
 			</p>
+			</fieldset>
 		</section>
 	);
 }
@@ -1540,6 +1739,7 @@ function ComparisonColumn({
 }) {
 	const t = useTranslations("publicPages.planClient.funnel");
 	const style = ACCENT_STYLES[accent];
+	const rate = (from: "viewsDay" | "clicksDay" | "lpViewsDay" | "leadsDay", to: "clicksDay" | "lpViewsDay" | "leadsDay" | "salesDay") => `${title}: ${t(from)} → ${t(to)}, %`;
 	return (
 		<div className="flex flex-col bg-gray-2 rounded-2xl border border-gray-6 overflow-hidden">
 			<div className="bg-gray-1 p-4 border-b border-gray-6 flex flex-col items-center gap-2">
@@ -1557,12 +1757,14 @@ function ComparisonColumn({
 				<div className="pt-4 space-y-1">
 					<FunnelRow label={t("viewsDay")} value={funnel.views} />
 					<FunnelRateRow
+						label={rate("viewsDay", "clicksDay")}
 						value={rates.click}
 						onChange={(n) => onRateChange("click", n)}
 						onBlur={onRateBlur}
 					/>
 					<FunnelRow label={t("clicksDay")} value={funnel.clicks} />
 					<FunnelRateRow
+						label={rate("clicksDay", "lpViewsDay")}
 						value={rates.lp}
 						onChange={(n) => onRateChange("lp", n)}
 						onBlur={onRateBlur}
@@ -1571,6 +1773,7 @@ function ComparisonColumn({
 					{funnelType === "leads" ? (
 						<>
 							<FunnelRateRow
+								label={rate("lpViewsDay", "leadsDay")}
 								value={rates.lead}
 								onChange={(n) => onRateChange("lead", n)}
 								onBlur={onRateBlur}
@@ -1579,6 +1782,7 @@ function ComparisonColumn({
 						</>
 					) : null}
 					<FunnelRateRow
+						label={rate(funnelType === "leads" ? "leadsDay" : "lpViewsDay", "salesDay")}
 						value={rates.sale}
 						onChange={(n) => onRateChange("sale", n)}
 						onBlur={onRateBlur}
@@ -1620,10 +1824,13 @@ function FunnelRow({
 }
 
 function FunnelRateRow({
+	label,
 	value,
 	onChange,
 	onBlur,
 }: {
+	/** Read aloud: which step to which. */
+	label: string;
 	value: number;
 	onChange: (n: number) => void;
 	onBlur: () => void;
@@ -1635,6 +1842,7 @@ function FunnelRateRow({
 				<input
 					type="number"
 					step="0.1"
+					aria-label={label}
 					value={value}
 					onChange={(e) => onChange(Number(e.target.value) || 0)}
 					onBlur={onBlur}
@@ -1693,7 +1901,7 @@ function MoneyField({
 		<div>
 			<label htmlFor={id} className="block text-10px font-bold text-gray-11 uppercase">{label}</label>
 			<div className="relative">
-				<span className="absolute left-3 top-2 text-gray-10 text-2">$</span>
+				<span className="absolute left-3 top-2 text-gray-11 text-2">$</span>
 				<input id={id}
 					type="number"
 					step="0.01"
@@ -1789,6 +1997,8 @@ function PlatformsSection(props: PlatformsSectionProps) {
 	} = props;
 
 	const t = useTranslations("publicPages.planClient.platforms");
+	const page = useTranslations("publicPages.planClient.page");
+	const edit = useContext(CanEditContext);
 	const contentByPlatform = useMemo(() => {
 		const m = new Map<string, PromotionPlanContentRow[]>();
 		for (const c of detail.content) {
@@ -1798,6 +2008,9 @@ function PlatformsSection(props: PlatformsSectionProps) {
 		}
 		return m;
 	}, [detail.content]);
+	if (!edit && detail.content.length === 0) return null;
+	// Whoever only reads the plan has nothing to do at a profile without posts.
+	const platforms = edit ? detail.platforms : detail.platforms.filter((p) => contentByPlatform.has(p.id));
 
 	return (
 		<section className="bg-gray-1 p-6 rounded-2xl shadow-sm border border-gray-5">
@@ -1807,10 +2020,10 @@ function PlatformsSection(props: PlatformsSectionProps) {
 						<Smartphone className="w-6 h-6 text-emerald-11" /> {t("title")}
 					</h2>
 					<p className="text-2 text-gray-11 mt-1">
-						{t("subtitle")}
+						{edit ? t("subtitle") : page("reviewIntro")}
 					</p>
 				</div>
-				<AddPlatformDropdown onAdd={addPlatform} />
+				{edit ? <AddPlatformDropdown onAdd={addPlatform} /> : null}
 			</div>
 			<div className="space-y-8">
 				{detail.platforms.length === 0 ? (
@@ -1818,13 +2031,13 @@ function PlatformsSection(props: PlatformsSectionProps) {
 						{t("empty")}
 					</p>
 				) : (
-					detail.platforms.map((platform, idx) => (
+					platforms.map((platform, idx) => (
 						<PlatformCard
 							key={platform.id}
 							platform={platform}
 							index={idx}
 							isFirst={idx === 0}
-							isLast={idx === detail.platforms.length - 1}
+							isLast={idx === platforms.length - 1}
 							content={contentByPlatform.get(platform.id) ?? []}
 							objective={objective}
 							dailyBudget={dailyBudget}
@@ -1853,7 +2066,7 @@ function AddPlatformDropdown({ onAdd }: { onAdd: (name: string) => Promise<void>
 			<button
 				type="button"
 				onClick={() => setOpen((v) => !v)}
-				className="flex items-center gap-1 text-2 bg-emerald-9 text-white px-4 py-2 rounded-lg hover:bg-emerald-10 transition-colors font-medium shadow-sm"
+				className="flex items-center gap-1 text-2 bg-emerald-700 text-white px-4 py-2 rounded-lg hover:bg-emerald-800 transition-colors font-medium shadow-sm"
 			>
 				<Plus className="w-4 h-4" /> {t("addProfile")}
 			</button>
@@ -1879,7 +2092,7 @@ function AddPlatformDropdown({ onAdd }: { onAdd: (name: string) => Promise<void>
 										}}
 										className="w-full flex items-center gap-2 px-4 py-2 hover:bg-gray-2 text-left text-2 text-gray-12 transition-colors"
 									>
-										<Icon className="w-4 h-4 text-gray-10" /> {p.name}
+										<Icon className="w-4 h-4 text-gray-11" /> {p.name}
 									</button>
 								);
 							})}
@@ -1912,6 +2125,7 @@ interface PlatformCardProps {
 
 function PlatformCard(props: PlatformCardProps) {
 	const rules = useContext(VisitorRulesContext);
+	const edit = useContext(CanEditContext);
 	const {
 		platform,
 		index,
@@ -1943,16 +2157,19 @@ function PlatformCard(props: PlatformCardProps) {
 		<div className="bg-gray-2 rounded-2xl border border-gray-6 overflow-hidden shadow-sm">
 			<div className="bg-gray-1 p-4 border-b border-gray-6 flex flex-col md:flex-row md:items-center justify-between gap-4">
 				<div className="flex items-center gap-4 min-w-0 flex-1">
-					<ReorderControls
-						isFirst={isFirst}
-						isLast={isLast}
-						onMove={onMove}
-						upLabel={t("moveUp", { name: platform.name })}
-						downLabel={t("moveDown", { name: platform.name })}
-					/>
+					{edit ? (
+						<ReorderControls
+							isFirst={isFirst}
+							isLast={isLast}
+							onMove={onMove}
+							upLabel={t("moveUp", { name: platform.name })}
+							downLabel={t("moveDown", { name: platform.name })}
+						/>
+					) : null}
 					<div className="bg-emerald-2 p-3 rounded-xl shrink-0">
 						<Icon className="w-6 h-6 text-emerald-11" />
 					</div>
+					{edit ? (
 					<div className="min-w-0 flex-1">
 						<div className="flex items-baseline gap-2">
 							<input
@@ -1970,9 +2187,10 @@ function PlatformCard(props: PlatformCardProps) {
 								onKeyDown={(e) => {
 									if (e.key === "Enter") (e.target as HTMLInputElement).blur();
 								}}
+								aria-label={t("profileN", { n: index + 1 })}
 								className="font-bold text-4 text-gray-12 bg-transparent outline-none focus:ring-2 focus:ring-emerald-8 rounded px-1 -mx-1 min-w-0"
 							/>
-							<span className="text-gray-10 font-normal text-2 shrink-0">
+							<span className="text-gray-11 font-normal text-2 shrink-0">
 								{t("profileN", { n: index + 1 })}
 							</span>
 						</div>
@@ -1989,7 +2207,11 @@ function PlatformCard(props: PlatformCardProps) {
 							/>
 						</div>
 					</div>
+					) : (
+						<h3 className="font-bold text-4 text-gray-12">{platform.name}</h3>
+					)}
 				</div>
+				{edit ? (
 				<div className="flex items-center gap-3 shrink-0">
 					{rules.contentRows ? (
 					<button
@@ -2003,7 +2225,7 @@ function PlatformCard(props: PlatformCardProps) {
 					<ConfirmIconButton
 						onConfirm={onRemove}
 						ariaLabel={t("removePlatform")}
-						idleClassName="text-gray-10 hover:text-red-11 transition-colors p-2 hover:bg-red-3 rounded-lg"
+						idleClassName="text-gray-11 hover:text-red-11 transition-colors p-2 hover:bg-red-3 rounded-lg"
 						armedClassName="text-white bg-red-9 hover:bg-red-10 transition-colors px-3 py-2 rounded-lg text-1 font-semibold flex items-center gap-1"
 						idle={<Trash2 className="w-5 h-5" />}
 						armed={
@@ -2013,6 +2235,7 @@ function PlatformCard(props: PlatformCardProps) {
 						}
 					/>
 				</div>
+				) : null}
 			</div>
 
 			<div className="divide-y divide-gray-6">
@@ -2137,7 +2360,7 @@ function ReorderControls({
 				onClick={() => onMove("up")}
 				disabled={isFirst}
 				aria-label={upLabel}
-				className="p-1 rounded text-gray-10 hover:text-gray-12 hover:bg-gray-3 disabled:opacity-30 disabled:cursor-not-allowed"
+				className="p-1 rounded text-gray-11 hover:text-gray-12 hover:bg-gray-3 disabled:opacity-30 disabled:cursor-not-allowed"
 			>
 				<ChevronUp className="w-4 h-4" />
 			</button>
@@ -2146,7 +2369,7 @@ function ReorderControls({
 				onClick={() => onMove("down")}
 				disabled={isLast}
 				aria-label={downLabel}
-				className="p-1 rounded text-gray-10 hover:text-gray-12 hover:bg-gray-3 disabled:opacity-30 disabled:cursor-not-allowed"
+				className="p-1 rounded text-gray-11 hover:text-gray-12 hover:bg-gray-3 disabled:opacity-30 disabled:cursor-not-allowed"
 			>
 				<ChevronDown className="w-4 h-4" />
 			</button>
@@ -2247,7 +2470,7 @@ function ContentPayloadEditor({ content, onUpdate }: ContentPayloadEditorProps) 
 				</div>
 			</div>
 			{mediaUrl ? (
-				<p className="text-10px text-gray-10">
+				<p className="text-10px text-gray-11">
 					{t.rich("autoDetected", {
 						kind: t(`kinds.${detectMediaKind(mediaUrl)}` as never),
 						b: (chunks) => <strong>{chunks}</strong>,
@@ -2395,6 +2618,7 @@ function ContentRow(props: ContentRowProps) {
 	} = props;
 
 	const t = useTranslations("publicPages.planClient.content");
+	const edit = useContext(CanEditContext);
 	const fid = useId();
 	const [postDraft, setPostDraft] = useState("");
 	const [adDraft, setAdDraft] = useState("");
@@ -2402,8 +2626,8 @@ function ContentRow(props: ContentRowProps) {
 	useEffect(() => setAdAmount(c.ad_budget_amount), [c.ad_budget_amount]);
 
 	return (
-		<div className="p-6 flex flex-col xl:flex-row gap-8 items-start bg-gray-2/50">
-			<div className="w-full xl:w-auto shrink-0 flex justify-center">
+		<div className={`p-6 flex flex-col gap-8 items-start bg-gray-2/50 ${edit ? "xl:flex-row" : "md:flex-row"}`}>
+			<div className={`w-full shrink-0 flex justify-center ${edit ? "xl:w-auto" : "md:w-auto"}`}>
 				<div className="relative group">
 					<PlatformPreview platformName={platformName} objective={objective} content={c} />
 					<div className="absolute top-2 left-2 bg-black/80 backdrop-blur text-white text-1 font-bold px-3 py-1 rounded-full shadow-lg z-30">
@@ -2413,6 +2637,8 @@ function ContentRow(props: ContentRowProps) {
 			</div>
 
 			<div className="flex-1 w-full space-y-6">
+				{edit ? (
+					<>
 				<div className="flex justify-between items-center border-b border-gray-6 pb-3 gap-4">
 					<div className="flex items-center gap-3">
 						<ReorderControls
@@ -2427,7 +2653,7 @@ function ContentRow(props: ContentRowProps) {
 					<ConfirmIconButton
 						onConfirm={onRemove}
 						ariaLabel={t("removeItemAria")}
-						idleClassName="text-gray-10 hover:text-red-11 transition-colors text-1 flex items-center gap-1"
+						idleClassName="text-gray-11 hover:text-red-11 transition-colors text-1 flex items-center gap-1"
 						armedClassName="text-white bg-red-9 hover:bg-red-10 transition-colors text-1 flex items-center gap-1 px-2 py-1 rounded-md font-semibold"
 						idle={
 							<>
@@ -2530,7 +2756,7 @@ function ContentRow(props: ContentRowProps) {
 											}}
 											max={dailyBudget}
 										/>
-										<span className="text-1 text-gray-10 whitespace-nowrap">
+										<span className="text-1 text-gray-11 whitespace-nowrap">
 											{t("perDayMax", { max: `$${dailyBudget}` })}
 										</span>
 									</div>
@@ -2541,7 +2767,16 @@ function ContentRow(props: ContentRowProps) {
 					</div>
 				) : null}
 
-				<div className="grid grid-cols-1 md:grid-cols-2 gap-6 pt-4 border-t border-gray-6">
+					</>
+				) : (
+					<div className="space-y-2">
+						<h4 className="text-4 font-bold text-gray-12">{c.title || t("heading")}</h4>
+						{c.body ? <p className="whitespace-pre-wrap text-3 text-gray-12">{c.body}</p> : null}
+						{c.is_ad ? <p className="text-2 text-gray-11">{t("paidAd")}</p> : null}
+					</div>
+				)}
+
+				<div className={`grid grid-cols-1 gap-6 pt-4 border-t border-gray-6 ${edit || (c.is_post && c.is_ad) ? "md:grid-cols-2" : ""}`}>
 					{c.is_post ? (
 						<ReviewBlock
 							title={t("organicReview")}
@@ -2597,12 +2832,12 @@ function ReviewBlock(props: ReviewBlockProps) {
 	const { title, accent, status, onSetStatus, comments, draft, setDraft, onSubmit } = props;
 	const t = useTranslations("publicPages.planClient.review");
 	const rules = useContext(VisitorRulesContext);
-	const accentBtn = accent === "emerald" ? "bg-emerald-9 border-emerald-8" : "bg-accent-9 border-accent-8";
+	const accentBtn = accent === "emerald" ? "bg-emerald-700 border-emerald-700" : "bg-accent-9 border-accent-8";
 	const accentHover = accent === "emerald" ? "hover:bg-emerald-3" : "hover:bg-accent-3";
 	const statusClass =
 		status === "approved"
 			? accent === "emerald"
-				? "bg-emerald-3 text-emerald-11"
+				? "bg-emerald-3 text-emerald-12"
 				: "bg-accent-3 text-accent-11"
 			: status === "rejected"
 				? "bg-red-3 text-red-11"
@@ -2647,7 +2882,7 @@ function ReviewBlock(props: ReviewBlockProps) {
 					<div className="space-y-2 mb-3 max-h-40 overflow-y-auto pr-1">
 						{comments.map((cm) => (
 							<div key={cm.id} className="bg-gray-1 p-2.5 rounded-lg border border-gray-5 shadow-sm">
-								<p className={`text-10px font-bold mb-0.5 ${accent === "emerald" ? "text-emerald-11" : "text-accent-11"}`}>
+								<p className={`text-10px font-bold mb-0.5 ${accent === "emerald" ? "text-emerald-12" : "text-accent-11"}`}>
 									{cm.author_name} · {new Date(cm.created_at).toLocaleString()}
 								</p>
 								<p className="text-1 text-gray-12 whitespace-pre-wrap">{cm.body}</p>
@@ -2776,8 +3011,8 @@ function PlatformPreview({ platformName, objective, content }: PlatformPreviewPr
 /**
  * Renders the media payload for a content piece inside an existing
  * preview container (the parent supplies width / height / positioning).
- * Falls back to a tasteful Unsplash placeholder when no media URL is
- * set so the preview still looks like a real post.
+ * With no media yet it shows an empty picture: nobody else's photo
+ * belongs on a post somebody is asked to approve.
  */
 function MediaSurface({
 	content,
@@ -2787,19 +3022,13 @@ function MediaSurface({
 	aspect: "vertical" | "feed";
 }) {
 	const t = useTranslations("publicPages.planClient.preview");
-	const placeholder =
-		aspect === "vertical"
-			? "https://images.unsplash.com/photo-1611162617474-5b21e879e113?w=400&q=80"
-			: "https://images.unsplash.com/photo-1551288049-bebda4e38f71?w=400&q=80";
 	const opacity = aspect === "vertical" ? "opacity-60" : "";
 
 	if (!content.media_url) {
 		return (
-			<img
-				src={placeholder}
-				alt={t("placeholderAlt")}
-				className={`absolute inset-0 w-full h-full object-cover ${opacity}`}
-			/>
+			<div role="img" aria-label={t("placeholderAlt")} className="absolute inset-0 flex items-center justify-center bg-linear-to-br from-slate-700 to-slate-950 text-white/40">
+				<ImageOff aria-hidden="true" className="h-12 w-12" />
+			</div>
 		);
 	}
 

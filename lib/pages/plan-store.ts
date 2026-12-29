@@ -22,8 +22,9 @@ import {
 	sanitiseComparison,
 } from "@/lib/social/promotion-plan";
 import { sanitiseUgcData, type UgcPlanData, type UgcPlanRow } from "@/lib/social/ugc-plan";
-import { PROMOTION_KIND, UGC_KIND } from "./kinds";
+import { PROMOTION_KIND, sanitizePageBlocks, UGC_KIND } from "./kinds";
 import type { PlanVisitorSwitches } from "./sections";
+import type { PageBlock } from "./types";
 
 export type { PlanVisitorSwitches };
 
@@ -66,13 +67,14 @@ export function sanitizePlanVisitors(raw: unknown): PlanVisitorSwitches {
 interface PageRow {
 	id: string;
 	slug: string;
+	blocks: unknown;
 	data: Record<string, unknown> | null;
 	created_by: string | null;
 	created_at: string;
 	updated_at: string;
 }
 
-const PAGE_COLUMNS = "id, slug, data, created_by, created_at, updated_at";
+const PAGE_COLUMNS = "id, slug, blocks, data, created_by, created_at, updated_at";
 
 async function planPage(db: SupabaseClient, kind: string, slug: string): Promise<PageRow | null> {
 	const { data, error } = await db.from("pages").select(PAGE_COLUMNS).eq("kind", kind).eq("slug", slug).eq("language", LANGUAGE).maybeSingle();
@@ -93,7 +95,8 @@ function toPlanRow(page: PageRow): PromotionPlanRow & { visitors: PlanVisitorSwi
 	const d = page.data ?? {};
 	return {
 		id: page.slug,
-		admin_user_id: page.created_by,
+		// Plans are public: who made one stays on the server (plan-access.ts).
+		admin_user_id: null,
 		title: str(d.title),
 		intro: str(d.intro),
 		objective: str(d.objective, "Leads"),
@@ -117,18 +120,61 @@ export async function getPromotionPlan(db: SupabaseClient, id: string): Promise<
 	return page ? toPlanRow(page) : null;
 }
 
+/** The page a plan is, beside the plan's own fields. */
+export interface PlanPage {
+	id: string;
+	createdBy: string | null;
+	locked: boolean;
+	/** Its own blocks; null: drawn with the site's layout. */
+	blocks: PageBlock[] | null;
+	/** The client (client_plans) whose research its blocks show. */
+	research: string | null;
+}
+
+export async function promotionPage(db: SupabaseClient, id: string): Promise<{ plan: ReturnType<typeof toPlanRow>; page: PlanPage } | null> {
+	const row = await planPage(db, PROMOTION_KIND.id, id);
+	if (!row) return null;
+	const { locked, research } = row.data ?? {};
+	return { plan: toPlanRow(row), page: { id: row.id, createdBy: row.created_by, locked: locked === true, blocks: storedBlocks(row.blocks), research: typeof research === "string" ? research : null } };
+}
+
+/** Blocks read back: one that no longer passes is left out, never failing the page. */
+function storedBlocks(raw: unknown): PageBlock[] | null {
+	if (!Array.isArray(raw) || raw.length === 0) return null;
+	const kept = raw.flatMap((b) => {
+		try {
+			return sanitizePageBlocks(PROMOTION_KIND, [b]);
+		} catch {
+			return [];
+		}
+	});
+	return kept.length ? kept : null;
+}
+
+/** Changes how a plan's page is laid out, who may edit it, or whose research it shows. `blocks` null: the site's layout again. */
+export async function updatePlanPage(db: SupabaseClient, id: string, change: { blocks?: PageBlock[] | null; locked?: boolean; research?: string | null }): Promise<void> {
+	const row = await planPage(db, PROMOTION_KIND.id, id);
+	if (!row) return;
+	const { blocks, ...fields } = change;
+	const { error } = await db
+		.from("pages")
+		.update({ ...(blocks === undefined ? {} : { blocks: blocks ?? [] }), data: { ...(row.data ?? {}), ...fields }, updated_at: new Date().toISOString() })
+		.eq("id", row.id);
+	if (error) throw new Error(error.message);
+}
+
 /** The plan's `pages` id, or null when there is no such plan. */
 export async function promotionPageId(db: SupabaseClient, id: string): Promise<string | null> {
 	return (await planPage(db, PROMOTION_KIND.id, id))?.id ?? null;
 }
 
-/** Makes the plan with these fields; false when it was already there. */
-export async function createPromotionPlan(db: SupabaseClient, id: string, fields: PlanFields): Promise<boolean> {
-	const data: Record<string, unknown> = { comparison: defaultComparison() };
+/** Makes the plan with these fields; false when it was already there. `locked`: only `createdBy` edits it. */
+export async function createPromotionPlan(db: SupabaseClient, id: string, fields: PlanFields, createdBy: string | null = null, locked = false): Promise<boolean> {
+	const data: Record<string, unknown> = { comparison: defaultComparison(), ...(locked ? { locked } : {}) };
 	for (const k of PLAN_FIELDS) if (fields[k] !== undefined) data[k] = fields[k];
 	const { error } = await db
 		.from("pages")
-		.insert({ kind: PROMOTION_KIND.id, slug: id, language: LANGUAGE, blocks: [], status: "published", data, created_by: null });
+		.insert({ kind: PROMOTION_KIND.id, slug: id, language: LANGUAGE, blocks: [], status: "published", data, created_by: createdBy });
 	if (error) {
 		if (/duplicate key|unique/i.test(error.message)) return false;
 		throw new Error(error.message);

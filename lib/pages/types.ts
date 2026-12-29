@@ -6,6 +6,7 @@
  * nothing here reaches the database or Node.
  */
 
+import type { ReactNode } from "react";
 import type { SharedPlan } from "@/lib/business/client-plan";
 
 /** A value a block's props can hold: plain JSON, so a page passes through a server function's loader data as it is. */
@@ -112,6 +113,10 @@ export interface AppViewLabels {
 export interface BlockViewContext {
 	/** On a client's plan (/plan/<token>), and in the editor of its layout: the plan the client plan blocks show. Missing elsewhere: they show nothing. */
 	clientPlan?: SharedPlan;
+	/** On a plan at /plan/<name>: its working parts, by block type (lib/pages/blocks/plan-sections.ts). */
+	planSections?: Record<string, () => ReactNode>;
+	/** On a plan the viewer may edit: puts an idea among the posts to approve. */
+	addIdea?: (idea: { title: string; body: string; platform: string }) => Promise<boolean>;
 	/** Where "Sign up" goes (lib/editor/session.ts guestSignInHref). */
 	signUpHref: string;
 	/** Where a feature card that shows the MCP address points AI clients. */

@@ -443,6 +443,27 @@
 			"switchContent": "Novas publicações e anúncios",
 			"switchBlocks": "Blocos próprios",
 			"switchesHelp": "Qualquer pessoa com o link deste plano pode mudar isto."
+		},
+		"page": {
+			"tools": "Alterar esta página",
+			"edit": "Editar esta página",
+			"signInToEdit": "Entre para alterar esta página",
+			"save": "Salvar",
+			"cancel": "Cancelar",
+			"usual": "Voltar ao layout padrão",
+			"saved": "Salvo.",
+			"failed": "Não funcionou. Tente de novo.",
+			"conflict": "Outra pessoa alterou esta página enquanto você editava, então suas alterações não foram salvas. Copie o que precisar e recarregue a página.",
+			"onlyMe": "Só eu posso alterar esta página",
+			"onlyMeHelp": "Quem tem o link ainda pode comentar, aprovar e rejeitar.",
+			"research": "Pesquisa mostrada nesta página",
+			"researchNone": "Nenhuma",
+			"researchHelp": "Crie no app, em Pesquisa → Clientes.",
+			"researchSignIn": "Entre para adicionar pesquisa a esta página",
+			"update": "Atualizar a pesquisa",
+			"addIdea": "Adicionar aos posts para aprovar",
+			"ideaAdded": "Adicionada aos posts para aprovar",
+			"reviewIntro": "Aprove ou rejeite cada post, ou deixe uma nota."
 		}
 	},
 	"ugcClient": {

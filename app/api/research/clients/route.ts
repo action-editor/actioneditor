@@ -1,13 +1,13 @@
 import type { AppRequest } from "@/src/web/http";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
-import { addClient, type ClientChange, changeClient, listClients, mayPlanForClients, removeClient } from "@/lib/business/client-plan-store";
+import { addClient, type ClientChange, changeClient, listClients, removeClient } from "@/lib/business/client-plan-store";
 import { SiteAiError } from "@/lib/site-ai";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 const ID = /^[0-9a-f-]{36}$/i;
 
 /**
- * Plans the person makes for clients (lib/business/client-plan.ts). 403 for an account that may not.
+ * Plans the person makes for clients (lib/business/client-plan.ts).
  *
  * GET → ClientPlans
  * POST { name, website, accounts, industry, area } → ClientPlans with `added`, the new one's id
@@ -20,7 +20,6 @@ async function handle(change: (db: ReturnType<typeof getServiceSupabase>, userId
 	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
 	const db = getServiceSupabase();
-	if (!(await mayPlanForClients(db, userId))) return Response.json({ error: "Not available for this account." }, { status: 403 });
 	try {
 		const more = await change(db, userId);
 		if (!more) return Response.json({ error: "No such client." }, { status: 404 });

@@ -25,6 +25,12 @@ export const PROMOTION_SECTIONS: readonly SectionDef[] = [
 	{ type: "plan-platforms", label: "Platforms and content", area: "full" },
 ];
 
+/** Comments alone: a block for a plan laid out by its maker. The summary section holds them too. */
+export const PLAN_COMMENTS = "plan-comments";
+
+/** Whether a block is a working part of a plan, drawn by the plan itself. */
+export const isPlanSection = (type: string): boolean => type === PLAN_COMMENTS || PROMOTION_SECTIONS.some((s) => s.type === type);
+
 export const UGC_SECTIONS: readonly SectionDef[] = [
 	{ type: "ugc-costs", label: "Objective and budgeting", area: "main" },
 	{ type: "ugc-creators", label: "Potential creators", area: "main" },
@@ -58,6 +64,8 @@ export interface VisitorRules {
 	blocks: string[];
 	/** Visitors' blocks wait for the site owner's approval (/admin → Pages) before they show. */
 	review?: boolean;
+	/** False: only signed-in people lay a plan out with blocks. Missing: anyone who may edit it does. */
+	build?: boolean;
 }
 
 /** A plan's own narrowing of the rules: false turns that kind of contribution off on this plan. */
@@ -74,6 +82,7 @@ export function planVisitorRules(site: VisitorRules, plan: PlanVisitorSwitches |
 		contentRows: site.contentRows && plan?.contentRows !== false,
 		blocks: plan?.blocks === false ? [] : site.blocks,
 		review: site.review === true,
+		...(site.build === false ? { build: false } : {}),
 	};
 }
 

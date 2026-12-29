@@ -1191,6 +1191,10 @@ function SectionKindEditor({ kind, sections, onSaved }: { kind: AdminKind; secti
 						<input type="checkbox" checked={visitors.review === true} onChange={(e) => setVisitors({ review: e.target.checked })} />
 						Visitors' blocks wait for my approval before they show
 					</label>
+					<label className="flex items-center gap-2">
+						<input type="checkbox" checked={visitors.build !== false} onChange={(e) => setVisitors({ build: e.target.checked })} />
+						People who are not signed in can lay out a plan's page with blocks
+					</label>
 				</fieldset>
 			)}
 			{kind.id === "promotion" && <PendingVisitorBlocks kind="promotion" />}
