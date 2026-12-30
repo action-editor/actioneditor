@@ -25,7 +25,7 @@ import { chromium } from "playwright";
 import { chmod, cp, mkdir, rm, stat } from "node:fs/promises";
 import { join } from "node:path";
 import { userIdFromAuthorizeUrl } from "./authorize-user.mjs";
-import { missedPingLimit, readActiveJobs, readOpenPipeline } from "./page-active-jobs.mjs";
+import { askPage, missedPingLimit, readActiveJobs, readOpenPipeline } from "./page-active-jobs.mjs";
 import { exitRestartsBox } from "./own-cloud.mjs";
 import { withTimeout } from "./with-timeout.mjs";
 import { chromeIgnoreHttpsErrors } from "./box-guards.mjs";
@@ -621,6 +621,28 @@ export class ContextPool {
 			}
 			return this._launch(userId, authorizeUrl, pipelineId);
 		});
+	}
+
+	/**
+	 * Signs open pages in again whose sign-in has run out. `people`: whom the site just named, each with the address
+	 * that signs their page in. A page is signed in for a day at most (lib/auth/box-session.ts), and an editor machine
+	 * keeps it open for longer. Until 2026-12-30 such a page claimed nothing any more, and its person's jobs waited
+	 * here until the machine started again. The page itself is not loaded again: the model in it stays.
+	 */
+	async signInAgain(people) {
+		for (const { userId, authorizeUrl } of people) {
+			const e = this.entries.get(userId);
+			if (!e || !authorizeUrl || e.page.isClosed()) continue;
+			if (!(await askPage(e.page, () => window.__workerSignedOut === true, null, false))) continue;
+			try {
+				this._assertAuthorizeUser(userId, authorizeUrl);
+				// It answers with the sign-in, which every page of the context has at once.
+				const res = await e.context.request.get(authorizeUrl, { maxRedirects: 0, timeout: 15_000 });
+				console.log(`[ctx:${userId}] signed in again (${res.status()})`);
+			} catch (err) {
+				console.warn(`[ctx:${userId}] sign-in failed:`, err?.message ?? err);
+			}
+		}
 	}
 
 	/** The pipeline this user's ordinary page was opened for, or null. */

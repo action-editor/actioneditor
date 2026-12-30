@@ -64,6 +64,18 @@ export async function readOpenPipeline(page, timeoutMs = ACTIVE_READ_TIMEOUT_MS)
 }
 
 /**
+ * What `fn(arg)` answers in the page, or `otherwise`: no answer in time, or none at all. For questions a page
+ * may leave open without anything being lost.
+ */
+export async function askPage(page, fn, arg, otherwise, timeoutMs = ACTIVE_READ_TIMEOUT_MS) {
+	try {
+		return await inTime(page.evaluate(fn, arg), timeoutMs);
+	} catch {
+		return otherwise;
+	}
+}
+
+/**
  * Missed watchdog pings a page may have in a row before it is recycled. The
  * ping runs on the page's main thread, which Whisper holds for minutes at a
  * time on a CPU machine: on 2026-12-23 the owner's free CPU Space recycled its

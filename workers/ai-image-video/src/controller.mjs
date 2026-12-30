@@ -426,6 +426,7 @@ async function drainTickSteps(pool, bgUsers, tick) {
 	const interactive = users ?? [];
 	const chromeUsers = interactive.filter((u) => u.jobClass !== "llm_interactive");
 	const waitingForUsers = interactive.length > 0;
+	await pool.signInAgain([...interactive, ...(backgroundUsers ?? [])]);
 
 	// Yield at job boundaries: if interactive work is waiting, close any
 	// background context that is not mid-job so the slot frees. An in-flight

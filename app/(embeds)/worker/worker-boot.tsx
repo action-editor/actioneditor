@@ -102,7 +102,7 @@ async function postPresence(
 	isSessionRealm = false,
 ): Promise<void> {
 	try {
-		await fetch("/api/presence", {
+		const res = await fetch("/api/presence", {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			credentials: "include",
@@ -125,6 +125,10 @@ async function postPresence(
 				},
 			}),
 		});
+		// A page is signed in for an hour, and for a day at most while it says that it is here
+		// (lib/auth/box-session.ts); a machine may keep it open for longer. Its program signs it in again when
+		// it is handed work for this person (workers/ai-image-video/src/context-pool.mjs signInAgain).
+		(window as unknown as { __workerSignedOut?: boolean }).__workerSignedOut = res.status === 401;
 	} catch {
 		// Best-effort — the relay's own poll still drains jobs without presence.
 	}
