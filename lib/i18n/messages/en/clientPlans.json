@@ -268,9 +268,41 @@
 			"image": "Making picture {n} of {total}.",
 			"video": "Making AI clip {n} of {total}.",
 			"save": "Saving the voice and the template.",
-			"render": "Making the finished video. Keep this page open."
+			"render": "Making the finished video. Keep this page open.",
+			"crop": "Cropping your photo {n} of {total}."
 		},
 		"needCompute": "Pictures and AI clips are made on your own Hugging Face. Connect it first.",
-		"failed": "It stopped: {problem} What was made is kept."
+		"failed": "It stopped: {problem} What was made is kept.",
+		"own": {
+			"from": "What this shot shows",
+			"ai": "AI picture",
+			"photo": "My photo",
+			"clip": "My clip",
+			"choosePhoto": "Choose a photo",
+			"choosePhotoFor": "Choose a photo for shot {n}",
+			"chooseClip": "Choose a clip",
+			"chooseClipFor": "Choose a clip for shot {n}",
+			"fromSite": "From my website",
+			"fromSiteFor": "Choose a picture from my website for shot {n}",
+			"untilChosen": "Until you choose one, this shot uses an AI picture.",
+			"opening": "Opening the file…",
+			"startsAt": "Starts at {at} of {of} seconds",
+			"partAcross": "Part that shows, from left to right",
+			"partDown": "Part that shows, from top to bottom",
+			"silent": "The clip plays without its own sound, under the voice.",
+			"maybeShort": "This clip may be too short: the line takes about {need} seconds and the clip has {left} left. Start it earlier, choose a longer clip, or shorten the line.",
+			"tooShort": "The clip of shot {n} is too short for its line. Start it earlier, choose a longer clip, or shorten the line. No GPU time was used.",
+			"unreadable": "This browser cannot open “{name}”. Choose a JPG, PNG or WebP photo, or an MP4 clip.",
+			"notCopied": "This website does not let your browser copy its pictures. Save the picture to your computer and add it with “Choose a photo”, or open this page in the desktop app.",
+			"failed": "The file could not be added: {problem}",
+			"loadingSites": "Looking for pictures from your website…",
+			"noSite": "This pipeline has no website. Add one in its Sources.",
+			"notRead": "This website has not been read yet.",
+			"noPictures": "No pictures were found on this website.",
+			"read": "Read my website",
+			"readAgain": "Read it again",
+			"reading": "Reading the website. This can take a minute.",
+			"usePicture": "Use picture {n} from {page}"
+		}
 	}
 }

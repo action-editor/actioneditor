@@ -268,9 +268,41 @@
 			"image": "Création de l'image {n} sur {total}.",
 			"video": "Création du clip IA {n} sur {total}.",
 			"save": "Enregistrement de la voix et du modèle.",
-			"render": "Création de la vidéo finale. Gardez cette page ouverte."
+			"render": "Création de la vidéo finale. Gardez cette page ouverte.",
+			"crop": "Recadrage de votre photo {n} sur {total}."
 		},
 		"needCompute": "Les images et les clips IA sont créés sur votre propre Hugging Face. Connectez-le d'abord.",
-		"failed": "Arrêt : {problem} Ce qui a été créé est conservé."
+		"failed": "Arrêt : {problem} Ce qui a été créé est conservé.",
+		"own": {
+			"from": "Ce que montre ce plan",
+			"ai": "Image par IA",
+			"photo": "Ma photo",
+			"clip": "Mon clip",
+			"choosePhoto": "Choisir une photo",
+			"choosePhotoFor": "Choisir une photo pour le plan {n}",
+			"chooseClip": "Choisir un clip",
+			"chooseClipFor": "Choisir un clip pour le plan {n}",
+			"fromSite": "Depuis mon site web",
+			"fromSiteFor": "Choisir une image de mon site web pour le plan {n}",
+			"untilChosen": "Tant que vous n’en choisissez pas, ce plan utilise une image par IA.",
+			"opening": "Ouverture du fichier…",
+			"startsAt": "Commence à {at} secondes sur {of}",
+			"partAcross": "Partie visible, de gauche à droite",
+			"partDown": "Partie visible, de haut en bas",
+			"silent": "Le clip est lu sans son propre son, sous la voix.",
+			"maybeShort": "Ce clip est peut-être trop court : la phrase dure environ {need} secondes et il reste {left} secondes au clip. Faites-le commencer plus tôt, choisissez un clip plus long ou raccourcissez la phrase.",
+			"tooShort": "Le clip du plan {n} est trop court pour sa phrase. Faites-le commencer plus tôt, choisissez un clip plus long ou raccourcissez la phrase. Aucun temps de GPU n’a été utilisé.",
+			"unreadable": "Ce navigateur ne peut pas ouvrir « {name} ». Choisissez une photo JPG, PNG ou WebP, ou un clip MP4.",
+			"notCopied": "Ce site web ne permet pas à votre navigateur de copier ses images. Enregistrez l’image sur votre ordinateur et ajoutez-la avec « Choisir une photo », ou ouvrez cette page dans l’application de bureau.",
+			"failed": "Le fichier n’a pas pu être ajouté : {problem}",
+			"loadingSites": "Recherche des images de votre site web…",
+			"noSite": "Ce pipeline n’a pas de site web. Ajoutez-en un dans ses sources.",
+			"notRead": "Ce site web n’a pas encore été lu.",
+			"noPictures": "Aucune image n’a été trouvée sur ce site web.",
+			"read": "Lire mon site web",
+			"readAgain": "Le relire",
+			"reading": "Lecture du site web. Cela peut prendre une minute.",
+			"usePicture": "Utiliser l’image {n} de {page}"
+		}
 	}
 }

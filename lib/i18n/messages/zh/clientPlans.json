@@ -268,9 +268,41 @@
 			"image": "正在生成第 {n} 张图片，共 {total} 张。",
 			"video": "正在生成第 {n} 个 AI 片段，共 {total} 个。",
 			"save": "正在保存配音和模板。",
-			"render": "正在制作成片。请保持此页面打开。"
+			"render": "正在制作成片。请保持此页面打开。",
+			"crop": "正在裁剪你的照片，第 {n} 张，共 {total} 张。"
 		},
 		"needCompute": "图片和 AI 片段在你自己的 Hugging Face 上生成。请先连接。",
-		"failed": "已停止：{problem} 已生成的内容会保留。"
+		"failed": "已停止：{problem} 已生成的内容会保留。",
+		"own": {
+			"from": "这个镜头显示什么",
+			"ai": "AI 图片",
+			"photo": "我的照片",
+			"clip": "我的片段",
+			"choosePhoto": "选择照片",
+			"choosePhotoFor": "为镜头 {n} 选择照片",
+			"chooseClip": "选择片段",
+			"chooseClipFor": "为镜头 {n} 选择片段",
+			"fromSite": "来自我的网站",
+			"fromSiteFor": "从我的网站为镜头 {n} 选择图片",
+			"untilChosen": "在你选择之前，这个镜头使用 AI 图片。",
+			"opening": "正在打开文件…",
+			"startsAt": "从第 {at} 秒开始，共 {of} 秒",
+			"partAcross": "显示的部分（从左到右）",
+			"partDown": "显示的部分（从上到下）",
+			"silent": "片段播放时没有原声，只有配音。",
+			"maybeShort": "这个片段可能太短：台词大约需要 {need} 秒，而片段只剩 {left} 秒。请提前开始、选择更长的片段或缩短台词。",
+			"tooShort": "镜头 {n} 的片段比台词短太多。请提前开始、选择更长的片段或缩短台词。没有使用 GPU 时间。",
+			"unreadable": "此浏览器无法打开“{name}”。请选择 JPG、PNG 或 WebP 照片，或 MP4 片段。",
+			"notCopied": "此网站不允许浏览器复制它的图片。请把图片保存到电脑，再用“选择照片”添加，或在桌面应用中打开此页面。",
+			"failed": "无法添加文件：{problem}",
+			"loadingSites": "正在查找你网站上的图片…",
+			"noSite": "这个流水线没有网站。请在它的来源中添加一个。",
+			"notRead": "这个网站还没有读取过。",
+			"noPictures": "在这个网站上没有找到图片。",
+			"read": "读取我的网站",
+			"readAgain": "重新读取",
+			"reading": "正在读取网站，可能需要一分钟。",
+			"usePicture": "使用 {page} 的图片 {n}"
+		}
 	}
 }

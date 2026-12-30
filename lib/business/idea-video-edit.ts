@@ -3,7 +3,7 @@ import { captionFontScaleForCanvas } from "@/lib/caption/chunks";
 import { captionMetaKey } from "@/lib/caption/srt";
 import { buildCaptionStyleFromSettings, DEFAULT_SUBTITLE_SETTINGS, getColorsFromPreset, groupWordsIntoSubtitles } from "@/lib/caption/subtitle-builder";
 import { dimensionsForRatio } from "@/lib/mcp/video-format";
-import type { IdeaDraft, SpokenWord } from "./idea-video";
+import { type IdeaDraft, keptPart, type Own, pictureOf, SLOWEST, type SpokenWord } from "./idea-video";
 
 /** A shot's voice as it was made. `words`: when each is said, from the start of the shot. */
 export interface Spoken {
@@ -16,10 +16,16 @@ export interface Spoken {
 
 /** The breath between two shots. */
 export const GAP = 0.2;
-/** The slowest a clip is played to last as long as its line. */
-export const SLOWEST = 0.7;
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
+
+/** How far a clip that covers the canvas is moved for its chosen part to show, in shares of the canvas (up is positive). */
+function moved(own: Own, ratio: IdeaDraft["ratio"]): { offset?: { x: number; y: number } } {
+	const { width, height } = keptPart(own, ratio);
+	const x = round((0.5 - own.focus) * (1 / width - 1)) || 0;
+	const y = round((own.focus - 0.5) * (1 / height - 1)) || 0;
+	return x || y ? { offset: { x, y } } : {};
+}
 
 export function ideaEdit(draft: IdeaDraft, spoken: readonly Spoken[]): Record<string, unknown> {
 	const size = dimensionsForRatio(draft.ratio, "1080p");
@@ -31,15 +37,18 @@ export function ideaEdit(draft: IdeaDraft, spoken: readonly Spoken[]): Record<st
 		const said = spoken[i];
 		const length = round(said.seconds + GAP);
 		const start = round(at);
-		const clip = shot.move === "ai" ? shot.video : undefined;
+		const own = shot.own?.kind === "clip" ? shot.own : undefined;
+		const from = own?.from ?? 0;
+		const clip = own ? { url: own.url, seconds: (own.seconds ?? 0) - from } : shot.move === "ai" ? shot.video : undefined;
 		pictures.push({
 			start,
 			length,
 			position: "center",
+			...(own ? moved(own, draft.ratio) : {}),
 			...(clip ? {} : { effect: i % 2 ? "kenBurnsOut" : "kenBurnsIn" }),
 			asset: clip
-				? { type: "video", src: clip.url, volume: 0, fit: "cover", ...(clip.seconds < length ? { speed: round(Math.max(SLOWEST, clip.seconds / length)) } : {}) }
-				: { type: "image", src: shot.image?.url ?? "", fit: "cover" },
+				? { type: "video", src: clip.url, volume: 0, fit: "cover", ...(from ? { trim: round(from) } : {}), ...(clip.seconds < length ? { speed: round(Math.max(SLOWEST, clip.seconds / length)) } : {}) }
+				: { type: "image", src: pictureOf(shot)?.url ?? "", fit: "cover" },
 		});
 		voice.push({ start, length: round(said.seconds), asset: { type: "audio", src: said.url, volume: 1, ...(said.from ? { trim: round(said.from) } : {}) } });
 		words.push(...said.words.map((w) => ({ text: w.text, start: round(at + w.start), end: round(at + w.end) })));

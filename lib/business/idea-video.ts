@@ -14,6 +14,22 @@ export const SHOT_SECONDS = 5;
 export const shotsFor = (length: Length): number => length / SHOT_SECONDS;
 const MAX_SHOTS = 16;
 
+/** A photo or clip of the person's own that a shot shows in place of a drawn picture. */
+export interface Own {
+	kind: "photo" | "clip";
+	url: string;
+	name: string;
+	width: number;
+	height: number;
+	/** Of a clip: how long it is, and the second it starts at. */
+	seconds?: number;
+	from?: number;
+	/** Which part shows of a file wider or taller than the video: 0 its left or top edge, 1 its right or bottom one. */
+	focus: number;
+	/** Of a photo: the part that shows, as a picture of the video's shape, and what it was cut from. */
+	cut?: { url: string; of: string };
+}
+
 export interface Shot {
 	/** What the voice says. */
 	line: string;
@@ -26,6 +42,8 @@ export interface Shot {
 	image?: { url: string; of: string };
 	/** The clip, and the picture and motion it was made from. */
 	video?: { url: string; of: string; seconds: number };
+	/** Shown in place of `image`, which is kept for when it is taken off again. */
+	own?: Own;
 }
 
 export interface IdeaDraft {
@@ -55,11 +73,30 @@ export const tagsIn = (value: unknown): string[] => {
 	return [...new Set(all.filter(Boolean))].slice(0, 15);
 };
 
+function ownIn(value: unknown): Own | undefined {
+	const o = record(value);
+	const cut = record(o.cut);
+	const [width, height, seconds, from, focus] = [o.width, o.height, o.seconds, o.from, o.focus].map(Number);
+	if ((o.kind !== "photo" && o.kind !== "clip") || !web(o.url) || !(width > 0 && width < 100_000) || !(height > 0 && height < 100_000)) return undefined;
+	if (o.kind === "clip" && !(seconds > 0 && seconds < 1_000_000)) return undefined;
+	return {
+		kind: o.kind,
+		url: web(o.url),
+		name: words(o.name, 200),
+		width,
+		height,
+		focus: focus >= 0 && focus <= 1 ? focus : 0.5,
+		...(o.kind === "clip" ? { seconds, from: from > 0 && from < seconds ? from : 0 } : {}),
+		...(o.kind === "photo" && web(cut.url) ? { cut: { url: web(cut.url), of: String(cut.of ?? "").slice(0, 2200) } } : {}),
+	};
+}
+
 function shotIn(value: unknown): Shot {
 	const s = record(value);
 	const image = record(s.image);
 	const video = record(s.video);
 	const seconds = Number(video.seconds);
+	const own = ownIn(s.own);
 	return {
 		line: words(s.line, 400),
 		prompt: words(s.prompt, 800),
@@ -67,6 +104,7 @@ function shotIn(value: unknown): Shot {
 		move: s.move === "ai" ? "ai" : "camera",
 		...(web(image.url) ? { image: { url: web(image.url), of: String(image.of ?? "").slice(0, 900) } } : {}),
 		...(web(video.url) && seconds > 0 && seconds < 120 ? { video: { url: web(video.url), of: String(video.of ?? "").slice(0, 3000), seconds } } : {}),
+		...(own ? { own } : {}),
 	};
 }
 
@@ -99,18 +137,52 @@ export function draftOf(script: Script, length: Length, was?: IdeaDraft | null):
 	};
 }
 
+const shapeOf = (ratio: Ratio): number => {
+	const [w, h] = ratio.split(":").map(Number);
+	return w / h;
+};
+
+/** Pure: the side of a file that is cropped to fill the video, or null when it has the video's shape. */
+export function spareSide(own: Pick<Own, "width" | "height">, ratio: Ratio): "x" | "y" | null {
+	const is = own.width / own.height / shapeOf(ratio);
+	return is > 1.01 ? "x" : is < 0.99 ? "y" : null;
+}
+
+/** Pure: the part of a file the video shows, in shares of its width and height. */
+export function keptPart(own: Pick<Own, "width" | "height" | "focus">, ratio: Ratio): { x: number; y: number; width: number; height: number } {
+	const is = own.width / own.height / shapeOf(ratio);
+	return is > 1 ? { x: own.focus * (1 - 1 / is), y: 0, width: 1 / is, height: 1 } : { x: 0, y: own.focus * (1 - is), width: 1, height: is };
+}
+
+/** The slowest a clip is played to last as long as its line. */
+export const SLOWEST = 0.7;
+/** Whether the person's clip, from where it starts, lasts for this many seconds. */
+export const clipLasts = (own: Own, seconds: number): boolean => (own.seconds ?? 0) - (own.from ?? 0) >= seconds * SLOWEST;
+
+/** Pure: about how long a voice takes for a line, before it is recorded: 13 words, or 32 Chinese or Japanese characters, in SHOT_SECONDS. */
+export function aboutSeconds(line: string): number {
+	const signs = (line.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu) ?? []).length;
+	const rest = line.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
+	return (rest / 13 + signs / 32) * SHOT_SECONDS;
+}
+
+/** What the shown part of a photo is cut from: another photo, part or shape makes it another picture. */
+export const cutOf = (own: Own, ratio: Ratio): string => `${ratio} ${own.focus} ${own.url}`;
+/** The still picture a shot shows: the person's photo, else the drawn one. */
+export const pictureOf = (shot: Shot): Shot["image"] => (shot.own ? shot.own.cut : shot.image);
+
 /** What a shot's picture is made from, and its clip. */
 export const imageOf = (shot: Shot, ratio: Ratio): string => `${ratio} ${shot.prompt}`;
-export const videoOf = (shot: Shot): string => `${shot.image?.url ?? ""} ${shot.motion}`;
-export const hasImage = (shot: Shot, ratio: Ratio): boolean => shot.image?.of === imageOf(shot, ratio);
-export const hasVideo = (shot: Shot, ratio: Ratio): boolean => shot.move === "camera" || (hasImage(shot, ratio) && shot.video?.of === videoOf(shot));
+export const videoOf = (shot: Shot): string => `${pictureOf(shot)?.url ?? ""} ${shot.motion}`;
+export const hasImage = (shot: Shot, ratio: Ratio): boolean => (shot.own ? shot.own.kind === "clip" || shot.own.cut?.of === cutOf(shot.own, ratio) : shot.image?.of === imageOf(shot, ratio));
+export const hasVideo = (shot: Shot, ratio: Ratio): boolean => shot.own?.kind === "clip" || shot.move === "camera" || (hasImage(shot, ratio) && shot.video?.of === videoOf(shot));
 
 /** GPU seconds of a picture and of a five-second clip at 480p on the studio Space, and minutes a person waits for each (measured 2026-12-05). */
 const COST = { image: { gpu: 5, wait: 0.5 }, video: { gpu: 70, wait: 3 } };
 
-/** Pure: what is still to be made, and about what that takes. */
+/** Pure: what is still to be made, and about what that takes. A photo of the person's own is cropped in the browser, which takes neither. */
 export function workLeft(draft: IdeaDraft): { images: number; videos: number; gpuMinutes: number; waitMinutes: number } {
-	const images = draft.shots.filter((s) => !hasImage(s, draft.ratio)).length;
+	const images = draft.shots.filter((s) => !s.own && !hasImage(s, draft.ratio)).length;
 	const videos = draft.shots.filter((s) => !hasVideo(s, draft.ratio)).length;
 	const total = (of: "gpu" | "wait") => images * COST.image[of] + videos * COST.video[of];
 	return { images, videos, gpuMinutes: Math.round(total("gpu") / 6) / 10, waitMinutes: Math.ceil(total("wait")) };

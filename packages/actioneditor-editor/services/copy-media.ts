@@ -26,6 +26,17 @@ export interface MediaToCopy {
 /** The server's answer to "this file went there". */
 export type ReportCopy = (item: MediaToCopy, stored: StoredCopy) => Promise<Response>;
 
+/** Tells the server where a file of a website on a pipeline went. */
+export const reportWebsiteCopy =
+	(sourceId: string): ReportCopy =>
+	({ url, raw }, stored) =>
+		fetch(`/api/pipeline-websites/${encodeURIComponent(sourceId)}/pages`, {
+			method: "POST",
+			credentials: "include",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ pageId: raw.pageId, originalUrl: url, hostedUrl: stored.url, contentType: stored.contentType }),
+		});
+
 export interface CopyMediaDeps {
 	pull(url: string, opts: { name: string; mediaType: string; signal?: AbortSignal }): Promise<{ file: File }>;
 	upload(file: File): Promise<{ url?: string; contentType?: string }>;

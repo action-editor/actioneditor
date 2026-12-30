@@ -50,7 +50,7 @@ import { splitResumedTabFiles } from "@/lib/source/vision/tab-resume";
 import { PARTS_RESUME_MARK, type PageTranscribeResume, pageTranscribeResume } from "@/lib/transcript/page-resume";
 import { BACKGROUND_REQUEST_HEADER } from "@/lib/plan/upgrade-offers";
 import { joinCaptionWords } from "@/packages/actioneditor-core/src/text/caption-layout";
-import { copyMediaIntoStorage } from "./copy-media";
+import { copyMediaIntoStorage, reportWebsiteCopy } from "./copy-media";
 
 // ─── provider_browse ──────────────────────────────────────────────────────────
 // Browse live external providers through the user's session (cookie-authed
@@ -213,13 +213,7 @@ const websitePollSource: McpRelayHandler = async (args, onProgress, signal) => {
 	const mediaCopied = await copyMediaIntoStorage(
 		media,
 		(raw) => String(raw.pageId ?? ""),
-		({ url, raw }, stored) =>
-			fetch(`/api/pipeline-websites/${encodeURIComponent(sourceId)}/pages`, {
-				method: "POST",
-				credentials: "include",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ pageId: raw.pageId, originalUrl: url, hostedUrl: stored.url, contentType: stored.contentType }),
-			}),
+		reportWebsiteCopy(sourceId),
 		onProgress,
 		signal,
 	);

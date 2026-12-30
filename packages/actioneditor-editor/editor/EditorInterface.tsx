@@ -44,6 +44,7 @@ import { useMcpCurrentJob } from "../services/use-mcp-relay-activity";
 import { useEngineStore } from "../stores/engine-store";
 import { useGenerateVideoStore } from "../stores/generate-video-store";
 import { useIdeaVideoStore } from "./idea-video/idea-video-store";
+import { libraryFileKind } from "./library-file-kind";
 import { IdeaVideoWindow } from "./idea-video/IdeaVideoWindow";
 import { useProjectStore } from "../stores/project-store";
 import { hydrateTaskPreferences } from "../stores/settings-store";
@@ -1901,7 +1902,7 @@ export const EditorInterface: React.FC = () => {
 				onClose={() => setShowShortcutsOverlay(false)}
 			/>
 
-			<IdeaVideoWindow />
+			<IdeaVideoWindow hasPhotos={(id) => Object.values(pipelines.find((p) => p.id === id)?.source_kit?.selectedFiles ?? {}).some((f) => libraryFileKind(f.name ?? "", f.contentType ?? undefined) === "image")} />
 			<EditorTourProvider />
 
 			<AiRecipeWatcher />

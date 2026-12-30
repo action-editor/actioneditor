@@ -7,16 +7,18 @@
  */
 import { Button, Dialog, DialogContent, DialogTitle, Input } from "@actioneditor/ui";
 import { ImageIcon, Loader2, Play, Square, X } from "lucide-react";
-import { type ReactNode, useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { ResearchRefused } from "@/lib/business/client";
-import { hasImage, type IdeaDraft, LENGTHS, type Length, RATIOS, type Ratio, type Shot, tagsIn, workLeft } from "@/lib/business/idea-video";
+import { hasImage, type IdeaDraft, type Own, LENGTHS, type Length, RATIOS, type Ratio, type Shot, tagsIn, workLeft } from "@/lib/business/idea-video";
 import { listCaptionPresets } from "@/lib/caption/subtitle-builder";
 import { KOKORO_VOICES } from "../inspector/tts-constants";
 import { openKeysFor } from "../settings/open-keys";
 import { VoiceSelect } from "../VoiceSelect";
 import { type IdeaAt, sameIdea, useIdeaVideoStore } from "./idea-video-store";
-import { NoComputeError, sayLine, type Stage } from "./make-idea-video";
+import { ClipTooShort, NoComputeError, sayLine, type Stage } from "./make-idea-video";
+import { type Site, sitesOf, UnreadableFile } from "./own-file";
+import { OwnPreview, OwnShot } from "./OwnShot";
 
 const FIELD = "w-full rounded-md border border-border bg-background px-2 py-1.5 text-2 text-text-primary disabled:opacity-60";
 const LABEL = "text-1 font-medium text-text-secondary";
@@ -25,7 +27,8 @@ const LINK = "text-(--brand-text) underline underline-offset-2";
 /** The first voice of the page's language, else the usual English one. */
 export const usualVoice = (locale: string): string => (locale === "en" ? "af_heart" : (KOKORO_VOICES.find((v) => v.language === locale)?.id ?? "af_heart"));
 
-export function IdeaVideoWindow() {
+/** `hasPhotos`: photos are ticked in the pipeline's Sources, so a photo is offered before a drawn picture. */
+export function IdeaVideoWindow({ hasPhotos }: { hasPhotos?: (pipelineId: string) => boolean }) {
 	const at = useIdeaVideoStore((s) => s.at);
 	const close = useIdeaVideoStore((s) => s.close);
 	const t = useTranslations("clientPlans.video");
@@ -42,13 +45,13 @@ export function IdeaVideoWindow() {
 						<X size={16} aria-hidden />
 					</button>
 				</div>
-				<Idea key={`${at.plan} ${at.opening}`} at={at} />
+				<Idea key={`${at.plan} ${at.opening}`} at={at} photos={hasPhotos?.(at.pipelineId) ?? false} />
 			</DialogContent>
 		</Dialog>
 	);
 }
 
-function Idea({ at }: { at: IdeaAt }) {
+function Idea({ at, photos }: { at: IdeaAt; photos: boolean }) {
 	const t = useTranslations("clientPlans.video");
 	const locale = useLocale();
 	const videos = useIdeaVideoStore((s) => s.videos[at.plan]);
@@ -82,7 +85,7 @@ function Idea({ at }: { at: IdeaAt }) {
 	const script = (
 		<Script at={at} has={Boolean(draft)} length={wanted} onLength={setLength} changed={Boolean(draft && wanted !== draft.length)} canWrite={videos.key !== null} cost={videos.key} writing={writing} problem={problem} onWrite={() => void ask()} />
 	);
-	return draft ? <Draft at={at} draft={draft} script={script} busy={writing} /> : <div className="overflow-y-auto px-5 py-4">{script}</div>;
+	return draft ? <Draft at={at} draft={draft} script={script} busy={writing} photos={photos} /> : <div className="overflow-y-auto px-5 py-4">{script}</div>;
 }
 
 function Script({ at, has, length, onLength, changed, canWrite, cost, writing, problem, onWrite }: { at: IdeaAt; has: boolean; length: Length; onLength: (length: Length) => void; changed: boolean; canWrite: boolean; cost: "own" | "site" | "free" | null; writing: boolean; problem: string; onWrite: () => void }) {
@@ -135,7 +138,7 @@ function Script({ at, has, length, onLength, changed, canWrite, cost, writing, p
 	);
 }
 
-function Draft({ at, draft, script, busy }: { at: IdeaAt; draft: IdeaDraft; script: ReactNode; busy: boolean }) {
+function Draft({ at, draft, script, busy, photos }: { photos: boolean; at: IdeaAt; draft: IdeaDraft; script: ReactNode; busy: boolean }) {
 	const t = useTranslations("clientPlans.video");
 	const locale = useLocale();
 	const id = useId();
@@ -151,6 +154,14 @@ function Draft({ at, draft, script, busy }: { at: IdeaAt; draft: IdeaDraft; scri
 	const setShot = (i: number, part: Partial<Shot>) => edit(at, (d) => ({ ...d, shots: d.shots.map((s, k) => (k === i ? { ...s, ...part } : s)) }));
 	const setPost = (part: Partial<IdeaDraft["post"]>) => edit(at, (d) => ({ ...d, post: { ...d.post, ...part } }));
 	const end = sameIdea(ended, at) ? ended : null;
+	const [sites, setSites] = useState<Site[] | null>(null);
+	const loadSites = useCallback(async () => setSites(await sitesOf(at.pipelineId)), [at.pipelineId]);
+	useEffect(() => {
+		loadSites().catch((err) => {
+			console.warn("[idea-video] websites:", err);
+			setSites([]);
+		});
+	}, [loadSites]);
 
 	return (
 		<>
@@ -207,6 +218,9 @@ function Draft({ at, draft, script, busy }: { at: IdeaAt; draft: IdeaDraft; scri
 								failed={end && "error" in end && end.shot === i ? end.error : null}
 								onChange={(part) => setShot(i, part)}
 								onPicture={() => void picture(at, i)}
+								sites={sites}
+								onSites={loadSites}
+								photos={photos}
 							/>
 						))}
 					</ol>
@@ -268,25 +282,33 @@ function Draft({ at, draft, script, busy }: { at: IdeaAt; draft: IdeaDraft; scri
 	);
 }
 
-function ShotRow({ n, shot, ratio, voice, busy, idle, failed, onChange, onPicture }: { n: number; shot: Shot; ratio: Ratio; voice: string; busy: Stage | null; idle: boolean; failed: unknown; onChange: (part: Partial<Shot>) => void; onPicture: () => void }) {
+function ShotRow({ n, shot, ratio, voice, busy, idle, failed, onChange, onPicture, sites, onSites, photos }: { photos: boolean; sites: Site[] | null; onSites: () => Promise<void>; n: number; shot: Shot; ratio: Ratio; voice: string; busy: Stage | null; idle: boolean; failed: unknown; onChange: (part: Partial<Shot>) => void; onPicture: () => void }) {
 	const t = useTranslations("clientPlans.video");
 	const id = useId();
 	const current = hasImage(shot, ratio);
+	const [kind, setKind] = useState<"ai" | Own["kind"]>(shot.own?.kind ?? "ai");
+	const { own } = shot;
+	const real = photos || (sites?.some((s) => s.pictures.length) ?? false);
+	const kinds = (["ai", "photo", "clip"] as const).toSorted((a, b) => (real ? Number(b === "photo") - Number(a === "photo") : 0));
 	return (
 		<li className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row" data-shot={n}>
 			<div className="flex w-full shrink-0 flex-col gap-2 sm:w-32">
-				{shot.image ? (
+				{own ? (
+					<OwnPreview own={own} ratio={ratio} />
+				) : shot.image ? (
 					<img src={shot.image.url} alt={shot.prompt} style={{ aspectRatio: ratio.replace(":", "/") }} className={`max-h-56 w-full rounded-md object-cover ${current ? "" : "opacity-50"}`} />
 				) : (
 					<div aria-hidden className="flex h-24 w-full items-center justify-center rounded-md border border-dashed border-border text-text-muted">
 						<ImageIcon size={18} />
 					</div>
 				)}
-				<Button size="sm" variant="outline" disabled={!idle || !shot.prompt} onClick={onPicture} aria-label={t(shot.image ? "pictureAgainOf" : "pictureOf", { n })}>
-					{t(shot.image ? "pictureAgain" : "picture")}
-				</Button>
+				{own ? null : (
+					<Button size="sm" variant="outline" disabled={!idle || !shot.prompt} onClick={onPicture} aria-label={t(shot.image ? "pictureAgainOf" : "pictureOf", { n })}>
+						{t(shot.image ? "pictureAgain" : "picture")}
+					</Button>
+				)}
 				<div role="status" className="text-1 text-text-secondary empty:hidden">
-					{busy ? <Doing stage={busy} /> : shot.image && !current ? t("changed") : null}
+					{busy ? <Doing stage={busy} /> : !own && shot.image && !current ? t("changed") : null}
 				</div>
 				{failed ? <Failed error={failed} /> : null}
 			</div>
@@ -297,18 +319,46 @@ function ShotRow({ n, shot, ratio, voice, busy, idle, failed, onChange, onPictur
 				</label>
 				<textarea id={`${id}-line`} rows={2} maxLength={400} value={shot.line} onChange={(e) => onChange({ line: e.target.value })} className={FIELD} />
 				{shot.line ? <Listen voice={voice} lines={[shot.line]} n={n} /> : null}
-				<label htmlFor={`${id}-prompt`} className={LABEL}>
-					{t("prompt")}
+				<label htmlFor={`${id}-kind`} className={LABEL}>
+					{t("own.from")}
 				</label>
-				<textarea id={`${id}-prompt`} rows={3} maxLength={800} value={shot.prompt} onChange={(e) => onChange({ prompt: e.target.value })} className={FIELD} />
-				<label htmlFor={`${id}-move`} className={LABEL}>
-					{t("motion")}
-				</label>
-				<select id={`${id}-move`} value={shot.move} onChange={(e) => onChange({ move: e.target.value === "ai" ? "ai" : "camera" })} className={FIELD}>
-					<option value="camera">{t("moveCamera")}</option>
-					<option value="ai">{t("moveAi")}</option>
+				<select
+					id={`${id}-kind`}
+					value={kind}
+					onChange={(e) => {
+						const next = kinds.find((k) => k === e.target.value) ?? "ai";
+						setKind(next);
+						if (own && own.kind !== next) onChange({ own: undefined });
+					}}
+					className={FIELD}
+				>
+					{kinds.map((k) => (
+						<option key={k} value={k}>
+							{t(`own.${k}`)}
+						</option>
+					))}
 				</select>
-				{shot.move === "ai" ? (
+				{kind === "ai" ? null : <OwnShot n={n} kind={kind} shot={shot} ratio={ratio} sites={sites} onSites={onSites} onOwn={(next) => onChange({ own: next })} />}
+				{own ? null : (
+					<>
+						<label htmlFor={`${id}-prompt`} className={LABEL}>
+							{t("prompt")}
+						</label>
+						<textarea id={`${id}-prompt`} rows={3} maxLength={800} value={shot.prompt} onChange={(e) => onChange({ prompt: e.target.value })} className={FIELD} />
+					</>
+				)}
+				{own?.kind === "clip" ? null : (
+					<>
+						<label htmlFor={`${id}-move`} className={LABEL}>
+							{t("motion")}
+						</label>
+						<select id={`${id}-move`} value={shot.move} onChange={(e) => onChange({ move: e.target.value === "ai" ? "ai" : "camera" })} className={FIELD}>
+							<option value="camera">{t("moveCamera")}</option>
+							<option value="ai">{t("moveAi")}</option>
+						</select>
+					</>
+				)}
+				{shot.move === "ai" && own?.kind !== "clip" ? (
 					<>
 						<label htmlFor={`${id}-motion`} className={LABEL}>
 							{t("motionWords")}
@@ -422,7 +472,7 @@ function Failed({ error }: { error: unknown }) {
 	}
 	return (
 		<p role="alert" className="text-1 text-red-11">
-			{t("failed", { problem: error instanceof Error ? error.message : String(error) })}
+			{error instanceof ClipTooShort ? t("own.tooShort", { n: error.n }) : error instanceof UnreadableFile ? t("own.unreadable", { name: error.message }) : t("failed", { problem: error instanceof Error ? error.message : String(error) })}
 		</p>
 	);
 }

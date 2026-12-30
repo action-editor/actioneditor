@@ -268,9 +268,41 @@
 			"image": "Creando la imagen {n} de {total}.",
 			"video": "Creando el clip con IA {n} de {total}.",
 			"save": "Guardando la voz y la plantilla.",
-			"render": "Creando el vídeo final. Deja esta página abierta."
+			"render": "Creando el vídeo final. Deja esta página abierta.",
+			"crop": "Recortando tu foto {n} de {total}."
 		},
 		"needCompute": "Las imágenes y los clips con IA se crean en tu propio Hugging Face. Conéctalo primero.",
-		"failed": "Se detuvo: {problem} Lo que ya se creó se conserva."
+		"failed": "Se detuvo: {problem} Lo que ya se creó se conserva.",
+		"own": {
+			"from": "Qué muestra esta toma",
+			"ai": "Imagen de IA",
+			"photo": "Mi foto",
+			"clip": "Mi clip",
+			"choosePhoto": "Elegir una foto",
+			"choosePhotoFor": "Elegir una foto para la toma {n}",
+			"chooseClip": "Elegir un clip",
+			"chooseClipFor": "Elegir un clip para la toma {n}",
+			"fromSite": "De mi sitio web",
+			"fromSiteFor": "Elegir una imagen de mi sitio web para la toma {n}",
+			"untilChosen": "Hasta que elijas una, esta toma usa una imagen de IA.",
+			"opening": "Abriendo el archivo…",
+			"startsAt": "Empieza en el segundo {at} de {of}",
+			"partAcross": "Parte que se ve, de izquierda a derecha",
+			"partDown": "Parte que se ve, de arriba abajo",
+			"silent": "El clip se reproduce sin su propio sonido, debajo de la voz.",
+			"maybeShort": "Este clip puede ser demasiado corto: la frase dura unos {need} segundos y al clip le quedan {left}. Empiézalo antes, elige un clip más largo o acorta la frase.",
+			"tooShort": "El clip de la toma {n} es demasiado corto para su frase. Empiézalo antes, elige un clip más largo o acorta la frase. No se usó tiempo de GPU.",
+			"unreadable": "Este navegador no puede abrir «{name}». Elige una foto JPG, PNG o WebP, o un clip MP4.",
+			"notCopied": "Este sitio web no permite que tu navegador copie sus imágenes. Guarda la imagen en tu ordenador y añádela con «Elegir una foto», o abre esta página en la aplicación de escritorio.",
+			"failed": "No se pudo añadir el archivo: {problem}",
+			"loadingSites": "Buscando imágenes de tu sitio web…",
+			"noSite": "Este pipeline no tiene ningún sitio web. Añade uno en sus fuentes.",
+			"notRead": "Este sitio web aún no se ha leído.",
+			"noPictures": "No se encontraron imágenes en este sitio web.",
+			"read": "Leer mi sitio web",
+			"readAgain": "Leerlo de nuevo",
+			"reading": "Leyendo el sitio web. Puede tardar un minuto.",
+			"usePicture": "Usar la imagen {n} de {page}"
+		}
 	}
 }

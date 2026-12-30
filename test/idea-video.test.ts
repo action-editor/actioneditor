@@ -5,10 +5,10 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { GET, PATCH, POST } from "../app/api/plan/[planId]/scripts/route";
-import { draftOf, hasVideo, type IdeaDraft, imageOf, readDraft, soundIn, spokenTimes, tagsIn, videoOf, workLeft } from "../lib/business/idea-video";
+import { aboutSeconds, clipLasts, cutOf, draftOf, hasImage, hasVideo, type IdeaDraft, imageOf, keptPart, type Own, pictureOf, readDraft, SLOWEST, soundIn, spokenTimes, tagsIn, videoOf, workLeft } from "../lib/business/idea-video";
 import { wordsInCaptions } from "@/lib/pipeline/agent/karaoke";
 import { type IdeaToWrite, scriptPrompt, scriptsIn } from "../lib/business/idea-video-ask";
-import { GAP, ideaEdit, SLOWEST } from "../lib/business/idea-video-edit";
+import { GAP, ideaEdit } from "../lib/business/idea-video-edit";
 import type { IdeaVideos } from "../lib/business/idea-video-store";
 import { captionMetaKey } from "../lib/caption/srt";
 import { seal } from "../lib/credentials/seal";
@@ -183,4 +183,50 @@ test("the template opens in the editor with each shot as long as its line, and c
 	assert.ok(Math.abs(project.timeline.duration - 11) < 0.3);
 
 	assert.equal((ideaEdit({ ...draft, captions: "" }, spoken) as typeof edit).timeline.tracks.length, 2);
+});
+
+const WIDE: Own = { kind: "clip", url: "https://files.example/garden.mp4", name: "garden.mp4", width: 1920, height: 1080, seconds: 20, from: 4, focus: 0.5 };
+const PHOTO: Own = { kind: "photo", url: "https://files.example/kale.jpg", name: "kale.jpg", width: 3000, height: 2000, focus: 0 };
+
+test("a person's own photo or clip is shown in place of a drawn picture, takes no GPU time, and the drawn one is kept", () => {
+	const drawn = { ...shot(1), move: "camera" as const };
+	const base = readDraft({ shots: [{ ...drawn, own: WIDE }, { ...drawn, own: PHOTO }, drawn], length: 15 }) as IdeaDraft;
+	assert.deepEqual([base.shots[0].own, base.shots[1].own, base.shots[2].own], [WIDE, PHOTO, undefined]);
+	assert.deepEqual([workLeft(base).images, workLeft(base).videos], [1, 0], "only the third is drawn");
+	assert.equal(hasImage(base.shots[1], "9:16"), false, "the photo is still to be cropped");
+
+	const photo = { ...base.shots[1], image: { url: "https://x.example/ai.png", of: imageOf(drawn, "9:16") }, own: { ...PHOTO, cut: { url: "https://x.example/cut.jpg", of: cutOf(PHOTO, "9:16") } } };
+	assert.deepEqual([hasImage(photo, "9:16"), hasImage(photo, "1:1"), pictureOf(photo)?.url], [true, false, "https://x.example/cut.jpg"]);
+	assert.equal(hasImage({ ...photo, own: { ...photo.own, focus: 1 } }, "9:16"), false, "another part is another picture");
+	assert.equal(hasImage({ ...photo, own: undefined }, "9:16"), true, "the drawn one is there again");
+	assert.equal(workLeft({ ...base, shots: [{ ...photo, move: "ai" }] }).videos, 1, "a photo can be made to move");
+	assert.equal(videoOf(photo).startsWith("https://x.example/cut.jpg"), true);
+
+	for (const bad of [{ ...WIDE, url: "javascript:alert(1)" }, { ...WIDE, kind: "page" }, { ...WIDE, width: 0 }, { ...WIDE, seconds: undefined }]) assert.equal(readDraft({ shots: [{ ...drawn, own: bad }] })?.shots[0].own, undefined);
+	const odd = readDraft({ shots: [{ ...drawn, own: { ...WIDE, focus: 7, from: 99 } }] })?.shots[0].own;
+	assert.deepEqual([odd?.focus, odd?.from], [0.5, 0]);
+});
+
+test("the part of a file that shows fills the video, and a clip too short for its line is known", () => {
+	const part = keptPart(PHOTO, "9:16");
+	assert.deepEqual([part.x, part.y, part.height], [0, 0, 1]);
+	assert.ok(Math.abs((part.width * 3000) / 2000 - 9 / 16) < 1e-9);
+	const low = keptPart({ width: 1080, height: 1920, focus: 1 }, "1:1");
+	assert.ok(Math.abs(low.y + low.height - 1) < 1e-9 && low.x === 0);
+	assert.deepEqual([clipLasts(WIDE, 16), clipLasts({ ...WIDE, from: 10 }, 16), clipLasts({ ...WIDE, from: 10 }, 10 / SLOWEST)], [true, false, true]);
+	assert.ok(Math.abs(aboutSeconds("one two three four five six seven eight nine ten eleven twelve thirteen") - 5) < 0.01);
+	assert.ok(aboutSeconds("同じケールという名前の野菜が二つあります") > 2);
+});
+
+test("the person's clip plays silently from where it starts, moved so its chosen part shows; a photo is shown as it was cropped", () => {
+	const cut = { url: "https://x.example/cut.jpg", of: "" };
+	const draft = readDraft({ captions: "", shots: [{ ...shot(1), own: { ...WIDE, focus: 0 } }, { ...shot(2), own: { ...WIDE, from: 17 } }, { ...shot(3), own: { ...PHOTO, cut } }] }) as IdeaDraft;
+	const said = { url: "https://x.example/v.wav", seconds: 3.8, words: [] };
+	const { tracks } = ideaEdit(draft, [said, said, said]).timeline as { tracks: Array<{ clips: Array<{ asset: Record<string, unknown>; offset?: { x: number; y: number }; effect?: string }> }> };
+	const [first, second, third] = tracks[0].clips;
+	assert.deepEqual(first.asset, { type: "video", src: WIDE.url, volume: 0, fit: "cover", trim: 4 });
+	// 16:9 over 9:16 is 3.16 times as wide as the canvas: its left edge shows when it is moved right by half of what is over.
+	assert.deepEqual(first.offset, { x: 1.08, y: 0 });
+	assert.deepEqual([second.offset, second.asset.speed, second.effect], [undefined, 0.75, undefined]);
+	assert.deepEqual([third.asset, third.offset, third.effect], [{ type: "image", src: cut.url, fit: "cover" }, undefined, "kenBurnsIn"]);
 });

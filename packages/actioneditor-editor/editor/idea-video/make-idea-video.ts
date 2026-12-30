@@ -3,15 +3,22 @@
  * person's own compute, never on the site's; the voice in the browser; then a template on the pipeline with
  * captions, pictures and voice on tracks of their own, rendered into the pipeline's review. Posts nothing.
  */
-import { hasImage, hasVideo, type IdeaDraft, imageOf, type Shot, SHOT_SECONDS, type Part, soundIn, spokenTimes, videoOf } from "@/lib/business/idea-video";
-import { GAP, ideaEdit, SLOWEST, type Spoken } from "@/lib/business/idea-video-edit";
+import { clipLasts, hasImage, hasVideo, type IdeaDraft, imageOf, pictureOf, type Shot, SHOT_SECONDS, SLOWEST, type Part, soundIn, spokenTimes, videoOf } from "@/lib/business/idea-video";
+import { GAP, ideaEdit, type Spoken } from "@/lib/business/idea-video-edit";
 import { dimensionsForRatio } from "@/lib/mcp/video-format";
 
 /** The person has no Hugging Face, GPU machine or Local AI to draw on. */
 export class NoComputeError extends Error {}
 
+/** The person's clip ends before the line it is under. */
+export class ClipTooShort extends Error {
+	constructor(readonly n: number) {
+		super(`The clip of shot ${n} is too short.`);
+	}
+}
+
 /** `machine`: what it says of the job, a line under generate.image. `detail`: what the render says of itself. */
-export type Stage = { step: "image" | "video" | "voice" | "save" | "render"; n?: number; total?: number; machine?: { line: `${ReturnType<typeof import("../../services/machine-still").machineCaptionGroup>}.${"running" | "runningPct" | "waiting"}` | "gpu.huggingface.waking"; pct?: number }; detail?: string };
+export type Stage = { step: "crop" | "image" | "video" | "voice" | "save" | "render"; n?: number; total?: number; machine?: { line: `${ReturnType<typeof import("../../services/machine-still").machineCaptionGroup>}.${"running" | "runningPct" | "waiting"}` | "gpu.huggingface.waking"; pct?: number }; detail?: string };
 export interface Making {
 	signal: AbortSignal;
 	on: (stage: Stage) => void;
@@ -50,6 +57,11 @@ async function keep(file: Blob, name: string): Promise<string> {
 const fileName = (words: string, end: string): string => `${words.normalize("NFKD").replace(/[^\p{L}\p{N}]+/gu, "-").replace(/^-+|-+$/g, "").slice(0, 48) || "idea"}-${end}`;
 
 export async function makePicture(draft: IdeaDraft, shot: Shot, { signal, on }: Making): Promise<Shot> {
+	if (shot.own) {
+		const { cutPhoto, withCut } = await import("./own-file");
+		const url = await keep(await cutPhoto(shot.own, draft.ratio), fileName(shot.own.name, `${Date.now() % 1e6}.jpg`));
+		return { ...shot, own: withCut(shot.own, draft.ratio, url) };
+	}
 	const { makeMachineStill } = await import("../../services/machine-still");
 	const picked = await machineFor("txt2img", signal);
 	const file = await makeMachineStill(picked, "txt2img", { prompt: shot.prompt, ...dimensionsForRatio(draft.ratio, "720p") }, { signal, onUpdate: await teller(picked, (machine) => on({ step: "image", machine })) });
@@ -59,10 +71,11 @@ export async function makePicture(draft: IdeaDraft, shot: Shot, { signal, on }: 
 }
 
 export async function makeClip(draft: IdeaDraft, shot: Shot, seconds: number, { signal, on }: Making): Promise<Shot> {
-	if (!shot.image) throw new Error("The shot has no picture yet.");
+	const still = pictureOf(shot);
+	if (!still) throw new Error("The shot has no picture yet.");
 	const [{ runMachineJob }, { fileFromStillUrl }] = await Promise.all([import("../../services/gpu-machine"), import("../save-stills-to-folder")]);
 	const picked = await machineFor("i2v", signal);
-	const image = await fileFromStillUrl(shot.image.url);
+	const image = await fileFromStillUrl(still.url);
 	const asked = Math.ceil((seconds * SLOWEST) / SHOT_SECONDS) * SHOT_SECONDS;
 	const { files } = await runMachineJob(picked.config, "i2v", { image, motionPrompt: shot.motion || shot.prompt, durationSec: asked, ratio: draft.ratio }, { signal, onUpdate: await teller(picked, (machine) => on({ step: "video", machine })) });
 	const file = files.find((f) => f.type.startsWith("video/"));
@@ -167,7 +180,16 @@ export async function makeIdeaVideo(a: { draft: IdeaDraft; opening: string; pipe
 		on({ step: "voice", n: i + 1, total });
 		voices.push(await trimmed(await sayLine(draft.voice, shot.line)));
 	}
-	const pictures = draft.shots.flatMap((s, i) => (hasImage(s, draft.ratio) ? [] : [i]));
+	// Before anything takes GPU time.
+	const short = draft.shots.findIndex((s, i) => s.own?.kind === "clip" && !clipLasts(s.own, voices[i].seconds + GAP));
+	if (short >= 0) throw new ClipTooShort(a.draft.shots.indexOf(draft.shots[short]) + 1);
+	const pictures = draft.shots.flatMap((s, i) => (s.own || hasImage(s, draft.ratio) ? [] : [i]));
+	const photos = draft.shots.flatMap((s, i) => (s.own && !hasImage(s, draft.ratio) ? [i] : []));
+	for (const [k, i] of photos.entries()) {
+		signal.throwIfAborted();
+		on({ step: "crop", n: k + 1, total: photos.length });
+		await put(i, await makePicture(draft, draft.shots[i], { signal, on }));
+	}
 	for (const [k, i] of pictures.entries()) {
 		signal.throwIfAborted();
 		const at = { n: k + 1, total: pictures.length };

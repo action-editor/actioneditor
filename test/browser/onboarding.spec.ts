@@ -1595,6 +1595,65 @@ for (const theme of ["light", "dark"] as const) {
 	});
 }
 
+const SITE = "00000000-0000-4000-8000-0000000000b1";
+for (const theme of ["light", "dark"] as const) {
+	test(`a shot can show a picture of the person's own website or their clip, cropped where they say, past axe and on a phone in ${theme}`, async ({ page }) => {
+		const png = await page.evaluate(() => {
+			const c = document.createElement("canvas");
+			[c.width, c.height] = [600, 300];
+			(c.getContext("2d") as CanvasRenderingContext2D).fillRect(0, 0, 600, 300);
+			return c.toDataURL("image/png").split(",")[1];
+		});
+		const clip = { kind: "clip", url: "https://files.example/garden.mp4", name: "garden.mp4", width: 1920, height: 1080, seconds: 6, from: 0, focus: 0.5 };
+		const seen = await ideaVideo(page, theme, { key: "own", drafts: { [KALE]: { ...KALE_DRAFT, shots: [KALE_DRAFT.shots[0], { ...KALE_DRAFT.shots[1], own: clip }] } } });
+		await page.route("https://files.example/**", (route) => (route.request().url().endsWith(".png") ? route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(png, "base64") }) : route.abort()));
+		let read = false;
+		await page.route(`${HARNESS_ORIGIN}/api/pipeline-websites**`, (route) => route.fulfill(json({ websites: [{ id: SITE, url: "https://garden.example/", lastError: null }] })));
+		await page.route(`${HARNESS_ORIGIN}/api/pipeline-websites/${SITE}/refresh`, (route) => {
+			read = true;
+			return route.fulfill(json({ ok: true }));
+		});
+		await page.route(`${HARNESS_ORIGIN}/api/pipeline-websites/${SITE}/pages`, (route) =>
+			route.fulfill(json({ pages: [{ id: "p1", url: "https://garden.example/", title: "Our garden", status: read ? "ingested" : "pending", error: null, assets: read ? [{ kind: "image", originalUrl: "https://garden.example/kale.png", hostedUrl: "https://files.example/kale.png" }] : [] }] })),
+		);
+		// The routes above were not there when the window first asked.
+		await page.evaluate((t) => window.__onboarding.mountPage(t, "idea-video"), theme);
+		const box = page.getByRole("dialog", { name: "Make this video" }).last();
+		await expect(box.getByText("Still to make: 1 picture and 1 AI clip.")).toBeVisible();
+
+		const second = box.locator('[data-shot="2"]');
+		await expect(second.getByLabel("What the picture shows")).toHaveCount(0);
+		await expect(second.getByText("The clip plays without its own sound, under the voice.")).toBeVisible();
+		await second.getByLabel(/^Starts at/).fill("5");
+		await expect(second.getByText(/^This clip may be too short: .* has 1\.0 left/)).toBeVisible();
+
+		const first = box.locator('[data-shot="1"]');
+		await first.getByLabel("What this shot shows").selectOption("photo");
+		await expect(first.getByText("Until you choose one, this shot uses an AI picture.")).toBeVisible();
+		await first.getByRole("button", { name: "Choose a picture from my website for shot 1" }).click();
+		await expect(first.getByText("This website has not been read yet.")).toBeVisible();
+		expect(read, "no website is read by itself").toBe(false);
+		await first.getByRole("button", { name: "Read my website" }).click();
+		await first.getByRole("button", { name: "Use picture 1 from Our garden" }).click();
+		await expect(first.getByRole("img", { name: "Our garden" })).toBeVisible();
+		await expect(box.getByText("Still to make: no pictures and 1 AI clip.")).toBeVisible();
+		await first.getByLabel("Part that shows, from left to right").fill("1");
+		await expect(first.getByRole("img", { name: "Our garden" })).toHaveCSS("object-position", "100% 50%");
+		const kept = () => (seen.saved.at(-1) as { draft?: { shots: Array<{ own?: Record<string, unknown> }> } } | undefined)?.draft?.shots.map((s) => s.own);
+		await expect.poll(kept).toEqual([{ kind: "photo", url: "https://files.example/kale.png", name: "Our garden", width: 600, height: 300, focus: 1 }, { ...clip, from: 5 }]);
+
+		for (const [name, size] of [["wide", { width: 1100, height: 900 }], ["phone", { width: 375, height: 800 }]] as const) {
+			await page.setViewportSize(size);
+			const { violations } = await new AxeBuilder({ page }).include("[data-idea-video]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+			expect(violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
+			expect(await box.evaluate((el) => [...el.querySelectorAll("*")].filter((c) => c.getBoundingClientRect().right > innerWidth + 1).length)).toBe(0);
+			if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `own-shot-${name}-${theme}.png`) });
+		}
+		await first.getByLabel("What this shot shows").selectOption("ai");
+		await expect(first.getByLabel("What the picture shows")).toBeVisible();
+	});
+}
+
 test("an idea without a script is written one when asked, and without a Claude key it says where to add it", async ({ page }) => {
 	const seen = await ideaVideo(page, "light", { key: "own", drafts: {} });
 	const box = page.getByRole("dialog", { name: "Make this video" });

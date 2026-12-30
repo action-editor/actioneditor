@@ -268,9 +268,41 @@
 			"image": "Creo l'immagine {n} di {total}.",
 			"video": "Creo la clip IA {n} di {total}.",
 			"save": "Salvo la voce e il modello.",
-			"render": "Creo il video finale. Tieni aperta questa pagina."
+			"render": "Creo il video finale. Tieni aperta questa pagina.",
+			"crop": "Ritaglio della tua foto {n} di {total}."
 		},
 		"needCompute": "Immagini e clip IA vengono create sul tuo Hugging Face. Collegalo prima.",
-		"failed": "Si è fermato: {problem} Ciò che è stato creato resta salvato."
+		"failed": "Si è fermato: {problem} Ciò che è stato creato resta salvato.",
+		"own": {
+			"from": "Che cosa mostra questa inquadratura",
+			"ai": "Immagine IA",
+			"photo": "La mia foto",
+			"clip": "La mia clip",
+			"choosePhoto": "Scegli una foto",
+			"choosePhotoFor": "Scegli una foto per l’inquadratura {n}",
+			"chooseClip": "Scegli una clip",
+			"chooseClipFor": "Scegli una clip per l’inquadratura {n}",
+			"fromSite": "Dal mio sito web",
+			"fromSiteFor": "Scegli un’immagine dal mio sito web per l’inquadratura {n}",
+			"untilChosen": "Finché non ne scegli una, questa inquadratura usa un’immagine IA.",
+			"opening": "Apertura del file…",
+			"startsAt": "Inizia al secondo {at} di {of}",
+			"partAcross": "Parte visibile, da sinistra a destra",
+			"partDown": "Parte visibile, dall’alto in basso",
+			"silent": "La clip viene riprodotta senza il suo audio, sotto la voce.",
+			"maybeShort": "Questa clip potrebbe essere troppo corta: la frase dura circa {need} secondi e alla clip ne restano {left}. Falla iniziare prima, scegli una clip più lunga o accorcia la frase.",
+			"tooShort": "La clip dell’inquadratura {n} è troppo corta per la sua frase. Falla iniziare prima, scegli una clip più lunga o accorcia la frase. Non è stato usato tempo GPU.",
+			"unreadable": "Questo browser non può aprire “{name}”. Scegli una foto JPG, PNG o WebP, o una clip MP4.",
+			"notCopied": "Questo sito web non permette al browser di copiare le sue immagini. Salva l’immagine sul computer e aggiungila con “Scegli una foto”, oppure apri questa pagina nell’app desktop.",
+			"failed": "Impossibile aggiungere il file: {problem}",
+			"loadingSites": "Ricerca delle immagini del tuo sito web…",
+			"noSite": "Questa pipeline non ha un sito web. Aggiungine uno nelle sue fonti.",
+			"notRead": "Questo sito web non è ancora stato letto.",
+			"noPictures": "Nessuna immagine trovata su questo sito web.",
+			"read": "Leggi il mio sito web",
+			"readAgain": "Leggilo di nuovo",
+			"reading": "Lettura del sito web. Può richiedere un minuto.",
+			"usePicture": "Usa l’immagine {n} da {page}"
+		}
 	}
 }
