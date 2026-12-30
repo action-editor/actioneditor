@@ -81,6 +81,8 @@ export interface PlatformSupport {
 	dailyCap?: number;
 	/** It can flag a post as AI-made. */
 	aiDisclosure?: boolean;
+	/** Instagram: it can post a reel as a trial reel (./trial-reels.ts). */
+	trialReels?: boolean;
 }
 
 export interface PublisherScheduling {

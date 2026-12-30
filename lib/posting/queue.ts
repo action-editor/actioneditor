@@ -14,6 +14,7 @@
  * Server only.
  */
 
+import { trialReelRefusal } from "@/lib/posting/trial-reels";
 import { postKindOf } from "./post-kind";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
@@ -534,6 +535,11 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 			// A publisher that only posts now (PublisherScheduling.supported) is not handed a later time, nor sent it early.
 			if (scheduledFor && !publisherSchedules(publisher)) {
 				fail(`${publisher.label} cannot schedule a post. Post to this account now instead.`);
+				continue;
+			}
+			const noTrial = trialReelRefusal(publisher, post);
+			if (noTrial) {
+				fail(noTrial);
 				continue;
 			}
 

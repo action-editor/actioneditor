@@ -160,6 +160,8 @@ pipeline_set_ai_platform_override → per-platform AI tone overrides (server; sh
 
 They are put together when the post is sent to the posting service, the later one winning: what the text writer filled in → the pipeline's Publish settings for the platform → the ones for the account (`pipeline_set_publishing_profiles`) → what was chosen on this clip (`queue_set_platform_settings`, or the review card). So a clip nobody chose anything on follows the pipeline, whoever or whatever approved it. When the pipeline's settings cannot be read, nothing is sent. A privacy level the platform does not have is refused, never taken for public.
 
+On Instagram `trialReel: true` posts the reel as a trial reel, shown to people who do not follow the account first. `trialReelShare` says what comes next: `auto` (the default) lets Instagram share it with the followers if it does well, `manual` leaves that to the person in the Instagram app. It works through HighLevel and Upload-Post (`lib/posting/trial-reels.ts`). Instagram allows it only on a public account with enough followers and refuses the post otherwise; it is not posted as an ordinary reel instead.
+
 ### Required text
 
 How `pipeline_set_required_text_rules` rules land in a post:

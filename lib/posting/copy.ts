@@ -30,6 +30,7 @@
 import { contentTitle } from "@/lib/social/copy-text";
 import { splitHashtags } from "@/lib/text/words";
 import { platformInfo } from "./platforms";
+import { settleTrialReel } from "./trial-reels";
 import type { QueuePostKind } from "./post-kind";
 import { normalizePlatform } from "./types";
 
@@ -191,7 +192,7 @@ export function settingsToPost(platform: string, said: Settings, kind: QueuePost
 	if (p === "instagram" && out.type === "reel") unsaid("showOnFeed", true);
 	// TikTok takes no disclosure on a post only its owner sees, and the card does not ask for one.
 	if (p === "tiktok" && out.privacyLevel === "SELF_ONLY") delete out.videoDisclosure;
-	return out;
+	return p === "instagram" ? settleTrialReel(out) : out;
 }
 
 /**

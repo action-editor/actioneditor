@@ -22,6 +22,7 @@ import {
 import { absorbDeprecatedPreset } from "@/lib/bulk-generate/absorb-preset";
 import { withoutIngestTokens } from "@/lib/bulk-generate/merge-ingest";
 import { privacyProblem } from "@/lib/posting/platforms";
+import { trialReelProblem, withTrialReelType } from "@/lib/posting/trial-reels";
 import { aiSettingsForCards } from "@/lib/social/pipeline-writing";
 import type { RequiredTextRule } from "@/lib/posting/required-text-rules";
 import { foldProfileTextRules, stripProfileTextRules } from "@/lib/posting/publishing-profile-rules";
@@ -1784,7 +1785,7 @@ export const pipelineTools: ToolDef[] = [
 								type: "object",
 								additionalProperties: true,
 								description:
-									"What every post to this account (or platform) goes out with unless the post itself says otherwise: the keys of queue_set_platform_settings. youtube: type, privacyLevel 'public'|'unlisted'|'private'. tiktok: privacyLevel 'PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY', enableComment. facebook/instagram: type. An account's own win over its platform's.",
+									"What every post to this account (or platform) goes out with unless the post itself says otherwise: the keys of queue_set_platform_settings. youtube: type, privacyLevel 'public'|'unlisted'|'private'. tiktok: privacyLevel 'PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY', enableComment. facebook/instagram: type. instagram: trialReel, trialReelShare. An account's own win over its platform's.",
 							},
 							textRules: {
 								type: "array",
@@ -1835,7 +1836,7 @@ export const pipelineTools: ToolDef[] = [
 					);
 				}
 				if (typeof p.platform === "string" && p.settings && typeof p.settings === "object") {
-					const problem = privacyProblem(p.platform, p.settings as Record<string, unknown>);
+					const problem = privacyProblem(p.platform, p.settings as Record<string, unknown>) ?? trialReelProblem(p.platform, p.settings as Record<string, unknown>);
 					if (problem) throw new McpToolError(`profiles[${i}]: ${problem}`, 400);
 				}
 				return {
@@ -1855,7 +1856,7 @@ export const pipelineTools: ToolDef[] = [
 						p.settings &&
 						typeof p.settings === "object" &&
 						!Array.isArray(p.settings)
-							? p.settings
+							? withTrialReelType(p.settings as Record<string, unknown>)
 							: {},
 					textRules: Array.isArray(p.textRules) ? p.textRules : [],
 					...(p.aiCopy && typeof p.aiCopy === "object"

@@ -166,7 +166,7 @@ export const highLevelPublisher: Publisher = {
 	levels: (env = process.env) => ({ hosted: hostedPostingEnabled(env), own: true }),
 	platforms: [
 		{ platform: "facebook", kinds: ["video", "image", "text", "story"] },
-		{ platform: "instagram", kinds: ["video", "image", "story"] },
+		{ platform: "instagram", kinds: ["video", "image", "story"], trialReels: true },
 		{ platform: "youtube", kinds: ["video"], titleMax: 100 },
 		{ platform: "tiktok", kinds: ["video"] },
 		{ platform: "linkedin", kinds: ["video", "image", "text"] },

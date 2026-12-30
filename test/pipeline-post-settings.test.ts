@@ -5,7 +5,10 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
+import { highLevelPublisher } from "../integrations/highlevel";
 import { toHighLevelPayload } from "../integrations/highlevel/map";
+import { uploadPostPublisher } from "../integrations/upload-post";
+import { toUploadPostFields } from "../integrations/upload-post/map";
 import { fetchReviewPipelineSettings } from "../lib/clip/review-actions";
 import type { ToolDef } from "../lib/mcp/types";
 import { pipelineTools } from "../lib/mcp/tools/pipelines";
@@ -26,6 +29,7 @@ import {
 import { accountPublishSettings, type PublishSettings } from "../lib/posting/pipeline-settings";
 import { allPlatforms, platformInfo, privacyProblem } from "../lib/posting/platforms";
 import { type PostSourceItem, resolvePost } from "../lib/posting/resolve-post";
+import { publisherTrialReels, trialReelRefusal } from "../lib/posting/trial-reels";
 import { buildPlatformSettingsFromMeta, type PlatformMeta } from "../lib/social/meta-llm";
 import { fakeTables } from "./helpers/fake-tables";
 
@@ -275,4 +279,72 @@ test("a TikTok video only its owner sees carries no disclosure, and has it again
 		toHighLevelPayload(posted({}, pipeline(accountCard("a1", { ...paid, privacyLevel }, "tiktok")), "a1", "tiktok"), "loc", null).tiktokPostDetails;
 	assert.equal(sent("SELF_ONLY")?.videoDisclosure, undefined);
 	assert.deepEqual([sent("PUBLIC_TO_EVERYONE")?.videoDisclosure, sent("PUBLIC_TO_EVERYONE")?.promoteYourBrand], [true, true]);
+});
+
+// ─── Trial reels ─────────────────────────────────────────────────────────────
+
+const onInstagram = (settings: Settings) => pipeline(accountCard("a1", settings, "instagram"));
+const uploadPostSends = (settings: PublishSettings | null, url?: string, meta: Settings = {}) => {
+	const out = toUploadPostFields(posted(meta, settings, "a1", "instagram", url), "brand", null);
+	assert.ok("fields" in out);
+	return Object.fromEntries(out.fields);
+};
+
+test("a pipeline's trial reel switch reaches both services in their own words", () => {
+	const auto = onInstagram({ type: "reel", showOnFeed: true, trialReel: true });
+	const manual = onInstagram({ type: "reel", trialReel: true, trialReelShare: "manual" });
+	const highLevel = (settings: PublishSettings) => toHighLevelPayload(posted({}, settings, "a1", "instagram"), "loc", null).instagramPostDetails;
+	assert.deepEqual(highLevel(auto), { type: "reel", trialReel: { enabled: true, graduationStrategy: "SS_PERFORMANCE" } });
+	assert.deepEqual(highLevel(manual), { type: "reel", trialReel: { enabled: true, graduationStrategy: "MANUAL" } });
+	assert.equal(uploadPostSends(auto).share_mode, "TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED");
+	assert.equal(uploadPostSends(manual).share_mode, "TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS");
+	assert.equal(uploadPostSends(auto).media_type, "REELS");
+
+	const ai = written([{ platform: "instagram", title: "", description: "Hello.", tags: [] }]);
+	assert.equal(posts(ai, auto, "a1", "instagram").trialReel, true, "AI copy does not switch it off");
+	const fromPlatform = pipeline(platformCard({ type: "reel", trialReel: true }, "instagram"), accountCard("a1", { type: "reel" }, "instagram"));
+	assert.equal(posts({}, fromPlatform, "a1", "instagram").trialReel, true, "the platform's card holds for an account that says nothing");
+	const off = pipeline(platformCard({ type: "reel", trialReel: true }, "instagram"), accountCard("a1", { type: "reel", trialReel: false }, "instagram"));
+	assert.equal(posts({}, off, "a1", "instagram").trialReel, undefined, "an account's own no wins");
+});
+
+test("only a reel is a trial reel: everything else goes out as before", () => {
+	for (const settings of [{ type: "reel" }, { type: "reel", trialReel: false }, { type: "post", trialReel: true }, { type: "story", trialReel: true, trialReelShare: "manual" }]) {
+		const sent = toHighLevelPayload(posted({}, onInstagram(settings), "a1", "instagram"), "loc", null).instagramPostDetails;
+		assert.equal(sent?.trialReel, undefined, JSON.stringify(settings));
+		assert.equal(uploadPostSends(onInstagram(settings)).share_mode, undefined, JSON.stringify(settings));
+	}
+	const picture = posts({}, onInstagram({ type: "reel", trialReel: true }), "a1", "instagram", "https://cdn.example.com/a.png");
+	assert.deepEqual([picture.type, picture.trialReel], ["post", undefined]);
+	const clip = writeCopy({}, setPlatformSettings(readCopy({}), "instagram", { trialReel: false }, []));
+	assert.equal(posts(clip, onInstagram({ type: "reel", trialReel: true }), "a1", "instagram").trialReel, undefined, "a clip can be taken out of it in review");
+});
+
+test("a service that cannot post trial reels refuses one instead of posting it to the followers", () => {
+	assert.ok(publisherTrialReels(highLevelPublisher, "instagram") && publisherTrialReels(uploadPostPublisher, "instagram"));
+	assert.equal(publisherTrialReels(highLevelPublisher, "facebook"), false);
+	assert.equal(publisherTrialReels(null, "instagram"), false);
+	const other = { label: "Other", platforms: [{ platform: "instagram", kinds: ["video" as const] }] };
+	const trial = posted({}, onInstagram({ type: "reel", trialReel: true }), "a1", "instagram");
+	assert.match(trialReelRefusal(other, trial) ?? "", /Other cannot post trial reels/);
+	assert.equal(trialReelRefusal(uploadPostPublisher, trial), null);
+	assert.equal(trialReelRefusal(other, posted({}, onInstagram({ type: "reel" }), "a1", "instagram")), null);
+});
+
+test("an AI app that asks for a trial reel gets a reel, and one that contradicts itself is refused", async () => {
+	const row = queueRow(written([{ platform: "instagram", title: "", description: "Hello.", tags: [] }]));
+	const set = tool(queueTools, "queue_set_platform_settings");
+	await set({ id: "q1", platform: "instagram", settings: { trialReel: true, trialReelShare: "manual" } }, row.ctx);
+	const sent = posts(row.meta(), onInstagram({ type: "post" }), "a1", "instagram");
+	assert.deepEqual([sent.type, sent.trialReel, sent.trialReelShare], ["reel", true, "manual"]);
+	for (const [platform, settings, why] of [
+		["instagram", { trialReel: true, type: "post" }, /Only a reel/],
+		["instagram", { trialReel: "yes" }, /true or false/],
+		["instagram", { trialReel: true, trialReelShare: "MANUAL" }, /"auto" or "manual"/],
+		["facebook", { trialReel: true }, /Instagram/],
+	] as const) {
+		await assert.rejects(async () => set({ id: "q1", platform, settings }, row.ctx), why);
+	}
+	const cards = tool(pipelineTools, "pipeline_set_publishing_profiles");
+	await assert.rejects(async () => cards({ id: "p1", pipelineId: "p1", profiles: [accountCard("a1", { trialReel: true, type: "story" }, "instagram")] }, row.ctx), /profiles\[0\].*Only a reel/s);
 });

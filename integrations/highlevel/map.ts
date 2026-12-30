@@ -8,6 +8,7 @@
  */
 
 import { fitTitle, titleLimitFor } from "@/lib/social/copy-text";
+import { trialReelShare } from "@/lib/posting/trial-reels";
 import type { ResolvedPost } from "@/lib/posting/types";
 
 /** HighLevel refuses a scheduleDate in the past or only minutes ahead: inside this, the post goes out now. */
@@ -65,14 +66,17 @@ export function toHighLevelPayload(
 			payload.type = (ps.type as string) || "post";
 			payload.facebookPostDetails = { type: (ps.type as string) || "post" };
 			break;
-		case "instagram":
+		case "instagram": {
+			const trial = trialReelShare(ps);
 			payload.type = (ps.type as string) || "post";
 			payload.instagramPostDetails = {
 				type: (ps.type as string) || "post",
 				...(ps.showOnFeed != null ? { showOnFeed: ps.showOnFeed } : {}),
 				...(ps.publishViaPushNotification ? { publishViaPushNotification: true, publisherNote: ps.publisherNote } : {}),
+				...(trial ? { trialReel: { enabled: true, graduationStrategy: trial === "manual" ? "MANUAL" : "SS_PERFORMANCE" } } : {}),
 			};
 			break;
+		}
 		case "youtube":
 			payload.type = "post";
 			payload.youtubePostDetails = {

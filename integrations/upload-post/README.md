@@ -63,6 +63,10 @@ webhook, token or password are connected on Upload-Post's own connect page; we n
 | `UPLOAD_POST_TEST_API_KEY` | Optional, for local test scripts only. The app never reads it. |
 | `UPLOAD_POST_API_BASE` | Optional. Defaults to `https://api.upload-post.com/api`. |
 
+## Trial reels
+
+An Instagram reel set to `trialReel` (`lib/posting/trial-reels.ts`) is sent with `share_mode`: `TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED` (auto) or `TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS` (manual). Upload-Post's docs ask for a public account with at least 1,000 followers, and Instagram limits how many go out in a while (`instagram_trial_reel_limit_reached`).
+
 ## Files
 
 - `map.ts`: pure. Upload-Post's field names for a resolved post, and what its answers mean.

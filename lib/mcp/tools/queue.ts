@@ -20,6 +20,7 @@ import { readdedNote } from "@/lib/posting/required-text-rules";
 import { type CopyTarget, hasOwnBlock, layerAt, type PostCopy, readCopy, resolveCopy, setLayer, setPlatformSettings, writeCopy } from "@/lib/posting/copy";
 import { applyRulesToCopy } from "@/lib/posting/copy-rules";
 import { allPlatforms, privacyProblem } from "@/lib/posting/platforms";
+import { trialReelProblem, withTrialReelType } from "@/lib/posting/trial-reels";
 import { normalizePlatform } from "@/lib/posting/types";
 import { normalizeTagList } from "@/lib/social/copy-text";
 import { isQueueItemPaused, queuePauseOf, withoutQueuePause } from "@/lib/pipeline/queue-pause";
@@ -717,7 +718,7 @@ export const queueTools: ToolDef[] = [
 	{
 		name: "queue_set_platform_settings",
 		description:
-			"Set per-post publishing options (post type, privacy, and platform toggles) for ONE platform on a review-queue clip. They hold for this clip alone and beat the pipeline's Publish settings (pipeline_set_publishing_profiles) and anything set on this clip before, for one account too. Only the keys you pass change; without them the clip posts as the pipeline's settings for the account say, and where those say nothing as a public feed post with comments, duets and stitches allowed.\n\nCommon keys by platform:\n- facebook/instagram: type ('post'|'story'|'reel'). instagram also: showOnFeed (bool, reels), publishViaPushNotification (bool, stories), publisherNote (string).\n- youtube: type ('video'|'short'), privacyLevel ('public'|'unlisted'|'private'), title (string), categoryId (number), defaultLanguage / defaultAudioLanguage (BCP-47 tag of the title+description / of the speech, e.g. 'es-419'; unset lets YouTube guess).\n- tiktok: privacyLevel ('PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY'), enableComment/enableDuet/enableStitch (bool), videoDisclosure/promoteYourBrand/promoteOtherBrand (bool).\n- linkedin: postAsPdf (bool), pdfTitle (string).\n- pinterest: title (string), link (url), boardId (string).\n- google_business: gmbEventType ('STANDARD'|'EVENT'|'OFFER'), actionType (CTA), url (the CTA link GHL posts — required when actionType is not 'none'), title/offerTitle/startDate/endDate/couponCode/redeemOnlineUrl/termsConditions.\n\nUse queue_set_social_meta for the caption/title/tags/CTA copy itself. Requires editor access.",
+			"Set per-post publishing options (post type, privacy, and platform toggles) for ONE platform on a review-queue clip. They hold for this clip alone and beat the pipeline's Publish settings (pipeline_set_publishing_profiles) and anything set on this clip before, for one account too. Only the keys you pass change; without them the clip posts as the pipeline's settings for the account say, and where those say nothing as a public feed post with comments, duets and stitches allowed.\n\nCommon keys by platform:\n- facebook/instagram: type ('post'|'story'|'reel'). instagram also: showOnFeed (bool, reels), trialReel (bool: a reel shown to non-followers first) with trialReelShare ('auto' = Instagram shares it with followers if it does well | 'manual'), publishViaPushNotification (bool, stories), publisherNote (string).\n- youtube: type ('video'|'short'), privacyLevel ('public'|'unlisted'|'private'), title (string), categoryId (number), defaultLanguage / defaultAudioLanguage (BCP-47 tag of the title+description / of the speech, e.g. 'es-419'; unset lets YouTube guess).\n- tiktok: privacyLevel ('PUBLIC_TO_EVERYONE'|'MUTUAL_FOLLOW_FRIENDS'|'SELF_ONLY'), enableComment/enableDuet/enableStitch (bool), videoDisclosure/promoteYourBrand/promoteOtherBrand (bool).\n- linkedin: postAsPdf (bool), pdfTitle (string).\n- pinterest: title (string), link (url), boardId (string).\n- google_business: gmbEventType ('STANDARD'|'EVENT'|'OFFER'), actionType (CTA), url (the CTA link GHL posts — required when actionType is not 'none'), title/offerTitle/startDate/endDate/couponCode/redeemOnlineUrl/termsConditions.\n\nUse queue_set_social_meta for the caption/title/tags/CTA copy itself. Requires editor access.",
 		runtime: "server",
 		inputSchema: {
 			type: "object",
@@ -750,14 +751,14 @@ export const queueTools: ToolDef[] = [
 			if (!settings || typeof settings !== "object" || Array.isArray(settings)) {
 				throw new McpToolError("settings must be an object", 400);
 			}
-			const problem = privacyProblem(platform, settings as Record<string, unknown>);
+			const problem = privacyProblem(platform, settings as Record<string, unknown>) ?? trialReelProblem(platform, settings as Record<string, unknown>);
 			if (problem) throw new McpToolError(problem, 400);
 			const { effectiveUserId, row } = await resolveRowActor(ctx, id, "editor");
 
 			const social = (row.social_meta as Record<string, unknown> | null) ?? {};
 			let copy = readCopy(social, (row.clip_title as string | null) ?? null);
 			// A title is text: it goes to the platform's text, where posting looks for it.
-			const { title, ...options } = settings as Record<string, unknown>;
+			const { title, ...options } = withTrialReelType(settings as Record<string, unknown>);
 			if (typeof title === "string") {
 				const target: CopyTarget = { layer: "platform", platform };
 				copy = setLayer(copy, target, { ...layerAt(copy, target), title, by: "person" });

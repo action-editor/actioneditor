@@ -9,6 +9,7 @@
  * the result on the queue row and in the post history (publish_receipts).
  */
 
+import { trialReelRefusal } from "@/lib/posting/trial-reels";
 import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadPostingAccounts, rememberExternalAccountId } from "@/lib/posting/accounts";
@@ -281,6 +282,11 @@ export async function postPipelineQueueItem(
 					publishSettings,
 					onReadded: (texts) => console.log(`[pipeline-post] Required text put back for account ${accountId}:`, texts),
 				});
+				const noTrial = trialReelRefusal(publisher, post);
+				if (noTrial) {
+					results.push({ accountId, ok: false, publisher: publisher.id, error: noTrial });
+					continue;
+				}
 
 				if (!(await saveProgress(accountId))) {
 					results.push({ accountId, ok: false, publisher: publisher.id, error: POST_NOW_UNRECORDED_ERROR });

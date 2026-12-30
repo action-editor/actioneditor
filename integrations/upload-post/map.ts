@@ -8,6 +8,7 @@
  * platform per profile. Our external account id is "<profile>:<platform>".
  */
 
+import { trialReelShare } from "@/lib/posting/trial-reels";
 import type { ExternalAccount, PlatformSupport, PublishErrorCode, PublishOutcome, ResolvedPost } from "@/lib/posting/types";
 
 export const UPLOAD_POST_API_BASE = "https://api.upload-post.com/api";
@@ -22,7 +23,7 @@ export const UPLOAD_POST_API_BASE = "https://api.upload-post.com/api";
  */
 export const UPLOAD_POST_SUPPORT: readonly PlatformSupport[] = [
 	{ platform: "tiktok", kinds: ["video", "image"], dailyCap: 15, aiDisclosure: true },
-	{ platform: "instagram", kinds: ["video", "image", "story"], dailyCap: 50, aiDisclosure: true },
+	{ platform: "instagram", kinds: ["video", "image", "story"], dailyCap: 50, aiDisclosure: true, trialReels: true },
 	{ platform: "youtube", kinds: ["video"], titleMax: 100, dailyCap: 30, aiDisclosure: true },
 	{ platform: "facebook", kinds: ["video", "image", "text", "story"], dailyCap: 25 },
 	{ platform: "linkedin", kinds: ["video", "image", "text"], dailyCap: 150 },
@@ -155,7 +156,9 @@ export function toUploadPostFields(
 		const type = String(ps.type ?? "").toLowerCase();
 		if (type === "story") add("media_type", "STORIES");
 		else if (endpoint === "/upload") add("media_type", "REELS");
-		if (ps.showOnFeed === false) add("share_to_feed", false);
+		const trial = endpoint === "/upload" ? trialReelShare(ps) : null;
+		if (trial) add("share_mode", trial === "manual" ? "TRIAL_REELS_DONT_SHARE_TO_FOLLOWERS" : "TRIAL_REELS_SHARE_TO_FOLLOWERS_IF_LIKED");
+		else if (ps.showOnFeed === false) add("share_to_feed", false);
 		if (post.aiGenerated) add("is_ai_generated", true);
 	}
 	if (platform === "facebook") {

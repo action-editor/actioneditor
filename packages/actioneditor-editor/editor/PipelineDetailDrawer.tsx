@@ -11,6 +11,7 @@
  */
 
 import { accountCard, PLATFORM_DEFAULT_SETTINGS } from "@/lib/posting/account-card";
+import { trialReelShare } from "@/lib/posting/trial-reels";
 import { RunLater, scheduleToolCallLater } from "./RunLater";
 import { ApprovedPosts, OPEN_PANEL, PARKED_BELOW } from "./ApprovedPosts";
 import { PastPostsList } from "./PastPostsList";
@@ -2809,7 +2810,9 @@ const PlatformPublishingControls: React.FC<{
 	platform: string;
 	settings: Record<string, unknown>;
 	onUpdate: (key: string, value: unknown) => void;
-}> = ({ platform, settings, onUpdate }) => {
+	/** The account's service can post Instagram trial reels. */
+	trialReels: boolean;
+}> = ({ platform, settings, onUpdate, trialReels }) => {
 	const t = useTranslations("pipelinePublish.drawer.profiles");
 	const selectCls =
 		"bg-background-tertiary border border-border rounded text-10px px-1.5 py-0.5 text-text-primary";
@@ -2843,6 +2846,7 @@ const PlatformPublishingControls: React.FC<{
 		);
 	}
 	if (platform === "instagram") {
+		const trial = trialReelShare(settings);
 		return (
 			<>
 				<div className="flex items-center justify-between text-10px">
@@ -2858,15 +2862,53 @@ const PlatformPublishingControls: React.FC<{
 						<option value="story">{t("story")}</option>
 					</select>
 				</div>
-				<label className="flex items-center justify-between text-10px">
-					<span className="text-text-muted">{t("showOnFeed")}</span>
-					<input
-						type="checkbox"
-						className="rounded accent-primary"
-						checked={settings.showOnFeed !== false}
-						onChange={(e) => onUpdate("showOnFeed", e.target.checked)}
-					/>
-				</label>
+				{(trialReels || trial) && settings.type !== "story" && (
+					<div className="flex items-center justify-between text-10px">
+						<span className="text-text-muted">{t("trialReel")}</span>
+						<button
+							type="button"
+							role="switch"
+							aria-checked={!!trial}
+							aria-label={t("trialReel")}
+							onClick={() => {
+								// Only a reel can be a trial reel.
+								if (!trial) onUpdate("type", "reel");
+								onUpdate("trialReel", !trial);
+							}}
+							className={`relative w-7 h-4 rounded-full transition-colors ${trial ? "bg-primary" : "bg-border"}`}
+						>
+							<span
+								className={`absolute top-0.5 left-0.5 h-3 w-3 rounded-full bg-white shadow-sm transition-transform ${trial ? "translate-x-3" : ""}`}
+							/>
+						</button>
+					</div>
+				)}
+				{trial ? (
+					<>
+						<label className="flex items-center justify-between gap-2 text-10px">
+							<span className="text-text-muted">{t("trialReelShare")}</span>
+							<select
+								className={selectCls}
+								value={trial}
+								onChange={(e) => onUpdate("trialReelShare", e.target.value)}
+							>
+								<option value="auto">{t("trialReelAuto")}</option>
+								<option value="manual">{t("trialReelManual")}</option>
+							</select>
+						</label>
+						<p className="text-9px text-text-muted leading-relaxed">{t("trialReelHint")}</p>
+					</>
+				) : (
+					<label className="flex items-center justify-between text-10px">
+						<span className="text-text-muted">{t("showOnFeed")}</span>
+						<input
+							type="checkbox"
+							className="rounded accent-primary"
+							checked={settings.showOnFeed !== false}
+							onChange={(e) => onUpdate("showOnFeed", e.target.checked)}
+						/>
+					</label>
+				)}
 			</>
 		);
 	}
@@ -3141,6 +3183,9 @@ const AccountFlagToggle: React.FC<{
 /** A single unified profile card: scope header + publishing settings + text rules. */
 const PublishingEntryCard: React.FC<{
 	entry: PublishingProfileEntry;
+	/** What the card posts with: its own settings, and the trial reel its platform's card asks for. */
+	settings: Record<string, unknown>;
+	trialReels: boolean;
 	onRemove: () => void;
 	onUpdateSetting: (key: string, value: unknown) => void;
 	onUpdateAiCopy: <K extends keyof ProfileAiCopy>(
@@ -3153,6 +3198,8 @@ const PublishingEntryCard: React.FC<{
 	onToggleGenerate: (generate: boolean) => void;
 }> = ({
 	entry,
+	settings,
+	trialReels,
 	onRemove,
 	onUpdateSetting,
 	onUpdateAiCopy,
@@ -3273,8 +3320,9 @@ const PublishingEntryCard: React.FC<{
 					</p>
 					<PlatformPublishingControls
 						platform={platform}
-						settings={entry.settings ?? {}}
+						settings={settings}
 						onUpdate={onUpdateSetting}
+						trialReels={trialReels}
 					/>
 				</div>
 			)}
@@ -3601,6 +3649,16 @@ const PublishingProfilesSection: React.FC<{
 	);
 	const hasAllScope = entries.some((e) => e.scope === "all");
 
+	/** An account follows its platform's card on trial reels until its own says otherwise, so its card shows that. */
+	const settingsShown = (entry: PublishingProfileEntry): Record<string, unknown> => {
+		const own = entry.settings ?? {};
+		const above = entry.scope === "account" ? entries.find((e) => e.scope === "platform" && e.platform === entry.platform)?.settings : undefined;
+		return { trialReel: above?.trialReel, trialReelShare: above?.trialReelShare, ...own };
+	};
+	/** Offered where the account's service can post them; on a platform's card, where one of its accounts can. */
+	const canTrialReels = (entry: PublishingProfileEntry): boolean =>
+		socialAccounts.some((a) => a.trialReels && (entry.scope === "account" ? a.id === entry.accountId : a.platform === entry.platform));
+
 	const query = search.trim().toLowerCase();
 	const showAllOption =
 		!hasAllScope &&
@@ -3681,6 +3739,8 @@ const PublishingProfilesSection: React.FC<{
 							<PublishingEntryCard
 								key={entry.id}
 								entry={entry}
+								settings={settingsShown(entry)}
+								trialReels={canTrialReels(entry)}
 								onRemove={() => removeEntry(entry.id)}
 								onTogglePost={(post) =>
 									updateEntry(entry.id, (e) => ({ ...e, post }))
