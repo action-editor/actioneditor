@@ -42,6 +42,9 @@ test("Markdown is removed where it is Markdown", () => {
 	assert.equal(cleanLlmText("Run `pnpm dev` first"), "Run pnpm dev first");
 	assert.equal(cleanLlmText("* one\n- two\n1. three"), "one\ntwo\nthree");
 	assert.equal(cleanLlmText("**Unfinished bold"), "Unfinished bold");
+	assert.equal(cleanLlmText("***Both***, **over\na line** and これは**重要**です"), "Both, over\na line and これは重要です");
+	// A mark inside a word, a handle, a tag or an address is part of it.
+	for (const kept of ["f**k", "@_ana_ and @__bo__", "#_x_", "https://a.com/_b_/", "2 * 3 * 4"]) assert.equal(cleanLlmText(kept), kept);
 });
 
 test("splitIntoChunks does not cut a number at its decimal point", () => {

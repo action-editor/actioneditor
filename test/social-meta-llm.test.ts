@@ -71,6 +71,15 @@ test("drops Here is / Title: prefixes", () => {
 	assert.equal(cleanFieldOutput("Title: Protein Tips for Beginners", "title"), "Protein Tips for Beginners");
 });
 
+test("a post shows no Markdown marks", () => {
+	assert.equal(cleanFieldOutput("**Title:** Protein Tips for **Beginners**", "title"), "Protein Tips for Beginners");
+	assert.equal(cleanFieldOutput('**"Protein Tips"**', "youtube_title"), "Protein Tips");
+	assert.equal(cleanFieldOutput("**Grind** the beans.\n*Then* brew, _slowly_.", "description"), "Grind the beans.\nThen brew, slowly.");
+	assert.equal(cleanFieldOutput("これは**重要**です。", "description"), "これは重要です。");
+	// What only looks like one stays.
+	for (const kept of ["Follow @_ana_ and @__bo__ #_brew_", "f**k bitter coffee", "2 * 3 * 4 = 24", "snake_case_names"]) assert.equal(cleanFieldOutput(kept, "description"), kept);
+});
+
 test("does not accept a 100-char slice of preamble as a title", () => {
 	assert.equal(cleanFieldOutput(USER_PREAMBLE.slice(0, 100), "youtube_title"), "");
 });

@@ -313,15 +313,19 @@ export function buildClipScorePrompt(opts: {
 	title?: string;
 	/** The pipeline's claim-strength line. */
 	claimTone?: string;
+	/** "in Hindi" (lib/clip/title-language.ts). Unset for English. */
+	language?: string;
 }): string {
 	const scene = opts.sceneLines?.trim() ? `\nON SCREEN (only this clip):\n${opts.sceneLines.trim()}\n` : "";
 	const tone = opts.claimTone?.trim() ? `\n${opts.claimTone.trim()} This applies to the title and the reason.` : "";
+	const language = opts.language ? ` ${opts.language}` : "";
+	const write = language ? `\nWrite the title and the reason${language}.` : "";
 	return `CLIP (${Math.round(opts.durationSec)} seconds):
 "${opts.text.slice(0, 900)}"
 ${scene}
-Judge it for short-form social video. hook_quality: how well the first words stop a scroll. completeness: whether the thought is whole without the rest of the video. engagement: how likely a viewer watches to the end and reacts. Scores run 1 to 10.${tone}
+Judge it for short-form social video. hook_quality: how well the first words stop a scroll. completeness: whether the thought is whole without the rest of the video. engagement: how likely a viewer watches to the end and reacts. Scores run 1 to 10.${tone}${write}
 Reply with JSON only:
-{"title":"catchy title under 60 characters","reason":"one sentence on why this moment works","hook_quality":7,"completeness":8,"engagement":6,"suggested_platform":"tiktok|reels|shorts|all"}`;
+{"title":"catchy title${language} under 60 characters","reason":"one sentence${language} on why this moment works","hook_quality":7,"completeness":8,"engagement":6,"suggested_platform":"tiktok|reels|shorts|all"}`;
 }
 
 function score10(value: unknown, fallback: number): number {
@@ -338,7 +342,7 @@ export function validateClipScore(raw: unknown): ClipScore {
 	// A small model can copy the reply example's placeholder; that is no reason,
 	// and every clip scored that way would share it.
 	const reason = str(r.reason, 300);
-	const echoed = /^one sentence on why this moment works\.?$/i.test(reason.replace(/^["']|["']$/g, ""));
+	const echoed = /^one sentence (?:in [^.]{1,30} )?on why this moment works\.?$/i.test(reason.replace(/^["']|["']$/g, ""));
 	return {
 		title,
 		reason: echoed ? "" : reason,

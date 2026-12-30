@@ -2401,6 +2401,7 @@ Exactly ${count} numbers:`;
 						minDurationSec: minClipLength ?? 8,
 						maxDurationSec: maxClipLength ?? 90,
 						maxSegments: left,
+						language: aiSettings?.language,
 						steerHint: steerHint || undefined,
 						visionFrames: sceneFrames,
 						beforeScore: (spans) =>
@@ -2488,7 +2489,7 @@ Exactly ${count} numbers:`;
 			setAnalysisProgress({ done: 0, total: 0 });
 			setChunkDetail(null);
 		}
-	}, [analyzing, analyzableFiles, persistClipsIncremental, minClipLength, maxClipLength, ideasPerRun, brandIdeasPerRun, onIdeasGenerated, steerHint]);
+	}, [analyzing, analyzableFiles, persistClipsIncremental, minClipLength, maxClipLength, ideasPerRun, brandIdeasPerRun, onIdeasGenerated, steerHint, aiSettings?.language]);
 
 	// Refetch the persisted clip ideas for a file and load them into the panel.
 	// The cloud worker writes clip_analysis_json, so after a cloud job completes

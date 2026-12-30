@@ -22,6 +22,7 @@ import {
 	llmSlotActive,
 	type LlmCompleteOpts,
 } from "../llm/complete-slot";
+import { roomFor } from "./title-language";
 
 async function askModel(
 	engine: BrowserLLMEngine,
@@ -156,6 +157,8 @@ export interface QualityPipelineOptions {
 	visionFrames?: unknown;
 	/** The model answers under a JSON schema: the standalone check returns its issue as a field, in one call. */
 	structured?: boolean;
+	/** What the titles of split clips are written in, as "in Hindi" (title-language.ts). Unset for English. */
+	language?: string;
 }
 
 // ─── Filler Words ───────────────────────────────────────────────────────────
@@ -375,7 +378,7 @@ export async function runQualityPipeline(
 				const duration = seg.end_sec - seg.start_sec;
 
 				if (duration >= 60) {
-					const splits = await splitLongClip(words, seg, minDur);
+					const splits = await splitLongClip(words, seg, minDur, options?.language);
 					if (splits.length > 1) {
 						// Filter out sub-clips that are too short, merge them into neighbors
 						const validSplits = mergeTooShortSplits(splits, words, minDur);
@@ -717,6 +720,7 @@ async function splitLongClip(
 	words: SttWord[],
 	segment: EnhancedSegment,
 	minDur = 0,
+	language = "",
 ): Promise<EnhancedSegment[]> {
 	const engine = BrowserLLMEngine.getInstance();
 	if (noModel(engine)) return [segment];
@@ -732,6 +736,7 @@ async function splitLongClip(
 	const estimatedClips = Math.min(4, Math.max(2, Math.floor(duration / 30)));
 
 	const minDurRule = minDur > 0 ? `\n- Each sub-clip MUST be at least ${minDur} seconds long` : "";
+	const languageRule = language ? `\n- Write each TITLE and REASON ${language}` : "";
 
 	const prompt = `This video clip is ${duration.toFixed(0)} seconds long. Split it into ${estimatedClips} shorter sub-clips, each covering ONE distinct topic or idea.
 
@@ -743,14 +748,14 @@ Rules:
 - Sub-clips should not overlap
 - Cover the entire clip — don't skip content
 - Each sub-clip title should be max 60 chars
-- Each REASON names what this sub-clip says, so no two reasons match${minDurRule}
+- Each REASON names what this sub-clip says, so no two reasons match${minDurRule}${languageRule}
 
 CLIP TRANSCRIPT (indexed):
 ${indexed}`;
 
 	try {
 		const raw = await askModel(engine, prompt, {
-			maxTokens: 520,
+			maxTokens: roomFor(520, language),
 			temperature: 0.3,
 			systemPrompt: SPLIT_PROMPT,
 		});

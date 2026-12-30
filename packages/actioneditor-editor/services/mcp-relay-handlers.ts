@@ -828,16 +828,18 @@ async function clipGenerateIdeasLocal(
 		);
 		onProgress({ phase: "analyzing", message: "Detecting clip ideas on this device…", progress: 15 });
 		// The Research list that steers these ideas: the one the job names, else the pipeline's.
-		const { steerLineForPipeline } = await import("../editor/clip-steer-store");
-		const steerHint = await steerLineForPipeline(
-			typeof args.pipelineId === "string" ? args.pipelineId : undefined,
-			args.steerList,
-		);
+		const { readPipelineSettings, steerLineForPipeline } = await import("../editor/clip-steer-store");
+		const pipelineId = typeof args.pipelineId === "string" ? args.pipelineId : undefined;
+		const steerHint = await steerLineForPipeline(pipelineId, args.steerList);
+		// The language its post texts are written in: titles follow it.
+		const { pipelineWriting } = await import("@/lib/social/pipeline-writing");
+		const settings = pipelineId ? await readPipelineSettings(pipelineId).catch(() => null) : null;
 		try {
 			ideas = await detectSegmentsLLM(words, {
 				minDurationSec,
 				maxDurationSec,
 				maxSegments,
+				language: pipelineWriting(settings).aiSettings?.language,
 				steerHint: steerHint || undefined,
 				visionFrames: frames,
 				onChunkProgress: (info) =>
@@ -1019,6 +1021,8 @@ const clipGenerateIdeas: McpRelayHandler = async (args, onProgress, signal) => {
 		typeof args.maxClipsBrand === "number" ? args.maxClipsBrand : undefined;
 	// The pipeline's claim strength for titles and hooks (lib/pipeline/agent/claim-strength.ts).
 	let claimTone = "";
+	// The language its post texts are written in: titles follow it.
+	let language: string | undefined;
 	const pipelineId = String(args.pipelineId ?? "");
 	if (pipelineId) {
 		try {
@@ -1037,6 +1041,8 @@ const clipGenerateIdeas: McpRelayHandler = async (args, onProgress, signal) => {
 				{
 					const { claimStrengthDirectiveFromAgent } = await import("@/lib/pipeline/agent/claim-strength");
 					claimTone = claimStrengthDirectiveFromAgent((gs as { agent?: unknown } | undefined)?.agent);
+					const { pipelineWriting } = await import("@/lib/social/pipeline-writing");
+					language = pipelineWriting(gs).aiSettings?.language;
 				}
 				if (minDurationSec == null || maxDurationSec == null) {
 					const { clipLengthFromGenerationSettings } = await import(
@@ -1285,6 +1291,7 @@ const clipGenerateIdeas: McpRelayHandler = async (args, onProgress, signal) => {
 			minDurationSec,
 			maxDurationSec,
 			claimTone,
+			language,
 			steerHint: steerHint || undefined,
 			visionFrames: entry?.vision_frames,
 			onChunkProgress: progressFor,

@@ -71,6 +71,29 @@ test("truncation stops at a word and never inside a hashtag", () => {
 	assert.equal(truncateAtWord("Supercalifragilistic", 5), "");
 });
 
+test("a text in a script without spaces is cut between words, and never comes out empty", () => {
+	assert.equal(truncateAtWord("今天我来介绍如何剪辑视频，首先导入素材，然后放到时间线上", 11), "今天我来介绍如何剪辑");
+	assert.equal(truncateAtWord("今日は動画編集の方法を紹介します", 4), "今日は");
+	assert.equal(truncateAtWord("วันนี้เราจะตัดต่อวิดีโอ", 8), "วันนี้");
+	// A hashtag stays whole or goes, a web address is one word, and no bracket is left open.
+	assert.equal(truncateAtWord("免费面包#食物银行#环保生活", 11), "免费面包#食物银行");
+	assert.equal(truncateAtWord("詳しくはhttps://example.com/abc/defをご覧ください", 20), "詳しくは");
+	assert.equal(truncateAtWord("彼は「今日は市場に行く」と言った", 3), "彼は");
+	for (const text of [
+		"今日は動画編集の方法を紹介します。まず素材を読み込んで、タイムラインに並べます。",
+		"今天我来介绍如何剪辑视频，首先导入素材，然后放到时间线上。",
+		"วันนี้ฉันจะแสดงวิธีตัดต่อวิดีโอบนไทม์ไลน์",
+		"आज हम वीडियो एडिट करना सीखेंगे और उसे साझा करेंगे",
+		"AI動画を3分で作る方法 👨‍👩‍👧 を紹介します",
+	]) {
+		for (let max = 8; max < text.length; max++) {
+			const cut = truncateAtWord(text, max);
+			assert.ok(cut && cut.length <= max && text.startsWith(cut), `${max}: ${cut}`);
+			assert.ok(!/^[\p{M}\u200d]/u.test(text.slice(cut.length)), `${max}: ${cut} ends inside a letter`);
+		}
+	}
+});
+
 test("a post that is too long ends with a whole sentence or line", () => {
 	const post = "Edit in your browser. ✂️\nCut clips on a timeline.\nVersion 3.5 adds captions! Try it today.";
 	assert.equal(truncateAtSentence(post, 200), post);
@@ -229,6 +252,11 @@ test("a long title ends at a complete sentence or clause, never mid-sentence", (
 		assert.ok(!fit.text.endsWith("…"));
 	}
 	assert.deepEqual(fitTitle("Short title", 90), { text: "Short title", complete: true });
+	// Japanese, Chinese and Hindi end a sentence with marks of their own, and no space.
+	assert.deepEqual(fitTitle("朝の市場をゆっくり歩きました。焼きたてのパンの香りがして、つい三つも買ってしまいました", 30), { text: "朝の市場をゆっくり歩きました。", complete: true });
+	assert.deepEqual(fitTitle("我们今天一早就去了海边的早市！刚出炉的面包香气扑鼻，一不小心就买了三个回家", 30), { text: "我们今天一早就去了海边的早市！", complete: true });
+	assert.deepEqual(fitTitle("यह दुकान बहुत पुरानी है। यहाँ की चाय पीने लोग दूर से आते हैं", 40), { text: "यह दुकान बहुत पुरानी है।", complete: true });
+	assert.deepEqual(fitTitle("朝の市場で見つけた小さな宝物：焼きたてのパンと淹れたてのコーヒー", 25), { text: "朝の市場で見つけた小さな宝物", complete: true });
 });
 
 test("with no sentence or clause break, the cut drops dangling connectors and says it is not complete", () => {

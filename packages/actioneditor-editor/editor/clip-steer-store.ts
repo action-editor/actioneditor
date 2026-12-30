@@ -47,7 +47,8 @@ export function steerChoiceFromSettings(generationSettings: unknown): SteerChoic
 	return parseSteerChoice(agent?.steerList);
 }
 
-async function readPipelineSettings(pipelineId: string): Promise<Record<string, unknown> | null> {
+/** A pipeline's saved settings, from this device or the account. */
+export async function readPipelineSettings(pipelineId: string): Promise<Record<string, unknown> | null> {
 	if (isLocalPipelineId(pipelineId)) {
 		const { readLocalPipeline } = await import("../services/local-pipelines");
 		const row = await readLocalPipeline(pipelineId);

@@ -15,6 +15,7 @@ import { completeStructuredWith, type StructuredCompleteFn, StructuredOutputErro
 import type { ClipSlot } from "@/lib/bulk-generate/clip-slots";
 import type { ClipSpan } from "@/lib/bulk-generate/clip-spans";
 import type { ClipLink, LinkKind } from "@/lib/clip/links/types";
+import { roomFor } from "@/lib/clip/title-language";
 import { LINKS } from "@/lib/linking/registry";
 import { shareOfShorter } from "@/lib/linking/spans";
 import type { Card, CardRole } from "./types";
@@ -183,15 +184,16 @@ export function cardPickPrompt(
 	speech: readonly Card[],
 	candidates: readonly CardCandidate[],
 	count: number,
-	opts: { brief?: string; claimTone?: string } = {},
+	opts: { brief?: string; claimTone?: string; language?: string } = {},
 ): string {
 	const rows = candidates.map((c) => {
 		const where = c.spans.map((s) => `${clock(s.t0)}–${clock(s.t1)}`).join(" + ");
 		const said = c.cards.slice(0, 8).map((i) => `"${line(speech[i])}"`).join(" / ");
 		return `${c.id}. ${where} (${Math.round(c.seconds)}s) ${c.why}\n   ${said}`;
 	});
+	const language = opts.language ? `, ${opts.language}` : "";
 	const rules = [opts.brief?.trim() ? `The clips are for: ${opts.brief.trim().slice(0, 400)}` : "", opts.claimTone?.trim() ?? ""].filter(Boolean).join(" ");
-	return `CANDIDATE CLIPS from one video:\n${rows.join("\n")}\n\n${rules ? `${rules}\n` : ""}Pick the ${Math.min(count, candidates.length)} best, each on a different point. For each give "candidate" (its number), "title" (under 9 words, from what is said; no figure the candidate does not state), "reason" (one sentence on why a viewer would watch), "score" 1 to 10 for the clip as a whole and "hook" 1 to 10 for its opening. Reply with JSON only: {"picks":[{"candidate":1,"title":"...","reason":"...","score":8,"hook":7}]}`;
+	return `CANDIDATE CLIPS from one video:\n${rows.join("\n")}\n\n${rules ? `${rules}\n` : ""}Pick the ${Math.min(count, candidates.length)} best, each on a different point. For each give "candidate" (its number), "title" (under 9 words${language}, from what is said; no figure the candidate does not state), "reason" (one sentence${language && `${language},`} on why a viewer would watch), "score" 1 to 10 for the clip as a whole and "hook" 1 to 10 for its opening. Reply with JSON only: {"picks":[{"candidate":1,"title":"...","reason":"...","score":8,"hook":7}]}`;
 }
 
 export function cardPickSchema(candidates: number, count: number): Record<string, unknown> {
@@ -333,7 +335,13 @@ export async function ideasFromCards(
 	links: readonly ClipLink[],
 	count: number,
 	complete: StructuredCompleteFn,
-	opts: CardIdeaOptions & { brief?: string; claimTone?: string; signal?: AbortSignal } = {},
+	opts: CardIdeaOptions & {
+		brief?: string;
+		claimTone?: string;
+		/** What titles and reasons are written in, as "in Hindi" (lib/clip/title-language.ts). Unset for English. */
+		language?: string;
+		signal?: AbortSignal;
+	} = {},
 ): Promise<CardIdeasResult> {
 	const speech = cards.filter((c) => c.kind === "speech").sort((a, b) => a.t0 - b.t0);
 	const candidates = cardCandidates(speech, links, opts);
@@ -344,7 +352,7 @@ export async function ideasFromCards(
 		picks = await completeStructuredWith(complete, {
 			prompt: cardPickPrompt(speech, candidates, count, opts),
 			systemPrompt: CARD_PICK_SYSTEM,
-			maxTokens: 160 + Math.min(count, candidates.length) * 90,
+			maxTokens: roomFor(160 + Math.min(count, candidates.length) * 90, opts.language),
 			temperature: 0.3,
 			schema: cardPickSchema(candidates.length, count),
 			signal: opts.signal,

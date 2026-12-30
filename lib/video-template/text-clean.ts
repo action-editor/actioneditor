@@ -22,6 +22,26 @@ const BAD_PATTERNS: RegExp[] = [
 	/\bi(?:'m| am) an ai\b.*/i,
 ];
 
+/** The marks Markdown puts around words. One that follows a letter opens nothing, and "_" none in a handle, a tag or an address. */
+const EMPHASIS = [
+	// **bold** and ***both***, over a line break too
+	/(?<![\w*])\*{2,3}(?=\S)((?:.|\n(?!\n))+?)(?<=\S)\*{2,3}(?!\*)/g,
+	// __bold__
+	/(?<![\w@#/.])__(?=\S)(.+?)(?<=\S)__(?!\w)/g,
+	// *italic*
+	/(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])/g,
+	// _italic_
+	/(?<![\w@#/.])_(?=\S)([^_\n]+?)(?<=\S)_(?!\w)/g,
+];
+
+/**
+ * A text without Markdown's **bold** and *italic* marks, or a ** left with no partner. What is no
+ * Markdown stays: snake_case, "f**k", @_ana_, 2 * 3.
+ */
+export function withoutEmphasis(text: string): string {
+	return EMPHASIS.reduce((left, mark) => left.replace(mark, "$1"), text).replace(/(?<![\w*])\*{2,}/g, "");
+}
+
 /**
  * Clean a single block of LLM output text.
  *
@@ -45,13 +65,7 @@ export function cleanLlmText(input: string): string {
 	text = text.replace(/`+/g, "");
 	// A heading's # and a quote's > at the start of a line.
 	text = text.replace(/^[\t ]*#{1,6}[\t ]+/gm, "").replace(/^[\t ]*(?:>[\t ]?)+/gm, "");
-	// Emphasis around words: **bold**, __bold__, *italic*, _italic_.
-	text = text.replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, "$1");
-	text = text.replace(/(?<!\w)__(?=\S)(.+?)(?<=\S)__(?!\w)/g, "$1");
-	text = text.replace(/(?<![\w*])\*(?=\S)([^*\n]+?)(?<=\S)\*(?![\w*])/g, "$1");
-	text = text.replace(/(?<![\w_])_(?=\S)([^_\n]+?)(?<=\S)_(?![\w_])/g, "$1");
-	// An emphasis marker left with no partner.
-	text = text.replace(/\*{2,}/g, "");
+	text = withoutEmphasis(text);
 	// Leading list markers on each line ("- ", "* ", "1. ", "• ").
 	text = text.replace(/^[\t ]*(?:[-•*]|\d+[.)])\s+/gm, "");
 	// Bracketed numeric citations like [1] [23].

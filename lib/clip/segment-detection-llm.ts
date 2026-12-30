@@ -69,6 +69,7 @@ import { capIdeas, dedupeOverlappingIdeas, finalizeIdeaSet } from "./idea-finali
 import { type PrescoreContext, prescorePicks } from "./prescore";
 import type { StandaloneIssue } from "./quality-pipeline";
 import { groundTitle } from "./title-figures";
+import { roomFor, titleLanguage } from "./title-language";
 import { toneOnly, withFactsGiven } from "../pipeline/agent/claim-strength";
 import { type BrandClipPart, planBrandClip } from "../ai-director/brand-clip-board";
 import { type ClipSlot, normalizeClipSlots } from "../bulk-generate/clip-slots";
@@ -300,10 +301,11 @@ function finalizeClipIdeas(
 async function groundClipTitles(
 	clips: LLMDetectedSegment[],
 	claimTone = "",
+	language = "",
 ): Promise<LLMDetectedSegment[]> {
 	const ask = async (prompt: string): Promise<string> => {
 		try {
-			return await askModel(prompt, { maxTokens: 40, temperature: 0.3, systemPrompt: SCORING_SYSTEM_PROMPT });
+			return await askModel(prompt, { maxTokens: roomFor(40, language), temperature: 0.3, systemPrompt: SCORING_SYSTEM_PROMPT });
 		} catch (err) {
 			if (isLlmPause(err)) throw err;
 			return "";
@@ -315,7 +317,7 @@ async function groundClipTitles(
 			out.push(clip);
 			continue;
 		}
-		const grounded = await groundTitle(clip.title, clip.text ?? "", ask, { maxChars: 80, claimTone });
+		const grounded = await groundTitle(clip.title, clip.text ?? "", ask, { maxChars: 80, claimTone, language });
 		if (grounded.outcome === "ok") {
 			out.push(clip);
 			continue;
@@ -468,6 +470,11 @@ export async function detectSegmentsLLM(
 		 */
 		claimTone?: string;
 		/**
+		 * The language the pipeline writes its post texts in ("hi"), for titles and
+		 * reasons too. Unset = the one the video speaks (title-language.ts).
+		 */
+		language?: string;
+		/**
 		 * Style the creator chose for this pipeline from a saved Research list
 		 * (lib/inspiration/clip-steer.ts): what they like about videos they saved.
 		 * Built in the browser; empty leaves every prompt as it was. Capped ~400 chars.
@@ -485,6 +492,7 @@ export async function detectSegmentsLLM(
 	if (!words || words.length < 10) return [];
 
 	const claimTone = withFactsGiven(options?.claimTone);
+	const language = titleLanguage(options?.language, words.map((w) => w.text).join(" "));
 	const minDur = options?.minDurationSec ?? 8;
 	const maxDur = options?.maxDurationSec ?? 90;
 	const fallbackOpts = heuristicFallbackOptions(options, minDur, maxDur);
@@ -827,6 +835,7 @@ export async function detectSegmentsLLM(
 		},
 		structured,
 		claimTone,
+		language,
 	);
 	// Each clip was scored alone. Put the fresh ones side by side so they rank
 	// on one scale before the cap chooses between them.
@@ -889,6 +898,7 @@ export async function detectSegmentsLLM(
 				minDurationSec: minDur,
 				visionFrames,
 				structured,
+				language,
 				onProgress: (pass, done, total) => {
 					console.log(`[ClipDetectionLLM] Quality pass "${pass}": ${done}/${total}`);
 					options?.onChunkProgress?.({
@@ -955,7 +965,7 @@ export async function detectSegmentsLLM(
 							existingClipRanges: options?.existingClipRanges,
 							passNumber,
 						}, noClipsReason()),
-			), claimTone);
+			), claimTone, language);
 			options?.onClipsFound?.(kept, {
 				chunksCompleted: chunks.length,
 				chunksTotal: chunks.length,
@@ -980,6 +990,7 @@ export async function detectSegmentsLLM(
 			}, noClipsReason()),
 		),
 		claimTone,
+		language,
 	);
 	options?.onClipsFound?.(kept, {
 		chunksCompleted: chunks.length,
@@ -1408,14 +1419,15 @@ async function scoreClipStructured(
 	segment: LLMDetectedSegment,
 	visionFrames?: unknown,
 	claimTone?: string,
+	language?: string,
 ): Promise<LLMDetectedSegment> {
 	const duration = segment.end_sec - segment.start_sec;
 	const scene = sceneLinesForSpan(visionFrames, segment.start_sec, segment.end_sec);
 	try {
 		const score = await completeStructuredWith(askStructured, {
-			prompt: buildClipScorePrompt({ text: segment.text, durationSec: duration, sceneLines: scene, title: segment.title, claimTone }),
+			prompt: buildClipScorePrompt({ text: segment.text, durationSec: duration, sceneLines: scene, title: segment.title, claimTone, language }),
 			systemPrompt: CLIP_SCORE_SYSTEM,
-			maxTokens: 220,
+			maxTokens: roomFor(220, language),
 			temperature: 0.3,
 			schema: CLIP_SCORE_SCHEMA,
 			validate: validateClipScore,
@@ -1542,6 +1554,7 @@ async function scoreProvisionalSegments(
 	onProgress?: (done: number, total: number) => void,
 	structured = false,
 	claimTone?: string,
+	language?: string,
 ): Promise<LLMDetectedSegment[]> {
 	const pending = segments.filter((s) => s.provisional);
 	if (pending.length === 0) return segments;
@@ -1552,7 +1565,7 @@ async function scoreProvisionalSegments(
 
 	for (const segment of pending) {
 		const [result] = structured
-			? [await scoreClipStructured(segment, visionFrames, claimTone)]
+			? [await scoreClipStructured(segment, visionFrames, claimTone, language)]
 			: await scoreMatchedClips(
 					[matchFromSegment(segment)],
 					words,
@@ -1560,6 +1573,7 @@ async function scoreProvisionalSegments(
 					minDurationSec,
 					visionFrames,
 					claimTone,
+					language,
 				);
 		if (result) scored.set(segment, result);
 		done += 1;
@@ -1585,6 +1599,7 @@ async function scoreMatchedClips(
 	minDurationSec = 0,
 	visionFrames?: unknown,
 	claimTone?: string,
+	language?: string,
 ): Promise<LLMDetectedSegment[]> {
 	const segments: LLMDetectedSegment[] = [];
 
@@ -1620,8 +1635,8 @@ async function scoreMatchedClips(
 		// Run all 6 scoring calls (individual calls — local models can't
 		// reliably produce structured multi-field responses)
 		const [title, reason, hookQuality, completeness, engagement, platform] = await Promise.all([
-			scoreField_title(clipText, duration, scene, claimTone),
-			scoreField_reason(clipText, duration),
+			scoreField_title(clipText, duration, scene, claimTone, language),
+			scoreField_reason(clipText, duration, language),
 			scoreField_hookQuality(clipText, scene),
 			scoreField_completeness(clipText),
 			scoreField_engagement(clipText, duration),
@@ -1665,6 +1680,7 @@ async function scoreField_title(
 	durationSec: number,
 	sceneLines = "",
 	claimTone = "",
+	language = "",
 ): Promise<string> {
 	try {
 		const scene = sceneLines.trim()
@@ -1672,8 +1688,8 @@ async function scoreField_title(
 			: "";
 		const tone = claimTone.trim() ? `\n\n${claimTone.trim()}` : "";
 		const raw = await askModel(
-			`Write a short, catchy title (max 60 characters) for this ${Math.round(durationSec)}s video clip.\n\nCLIP TEXT: "${clipText.slice(0, 500)}"${scene}${tone}\n\nReply with ONLY the title — no quotes, no explanation.`,
-			{ maxTokens: 30, temperature: 0.4, systemPrompt: SCORING_SYSTEM_PROMPT },
+			`Write a short, catchy title${language && ` ${language}`} (max 60 characters) for this ${Math.round(durationSec)}s video clip.\n\nCLIP TEXT: "${clipText.slice(0, 500)}"${scene}${tone}\n\nReply with ONLY the title — no quotes, no explanation.`,
+			{ maxTokens: roomFor(30, language), temperature: 0.4, systemPrompt: SCORING_SYSTEM_PROMPT },
 		);
 		return raw.trim().replace(/^["']|["']$/g, "").slice(0, 80) || "Untitled Clip";
 	} catch (err) {
@@ -1685,11 +1701,12 @@ async function scoreField_title(
 async function scoreField_reason(
 	clipText: string,
 	durationSec: number,
+	language = "",
 ): Promise<string> {
 	try {
 		const raw = await askModel(
-			`In ONE sentence, explain why this ${Math.round(durationSec)}s clip would make a great social media post.\n\nCLIP TEXT: "${clipText.slice(0, 500)}"\n\nReply with ONE sentence only.`,
-			{ maxTokens: 50, temperature: 0.4, systemPrompt: SCORING_SYSTEM_PROMPT },
+			`In ONE sentence${language && ` ${language}`}, explain why this ${Math.round(durationSec)}s clip would make a great social media post.\n\nCLIP TEXT: "${clipText.slice(0, 500)}"\n\nReply with ONE sentence only.`,
+			{ maxTokens: roomFor(50, language), temperature: 0.4, systemPrompt: SCORING_SYSTEM_PROMPT },
 		);
 		return raw.trim().replace(/^["']|["']$/g, "").slice(0, 200) || "";
 	} catch (err) {
@@ -1888,8 +1905,11 @@ export async function planVisionClipsLLM(
 		avoidRanges?: Array<{ start_sec: number; end_sec: number }>;
 		/** The pipeline's claim-strength line for titles (lib/pipeline/agent/claim-strength.ts). */
 		claimTone?: string;
+		/** The language the pipeline writes its post texts in ("hi"). Nobody speaks here to go by. */
+		language?: string;
 	},
 ): Promise<LLMDetectedSegment[]> {
+	const language = titleLanguage(options?.language, "");
 	// The whole file's captions can run past a thousand lines: the plan reads an even sample.
 	const step = Math.max(1, frames.length / MAX_PLAN_SCENE_LINES);
 	const sampled = frames.length > MAX_PLAN_SCENE_LINES
@@ -1932,11 +1952,11 @@ For each clip reply exactly:
 ---CLIP---
 START: <seconds>
 END: <seconds>
-TITLE: <max 60 characters>
-REASON: <one sentence>
+TITLE: <max 60 characters${language && `, ${language}`}>
+REASON: <one sentence${language && `, ${language}`}>
 HOOK: <number 1-10>
 ---END---`,
-		{ maxTokens: 700, temperature: 0.3, systemPrompt: VISION_PLAN_SYSTEM },
+		{ maxTokens: roomFor(700, language), temperature: 0.3, systemPrompt: VISION_PLAN_SYSTEM },
 	);
 	return parseVisionPlan(raw, frames, minDur, maxDur, maxSegments, options?.avoidRanges);
 }

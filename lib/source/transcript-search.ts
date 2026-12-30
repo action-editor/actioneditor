@@ -19,6 +19,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { listReachableFileRefs } from "@/lib/media/access";
+import { wordsIn } from "@/lib/text/words";
 
 /** A transcript hit, shaped so the Sources tab can select it directly. */
 export interface TranscriptMatch {
@@ -33,7 +34,7 @@ export interface TranscriptMatch {
 	contentType?: string | null;
 	size?: number | null;
 	url?: string | null;
-	/** Text around the first matching word, for showing why this matched. */
+	/** Text around the matching words, for showing why this matched. */
 	snippet: string;
 }
 
@@ -52,8 +53,35 @@ const TEXT_SEARCH = { type: "websearch", config: "english" } as const;
 /** Chars of transcript either side of the match. */
 const SNIPPET_PAD = 70;
 
+/** One or two Latin letters or digits ("a", "of"): found in any line. In other scripts that is a word like 面包 or घर. */
+const SHORT_LATIN = /^[\p{sc=Latin}\p{N}]{1,2}$/u;
+
 /**
- * Text around the first query word found, with ellipses where it was cut.
+ * Where the most of these words stand close together, a longer word counting for more, so "है" and
+ * "the" do not decide it. -1 when none of them is there.
+ */
+function whereTogether(text: string, words: readonly string[]): number {
+	const hits: Array<{ at: number; word: string }> = [];
+	for (const word of words) {
+		for (let at = text.indexOf(word); at !== -1; at = text.indexOf(word, at + word.length)) hits.push({ at, word });
+	}
+	hits.sort((a, b) => a.at - b.at);
+	let best = -1;
+	let most = 0;
+	hits.forEach((first, i) => {
+		const near = new Set([first.word]);
+		for (let j = i + 1; j < hits.length && hits[j].at + hits[j].word.length <= first.at + SNIPPET_PAD; j++) near.add(hits[j].word);
+		const weight = [...near].join("").length;
+		if (weight > most) {
+			most = weight;
+			best = first.at;
+		}
+	});
+	return best;
+}
+
+/**
+ * Text around the query's words, with ellipses where it was cut.
  * Falls back to the head of the transcript when no single word matches — a
  * websearch query can match on stems that a substring scan won't find.
  */
@@ -61,17 +89,8 @@ export function buildSnippet(text: string, q: string): string {
 	const clean = text.replace(/\s+/g, " ").trim();
 	if (!clean) return "";
 
-	const words = q
-		.toLowerCase()
-		.split(/[^\p{L}\p{N}]+/u)
-		.filter((w) => w.length > 2);
-	const lower = clean.toLowerCase();
-
-	let at = -1;
-	for (const word of words) {
-		const found = lower.indexOf(word);
-		if (found !== -1 && (at === -1 || found < at)) at = found;
-	}
+	const words = [...new Set(wordsIn(q))].filter((word) => !SHORT_LATIN.test(word));
+	const at = whereTogether(clean.toLowerCase(), words);
 	if (at === -1) {
 		return clean.length > SNIPPET_PAD * 2
 			? `${clean.slice(0, SNIPPET_PAD * 2)}…`
@@ -80,7 +99,9 @@ export function buildSnippet(text: string, q: string): string {
 
 	const start = Math.max(0, at - SNIPPET_PAD);
 	const end = Math.min(clean.length, at + SNIPPET_PAD);
-	return `${start > 0 ? "…" : ""}${clean.slice(start, end)}${end < clean.length ? "…" : ""}`;
+	// Not from the middle of a letter: a vowel sign of हिन्दी would stand alone.
+	const shown = clean.slice(start, end).replace(/^\p{M}+/u, "");
+	return `${start > 0 ? "…" : ""}${shown}${end < clean.length ? "…" : ""}`;
 }
 
 /** Ids per `.in()` filter, so request URLs stay short. */

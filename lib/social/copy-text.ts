@@ -14,7 +14,7 @@
  * No browser or server imports: shared by the tab, the worker and the server.
  */
 
-import { HASHTAG, plainWords, tagParts, withoutLoops, wordCount } from "@/lib/text/words";
+import { HASHTAG, lastWordEnd, plainWords, tagParts, withoutLoops, wordCount } from "@/lib/text/words";
 import { isHallucinationPhrase } from "@/lib/transcript/no-speech";
 
 // ─── Aspect ratios ──────────────────────────────────────────────────────────
@@ -124,20 +124,18 @@ export function truncateAtWord(text: string, max: number, opts?: { ellipsis?: bo
 	if (s.length <= max) return s;
 	const room = opts?.ellipsis ? max - 1 : max;
 	if (room <= 0) return "";
-	// Is the character right after the cut a word character? Then the cut is mid-word.
-	const head = s.slice(0, room);
-	const next = s.charAt(room);
-	let cut = head;
-	if (next && !/\s/.test(next)) {
-		const lastSpace = head.search(/\s\S*$/);
-		cut = lastSpace > 0 ? head.slice(0, lastSpace) : "";
-	}
 	// A trailing hashtag that was itself shortened would already be removed;
-	// also drop a dangling "#" or a separator.
-	cut = cut.replace(/[\s#·•|,;:–—-]+$/u, "").trimEnd();
+	// also drop a dangling "#", a separator or a bracket that opens.
+	const cut = s
+		.slice(0, lastWordEnd(s, room))
+		.replace(/[\s#＃·•|｜,;:、，；：「『（【《–—-]+$/u, "")
+		.trimEnd();
 	if (!cut) return "";
 	return opts?.ellipsis ? `${cut}…` : cut;
 }
+
+/** The end of a sentence and what closes after it. Japanese, Chinese and Hindi put no space behind theirs. */
+const SENTENCE_END = String.raw`[.!?…]+[)"'”’\]]*(?=\s|$)|[。！？।]+[」』）】》)"'”’\]]*`;
 
 /**
  * A post's text cut to the limit after its last whole sentence or line, line
@@ -147,7 +145,7 @@ export function truncateAtSentence(text: string, max: number): string {
 	const s = (text ?? "").trim();
 	if (s.length <= max) return s;
 	let cut = 0;
-	for (const m of s.slice(0, max + 1).matchAll(/[.!?…]+[)"'”’\]]*(?=\s|$)|[。！？।]+|(?=\n)/gu)) {
+	for (const m of s.slice(0, max + 1).matchAll(new RegExp(`${SENTENCE_END}|(?=\\n)`, "gu"))) {
 		const end = m.index + m[0].length;
 		if (end <= max) cut = end;
 	}
@@ -185,15 +183,18 @@ const DANGLING =
 const EMOJI = String.raw`(?:\p{Extended_Pictographic}|\u{FE0F}|\u{200D})`;
 const EMOJI_RUN = new RegExp(EMOJI, "u");
 
+/** Punctuation between two clauses of a title, as written in the West and in Japanese and Chinese. */
+const CLAUSE_BREAK = "[:;|·•：；｜]";
+
 function endsSentence(text: string): boolean {
-	return /[.!?…][)"'”’\]]*$/u.test(text.replace(new RegExp(`(?:\\s|${EMOJI})+$`, "u"), ""));
+	return new RegExp(`(?:${SENTENCE_END})$`, "u").test(text.replace(new RegExp(`(?:\\s|${EMOJI})+$`, "u"), ""));
 }
 
 /**
  * Fit a title into `max` characters as a complete sentence or clause, never a
  * word-boundary fragment. In order:
  *   1. drop trailing hashtags (they are not the title);
- *   2. end at the last sentence end (. ! ?) that fits, keeping an emoji right after it;
+ *   2. end at the last sentence end (. ! ? 。 ।) that fits, keeping an emoji right after it;
  *   3. end at the last clause break that fits (: ; — – & | · or an emoji between phrases);
  *   4. last resort: cut at a word and drop dangling connectors ("for", "and", "the").
  * Pieces shorter than a third of `max` (or 12 characters) are not taken when
@@ -213,7 +214,7 @@ export function fitTitle(text: string, max: number): { text: string; complete: b
 	const window = s.slice(0, max + 1);
 	// 2. Sentence ends inside the limit.
 	let best = "";
-	for (const m of window.matchAll(/[.!?…]+[)"'”’\]]*(?=\s|$)/gu)) {
+	for (const m of window.matchAll(new RegExp(SENTENCE_END, "gu"))) {
 		const end = (m.index ?? 0) + m[0].length;
 		if (end > max) break;
 		let head = s.slice(0, end);
@@ -224,11 +225,11 @@ export function fitTitle(text: string, max: number): { text: string; complete: b
 	}
 	if (best) return { text: best, complete: true };
 	// 3. Clause breaks: punctuation separators, or an emoji between two phrases.
-	for (const m of window.matchAll(new RegExp(`\\s*(?:[:;|·•]|\\s[—–&+-]\\s|(?:${EMOJI}\\s*)+)\\s*`, "gu"))) {
+	for (const m of window.matchAll(new RegExp(`\\s*(?:${CLAUSE_BREAK}|\\s[—–&+-]\\s|(?:${EMOJI}\\s*)+)\\s*`, "gu"))) {
 		const start = m.index ?? 0;
 		const sep = m[0];
 		// An emoji break keeps its emoji with the head; a punctuation break drops the separator.
-		const head = EMOJI_RUN.test(sep) && !/[:;|·•—–&+]/u.test(sep) ? s.slice(0, start + sep.trimEnd().length) : s.slice(0, start);
+		const head = EMOJI_RUN.test(sep) && !new RegExp(`${CLAUSE_BREAK}|[—–&+]`, "u").test(sep) ? s.slice(0, start + sep.trimEnd().length) : s.slice(0, start);
 		if (head.trim().length > max) break;
 		const clean = head.replace(DANGLING, "").trim();
 		if (clean.length >= minLen && clean.length <= max && !DANGLING.test(` ${clean.split(" ").pop()}`)) best = clean;

@@ -1,4 +1,5 @@
 /** Has Claude write the scripts of a plan's ideas: what is said, what each picture shows, and the post's text. */
+import { withoutEmphasis } from "@/lib/video-template/text-clean";
 import { type Asker, line, list, object, rowsIn, text, UNTRUSTED } from "./answers";
 import type { ClientReport } from "./client-plan";
 import { type Length, readDraft, type Script, shotsFor, SHOT_SECONDS } from "./idea-video";
@@ -36,13 +37,16 @@ export function scriptPrompt(ideas: readonly IdeaToWrite[], a: { name: string; w
 		.join("\n\n");
 }
 
+/** What is said and posted shows no Markdown. */
+const plain = (value: unknown) => (typeof value === "string" ? withoutEmphasis(value) : value);
+
 /** Pure: the scripts of an answer by the idea's first line; one with a line or a picture missing is left out. */
 export function scriptsIn(json: unknown, ideas: readonly IdeaToWrite[], length: Length): Map<string, Script> {
 	const made = new Map<string, Script>();
 	for (const v of rowsIn(json, "videos", ideas.length)) {
 		const idea = ideas[Number(v.idea) - 1];
-		const shots = rowsIn(v, "shots", shotsFor(length)).map((s) => ({ line: line(s.line, 400), prompt: line(s.prompt, 800), motion: line(s.motion, 300) }));
-		const draft = readDraft({ shots, post: { title: v.title, caption: v.caption, hashtags: v.hashtags } });
+		const shots = rowsIn(v, "shots", shotsFor(length)).map((s) => ({ line: line(plain(s.line), 400), prompt: line(s.prompt, 800), motion: line(s.motion, 300) }));
+		const draft = readDraft({ shots, post: { title: plain(v.title), caption: plain(v.caption), hashtags: v.hashtags } });
 		if (idea && draft && !made.has(idea.opening) && shots.length >= 2 && shots.every((s) => s.line && s.prompt)) made.set(idea.opening, { shots: draft.shots, post: draft.post });
 	}
 	return made;

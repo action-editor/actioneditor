@@ -23,6 +23,7 @@ import {
 	planJoinedIdea,
 	planVisionClipsLLM,
 } from "@/lib/clip/segment-detection-llm";
+import { titleLanguage } from "@/lib/clip/title-language";
 import { isLlmPause } from "@/lib/llm/complete-slot";
 import { workflowKeyFailed } from "@/lib/llm/own-keys/job-key";
 import {
@@ -64,6 +65,8 @@ export interface ClipIdeasMix {
 	maxClipsBrand?: number;
 	claimTone?: string;
 	claimStrength?: number;
+	/** The language its post texts are written in ("hi"), for titles too. Unset = the one the video speaks. */
+	language?: string;
 	joinedClipIdeas?: boolean;
 	cardIdeas?: boolean;
 	steerHint?: string;
@@ -180,6 +183,7 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 				maxSec: mix.maxDurationSec,
 				joined: mix.joinedClipIdeas,
 				claimTone: mix.claimTone,
+				language: titleLanguage(mix.language, words.map((w) => w.text).join(" ")),
 				taken: [...source.priorRanges, ...tagged.map((s) => ({ start_sec: s.start_sec, end_sec: s.end_sec }))],
 			});
 			fromCards = made.ideas as unknown as Segment[];
@@ -197,6 +201,7 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 			minDurationSec: mix.minDurationSec,
 			maxDurationSec: mix.maxDurationSec,
 			claimTone: mix.claimTone,
+			language: mix.language,
 			steerHint: mix.steerHint,
 			visionFrames: sceneFrames,
 			signals,
@@ -294,6 +299,7 @@ export async function runSpeechlessClipIdeas(
 		minDurationSec,
 		maxDurationSec,
 		claimTone: mix.claimTone,
+		language: mix.language,
 		avoidRanges: taken,
 	});
 	if (planned.length === 0) {

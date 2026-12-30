@@ -101,6 +101,12 @@ test("asked for all, only ideas without a script get one; asked for one, it take
 	assert.equal((await scripts(MAKER, "GET")).body.drafts[OPENING].shots.length, 3);
 });
 
+test("what is said and posted has no Markdown marks", () => {
+	const marked = { ...script(1), title: "**Kale**", caption: "Two *kales*.\n\nWhich **one**?", shots: script(1).shots.map((s) => ({ ...s, line: `**${s.line}**` })) };
+	const of = (video: unknown) => scriptsIn({ videos: [video] }, [{ opening: OPENING, style: "" }], 30).get(OPENING);
+	assert.deepEqual(of(marked), of(script(1)));
+});
+
 test("the question holds only what the plan says, and asks for one line every five seconds", () => {
 	const ideas: IdeaToWrite[] = [{ opening: OPENING, style: "Hold both up", why: "They grow both", platform: "tiktok" }];
 	const words = scriptPrompt(ideas, { name: "garden", website: "", report: null, length: 60, language: "English" });

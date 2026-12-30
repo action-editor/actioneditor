@@ -236,6 +236,11 @@ test("list markers, made-up links and duplicate points are cleaned; points follo
 	assert.equal(r.idea.durationSec, 23);
 });
 
+test("an idea shows no Markdown marks: its caption is the post's text", () => {
+	const marked = { title: "**Write** It Down", hook: "Your *best* decisions vanish in chat.", points: ["**Decisions** live in a shared doc", ...good.points.slice(1)], caption: "Remote teams that **write things down** move faster." };
+	assert.deepEqual(checkIdea(JSON.stringify(marked), SEC, BASE).idea, checkIdea(JSON.stringify(good), SEC, BASE).idea);
+});
+
 test("an idea that repeats an earlier one is rejected", () => {
 	const first = checkIdea(JSON.stringify(good), SEC, BASE).idea!;
 	const again = checkIdea(JSON.stringify({ ...good, title: "Write it all down" }), SEC, BASE, [first]);

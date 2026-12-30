@@ -143,7 +143,7 @@ function createWorker(
 	};
 
 	let src = readFileSync(join(process.cwd(), "public/wllama/llm-worker.js"), "utf8");
-	const importLine = 'const mod = await import("/wllama/wllama.esm.js");';
+	const importLine = 'const mod = await import(import.meta.url.replace("llm-worker.js", "wllama.esm.js"));';
 	assert.ok(src.includes(importLine), "worker still loads wllama via dynamic import");
 	src = src.replace(importLine, "const mod = self.__testWllamaModule;");
 
@@ -521,6 +521,11 @@ async function main() {
 		const runtime = readFileSync(join(process.cwd(), "public/wllama/wllama.esm.js"), "utf8");
 		assert.ok(runtime.includes("msg({ callbackId, result: outputBuffer, heap: getHeapU8().byteLength }"), "the inner worker sends it with each answer");
 		assert.ok(runtime.includes("if (e.data.heap) this.heapBytes = e.data.heap;"), "the proxy keeps it for llm-worker.js");
+
+		// Changed here, so it goes with the site: from storage, the live site went on with the file from before.
+		const { readSplit, splitOf } = await import("../scripts/tanstack/asset-split-check.mjs");
+		assert.equal(splitOf("wllama/wllama.esm.js", readSplit()), "ship");
+		assert.equal(splitOf("wllama/wllama.wasm", readSplit()), "remote");
 	}
 
 	console.log("llm-worker-serialization tests passed");

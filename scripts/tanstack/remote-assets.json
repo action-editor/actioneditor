@@ -1367,11 +1367,6 @@
 			"sha256": "ad59e3503a9021bfe96b320cf444c7050519147148aa682faa3ef52713fd7490"
 		},
 		{
-			"path": "wllama/wllama.esm.js",
-			"size": 347391,
-			"sha256": "a681fdeb2cf81e52fc14894fcce0356fffa1ae2be39e8e0fd3320ce5aca86d50"
-		},
-		{
 			"path": "wllama/wllama.wasm",
 			"size": 7308965,
 			"sha256": "a3e827b9fc3536fd1b061eee8b130e46f6366d25b062438a791d8b17b2a72a30"

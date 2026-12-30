@@ -54,6 +54,7 @@ import {
 import { checkTitleFigures, stripFigures } from "../clip/title-figures";
 import { workflowKeyFailed } from "../llm/own-keys/job-key";
 import { FACTS_GIVEN, withFactsGiven } from "../pipeline/agent/claim-strength";
+import { withoutEmphasis } from "../video-template/text-clean";
 
 async function askModel(prompt: string, opts?: LlmCompleteOpts): Promise<string> {
 	// A box job's slot first; in a tab, the account's key while a writing lease
@@ -638,8 +639,9 @@ export function stripLlmPreamble(raw: string): string {
 }
 
 /**
- * Clean up LLM output for a specific field. Strip quotes, prefixes, and
- * in-browser model chatter so we never persist "Okay, I'm ready…" as a title.
+ * Clean up LLM output for a specific field. Strip quotes, prefixes, Markdown's
+ * bold and italic marks (a post shows them as typed), and in-browser model
+ * chatter so we never persist "Okay, I'm ready…" as a title.
  */
 export function cleanFieldOutput(
 	raw: string,
@@ -649,7 +651,8 @@ export function cleanFieldOutput(
 		titleLimit?: number;
 	},
 ): string {
-	let text = stripLlmPreamble(raw);
+	// The marks first: "**Title:** …" hides the prefix, and ** hides the quotes.
+	let text = stripLlmPreamble(withoutEmphasis(raw));
 	if (!text || isLlmPreamble(text)) return "";
 
 	// Remove surrounding quotes

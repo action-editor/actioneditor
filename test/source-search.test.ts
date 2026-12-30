@@ -293,6 +293,21 @@ test("a snippet shows the matched words, not the top of the transcript", () => {
 	assert.equal(buildSnippet("   ", "anything"), "");
 });
 
+test("a snippet shows where the words stand together, in any script", () => {
+	// The small words of every sentence stand at the top too: "है" and "की" decided it.
+	const hindi = `${"यहाँ सब कुछ बहुत सादा है और हर कोई खुश है। गली की भीड़ लगी रहती है। ".repeat(4)}राजू की चाय की दुकान सुबह पाँच बजे खुलती है। ${"फिर हम आगे बढ़ते हैं। ".repeat(8)}`;
+	assert.match(buildSnippet(hindi, "चाय की दुकान"), /चाय की दुकान/);
+	assert.match(buildSnippet(hindi, "दुकान कब खुलती है"), /दुकान सुबह पाँच बजे खुलती/);
+	assert.match(buildSnippet(`${hindi}यह मेरा घर है`, "घर"), /मेरा घर/);
+	const chinese = `${"大家好，今天天气很好，我们去市场看看有什么新鲜的蔬菜。".repeat(5)}这家店的面包六点出炉。${"然后我们继续往前走。".repeat(12)}`;
+	assert.match(buildSnippet(chinese, "面包"), /面包六点出炉/);
+	const english = `${"the show starts and the host says hello to the people. ".repeat(6)}Then we discuss the pricing model at length. ${"the end ".repeat(30)}`;
+	assert.match(buildSnippet(english, "the pricing model"), /the pricing model/);
+
+	// Cut anywhere, it opens with a whole letter: no vowel sign on its own.
+	for (let i = 0; i < 12; i++) assert.doesNotMatch(buildSnippet(`${"क".repeat(i)} ${hindi}`, "दुकान"), /^…?\p{M}/u);
+});
+
 test("documents are searchable here without changing what other callers get", () => {
 	const route = read("app/api/media/search/route.ts");
 	// The editor's importer can't take a PDF, so widening the default would put

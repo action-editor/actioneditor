@@ -11,6 +11,7 @@ import { assertFileReachable } from "@/lib/media/search/reachable";
 import { claimStrengthDirectiveFromAgent } from "@/lib/pipeline/agent/claim-strength";
 import { clipLengthFromGenerationSettings } from "@/lib/pipeline/agent/clip-length";
 import { normalizePipelineAgent } from "@/lib/pipeline/agent/settings";
+import { pipelineWriting } from "@/lib/social/pipeline-writing";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
 import { recordsAfterPass } from "@/lib/source/store/records-hooks";
 import type { getServiceSupabase } from "@/lib/supabase/service";
@@ -306,6 +307,8 @@ export async function resolveClipMix(
 	claimTone?: string;
 	/** agent.claimStrength, 1-5. */
 	claimStrength?: number;
+	/** The language its post texts are written in; titles follow it. */
+	language?: string;
 	/** agent.joinedClipIdeas: add one idea joined from several moments. */
 	joinedClipIdeas?: boolean;
 	/** agent.cardIdeas: brand ideas from the file's cards. */
@@ -320,6 +323,7 @@ export async function resolveClipMix(
 		typeof args.maxClipsBrand === "number" ? args.maxClipsBrand : undefined;
 	let claimTone = "";
 	let claimStrength: number | undefined;
+	let language: string | undefined;
 	let joinedClipIdeas = args.joinedClipIdeas === true;
 	let cardIdeas = args.cardIdeas === true;
 	let steerList: unknown = args.steerList;
@@ -328,6 +332,7 @@ export async function resolveClipMix(
 		const kit = await loadPipelineSourceKit(supabase, pipelineId);
 		const gs = kit?.generationSettings ?? {};
 		claimTone = claimStrengthDirectiveFromAgent(gs.agent);
+		language = pipelineWriting(gs).aiSettings?.language;
 		const agentSettings = normalizePipelineAgent(gs.agent);
 		claimStrength = agentSettings.claimStrength;
 		if (args.joinedClipIdeas === undefined) joinedClipIdeas = agentSettings.joinedClipIdeas === true;
@@ -351,6 +356,7 @@ export async function resolveClipMix(
 		maxClipsBrand,
 		...(claimTone ? { claimTone } : {}),
 		...(claimStrength != null ? { claimStrength } : {}),
+		...(language ? { language } : {}),
 		...(joinedClipIdeas ? { joinedClipIdeas } : {}),
 		...(cardIdeas ? { cardIdeas } : {}),
 	};

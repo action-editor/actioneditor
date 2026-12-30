@@ -17,7 +17,7 @@ import { createAnswerWatch, isGpuLostError, ModelGoneError, modelGoneMessage, ty
 import { createStallWatch, describeLoadError, loadStallMessage } from "./load-stall";
 import type { LLMBackend, ProgressCallback, CompletionOptions } from "./types";
 import { getModelById, type ModelEntry, needsGraphicsCard, wllamaCpuNeedsSmallMemory } from "./model-catalog";
-import { absoluteAssetUrl, assetOrigin, assetUrl, versionedAsset } from "../../storage/asset-url";
+import { absoluteAssetUrl, assetUrl, versionedAsset } from "../../storage/asset-url";
 import { threadsFor } from "../../browser-ai/ai-window-protocol";
 import { isWebGpuUsable, wasmMemory64Supported } from "../../browser-ai/device-probe";
 
@@ -225,7 +225,6 @@ export class WllamaBackend implements LLMBackend {
 			message: {
 				type: "init",
 				wasmPath: assetUrl("/wllama/wllama.wasm"),
-				...(assetOrigin() ? { assets: assetOrigin() } : {}),
 				modelUrl: ggufUrl,
 				// A vision model's projector: the catalog entry names it.
 				...(modelEntry?.mmprojUrl ? { mmprojUrl: modelEntry.mmprojUrl } : {}),
@@ -268,8 +267,8 @@ export class WllamaBackend implements LLMBackend {
 		const origin = typeof window !== "undefined" ? window.location.origin : self.location.origin;
 		let worker: Worker;
 		// The worker script is always this app's own file (a browser refuses a
-		// worker from another origin). With an asset origin set, what it loads
-		// (the wllama module and both wasm builds) comes from there.
+		// worker from another origin), and so is the wllama module it loads. With an
+		// asset origin set, both wasm builds come from there.
 		const workerUrl = new URL(versionedAsset("/wllama/llm-worker.js"), origin).href;
 		try {
 			worker = new Worker(/* webpackIgnore: true */ workerUrl, { type: "module" });

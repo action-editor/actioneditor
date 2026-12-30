@@ -370,12 +370,14 @@ export function figureRewritePrompt(opts: {
 	maxChars: number;
 	noFigures?: boolean;
 	claimTone?: string;
+	/** "in Hindi" (title-language.ts). Unset for English. */
+	language?: string;
 }): string {
 	const how = opts.noFigures
 		? "Rewrite it with no numbers, percentages or amounts at all."
 		: "Rewrite it using the figure exactly as the clip states it (same amount, same period), or with no figure.";
 	const tone = opts.claimTone?.trim() ? `\n${opts.claimTone.trim()}` : "";
-	return `TITLE: "${opts.title}"\n\nPROBLEM:\n${describeProblems(opts.problems)}\n\nCLIP TEXT: "${opts.clipText.slice(0, 700)}"\n\n${how} At most ${opts.maxChars} characters.${tone}\n\nReply with ONLY the title — no quotes, no explanation.`;
+	return `TITLE: "${opts.title}"\n\nPROBLEM:\n${describeProblems(opts.problems)}\n\nCLIP TEXT: "${opts.clipText.slice(0, 700)}"\n\n${how} At most ${opts.maxChars} characters${opts.language ? `, ${opts.language}` : ""}.${tone}\n\nReply with ONLY the title — no quotes, no explanation.`;
 }
 
 export interface GroundedTitle {
@@ -397,7 +399,7 @@ export async function groundTitle(
 	title: string,
 	clipText: string,
 	ask: (prompt: string) => Promise<string>,
-	opts: { maxChars?: number; claimTone?: string } = {},
+	opts: { maxChars?: number; claimTone?: string; language?: string } = {},
 ): Promise<GroundedTitle> {
 	const first = checkTitleFigures(title, clipText);
 	if (first.ok || !clipText.trim()) return { title, outcome: "ok", problems: [] };
@@ -407,7 +409,7 @@ export async function groundTitle(
 	for (const noFigures of [false, true]) {
 		// The caller's ask returns "" for a failed call and throws a pause.
 		const next = cleanTitle(
-			await ask(figureRewritePrompt({ title, problems, clipText, maxChars, noFigures, claimTone: opts.claimTone })),
+			await ask(figureRewritePrompt({ title, problems, clipText, maxChars, noFigures, claimTone: opts.claimTone, language: opts.language })),
 			maxChars,
 		);
 		if (!next) continue;

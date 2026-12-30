@@ -5,7 +5,7 @@
  * Communicates via postMessage:
  *
  *   Main → Worker:
- *     { type: 'init', wasmPath, modelUrl, mmprojUrl?, config, assets? }
+ *     { type: 'init', wasmPath, modelUrl, mmprojUrl?, config }
  *       config.compat = { worker, wasm }: same-origin copies of the CPU-only
  *       build wllama falls back to when the browser lacks JSPI or Memory64.
  *       Without it wllama fetches that build from jsdelivr at runtime.
@@ -57,16 +57,11 @@ let ended = null;
 /** The "init" message of the loaded model, to load it again with. */
 let initData = null;
 
-async function loadRuntime(assets) {
+async function loadRuntime() {
 	if (Wllama) return;
-	// With an asset origin set (lib/storage/asset-url.ts; the page sends it
-	// in "init"), the module comes from there.
-	if (assets) {
-		Wllama = (await import(`${assets}/wllama/wllama.esm.js`)).Wllama;
-		return;
-	}
-	// Import from the same origin (public/wllama/)
-	const mod = await import("/wllama/wllama.esm.js");
+	// The file beside this one, by this one's own address: its `?v=` is the build
+	// (lib/storage/asset-url.ts), so a browser that kept an older engine asks anew.
+	const mod = await import(import.meta.url.replace("llm-worker.js", "wllama.esm.js"));
 	Wllama = mod.Wllama;
 }
 
@@ -84,9 +79,9 @@ async function handleInit(data) {
 }
 
 async function load(data) {
-	const { wasmPath, modelUrl, mmprojUrl, config, assets } = data;
+	const { wasmPath, modelUrl, mmprojUrl, config } = data;
 
-	await loadRuntime(assets);
+	await loadRuntime();
 
 	// Dispose previous instance if any
 	if (instance) {

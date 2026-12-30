@@ -20,6 +20,7 @@
  * Pure: services/local-doc-ideas.ts reads the files and calls the model.
  */
 
+import { withoutEmphasis } from "@/lib/video-template/text-clean";
 import { normalizeClaimStrength } from "./claim-strength";
 import { ctaLineFromKind } from "./cta";
 import { chapterSlices } from "./source-slices";
@@ -327,7 +328,7 @@ export function firstJsonObject(raw: string): unknown | null {
 
 function cleanLine(value: unknown, max: number): string {
 	if (typeof value !== "string") return "";
-	return value.replace(/\s+/g, " ").trim().slice(0, max);
+	return withoutEmphasis(value.replace(/\s+/g, " ")).trim().slice(0, max);
 }
 
 const URL_RE = /\bhttps?:\/\/[^\s)\]]+/gi;
