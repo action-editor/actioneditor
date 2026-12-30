@@ -606,9 +606,9 @@ test("a GGUF model is here only when every shard and its projector finished down
 
 	// wllama's OPFS layout: cache/<sha1(url)>_<file> and its __metadata__ twin.
 	const files = new Map<string, { size: number; text: string }>();
-	const put = (url: string, size: number, metaSize: number | null) => {
+	const put = (url: string, size: number, metaSize: number | null, text = "GGUF and the model") => {
 		const name = `${createHash("sha1").update(url).digest("hex")}_${url.split("/").pop()}`;
-		files.set(name, { size, text: "" });
+		files.set(name, { size, text });
 		if (metaSize === null) files.delete(`__metadata__${name}`);
 		else files.set(`__metadata__${name}`, { size: 64, text: JSON.stringify({ originalURL: url, originalSize: metaSize }) });
 	};
@@ -616,7 +616,7 @@ test("a GGUF model is here only when every shard and its projector finished down
 		getFileHandle: async (name: string) => {
 			const f = files.get(name);
 			if (!f) throw new Error("NotFoundError");
-			return { getFile: async () => ({ size: f.size, text: async () => f.text }) };
+			return { getFile: async () => ({ size: f.size, text: async () => f.text, slice: (from: number, to: number) => new Blob([f.text]).slice(from, to) }) };
 		},
 	};
 	const before = Object.getOwnPropertyDescriptor(globalThis, "navigator");
@@ -636,6 +636,11 @@ test("a GGUF model is here only when every shard and its projector finished down
 		assert.equal(await isGgufCached(first), true);
 		put("https://h/m/Solo.gguf", 50, null);
 		assert.equal(await isGgufCached("https://h/m/Solo.gguf"), false, "no twin yet: still downloading");
+		put("https://h/m/Solo.gguf", 50, 50, "<!doctype html>");
+		assert.equal(await isGgufCached("https://h/m/Solo.gguf"), false, "an error page that was kept as the model");
+		// JSON has no NaN: the twin says null, and the engine downloads such a file again.
+		put("https://h/m/Solo.gguf", 50, Number.NaN);
+		assert.equal(await isGgufCached("https://h/m/Solo.gguf"), false, "a download whose size nobody noted");
 
 		// A catalog vision model downloads its projector with it.
 		const entry = getModelById("qwen3-vl-2b");

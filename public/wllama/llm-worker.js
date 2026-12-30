@@ -303,7 +303,9 @@ async function loadFromMemory(source, loadOpts, progressCallback) {
 	for (const h of heads) total += h?.ok ? Number(h.headers.get("content-length")) || 0 : 0;
 	for (const url of urls) {
 		const res = await fetch(url);
-		if (!res.ok || !res.body) throw new Error(`fetch ${res.status} for ${url}`);
+		// In the words of the engine's own download (lib/llm/backends/load-stall.ts reads them).
+		const refused = (why) => new Error(`model download: ${why} from ${new URL(url, self.location.href).host}`);
+		if (!res.ok || !res.body) throw refused(`HTTP ${res.status}`);
 		const parts = [];
 		const reader = res.body.getReader();
 		for (;;) {
@@ -313,7 +315,9 @@ async function loadFromMemory(source, loadOpts, progressCallback) {
 			done += value.byteLength;
 			if (total > 0) progressCallback({ loaded: done, total });
 		}
-		blobs.push(new Blob(parts));
+		const blob = new Blob(parts);
+		if ((await blob.slice(0, 4).text()) !== "GGUF") throw refused("not a model file");
+		blobs.push(blob);
 	}
 	try {
 		await instance.loadModel(blobs, loadOpts);

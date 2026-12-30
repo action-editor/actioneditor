@@ -9,6 +9,7 @@ import { test } from "node:test";
 import { fileIndexResume, planIndexStills } from "../lib/source/vision/shared/index-resume";
 import { visionProgress } from "../lib/source/vision/passes";
 import { createStallWatch, describeLoadError, isNoRoomError, LOAD_STALL_MS, loadStallMessage } from "../lib/llm/backends/load-stall";
+import { getModelsForBackend } from "../lib/llm/backends/model-catalog";
 import {
 	LOCAL_STOPPED_ERROR,
 	localCaptionsPass,
@@ -133,4 +134,20 @@ test("a model download that stops moving ends with a reason, and a finished one 
 	assert.equal(describeLoadError("404 Not Found", "x"), "404 Not Found");
 	const backend = src("lib/llm/backends/wllama-backend.ts");
 	assert.match(backend, /reject\(new Error\(loadStallMessage\(modelEntry\?\.label, modelEntry\?\.sizeLabel\)\)\)/);
+});
+
+test("a download that did not give the model says why and what to do, in the 160 characters the model picker shows", () => {
+	// As the engine and llm-worker.js say it (test/browser/model-download.spec.ts has the real ones).
+	const said = (why: string, label = "Qwen 3.5 4B") => describeLoadError(`model download: ${why} from huggingface.co`, label, "~2.7 GB");
+	const site = "Qwen 3.5 4B was not downloaded: huggingface.co";
+	for (const code of [408, 429, 500, 503]) assert.equal(said(`HTTP ${code}`), `${site} cannot send it right now (error ${code}). Try again in a few minutes.`);
+	for (const code of [404, 410]) assert.equal(said(`HTTP ${code}`), `${site} no longer has the file (error ${code}). Choose another model.`);
+	for (const code of [400, 401, 403]) assert.equal(said(`HTTP ${code}`), `${site} refused to send it (error ${code}). Choose another model.`);
+	assert.equal(said("not a model file"), `${site} sent something else, not the model. If this network asks you to sign in, do that and try again.`);
+	assert.equal(said("cut off at 10 of 20"), "Qwen 3.5 4B was not downloaded: the connection to huggingface.co ended too early. Try again.");
+	for (const { label } of getModelsForBackend("wllama")) {
+		for (const why of ["HTTP 429", "HTTP 404", "HTTP 403", "not a model file", "cut off at 10 of 20"]) assert.ok(said(why, label).length <= 160, said(why, label));
+	}
+	// A site whose name reads like a full disk.
+	assert.equal(describeLoadError("model download: HTTP 404 from quota.example.com"), "The model was not downloaded: quota.example.com no longer has the file (error 404). Choose another model.");
 });

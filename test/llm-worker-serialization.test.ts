@@ -77,7 +77,7 @@ const SETTLE_PREFIX = "__settle__";
  */
 function createWorker(
 	completion: (callIndex: number, request: Record<string, unknown>, engine: FakeEngine) => unknown,
-	opts: { delayMs?: number; startMb?: number; clock?: { now: number }; load?: (load: number) => unknown } = {},
+	opts: { delayMs?: number; startMb?: number; clock?: { now: number }; load?: (load: number) => unknown; fetch?: () => Promise<Response> } = {},
 ): Harness {
 	const delayMs = opts.delayMs ?? 5;
 	const messages: WorkerMessage[] = [];
@@ -127,6 +127,7 @@ function createWorker(
 		// context has no web globals, so the worker's AbortController comes from here.
 		AbortController,
 		...(opts.clock ? { Date: { now: () => opts.clock?.now } } : {}),
+		...(opts.fetch ? { fetch: opts.fetch, URL, Blob } : {}),
 		location: { href: "http://localhost/wllama/llm-worker.js" },
 		__testWllamaModule: { Wllama: FakeWllama },
 	};
@@ -526,6 +527,25 @@ async function main() {
 		const { readSplit, splitOf } = await import("../scripts/tanstack/asset-split-check.mjs");
 		assert.equal(splitOf("wllama/wllama.esm.js", readSplit()), "ship");
 		assert.equal(splitOf("wllama/wllama.wasm", readSplit()), "remote");
+	}
+
+	// ── 16. Without room to save it, the model comes into memory: an error page is refused there too ──
+	{
+		const ERROR_PAGE = "<!doctype html><title>Sorry</title>";
+		for (const [status, said] of [
+			[429, "model download: HTTP 429 from huggingface.co"],
+			[200, "model download: not a model file from huggingface.co"],
+		] as const) {
+			const w = createWorker(okCompletion, {
+				load: () => {
+					throw new Error("No space available for this operation");
+				},
+				fetch: async () => new Response(ERROR_PAGE, { status }),
+			});
+			w.send({ type: "init", modelUrl: "https://huggingface.co/a/b/resolve/main/c.gguf" });
+			await w.settle();
+			assert.deepEqual(w.messages.filter((m) => m.type === "error").map((m) => m.message), [said]);
+		}
 	}
 
 	console.log("llm-worker-serialization tests passed");

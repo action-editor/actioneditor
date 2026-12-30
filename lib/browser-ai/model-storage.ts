@@ -8,6 +8,7 @@
  * generators' caches, passes these on to its older callers.
  */
 
+import { isGguf } from "../llm/backends/gguf-header";
 import type { LLMBackendRef } from "../llm/backends/types";
 
 export interface StorageReport {
@@ -101,7 +102,12 @@ export function ggufFileUrls(url: string): string[] {
 	return Array.from({ length: Number(total) }, (_, i) => `${base}-${String(i + 1).padStart(5, "0")}-of-${total}.gguf${query}`);
 }
 
-/** One OPFS cache entry against its `__metadata__` twin: there, with the size the download said. */
+/**
+ * One OPFS cache entry against its `__metadata__` twin, by the engine's own rule (`validate` in
+ * public/wllama/wllama.esm.js): the size the twin names, and the first bytes of a model file.
+ * The two must agree: what the engine downloads again and this calls here is gigabytes that
+ * nobody was asked about.
+ */
 async function opfsFileComplete(dir: FileSystemDirectoryHandle, url: string): Promise<boolean> {
 	const hash = await sha1Hex(url);
 	if (!hash) throw new Error("no SHA-1 here");
@@ -116,15 +122,14 @@ async function opfsFileComplete(dir: FileSystemDirectoryHandle, url: string): Pr
 		.then((f) => f.text())
 		.catch(() => null);
 	if (!file || meta === null) return false;
-	// The twin is written once the download ends (wllama's OPFS worker), with
-	// the size the server sent. A file of another size stopped partway or is
-	// being written again, and wllama itself would call it invalid.
+	// The twin is written once the download ends. A file of another size stopped partway or is being
+	// written again. One that begins otherwise is an error page, kept by an engine before 2026-12-30.
 	try {
-		const size = (JSON.parse(meta) as { originalSize?: unknown }).originalSize;
-		return typeof size !== "number" || !Number.isFinite(size) || size <= 0 || size === file.size;
+		if ((JSON.parse(meta) as { originalSize?: unknown }).originalSize !== file.size) return false;
 	} catch {
-		return true;
+		return false;
 	}
+	return isGguf(new Uint8Array(await file.slice(0, 4).arrayBuffer()));
 }
 
 /**

@@ -32,8 +32,26 @@ export function loadStallMessage(label?: string | null, sizeLabel?: string | nul
 	return `${named(label, sizeLabel)} stopped downloading: no progress for ${Math.round(LOAD_STALL_MS / 60_000)} minutes. The disk may be full or the connection dropped. Free some space and try again.`;
 }
 
-/** The worker's error, with a no-room failure put plainly; anything else unchanged. */
+/** What the engine (public/wllama/wllama.esm.js) and llm-worker.js say of an address that did not give the model. */
+const NOT_THE_MODEL = /^model download: (?:HTTP (\d+)|(not a model file)|cut off at \d+ of \d+) from (\S+)$/;
+
+/** Such a download, with what to do next. The model picker shows the first 160 characters. */
+function describeRefusedDownload(message: string, label: string | null | undefined): string | null {
+	const [, status, otherFile, host] = NOT_THE_MODEL.exec(message) ?? [];
+	if (!host) return null;
+	const start = `${named(label, null)} was not downloaded: `;
+	if (otherFile) return `${start}${host} sent something else, not the model. If this network asks you to sign in, do that and try again.`;
+	if (!status) return `${start}the connection to ${host} ended too early. Try again.`;
+	const code = Number(status);
+	if (code === 408 || code === 429 || code >= 500) return `${start}${host} cannot send it right now (error ${status}). Try again in a few minutes.`;
+	if (code === 404 || code === 410) return `${start}${host} no longer has the file (error ${status}). Choose another model.`;
+	return `${start}${host} refused to send it (error ${status}). Choose another model.`;
+}
+
+/** The worker's error, with a refused download and a no-room failure put plainly; anything else unchanged. */
 export function describeLoadError(message: string, label?: string | null, sizeLabel?: string | null): string {
+	const refused = describeRefusedDownload(message, label);
+	if (refused) return refused;
 	if (!isNoRoomError(message)) return message;
 	return `${named(label, sizeLabel)} could not be saved: this device is out of storage. Free some space and try again.`;
 }
