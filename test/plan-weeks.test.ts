@@ -143,7 +143,7 @@ beforeEach(async () => {
 		industry_searches: [],
 		content_watch: [],
 		marketing_subscriptions: [MAKER, VIEWER].map((user_id) => ({ user_id, provider: "beehiiv", external_id: `sub-${user_id}`, status: "active", status_at: null })),
-		plan_research: [{ page_id: CLIENT_PAGE, website: "https://homes.com", accounts: [typed("tiktok", "Jane"), typed("facebook", "jane")], goals: [], industry: "real-estate", area: "world", posts: [row("facebook:jane", 2)], report: { ideas: [], ownPosts: [], marketPosts: [] }, made_at: ago(3), started_at: null, weekly_usd: null, weekly_by: null }],
+		plan_research: [{ page_id: CLIENT_PAGE, website: "https://homes.com", accounts: [typed("tiktok", "Jane"), typed("facebook", "jane")], goals: [], offered: [], chosen: [], words: "", made_for: null, industry: "real-estate", area: "world", posts: [row("facebook:jane", 2)], report: { ideas: [], ownPosts: [], marketPosts: [] }, made_at: ago(3), started_at: null, weekly_usd: null, weekly_by: null }],
 	});
 	const user = (id: string) => db.tables.users.find((u) => u.id === id) ?? {};
 	Object.assign(user(MAKER), { email_plans: [CLIENT_PAGE] });

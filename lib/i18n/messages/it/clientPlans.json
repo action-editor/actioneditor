@@ -11,8 +11,12 @@
 	"website": "Sito web",
 	"accounts": "Profili social",
 	"accountsAbout": "Un indirizzo per riga, al massimo {max}.",
-	"industry": "Settore",
-	"industryPlaceholder": "Lascia vuoto e lo trova Claude",
+	"directions": "Di cosa devono parlare i video?",
+	"directionsAbout": "Claude ha trovato questi sulle pagine. Scegline uno, o {max} al massimo.",
+	"directionWords": "Con parole tue (facoltativo)",
+	"directionPlaceholder": "Orto in casa, non prato",
+	"choose": "Scegli di cosa devono parlare i video, o dillo con parole tue. Poi premi di nuovo il pulsante.",
+	"freeChange": "Puoi cambiare una volta l'argomento dei video e far riscrivere il piano gratis.",
 	"place": "Città, stato o paese",
 	"placePlaceholder": "Lascia vuoto per tutto il mondo",
 	"world": "Tutto il mondo",
@@ -20,11 +24,12 @@
 	"problems": {
 		"website": "Questo non è l'indirizzo di un sito web. Prova con uno come example.com.",
 		"accounts": "Uno dei profili non è l'indirizzo di un profilo social.",
-		"industry": "Scegli un settore dall'elenco.",
+		"industry": "Claude non è riuscito a capire di cosa si tratta. Dillo con parole tue.",
 		"area": "Scegli un luogo dall'elenco.",
 		"pages": "Aggiungi un sito web o almeno un profilo.",
 		"running": "È già in corso.",
-		"used": "Hai già usato la tua analisi gratuita."
+		"used": "Hai già usato la tua analisi gratuita.",
+		"same": "Scegli prima qualcos'altro: l'analisi gratuita è per un nuovo argomento."
 	},
 	"make": "Avvia l'analisi",
 	"update": "Rifalla",
@@ -32,7 +37,7 @@
 		"accounts": "Passo {n} di {total}: ricerca dei migliori account del settore. Tieni aperta questa pagina.",
 		"posts": "Passo {n} di {total}: lettura dei post. Tieni aperta questa pagina.",
 		"plan": "Passo {n} di {total}: Claude la sta scrivendo. Può richiedere cinque minuti.",
-		"business": "Passo {n} di {total}: ricerca del settore e della zona. Tieni aperta questa pagina."
+		"business": "Passo {n} di {total}: lettura delle pagine per capire di cosa parlano. Tieni aperta questa pagina."
 	},
 	"skipped": {
 		"accounts": "Non sono stati cercati nuovi account di punta.",
@@ -166,7 +171,7 @@
 	"saving": "Salvataggio…",
 	"saved": "Salvato.",
 	"made": "L'analisi è pronta.",
-	"costFree": "Questa è gratuita: usa la chiave Claude di questo sito. Le successive usano le tue chiavi.",
+	"costFree": "Questa è gratuita: usa la chiave Claude di questo sito. Puoi cambiarne l'argomento una volta gratis. Le successive usano le tue chiavi.",
 	"freeNewsletter": "La tua prima analisi è gratuita con la nostra newsletter: i tuoi post, i tuoi concorrenti e idee per i prossimi post. Le successive usano le tue chiavi Claude e Apify.",
 	"joinNewsletter": "Inviatemi la newsletter. Posso annullare l'iscrizione in qualsiasi momento.",
 	"usedFree": "Hai già usato la tua analisi gratuita. Per farne altre, aggiungi la tua chiave Claude in <keys>Impostazioni → Chiavi</keys>.",

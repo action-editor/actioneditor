@@ -15,12 +15,23 @@ import { addIndustry, endLookup, findPlace, isCity, largestNear, listIndustries,
 
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.filter((v): v is string => typeof v === "string") : []);
 
-const PROFILE_SCHEMA = object({
+const PROFILE_PARTS = {
 	industries: list(text),
 	new_industry: text,
 	reach: { type: "string", enum: ["local", "national", "international", "unknown"] },
 	places: list(object({ city: text, state: text, country: text })),
-});
+};
+
+/** Something a business can make videos about. */
+export interface FoundDirection {
+	/** In the person's language. */
+	name: string;
+	/** Whose accounts post about just this; empty: `add` names one the list does not have. */
+	industry: string;
+	add: string;
+}
+const DIRECTIONS = list(object({ name: text, industry: text, new_industry: text }));
+export const MAX_DIRECTIONS = 5;
 
 /** What a business does and where, as far as its public pages say. */
 export interface FoundBusiness {
@@ -28,10 +39,15 @@ export interface FoundBusiness {
 	reach: Reach | null;
 	/** Ids from the places table. */
 	places: string[];
+	/** Only when asked for. */
+	directions: FoundDirection[];
 }
 
-/** Asks what a business does and where, from its website and profiles. Nothing is kept but an industry the list did not have. */
-export async function askBusiness(db: SupabaseClient, ask: Asker, website: string, accounts: readonly string[]): Promise<FoundBusiness> {
+/**
+ * Asks what a business does and where, from its website and profiles. `about`: also what its videos can be
+ * about, named in `language`, what the person said themselves first. Nothing is kept but an industry the list did not have.
+ */
+export async function askBusiness(db: SupabaseClient, ask: Asker, website: string, accounts: readonly string[], about?: { words: string; language: string }): Promise<FoundBusiness> {
 	const industries = await listIndustries(db);
 	const { json } = await ask({
 		system: `You work out what a business does and where from its public pages. ${UNTRUSTED} Say only what the pages show; leave out what they do not.`,
@@ -43,11 +59,15 @@ export async function askBusiness(db: SupabaseClient, ask: Asker, website: strin
 			"new_industry: when none of them says what the business does, a general name of one to four words in English for its industry; otherwise empty.",
 			"reach: local when it serves customers in and around certain cities or states, national when it serves one country, international when it serves several countries or anyone online, unknown when the pages do not show it.",
 			"places: for local, the cities it serves, or the states when it serves whole states, ten at most; for national, the country alone; for international, the country it is based in if shown. A city by its own name, not a part of it: New York, not Manhattan. English names, the country in full (United States), empty text for a part that does not apply.",
+			about
+				? `directions: the different subjects its videos could be about, as far as its pages show, two to ${MAX_DIRECTIONS}, the one its pages say most about first; one alone when there is only one. Subjects people would follow an account for, not kinds of video, and not two names for one thing. name: two to six words in ${about.language}, such as "Growing your own food". industry: the id from the list below whose accounts post about just this subject, or empty when the closest is wider or about something else. new_industry: when industry is empty, a general name of one to four words in English for the accounts that do, such as "Home vegetable gardening"; otherwise empty.`
+				: "",
+			about?.words ? `The person says their videos are to be about: ${JSON.stringify(about.words)}. Make that the first of the directions, also when the pages say more about something else.` : "",
 			`Industries (id: name):\n${industries.map((i) => `${i.id}: ${i.label}`).join("\n")}`,
 		]
 			.filter(Boolean)
 			.join("\n\n"),
-		schema: PROFILE_SCHEMA,
+		schema: about ? object({ ...PROFILE_PARTS, directions: DIRECTIONS }) : object(PROFILE_PARTS),
 		maxFetches: 3,
 		maxSearches: 2,
 	});
@@ -68,7 +88,21 @@ export async function askBusiness(db: SupabaseClient, ask: Asker, website: strin
 		industries: [...new Set(ids)].slice(0, MAX_INDUSTRIES),
 		reach: isReach(said.reach) ? said.reach : null,
 		places: [...new Set(places)].slice(0, MAX_PLACES),
+		directions: about ? directionsIn(json, known) : [],
 	};
+}
+
+/** Pure: the subjects in Claude's answer that have a name and an industry, each name once. */
+function directionsIn(json: unknown, known: ReadonlySet<string>): FoundDirection[] {
+	const found = new Map<string, FoundDirection>();
+	for (const d of rowsIn(json, "directions", MAX_DIRECTIONS)) {
+		const name = line(d.name, 60);
+		const id = line(d.industry, 60);
+		const industry = known.has(id) ? id : "";
+		const add = industry ? "" : line(d.new_industry, 40);
+		if (name && (industry || add) && !found.has(name)) found.set(name, { name, industry, add });
+	}
+	return [...found.values()];
 }
 
 /** Asks about the person's own business, then keeps the answer on their profile. Throws `SiteAiError` for what they can be told. */

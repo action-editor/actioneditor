@@ -58,6 +58,8 @@
 		"open": "Apri il piano",
 		"failed": "Il tuo piano non è stato completato",
 		"again": "Puoi avviarlo quando vuoi nella pipeline, in Link del piano.",
-		"notStarted": "Non è stato possibile avviarlo. Riprova o scegli Non ora."
+		"notStarted": "Non è stato possibile avviarlo. Riprova o scegli Non ora.",
+		"looking": "Lettura di ciò che hai aggiunto. Può richiedere un minuto.",
+		"write": "Scrivi il mio piano"
 	}
 }

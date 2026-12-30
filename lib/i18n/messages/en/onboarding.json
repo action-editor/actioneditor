@@ -58,6 +58,8 @@
 		"open": "Open the plan",
 		"failed": "Your plan was not finished",
 		"again": "You can start it at any time in the pipeline, under Plan link.",
-		"notStarted": "It could not be started. Try again, or choose Not now."
+		"notStarted": "It could not be started. Try again, or choose Not now.",
+		"looking": "Reading what you added. This can take a minute.",
+		"write": "Write my plan"
 	}
 }

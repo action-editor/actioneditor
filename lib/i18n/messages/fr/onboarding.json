@@ -58,6 +58,8 @@
 		"open": "Ouvrir le plan",
 		"failed": "Votre plan n’a pas été terminé",
 		"again": "Vous pouvez le lancer à tout moment dans le pipeline, sous Lien du plan.",
-		"notStarted": "Impossible de le lancer. Réessayez ou choisissez Pas maintenant."
+		"notStarted": "Impossible de le lancer. Réessayez ou choisissez Pas maintenant.",
+		"looking": "Lecture de ce que vous avez ajouté. Cela peut prendre une minute.",
+		"write": "Écrire mon plan"
 	}
 }

@@ -8,21 +8,22 @@
  */
 
 import { Button, Input } from "@actioneditor/ui";
-import { type FormEvent, type ReactNode, useCallback, useEffect, useId, useState } from "react";
+import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { changeResearch, loadResearch, ResearchRefused, searchPlaces } from "@/lib/business/client";
 import { MAX_CLIENT_ACCOUNTS, type ResearchState } from "@/lib/business/client-plan";
-import { type Option, searchKey, WORLD } from "@/lib/business/profile";
+import { type Option, WORLD } from "@/lib/business/profile";
 import { makeResearch } from "@/lib/business/run-research";
 import { joinNewsletter } from "@/lib/onboarding/client";
 import { type Goal, GOALS } from "@/lib/onboarding/goals";
 import { KEYS_HREF, planSignUpHref } from "@/lib/pages/plan-browser";
 import { SearchPicker } from "@/packages/actioneditor-editor/editor/SearchPicker";
+import { type Direction, PlanDirection } from "./plan-direction";
 import { PlanWeekly } from "./plan-weekly";
 
 /** How often a page that did not start the work asks whether it is done. */
 const CHECK_MS = 10_000;
-const PROBLEMS = ["website", "accounts", "industry", "area", "pages", "running", "used"] as const;
+const PROBLEMS = ["website", "accounts", "industry", "area", "pages", "running", "used", "same"] as const;
 const LINK = "text-(--brand-text) underline underline-offset-2";
 
 interface Fields {
@@ -30,7 +31,7 @@ interface Fields {
 	website: string;
 	/** One address a line. */
 	accounts: string;
-	industry: Option[];
+	direction: Direction;
 	place: Option[];
 }
 
@@ -38,7 +39,7 @@ const fieldsOf = (s: ResearchState): Fields => ({
 	goals: s.goals,
 	website: s.website,
 	accounts: s.accounts.map((a) => a.profileUrl).join("\n"),
-	industry: s.industries.filter((i) => i.id === s.industry),
+	direction: { chosen: s.chosen, words: s.words },
 	place: s.place ? [{ id: s.area, label: s.place }] : [],
 });
 
@@ -97,15 +98,6 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 		return () => window.removeEventListener("focus", look);
 	}, [keyless, plan]);
 
-	const industries = state?.industries;
-	const searchIndustry = useCallback(
-		(text: string) => {
-			const words = searchKey(text).split(" ").filter(Boolean);
-			return (industries ?? []).filter((i) => words.every((w) => searchKey(i.label).includes(w)));
-		},
-		[industries],
-	);
-
 	if (!state || !fields) {
 		return (
 			<p role={unread ? "alert" : "status"} className="text-2 text-text-primary">
@@ -134,8 +126,9 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 			goals: f.goals,
 			website: f.website,
 			accounts: f.accounts.split(/[\n,]+/).map((a) => a.trim()).filter(Boolean),
-			// Without an account there is nothing to search places with: Claude finds both.
-			...(state?.signedIn ? { industry: f.industry[0]?.id ?? "", area: f.place[0]?.id ?? WORLD } : {}),
+			...f.direction,
+			// Without an account there is nothing to search places with: Claude finds it.
+			...(state?.signedIn ? { area: f.place[0]?.id ?? WORLD } : {}),
 		});
 		setState(got);
 		setFields(fieldsOf(got));
@@ -149,13 +142,17 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 			now = await loadResearch(plan);
 			setState(now);
 		}
-		const { notRead, skipped } = await makeResearch(plan, now, locale, {
+		const { notRead, skipped, choose } = await makeResearch(plan, now, locale, {
 			step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })),
 			state: (got) => {
 				setState(got);
 				setFields(fieldsOf(got));
 			},
 		});
+		if (choose) {
+			setNotes(t("choose"));
+			return;
+		}
 		const said = [...skipped.map((step) => t(`skipped.${step}`)), ...(notRead.length ? [t("notRead", { names: notRead.join(", ") })] : [])];
 		setNotes([t("made"), ...said].join(" "));
 		onMade();
@@ -163,7 +160,8 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 
 	const busy = doing !== null || state.running;
 	const offered = state.free === "newsletter";
-	const able = state.claude !== null || (offered && join);
+	const turned = fields.direction.words.trim() !== state.words || fields.direction.chosen.join() !== state.chosen.join();
+	const able = state.claude !== null || (offered && join) || (state.free === "change" && turned);
 	const save = (e: FormEvent) => {
 		e.preventDefault();
 		void run(t("saving"), async () => {
@@ -210,9 +208,9 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 					{t("accountsAbout", { max: MAX_CLIENT_ACCOUNTS })}
 				</p>
 			</div>
+			<PlanDirection offered={state.offered} value={fields.direction} onChange={(direction) => change({ direction })} disabled={busy} />
 			{state.signedIn ? (
 				<>
-					<SearchPicker label={t("industry")} placeholder={t("industryPlaceholder")} value={fields.industry} onChange={(industry) => change({ industry })} search={searchIndustry} max={1} disabled={busy} />
 					<SearchPicker label={t("place")} placeholder={t("placePlaceholder")} value={fields.place} onChange={(place) => change({ place })} search={searchPlaces} max={1} disabled={busy} />
 				</>
 			) : null}
@@ -227,9 +225,10 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 						</label>
 					</>
 				) : null}
-				{state.claude === "free" ? <p>{t("costFree")}</p> : state.claude === "site" ? <p>{t("costSite")}</p> : state.claude === "own" ? <p>{t(state.shared.claude ? "costShared" : "cost")}</p> : null}
+				{state.free === "change" ? <p>{t("freeChange")}</p> : null}
+				{state.claude === "free" ? state.free === "change" ? null : <p>{t("costFree")}</p> : state.claude === "site" ? <p>{t("costSite")}</p> : state.claude === "own" ? <p>{t(state.shared.claude ? "costShared" : "cost")}</p> : null}
 				{state.claude !== null && state.hasApify ? <p>{t(state.shared.apify ? "apifyShared" : "apifyOwn")}</p> : null}
-				{state.claude === null && state.signedIn && !offered ? <p>{t.rich(state.free === "used" ? "usedFree" : "needClaude", { keys })}</p> : null}
+				{state.claude === null && state.signedIn && !offered && state.free !== "change" ? <p>{t.rich(state.free === "used" ? "usedFree" : "needClaude", { keys })}</p> : null}
 				{state.signedIn && !state.hasApify ? <p className="text-text-secondary">{t.rich("needApify", { keys })}</p> : null}
 				{state.signedIn ? null : <p>{t(state.free === "account" ? "signUpFree" : "signUpKeys")}</p>}
 			</div>

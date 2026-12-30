@@ -2,15 +2,17 @@
 
 /**
  * The last first-visit question: the pipeline made from the answers is there, and Claude can write its
- * plan. It runs only when the button is pressed, and goes on after the window has closed: messages say
+ * plan. It runs only when the button is pressed. Where their pages show more than one thing the videos
+ * can be about, they say which first; the rest goes on after the window has closed: messages say
  * when it starts, is done or stopped. The same work can be started later in the pipeline's Plan link.
  */
 
 import { Button, DialogFooter } from "@actioneditor/ui";
 import { useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
-import { loadResearch, ResearchRefused } from "@/lib/business/client";
-import type { ResearchState } from "@/lib/business/client-plan";
+import { type Direction, PlanDirection } from "@/components/plans/plan-direction";
+import { changeResearch, loadResearch, ResearchRefused, runResearchStep } from "@/lib/business/client";
+import { needsDirection, type ResearchState } from "@/lib/business/client-plan";
 import { makeResearch } from "@/lib/business/run-research";
 import { joinNewsletter } from "@/lib/onboarding/client";
 import { KEYS_HREF } from "@/lib/pages/plan-browser";
@@ -31,10 +33,13 @@ export function FirstPlanStep({ first, onDone }: { first: FirstPlan; onDone: () 
 	const locale = useLocale();
 	const [join, setJoin] = useState(false);
 	const [starting, setStarting] = useState(false);
-	const [failed, setFailed] = useState(false);
-	const { plan, research } = first;
+	const [failed, setFailed] = useState("");
+	const [research, setResearch] = useState(first.research);
+	const [direction, setDirection] = useState<Direction>({ chosen: [], words: "" });
+	const { plan } = first;
+	const choosing = needsDirection(research);
 	const offered = research.free === "newsletter";
-	const able = research.claude !== null || (offered && join);
+	const able = (research.claude !== null || (offered && join)) && (!choosing || direction.chosen.length > 0 || direction.words.trim() !== "");
 
 	const work = async (from: ResearchState) => {
 		const { addNotification: say, removeNotification: drop } = useNotificationStore.getState();
@@ -52,7 +57,7 @@ export function FirstPlanStep({ first, onDone }: { first: FirstPlan; onDone: () 
 
 	const start = async () => {
 		setStarting(true);
-		setFailed(false);
+		setFailed("");
 		try {
 			let from = research;
 			if (offered && research.claude === null) {
@@ -60,16 +65,24 @@ export function FirstPlanStep({ first, onDone }: { first: FirstPlan; onDone: () 
 				from = await loadResearch(plan);
 				if (from.claude === null) throw new Error("no key to write it with");
 			}
+			if (choosing) from = await changeResearch(plan, direction);
+			else if (from.offered.length === 0) from = await runResearchStep(plan, "business", locale);
+			setResearch(from);
+			if (needsDirection(from)) {
+				setStarting(false);
+				return;
+			}
 			void work(from);
 			onDone();
-		} catch {
-			setFailed(true);
+		} catch (err) {
+			setFailed(err instanceof ResearchRefused && err.key ? words("keyProblem", { problem: err.problem }) : t("notStarted"));
 			setStarting(false);
 		}
 	};
 
 	return (
 		<>
+			{choosing ? <PlanDirection offered={research.offered} value={direction} onChange={setDirection} disabled={starting} /> : null}
 			<div className="flex flex-col gap-2 text-2 text-text-primary">
 				{offered ? (
 					<>
@@ -93,11 +106,14 @@ export function FirstPlanStep({ first, onDone }: { first: FirstPlan; onDone: () 
 					</p>
 				)}
 				{(research.claude || offered) && research.hasApify ? <p>{words(research.shared.apify ? "apifyShared" : "apifyOwn")}</p> : null}
-				{able || offered ? null : <p>{t("again")}</p>}
+				{research.claude || offered ? null : <p>{t("again")}</p>}
 			</div>
+			<p role="status" className="text-2 text-text-primary empty:hidden">
+				{starting && !choosing ? t("looking") : ""}
+			</p>
 			{failed ? (
 				<p role="alert" className="text-2 text-red-11">
-					{t("notStarted")}
+					{failed}
 				</p>
 			) : null}
 			<DialogFooter className="gap-2">
@@ -106,7 +122,7 @@ export function FirstPlanStep({ first, onDone }: { first: FirstPlan; onDone: () 
 				</Button>
 				{research.claude || offered ? (
 					<Button disabled={starting || !able} onClick={() => void start()}>
-						{t("make")}
+						{t(choosing ? "write" : "make")}
 					</Button>
 				) : null}
 			</DialogFooter>

@@ -11,8 +11,12 @@
 	"website": "网站",
 	"accounts": "社交主页",
 	"accountsAbout": "每行一个地址，最多 {max} 个。",
-	"industry": "行业",
-	"industryPlaceholder": "留空则由 Claude 判断",
+	"directions": "视频应该讲什么？",
+	"directionsAbout": "这些是 Claude 在页面上找到的主题。请选一个，最多 {max} 个。",
+	"directionWords": "用你自己的话说（可选）",
+	"directionPlaceholder": "种菜，而不是草坪",
+	"choose": "请选择视频的主题，或用你自己的话说明，然后再次点击按钮。",
+	"freeChange": "你可以免费更改一次视频主题，并重新撰写计划。",
 	"place": "城市、州或国家",
 	"placePlaceholder": "留空表示全球",
 	"world": "全球",
@@ -20,11 +24,12 @@
 	"problems": {
 		"website": "这不是网站地址。请试试 example.com 这样的地址。",
 		"accounts": "其中有一个不是社交主页的地址。",
-		"industry": "请从列表中选择行业。",
+		"industry": "Claude 无法判断这是关于什么的。请用你自己的话说明。",
 		"area": "请从列表中选择地点。",
 		"pages": "请添加网站或至少一个主页。",
 		"running": "已在运行。",
-		"used": "您的免费分析已用完。"
+		"used": "您的免费分析已用完。",
+		"same": "请先选择其他主题：免费的这次用于新的方向。"
 	},
 	"make": "运行分析",
 	"update": "再次运行",
@@ -32,7 +37,7 @@
 		"accounts": "第 {n} 步（共 {total} 步）：正在查找该行业的热门账号。请保持此页面打开。",
 		"posts": "第 {n} 步（共 {total} 步）：正在读取帖子。请保持此页面打开。",
 		"plan": "第 {n} 步（共 {total} 步）：Claude 正在撰写，可能需要五分钟。",
-		"business": "第 {n} 步（共 {total} 步）：正在确定行业和地区。请保持此页面打开。"
+		"business": "第 {n} 步，共 {total} 步：正在阅读页面以了解其主题。请保持此页面打开。"
 	},
 	"skipped": {
 		"accounts": "没有查找新的热门账号。",
@@ -166,7 +171,7 @@
 	"saving": "正在保存…",
 	"saved": "已保存。",
 	"made": "分析已完成。",
-	"costFree": "这一次免费：使用本站的 Claude 密钥运行。以后的分析使用您自己的密钥。",
+	"costFree": "这次免费：使用本站的 Claude 密钥。你可以免费更改一次主题。之后的分析使用你自己的密钥。",
 	"freeNewsletter": "订阅我们的通讯，第一次分析免费：您的帖子、您的竞争对手，以及接下来可以发什么的创意。以后的分析使用您自己的 Claude 和 Apify 密钥。",
 	"joinNewsletter": "给我发送通讯。我可以随时退订。",
 	"usedFree": "您的免费分析已用完。要继续运行，请在<keys>设置 → 密钥</keys>中添加您自己的 Claude 密钥。",

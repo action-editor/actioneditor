@@ -29,6 +29,8 @@ export interface ClientReport {
 	rules: ContentPlan["rules"];
 	ownPosts: RankedPost[];
 	marketPosts: RankedPost[];
+	/** Addresses of the market's posts that teach nothing, such as family news: not shown when posts are read again either. */
+	offSubject?: string[];
 	/** When the posts were read again after the report was made. */
 	postsAt?: string;
 	/** Missing from a report made before this was kept. */
@@ -46,19 +48,22 @@ export interface ResearchState {
 	website: string;
 	accounts: TypedAccount[];
 	goals: Goal[];
-	/** Empty: Claude finds it, and the area, on the business's own pages. */
-	industry: string;
+	/** What the videos can be about, as Claude found it on the business's own pages; empty before it looked. */
+	offered: string[];
+	/** The ones of those that were picked. */
+	chosen: string[];
+	/** What they are to be about in the person's own words. */
+	words: string;
 	area: string;
 	/** The area's name; empty for the whole world. */
 	place: string;
 	madeAt: string | null;
 	running: boolean;
-	industries: Array<{ id: string; label: string }>;
 	signedIn: boolean;
 	/** Whose Claude key the work runs on for this person: their own, the site's because they own it, or the site's for the one plan everybody gets; null: none. */
 	claude: "own" | "site" | "free" | null;
-	/** On a site that researches one plan for free, what this person's is waiting for, or that they had it; null: nothing, or the site gives none. */
-	free: "account" | "newsletter" | "used" | null;
+	/** On a site that researches one plan for free, what this person's is waiting for, that they had it, or that they had it and may have this plan made once more for another direction; null: nothing, or the site gives none. */
+	free: "account" | "newsletter" | "change" | "used" | null;
 	hasApify: boolean;
 	/** The key is one somebody shared with them, who pays for the work: beside `claude: "own"` and `hasApify`. */
 	shared: { claude: boolean; apify: boolean };
@@ -68,8 +73,15 @@ export interface ResearchState {
 export const CLIENT_STEPS = ["business", "accounts", "posts", "plan"] as const;
 export type ClientStep = (typeof CLIENT_STEPS)[number];
 
-/** The steps that are left to do: Claude is not asked what the person said, and posts are read by Apify alone. */
-export const stepsFor = (state: Pick<ResearchState, "industry" | "hasApify">): ClientStep[] => CLIENT_STEPS.filter((step) => (step !== "business" || !state.industry) && (step !== "posts" || state.hasApify));
+/** Of the directions Claude found, the most a plan is made for. */
+export const MAX_CHOSEN = 2;
+export const MAX_WORDS = 200;
+
+/** There is more than one thing the videos can be about, and nobody said which. */
+export const needsDirection = (s: Pick<ResearchState, "offered" | "chosen" | "words">): boolean => s.offered.length > 1 && s.chosen.length === 0 && !s.words;
+
+/** The steps that are left to do: Claude looks once at what the videos can be about, and posts are read by Apify alone. */
+export const stepsFor = (state: Pick<ResearchState, "offered" | "hasApify">): ClientStep[] => CLIENT_STEPS.filter((step) => (step !== "business" || state.offered.length === 0) && (step !== "posts" || state.hasApify));
 
 /** Something sold at the foot of a plan the site's owner made. */
 export interface PlanPackage {

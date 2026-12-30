@@ -133,6 +133,7 @@ const SCHEMA = object({
 	ideas: list(object({ opening: text, style: text, format: text, platform: text, why: text, source_url: text })),
 	rules: list(object({ rule: text, source_url: text })),
 	posts: WEB_POSTS,
+	off_subject: list(text),
 });
 
 const NUMBERS = ["views", "likes", "comments", "shares"] as const;
@@ -166,7 +167,7 @@ export async function makePlan(db: SupabaseClient, userId: string, language: str
 	let found: WebPost[];
 	try {
 		const posts = await postNumbers(db, userId);
-		({ plan, found } = await askForPlan(db, (q) => askSiteAi(db, userId, "content_plan", q), { industry: state.industry, area: state.area, language, pages, goals, places: profile.places.map((p) => p.label), market: state.market, before: state.plan?.ideas ?? [], ownPosts: posts.own.posts, marketPosts: posts.market.posts }));
+		({ plan, found } = await askForPlan(db, (q) => askSiteAi(db, userId, "content_plan", q), { industries: [state.industry], area: state.area, language, pages, goals, places: profile.places.map((p) => p.label), market: state.market, before: state.plan?.ideas ?? [], ownPosts: posts.own.posts, marketPosts: posts.market.posts }));
 	} catch (err) {
 		const { error } = await db.from(PLANS).update({ started_at: null }).eq("user_id", userId).eq("started_at", startedAt);
 		if (error) console.warn("[business] plan not freed:", error.message);
@@ -189,7 +190,10 @@ export interface Made {
 }
 
 export interface Ask {
-	industry: string;
+	/** One, or two when the videos are to be about two things. */
+	industries: string[];
+	/** What the videos are to be about, as the person chose or said it. */
+	direction?: { chosen: readonly string[]; words: string };
 	area: string;
 	language: string;
 	pages: string[];
@@ -217,9 +221,17 @@ export function watchList(chosen: Made["watch"], best: readonly string[]): Made[
 	return [...chosen.filter((w) => must.has(w.account_id) || room-- > 0), ...missing].slice(0, WATCH);
 }
 
+/** Pure: lists as one, the first of each, then the second of each; what is in more than one is there once. */
+export function inTurn<T>(lists: readonly (readonly T[])[], key: (item: T) => string): T[] {
+	const longest = Math.max(0, ...lists.map((l) => l.length));
+	return [...new Map(Array.from({ length: longest }, (_, n) => lists.flatMap((l) => l.slice(n, n + 1))).flat().map((item) => [key(item), item])).values()];
+}
+
 /** One business's plan from Claude, checked but not kept. */
-export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): Promise<{ plan: Made; found: WebPost[] }> {
-	const [industries, { accounts }] = await Promise.all([listIndustries(db), industryAccounts(db, a.industry, a.area)]);
+export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): Promise<{ plan: Made; found: WebPost[]; offSubject: string[] }> {
+	const [industries, ...kept] = await Promise.all([listIndustries(db), ...a.industries.map(async (i) => (await industryAccounts(db, i, a.area)).accounts)]);
+	const accounts = inTurn(kept, (o) => o.id);
+	const subjects = [...(a.direction?.chosen ?? []), ...(a.direction?.words ? [a.direction.words] : [])];
 	const own = new Set(a.pages.map(subjectOf));
 	const didBest = new Set(a.marketPosts.map((p) => p.accountId));
 	const others = accounts
@@ -235,7 +247,10 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 		system: `You plan short videos and posts for one business, from its public pages and from what works in its industry. ${UNTRUSTED} Say only what the pages show. Never state a number, result, award or client that no page you read states. Do not put a private person's details in the plan.`,
 		prompt: [
 			`The business's own pages:\n${a.pages.join("\n")}`,
-			`Industry: ${industries.find((i) => i.id === a.industry)?.label ?? a.industry}.${a.places.length ? ` Where: ${a.places.join("; ")}.` : ""}${a.goals.length ? ` Goals: ${a.goals.map((g) => GOAL_WORDS[g]).join(", ")}.` : ""}`,
+			`Industry: ${a.industries.map((id) => industries.find((i) => i.id === id)?.label ?? id).join("; ")}.${a.places.length ? ` Where: ${a.places.join("; ")}.` : ""}${a.goals.length ? ` Goals: ${a.goals.map((g) => GOAL_WORDS[g]).join(", ")}.` : ""}`,
+			subjects.length
+				? `The person chose what their videos are to be about: ${subjects.map((s) => JSON.stringify(s)).join(" and ")}. That comes before what their pages or the industry say most about: the summary, the audience and every idea are about it, and another subject of theirs comes in only where it serves it. An account or a post below that has nothing to teach about it is left out.`
+				: "",
 			"Read the website first, then try each profile. When a profile cannot be opened, one search for its address may show what is public. Another account with the same name is not theirs: leave it out.",
 			others.length ? `Accounts in this industry (id: name, address, what they do):\n${others.map((o, i) => `${i + 1}: ${o.name}, ${o.profileUrl}, ${[o.about, o.style].filter(Boolean).join("; ")}`).join("\n")}` : "",
 			`Write in ${a.language}, in plain words, except the address and id values.`,
@@ -248,7 +263,7 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 			a.market.length ? `Working in this industry now, from pages read before:\n${a.market.map((m) => `- ${m.what} (${m.sourceUrl})`).join("\n")}` : "",
 			webPostsAsk("of their own profiles above"),
 			measured.length ? `Their own posts that did best (times what the account usually gets):\n${best(measured)}\nSay in works what these show, and build on it in the ideas.` : "",
-			a.marketPosts.length ? `Posts of accounts in this industry that did best (times what that account usually gets, or the numbers a page gave):\n${best(a.marketPosts)}\nWhere one of these shows a way of filming that fits this business, use it for an idea about something of its own: aim for four such ideas, each from a different post, with that post as source_url and what it did in why. Leave out a post that has nothing to teach here.` : "",
+			a.marketPosts.length ? `Posts of accounts in this industry that did best (times what that account usually gets, or the numbers a page gave):\n${best(a.marketPosts)}\nWhere one of these shows a way of filming that fits this business, use it for an idea about something of its own: aim for four such ideas, each from a different post, with that post as source_url and what it did in why. Leave out a post that has nothing to teach here.\noff_subject: the addresses of those posts that nobody in this industry could learn from, such as family news, a private occasion or another subject; an empty list when there are none.` : "off_subject: an empty list.",
 			openings(1).length ? `They liked these ideas. Make more in that spirit:\n${openings(1).join("\n")}` : "",
 			openings(-1).length ? `They turned these down. Leave out ideas like them:\n${openings(-1).join("\n")}` : "",
 			a.before.length ? `Do not repeat an opening they were already given:\n${a.before.slice(0, 60).map((i) => `- ${i.opening}`).join("\n")}` : "",
@@ -273,6 +288,8 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 	const platforms = new Set(PROFILE_PLATFORMS.map((p) => p.id));
 	// Pages the shared search was given, and posts read with their numbers: their addresses are known.
 	const known = new Set([...a.market.map((m) => m.sourceUrl), ...[...a.ownPosts, ...a.marketPosts].map((p) => p.url)].filter(Boolean));
+	const off = new Set((Array.isArray(said.off_subject) ? said.off_subject : []).filter((url) => a.marketPosts.some((p) => p.url === url)));
+	const teaches = new Set(a.marketPosts.filter((p) => !off.has(p.url)).map((p) => p.accountId));
 	const plan: Made = {
 		summary: line(said.summary, 900),
 		audience: line(said.audience, 160).replace(/[.]$/, ""),
@@ -286,7 +303,7 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 			if (!account || picked.has(account.id)) return [];
 			picked.add(account.id);
 			return [{ account_id: account.id, why: line(w.why, 300) }];
-		}), others.filter((o) => didBest.has(o.id)).map((o) => o.id)),
+		}), others.filter((o) => teaches.has(o.id)).map((o) => o.id)),
 		ideas: perPage(rows("ideas", 10).flatMap((i) => {
 			const said = line(i.opening, 200);
 			// Marks around the whole line go; a line that quotes someone keeps its own.
@@ -297,5 +314,5 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 		rules: rows("rules", 6).flatMap((r) => (line(r.rule, 300) && source(r.source_url) ? [{ rule: line(r.rule, 300), source_url: source(r.source_url) }] : [])),
 	};
 	if (!plan.summary || plan.ideas.length === 0) throw new Error("the plan came back empty");
-	return { plan, found: webPosts(json, seen) };
+	return { plan, found: webPosts(json, seen), offSubject: [...off] as string[] };
 }

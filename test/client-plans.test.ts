@@ -6,8 +6,8 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { AccessInputError, checkProductShape } from "../lib/access/types";
-import { type ClientStep, HELPS, helpFor, pageSteerId, planOfPage, stepsFor, usualViews } from "../lib/business/client-plan";
-import { changeResearch, claudeFor, ideasOnPage, planPackages, researchState, runResearchStep, shownResearch, startFromProfiles } from "../lib/business/client-plan-store";
+import { type ClientStep, HELPS, helpFor, needsDirection, pageSteerId, planOfPage, stepsFor, usualViews } from "../lib/business/client-plan";
+import { changeResearch, claudeFor, freshenReport, ideasOnPage, planPackages, researchState, runResearchStep, shownResearch, startFromProfiles } from "../lib/business/client-plan-store";
 import { planSteerId } from "../lib/business/plan";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 import { seal } from "../lib/credentials/seal";
@@ -81,7 +81,7 @@ const answer = (opening = "What $900k buys here") => ({
 async function typed(db: FakeTables, pageId = OWN_PAGE): Promise<void> {
 	await changeResearch(db.client, pageId, { website: "homes.com", accounts: ["https://www.instagram.com/janehomes"], goals: ["sell-services", "nonsense"], industry: "real-estate", area: "world" });
 	const row = db.tables.plan_research.find((r) => r.page_id === pageId);
-	Object.assign(row ?? {}, { posts: [], report: null, made_at: null, started_at: null });
+	Object.assign(row ?? {}, { posts: [], report: null, made_at: null, started_at: null, offered: [], chosen: [], words: "", made_for: null });
 }
 const run = (db: FakeTables, who: string, step: ClientStep = "plan", language = "English", pageId = OWN_PAGE) => runResearchStep(db.client, who, pageId, step, language);
 const user = (db: FakeTables, id: string) => db.tables.users.find((u) => u.id === id) as Record<string, unknown>;
@@ -93,7 +93,7 @@ test("what is typed about a business is checked and kept, a part at a time", asy
 	await typed(db);
 	await changeResearch(db.client, OWN_PAGE, { goals: ["get-leads"] });
 	const state = await researchState(db.client, MAKER, OWN_PAGE);
-	assert.deepEqual([state.website, state.accounts[0].handle, state.goals, state.industry, state.madeAt, state.signedIn], ["https://homes.com", "janehomes", ["get-leads"], "real-estate", null, true]);
+	assert.deepEqual([state.website, state.accounts[0].handle, state.goals, state.words, state.madeAt, state.signedIn], ["https://homes.com", "janehomes", ["get-leads"], "", null, true]);
 	assert.equal(db.tables.plan_research.length, 1);
 	// A pipeline's profiles start a plan nobody gave any, and never replace what was typed.
 	await startFromProfiles(db.client, OWN_PAGE, ["https://www.instagram.com/another"]);
@@ -205,9 +205,113 @@ test("a plan that fails leaves the last one, and the next does not repeat it", a
 	assert.match(sent.at(-1)?.prompt ?? "", /already given:\\n- What \$900k buys here/);
 });
 
+/** What Claude says a business's videos can be about. */
+const found = (...directions: Array<[name: string, industry: string, add?: string]>) => ({
+	stop_reason: "end_turn",
+	content: [{ type: "text", text: JSON.stringify({ industries: ["real-estate"], new_industry: "", reach: "unknown", places: [], directions: directions.map(([name, industry, new_industry = ""]) => ({ name, industry, new_industry })) }) }],
+	usage: { input_tokens: 9, output_tokens: 9 },
+});
+const plan = (db: FakeTables, pageId = OWN_PAGE) => db.tables.plan_research.find((r) => r.page_id === pageId) as Record<string, unknown>;
+const industries = (db: FakeTables) => db.tables.site_industries.map((i) => i.id);
+
+test("the person picks what the plan is about, two things at most, and only what they pick becomes an industry", async () => {
+	const db = world();
+	await typed(db);
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY);
+	reply = () => found(["Selling homes", "real-estate"], ["Growing food", "", "Home food growing"], ["Cooking", "", "Home cooking"], ["No industry", ""]);
+	await run(db, MAKER, "business");
+	const state = async () => researchState(db.client, MAKER, OWN_PAGE);
+	assert.deepEqual([(await state()).offered, needsDirection(await state())], [["Selling homes", "Growing food", "Cooking"], true]);
+	assert.ok(!industries(db).includes("home-food-growing"));
+	// Asked once.
+	const asked = sent.length;
+	await run(db, MAKER, "business");
+	assert.equal(sent.length, asked);
+	await changeResearch(db.client, OWN_PAGE, { chosen: ["Growing food", "made up", "Selling homes", "Cooking"], words: " Not  lawns " });
+	assert.deepEqual([(await state()).chosen, (await state()).words, needsDirection(await state())], [["Selling homes", "Growing food"], "Not lawns", false]);
+	await changeResearch(db.client, OWN_PAGE, { chosen: ["Growing food"] });
+	assert.deepEqual([plan(db).industry, industries(db).includes("home-food-growing"), industries(db).includes("home-cooking")], ["home-food-growing", true, false]);
+	reply = () => answer();
+	await run(db, MAKER);
+	const prompt = sent.at(-1)?.prompt ?? "";
+	assert.match(prompt, /what their videos are to be about: \\"Growing food\\" and \\"Not lawns\\"/);
+	assert.match(prompt, /Industry: Home food growing\./);
+});
+
+test("their own words alone are looked up again, and other pages start over", async () => {
+	const db = world();
+	await typed(db);
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY);
+	reply = () => found(["Selling homes", "real-estate"], ["Renting", "real-estate"]);
+	await run(db, MAKER, "business");
+	await changeResearch(db.client, OWN_PAGE, { chosen: [], words: "Growing food" });
+	assert.deepEqual(plan(db).offered, []);
+	reply = () => found(["Growing food", "", "Home food growing"], ["Selling homes", "real-estate"]);
+	await run(db, MAKER, "business");
+	assert.match(sent.at(-1)?.prompt ?? "", /to be about: \\"Growing food\\"/);
+	assert.deepEqual([plan(db).industry, needsDirection(await researchState(db.client, MAKER, OWN_PAGE))], ["home-food-growing", false]);
+	// Saving the same again changes nothing.
+	await changeResearch(db.client, OWN_PAGE, { website: "homes.com", accounts: ["https://www.instagram.com/janehomes"], chosen: [], words: "Growing food" });
+	assert.equal((plan(db).offered as unknown[]).length, 2);
+	await changeResearch(db.client, OWN_PAGE, { website: "other.com" });
+	assert.deepEqual([plan(db).offered, plan(db).words], [[], "Growing food"]);
+	// One subject needs no choice.
+	await changeResearch(db.client, OWN_PAGE, { words: "" });
+	reply = () => found(["Selling homes", "real-estate"]);
+	await run(db, MAKER, "business");
+	assert.deepEqual([plan(db).chosen, plan(db).industry], [["Selling homes"], "real-estate"]);
+});
+
+test("the free analysis can be made once more, for another direction", async () => {
+	const db = world({ free_plans_on: true });
+	await typed(db);
+	reply = () => found(["Selling homes", "real-estate"], ["Renting", "real-estate"]);
+	await run(db, MAKER, "business");
+	await changeResearch(db.client, OWN_PAGE, { chosen: ["Selling homes"] });
+	reply = () => answer();
+	await run(db, MAKER);
+	const key = async () => {
+		const { claude, free } = await researchState(db.client, MAKER, OWN_PAGE);
+		return { claude, free };
+	};
+	assert.deepEqual(await key(), { claude: null, free: "change" });
+	await assert.rejects(run(db, MAKER), /same/);
+	// Not for somebody else's plan, nor for another of their own.
+	assert.deepEqual(await claudeFor(db.client, MAKER), { claude: null, free: "used" });
+	await changeResearch(db.client, OWN_PAGE, { chosen: ["Renting"] });
+	assert.deepEqual(await key(), { claude: "free", free: "change" });
+	// One that fails is given back.
+	reply = null;
+	await assert.rejects(run(db, MAKER));
+	assert.deepEqual(await key(), { claude: "free", free: "change" });
+	reply = () => answer("Rent it out");
+	await run(db, MAKER);
+	assert.deepEqual([sent.at(-1)?.key, await key()], [SITE_KEY, { claude: null, free: "used" }]);
+	await changeResearch(db.client, OWN_PAGE, { chosen: ["Selling homes"] });
+	await assert.rejects(run(db, MAKER), /Add your .* key/);
+});
+
+test("a post of family news is neither shown nor a reason to watch its account, also when posts are read again", async () => {
+	const db = world();
+	await typed(db);
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY);
+	const baby = "https://www.instagram.com/p/a13";
+	reply = () => {
+		const said = answer();
+		const text = said.content[1] as { text: string };
+		text.text = JSON.stringify({ ...JSON.parse(text.text), watch: [], off_subject: [baby, "https://elsewhere.example/"] });
+		return said;
+	};
+	await run(db, MAKER);
+	const report = async () => (await shownResearch(db.client, OWN_PAGE, "x")).research?.report;
+	assert.deepEqual([(await report())?.marketPosts, (await report())?.watch, (await report())?.offSubject], [[], [], [baby]]);
+	await freshenReport(db.client, MAKER, OWN_PAGE);
+	assert.deepEqual((await report())?.marketPosts, []);
+});
+
 test("only the steps that are left to do are asked for", () => {
-	assert.deepEqual(stepsFor({ industry: "", hasApify: true }), ["business", "accounts", "posts", "plan"]);
-	assert.deepEqual(stepsFor({ industry: "real-estate", hasApify: false }), ["accounts", "plan"]);
+	assert.deepEqual(stepsFor({ offered: [], hasApify: true }), ["business", "accounts", "posts", "plan"]);
+	assert.deepEqual(stepsFor({ offered: ["Homes"], hasApify: false }), ["accounts", "plan"]);
 });
 
 test("a plan steers the pipelines of its own people, what the client approved first and never what they turned down", async () => {

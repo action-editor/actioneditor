@@ -11,8 +11,12 @@
 	"website": "Website",
 	"accounts": "Social profiles",
 	"accountsAbout": "One address on each line, {max} at most.",
-	"industry": "Industry",
-	"industryPlaceholder": "Leave empty and Claude works it out",
+	"directions": "What should the videos be about?",
+	"directionsAbout": "Claude found these on the pages. Pick one, or {max} at most.",
+	"directionWords": "In your own words (optional)",
+	"directionPlaceholder": "Growing food, not lawns",
+	"choose": "Pick what the videos should be about, or say it in your own words. Then press the button again.",
+	"freeChange": "You can change what the videos are about once and have the plan written again for free.",
 	"place": "City, state or country",
 	"placePlaceholder": "Leave empty for the whole world",
 	"world": "Worldwide",
@@ -20,11 +24,12 @@
 	"problems": {
 		"website": "That is not a website address. Try one like example.com.",
 		"accounts": "One of the profiles is not an address of a social profile.",
-		"industry": "Pick an industry from the list.",
+		"industry": "Claude could not tell what this is about. Say it in your own words.",
 		"area": "Pick a place from the list.",
 		"pages": "Add a website or at least one profile.",
 		"running": "It is running already.",
-		"used": "Your free analysis is used."
+		"used": "Your free analysis is used.",
+		"same": "Pick something else first: the free one is for a new direction."
 	},
 	"make": "Run the analysis",
 	"update": "Run it again",
@@ -32,7 +37,7 @@
 		"accounts": "Step {n} of {total}: finding top accounts in this industry. Keep this page open.",
 		"posts": "Step {n} of {total}: reading posts. Keep this page open.",
 		"plan": "Step {n} of {total}: Claude is writing it up. This can take five minutes.",
-		"business": "Step {n} of {total}: finding the industry and the area. Keep this page open."
+		"business": "Step {n} of {total}: reading the pages to see what they are about. Keep this page open."
 	},
 	"skipped": {
 		"accounts": "No new top accounts were looked up.",
@@ -166,7 +171,7 @@
 	"saving": "Saving…",
 	"saved": "Saved.",
 	"made": "The analysis is done.",
-	"costFree": "This one is free: it runs on this site's Claude key. Later ones run on your own keys.",
+	"costFree": "This one is free: it runs on this site's Claude key. You can change its direction once for free. Later ones run on your own keys.",
 	"freeNewsletter": "Your first analysis is free with our newsletter: your posts, your competitors and ideas for what to post next. Later ones run on your own Claude and Apify keys.",
 	"joinNewsletter": "Send me the newsletter. I can leave it any time.",
 	"usedFree": "Your free analysis is used. To run more, add your own Claude key under <keys>Settings → Keys</keys>.",

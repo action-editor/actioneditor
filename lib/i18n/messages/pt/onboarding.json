@@ -58,6 +58,8 @@
 		"open": "Abrir o plano",
 		"failed": "Seu plano não foi concluído",
 		"again": "Você pode iniciá-lo quando quiser no pipeline, em Link do plano.",
-		"notStarted": "Não foi possível iniciar. Tente de novo ou escolha Agora não."
+		"notStarted": "Não foi possível iniciar. Tente de novo ou escolha Agora não.",
+		"looking": "Lendo o que você adicionou. Pode levar um minuto.",
+		"write": "Escrever meu plano"
 	}
 }

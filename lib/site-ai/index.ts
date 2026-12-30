@@ -26,7 +26,7 @@ export const SITE_AI_USES = {
 	/** The research of a plan page, for the site's owner alone (client-plan-store.ts): pressing the button is the switch. */
 	client_plan: { column: null, perAccount: Number.POSITIVE_INFINITY },
 	/** The one plan researched for free for everybody who says yes to the newsletter: four questions, and as many again when a step fails. */
-	free_plan: { column: "free_plans_on", perAccount: 8 },
+	free_plan: { column: "free_plans_on", perAccount: 16 },
 } as const;
 export type SiteAiUse = keyof typeof SITE_AI_USES;
 

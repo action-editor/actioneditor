@@ -58,6 +58,8 @@
 		"open": "Abrir el plan",
 		"failed": "Tu plan no se terminó",
 		"again": "Puedes iniciarlo cuando quieras en el pipeline, en Enlace del plan.",
-		"notStarted": "No se pudo iniciar. Inténtalo de nuevo o elige Ahora no."
+		"notStarted": "No se pudo iniciar. Inténtalo de nuevo o elige Ahora no.",
+		"looking": "Leyendo lo que añadiste. Puede tardar un minuto.",
+		"write": "Escribir mi plan"
 	}
 }

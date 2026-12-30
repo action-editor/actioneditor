@@ -320,12 +320,17 @@ interface FirstPlanSite {
 	fails?: boolean;
 	/** An Apify key somebody shared with them. */
 	apify?: boolean;
+	/** What Claude finds the videos can be about, what is picked and what is typed. */
+	finds: string[];
+	offered: string[];
+	chosen: string[];
+	words: string;
 }
 
 /** The pipeline a person gets from signing up, and its plan's research. */
 async function firstPlan(page: Page, over: Partial<FirstPlanSite> = {}): Promise<FirstPlanSite> {
-	const f: FirstPlanSite = { claude: "free", free: null, steps: [], made: 0, ...over };
-	const state = () => ({ website: "https://garden.example", accounts: [], goals: [], industry: "gaming", area: "world", place: "", madeAt: null, running: false, industries: [], signedIn: true, claude: f.claude, free: f.free, hasApify: f.apify === true, shared: { claude: false, apify: f.apify === true } });
+	const f: FirstPlanSite = { claude: "free", free: null, steps: [], made: 0, finds: ["Selling plants"], offered: [], chosen: [], words: "", ...over };
+	const state = () => ({ website: "https://garden.example", accounts: [], goals: [], offered: f.offered, chosen: f.chosen, words: f.words, area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: f.claude, free: f.free, hasApify: f.apify === true, shared: { claude: false, apify: f.apify === true } });
 	const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 	await page.route(`${HARNESS_ORIGIN}/api/account/onboarding/pipeline`, (route) => {
 		f.made++;
@@ -335,9 +340,14 @@ async function firstPlan(page: Page, over: Partial<FirstPlanSite> = {}): Promise
 		Object.assign(f, { claude: "free", free: null });
 		return route.fulfill(json({}));
 	});
-	await page.route(`${HARNESS_ORIGIN}/api/plan/indoorgarden-abcde/research`, (route) => route.fulfill(json(state())));
+	await page.route(`${HARNESS_ORIGIN}/api/plan/indoorgarden-abcde/research`, (route) => {
+		if (route.request().method() === "PATCH") Object.assign(f, route.request().postDataJSON());
+		return route.fulfill(json(state()));
+	});
 	await page.route(`${HARNESS_ORIGIN}/api/plan/indoorgarden-abcde/research/run`, (route) => {
-		f.steps.push((route.request().postDataJSON() as { step: string }).step);
+		const { step } = route.request().postDataJSON() as { step: string };
+		f.steps.push(step);
+		if (step === "business" && !f.fails) Object.assign(f, { offered: f.finds, chosen: f.finds.length === 1 ? f.finds : [] });
 		return route.fulfill(f.fails ? json({ error: "no" }, 502) : json({ ...state(), failed: [] }));
 	});
 	return f;
@@ -358,7 +368,26 @@ test("their pipeline is made once, and Make my plan writes its plan after the wi
 	await press(page, "Make my plan");
 	await expect(dialog(page)).toHaveCount(0);
 	await expect.poll(() => messages(page)).toEqual(["Your plan is ready"]);
-	expect([f.steps, f.made, site.saves]).toEqual([["accounts", "plan"], 1, [{ done: true }]]);
+	expect([f.steps, f.made, site.saves]).toEqual([["business", "accounts", "plan"], 1, [{ done: true }]]);
+});
+
+test("someone whose pages are about several things says which the plan is for, before it is written", async ({ page }) => {
+	await stage(page, atSocial);
+	const f = await firstPlan(page, { finds: ["Growing food", "Healthy eating", "Garden design"] });
+	await toPlan(page);
+	await press(page, "Make my plan");
+	const write = dialog(page).getByRole("button", { name: "Write my plan" });
+	await expect(write).toBeDisabled();
+	expect(f.steps).toEqual(["business"]);
+	await dialog(page).getByLabel("Growing food").check();
+	await dialog(page).getByLabel("Healthy eating").check();
+	// Two at most.
+	await expect(dialog(page).getByLabel("Garden design")).toBeDisabled();
+	await dialog(page).getByLabel("In your own words (optional)").fill("Without a yard");
+	await write.click();
+	await expect(dialog(page)).toHaveCount(0);
+	await expect.poll(() => messages(page)).toEqual(["Your plan is ready"]);
+	expect([f.steps, f.chosen, f.words]).toEqual([["business", "accounts", "plan"], ["Growing food", "Healthy eating"], "Without a yard"]);
 });
 
 test("Not now asks Claude nothing, and leaving early still makes the pipeline", async ({ page }) => {
@@ -387,8 +416,12 @@ test("a free plan waits for the newsletter's yes, and one that fails says where 
 	await expect(make).toBeDisabled();
 	await dialog(page).getByRole("checkbox").check();
 	await make.click();
-	await expect.poll(() => messages(page)).toEqual(["Your plan was not finished"]);
+	await expect(dialog(page).getByRole("alert")).toContainText("could not be started");
 	expect(f.claude).toBe("free");
+	// Their pages can be read now, and the writing fails.
+	Object.assign(f, { offered: ["Selling plants"], chosen: ["Selling plants"] });
+	await make.click();
+	await expect.poll(() => messages(page)).toEqual(["Your plan was not finished"]);
 });
 
 test("without a Claude key to use there is no button that cannot work", async ({ page }) => {
@@ -414,14 +447,20 @@ test("Settings shows the goals, saves a change, and puts back one that was not s
 });
 
 for (const theme of ["light", "dark"] as const) {
-	for (const step of ["newsletter", "goals", "social", "business", "apify", "plan"] as const) {
+	for (const step of ["newsletter", "goals", "social", "business", "apify", "plan", "direction"] as const) {
 		test(`no critical or serious axe findings (${step}, ${theme}), and it fits a phone`, async ({ page }) => {
 			await page.setViewportSize({ width: 375, height: 667 });
-			await stage(page, { state: { ...asked, askNewsletter: step === "newsletter", goals: ["social", "business", "apify", "plan"].includes(step) ? ["sell-products"] : [] } }, { theme, askApify: step === "apify" });
+			await stage(page, { state: { ...asked, askNewsletter: step === "newsletter", goals: ["social", "business", "apify", "plan", "direction"].includes(step) ? ["sell-products"] : [] } }, { theme, askApify: step === "apify" });
 			if (step === "business") await business(page, { hasPages: true });
 			if (step === "plan") {
 				await firstPlan(page, { claude: null, free: "newsletter" });
 				await toPlan(page);
+			}
+			if (step === "direction") {
+				await firstPlan(page, { finds: ["Growing your own fresh food", "Nutrients and benefits of vegetables", "Growing microgreens and sprouts", "Seed saving and heirloom varieties"] });
+				await toPlan(page);
+				await press(page, "Make my plan");
+				await dialog(page).getByLabel("Growing your own fresh food").check();
 			}
 			if (step === "business" || step === "apify") await press(page, "Continue");
 			if (step === "apify") await skipBusiness(page);
@@ -430,7 +469,7 @@ for (const theme of ["light", "dark"] as const) {
 				await dialog(page).getByRole("combobox", { name: "Industries" }).click();
 				await expect(dialog(page).getByRole("listbox")).toBeVisible();
 			}
-			await expect(dialog(page)).toHaveAttribute("data-onboarding", step);
+			await expect(dialog(page)).toHaveAttribute("data-onboarding", step === "direction" ? "plan" : step);
 			if (step === "social") await expect(dialog(page).getByRole("link", { name: /Create an Upload-Post account/ })).toBeVisible();
 			if (step === "social") {
 				await dialog(page).getByLabel("Account 1", { exact: true }).fill("@jane");
@@ -808,7 +847,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 
 /** A plan's research on the server, with Claude's and Apify's parts played. */
 async function research(page: Page, over: Record<string, unknown> = {}) {
-	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], industry: "", area: "world", place: "", madeAt: null, running: false, industries: [{ id: "real-estate", label: "Real estate" }], signedIn: true, claude: "own", free: null, hasApify: true, shared: { claude: false, apify: false }, ...over };
+	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], offered: [], chosen: [], words: "", area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: "own", free: null, hasApify: true, shared: { claude: false, apify: false }, ...over };
 	const done = { state, saved: [] as unknown[], steps: [] as string[], joined: 0, keyWorks: true };
 	await weekly(page);
 	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/research`, (route) => {
@@ -825,7 +864,7 @@ async function research(page: Page, over: Record<string, unknown> = {}) {
 		done.steps.push(step);
 		if (!done.keyWorks) return route.fulfill(json({ error: "Claude did not accept that key.", key: true }, 400));
 		if (step === "accounts") return route.fulfill(json({}, 502));
-		if (step === "business") Object.assign(state, { industry: "real-estate" });
+		if (step === "business") Object.assign(state, { offered: ["Selling homes", "Renting", "Moving house"] });
 		if (step === "plan") Object.assign(state, { madeAt: "2026-12-29T10:00:00Z", ...(state.claude === "free" ? { claude: null, free: "used" } : {}) });
 		return route.fulfill(json({ ...state, failed: step === "posts" ? ["nychomes"] : [] }));
 	});
@@ -1030,7 +1069,7 @@ for (const theme of ["light", "dark"] as const) {
 		done.keyWorks = false;
 		await form.getByRole("button", { name: "Run the analysis" }).click();
 		await expect(form.getByRole("alert")).toHaveText("Your key could not be used: Claude did not accept that key.");
-		expect(done.saved.at(-1)).toEqual({ goals: ["get-leads"], website: "homes.com", accounts: ["https://www.instagram.com/janehomes"], industry: "", area: "world" });
+		expect(done.saved.at(-1)).toEqual({ goals: ["get-leads"], website: "homes.com", accounts: ["https://www.instagram.com/janehomes"], chosen: [], words: "", area: "world" });
 		expect(done.steps).toEqual(["business"]);
 		// With an Apify key added in another tab posts are read too; a lookup that fails stops nothing.
 		done.keyWorks = true;
@@ -1040,13 +1079,37 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(form).toContainText("Posts are read with an Apify key somebody shared with you. They pay Apify for it.");
 		await expect(form.getByRole("link", { name: "Settings → Keys" })).toHaveCount(0);
 		await form.getByRole("button", { name: "Run the analysis" }).click();
+		// What it is about is theirs to say; nothing is written before that.
+		await expect(form.getByRole("status")).toContainText("Pick what the videos should be about");
+		expect(done.steps).toEqual(["business", "business"]);
+		await form.getByLabel("Selling homes").check();
+		await form.getByLabel("Moving house").check();
+		await expect(form.getByLabel("Renting")).toBeDisabled();
+		await reads(page, `plan-direction-${theme}`);
+		await form.getByRole("button", { name: "Run the analysis" }).click();
 		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "plan"]);
+		expect(done.saved.at(-1)).toMatchObject({ chosen: ["Selling homes", "Moving house"] });
+	});
+
+	test(`a free plan can be made once more for another direction, and not for the same (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const done = await research(page, { claude: null, free: "change", hasApify: false, madeAt: "2026-12-29T10:00:00Z", offered: ["Selling homes", "Renting"], chosen: ["Selling homes"] });
+		await openPlan(page, theme, { edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null });
+		const form = page.locator("[data-plan-research]");
+		const again = form.getByRole("button", { name: "Run it again" });
+		await expect(form).toContainText("You can change what the videos are about once");
+		await expect(again).toBeDisabled();
+		await form.getByLabel("Selling homes").uncheck();
+		await form.getByLabel("Renting").check();
+		await again.click();
+		await expect.poll(() => done.steps).toEqual(["accounts", "plan"]);
 	});
 
 	test(`the first analysis is free for whoever joins the newsletter, and one made elsewhere is waited for (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);
-		const done = await research(page, { claude: null, free: "newsletter", hasApify: false, industry: "real-estate" });
+		const done = await research(page, { claude: null, free: "newsletter", hasApify: false, offered: ["Selling homes"], chosen: ["Selling homes"] });
 		await openPlan(page, theme, { edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null });
 		const form = page.locator("[data-plan-research]");
 		const run = form.getByRole("button", { name: "Run the analysis" });

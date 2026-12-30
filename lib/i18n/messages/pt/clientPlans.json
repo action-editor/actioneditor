@@ -11,8 +11,12 @@
 	"website": "Site",
 	"accounts": "Perfis sociais",
 	"accountsAbout": "Um endereço por linha, no máximo {max}.",
-	"industry": "Setor",
-	"industryPlaceholder": "Deixe em branco e o Claude descobre",
+	"directions": "Sobre o que devem ser os vídeos?",
+	"directionsAbout": "O Claude encontrou isto nas páginas. Escolha um, ou {max} no máximo.",
+	"directionWords": "Com suas próprias palavras (opcional)",
+	"directionPlaceholder": "Horta em casa, não gramado",
+	"choose": "Escolha sobre o que devem ser os vídeos ou diga com suas palavras. Depois aperte o botão de novo.",
+	"freeChange": "Você pode mudar uma vez o tema dos vídeos e ter o plano escrito de novo de graça.",
 	"place": "Cidade, estado ou país",
 	"placePlaceholder": "Deixe vazio para o mundo todo",
 	"world": "Mundo todo",
@@ -20,11 +24,12 @@
 	"problems": {
 		"website": "Isso não é o endereço de um site. Tente algo como example.com.",
 		"accounts": "Um dos perfis não é o endereço de um perfil social.",
-		"industry": "Escolha um setor da lista.",
+		"industry": "O Claude não conseguiu saber do que se trata. Diga com suas palavras.",
 		"area": "Escolha um lugar da lista.",
 		"pages": "Adicione um site ou pelo menos um perfil.",
 		"running": "Já está em andamento.",
-		"used": "Você já usou sua análise grátis."
+		"used": "Você já usou sua análise grátis.",
+		"same": "Escolha outra coisa primeiro: a análise grátis é para um tema novo."
 	},
 	"make": "Fazer a análise",
 	"update": "Fazer de novo",
@@ -32,7 +37,7 @@
 		"accounts": "Passo {n} de {total}: procurando as principais contas do setor. Deixe esta página aberta.",
 		"posts": "Passo {n} de {total}: lendo publicações. Deixe esta página aberta.",
 		"plan": "Passo {n} de {total}: o Claude está escrevendo. Pode levar cinco minutos.",
-		"business": "Passo {n} de {total}: descobrindo o setor e a região. Deixe esta página aberta."
+		"business": "Etapa {n} de {total}: lendo as páginas para ver do que tratam. Mantenha esta página aberta."
 	},
 	"skipped": {
 		"accounts": "Nenhuma nova conta de destaque foi procurada.",
@@ -166,7 +171,7 @@
 	"saving": "Salvando…",
 	"saved": "Salvo.",
 	"made": "A análise está pronta.",
-	"costFree": "Esta é grátis: usa a chave do Claude deste site. As próximas usam suas próprias chaves.",
+	"costFree": "Esta é grátis: usa a chave Claude deste site. Você pode mudar o tema uma vez de graça. As próximas usam suas próprias chaves.",
 	"freeNewsletter": "Sua primeira análise é grátis com a nossa newsletter: suas publicações, seus concorrentes e ideias para o que publicar em seguida. As próximas usam suas próprias chaves do Claude e do Apify.",
 	"joinNewsletter": "Quero receber a newsletter. Posso cancelar quando quiser.",
 	"usedFree": "Você já usou sua análise grátis. Para fazer mais, adicione sua própria chave do Claude em <keys>Configurações → Chaves</keys>.",

@@ -86,7 +86,7 @@ export const readPosts = (which: "own" | "market") => posts(ask("/api/research/p
 /** The research of the plan page at /plan/<name>. */
 const researchOf = (plan: string) => `/api/plan/${encodeURIComponent(plan)}/research`;
 /** `list`: something every good answer has. */
-async function askResearch<T extends object>(url: string, method = "GET", body?: unknown, list = "industries"): Promise<T> {
+async function askResearch<T extends object>(url: string, method = "GET", body?: unknown, list = "offered"): Promise<T> {
 	const res = await fetch(url, { method, credentials: "same-origin", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
 	const got = (await res.json().catch(() => null)) as (T & { problem?: string; error?: string; key?: boolean }) | null;
 	if (res.ok && Array.isArray((got as Record<string, unknown> | null)?.[list])) return got as T;
@@ -97,7 +97,8 @@ export interface ResearchFields {
 	/** Profile addresses. */
 	accounts: string[];
 	goals: Goal[];
-	industry: string;
+	chosen: string[];
+	words: string;
 	area: string;
 }
 export const loadResearch = (plan: string) => askResearch<ResearchState>(researchOf(plan));
