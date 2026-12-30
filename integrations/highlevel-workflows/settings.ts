@@ -273,7 +273,9 @@ export async function saveWorkflowBackend(
 	if ("error" in target) return target.error;
 	const scope = target.scope;
 	if (!change.values) {
-		if (change.provider === "huggingface") await disableWorkflowMachine(supabase, scope.scope, scope.id);
+		if (change.provider === "huggingface" && !(await disableWorkflowMachine(supabase, scope.scope, scope.id))) {
+			return "Hugging Face is still connected: the database did not answer. Try again in a minute.";
+		}
 		if (change.provider === "clore" || change.provider === "salad") {
 			// Their Clore rentals are cancelled and their SaladCloud group deleted, and the connection goes only
 			// once the provider confirmed it. Until then it is kept, turned off and marked closing: its key is the
@@ -313,7 +315,11 @@ export async function saveWorkflowBackend(
 				.catch(() => undefined);
 		}
 	}
-	return saveBackend(supabase, scope, change.provider, checked, setBy, link, target.name);
+	const problem = await saveBackend(supabase, scope, change.provider, checked, setBy, link, target.name);
+	if (problem || change.provider !== "huggingface") return problem;
+	// The Space that worked until now may be in somebody else's account. After the save: the site then calls the new one.
+	if (await disableWorkflowMachine(supabase, scope.scope, scope.id)) return null;
+	return "The account is saved, but the database did not answer when the Space of the earlier one was to be turned off. Connect the same account again in a minute.";
 }
 
 /** A scope's AI key, for one who may change that scope's backends; an error message otherwise. */

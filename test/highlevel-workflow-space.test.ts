@@ -220,7 +220,7 @@ test("connecting Hugging Face makes a private copy of our worker Space in their 
 });
 
 // A database with the two tables the link and the sweep use.
-function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
+function fakeDb(tables: Record<string, Record<string, unknown>[]>, refuses: (table: string) => boolean = () => false) {
 	const get = (row: Record<string, unknown>, col: string): unknown => {
 		const m = /^(\w+)->>(\w+)$/.exec(col);
 		// A row from before named keys is the scope's default connection.
@@ -232,6 +232,7 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
 		const filters: Array<(r: Record<string, unknown>) => boolean> = [];
 		let patch: Record<string, unknown> | null = null;
 		let insert: Record<string, unknown> | null = null;
+		let gone = false;
 		const rows = () => (tables[name] ??= []).filter((r) => filters.every((f) => f(r)));
 		const q = {
 			select: () => q,
@@ -239,14 +240,19 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
 			neq: (c: string, v: unknown) => (filters.push((r) => get(r, c) !== v), q),
 			is: (c: string, v: unknown) => (filters.push((r) => (get(r, c) ?? null) === v), q),
 			not: (c: string, _op: string, _v: unknown) => (filters.push((r) => get(r, c) != null), q),
+			in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(get(r, c))), q),
+			order: () => q,
 			limit: () => q,
 			update: (p: Record<string, unknown>) => ((patch = p), q),
 			insert: (p: Record<string, unknown>) => ((insert = p), q),
+			delete: () => ((gone = true), q),
 			maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
 			then: (ok: (v: { data: unknown; error: null }) => unknown, no?: (e: unknown) => unknown) => {
 				try {
+					if (refuses(name)) return Promise.resolve(ok({ data: null, error: { message: "database away" } as never }));
 					if (insert) tables[name].push({ ...insert });
 					else if (patch) for (const r of rows()) Object.assign(r, patch);
+					else if (gone) tables[name] = rows().length ? tables[name].filter((r) => !rows().includes(r)) : tables[name];
 					return Promise.resolve(ok({ data: insert || patch ? null : rows(), error: null }));
 				} catch (e) {
 					return no ? Promise.resolve(no(e)) : Promise.reject(e);
@@ -450,4 +456,54 @@ test("named keys: each has its own Space, machine, sealed token and saved-files 
 	}
 	assert.equal(paused.length, 2);
 	assert.ok(paused.some((u) => u.includes(`-k${KEY}/pause`)));
+});
+
+test("a Hugging Face account that is replaced or removed keeps no key to the scope's machine", async () => {
+	process.env.CREDENTIALS_KEY ??= "credentials-key-for-tests";
+	const { linkWorkflowSpace } = await import("../integrations/highlevel-workflows/space");
+	const { saveWorkflowBackend } = await import("../integrations/highlevel-workflows/settings");
+	const tables: Record<string, Record<string, unknown>[]> = {
+		ghl_locations: [{ id: "l1", location_id: "loc1", connection_id: "c1", user_id: BOB, is_active: true }],
+		ghl_connections: [{ id: "c1", user_id: BOB, company_id: "co1" }],
+		ghl_connection_users: [],
+		ghl_workflow_backends: [],
+		worker_instances: [],
+	};
+	let away = false;
+	const db = fakeDb(tables, (table) => away && table === "worker_instances");
+	const names: Record<string, string> = { hf_acmeacmeacmeacmeacmeacmeacmeac: "acme", hf_otherotherotherotherotherother: "other" };
+	let code = "";
+	const fetchImpl = (async (url: string, init?: RequestInit) => {
+		if (String(url).endsWith("/duplicate")) code = (JSON.parse(String(init?.body)) as { secrets: { value: string }[] }).secrets[0].value;
+		const token = (new Headers(init?.headers).get("authorization") ?? "").replace("Bearer ", "");
+		return Response.json({ name: names[token], isPro: true, auth: { accessToken: { role: "write" } } });
+	}) as typeof fetch;
+	const agencyAdmin = { role: "admin", type: "agency", companyId: "co1", activeLocation: "loc1" };
+	const save = (token: string | null) => saveWorkflowBackend("loc1", agencyAdmin, { scope: "company", provider: "huggingface", values: token ? { token } : null } as never, BOB, db, fetchImpl);
+	const [ACME, OTHER] = Object.keys(names);
+	const machine = () => tables.worker_instances[0];
+
+	assert.equal(await save(ACME), null);
+	const first = await linkWorkflowSpace(db, code, null);
+	assert.ok(first);
+	assert.equal((await linkWorkflowSpace(db, code, null))?.controlToken, first.controlToken, "a restart keeps its key");
+
+	// Another account: the first one's Space is told nothing, and what it knows is refused from now on.
+	const firstCode = code;
+	assert.equal(await save(OTHER), null);
+	assert.deepEqual([machine().enabled, machine().status, machine().control_token === first.controlToken], [false, "terminated", false]);
+	assert.ok(String(machine().control_token).length >= 24, "never empty: then the site's shared key would count");
+	assert.equal(await linkWorkflowSpace(db, firstCode, null), null);
+	const second = await linkWorkflowSpace(db, code, null);
+	assert.ok(second);
+	assert.deepEqual([machine().enabled, machine().status, machine().control_token, second.controlToken === first.controlToken], [true, "provisioning", second.controlToken, false]);
+
+	// Removed; and never said to be done while the key still counts.
+	away = true;
+	assert.match(String(await save(null)), /^Hugging Face is still connected/);
+	assert.equal(tables.ghl_workflow_backends.length, 1);
+	assert.match(String(await save(ACME)), /^The account is saved, but .* Connect the same account again/);
+	away = false;
+	assert.equal(await save(null), null);
+	assert.deepEqual([tables.ghl_workflow_backends, machine().enabled, machine().control_token === second.controlToken], [[], false, false]);
 });

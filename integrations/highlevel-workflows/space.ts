@@ -168,10 +168,11 @@ export async function linkWorkflowSpace(
 	const now = new Date().toISOString();
 	const { data: existing } = await supabase
 		.from("worker_instances")
-		.select("control_token")
+		.select("control_token, enabled")
 		.eq("instance_id", instanceId)
 		.maybeSingle();
-	let controlToken = (existing?.control_token as string | undefined) ?? "";
+	// One that was turned off was another Space's (disableWorkflowMachine): this one gets a token of its own.
+	let controlToken = existing?.enabled === false ? "" : ((existing?.control_token as string | undefined) ?? "");
 	if (existing && controlToken) {
 		const { error } = await supabase
 			.from("worker_instances")
@@ -208,13 +209,22 @@ export async function linkWorkflowSpace(
 	return { instanceId, controlToken, appBaseUrl: ownCloudAppBaseUrl() };
 }
 
-/** Turn a scope's workflow machine off (its Hugging Face connection was removed or replaced). */
-export async function disableWorkflowMachine(supabase: SupabaseClient, scope: "company" | "location", id: string): Promise<void> {
-	await supabase
+/**
+ * End a scope's workflow machine: its Hugging Face connection was removed or replaced, or the app uninstalled.
+ * Its Space may go on running in an account that is this scope's no more, and whoever has that account has the
+ * Space's control token: it is worth nothing from now on, and the next Space to link gets a new one. Terminated,
+ * so that a page which is still open there is not kept signed in (lib/fleet/box-page-machine.ts). False when
+ * that could not be written.
+ */
+export async function disableWorkflowMachine(supabase: SupabaseClient, scope: "company" | "location", id: string): Promise<boolean> {
+	return supabase
 		.from("worker_instances")
-		.update({ enabled: false, updated_at: new Date().toISOString() })
+		.update({ enabled: false, status: "terminated", control_token: randomBytes(24).toString("base64url"), updated_at: new Date().toISOString() })
 		.eq("instance_id", workflowMachineId(scope, id))
-		.then(undefined, () => undefined);
+		.then(
+			({ error }) => !error,
+			() => false,
+		);
 }
 
 /**
