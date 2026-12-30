@@ -184,8 +184,8 @@ export function createTracksSlice({
       // Removing the row alone left them behind, still drawn and still saved,
       // on a row that no longer existed. They go with it, as one undo step.
       const onRow = engineClipsOnTrack(trackId);
-      if (onRow.length === 0) return removeRow();
       commitPendingClipHistory();
+      if (onRow.length === 0) return removeRow();
       const history = get().actionHistory;
       history.beginGroup("Remove track");
       try {

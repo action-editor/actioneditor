@@ -5,7 +5,7 @@
 import { sceneEngine, contentRowInsertIndex } from "@actioneditor/core";
 import type { Object3DClip } from "@actioneditor/core";
 import type { ProjectState, ProjectStoreContext } from "./state";
-import { beginPropertySnapshot } from "./clip-history";
+import { beginPropertySnapshot, commitPendingClipHistory } from "./clip-history";
 
 export function createScene3dSlice({ set, get }: ProjectStoreContext): Pick<
   ProjectState,
@@ -164,12 +164,14 @@ export function createScene3dSlice({ set, get }: ProjectStoreContext): Pick<
     },
     deleteSceneClip: (clipId) => {
       if (!sceneEngine.getSceneClip(clipId)) return false;
+      commitPendingClipHistory();
       sceneEngine.removeSceneClip(clipId);
       set({ project: { ...get().project, modifiedAt: Date.now() } });
       return true;
     },
     deleteObject3DClip: (clipId) => {
       if (!sceneEngine.getObjectClip(clipId)) return false;
+      commitPendingClipHistory();
       sceneEngine.removeObjectClip(clipId);
       set({ project: { ...get().project, modifiedAt: Date.now() } });
       return true;

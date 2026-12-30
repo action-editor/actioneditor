@@ -12,6 +12,7 @@
 interface Row {
 	id: string;
 	start?: number;
+	text?: string;
 }
 
 interface Track extends Row {
@@ -37,6 +38,24 @@ const rowsOf = (state: TimelineState): Row[] => [
 export function sameProject(asked: TimelineState, now: TimelineState): boolean {
 	const tracks = new Set((now.tracks ?? []).map((track) => track.id));
 	return asked.name === now.name && (!asked.tracks?.length || asked.tracks.some((track) => tracks.has(track.id)));
+}
+
+/**
+ * A step's arguments without the clips an earlier step deleted: that part is
+ * done. Null when nothing else was named. `clipId` and `clipIds` say the same
+ * thing (editor_edit_clip); any other argument that names a deleted clip, such
+ * as the second one of a transition, leaves no step to take.
+ */
+export function withoutGone(args: Record<string, unknown>, gone: ReadonlySet<string>): Record<string, unknown> | null {
+	const isGone = (value: unknown) => typeof value === "string" && gone.has(value);
+	const { clipId, clipIds, ...rest } = args;
+	if (Object.values(rest).some(isGone)) return null;
+	const listed = Array.isArray(clipIds) ? clipIds.filter((id) => !isGone(id)) : isGone(clipIds) ? [] : clipIds;
+	const out = { ...args, clipId, clipIds: listed };
+	if (clipId === undefined || isGone(clipId)) delete out.clipId;
+	if (listed === undefined || (Array.isArray(listed) && listed.length === 0)) delete out.clipIds;
+	const named = isGone(clipId) || isGone(clipIds) || (Array.isArray(clipIds) && clipIds.some(isGone));
+	return named && out.clipId === undefined && out.clipIds === undefined ? null : out;
 }
 
 /** `now`, told against the timeline the message was written for, and the ids that are gone since. */

@@ -55,6 +55,7 @@ export {
   commitPropertySnapshot,
   updateClipInPlaceWithoutHistory,
   pushMotionEntry,
+  pushTimelineListEntry,
   startEngineHistory,
   MAX_CLIP_HISTORY_ENTRIES,
   attachMaskHistory,

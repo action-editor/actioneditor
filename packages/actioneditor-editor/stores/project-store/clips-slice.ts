@@ -302,6 +302,7 @@ export function createClipsSlice({
       }
     },
     removeClip: async (clipId: string) => {
+      commitPendingClipHistory();
       const { project, actionExecutor } = get();
       const action: Action = {
         type: "clip/remove",
@@ -401,6 +402,7 @@ export function createClipsSlice({
       return result;
     },
     rippleDeleteClip: async (clipId: string) => {
+      commitPendingClipHistory();
       const { project, actionExecutor } = get();
       const action: Action = {
         type: "clip/rippleDelete",

@@ -70,7 +70,13 @@
 		"noAnswer": "मशीन ने जवाब नहीं दिया। अनुवाद टाइप करें।",
 		"inBrowser": "इस ब्राउज़र में अनुवाद हो रहा है…",
 		"captionsProgress": "कैप्शन का अनुवाद हो रहा है, {total} में से {done}…",
-		"slideProgress": "स्लाइड का अनुवाद हो रहा है, {total} में से {n}…"
+		"slideProgress": "स्लाइड का अनुवाद हो रहा है, {total} में से {n}…",
+		"timelineOne": "अब {language} में: “{text}”।",
+		"timelineTexts": "{count, plural, one {# टेक्स्ट अब {language} में है} other {# टेक्स्ट अब {language} में हैं}}।",
+		"timelineCaptions": "{count, plural, one {# कैप्शन अब {language} में है} other {# कैप्शन अब {language} में हैं}}।",
+		"timelineSame": "यह पहले से {language} में लगता है, इसलिए कुछ नहीं बदला। अगर यह किसी और भाषा में है, तो बताएँ कि किस में।",
+		"timelineFailed": "अनुवाद नहीं हो सका: {reason}",
+		"unknownLanguage": "यह ब्राउज़र {language} का अनुवाद नहीं कर सकता। यह इन भाषाओं को जानता है: {languages}।"
 	},
 	"voiceOffer": {
 		"title": "AI मॉडल तैयार करें?",
@@ -92,5 +98,9 @@
 		"retry": "फिर से कोशिश करें",
 		"vision": "वीडियो खोज (Vision Index), लगभग 650 MB",
 		"visionHave": "वीडियो खोज (Vision Index): पहले से मौजूद"
+	},
+	"look": {
+		"lookedAt": "मैंने वीडियो को {times} पर देखा।",
+		"failed": "वीडियो नहीं देखा जा सका: {reason}"
 	}
 }

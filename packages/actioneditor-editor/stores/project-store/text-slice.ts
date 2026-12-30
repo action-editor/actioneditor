@@ -14,7 +14,7 @@ import { useEngineStore } from "../engine-store";
 import { addSubtitleToProject, type ClipHistoryEntry } from "../project/index";
 import { recordStepTrack } from "../history-track";
 import type { ProjectState, ProjectStoreContext } from "./state";
-import { beginPropertySnapshot, pushTimelineListEntry } from "./clip-history";
+import { beginPropertySnapshot, commitPendingClipHistory, pushTimelineListEntry } from "./clip-history";
 
 export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
   ProjectState,
@@ -386,6 +386,7 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
      * Remove a subtitle from the timeline
      */
     removeSubtitle: (subtitleId) => {
+      commitPendingClipHistory();
       const { project, clipUndoStack } = get();
       // Save the subtitle data for undo before removing
       const removedSubtitle = project.timeline.subtitles.find((s) => s.id === subtitleId);
@@ -432,6 +433,7 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
       const ids = new Set(subtitleIds);
       const before = get().project.timeline.subtitles;
       if (!before.some((s) => ids.has(s.id))) return;
+      commitPendingClipHistory();
       set((state) => ({
         project: {
           ...state.project,

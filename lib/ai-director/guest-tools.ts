@@ -1012,22 +1012,37 @@ export const GUEST_LOCAL_TOOLS: GuestLocalTool[] = [
 	},
 	{
 		name: "translate",
-		description: "Translate text in this browser (opus-mt or M2M100). Languages: en, es, fr, hi, it, ja, pt, zh.",
+		description:
+			"Put the title, texts or captions of the timeline into another language where they are (clipIds), or translate any other words (text). On the timeline a text keeps its look, captions keep their timing, and one undo takes it back; words given as text only come back translated and change nothing. In this browser (opus-mt or M2M100). Languages: en, es, fr, hi, it, ja, pt, zh.",
 		inputSchema: {
 			type: "object",
 			properties: {
-				text: { type: "string" },
+				clipIds: {
+					type: "array",
+					items: { type: "string" },
+					description: "The words on the timeline to change: ids of text clips or captions, or these names: title, text, captions, everything.",
+				},
+				text: { type: "string", description: "Words that are not on the timeline." },
 				target: { type: "string", description: "Two-letter code." },
 				source: { type: "string", description: "Two-letter code; read off the text when omitted." },
 			},
-			required: ["text", "target"],
+			required: ["target"],
 		},
-		run: async (args) => {
+		run: async (args, signal) => {
+			const { languageCode } = await import("./translate-request");
+			const target = languageCode(args.target);
+			const source = languageCode(args.source) || undefined;
 			const text = str(args.text);
-			const target = str(args.target);
-			if (!text || !target) throw new Error("text and target are required");
+			const clips = (Array.isArray(args.clipIds) ? args.clipIds : [args.clipIds]).map(str).filter(Boolean);
+			if (!target) throw new Error(`target is required: the language to translate into, as a two-letter code such as es.${str(args.target) ? ` "${str(args.target)}" is none.` : ""}`);
+			if (clips.length) {
+				const { timelineTranslationNote, translateOnTimeline } = await import("@/packages/actioneditor-editor/services/timeline-translate");
+				const out = await translateOnTimeline({ clips, target, source, signal });
+				return { ok: true, note: timelineTranslationNote(out), target, changed: out.translated.length, translated: out.translated.slice(0, 12) };
+			}
+			if (!text) throw new Error("Pass clipIds (words on the timeline) or text.");
 			const { translateText } = await import("@/lib/translate/text");
-			const out = await translateText({ text, target, source: str(args.source) || undefined });
+			const out = await translateText({ text, target, source, signal });
 			return { text: out.text, target, where: out.where };
 		},
 	},

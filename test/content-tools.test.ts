@@ -505,7 +505,8 @@ const CANVAS = { width: 1080, height: 1920 };
 		);
 	}
 	assert.ok(
-		editBody.includes("ENGINE_CLIP_REFUSALS[op]"),
+		editBody.includes("requireEngineClipOp(kind, op)") &&
+			/function requireEngineClipOp\([\s\S]*?ENGINE_CLIP_REFUSALS\[op\]/.test(ops),
 		"a media-only op must be refused with the reason it does not apply",
 	);
 	assert.ok(

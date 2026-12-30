@@ -9,7 +9,7 @@ export const editorEditingTools: ToolDef[] = [
 	{
 		name: "editor_edit_clip",
 		description:
-			"Timeline surgery on one clip: delete (leave a hole; later clips keep their times), rippleDelete (close the gap on that track only — later clips on the same track slide left; other tracks stay put), rippleDeleteRange (remove start..end from every track and pull everything after it left: clips across the edges are cut at the right source point; captions, markers and keyframes follow; new ids for cut pieces are returned), split, duplicate, move, trim, trimToPlayhead, slip (shift source content without moving the clip), slide (move the clip, absorbing the change into its neighbours), roll (move the cut between two adjacent clips), separateAudio (detach a video's audio onto its own track), copy, paste, setVolume, setPan, nest (group clips into a reusable compound clip). Pass `op` plus that op's fields. Text, shape, SVG and sticker clips accept delete, duplicate, move and trim — for those and for images, trim's inPoint/outPoint are read as the clip's timeline in and out, since there is no source footage behind them; the other ops are media-only and say so. Every op is a single undoable step — use editor_history to reverse one. Returns { ok, op, ...opResult }.",
+			"Timeline surgery on clips: delete (leave a hole; later clips keep their times), rippleDelete (close the gap on that track only — later clips on the same track slide left; other tracks stay put), rippleDeleteRange (remove start..end from every track and pull everything after it left: clips across the edges are cut at the right source point; captions, markers and keyframes follow; new ids for cut pieces are returned), split, duplicate, move, trim, trimToPlayhead, slip (shift source content without moving the clip), slide (move the clip, absorbing the change into its neighbours), roll (move the cut between two adjacent clips), separateAudio (detach a video's audio onto its own track), copy, paste, setVolume, setPan, nest (group clips into a reusable compound clip). Pass `op` plus that op's fields. To delete, rippleDelete, setVolume or setPan several clips, name them all in clipIds in one call: every one is checked first, and it is one undo step. Text, shape, SVG and sticker clips accept delete, duplicate, move and trim — for those and for images, trim's inPoint/outPoint are read as the clip's timeline in and out, since there is no source footage behind them; the other ops are media-only and say so. Every op is a single undoable step — use editor_history to reverse one. Returns { ok, op, ...opResult }.",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
@@ -40,7 +40,7 @@ export const editorEditingTools: ToolDef[] = [
 				clipId: {
 					type: "string",
 					description:
-						"Target clip: media, or text/shape/svg/sticker for delete, duplicate, move, trim. Required except for paste (copy buffer), roll (left/rightClipId), nest (clipIds), rippleDeleteRange (start/end).",
+						"Target clip: media, or text/shape/svg/sticker for delete, duplicate, move, trim. Required (or clipIds) except for paste (copy buffer), roll (left/rightClipId), rippleDeleteRange (start/end).",
 				},
 				start: {
 					type: "number",
@@ -60,7 +60,7 @@ export const editorEditingTools: ToolDef[] = [
 				clipIds: {
 					type: "array",
 					items: { type: "string" },
-					description: "Clips to copy, or to group for `nest` (2 or more).",
+					description: "Several clips in one call, for delete, rippleDelete, setVolume, setPan, copy and nest (2 or more to group).",
 				},
 				trackId: {
 					type: "string",

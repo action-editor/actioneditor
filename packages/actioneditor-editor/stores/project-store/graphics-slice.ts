@@ -29,7 +29,7 @@ import {
   upgradeClipData,
 } from "@actioneditor/core";
 import type { ProjectState, ProjectStoreContext } from "./state";
-import { beginPropertySnapshot, commitPropertySnapshot } from "./clip-history";
+import { beginPropertySnapshot, commitPendingClipHistory, commitPropertySnapshot } from "./clip-history";
 
 export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
   ProjectState,
@@ -472,6 +472,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
       if (!graphicsEngine) {
         return false;
       }
+      commitPendingClipHistory();
       // Save clip data for undo before deleting
       const clipData = graphicsEngine.getShapeClip(clipId);
       const deleted = graphicsEngine.deleteShapeClip(clipId);
@@ -519,6 +520,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
       if (!graphicsEngine) {
         return false;
       }
+      commitPendingClipHistory();
       const clipData = graphicsEngine.getSVGClip(clipId);
       const deleted = graphicsEngine.deleteSVGClip(clipId);
       if (deleted) {
@@ -559,6 +561,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
       if (!graphicsEngine) {
         return false;
       }
+      commitPendingClipHistory();
       const clipData = graphicsEngine.getStickerClip(clipId);
       const deleted = graphicsEngine.deleteStickerClip(clipId);
       if (deleted) {
@@ -689,6 +692,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
     deleteLottieClip: (clipId: string) => {
       const graphicsEngine = useEngineStore.getState().getGraphicsEngine();
       if (!graphicsEngine) return false;
+      commitPendingClipHistory();
       const clipData = graphicsEngine.getLottieClip(clipId);
       if (!graphicsEngine.deleteLottieClip(clipId)) return false;
       set({
@@ -814,6 +818,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
     deletePluginClip: (clipId: string) => {
       const graphicsEngine = useEngineStore.getState().getGraphicsEngine();
       if (!graphicsEngine) return false;
+      commitPendingClipHistory();
       const clipData = graphicsEngine.getPluginClip(clipId);
       if (!graphicsEngine.deletePluginClip(clipId)) return false;
       if (clipData) getClipKind(clipData.kind)?.dispose?.(clipId);
@@ -844,6 +849,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
       if (!titleEngine) {
         return false;
       }
+      commitPendingClipHistory();
       const clipData = titleEngine.getTextClip(clipId);
       const deleted = titleEngine.deleteTextClip(clipId);
       if (deleted) {

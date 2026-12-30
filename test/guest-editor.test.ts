@@ -1502,7 +1502,7 @@ test("the tab Director (the Claude artifact's, a website guest's) offers the tab
 	const loop = src("lib/ai-director/agent-loop.ts");
 	// The refused tools leave the list, the tab's others join it, and each step reads the timeline.
 	assert.match(loop, /const fixed = tabDirector\(\)\s*\? \[\.\.\.listed\.filter\(\(name\) => !artifactLeavesOut\(name\)\), \.\.\.ARTIFACT_EXTRA_TOOLS/);
-	assert.match(loop, /const timeline = tab \? \(await lookAtTimeline\(\)\)\.note : "";/);
+	assert.match(loop, /const \{ note: timeline, words \} = tab \? await lookAtTimeline\(\) : NO_TIMELINE;/);
 	assert.match(src("lib/ai-director/director-runtime.ts"), /const storyboard = tabDirector\(\) \? null : await runStoryboardTurn\(/);
 });
 

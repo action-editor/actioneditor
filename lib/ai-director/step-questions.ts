@@ -24,6 +24,26 @@ export interface StepsSoFar {
 	toolNotes: string;
 }
 
+/** "Nothing", as models write it out in the languages the app speaks. */
+const NOTHING =
+	"null|none|nothing|nil|undefined|n/a|ninguno|ninguna|nada|rien|aucun|aucune|nenhum|nenhuma|niente|nessuno|nessuna|कुछ नहीं|कुछ भी नहीं|なし|無し|ありません|无|無|没有|沒有";
+const NOTHING_LEFT = new RegExp(
+	// The word alone, or with a reason behind it: "None - the title is red now". Not "None of the captions are red yet".
+	`^(?:${NOTHING})(?:$|\\s*[-–—:;,.(。、，（])|^(?:done|all done|empty|no)$|^nothing (?:else|more|further|left|is left|remains|remaining|to do|is needed|needed)\\b|^no (?:more |other |further |remaining )*(?:parts?|steps?|work|tasks?|actions?)\\b`,
+	"iu",
+);
+
+/**
+ * Whether what a model wrote under "remaining" says that nothing remains. The
+ * question asks for null then, and small models also write it as a word: that
+ * was read as work left to do, and a step nobody asked for ran.
+ */
+export function nothingLeft(remaining: unknown): boolean {
+	if (typeof remaining !== "string") return true;
+	const said = remaining.replace(/^[\s"'“”‘’([*_]+|[\s"'“”‘’)\]*_.!。]+$/gu, "");
+	return said === "" || NOTHING_LEFT.test(said);
+}
+
 /** Is any part of the message left to do? The answer is the tool that does it, or null when all is done. */
 export function whatIsLeft({
 	timeline,
@@ -62,7 +82,7 @@ export function whatIsLeft({
 			const r = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
 			const tool = typeof r.tool === "string" && r.tool ? r.tool : null;
 			if (tool && !tools.includes(tool)) throw new Error("tool must be one of the listed tools or null");
-			return typeof r.remaining === "string" && r.remaining.trim() ? tool : null;
+			return nothingLeft(r.remaining) ? null : tool;
 		},
 	};
 }

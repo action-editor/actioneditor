@@ -8,6 +8,7 @@
 
 import { guestToolSchemaText } from "@/lib/ai-director/guest-tools";
 import type { McpToolRun, RunDirectorToolOptions } from "@/lib/ai-director/run-mcp-tool";
+import { languageCode } from "@/lib/ai-director/translate-request";
 import { savedStateFields } from "@/lib/template/sync";
 
 export type { McpToolRun, RunDirectorToolOptions };
@@ -417,14 +418,39 @@ function run(tool: string, args: Args, changed: (code: string) => void): Record<
 			if (times.length === 0 && !str(args.videoUrl) && !str(args.fileId) && !Array.isArray(args.images)) throw new Error("Pass canvasTimes, images, videoUrl or fileId.");
 			if (times.length === 0) throw new Error("That video could not be opened.");
 			changed("looked");
-			return { ok: true, canvasTimes: times, answer: "The title sits over the lower half of the woman's face and hides her mouth." };
+			const answer = "The title sits over the lower half of the woman's face and hides her mouth.";
+			return {
+				ok: true,
+				mode: str(args.mode) || "describe",
+				text: answer,
+				structured: { answer, evidence: "White letters cross her chin and lips." },
+				frames: times.map((time) => ({ time })),
+				where: "browser",
+				canvasTimes: times,
+				note: answer,
+			};
 		}
 		case "translate": {
+			const target = languageCode(args.target);
+			if (!target) throw new Error(`target is required: the language to translate into, as a two-letter code such as es.${str(args.target) ? ` "${str(args.target)}" is none.` : ""}`);
+			const named = (Array.isArray(args.clipIds) ? args.clipIds : [args.clipIds]).map(str).filter(Boolean);
+			if (named.length) {
+				const texts = clipsOf().map((row) => row.clip).filter((c) => c.kind === "text").sort((a, b) => a.start - b.start);
+				const captions = clipsOf().map((row) => row.clip).filter((c) => c.kind === "caption");
+				const names: Record<string, SimClip[]> = { title: texts.slice(0, 1), text: texts, captions, everything: [...texts, ...captions] };
+				const clips = named.flatMap((id) => names[id.toLowerCase()] ?? [find(id).clip]);
+				const without = clips.find((c) => c.text === undefined);
+				if (without) throw new Error(`Clip "${without.id}" holds no words to translate.`);
+				if (!clips.length) throw new Error(`There is no ${named.join(" or ")} on the timeline.`);
+				for (const clip of new Set(clips)) {
+					clip.text = inLanguage(clip.text ?? "", target);
+					changed(`text:${clip.id}`);
+				}
+				return { ok: true, note: `Now in ${target}: “${clips[0].text}”.`, target, changed: clips.length };
+			}
 			const text = str(args.text);
-			const target = str(args.target).slice(0, 2).toLowerCase();
-			if (!text || !target) throw new Error("text and target are required");
-			const known: Record<string, string> = { es: "La oferta de verano termina el viernes", hi: "समर सेल शुक्रवार को ख़त्म हो रही है", fr: "Les soldes d'été se terminent vendredi" };
-			return { text: known[target] ?? text, target, where: "this browser" };
+			if (!text) throw new Error("Pass clipIds (words on the timeline) or text.");
+			return { text: inLanguage(text, target), target, where: "this browser" };
 		}
 		case "source_list_files":
 			return { ok: true, files: files.map((f) => ({ fileId: f.fileId, name: f.name, provider: "Local" })) };
@@ -439,8 +465,25 @@ function run(tool: string, args: Args, changed: (code: string) => void): Record<
 	}
 }
 
+const TRANSLATED: Record<string, Record<string, string>> = {
+	"Summer sale ends Friday": { es: "La oferta de verano termina el viernes", hi: "समर सेल शुक्रवार को ख़त्म हो रही है", fr: "Les soldes d'été se terminent vendredi" },
+};
+
+/** The words in another language, or marked with it when the translation is not listed. */
+const inLanguage = (text: string, target: string): string => TRANSLATED[text]?.[target] ?? `[${target}] ${text}`;
+
+/** The ops one call can do to several clips (services/mcp-editor-ops/timeline.ts). */
+const SEVERAL = ["delete", "rippleDelete", "setVolume", "setPan"];
+
 function editClip(args: Args, changed: (code: string) => void): Record<string, unknown> {
 	const op = str(args.op);
+	const named = [...new Set([args.clipId, ...(Array.isArray(args.clipIds) ? args.clipIds : [args.clipIds])].map(str).filter(Boolean))];
+	if (named.length > 1 && !["rippleDeleteRange", "paste", "roll", "nest", "copy"].includes(op)) {
+		if (!SEVERAL.includes(op)) throw new Error(`editor_edit_clip "${op}" works on one clip at a time: call it once for each, with clipId. In one call for several clips: ${SEVERAL.join(", ")}.`);
+		for (const id of named) find(id);
+		for (const clipId of named) editClip({ ...args, clipId, clipIds: undefined }, changed);
+		return { ok: true, op, clipIds: named };
+	}
 	if (op === "rippleDeleteRange") {
 		const start = numOr(args.start, Number.NaN);
 		const end = numOr(args.end, Number.NaN);
@@ -465,7 +508,7 @@ function editClip(args: Args, changed: (code: string) => void): Record<string, u
 		changed(`other:edit_clip.${op}`);
 		return { ok: true, op };
 	}
-	const { track, clip } = find(args.clipId);
+	const { track, clip } = find(named[0]);
 	switch (op) {
 		case "delete":
 		case "rippleDelete": {

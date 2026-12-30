@@ -70,7 +70,13 @@
 		"noAnswer": "The machine did not answer. Type the translation.",
 		"inBrowser": "Translating in this browser…",
 		"captionsProgress": "Translating captions {done} of {total}…",
-		"slideProgress": "Translating slide {n} of {total}…"
+		"slideProgress": "Translating slide {n} of {total}…",
+		"timelineOne": "Now in {language}: “{text}”.",
+		"timelineTexts": "{count, plural, one {# text is} other {# texts are}} now in {language}.",
+		"timelineCaptions": "{count, plural, one {# caption is} other {# captions are}} now in {language}.",
+		"timelineSame": "That already reads as {language}, so nothing changed. If it is in another language, tell me which one.",
+		"timelineFailed": "I could not translate it: {reason}",
+		"unknownLanguage": "This browser cannot translate to or from {language}. It knows: {languages}."
 	},
 	"voiceOffer": {
 		"title": "Get the AI models ready?",
@@ -92,5 +98,9 @@
 		"retry": "Try again",
 		"vision": "Video search (Vision Index), about 650 MB",
 		"visionHave": "Video search (Vision Index): already here"
+	},
+	"look": {
+		"lookedAt": "I looked at {times}.",
+		"failed": "I could not look at the video: {reason}"
 	}
 }

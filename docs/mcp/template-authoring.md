@@ -343,6 +343,8 @@ editor_edit_clip          → one op per call, via `op`:
                               copy / paste           across tracks
                               setVolume / setPan     clip fader and stereo position
                               nest                   group clips into a compound clip
+                            delete, rippleDelete, setVolume and setPan take several clips
+                            in one call: clipIds, one undo step, all of them or none
 editor_edit_track         → one op per call, via `op`:
                               delete / rename / reorder
                               lock / hide / mute / solo   (pass enabled:false to undo)

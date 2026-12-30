@@ -70,7 +70,13 @@
 		"noAnswer": "マシンから応答がありませんでした。翻訳を入力してください。",
 		"inBrowser": "このブラウザで翻訳中…",
 		"captionsProgress": "キャプションを翻訳中 {done}/{total}…",
-		"slideProgress": "スライドを翻訳中 {n}/{total}…"
+		"slideProgress": "スライドを翻訳中 {n}/{total}…",
+		"timelineOne": "{language}にしました：「{text}」",
+		"timelineTexts": "{count, plural, other {#件のテキスト}}を{language}にしました。",
+		"timelineCaptions": "{count, plural, other {#件のキャプション}}を{language}にしました。",
+		"timelineSame": "すでに{language}のようなので、何も変えていません。別の言語であれば、どの言語か教えてください。",
+		"timelineFailed": "翻訳できませんでした：{reason}",
+		"unknownLanguage": "このブラウザでは{language}の翻訳はできません。対応している言語：{languages}。"
 	},
 	"voiceOffer": {
 		"title": "AIモデルを準備しますか？",
@@ -92,5 +98,9 @@
 		"retry": "もう一度",
 		"vision": "動画検索（Vision Index）約650 MB",
 		"visionHave": "動画検索（Vision Index）：ダウンロード済み"
+	},
+	"look": {
+		"lookedAt": "動画の{times}を見ました。",
+		"failed": "動画を確認できませんでした：{reason}"
 	}
 }

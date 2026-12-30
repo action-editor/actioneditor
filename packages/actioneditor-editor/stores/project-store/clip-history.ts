@@ -256,6 +256,15 @@ export function updateClipInPlaceWithoutHistory(
   return false;
 }
 
+/**
+ * Land every edit still inside its debounce window on the undo stack, now.
+ *
+ * For anything that reads the history, and for every delete: an edit made less
+ * than {@link PROPERTY_EDIT_DEBOUNCE_MS} before a clip goes is a step of its
+ * own. Left to its timer it found the clip gone and was dropped: undo gave the
+ * clip back where the edit had put it, and the next undo skipped the edit and
+ * took back whatever came before it.
+ */
 export function commitPendingClipHistory(): void {
   for (const clipId of Array.from(propertyEditSnapshots.keys())) {
     commitPropertySnapshot(clipId);

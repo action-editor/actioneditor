@@ -8,6 +8,7 @@ import { runDirectorAgent } from "@/lib/ai-director/director-runtime";
 import { formatDirectorClipFiles } from "@/lib/ai-director/clip-sources";
 import { detectIntent } from "@/lib/ai-director/intent";
 import { deckLengthFromAnswer, deckTargetSeconds, writeSlideDeck } from "@/lib/ai-director/slide-deck";
+import { nothingLeft } from "@/lib/ai-director/step-questions";
 import { buildPatchPrompt } from "@/lib/ai-director/storyboard-flow";
 import { applyPatch, PATCH_SCHEMA, validatePatch } from "@/lib/ai-director/storyboard-schema";
 import { completeStructuredWith } from "@/lib/ai-director/structured";
@@ -125,7 +126,7 @@ async function nextRun(test: (typeof NEXT_CASES)[number]): Promise<Outcome> {
 	const { tool, args } = test.first;
 	await playStart([{ tool, question: null }, args], 1, () => directorTurn(turn)).catch(() => undefined);
 	const left = JSON.parse(engine.lastAnswer("pick") ?? "null") as { remaining: string | null; tool: string | null } | null;
-	const more = Boolean(left?.remaining && left.tool);
+	const more = Boolean(left?.tool) && !nothingLeft(left?.remaining);
 	return { ok: more === test.more, why: more === test.more ? "" : more ? `it goes on with "${left?.remaining}"` : "it stops before the message is done", left };
 }
 

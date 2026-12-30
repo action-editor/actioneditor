@@ -70,7 +70,13 @@
 		"noAnswer": "A máquina não respondeu. Digite a tradução.",
 		"inBrowser": "Traduzindo neste navegador…",
 		"captionsProgress": "Traduzindo legendas {done} de {total}…",
-		"slideProgress": "Traduzindo slide {n} de {total}…"
+		"slideProgress": "Traduzindo slide {n} de {total}…",
+		"timelineOne": "Agora em {language}: “{text}”.",
+		"timelineTexts": "{count, plural, one {# texto está} other {# textos estão}} agora em {language}.",
+		"timelineCaptions": "{count, plural, one {# legenda está} other {# legendas estão}} agora em {language}.",
+		"timelineSame": "Isso já parece estar em {language}, então nada mudou. Se estiver em outro idioma, diga qual.",
+		"timelineFailed": "Não consegui traduzir: {reason}",
+		"unknownLanguage": "Este navegador não traduz de ou para {language}. Ele conhece: {languages}."
 	},
 	"voiceOffer": {
 		"title": "Preparar os modelos de IA?",
@@ -92,5 +98,9 @@
 		"retry": "Tentar de novo",
 		"vision": "Busca nos vídeos (Vision Index), cerca de 650 MB",
 		"visionHave": "Busca nos vídeos (Vision Index): já está aqui"
+	},
+	"look": {
+		"lookedAt": "Olhei o vídeo em {times}.",
+		"failed": "Não consegui olhar o vídeo: {reason}"
 	}
 }

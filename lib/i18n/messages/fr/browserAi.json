@@ -70,7 +70,13 @@
 		"noAnswer": "La machine n’a pas répondu. Saisissez la traduction.",
 		"inBrowser": "Traduction dans ce navigateur…",
 		"captionsProgress": "Traduction des sous-titres {done} sur {total}…",
-		"slideProgress": "Traduction de la diapositive {n} sur {total}…"
+		"slideProgress": "Traduction de la diapositive {n} sur {total}…",
+		"timelineOne": "Maintenant en {language} : « {text} ».",
+		"timelineTexts": "{count, plural, one {# texte est} other {# textes sont}} maintenant en {language}.",
+		"timelineCaptions": "{count, plural, one {# sous-titre est} other {# sous-titres sont}} maintenant en {language}.",
+		"timelineSame": "Cela semble déjà être en {language} : rien n’a changé. Si c’est dans une autre langue, dites-moi laquelle.",
+		"timelineFailed": "Je n’ai pas pu traduire : {reason}",
+		"unknownLanguage": "Ce navigateur ne sait pas traduire cette langue ({language}). Il connaît : {languages}."
 	},
 	"voiceOffer": {
 		"title": "Préparer les modèles d’IA ?",
@@ -92,5 +98,9 @@
 		"retry": "Réessayer",
 		"vision": "Recherche dans les vidéos (Vision Index), environ 650 Mo",
 		"visionHave": "Recherche dans les vidéos (Vision Index) : déjà là"
+	},
+	"look": {
+		"lookedAt": "J’ai regardé la vidéo à {times}.",
+		"failed": "Je n’ai pas pu regarder la vidéo : {reason}"
 	}
 }

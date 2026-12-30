@@ -21,6 +21,7 @@ import {
 	runConstrainedTurn,
 	runToolLoop,
 } from "./agent-loop";
+import { runCanvasLookTurn } from "./canvas-look";
 import { asksForDeckImport } from "./deck-import";
 import { getEditorHost } from "@/packages/editor-host";
 import type { PluginToolMatch } from "../desktop/plugin-tool-match";
@@ -37,6 +38,7 @@ import { type DeckTextSource, wantsNewSlideshow } from "./slide-deck";
 import { detectFindRequest, detectLookRequest, runFindTurn, runLookTurn } from "./look";
 import { runStoryboardTurn } from "./storyboard-flow";
 import { tabDirector } from "./artifact-tools";
+import { runTranslateTurn } from "./translate-turn";
 import { filesNamedIn, withoutFileNames } from "./named-files";
 import { takeUpgradeNotice } from "./run-mcp-tool";
 import { upgradeFromRequest } from "./entitlement-gate";
@@ -243,6 +245,12 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 		isBrowserDirectorChoice(await resolveDirectorModelChoice()) || (await directorDeckProfile()) !== "box";
 	if (browser) {
 		if (offerRoute) return offeredTurn();
+		// Two requests the words alone settle, and that every model tried in a browser got wrong (2026-12-30):
+		// "Translate the title into Spanish" and "Does the title cover her face?".
+		const settled =
+			(await runTranslateTurn(request, { transcript, history: opts.history, onStatus: opts.onStatus })) ??
+			(await runCanvasLookTurn(request, { transcript, onStatus: opts.onStatus }));
+		if (settled) return withUpgradeNotice(settled);
 		const complete = (step: DirectorCompleteOpts) =>
 			completeDirectorPrompt({ ...step, signal: step.signal ?? opts.signal, onStatus: opts.onStatus });
 		const intent = await detectIntent(

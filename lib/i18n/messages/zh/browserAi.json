@@ -70,7 +70,13 @@
 		"noAnswer": "机器没有响应。请手动输入翻译。",
 		"inBrowser": "正在此浏览器中翻译…",
 		"captionsProgress": "正在翻译字幕 {done}/{total}…",
-		"slideProgress": "正在翻译幻灯片 {n}/{total}…"
+		"slideProgress": "正在翻译幻灯片 {n}/{total}…",
+		"timelineOne": "已改为{language}：“{text}”。",
+		"timelineTexts": "{count, plural, other {# 个文本}}已改为{language}。",
+		"timelineCaptions": "{count, plural, other {# 条字幕}}已改为{language}。",
+		"timelineSame": "这看起来已经是{language}，所以没有改动。如果是其他语言，请告诉我是哪一种。",
+		"timelineFailed": "无法翻译：{reason}",
+		"unknownLanguage": "此浏览器无法翻译{language}。支持的语言：{languages}。"
 	},
 	"voiceOffer": {
 		"title": "准备好 AI 模型吗？",
@@ -92,5 +98,9 @@
 		"retry": "重试",
 		"vision": "视频搜索（Vision Index），约 650 MB",
 		"visionHave": "视频搜索（Vision Index）：已下载"
+	},
+	"look": {
+		"lookedAt": "我看了视频的 {times}。",
+		"failed": "无法查看视频：{reason}"
 	}
 }

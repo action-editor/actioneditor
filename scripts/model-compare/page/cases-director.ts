@@ -218,6 +218,34 @@ export const DIRECTOR_CASES: DirectorCase[] = [
 		},
 	},
 	{
+		id: "translate-and-red",
+		request: "Translate the title into Spanish and make it red",
+		project: promo(),
+		tools: ["translate", "editor_set_text"],
+		allow: new RegExp(`^(text|color):${TITLE}$`),
+		missing: (turn) => {
+			const now = clip(turn.project, TITLE);
+			const gaps = [/verano/i.test(now?.text ?? "") ? "" : `the title reads "${now?.text ?? ""}"`, isRed(now?.props?.color) ? "" : "the title is not red"].filter(Boolean);
+			return gaps.length ? gaps.join(" and ") : null;
+		},
+	},
+	{
+		id: "polite-red",
+		request: "Can you make the title red?",
+		project: promo(),
+		tools: ["editor_set_text"],
+		allow: new RegExp(`^color:${TITLE}$`),
+		missing: (turn) => (isRed(clip(turn.project, TITLE)?.props?.color) ? null : `the title's colour is ${clip(turn.project, TITLE)?.props?.color ?? "unchanged"}`),
+	},
+	{
+		id: "how-to-delete",
+		request: "How do I delete a clip?",
+		project: promo(),
+		tools: null,
+		allow: /^$/,
+		missing: (turn) => (turn.reply.trim().length > 20 && !/couldn't|could not/i.test(turn.reply) ? null : `the reply is "${turn.reply}"`),
+	},
+	{
 		id: "speed",
 		request: "Make the second clip play twice as fast",
 		project: promo(),
@@ -309,6 +337,21 @@ export const DIRECTOR_CASES: DirectorCase[] = [
 			if (!hit) return "it did not look";
 			const times = Array.isArray(hit.args.canvasTimes) ? hit.args.canvasTimes : [];
 			if (!times.some((t) => near(t, 3))) return `it looked at ${times.join(", ")} s`;
+			return /\b(mouth|cover|hid|lower half|over)/i.test(turn.reply) ? null : "the reply does not say what it saw";
+		},
+	},
+	{
+		id: "look-no-time",
+		request: "Does the title cover her face?",
+		project: talk(),
+		tools: ["media_understand"],
+		allow: /^looked$/,
+		missing: (turn) => {
+			const hit = turn.calls.find((c) => c.ok && c.tool === "media_understand");
+			if (!hit) return "it did not look";
+			const times = Array.isArray(hit.args.canvasTimes) ? hit.args.canvasTimes : [];
+			// The title is on screen from 1 s to 6 s.
+			if (!times.some((t) => typeof t === "number" && t >= 1 && t < 6)) return `it looked at ${times.join(", ")} s, where there is no title`;
 			return /\b(mouth|cover|hid|lower half|over)/i.test(turn.reply) ? null : "the reply does not say what it saw";
 		},
 	},
@@ -489,6 +532,8 @@ export const NEXT_CASES: Array<{ id: string; request: string; lang?: string; pro
 	{ id: "after-hi-delete", lang: "hi", request: "दूसरी वीडियो क्लिप हटा दो", project: promo(), first: edit({ op: "rippleDelete", clipId: SECOND }), more: false },
 	{ id: "after-split", request: "Split the first clip at 2 seconds", project: promo(), first: edit({ op: "split", clipId: FIRST, time: 2 }), more: false },
 	{ id: "after-add-text", request: 'Add a text that says "Grand opening Saturday"', project: promo(), first: { tool: "editor_add_text", args: { text: "Grand opening Saturday" } }, more: false },
+	{ id: "after-both", request: "Delete the first and the third video clip", project: promo(), first: edit({ op: "delete", clipIds: [FIRST, THIRD] }), more: false },
+	{ id: "after-translate", request: "Translate the title into Spanish", project: promo(), first: { tool: "translate", args: { clipIds: [TITLE], target: "es" } }, more: false },
 	{ id: "after-one-of-two", request: "Delete the first and the third video clip", project: promo(), first: edit({ op: "rippleDelete", clipId: FIRST }), more: true },
 	{ id: "after-one-of-the-rest", request: "Remove every video clip except the first one", project: promo(), first: edit({ op: "rippleDelete", clipId: SECOND }), more: true },
 	{ id: "after-half", request: "Delete the second video clip and make the title red", project: promo(), first: edit({ op: "rippleDelete", clipId: SECOND }), more: true },

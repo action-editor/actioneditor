@@ -29,6 +29,11 @@ export function languageName(code: string | null | undefined): string {
 	return LANG_NAME[key] ?? key;
 }
 
+/** The same for a language outside the list, which Claude can translate too: "German". */
+function anyLanguageName(code: string): string {
+	return LANG_NAME[code] ?? new Intl.DisplayNames(["en"], { type: "language" }).of(code) ?? code;
+}
+
 export interface TranslateTextInput {
 	text: string;
 	/** Two-letter code; detected from the text when missing. */
@@ -89,7 +94,7 @@ async function inTab(input: TranslateTextInput & { source: string }): Promise<Tr
 async function withClaude(input: TranslateTextInput & { source: string }, plan: ClaudePlan): Promise<TranslateTextResult> {
 	const picked = claudeChoice();
 	const out = await plan.complete(
-		`Translate the text between the lines of dashes from ${languageName(input.source)} to ${languageName(input.target)}. Keep the line breaks exactly: one line out for each line in, in the same order. Reply with the translation only, no quotes and no notes.\n-----\n${input.text}\n-----`,
+		`Translate the text between the lines of dashes from ${anyLanguageName(input.source)} to ${anyLanguageName(input.target)}. Keep the line breaks exactly: one line out for each line in, in the same order. Reply with the translation only, no quotes and no notes.\n-----\n${input.text}\n-----`,
 		{
 			signal: input.signal,
 			modelTier: "default",
@@ -115,6 +120,19 @@ async function onServer(input: TranslateTextInput & { source: string }, tabCan: 
 	const text = typeof data?.text === "string" ? data.text.trim() : "";
 	if (!text) throw new Error(browserAiText("translate.empty"));
 	return { text, where: "server" };
+}
+
+/** Pure: a text written in capitals throughout ("HOW TO BAKE BREAD"), as titles often are. */
+export function inCapitals(text: string): boolean {
+	return (text.match(/\p{Lu}/gu)?.length ?? 0) > 2 && !/\p{Ll}/u.test(text);
+}
+
+/** Pure: the same text as sentences: "How to bake bread". */
+export function asSentences(text: string): string {
+	return text
+		.toLowerCase()
+		.replace(/(^|[.!?…]\s+|\n\s*)(\p{L})/gu, (_all, before: string, letter: string) => before + letter.toUpperCase())
+		.replace(/\bi\b(?=['’\s])/g, "I");
 }
 
 /** Pure: the translated block split back into as many lines as went in, or null when the count differs. */
@@ -166,6 +184,13 @@ export async function translateText(input: TranslateTextInput): Promise<Translat
 	const req = { ...input, text, source, target };
 	const plan = claudePlan();
 	if (plan) return withClaude(req, plan);
+	// The small models read capitals letter by letter: "HOW TO BAKE BREAD" came back as "CÓMO HACER EL MADERA"
+	// (opus-mt en→es, 2026-12-30). They get a sentence, and its translation is set in capitals again.
+	const calm = asSentences(text);
+	if (inCapitals(text) && calm !== text) {
+		const out = await translateText({ ...req, text: calm });
+		return { ...out, text: out.text.toLocaleUpperCase(target) };
+	}
 	const cloud = getEditorHost().compute.cloud;
 	const noModel = () => new Error(browserAiText("translate.noModel", { source: pageLanguageName(source), target: pageLanguageName(target) }));
 	// No tab fallback for an account on a phone: the server's answer stands.

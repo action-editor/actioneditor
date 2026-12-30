@@ -15,6 +15,7 @@ import {
 } from "@/lib/template/components/slide-plan";
 import { directorMediaKind, type DirectorClipFile } from "./clip-sources";
 import { heuristicSlidesFromText } from "./deck-length";
+import { asksHow } from "./phrasing";
 import {
 	OUTLINE_SCHEMA,
 	reviewSchema,
@@ -179,6 +180,8 @@ export function wantsSlideDeck(
 export function wantsNewSlideshow(request: string): boolean {
 	const text = request.trim();
 	if (!text || /\.pptx?\b|powerpoint/i.test(text)) return false;
+	// "How do I make a slideshow?" is answered, not made.
+	if (asksHow(text)) return false;
 	if (/\b(?:slide|scene)\s*#?\d+\b|\b(?:this|that|the|current|each|every|all)\s+slides?\b|\b(?:add|remove|delete|edit|change|move|another|next|last|first)\s+(?:a\s+|the\s+)?slides?\b/i.test(text)) return false;
 	return /\b(?:make|create|build|turn|generate|write|put together|give me|want|need|draft|design)\b[\s\S]{0,60}\b(?:slide\s*shows?|slideshows?|slide decks?|decks?|slides)\b/i.test(text);
 }

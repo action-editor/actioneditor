@@ -26,7 +26,8 @@ import { mergeSlideDraft } from "./slide-deck";
 import { ARGS_SYSTEM, PICK_SYSTEM, whatIsLeft } from "./step-questions";
 import { withDirectorLanguage } from "./reply-language";
 import { completeStructuredWith, StructuredOutputError } from "./structured";
-import { sameProject, type TimelineState, timelineSince } from "./timeline-since";
+import { sameProject, type TimelineState, timelineSince, withoutGone } from "./timeline-since";
+import { languageCode, translateInPlace } from "./translate-request";
 import type { DirectorAgentTurn } from "./turn";
 
 const DO_SYSTEM = `You are the AI Director inside Action Editor. Do the work in this user's account with MCP tools. Create videos, edit, clip, and post the same way a remote MCP client would. Edits run in this browser on the open video.
@@ -668,7 +669,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		completeDirectorPrompt({ ...step, signal: opts.signal, onStatus: opts.onStatus });
 	const tab = tabDirector();
 	const lookAtTimeline = timelineReader();
-	const timeline = tab ? (await lookAtTimeline()).note : "";
+	const { note: timeline, words } = tab ? await lookAtTimeline() : NO_TIMELINE;
 	// A file the message names ("the best moments in interview-169.mp4"): that file only.
 	// The person's own words: the message also carries the file list.
 	const namedFiles = filesNamedIn(opts.request, opts.files ?? []);
@@ -758,6 +759,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		return runDeckImport(choice.args, opts);
 	}
 	if (namedFiles.length) args = pinNamedFiles(args, namedFiles, schemaFields(inputSchema));
+	if (tab && tool === "translate") args = translateInPlace(args, opts.request, words);
 	// The tab Director has no review queue on our server: social copy is written for the open video.
 	if (tab && tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
 		args = await artifactSocialMetaArgs(args, opts.message);
@@ -799,7 +801,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 	last = await openMade(result, tool);
 	const maxSteps = (await browserModelNow()) ? BROWSER_MODEL_MAX_STEPS : ARTIFACT_MAX_STEPS;
 	for (let step = 1; last.ok && step < maxSteps; step++) {
-		const next = await artifactNextStep(complete, opts, allow, done, lookAtTimeline);
+		const next = await artifactNextStep(complete, opts, allow, done, ran, lookAtTimeline);
 		if (!next) break;
 		opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
 		const nextArgs = namedFiles.length ? pinNamedFiles(next.args, namedFiles, schemaFields(await fetchToolInputSchema(next.tool))) : next.args;
@@ -828,7 +830,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		const fixOpts = { ...opts, message: `${opts.message}\n\nA look at the result found: ${problems} Fix that by changing what the steps above made. Do not add anything new.` };
 		let fixed = 0;
 		for (let step = 0; last.ok && step < LOOK_FIX_STEPS; step++) {
-			const next = await artifactNextStep(complete, fixOpts, allow, done, lookAtTimeline);
+			const next = await artifactNextStep(complete, fixOpts, allow, done, ran, lookAtTimeline);
 			if (!next) break;
 			opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
 			last = await runDirectorMcpTool(next.tool, next.args, { detailLimit: 4000 });
@@ -912,9 +914,10 @@ async function artifactNextStep(
 	opts: ConstrainedTurnOpts,
 	allow: readonly string[],
 	done: readonly string[],
+	ran: readonly LookStep[],
 	lookAtTimeline: TimelineReader,
 ): Promise<{ tool: string; args: Record<string, unknown> } | null> {
-	const { note: timeline, gone } = await lookAtTimeline();
+	const { note: timeline, gone, words } = await lookAtTimeline();
 	const progress = `DONE SO FAR for this message:\n${done.join("\n")}\n\n`;
 	try {
 		const tool = await completeStructuredWith(complete, {
@@ -931,7 +934,7 @@ async function artifactNextStep(
 		if (!tool) return null;
 		const inputSchema = await fetchToolInputSchema(tool);
 		const fields = await runDirectorMcpTool(tool, { __schema: true });
-		const args = await completeStructuredWith(complete, {
+		const written = await completeStructuredWith(complete, {
 			prompt: `${timeline}USER: ${opts.message}\n\n${progress}TOOL: ${tool} (the next part)\nFIELDS:\n${fields.detail}\n${opts.pipelineId ? `pipelineId: ${opts.pipelineId}\n` : ""}Write the arguments as one JSON object. Leave out fields you do not know.`,
 			systemPrompt: ARGS_SYSTEM,
 			maxTokens: tool === "editor_add_svg" ? 2400 : 600,
@@ -942,8 +945,9 @@ async function artifactNextStep(
 				return raw as Record<string, unknown>;
 			},
 		});
-		// Aimed at what an earlier step deleted: that part is done.
-		if (Object.values(args).some((value) => typeof value === "string" && gone.has(value))) return null;
+		// Aimed at what an earlier step deleted, or at words it translated: that part is done.
+		const args = withoutGone(tool === "translate" ? translateInPlace(written, opts.request, words) : written, gone);
+		if (!args || (tool === "translate" && alreadyTranslated(args, ran))) return null;
 		if (opts.pipelineId && args.pipelineId == null && /pipelineId/.test(fields.detail)) args.pipelineId = opts.pipelineId;
 		if (tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
 			return { tool, args: await artifactSocialMetaArgs(args, opts.message) };
@@ -955,7 +959,20 @@ async function artifactNextStep(
 	}
 }
 
-type TimelineReader = () => Promise<{ note: string; gone: ReadonlySet<string> }>;
+/** The same words into the same language again: small models repeat a translation that is on the timeline already. */
+function alreadyTranslated(args: Record<string, unknown>, ran: readonly LookStep[]): boolean {
+	const asked = (a: Record<string, unknown>) => `${languageCode(a.target)} ${JSON.stringify([a.clipIds, a.text].flat())}`;
+	return ran.some((step) => step.tool === "translate" && step.ok && asked(step.args) === asked(args));
+}
+
+interface TimelineNote {
+	note: string;
+	gone: ReadonlySet<string>;
+	/** What is written on it, by clip. */
+	words: Array<{ id: string; text?: string }>;
+}
+type TimelineReader = () => Promise<TimelineNote>;
+const NO_TIMELINE: TimelineNote = { note: "", gone: new Set(), words: [] };
 
 /**
  * Reads the open project's tracks and clips (ids, kinds, times, text) for the
@@ -970,13 +987,13 @@ function timelineReader(): TimelineReader {
 		try {
 			const run = await runDirectorMcpTool("editor_state", {}, { detailLimit: 8000 });
 			const now = run.ok ? (rawToolResult(run) as TimelineState | undefined) : undefined;
-			if (!now) return { note: "", gone: new Set() };
+			if (!now) return NO_TIMELINE;
 			if (!asked || !sameProject(asked, now)) asked = now;
 			const { state, gone } = timelineSince(asked, now);
 			const text = JSON.stringify(state);
-			return { note: `TIMELINE (the project open in the editor; use these ids):\n${text.length > 8000 ? `${text.slice(0, 8000)}…` : text}\n\n`, gone };
+			return { note: `TIMELINE (the project open in the editor; use these ids):\n${text.length > 8000 ? `${text.slice(0, 8000)}…` : text}\n\n`, gone, words: (now.tracks ?? []).flatMap((track) => track.clips ?? []) };
 		} catch {
-			return { note: "", gone: new Set() };
+			return NO_TIMELINE;
 		}
 	};
 }

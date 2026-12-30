@@ -13,6 +13,7 @@ import type {
 	SVGClip,
 	TextClip,
 } from "@actioneditor/core";
+import { commitPendingClipHistory } from "../../stores/project-store";
 import { planClipExtendTrim, runClipExtendTrim } from "../extend-trim";
 import { moveExitKeyframesWithEnd, TRIM_CLIP_LABEL } from "../trim-history";
 import { clamp01, num, requireNum, requireStr, str } from "../mcp-arg-coercion";
@@ -164,6 +165,19 @@ const ENGINE_CLIP_REFUSALS: Record<string, string> = {
 	nest: "A compound clip groups timeline clips only.",
 };
 
+/** Refuse an op a text or a graphic has no meaning for, saying why and what it does take. */
+function requireEngineClipOp(kind: ClipKind, op: string): void {
+	if ((ENGINE_CLIP_OPS as readonly string[]).includes(op)) return;
+	throw new Error(
+		`editor_edit_clip "${op}" does not apply to a ${kind} clip. ${
+			ENGINE_CLIP_REFUSALS[op] ?? ""
+		} A ${kind} clip supports: ${ENGINE_CLIP_OPS.join(", ")}.`.replace(
+			/\s+/g,
+			" ",
+		),
+	);
+}
+
 /**
  * editor_edit_clip for a clip one of the engines owns rather than the timeline.
  *
@@ -184,16 +198,7 @@ async function editEngineClip(
 	const kind = classifyClip(store, clipId);
 	const trackId = clip.trackId;
 
-	if (!(ENGINE_CLIP_OPS as readonly string[]).includes(op)) {
-		throw new Error(
-			`editor_edit_clip "${op}" does not apply to a ${kind} clip. ${
-				ENGINE_CLIP_REFUSALS[op] ?? ""
-			} A ${kind} clip supports: ${ENGINE_CLIP_OPS.join(", ")}.`.replace(
-				/\s+/g,
-				" ",
-			),
-		);
-	}
+	requireEngineClipOp(kind, op);
 
 	if (op === "delete") {
 		const deleted =
@@ -497,7 +502,77 @@ function copyEngineSideband(
 export async function editorEditClip(args: Record<string, unknown>) {
 	const result = await runEditClipOp(args);
 	(await getStoreForMutation()).getState().syncBackgroundTrack();
+	// Every op is an undo step of its own: a moved title or a volume left to the
+	// debounce joined whatever changed that clip next.
+	commitPendingClipHistory();
 	return result;
+}
+
+/**
+ * The clips a call names, each once. `clipId` and `clipIds` say the same thing:
+ * models use either, and a call that named two clips and reached one of them
+ * reported success.
+ */
+function namedClipIds(args: Record<string, unknown>): string[] {
+	const listed = Array.isArray(args.clipIds) ? args.clipIds : [args.clipIds];
+	return [
+		...new Set(
+			[args.clipId, ...listed].map((id) => str(id).trim()).filter(Boolean),
+		),
+	];
+}
+
+/** The ops one call can do to several clips: they mean the same for each of them. */
+const SEVERAL_CLIP_OPS = ["delete", "rippleDelete", "setVolume", "setPan"] as const;
+
+/**
+ * One op over several clips, as one undo step. Every clip is checked before the
+ * first is touched, so a refusal leaves the timeline as it was.
+ */
+async function editSeveralClips(
+	store: ProjectStore,
+	op: string,
+	clipIds: string[],
+	args: Record<string, unknown>,
+) {
+	if (!(SEVERAL_CLIP_OPS as readonly string[]).includes(op)) {
+		throw new Error(
+			`editor_edit_clip "${op}" works on one clip at a time: call it once for each, with clipId. In one call for several clips: ${SEVERAL_CLIP_OPS.join(", ")}.`,
+		);
+	}
+	const s = () => store.getState();
+	if (op === "setVolume") requireNum(args.volume, "volume", op);
+	if (op === "setPan") requireNum(args.pan, "pan", op);
+	const deletes = op === "delete" || op === "rippleDelete";
+	for (const clipId of clipIds) {
+		const trackId = await requireClipTrack(store, clipId);
+		if (findEngineClip(store, clipId)) {
+			requireEngineClipOp(classifyClip(store, clipId), op);
+		} else if (deletes && s().getTrack(trackId)?.locked) {
+			throw new Error(
+				`Clip "${clipId}" is on a locked track, so none of these clips was deleted. Unlock it with editor_edit_track { op: "lock", trackId: "${trackId}", enabled: false }, or leave that clip out.`,
+			);
+		}
+	}
+
+	// What changed before this call is not part of its step.
+	commitPendingClipHistory();
+	const history = s().actionHistory;
+	history.beginGroup(
+		`${deletes ? "Delete" : op === "setVolume" ? "Set the volume of" : "Pan"} ${clipIds.length} clips`,
+	);
+	try {
+		for (const clipId of clipIds) await editOneClip(store, op, clipId, args);
+	} finally {
+		history.endGroup();
+	}
+	return {
+		ok: true,
+		op,
+		clipIds,
+		...(op === "setVolume" ? { volume: s().getClip(clipIds[0])?.volume } : {}),
+		...(op === "setPan" ? { pan: args.pan } : {}),
+	};
 }
 
 async function runEditClipOp(args: Record<string, unknown>) {
@@ -571,9 +646,7 @@ async function runEditClipOp(args: Record<string, unknown>) {
 	}
 
 	if (op === "copy") {
-		const ids = Array.isArray(args.clipIds)
-			? args.clipIds.filter((v): v is string => typeof v === "string")
-			: [str(args.clipId)].filter(Boolean);
+		const ids = namedClipIds(args);
 		if (ids.length === 0) {
 			throw new Error("copy requires clipId or clipIds");
 		}
@@ -612,8 +685,19 @@ async function runEditClipOp(args: Record<string, unknown>) {
 		};
 	}
 
-	// Everything below acts on one clip.
-	const clipId = requireStr(args.clipId, "clipId", op);
+	const named = namedClipIds(args);
+	if (named.length > 1) return editSeveralClips(store, op, named, args);
+	return editOneClip(store, op, requireStr(named[0], "clipId", op), args);
+}
+
+/** One op on one clip: media on the timeline, or a text or graphic its engine owns. */
+async function editOneClip(
+	store: ProjectStore,
+	op: string,
+	clipId: string,
+	args: Record<string, unknown>,
+) {
+	const s = () => store.getState();
 	const trackId = await requireClipTrack(store, clipId);
 
 	// Text and graphics clips are not on timeline.tracks, so the ActionExecutor

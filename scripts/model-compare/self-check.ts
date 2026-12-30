@@ -26,7 +26,11 @@ const RIGHT: Record<string, { steps: Step[]; reply?: string }> = {
 	"title-red": { steps: [["editor_set_text", { clipId: TITLE, color: "#ff0000" }]] },
 	"white-and-bottom": { steps: [["editor_set_text", { clipId: TITLE, color: "#fff" }], ["editor_set_props", { clipId: TITLE, y: 0.85 }]] },
 	"fade-in": { steps: [["editor_animate_text", { clipId: TITLE, preset: "fade" }]] },
-	"translate-title": { steps: [["translate", { text: "Summer sale ends Friday", target: "es" }], ["editor_set_text", { clipId: TITLE, text: "La oferta de verano termina el viernes" }]] },
+	"translate-title": { steps: [["translate", { clipIds: ["title"], target: "es" }]] },
+	"translate-and-red": { steps: [["translate", { clipIds: [TITLE], target: "Spanish" }], ["editor_set_text", { clipId: TITLE, color: "red" }]] },
+	"polite-red": { steps: [["editor_set_text", { clipId: TITLE, color: "#ff0000" }]] },
+	"how-to-delete": { steps: [], reply: "Click the clip on the timeline, then press Delete." },
+	"look-no-time": { steps: [["media_understand", { canvasTimes: [3.5] }]], reply: "Yes: the title hides her mouth." },
 	speed: { steps: [["editor_set_speed", { clipId: SECOND, speed: 2 }]] },
 	split: { steps: [["editor_edit_clip", { op: "split", clipId: FIRST, time: 2 }]] },
 	"delete-close-gap": { steps: [["editor_edit_clip", { op: "rippleDelete", clipId: SECOND }]] },
@@ -47,8 +51,8 @@ const RIGHT: Record<string, { steps: Step[]; reply?: string }> = {
 	"hi-delete-clip": { steps: [["editor_edit_clip", { op: "delete", clipId: SECOND }]] },
 	"hi-music-down": { steps: [["editor_edit_clip", { op: "setVolume", clipId: MUSIC, volume: 0.2 }]] },
 	"hi-add-text": { steps: [["editor_add_text", { text: "आज ही ऑर्डर करें", start: 5 }]] },
-	"first-and-third": { steps: [["editor_edit_clip", { op: "rippleDelete", clipId: FIRST }], ["editor_edit_clip", { op: "delete", clipId: THIRD }]] },
-	"only-the-first": { steps: [["editor_edit_clip", { op: "rippleDelete", clipId: SECOND }], ["editor_edit_clip", { op: "rippleDelete", clipId: THIRD }]] },
+	"first-and-third": { steps: [["editor_edit_clip", { op: "delete", clipIds: [FIRST, THIRD] }]] },
+	"only-the-first": { steps: [["editor_edit_clip", { op: "rippleDelete", clipIds: [SECOND, THIRD] }]] },
 	"delete-and-red": { steps: [["editor_edit_clip", { op: "delete", clipId: SECOND }], ["editor_set_text", { clipId: TITLE, color: "#e11" }]] },
 };
 
@@ -86,6 +90,21 @@ for (const test of NEXT_CASES) {
 const title = cases.find((c) => c.id === "change-title") as DirectorCase;
 assert.match((await play(title, [["editor_set_text", { clipId: CLOSING, text: "Winter sale starts Monday" }]])).verdict.why, /nobody asked for/);
 assert.match((await play(title, [["editor_set_text", { clipId: "title", text: "x" }]])).failed[0], /No clip "title" on the timeline/);
+
+// Clip by clip is as right as all at once, and one of several that is not there leaves them all.
+const two = cases.find((c) => c.id === "first-and-third") as DirectorCase;
+assert.equal((await play(two, [["editor_edit_clip", { op: "rippleDelete", clipId: FIRST }], ["editor_edit_clip", { op: "delete", clipId: THIRD }]])).verdict.why, "");
+const half = await play(two, [["editor_edit_clip", { op: "delete", clipIds: [FIRST, "clip-none"] }]]);
+assert.match(half.failed[0], /No clip "clip-none"/);
+assert.equal(half.verdict.why, "3 of the three clips are left");
+assert.match((await play(two, [["editor_edit_clip", { op: "split", clipIds: [FIRST, THIRD], time: 2 }]])).failed[0], /one clip at a time/);
+
+// Translated words put on the title by hand count too; words that only come back translated do not.
+const spanish = cases.find((c) => c.id === "translate-title") as DirectorCase;
+const words: Step = ["translate", { text: "Summer sale ends Friday", target: "es" }];
+assert.equal((await play(spanish, [words, ["editor_set_text", { clipId: TITLE, text: "La oferta de verano termina el viernes" }]])).verdict.why, "");
+assert.equal((await play(spanish, [words])).verdict.why, 'the title reads "Summer sale ends Friday"');
+assert.match((await play(spanish, [["translate", { clipIds: ["text"], target: "es" }]])).verdict.why, /nobody asked for/);
 
 // The same edit said another way, and one that changes nothing to see.
 const both = cases.find((c) => c.id === "white-and-bottom") as DirectorCase;
