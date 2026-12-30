@@ -199,6 +199,8 @@ test("of the clips a message sets against the one it names, all are meant", asyn
 	const run = await say(page, "Keep the first clip and delete the others", { clips: "apart", steps: [{ tool: "editor_edit_clip", args: { op: "delete", clipId: "three" } }] });
 	expect(run.texts[1]).toContain("the first clip is one, the other clips are two and three.");
 	expect(run.after.clips).toEqual(["one@0"]);
+	// Told in words what is left: live it said that the first was gone.
+	expect(run.texts.at(-1)).toContain("}\nSo the first clip is still there, and the 2 other clips are deleted.\n\nTell the user");
 	expect(run.undone.clips).toEqual(["one@0", "two@4", "three@8"]);
 });
 

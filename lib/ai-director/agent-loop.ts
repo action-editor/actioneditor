@@ -14,7 +14,7 @@ import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
 import { saysNotApproved } from "../pipeline/approval";
 import { ARTIFACT_EXTRA_TOOLS, ARTIFACT_MAX_STEPS, artifactLeavesOut, BROWSER_MODEL_MAX_STEPS, tabDirector } from "./artifact-tools";
 import { LOOK_FIX_STEPS, LOOK_ROUNDS, type LookStep, lookAtResult, lookTimes } from "./look-check";
-import { type ClipsByPlace, clipsByPlace, onTheOthers } from "./clip-places";
+import { type ClipsByPlace, clipsByPlace, onTheOthers, whatStayed } from "./clip-places";
 import { type DirectorClipFile } from "./clip-sources";
 import { filesNamedIn } from "./named-files";
 import { completeDirectorPrompt, type DirectorCompleteOpts } from "./director-complete";
@@ -851,7 +851,8 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		if (!fixed || !last.ok) break;
 	}
 	const steps = done.join("\n");
-	const reply = await artifactToolReply(complete, opts.request, done.length > 1 ? "these steps" : tool, steps, last.ok ? result.summary : last.summary);
+	const told = [steps, whatStayed(ran, rest)].filter(Boolean).join("\n");
+	const reply = await artifactToolReply(complete, opts.request, done.length > 1 ? "these steps" : tool, told, last.ok ? result.summary : last.summary);
 	return {
 		reply: ask ? `${reply}\n\n${ask}` : reply,
 		transcript: clipDirectorTranscript([opts.transcript, steps].filter(Boolean).join("\n")),

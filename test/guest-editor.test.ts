@@ -1616,7 +1616,7 @@ test("the clips a message names by their place are read in every language of the
 });
 
 test("those clips are counted in the order they play, whichever track each is on", async () => {
-	const { clipsByPlace, onTheOthers } = await import("../lib/ai-director/clip-places");
+	const { clipsByPlace, onTheOthers, whatStayed } = await import("../lib/ai-director/clip-places");
 	const clip = (id: string, start: number, duration = 5) => ({ id, start, duration });
 	const track = (type: string, ...clips: Array<ReturnType<typeof clip>>) => ({ id: `${type}-${clips[0]?.id}`, type, clips });
 	const [a, b, c, d] = [clip("a", 0), clip("b", 5), clip("c", 10), clip("d", 15)];
@@ -1718,6 +1718,16 @@ test("those clips are counted in the order they play, whichever track each is on
 		[keep, { op: "rippleDeleteRange", start: 5, end: 20 }],
 	];
 	for (const [message, args] of asGiven) assert.equal(step(message, args), args, message);
+
+	// And in words for the reply: live it said that the first was gone.
+	const told = (message: string, args: Record<string, unknown>, ok = true) => whatStayed([{ tool: "editor_edit_clip", ok, args: step(message, args) }], clipsByPlace(message, four).rest);
+	assert.equal(told("Leave only the first clip", { op: "delete", clipId: "a" }), "So the first clip is still there, and the 3 other clips are deleted.");
+	assert.equal(told("Keep only the last two clips", { op: "rippleDelete", clipIds: ["a"] }), "So the second to last clip and the last clip are still there, and the 2 other clips are deleted.");
+	assert.equal(told("Delete every title except the last", { op: "delete", clipId: "hello" }), "So the last title is still there, and the other title is deleted.");
+	assert.equal(told("Leave only the first clip", { op: "delete", clipId: "a" }, false), "");
+	assert.equal(told("Mute every clip but the last", { op: "setVolume", clipIds: ["a"], volume: 0 }), "");
+	assert.equal(told("Mute the first clip and delete the others", { op: "delete", clipIds: ["b", "c", "d"] }), "");
+	assert.equal(told("Delete the first clip", { op: "delete", clipIds: ["a"] }), "");
 
 	// "The fifth" of four is missing. What an earlier part of the message makes is looked for once it is there.
 	assert.deepEqual(clipsByPlace("Delete the fifth clip", four).missing, { kind: "clip", count: 4, later: false });
