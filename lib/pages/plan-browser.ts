@@ -89,6 +89,8 @@ export const planSignUpHref = (path: string): string => `${guestSignInHref({ nex
 
 /** Where the editor opens a pipeline (EditorInterface.tsx), and its keys. */
 export const pipelineHref = (pipelineId: string): string => `/app/media?${new URLSearchParams({ pipeline: pipelineId })}`;
+/** The same, with the window that makes a video of one idea of its plan. */
+export const ideaVideoHref = (pipelineId: string, plan: string, opening: string): string => `${pipelineHref(pipelineId)}&${new URLSearchParams({ plan, idea: opening })}`;
 export const KEYS_HREF = "/app/media?settings=api-keys";
 
 /** What was typed as a plan's name, as one. */

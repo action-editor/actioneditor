@@ -53,6 +53,7 @@ import {
 	type SourceFileForClipping,
 } from "@/app/(workspace)/workspace/media/components/clip-ideas-panel";
 import { ClipSteerPicker } from "./ClipSteerPicker";
+import { useIdeaVideoStore } from "./idea-video/idea-video-store";
 import { PlanIdeas } from "./PlanIdeas";
 import { PlanLinkBox, usePipelinePlan } from "./PlanLinkBox";
 import type { PipelinePlan } from "@/lib/pages/plan-items";
@@ -1640,6 +1641,11 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
 	// Bumped when a generate run finishes, so the Publish review queue
 	// picks up the videos that just joined the review queue.
 	const [queueRefreshKey, setQueueRefreshKey] = useState(0);
+	// An idea's video gets its post text after it is in the review: the list is read again then.
+	const ideaVideo = useIdeaVideoStore((s) => (s.ended && "made" in s.ended && s.ended.pipelineId === pipelineId ? s.ended.made.queueItemId : undefined));
+	useEffect(() => {
+		if (ideaVideo) setQueueRefreshKey((k) => k + 1);
+	}, [ideaVideo]);
 
 	/**
 	 * What to write for `bulkGenerate` — with `mergeData` dropped unless this tab
@@ -2490,6 +2496,7 @@ export const PipelineDetailDrawer: React.FC<PipelineDetailDrawerProps> = ({
               panel stays mounted so model state survives tab switches. */}
 					<ClipIdeasGenerateSection
 						planPage={planPage.state}
+						mayMakeVideos={pipeline?.shared_role !== "viewer"}
 						avatarIds={pipelineAvatars.avatarIds}
 						state={clipState}
 						controllerRef={clipControllerRef}
@@ -3840,6 +3847,8 @@ const PublishingProfilesSection: React.FC<{
 const ClipIdeasGenerateSection: React.FC<{
 	/** The pipeline's plan page, when it has one. */
 	planPage: PipelinePlan | null;
+	/** Of its plan's ideas: not for someone who may only look. */
+	mayMakeVideos: boolean;
 	avatarIds?: string[];
 	state: ClipIdeasControllerState | null;
 	controllerRef: React.MutableRefObject<ClipIdeasController | null>;
@@ -3879,6 +3888,7 @@ const ClipIdeasGenerateSection: React.FC<{
 	onBulkGenerateChange: (next: BulkGenerateConfig) => void;
 }> = ({
 	planPage,
+	mayMakeVideos,
 	avatarIds,
 	state,
 	controllerRef,
@@ -4543,7 +4553,7 @@ const ClipIdeasGenerateSection: React.FC<{
 								{tc("contentIdeas")}
 							</button>
 						) : null}
-						<PlanIdeas ideas={planPage?.ideas ?? []} />
+						<PlanIdeas ideas={planPage?.ideas ?? []} pipelineId={pipelineId} plan={mayMakeVideos ? planPage?.plan?.name : undefined} />
 						{runsHere && canRunHere && (
 							<p className="text-10px text-text-muted text-center leading-relaxed">
 								{tc(isClaudeArtifact() ? "here.runsHereArtifact" : "here.runsHereHelp")}

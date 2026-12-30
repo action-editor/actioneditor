@@ -1,6 +1,8 @@
 /** The browser's side of /api/account/business, /api/account/business/places, /api/research/* and /api/plan/<name>/research. Each throws when the answer is not a good one. */
 import type { Goal } from "@/lib/onboarding/goals";
 import type { ClientStep, ResearchState } from "./client-plan";
+import type { IdeaDraft, Length } from "./idea-video";
+import type { IdeaVideos } from "./idea-video-store";
 import type { WeeklyState } from "./plan-week";
 import type { ContentPlan, PlanState, PostNumbers, Vote } from "./plan";
 import type { BusinessState, IndustryAccount, Option, Reach } from "./profile";
@@ -108,3 +110,16 @@ export const loadWeekly = (plan: string) => askResearch<WeeklyState>(`${research
 export const switchWeekly = (plan: string, usd: number | null) => askResearch<WeeklyState>(`${researchOf(plan)}/weekly`, "PUT", { usd }, "reads");
 /** One step of the work. Takes up to a few minutes. */
 export const runResearchStep = (plan: string, step: ClientStep, locale: string) => askResearch<ResearchState & { failed: string[] }>(`${researchOf(plan)}/run`, "POST", { step, locale });
+
+/** The videos of a plan's ideas, for those who may change the plan. */
+const scriptsOf = (plan: string) => `/api/plan/${encodeURIComponent(plan)}/scripts`;
+async function askScripts<T extends object>(url: string, method: string, body: unknown, has: string): Promise<T> {
+	const res = await fetch(url, { method, credentials: "same-origin", ...(body === undefined ? {} : { headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }) });
+	const got = (await res.json().catch(() => null)) as (T & { problem?: string; error?: string; key?: boolean }) | null;
+	if (res.ok && got && has in got) return got;
+	throw got?.key ? new ResearchRefused(got.error ?? "", true) : got?.problem ? new ResearchRefused(got.problem) : new Error(`${url} ${res.status}`);
+}
+export const loadIdeaVideos = (plan: string) => askScripts<IdeaVideos>(scriptsOf(plan), "GET", undefined, "drafts");
+/** Has Claude write the script of one idea, or without `opening` of every idea that has none. Takes a minute or two. */
+export const writeIdeaScripts = (plan: string, locale: string, one: { opening?: string; length?: Length } = {}) => askScripts<IdeaVideos>(scriptsOf(plan), "POST", { ...one, locale }, "drafts");
+export const saveIdeaDraft = async (plan: string, opening: string, draft: IdeaDraft): Promise<IdeaDraft> => (await askScripts<{ draft: IdeaDraft }>(scriptsOf(plan), "PATCH", { opening, draft }, "draft")).draft;

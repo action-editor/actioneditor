@@ -71,7 +71,7 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 					max_tokens: ask.maxTokens ?? 8000,
 					system: ask.system,
 					messages,
-					tools,
+					...(tools.length ? { tools } : {}),
 					output_config: { effort: ask.effort ?? "low", format: { type: "json_schema", schema: ask.schema } },
 				}),
 			},

@@ -63,6 +63,30 @@ export function projectHasCaptions(project: {
 	);
 }
 
+type Word = { text: string; startTime: number; endTime: number };
+
+/**
+ * What is said in a project, read from its own captions, so its video is not transcribed to learn it.
+ * Only where the captions run as long as its sound does and no footage brings sound of its own.
+ */
+export function wordsInCaptions(project: {
+	timeline?: {
+		subtitles?: Array<{ words?: Word[] }>;
+		tracks?: Array<{ type?: string; clips?: Array<{ mediaId?: string; duration?: number; volume?: number }> }>;
+	};
+	mediaLibrary?: { items?: Array<{ id: string; type?: string }> };
+}): KaraokeWord[] | null {
+	const tracks = project.timeline?.tracks ?? [];
+	// A picture stands on a video track too, and has no sound.
+	const pictures = new Set((project.mediaLibrary?.items ?? []).flatMap((m) => (m.type === "image" ? [m.id] : [])));
+	if (tracks.some((t) => t.type === "video" && (t.clips ?? []).some((c) => c.volume !== 0 && !pictures.has(c.mediaId ?? "")))) return null;
+	const sound = tracks.flatMap((t) => (t.type === "audio" ? (t.clips ?? []) : [])).reduce((sum, c) => sum + (c.duration ?? 0), 0);
+	const words = (project.timeline?.subtitles ?? []).flatMap((s) => s.words ?? []);
+	if (!words.length || !(sound > 0)) return null;
+	const long = Math.max(...words.map((w) => w.endTime)) - Math.min(...words.map((w) => w.startTime));
+	return long >= sound * 0.8 ? words.map((w) => ({ text: w.text, start: w.startTime, end: w.endTime })) : null;
+}
+
 export function wordsFromEditedClip(
 	words:
 		| Array<{ text: string; start: number; end: number; deleted?: boolean }>

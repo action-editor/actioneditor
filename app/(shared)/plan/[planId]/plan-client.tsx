@@ -41,6 +41,7 @@ import { ReportPage } from "@/components/pages/report-page";
 import { SitePage } from "@/components/pages/site-page";
 import { VisitorBlocks } from "@/components/pages/visitor-blocks";
 import { PlanOffer } from "@/components/plans/plan-offer";
+import { loadIdeaVideos } from "@/lib/business/client";
 import { dayOfPlan } from "@/lib/business/client-plan";
 import { guestSignInHref } from "@/lib/editor/session";
 import { clientPlanSeed, fillWords, usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
@@ -354,6 +355,12 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 	const seedWords = useTranslations("clientPlans.page");
 	const format = useFormatter();
 	const [page, setPage] = useState(loaded);
+	const [ideaVideos, setIdeaVideos] = useState<BlockViewContext["ideaVideos"]>();
+	const mayMake = page.edit && page.signedIn && page.research !== null;
+	useEffect(() => {
+		// Without them the ideas are there as before.
+		if (mayMake) loadIdeaVideos(planId).then((got) => setIdeaVideos({ ...got, plan: planId }), () => undefined);
+	}, [mayMake, planId]);
 	/** The blocks being edited. */
 	const [draft, setDraft] = useState<PageBlock[] | null>(null);
 	const [pageSaved, setPageSaved] = useState(false);
@@ -862,6 +869,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 					plan={onPage}
 					planSections={sectionViews}
 					addIdea={edit ? addIdea : undefined}
+					ideaVideos={ideaVideos}
 					notices={[client !== null && page.blocks === null && client.draft ? t("page.draftLayout") : "", page.on ? (empty ? t("page.empty") : "") : t("page.linkOff")].filter(Boolean)}
 					wide
 				/>

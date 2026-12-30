@@ -37,7 +37,7 @@ type JobSnap = {
 	jobId?: string;
 };
 
-async function invokeTool(
+export async function invokeTool(
 	tool: string,
 	args: Record<string, unknown>,
 	onProgress?: (message: string) => void,
@@ -190,7 +190,7 @@ function needsReframe(
 	return frameExtendPlan(sourceWidth, sourceHeight, target.width, target.height) !== "same";
 }
 
-async function createTemplate(opts: {
+export async function createTemplate(opts: {
 	name: string;
 	edit: Record<string, unknown>;
 	pipelineId: string;

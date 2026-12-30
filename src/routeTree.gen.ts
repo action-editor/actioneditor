@@ -514,6 +514,7 @@ import { Route as ApiPlanPlanIdLinksIndexRouteImport } from './routes/api/plan/$
 import { Route as ApiPlanPlanIdPageIndexRouteImport } from './routes/api/plan/$planId/page/index'
 import { Route as ApiPlanPlanIdPlatformsIndexRouteImport } from './routes/api/plan/$planId/platforms/index'
 import { Route as ApiPlanPlanIdResearchIndexRouteImport } from './routes/api/plan/$planId/research/index'
+import { Route as ApiPlanPlanIdScriptsIndexRouteImport } from './routes/api/plan/$planId/scripts/index'
 import { Route as ApiPlanPlanIdUnlockIndexRouteImport } from './routes/api/plan/$planId/unlock/index'
 import { Route as ApiPostingConnectLinkTokenIndexRouteImport } from './routes/api/posting/connect-link/$token/index'
 import { Route as ApiProductLabOffersOfferIdIndexRouteImport } from './routes/api/product-lab/offers/$offerId/index'
@@ -3353,6 +3354,12 @@ const ApiPlanPlanIdResearchIndexRoute =
     path: '/api/plan/$planId/research/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPlanPlanIdScriptsIndexRoute =
+  ApiPlanPlanIdScriptsIndexRouteImport.update({
+    id: '/api/plan/$planId/scripts/',
+    path: '/api/plan/$planId/scripts/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPlanPlanIdUnlockIndexRoute =
   ApiPlanPlanIdUnlockIndexRouteImport.update({
     id: '/api/plan/$planId/unlock/',
@@ -4331,6 +4338,7 @@ export interface FileRoutesByFullPath {
   '/api/plan/$planId/page/': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms/': typeof ApiPlanPlanIdPlatformsIndexRoute
   '/api/plan/$planId/research/': typeof ApiPlanPlanIdResearchIndexRoute
+  '/api/plan/$planId/scripts/': typeof ApiPlanPlanIdScriptsIndexRoute
   '/api/plan/$planId/unlock/': typeof ApiPlanPlanIdUnlockIndexRoute
   '/api/posting/connect-link/$token/': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId/': typeof ApiProductLabOffersOfferIdIndexRoute
@@ -4914,6 +4922,7 @@ export interface FileRoutesByTo {
   '/api/plan/$planId/page': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms': typeof ApiPlanPlanIdPlatformsIndexRoute
   '/api/plan/$planId/research': typeof ApiPlanPlanIdResearchIndexRoute
+  '/api/plan/$planId/scripts': typeof ApiPlanPlanIdScriptsIndexRoute
   '/api/plan/$planId/unlock': typeof ApiPlanPlanIdUnlockIndexRoute
   '/api/posting/connect-link/$token': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId': typeof ApiProductLabOffersOfferIdIndexRoute
@@ -5501,6 +5510,7 @@ export interface FileRoutesById {
   '/api/plan/$planId/page/': typeof ApiPlanPlanIdPageIndexRoute
   '/api/plan/$planId/platforms/': typeof ApiPlanPlanIdPlatformsIndexRoute
   '/api/plan/$planId/research/': typeof ApiPlanPlanIdResearchIndexRoute
+  '/api/plan/$planId/scripts/': typeof ApiPlanPlanIdScriptsIndexRoute
   '/api/plan/$planId/unlock/': typeof ApiPlanPlanIdUnlockIndexRoute
   '/api/posting/connect-link/$token/': typeof ApiPostingConnectLinkTokenIndexRoute
   '/api/product-lab/offers/$offerId/': typeof ApiProductLabOffersOfferIdIndexRoute
@@ -6089,6 +6099,7 @@ export interface FileRouteTypes {
     | '/api/plan/$planId/page/'
     | '/api/plan/$planId/platforms/'
     | '/api/plan/$planId/research/'
+    | '/api/plan/$planId/scripts/'
     | '/api/plan/$planId/unlock/'
     | '/api/posting/connect-link/$token/'
     | '/api/product-lab/offers/$offerId/'
@@ -6672,6 +6683,7 @@ export interface FileRouteTypes {
     | '/api/plan/$planId/page'
     | '/api/plan/$planId/platforms'
     | '/api/plan/$planId/research'
+    | '/api/plan/$planId/scripts'
     | '/api/plan/$planId/unlock'
     | '/api/posting/connect-link/$token'
     | '/api/product-lab/offers/$offerId'
@@ -7258,6 +7270,7 @@ export interface FileRouteTypes {
     | '/api/plan/$planId/page/'
     | '/api/plan/$planId/platforms/'
     | '/api/plan/$planId/research/'
+    | '/api/plan/$planId/scripts/'
     | '/api/plan/$planId/unlock/'
     | '/api/posting/connect-link/$token/'
     | '/api/product-lab/offers/$offerId/'
@@ -7821,6 +7834,7 @@ export interface RootRouteChildren {
   ApiPlanPlanIdPageIndexRoute: typeof ApiPlanPlanIdPageIndexRoute
   ApiPlanPlanIdPlatformsIndexRoute: typeof ApiPlanPlanIdPlatformsIndexRoute
   ApiPlanPlanIdResearchIndexRoute: typeof ApiPlanPlanIdResearchIndexRoute
+  ApiPlanPlanIdScriptsIndexRoute: typeof ApiPlanPlanIdScriptsIndexRoute
   ApiPlanPlanIdUnlockIndexRoute: typeof ApiPlanPlanIdUnlockIndexRoute
   ApiPostingConnectLinkTokenIndexRoute: typeof ApiPostingConnectLinkTokenIndexRoute
   ApiProductLabOffersOfferIdIndexRoute: typeof ApiProductLabOffersOfferIdIndexRoute
@@ -11438,6 +11452,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPlanPlanIdResearchIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/plan/$planId/scripts/': {
+      id: '/api/plan/$planId/scripts/'
+      path: '/api/plan/$planId/scripts'
+      fullPath: '/api/plan/$planId/scripts/'
+      preLoaderRoute: typeof ApiPlanPlanIdScriptsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/plan/$planId/unlock/': {
       id: '/api/plan/$planId/unlock/'
       path: '/api/plan/$planId/unlock'
@@ -12612,6 +12633,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPlanPlanIdPageIndexRoute: ApiPlanPlanIdPageIndexRoute,
   ApiPlanPlanIdPlatformsIndexRoute: ApiPlanPlanIdPlatformsIndexRoute,
   ApiPlanPlanIdResearchIndexRoute: ApiPlanPlanIdResearchIndexRoute,
+  ApiPlanPlanIdScriptsIndexRoute: ApiPlanPlanIdScriptsIndexRoute,
   ApiPlanPlanIdUnlockIndexRoute: ApiPlanPlanIdUnlockIndexRoute,
   ApiPostingConnectLinkTokenIndexRoute: ApiPostingConnectLinkTokenIndexRoute,
   ApiProductLabOffersOfferIdIndexRoute: ApiProductLabOffersOfferIdIndexRoute,

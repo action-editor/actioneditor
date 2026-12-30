@@ -636,3 +636,21 @@ test("room and object_bake: Blender's jobs, with no seed and nothing drawn", () 
 	});
 	assert.throws(() => studioRequestFor("object_bake", { source: "file:///x.glb" }), HfStudioUnsupported);
 });
+
+test("an answer that goes silent is given up, and one that keeps coming is read to its end", async () => {
+	const { readAlive } = await import("@/packages/actioneditor-editor/services/hf-studio-runner");
+	const stream = (parts: string[], close: boolean) =>
+		new Response(
+			new ReadableStream({
+				async start(c) {
+					for (const part of parts) {
+						await new Promise((r) => setTimeout(r, 30));
+						c.enqueue(new TextEncoder().encode(part));
+					}
+					if (close) c.close();
+				},
+			}),
+		);
+	assert.equal(await readAlive(stream(["a", "b", "c", "d"], true), 80), "abcd", "longer in all than the limit");
+	await assert.rejects(readAlive(stream(["a"], false), 80), /stopped answering/);
+});

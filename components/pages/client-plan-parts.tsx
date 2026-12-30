@@ -12,6 +12,7 @@ import { type ReactNode, useState } from "react";
 import { helpFor, type PlanResearch } from "@/lib/business/client-plan";
 import type { RankedPost } from "@/lib/business/plan";
 import { embedFor } from "@/lib/pages/embeds";
+import { ideaVideoHref } from "@/lib/pages/plan-browser";
 import type { BlockViewContext } from "@/lib/pages/types";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 import { Embedded } from "./frame";
@@ -138,6 +139,7 @@ function Watch({ plan, max }: { plan: PlanResearch; max: number }) {
 }
 
 type AddIdea = NonNullable<BlockViewContext["addIdea"]>;
+type Videos = NonNullable<BlockViewContext["ideaVideos"]>;
 
 function AddToPosts({ idea, add }: { idea: Parameters<AddIdea>[0]; add: AddIdea }) {
 	const t = useTranslations("publicPages.planClient.page");
@@ -164,7 +166,32 @@ function AddToPosts({ idea, add }: { idea: Parameters<AddIdea>[0]; add: AddIdea 
 	);
 }
 
-function Ideas({ plan, max, helped, addIdea }: { plan: PlanResearch; max: number; helped: boolean; addIdea?: AddIdea }) {
+/** An idea's script to read, and where its video is made: the editor, on its pipeline. */
+function IdeaVideo({ opening, videos }: { opening: string; videos: Videos }) {
+	const t = useTranslations("clientPlans.video");
+	const lines = videos.drafts[opening]?.shots.filter((s) => s.line) ?? [];
+	return (
+		<>
+			{lines.length ? (
+				<details className="ael-cp-script">
+					<summary>{t("script")}</summary>
+					<ol>
+						{lines.map((s) => (
+							<li key={s.line}>{s.line}</li>
+						))}
+					</ol>
+				</details>
+			) : null}
+			{videos.pipelineId ? (
+				<a className="ael-btn ael-btn-ghost ael-btn-sm ael-cp-add" href={ideaVideoHref(videos.pipelineId, videos.plan, opening)} aria-label={t("openName", { opening })}>
+					{t("open")}
+				</a>
+			) : null}
+		</>
+	);
+}
+
+function Ideas({ plan, max, helped, addIdea, videos }: { plan: PlanResearch; max: number; helped: boolean; addIdea?: AddIdea; videos?: Videos }) {
 	const business = useTranslations("business");
 	const help = useTranslations("clientPlans.help");
 	return (
@@ -179,6 +206,7 @@ function Ideas({ plan, max, helped, addIdea }: { plan: PlanResearch; max: number
 					</p>
 					{helped ? <p className="ael-cp-help">{help(helpFor(i.format))}</p> : null}
 					{addIdea ? <AddToPosts idea={{ title: i.opening, body: i.style, platform: i.platform ? profilePlatformLabel(i.platform) : "" }} add={addIdea} /> : null}
+					{videos ? <IdeaVideo opening={i.opening} videos={videos} /> : null}
 				</li>
 			))}
 		</ol>
@@ -217,7 +245,7 @@ export function planHas(plan: PlanResearch, part: string): boolean {
 	}
 }
 
-export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea }: { plan: PlanResearch; part: string; max: number; embedded: boolean; helped: boolean; addIdea?: AddIdea }) {
+export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea, videos }: { plan: PlanResearch; part: string; max: number; embedded: boolean; helped: boolean; addIdea?: AddIdea; videos?: Videos }) {
 	switch (part) {
 		case "accounts":
 			return <Accounts plan={plan} />;
@@ -233,7 +261,7 @@ export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea }: {
 		case "watch":
 			return <Watch plan={plan} max={max} />;
 		case "ideas":
-			return <Ideas plan={plan} max={max} helped={helped} addIdea={addIdea} />;
+			return <Ideas plan={plan} max={max} helped={helped} addIdea={addIdea} videos={videos} />;
 		case "rules":
 			return <Rules plan={plan} max={max} />;
 		default:

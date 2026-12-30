@@ -13,6 +13,8 @@ import type { PlanState } from "../../lib/business/plan";
 import { ContentPlanTab } from "../../packages/actioneditor-editor/editor/ContentPlanTab";
 import { EmailPlansTab } from "../../packages/actioneditor-editor/editor/EmailPlansTab";
 import { IndustryTab } from "../../packages/actioneditor-editor/editor/IndustryTab";
+import { IdeaVideoWindow } from "../../packages/actioneditor-editor/editor/idea-video/IdeaVideoWindow";
+import { useIdeaVideoStore } from "../../packages/actioneditor-editor/editor/idea-video/idea-video-store";
 import { PlanLinkBox, usePipelinePlan } from "../../packages/actioneditor-editor/editor/PlanLinkBox";
 import { PlanEmailsSection } from "../../src/screens/admin-plan-emails";
 import { SiteAiSection } from "../../src/screens/admin-site-ai";
@@ -113,7 +115,15 @@ function PlanLinkOf({ pipelineId }: { pipelineId: string }): React.ReactElement 
 	);
 }
 
+/** The window that makes a video of a plan's idea. */
+function IdeaVideoOf(): React.ReactElement {
+	const open = useIdeaVideoStore((s) => s.open);
+	React.useEffect(() => open({ plan: "garden", pipelineId: "00000000-0000-4000-8000-00000000000a", opening: "Two vegetables, both called kale" }), [open]);
+	return React.createElement(IdeaVideoWindow);
+}
+
 const PAGES = {
+	"idea-video": () => React.createElement(IdeaVideoOf),
 	industry: () => React.createElement(IndustryTab, { onFollow: follow }),
 	plan: () => React.createElement(PlanPage),
 	updates: () => React.createElement(EmailPlansTab),

@@ -105,6 +105,7 @@ import {
 	spokenMediaClips,
 	wordsFromEditedClip,
 	wordsFromScript,
+	wordsInCaptions,
 } from "@/lib/pipeline/agent/karaoke";
 import {
 	buildCaptionStyleFromSettings,
@@ -722,6 +723,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			return {
 				...exported,
 				audioOnTimeline,
+				spoken: gateProject ? wordsInCaptions(gateProject) : null,
 				// The length the exporter says it encoded; the file is held to it.
 				// Frames over the rate they were written at: a 60 fps project over
 				// two minutes is encoded at 30, and dividing by 60 halved the length
@@ -760,7 +762,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			onPhase: (msg: string) => void,
 			narrate?: Parameters<typeof renderInStore>[3],
 			expect?: Pick<RenderExpectations, "clipSpanSec" | "footageSec" | "expectsFootage" | "expectsAudio"> & Pick<RenderCheckRecord, "footageGaps">,
-		): Promise<{ videoUrl: string; check: RenderCheckRecord; size: ProducedSize; fontsMissing: string[]; blob?: Blob }> => {
+		): Promise<{ videoUrl: string; check: RenderCheckRecord; size: ProducedSize; fontsMissing: string[]; spoken: ReturnType<typeof wordsInCaptions>; blob?: Blob }> => {
 			if (!fullCtx) throw new Error("No editor context available for rendering");
 			const exported = await withGenerationLock(
 				() => renderInStore(templateId, ratioId, onPhase, narrate),
@@ -809,6 +811,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 					check,
 					size: producedSize(exported),
 					fontsMissing: exported.fontsMissing ?? [],
+					spoken: exported.spoken,
 				};
 			}
 			let videoUrl = "";
@@ -824,7 +827,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			});
 			if (!videoUrl) throw new Error("Upload finished but returned no URL");
 			// The export names the fonts it drew in a fallback; the row keeps them.
-			return { videoUrl, check, size: producedSize(exported), fontsMissing: exported.fontsMissing ?? [] };
+			return { videoUrl, check, size: producedSize(exported), fontsMissing: exported.fontsMissing ?? [], spoken: exported.spoken };
 		},
 		[fullCtx, renderInStore, guest],
 	);
@@ -1329,7 +1332,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 									? job.clip.endSec - job.clip.startSec
 									: undefined;
 							try {
-								const { videoUrl, check, size, fontsMissing, blob } = await renderAndUpload(
+								const { videoUrl, check, size, fontsMissing, spoken, blob } = await renderAndUpload(
 									templateId,
 									ratioId,
 									(msg) => {
@@ -1380,6 +1383,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 								setResults((prev) => [...prev, rendered]);
 
 								const mapKey = jobTranscriptKey(group.id, job.index);
+								if (spoken) transcriptsRef.current.set(mapKey, { words: spoken, text: spoken.map((w) => w.text).join(" ") });
 								const expected =
 									expectedByJob.get(mapKey) ??
 									expectedRatioCountForRow(templatesByRatio, job.row, ratioIds);

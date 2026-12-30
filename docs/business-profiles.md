@@ -85,6 +85,15 @@ What `/plan/<name>` knows of the business (website, profiles, goals, industry, a
 - **When it runs.** Only when someone presses the button, as requests started by their browser: `business` (industry and area, unless given), `accounts` (top accounts in the industry, unless some are kept), `posts` (their profiles and those accounts), `plan`. `accounts` and `posts` may fail; the plan is then made from what is kept. What is found of an industry is shared as usual; the business's own posts are not.
 - **Pipelines.** `agent.steerList` may hold `content-plan:plan:<page id>`, used when someone who is in the page's pipeline, or made the page, runs the pipeline.
 
+### Videos of its ideas
+
+"Make this video" under an idea (on the page for whoever may change the plan, and in the pipeline's Generate tab) opens a window with the idea's script, its pictures, the voice, the captions and the post text. `lib/business/idea-video.ts` is a draft's shape, `idea_videos` keeps one for each idea of a page, and `/api/plan/<name>/scripts` reads, writes and saves them.
+
+- **Scripts** are asked for once, right after a plan is written, for all its ideas (`idea-video-ask.ts`): on the person's own Claude key, or the site's for who has the free plan. A failure there never fails the plan. "Write a new script" asks again for one idea.
+- **Pictures and clips** run on the person's own Hugging Face, GPU machine or Local AI, never on the site's machines, and only when pressed. The window says first how many GPU minutes are left to spend. Each is kept in the draft with what it was made from, so changing a shot remakes that shot alone.
+- **The voice** is Kokoro in the browser. The silence around each line is cut, and words light up by speech recognition when it is on the device already, else by the line's words and the pauses heard in the voice (`spokenTimes`).
+- **The video** is an ordinary template on the pipeline (`idea-video-edit.ts`: captions, pictures and voice on tracks of their own), rendered by the pipeline's own Generate run into its review, with the post text on it. Nothing is posted until someone approves it there.
+
 ### Email updates
 
 Research → Email updates is an ordered list of up to five of a person's plan pages (`users.email_plans`; nothing chosen: their first). For everyone who said yes to the newsletter, `lib/business/plan-mail.ts` writes them to the newsletter's list as text fields, `plan_1_…` to `plan_5_…`: `docs/marketing-fields.md`.

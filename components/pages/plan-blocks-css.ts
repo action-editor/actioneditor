@@ -45,6 +45,8 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-watch h3{font-size:17px}
 .ael-c .ael-cp-ideas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
 .ael-c .ael-cp-ideas h3{font-size:20px}
+.ael-c .ael-cp-script summary{min-height:28px;color:${link};font-size:15px;font-weight:600;cursor:pointer}
+.ael-c .ael-cp-script ol{display:grid;gap:6px;margin:8px 0 0;padding-left:20px;font-size:15px;overflow-wrap:anywhere}
 .ael-c .ael-cp-help{margin-top:auto;padding-top:12px;border-top:1px solid ${border};color:${link};font-size:14px;font-weight:600}
 .ael-c .ael-cp-count{font-weight:600}
 .ael-c .ael-cp-count+*{margin-top:20px}
@@ -119,6 +121,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-pk-price{font-size:44px;font-weight:800;line-height:1;letter-spacing:-.03em}
 .ael-plan-parts{max-width:1032px;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:24px;background:transparent}
 .ael-c .ael-cp-add{margin-top:auto;align-self:flex-start}
+.ael-c .ael-cp-help~.ael-cp-add,.ael-c .ael-cp-add~.ael-cp-add{margin-top:0}
 .ael-c .ael-pk-fee{margin:0;font-size:15px;line-height:1.5}
 .ael-c .ael-pk-price span{color:${muted};font-size:15px;font-weight:500;letter-spacing:0}
 .ael-c .ael-pk-line{color:${muted}}

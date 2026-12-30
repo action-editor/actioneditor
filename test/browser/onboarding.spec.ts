@@ -1540,6 +1540,76 @@ test("weekly numbers say whose key pays, ask for a key, and are read by hand whe
 	expect(limits).toEqual([]);
 });
 
+const KALE = "Two vegetables, both called kale";
+async function ideaVideo(page: Page, theme: "light" | "dark", site: { key: string | null; drafts: Record<string, unknown> }): Promise<{ saved: unknown[]; asked: unknown[] }> {
+	const seen = { saved: [] as unknown[], asked: [] as unknown[] };
+	await gotoHarness(page);
+	await page.route(`${HARNESS_ORIGIN}/api/**`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: "{}" }));
+	await page.route(`${HARNESS_ORIGIN}/api/plan/garden/scripts`, (route) => {
+		const method = route.request().method();
+		if (method === "PATCH") {
+			seen.saved.push(route.request().postDataJSON());
+			return route.fulfill(json({ draft: route.request().postDataJSON().draft }));
+		}
+		if (method === "POST") {
+			seen.asked.push(route.request().postDataJSON());
+			site.drafts = { [KALE]: KALE_DRAFT };
+		}
+		return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ drafts: site.drafts, key: site.key, pipelineId: "00000000-0000-4000-8000-00000000000a" }) });
+	});
+	await page.addStyleTag({ content: css });
+	await addSpecBundle(page, bundle);
+	await page.evaluate((t) => window.__onboarding.mountPage(t, "idea-video"), theme);
+	return seen;
+}
+const KALE_DRAFT = {
+	length: 15,
+	ratio: "9:16",
+	voice: "",
+	captions: "default",
+	shots: [
+		{ line: "Two vegetables, both called kale.", prompt: "A photo of two bunches of kale.", motion: "Hands lift both.", move: "ai" },
+		{ line: "Curly kale has ruffled leaves.", prompt: "A photo of curly kale.", motion: "", move: "camera" },
+	],
+	post: { title: "Which kale?", caption: "Same name, two plants.", hashtags: ["kale", "garden"] },
+};
+
+for (const theme of ["light", "dark"] as const) {
+	test(`an idea's video is changed before it is made, says what it costs, and reads past axe and on a phone in ${theme}`, async ({ page }) => {
+		const seen = await ideaVideo(page, theme, { key: "own", drafts: { [KALE]: KALE_DRAFT } });
+		const box = page.getByRole("dialog", { name: "Make this video" });
+		await expect(box.getByText("Still to make: 2 pictures and 1 AI clip.")).toBeVisible();
+		const line = box.getByLabel("What the voice says").nth(1);
+		await line.fill("Curly kale is the ruffled one.");
+		await expect.poll(() => (seen.saved.at(-1) as { draft?: typeof KALE_DRAFT })?.draft?.shots[1].line).toBe("Curly kale is the ruffled one.");
+		await expect(box.getByText("was not saved")).toHaveCount(0);
+		expect(seen.asked).toEqual([]);
+
+		for (const [name, size] of [["wide", { width: 1100, height: 900 }], ["phone", { width: 375, height: 800 }]] as const) {
+			await page.setViewportSize(size);
+			const { violations } = await new AxeBuilder({ page }).include("[data-idea-video]").withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
+			expect(violations.map((v) => [v.id, v.nodes.map((n) => n.html)])).toEqual([]);
+			expect(await box.evaluate((el) => [...el.querySelectorAll("*")].filter((c) => c.getBoundingClientRect().right > innerWidth + 1).length)).toBe(0);
+			if (process.env.SHOTS) await page.screenshot({ path: path.join(process.env.SHOTS, `idea-video-${name}-${theme}.png`) });
+		}
+	});
+}
+
+test("an idea without a script is written one when asked, and without a Claude key it says where to add it", async ({ page }) => {
+	const seen = await ideaVideo(page, "light", { key: "own", drafts: {} });
+	const box = page.getByRole("dialog", { name: "Make this video" });
+	const write = box.getByRole("button", { name: "Write the script" });
+	await expect(write).toBeEnabled();
+	expect(seen.asked, "nothing is written by itself").toEqual([]);
+	await write.click();
+	await expect(box.getByLabel("What the voice says")).toHaveCount(2);
+	expect(seen.asked).toHaveLength(1);
+
+	await ideaVideo(page, "light", { key: null, drafts: {} });
+	await expect(box.getByRole("button", { name: "Write the script" })).toBeDisabled();
+	await expect(box.getByRole("button", { name: "Open Settings → Keys" })).toBeVisible();
+});
+
 test("the owner saves a key that is not shown again, and switches a use on", async ({ page }) => {
 	await gotoHarness(page);
 	const state = { canKeep: true, keyHint: null as string | null, model: null as string | null, models: [] as unknown[], profilesOn: false, accountsOn: false, plansOn: false, monthlyLimit: 200, usedThisMonth: 0, inputTokens: 0, outputTokens: 0, searches: 0 };

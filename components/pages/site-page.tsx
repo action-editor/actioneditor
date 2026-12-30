@@ -52,6 +52,7 @@ export function SitePage({
 	plan,
 	planSections,
 	addIdea,
+	ideaVideos,
 	notices = [],
 	wide = false,
 }: {
@@ -72,6 +73,7 @@ export function SitePage({
 	/** On a plan: its working parts and, for whoever may edit it, a way to post an idea (lib/pages/types.ts). */
 	planSections?: BlockViewContext["planSections"];
 	addIdea?: BlockViewContext["addIdea"];
+	ideaVideos?: BlockViewContext["ideaVideos"];
 	/** A plan's page, laid out as a client's plan is. */
 	wide?: boolean;
 	/** Lines above a plan: what its reader sees that others do not, or why there is nothing yet. */
@@ -79,7 +81,7 @@ export function SitePage({
 }) {
 	const t = useTranslations("publicPages.sitePage");
 	const signUpHref = guestSignInHref();
-	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan, packages, plan, planSections, addIdea };
+	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan, packages, plan, planSections, addIdea, ideaVideos };
 	const runs: { own: boolean; blocks: PageBlock[] }[] = [];
 	for (const block of blocks) {
 		// A plan's working part has the app's own styles, which the copy's rules would undo.

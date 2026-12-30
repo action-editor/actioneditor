@@ -15,12 +15,15 @@ export function VoiceSelect({
 	allowNone = true,
 	noneLabel = "None",
 	className,
+	id,
 }: {
 	value: string;
 	onChange: (voiceId: string) => void;
 	allowNone?: boolean;
 	noneLabel?: string;
 	className?: string;
+	/** For a label of its own. */
+	id?: string;
 }) {
 	const fetchVoices = useClonedVoicesStore((s) => s.fetchVoices);
 	const loaded = useClonedVoicesStore((s) => s.loaded);
@@ -31,6 +34,7 @@ export function VoiceSelect({
 
 	return (
 		<select
+			id={id}
 			value={value}
 			onChange={(e) => onChange(e.target.value)}
 			className={className ?? SELECT_CLS}

@@ -8,6 +8,7 @@
 
 import type { ReactNode } from "react";
 import type { PlanPackage, PlanResearch } from "@/lib/business/client-plan";
+import type { IdeaVideos } from "@/lib/business/idea-video-store";
 import type { PlanWeek } from "@/lib/business/plan-week";
 import type { Goal } from "@/lib/onboarding/goals";
 import type { Answer, Approvers, PlanLink, PlanPipeline } from "./plan-items";
@@ -151,6 +152,8 @@ export interface BlockViewContext {
 	planSections?: Record<string, () => ReactNode>;
 	/** On a plan the viewer may edit: puts an idea among the posts to approve. */
 	addIdea?: (idea: { title: string; body: string; platform: string }) => Promise<boolean>;
+	/** On a plan the viewer may edit: the scripts of its ideas, and where their videos are made. */
+	ideaVideos?: IdeaVideos & { plan: string };
 	/** Where "Sign up" goes (lib/editor/session.ts guestSignInHref). */
 	signUpHref: string;
 	/** Where a feature card that shows the MCP address points AI clients. */

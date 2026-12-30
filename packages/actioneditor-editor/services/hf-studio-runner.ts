@@ -211,6 +211,33 @@ async function post<T>(fetchImpl: FetchLike, body: unknown): Promise<T> {
 
 type Call = (fn: HfStudioFn, data: unknown[], signal?: AbortSignal) => Promise<StudioAnswer & { keepCopy: string | null }>;
 
+/** The Space sends a sign of life every 15 seconds while a call waits or runs. */
+const SILENT_MS = 90_000;
+
+/** A stream's text. One that goes silent is given up, where it was waited for without end. */
+export async function readAlive(res: Response, silentMs = SILENT_MS): Promise<string> {
+	const reader = res.body?.getReader();
+	if (!reader) return res.text();
+	const decoder = new TextDecoder();
+	let text = "";
+	for (;;) {
+		let timer: ReturnType<typeof setTimeout> | undefined;
+		const silent = new Promise<never>((_, reject) => {
+			timer = setTimeout(() => reject(new Error("The Hugging Face studio stopped answering. Try again.")), silentMs);
+		});
+		try {
+			const { done, value } = await Promise.race([reader.read(), silent]);
+			if (done) return text + decoder.decode();
+			text += decoder.decode(value, { stream: true });
+		} catch (err) {
+			void reader.cancel().catch(() => {});
+			throw err;
+		} finally {
+			clearTimeout(timer);
+		}
+	}
+}
+
 /**
  * A call's answer: from its queue session's stream (lib/compute/hf-studio.ts readStudioQueue), which
  * carries the Space's words when the call failed. A server from before the queue way (during a rollout)
@@ -219,7 +246,7 @@ type Call = (fn: HfStudioFn, data: unknown[], signal?: AbortSignal) => Promise<S
 async function readAnswer(fetchImpl: FetchLike, answerUrl: string, eventId: string | null, signal?: AbortSignal): Promise<StudioAnswer> {
 	const res = await fetchImpl(answerUrl, { signal });
 	if (!res.ok) throw new Error(`The Hugging Face studio answered ${res.status}.`);
-	const text = await res.text();
+	const text = await readAlive(res);
 	return eventId ? readStudioQueue(text, eventId) : readStudioStream(text);
 }
 

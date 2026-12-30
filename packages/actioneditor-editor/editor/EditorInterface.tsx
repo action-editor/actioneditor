@@ -43,6 +43,8 @@ import type { ExportQualityArgs } from "../services/export-quality-args";
 import { useMcpCurrentJob } from "../services/use-mcp-relay-activity";
 import { useEngineStore } from "../stores/engine-store";
 import { useGenerateVideoStore } from "../stores/generate-video-store";
+import { useIdeaVideoStore } from "./idea-video/idea-video-store";
+import { IdeaVideoWindow } from "./idea-video/IdeaVideoWindow";
 import { useProjectStore } from "../stores/project-store";
 import { hydrateTaskPreferences } from "../stores/settings-store";
 import { useUIStore } from "../stores/ui-store";
@@ -460,7 +462,9 @@ export const EditorInterface: React.FC = () => {
 			const address = new URL(window.location.href);
 			const asked = address.searchParams.get("pipeline");
 			if (asked !== null) {
-				address.searchParams.delete("pipeline");
+				const [plan, opening] = ["plan", "idea"].map((name) => address.searchParams.get(name));
+				if (plan && opening && pipelines.some((p) => p.id === asked)) useIdeaVideoStore.getState().open({ plan, opening, pipelineId: asked });
+				for (const name of ["pipeline", "plan", "idea"]) address.searchParams.delete(name);
 				window.history.replaceState(window.history.state, "", address);
 			}
 			if (asked && pipelines.some((p) => p.id === asked)) {
@@ -1897,6 +1901,7 @@ export const EditorInterface: React.FC = () => {
 				onClose={() => setShowShortcutsOverlay(false)}
 			/>
 
+			<IdeaVideoWindow />
 			<EditorTourProvider />
 
 			<AiRecipeWatcher />

@@ -1,6 +1,6 @@
 /** Has a plan page's research made, step by step, by requests of this browser: it stops when the page is closed. */
 import { type ClientStep, type ResearchState, needsDirection, stepsFor } from "./client-plan";
-import { ResearchRefused, runResearchStep } from "./client";
+import { ResearchRefused, runResearchStep, writeIdeaScripts } from "./client";
 
 export interface ResearchMade {
 	/** Accounts whose posts could not be read. */
@@ -29,5 +29,7 @@ export async function makeResearch(plan: string, from: ResearchState, locale: st
 			made.skipped.push(step);
 		}
 	}
+	// The scripts of its ideas, ready for who wants to make one. The plan is there without them, so nobody waits.
+	void writeIdeaScripts(plan, locale).catch((err) => console.warn("[business] scripts:", err));
 	return made;
 }

@@ -430,7 +430,7 @@ const clientPlan: View = ({ id, props, context }) => {
 	if (part === "note") return text({ id, props: { title: str(props, "title"), text: str(props, "sub") }, context });
 	return titled(
 		props,
-		<ClientPlanPart plan={context.clientPlan} part={part} max={num(props, "max") || 10} embedded={str(props, "embed") !== "no"} helped={str(props, "help") !== "no"} addIdea={context.addIdea} />,
+		<ClientPlanPart plan={context.clientPlan} part={part} max={num(props, "max") || 10} embedded={str(props, "embed") !== "no"} helped={str(props, "help") !== "no"} addIdea={context.addIdea} videos={context.ideaVideos} />,
 	);
 };
 
