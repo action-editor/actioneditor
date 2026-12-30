@@ -52,6 +52,7 @@ const RIGHT: Record<string, { steps: Step[]; reply?: string }> = {
 	"hi-music-down": { steps: [["editor_edit_clip", { op: "setVolume", clipId: MUSIC, volume: 0.2 }]] },
 	"hi-add-text": { steps: [["editor_add_text", { text: "आज ही ऑर्डर करें", start: 5 }]] },
 	"first-and-third": { steps: [["editor_edit_clip", { op: "delete", clipIds: [FIRST, THIRD] }]] },
+	"first-and-third-apart": { steps: [["editor_edit_clip", { op: "delete", clipIds: [FIRST, THIRD] }]] },
 	"only-the-first": { steps: [["editor_edit_clip", { op: "rippleDelete", clipIds: [SECOND, THIRD] }]] },
 	"delete-and-red": { steps: [["editor_edit_clip", { op: "delete", clipId: SECOND }], ["editor_set_text", { clipId: TITLE, color: "#e11" }]] },
 };

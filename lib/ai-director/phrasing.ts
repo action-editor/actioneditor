@@ -68,7 +68,7 @@ const ASKS_HOW = new RegExp(
 /** Words the person quotes say nothing about what they want: a title can read "How to bake bread". */
 const QUOTED = /["“„«「『][^"”“»」』]*["”“»」』]/g;
 
-function said(text: string): string {
+export function said(text: string): string {
 	return text.replace(QUOTED, " ").trim();
 }
 

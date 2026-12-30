@@ -99,6 +99,9 @@
 		"vision": "動画検索（Vision Index）約650 MB",
 		"visionHave": "動画検索（Vision Index）：ダウンロード済み"
 	},
+	"clipPlaces": {
+		"missing": "タイムラインには{kind, select, title {{count, plural, other {タイトルが # 個}}} picture {{count, plural, other {画像が # 枚}}} video {{count, plural, other {動画が # 本}}} other {{count, plural, other {クリップが # 個}}}}しかありません。正しい番号でもう一度教えてください。"
+	},
 	"look": {
 		"lookedAt": "動画の{times}を見ました。",
 		"failed": "動画を確認できませんでした：{reason}"

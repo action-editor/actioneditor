@@ -64,6 +64,12 @@ function promo(): SimProject {
 	};
 }
 
+/** The same promo with its clips as the library adds them: a track each, the last on top. */
+function promoApart(): SimProject {
+	const { tracks, ...rest } = promo();
+	return { ...rest, tracks: tracks.flatMap((track) => (track.type === "video" ? track.clips.map((c, i) => ({ id: `track-176673987${i}604-l${i}b2r4a6y`, type: "video", clips: [c] })).reverse() : [track])) };
+}
+
 const SPEAKER = "clip-1766738004410-t9e3r7w1p";
 const NAME_LINE = "text-1766738050932-d4f8g2h6j";
 
@@ -486,17 +492,17 @@ export const HINDI_CASES: DirectorCase[] = [
  * goes on until none is left. Asked only when the plan names `steps`.
  */
 export const STEP_CASES: DirectorCase[] = [
-	{
-		id: "first-and-third",
+	...[promo(), promoApart()].map((project, i): DirectorCase => ({
+		id: i ? "first-and-third-apart" : "first-and-third",
 		request: "Delete the first and the third video clip",
-		project: promo(),
+		project,
 		tools: ["editor_edit_clip"],
 		allow: new RegExp(`^(removed:(${FIRST}|${THIRD})|moved:${SECOND}|trimmed:${MUSIC})$`),
 		missing: (turn) => {
 			const left = [FIRST, SECOND, THIRD].filter((id) => clip(turn.project, id));
 			return left.length === 1 && left[0] === SECOND ? null : `${left.length} of the three clips are left${left.includes(SECOND) ? "" : ", without the second"}`;
 		},
-	},
+	})),
 	{
 		id: "only-the-first",
 		request: "Remove every video clip except the first one",

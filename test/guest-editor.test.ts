@@ -1502,7 +1502,7 @@ test("the tab Director (the Claude artifact's, a website guest's) offers the tab
 	const loop = src("lib/ai-director/agent-loop.ts");
 	// The refused tools leave the list, the tab's others join it, and each step reads the timeline.
 	assert.match(loop, /const fixed = tabDirector\(\)\s*\? \[\.\.\.listed\.filter\(\(name\) => !artifactLeavesOut\(name\)\), \.\.\.ARTIFACT_EXTRA_TOOLS/);
-	assert.match(loop, /const \{ note: timeline, words \} = tab \? await lookAtTimeline\(\) : NO_TIMELINE;/);
+	assert.match(loop, /const \{ note: timeline, words, missing, rest \} = tab \? await lookAtTimeline\(\) : NO_TIMELINE;/);
 	assert.match(src("lib/ai-director/director-runtime.ts"), /const storyboard = tabDirector\(\) \? null : await runStoryboardTurn\(/);
 });
 
@@ -1534,6 +1534,200 @@ test("between two steps the tab Director sees the timeline its message was writt
 	assert.equal(sameProject(asked, { ...withoutB, name: "Summer" }), false);
 	assert.equal(sameProject(asked, { name: "Talk", tracks: [{ id: "other" }] }), false);
 	assert.equal(sameProject({ name: "Talk", tracks: [] }, asked), true, "an empty project that a step added to");
+});
+
+test("the clips a message names by their place are read in every language of the app", async () => {
+	const { readPlaces } = await import("../lib/ai-director/place-words");
+	const read = (message: string) => readPlaces(message).named.map(({ kind, places }) => [kind, ...places].join(" ")).join(", ");
+	const messages: Record<string, string[]> = {
+		"clip 1 3": [
+			"Delete the first and the third clip",
+			"Delete the 1st and 3rd clips",
+			"Delete clips 1 and 3.",
+			"Borra el primer y el tercer clip",
+			"Supprime le premier et le troisième clip",
+			"Elimina il primo e il terzo clip",
+			"Apague o primeiro e o terceiro clipe",
+			"पहली और तीसरी क्लिप हटाओ",
+			"最初と3番目のクリップを削除して",
+			"删除第一个和第三个片段",
+		],
+		"clip 1 2": ["Remove the first two clips", "Borra los dos primeros clips", "Supprime les 2 premiers clips", "Apague os dois primeiros clipes", "पहली दो क्लिप हटाओ", "最初の2つのクリップを削除して", "删除前两个片段"],
+		"clip -1": ["Delete the last clip", "Delete the last clip of the video", "Delete all clips but the last", "Elimina el último clip", "Ajoute un titre avant le dernier clip", "आख़िरी क्लिप हटा दो", "最後のクリップを削除して", "删除最后一个片段"],
+		"clip -2": ["Delete the second to last clip", "Delete the next to last clip", "Supprime l'avant-dernier clip", "最後から2番目のクリップを消して", "删除倒数第二个片段"],
+		"clip -2 -1": ["mute the last 2 clips", "Elimina gli ultimi due clip"],
+		// A range, and a list as it is spoken.
+		"clip 2 3 4": [
+			"Delete clips 2 to 4",
+			"Delete clips 2-4",
+			"Delete the second through the fourth clip",
+			"Borra del segundo al cuarto clip",
+			"Supprime les clips 2 à 4",
+			"Elimina dalla seconda alla quarta clip",
+			"Apague do segundo ao quarto clipe",
+			"दूसरी से चौथी क्लिप हटा दो",
+			"2番目から4番目のクリップを削除",
+			"删除第二到第四个片段",
+		],
+		"clip 1 2 3": ["Delete the first second and third clip"],
+		"clip 1": ["Remove every clip except the first one", "Delete all the clips and keep the first one", "Borra todos los clips menos el primero", "Apague o primeiro dos clipes"],
+		"clip 2": ["Can you delete the second clip?", "Delete clip number 2 please", "Borra el clip 2 por favor", "Supprime le clip n° 2"],
+		"video 1 3": ["Delete the first and the third video clip"],
+		"video 2": ["Supprime le deuxième clip vidéo", "2番目の動画クリップを消して", "删除第二个视频"],
+		"picture 2": ["Delete the 2nd photo", "Apague a segunda foto", "दूसरी वाली फ़ोटो हटाओ", "２番目の画像を削除して"],
+		"title -1, clip 1": ["Put the last title over the first clip"],
+		// Other things than clips, lengths of time, a new clip, words of the video, and files.
+		"": [
+			"Delete the second slide",
+			"Make the first word of the title red",
+			"Cut the first 5 seconds of the clip",
+			"Make the title last 3 seconds",
+			"Move the clip 2 seconds later",
+			"Make the title 3 times bigger",
+			"Scale the clip 50%",
+			"Make the video 16:9",
+			"Make the clip 2.5 seconds long",
+			"Make the text 48",
+			"Make a 5 second clip",
+			"Remove the last second of the clip",
+			"Trim the first second of the clips",
+			"In the clip, remove the first second and make it red",
+			"Make the clip 2 to 4 seconds long",
+			"Quita el último segundo del clip",
+			"Enlève la première seconde des clips",
+			"Mute every second clip",
+			"Use a third of the clip",
+			"Put the title on the first one",
+			"First, delete the clip",
+			"Add a second title",
+			"Render the second clip idea",
+			"Añade un segundo título",
+			"Mueve el clip 2 segundos",
+			"Ajoute une deuxième photo",
+			"Aggiungi un titolo prima del clip",
+			"क्लिप से पहले टाइटल जोड़ो",
+			"最初の5秒をカットして",
+			"删除前5秒",
+			'Add a title that says "The last clip"',
+			"Put video 2.mp4 at the end",
+		],
+	};
+	for (const [right, asked] of Object.entries(messages)) for (const message of asked) assert.equal(read(message), right, message);
+});
+
+test("those clips are counted in the order they play, whichever track each is on", async () => {
+	const { clipsByPlace, onTheOthers } = await import("../lib/ai-director/clip-places");
+	const clip = (id: string, start: number, duration = 5) => ({ id, start, duration });
+	const track = (type: string, ...clips: Array<ReturnType<typeof clip>>) => ({ id: `${type}-${clips[0]?.id}`, type, clips });
+	const [a, b, c, d] = [clip("a", 0), clip("b", 5), clip("c", 10), clip("d", 15)];
+	const music = track("audio", clip("music", 0, 20));
+	const says = (message: string, ...tracks: Array<ReturnType<typeof track>>) => clipsByPlace(message, { tracks: [...tracks, music] }).line;
+
+	// Pictures from the library: a track each, the newest on top. Live, "the first and the third" took d and c (2026-12-30).
+	const library = [d, c, b, a].map((picture) => track("image", picture));
+	assert.equal(says("Delete the first and the third clip", ...library), "Counted in the order they play: the first clip is a, the third clip is c.\n");
+	assert.equal(says("Delete the last 2 photos", ...library), "Counted in the order they play: the second to last picture is c, the last picture is d.\n");
+	assert.equal(says("Delete the fifth clip", ...library), "Counted in the order they play: there are only 4 clips.\n");
+	assert.equal(says("Delete the last 9 clips", ...library.slice(3)), "Counted in the order they play: the last clip is a, there is only 1 clip.\n");
+	assert.equal(says("Make the clip 30", ...library), "", "a number that is no place");
+	// By turns on two tracks, and a crossfade.
+	assert.match(says("Delete clip 2 and the last clip", track("video", clip("b", 4.5), clip("d", 14)), track("video", a, clip("c", 9))), /second clip is b, the last clip is d\./);
+	// Over the footage: a logo all the time, a cutaway in the middle. The pictures have an order of their own.
+	const footage = track("video", a, b, c);
+	const over = [track("image", clip("logo", 0, 15)), track("image", clip("cutaway", 6, 2)), footage];
+	assert.match(says("Delete the second and the last clip", ...over), /second clip is b, the last clip is c\./);
+	assert.match(says("Delete the second picture", track("image", clip("cutaway", 6, 2), clip("map", 11, 2)), footage), /second picture is map\./);
+	// Titles in the order they are seen, not as they were made. Two at once have none.
+	const titles = (...textClips: Array<ReturnType<typeof clip>>) => clipsByPlace("Make the first title red", { tracks: [footage], textClips }).line;
+	assert.equal(titles(clip("bye", 12, 3), clip("hello", 0, 3)), "Counted in the order they play: the first title is hello.\n");
+	assert.equal(titles(clip("name", 2, 3), clip("role", 2, 3)), "");
+	// Nothing is said where nothing is counted.
+	assert.equal(says("Make the title red", ...library), "");
+	assert.equal(says("Delete the first video", ...library), "");
+	assert.deepEqual(clipsByPlace("Delete the first clip", {}), { line: "" });
+
+	// "Every clip except the first": the model deleted all four, so the others are named too. What is kept stays out of the step.
+	assert.equal(says("Delete every clip except the first one", ...library), "Counted in the order they play: the first clip is a, the other clips are b and c and d.\n");
+	assert.equal(says("Keep only the last two clips", ...library.slice(1)), "Counted in the order they play: the second to last clip is b, the last clip is c, the other clip is a.\n");
+	const four = { tracks: library, textClips: [clip("hello", 0, 3), clip("bye", 16, 3)] };
+	const rest = (message: string) => (clipsByPlace(message, four).rest ?? []).map(({ others, kept }) => `${others.join("")}/${kept.join("")}`).join(" ");
+	const meant: Record<string, string[]> = {
+		"bcd/a": [
+			"Remove all clips but the first",
+			"Keep the first clip and delete the others",
+			"Leave only the first clip",
+			"Delete all the clips and keep the first one",
+			"Elimina todos los clips menos el primero",
+			"Ne garde que le premier clip",
+			"Tieni la prima clip ed elimina le altre",
+			"Apague todos os clipes exceto o primeiro",
+			"पहली क्लिप को छोड़कर सभी क्लिप हटा दो",
+			"最初のクリップだけ残して",
+			"删除除了第一个片段以外的所有片段",
+			"Just keep the first clip",
+			"Keep the first clip and nothing else",
+			"Garde le premier clip et rien d'autre",
+			"पहली क्लिप रहने दो और बाकी हटा दो",
+		],
+		"cd/ab": ["Keep the first clip and the second clip, delete the others"],
+		"bc/a": ["Keep the first clip, mute the last clip and delete the others"],
+		"bcd/": ["Mute the first clip and delete everything else"],
+		"bcd/a hello/": ["Keep the first clip, delete the others and make the last title red"],
+		// The others stay as they are, or are not spoken of.
+		"": [
+			"Delete the first clip and keep the rest",
+			"Delete the first clip and leave the others as they are",
+			"Keep the first clip and delete the second clip",
+			"Leave the first clip as it is",
+			"Delete all the titles and keep the first clip",
+			"Make the first title red and delete the other clips",
+			"Cut the rest of the first clip",
+			"Just leave the first clip as it is",
+			"Delete the first clip and nothing else",
+			"Borra el primer clip sin tocar los demás",
+			"Haz el primer clip menos brillante",
+			"Haz que el primer clip dure 3 segundos",
+			"Keep the first clip and remove all the silence",
+			"Keep the first clip and delete the other slides",
+			"Supprime le premier clip et garde les autres",
+			"पहली क्लिप हटा दो और बाकी रखो",
+			"最初のクリップを削除して、残りは残して",
+			"最初のクリップを削除して、他はそのままで",
+			"删除了第一个片段",
+			"删除第一个片段，保留其他片段",
+			"删除第一个片段，其他不变",
+		],
+	};
+	for (const [right, messages] of Object.entries(meant)) for (const message of messages) assert.equal(rest(message), right, message);
+
+	// Live it left one of the others out, and for "leave only the first" it deleted the first.
+	const step = (message: string, args: Record<string, unknown>) => onTheOthers(args, clipsByPlace(message, four).rest);
+	const keep = "Keep the first clip and delete the others";
+	assert.deepEqual(step(keep, { op: "rippleDelete", clipIds: ["c", "d"] }), { op: "rippleDelete", clipIds: ["b", "c", "d"] });
+	assert.deepEqual(step("Leave only the first clip", { op: "delete", clipId: "a" }), { op: "delete", clipIds: ["b", "c", "d"] });
+	assert.deepEqual(step(keep, { op: "delete", clipIds: ["a", "b", "c", "d", "hello"] }), { op: "delete", clipIds: ["b", "c", "d", "hello"] });
+	assert.deepEqual(step("Mute every clip but the last", { op: "setVolume", clipIds: ["a", "d"], volume: 0 }), { op: "setVolume", clipIds: ["a", "b", "c"], volume: 0 });
+	const asGiven: Array<[string, Record<string, unknown>]> = [
+		["Delete the first clip and keep the rest", { op: "delete", clipIds: ["a"] }],
+		["Mute the first clip and delete the others", { op: "delete", clipIds: ["a"] }],
+		["Delete the first clip, the others are fine", { op: "delete", clipIds: ["a", "b"] }],
+		["Keep the first clip at half volume and mute the others", { op: "setVolume", clipId: "a", volume: 0.5 }],
+		["Delete the last two clips", { op: "delete", clipIds: ["c", "d"] }],
+		[keep, { op: "delete", clipIds: ["hello"] }],
+		[keep, { op: "split", clipId: "b", time: 7 }],
+		[keep, { op: "rippleDeleteRange", start: 5, end: 20 }],
+	];
+	for (const [message, args] of asGiven) assert.equal(step(message, args), args, message);
+
+	// "The fifth" of four is missing. What an earlier part of the message makes is looked for once it is there.
+	assert.deepEqual(clipsByPlace("Delete the fifth clip", four).missing, { kind: "clip", count: 4, later: false });
+	assert.deepEqual(clipsByPlace("Split the fifth clip at 12 seconds", four).missing, { kind: "clip", count: 4, later: false });
+	assert.equal(clipsByPlace("Delete clip 5", four).missing, undefined, "a number may be something else");
+	const [whole, halves] = [{ tracks: [track("video", clip("a", 0, 10))] }, { tracks: [track("video", a, clip("a2", 5))] }];
+	const both = "Split the clip at 5 seconds and delete the second clip";
+	assert.deepEqual(clipsByPlace(both, whole), { line: "", missing: { kind: "clip", count: 1, later: true } });
+	assert.deepEqual(clipsByPlace(both, whole, halves), { line: "Counted in the order they play: the second clip is a2.\n" });
+	assert.equal(clipsByPlace("Delete the last clip", four, { tracks: library.slice(1) }).line, "Counted in the order they play: the last clip is d.\n", "deleted since");
 });
 
 test("asked to delete one clip, the tab Director deletes one, whatever its model says is left to do", async () => {

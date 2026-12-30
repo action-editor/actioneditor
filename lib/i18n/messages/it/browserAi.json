@@ -99,6 +99,9 @@
 		"vision": "Ricerca nei video (Vision Index), circa 650 MB",
 		"visionHave": "Ricerca nei video (Vision Index): già presente"
 	},
+	"clipPlaces": {
+		"missing": "Nella timeline conto solo {kind, select, title {{count, plural, one {# titolo} other {# titoli}}} picture {{count, plural, one {# immagine} other {# immagini}}} video {{count, plural, one {# video} other {# video}}} other {{count, plural, one {# clip} other {# clip}}}}. Dimmelo di nuovo con il numero giusto."
+	},
 	"look": {
 		"lookedAt": "Ho guardato il video a {times}.",
 		"failed": "Non è stato possibile guardare il video: {reason}"

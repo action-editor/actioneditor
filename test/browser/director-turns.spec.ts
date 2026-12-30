@@ -180,6 +180,45 @@ test("two clips are one step, one undo, and a model that writes None after it st
 	expect(run.redone).toEqual(run.after);
 });
 
+test("a clip named by its place is counted for the model, on the timeline the message was written for", async ({ page }) => {
+	// A track each with the last on top, as the library adds them: the list begins with the third.
+	const run = await say(page, "Delete the first and the third clip", {
+		clips: "apart",
+		steps: [{ tool: "editor_edit_clip", args: { op: "delete", clipIds: ["one", "three"] } }],
+	});
+	expect(run.texts).toHaveLength(4);
+	// Both questions of the step, and the one after it, when the third clip is gone.
+	for (const question of run.texts.slice(0, 3)) expect(question).toContain("\nCounted in the order they play: the first clip is one, the third clip is three.\n\n");
+	expect(run.after.clips).toEqual(["two@4"]);
+	expect(run.undone.clips).toEqual(["one@0", "two@4", "three@8"]);
+	expect((await say(page, "Make the title red", { clips: "apart", texts: true })).texts[0]).not.toContain("Counted in");
+});
+
+test("of the clips a message sets against the one it names, all are meant", async ({ page }) => {
+	// The model names one of the two, as the default one did with one of three.
+	const run = await say(page, "Keep the first clip and delete the others", { clips: "apart", steps: [{ tool: "editor_edit_clip", args: { op: "delete", clipId: "three" } }] });
+	expect(run.texts[1]).toContain("the first clip is one, the other clips are two and three.");
+	expect(run.after.clips).toEqual(["one@0"]);
+	expect(run.undone.clips).toEqual(["one@0", "two@4", "three@8"]);
+});
+
+test("a clip that is not there is asked about, and no other is changed", async ({ page }) => {
+	const cut = (args: Record<string, unknown>) => ({ tool: "editor_edit_clip", args });
+	const asks = (count: number) => `I count only ${count} clips on the timeline. Tell me again, with the right number.`;
+	const fifth = await say(page, "Delete the fifth clip", { clips: true, steps: [cut({ op: "delete", clipId: "one" })] });
+	expect(fifth.reply).toBe(asks(3));
+	expect(fifth.after).toEqual(fifth.before);
+	// An earlier part of the message may make it: the first clip in two makes the third the fourth.
+	const split = cut({ op: "split", clipId: "one", time: 2 });
+	const fourth = await say(page, "Split the first clip at 2 seconds and delete the fourth clip", { clips: true, steps: [split, cut({ op: "delete", clipId: "three" })] });
+	expect(fourth.texts[2]).toContain("the first clip is one, the fourth clip is three.");
+	expect(fourth.after.clips).toEqual(["one@0", expect.stringMatching(/@2$/), "two@4"]);
+	// Not there either way: the split is done, and the rest is asked about.
+	const sixth = await say(page, "Split the first clip at 2 seconds and delete the sixth clip", { clips: true, steps: [split, cut({ op: "delete", clipId: "two" })] });
+	expect(sixth.reply.endsWith(`\n\n${asks(4)}`), sixth.reply).toBe(true);
+	expect(sixth.after.clips).toEqual(["one@0", expect.stringMatching(/@2$/), "two@4", "three@8"]);
+});
+
 test("how a thing is done is explained, not done", async ({ page }) => {
 	const run = await say(page, "How do I delete a clip?", { clips: true });
 	expect(run.questions).toEqual(["director"]);

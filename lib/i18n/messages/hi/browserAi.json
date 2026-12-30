@@ -99,6 +99,9 @@
 		"vision": "वीडियो खोज (Vision Index), लगभग 650 MB",
 		"visionHave": "वीडियो खोज (Vision Index): पहले से मौजूद"
 	},
+	"clipPlaces": {
+		"missing": "टाइमलाइन पर सिर्फ़ {kind, select, title {{count, plural, one {# टाइटल है} other {# टाइटल हैं}}} picture {{count, plural, one {# इमेज है} other {# इमेज हैं}}} video {{count, plural, one {# वीडियो है} other {# वीडियो हैं}}} other {{count, plural, one {# क्लिप है} other {# क्लिप हैं}}}}। सही नंबर के साथ फिर से बताएँ।"
+	},
 	"look": {
 		"lookedAt": "मैंने वीडियो को {times} पर देखा।",
 		"failed": "वीडियो नहीं देखा जा सका: {reason}"

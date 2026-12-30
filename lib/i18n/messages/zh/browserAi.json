@@ -99,6 +99,9 @@
 		"vision": "视频搜索（Vision Index），约 650 MB",
 		"visionHave": "视频搜索（Vision Index）：已下载"
 	},
+	"clipPlaces": {
+		"missing": "时间线上只有 {kind, select, title {{count, plural, other {# 个标题}}} picture {{count, plural, other {# 张图片}}} video {{count, plural, other {# 个视频}}} other {{count, plural, other {# 个片段}}}}。请用正确的序号再说一遍。"
+	},
 	"look": {
 		"lookedAt": "我看了视频的 {times}。",
 		"failed": "无法查看视频：{reason}"

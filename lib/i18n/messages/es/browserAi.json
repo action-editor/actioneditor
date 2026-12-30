@@ -99,6 +99,9 @@
 		"vision": "Búsqueda en vídeos (Vision Index), unos 650 MB",
 		"visionHave": "Búsqueda en vídeos (Vision Index): ya está aquí"
 	},
+	"clipPlaces": {
+		"missing": "Solo cuento {kind, select, title {{count, plural, one {# título} other {# títulos}}} picture {{count, plural, one {# imagen} other {# imágenes}}} video {{count, plural, one {# video} other {# videos}}} other {{count, plural, one {# clip} other {# clips}}}} en la línea de tiempo. Dímelo de nuevo con el número correcto."
+	},
 	"look": {
 		"lookedAt": "Miré el video en {times}.",
 		"failed": "No pude mirar el video: {reason}"

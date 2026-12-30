@@ -12,10 +12,14 @@
 interface Row {
 	id: string;
 	start?: number;
+	duration?: number;
 	text?: string;
 }
 
 interface Track extends Row {
+	type?: string;
+	hidden?: boolean;
+	/** In the order of their times. The tracks themselves come from the top layer down. */
 	clips?: Row[];
 }
 

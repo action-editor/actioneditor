@@ -88,8 +88,8 @@ const cue = (id: string, text: string, startTime: number, endTime: number): Subt
 };
 
 export interface Stage {
-	/** Three video clips without their files: for edits, not for a look. */
-	clips?: boolean;
+	/** Three video clips without their files: for edits, not for a look. "apart": a track each, the last on top, as the library adds them. */
+	clips?: boolean | "apart";
 	captions?: boolean;
 	texts?: boolean;
 	playhead?: number;
@@ -112,7 +112,11 @@ async function open(stage: Stage) {
 			timeline: {
 				...project.timeline,
 				duration: 12,
-				tracks: [track("titles", "text"), track("captions", "captions"), ...(clips.length ? [track("main", "video", clips)] : [])],
+				tracks: [
+					track("titles", "text"),
+					track("captions", "captions"),
+					...(stage.clips === "apart" ? clips.map((c) => track(`main-${c.id}`, "video", [{ ...c, trackId: `main-${c.id}` }])).reverse() : clips.length ? [track("main", "video", clips)] : []),
+				],
 				subtitles: stage.captions ? [cue("cue-1", "We bake two hundred loaves a day", 0, 2), cue("cue-2", "and we start at three.", 2, 4), cue("cue-3", "Come and see us", 5, 6.5)] : [],
 			},
 		},
@@ -143,7 +147,7 @@ function shown() {
 		captions: timeline.subtitles.map((c) => `${c.text} @${c.startTime}-${c.endTime}`),
 		words: timeline.subtitles.map((c) => ((c as unknown as { words?: Array<{ startTime: number; endTime: number }> }).words ?? []).every((w) => w.startTime >= c.startTime - 0.001 && w.endTime <= c.endTime + 0.001)),
 		// In the order they play: an undone delete puts a clip at the end of its track's list.
-		clips: [...(timeline.tracks.find((t) => t.id === "main")?.clips ?? [])].sort((a, b) => a.startTime - b.startTime).map((c) => `${c.id}@${c.startTime}`),
+		clips: timeline.tracks.filter((t) => t.type === "video").flatMap((t) => t.clips).sort((a, b) => a.startTime - b.startTime).map((c) => `${c.id}@${c.startTime}`),
 	};
 }
 

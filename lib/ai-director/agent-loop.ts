@@ -9,10 +9,12 @@
 import { getEditorHost } from "@/packages/editor-host";
 import { matchPluginTools, type PluginToolMatch } from "../desktop/plugin-tool-match";
 import { activePluginToolDescriptors, activePluginTools, looksLikePluginTool, pluginToolLines, toolLabelForChat } from "../desktop/plugin-tools";
+import { browserAiText } from "../i18n/page-text";
 import { isClaudeArtifact } from "../llm/backends/claude-plan-backend";
 import { saysNotApproved } from "../pipeline/approval";
 import { ARTIFACT_EXTRA_TOOLS, ARTIFACT_MAX_STEPS, artifactLeavesOut, BROWSER_MODEL_MAX_STEPS, tabDirector } from "./artifact-tools";
 import { LOOK_FIX_STEPS, LOOK_ROUNDS, type LookStep, lookAtResult, lookTimes } from "./look-check";
+import { type ClipsByPlace, clipsByPlace, onTheOthers } from "./clip-places";
 import { type DirectorClipFile } from "./clip-sources";
 import { filesNamedIn } from "./named-files";
 import { completeDirectorPrompt, type DirectorCompleteOpts } from "./director-complete";
@@ -668,8 +670,10 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 	const complete = (step: DirectorCompleteOpts) =>
 		completeDirectorPrompt({ ...step, signal: opts.signal, onStatus: opts.onStatus });
 	const tab = tabDirector();
-	const lookAtTimeline = timelineReader();
-	const { note: timeline, words } = tab ? await lookAtTimeline() : NO_TIMELINE;
+	const small = tab && (await browserModelNow());
+	// A larger model counts for itself.
+	const lookAtTimeline = timelineReader(small ? opts.request : "");
+	const { note: timeline, words, missing, rest } = tab ? await lookAtTimeline() : NO_TIMELINE;
 	// A file the message names ("the best moments in interview-169.mp4"): that file only.
 	// The person's own words: the message also carries the file list.
 	const namedFiles = filesNamedIn(opts.request, opts.files ?? []);
@@ -764,6 +768,9 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 	if (tab && tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
 		args = await artifactSocialMetaArgs(args, opts.message);
 	}
+	if (tool === "editor_edit_clip") args = onTheOthers(args, rest);
+	const which = whichClip(missing, tool, args);
+	if (which) return { reply: which, transcript: opts.transcript, waiting: true, slideDraft: null };
 	// A plugin's tool is named with its plugin, every time it runs.
 	opts.onStatus?.(`Running ${toolLabelForChat(tool)}…`);
 	args = onlyThePersonApproves(args, opts.request, opts.transcript);
@@ -799,10 +806,13 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		return opened;
 	};
 	last = await openMade(result, tool);
-	const maxSteps = (await browserModelNow()) ? BROWSER_MODEL_MAX_STEPS : ARTIFACT_MAX_STEPS;
+	const maxSteps = small ? BROWSER_MODEL_MAX_STEPS : ARTIFACT_MAX_STEPS;
+	let ask = "";
 	for (let step = 1; last.ok && step < maxSteps; step++) {
 		const next = await artifactNextStep(complete, opts, allow, done, ran, lookAtTimeline);
 		if (!next) break;
+		ask = next.ask ?? "";
+		if (ask) break;
 		opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
 		const nextArgs = namedFiles.length ? pinNamedFiles(next.args, namedFiles, schemaFields(await fetchToolInputSchema(next.tool))) : next.args;
 		last = await runDirectorMcpTool(next.tool, nextArgs, { detailLimit: 4000 });
@@ -831,7 +841,7 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 		let fixed = 0;
 		for (let step = 0; last.ok && step < LOOK_FIX_STEPS; step++) {
 			const next = await artifactNextStep(complete, fixOpts, allow, done, ran, lookAtTimeline);
-			if (!next) break;
+			if (!next || next.ask) break;
 			opts.onStatus?.(`Running ${toolLabelForChat(next.tool)}…`);
 			last = await runDirectorMcpTool(next.tool, next.args, { detailLimit: 4000 });
 			done.push(artifactStepLine(next.tool, next.args, last));
@@ -842,7 +852,28 @@ export async function runConstrainedTurn(opts: ConstrainedTurnOpts): Promise<Dir
 	}
 	const steps = done.join("\n");
 	const reply = await artifactToolReply(complete, opts.request, done.length > 1 ? "these steps" : tool, steps, last.ok ? result.summary : last.summary);
-	return { reply, transcript: clipDirectorTranscript([opts.transcript, steps].filter(Boolean).join("\n")), waiting: !last.ok, slideDraft: null };
+	return {
+		reply: ask ? `${reply}\n\n${ask}` : reply,
+		transcript: clipDirectorTranscript([opts.transcript, steps].filter(Boolean).join("\n")),
+		waiting: !last.ok || Boolean(ask),
+		slideDraft: null,
+	};
+}
+
+/** Steps that can leave more clips than there were. */
+const MAKES_CLIPS = /^(split|duplicate|copy|paste|rippleDeleteRange|separateAudio|splitOnBeats|cutSilence)$/;
+
+/**
+ * What the person is asked when the message names a clip by a place the
+ * timeline does not have. A small model takes another clip then: of four, it
+ * deleted the first for "the fifth" (2026-12-30). Empty when the step may run.
+ */
+function whichClip(missing: ClipsByPlace["missing"], tool: string, args: Record<string, unknown>): string {
+	const onClips = tool === "editor_edit_clip" || (/^(editor_|translate$)/.test(tool) && (args.clipId !== undefined || args.clipIds !== undefined));
+	if (!missing || !onClips) return "";
+	// "Split the clip at 5 seconds and delete the second one": after this step there are two.
+	if (missing.later && MAKES_CLIPS.test(String(args.op))) return "";
+	return browserAiText("clipPlaces.missing", { kind: missing.kind, count: missing.count });
 }
 
 /** A model in this browser answers this turn (not Claude in the artifact, nor a guest's own key). */
@@ -916,8 +947,8 @@ async function artifactNextStep(
 	done: readonly string[],
 	ran: readonly LookStep[],
 	lookAtTimeline: TimelineReader,
-): Promise<{ tool: string; args: Record<string, unknown> } | null> {
-	const { note: timeline, gone, words } = await lookAtTimeline();
+): Promise<{ tool: string; args: Record<string, unknown>; ask?: string } | null> {
+	const { note: timeline, gone, words, missing, rest } = await lookAtTimeline();
 	const progress = `DONE SO FAR for this message:\n${done.join("\n")}\n\n`;
 	try {
 		const tool = await completeStructuredWith(complete, {
@@ -946,13 +977,14 @@ async function artifactNextStep(
 			},
 		});
 		// Aimed at what an earlier step deleted, or at words it translated: that part is done.
-		const args = withoutGone(tool === "translate" ? translateInPlace(written, opts.request, words) : written, gone);
+		const meant = tool === "translate" ? translateInPlace(written, opts.request, words) : tool === "editor_edit_clip" ? onTheOthers(written, rest) : written;
+		const args = withoutGone(meant, gone);
 		if (!args || (tool === "translate" && alreadyTranslated(args, ran))) return null;
 		if (opts.pipelineId && args.pipelineId == null && /pipelineId/.test(fields.detail)) args.pipelineId = opts.pipelineId;
 		if (tool === "generate_social_meta" && !String(args.queueItemId ?? "").trim()) {
 			return { tool, args: await artifactSocialMetaArgs(args, opts.message) };
 		}
-		return { tool, args };
+		return { tool, args, ask: whichClip(missing, tool, args) };
 	} catch (err) {
 		if (opts.signal?.aborted) throw err;
 		return null;
@@ -970,6 +1002,9 @@ interface TimelineNote {
 	gone: ReadonlySet<string>;
 	/** What is written on it, by clip. */
 	words: Array<{ id: string; text?: string }>;
+	/** A clip the message names by a place that is not there, and those it sets against the ones it names. */
+	missing?: ClipsByPlace["missing"];
+	rest?: ClipsByPlace["rest"];
 }
 type TimelineReader = () => Promise<TimelineNote>;
 const NO_TIMELINE: TimelineNote = { note: "", gone: new Set(), words: [] };
@@ -978,10 +1013,12 @@ const NO_TIMELINE: TimelineNote = { note: "", gone: new Set(), words: [] };
  * Reads the open project's tracks and clips (ids, kinds, times, text) for the
  * tab Director's steps: the model can then name the clip "that title" means
  * and read the words to translate, as the account's open tool loop does by
- * calling editor_state itself. Each later reading of the same turn is told
- * against the first (timeline-since.ts). The note is empty when no project is open.
+ * calling editor_state itself. "The third clip" is counted here, on the
+ * timeline the message was written for (clip-places.ts). Each later reading of
+ * the same turn is told against the first (timeline-since.ts). The note is
+ * empty when no project is open.
  */
-function timelineReader(): TimelineReader {
+function timelineReader(request: string): TimelineReader {
 	let asked: TimelineState | undefined;
 	return async () => {
 		try {
@@ -991,7 +1028,13 @@ function timelineReader(): TimelineReader {
 			if (!asked || !sameProject(asked, now)) asked = now;
 			const { state, gone } = timelineSince(asked, now);
 			const text = JSON.stringify(state);
-			return { note: `TIMELINE (the project open in the editor; use these ids):\n${text.length > 8000 ? `${text.slice(0, 8000)}…` : text}\n\n`, gone, words: (now.tracks ?? []).flatMap((track) => track.clips ?? []) };
+			const { line, ...counted } = clipsByPlace(request, asked, now);
+			return {
+				note: `TIMELINE (the project open in the editor; use these ids):\n${text.length > 8000 ? `${text.slice(0, 8000)}…` : text}\n${line}\n`,
+				gone,
+				words: (now.tracks ?? []).flatMap((track) => track.clips ?? []),
+				...counted,
+			};
 		} catch {
 			return NO_TIMELINE;
 		}

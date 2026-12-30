@@ -29,11 +29,11 @@ export interface TranslateRequest {
 }
 
 /** Lower case, without accents and without the dot under Hindi letters: "Español" and "espanol" are one word. */
-function plain(text: string): string {
+export function plain(text: string): string {
 	return text.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f\u093c]/g, "").normalize("NFC");
 }
 
-const list = (words: string): string[] => plain(words).split(/\s+/).filter(Boolean);
+export const list = (words: string): string[] => plain(words).split(/\s+/).filter(Boolean);
 
 const TRANSLATE = list(
 	`translate traduce traducir traduzca traduceme traduis traduire traduisez traduci tradurre traduca traduza traduzir traduz
