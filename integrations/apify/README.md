@@ -16,9 +16,15 @@ key" before anything runs on it, and never see it.
 Research → Content Ideas, only when the person presses a button that says about what it can cost
 (`lib/business/post-numbers.ts`, `posts.ts` here): the newest posts, with their public numbers, of their own
 accounts that no connected service reads, and of the accounts to watch in their industry. One run
-for each platform (Instagram, TikTok, YouTube, Facebook) through
-`POST /v2/acts/<actor>/run-sync-get-dataset-items`. Each post is charged, so the number of posts
+for each platform (Instagram, TikTok, YouTube, Facebook), at most two at a time, which is what a free
+Apify plan's memory holds: `POST /v2/acts/<actor>/runs`, then `GET /v2/actor-runs/<id>?waitForFinish=60`
+until it is over, then the posts from its dataset. Each post is charged, so the number of posts
 asked for is the limit on the cost; the prices in `posts.ts` are the free plan's, read 2026-12-28.
+
+A platform can make a run slow, so it is stopped after 140 seconds and what it had read by then is used
+(`whole` is false), but for a profile it has fewer than four posts of: those can be old ones pinned to its
+top, and say nothing of the others. The accounts it did not get to are due again at the next reading. `gone` names the
+profiles the platform says do not exist; each platform says so in its own way (`gone` of a `Scraper`).
 An industry's posts are kept for everyone in it and not paid for again within six days.
 
 A plan page's **weekly numbers** (`lib/business/plan-readings.ts`) are the one use nobody presses a button

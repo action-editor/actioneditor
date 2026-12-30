@@ -23,12 +23,24 @@ export function rowsIn(json: unknown, name: string, max: number): Array<Record<s
 	return (Array.isArray(value) ? value : []).filter((r): r is Record<string, unknown> => typeof r === "object" && r !== null).slice(0, max);
 }
 
-/** A day that has been, as YYYY-MM-DD, or null. */
-export function pastDay(value: unknown): string | null {
-	if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value)) return null;
+/** When a day written as YYYY-MM-DD starts, or NaN for one there is not. */
+function startOf(value: unknown): number {
+	if (typeof value !== "string" || !/^\d{4}-\d\d-\d\d$/.test(value)) return Number.NaN;
 	const at = new Date(`${value}T00:00:00Z`);
-	return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(value) && at.getTime() <= Date.now() ? value : null;
+	return !Number.isNaN(at.getTime()) && at.toISOString().startsWith(value) ? at.getTime() : Number.NaN;
 }
+/** A day that has been, as YYYY-MM-DD, or null. */
+export const pastDay = (value: unknown): string | null => (startOf(value) <= Date.now() ? (value as string) : null);
+/** Today, or one of the next `days`, as YYYY-MM-DD, or null. */
+export function comingDay(value: unknown, days: number): string | null {
+	const from = startOf(new Date().toISOString().slice(0, 10));
+	return startOf(value) >= from && startOf(value) <= from + days * 86_400_000 ? (value as string) : null;
+}
+
+/** A number of two digits or more, or one in thousands or more, as each of the app's languages writes it. */
+const NUMBER = /\p{Nd}[\p{Nd}.,]*\p{Nd}|\p{Nd}\s?(?:[KkMm]\b|mil|[万千億亿]|हज|लाख)/gu;
+/** Pure: whether a text states such a number. One in the business's own addresses, such as a name with a year in it, is not counted. */
+export const statesNumber = (said: string, addresses: readonly string[]): boolean => (said.match(NUMBER) ?? []).some((n) => !addresses.some((a) => a.includes(n)));
 
 const plain = (url: string) => url.replace(/#.*$/, "").replace(/\/$/, "");
 

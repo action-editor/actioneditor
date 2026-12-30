@@ -235,7 +235,7 @@ export async function findIndustryAccounts(db: SupabaseClient, userId: string, i
 			prompt: [
 				`Find up to 15 social media accounts in this industry worth learning from: ${label}. ${where}`,
 				"Mostly individual professionals and small teams who work there, show themselves in their own videos and post now: the people this business is compared with. At most three national names, companies or media. Only accounts that post publicly about this industry; no private people. Fewer than 15 is fine: never fill up the list.",
-				"The searches look only at social platforms. Search for profiles, with the words such people use of themselves and of the city, such as the job and the city, one city at a time; a year or a month in the search does not make results newer. Then open the Instagram profiles that fit best: they show the dates of the newest posts. TikTok and YouTube pages open with little more than a title, so do not spend a read on them. Leave out an account whose newest post is more than six months old. Keep one whose date you could not see, with last_post_on empty.",
+				"The searches look only at social platforms. Search for profiles, with the words such people use of themselves and of the city, such as the job and the city, one city at a time; a year or a month in the search does not make results newer. What a result shows of a profile is all there is to see of it. Leave out an account whose newest post is more than six months old. Keep one whose date you could not see, with last_post_on empty.",
 				kept.length ? `These are known already. Find others; do not list them again:\n${kept.slice(0, 100).map((k) => k.profileUrl).join("\n")}` : "",
 				`Platforms: ${PROFILE_PLATFORMS.map((p) => p.label).join(", ")}.`,
 				"profile_url: the full address of the profile. about: what they post, in under 15 words, in English. style: what makes their videos or posts work, in under 15 words, in English, only as far as the pages show it, otherwise empty. last_post_on: the date of the newest post you saw as YYYY-MM-DD, empty when no page shows a date. source_url: the address of the page or search result you got the account from. city, state, country: where the account is based, in English with the country in full (United States), empty text when the pages do not say.",
@@ -244,11 +244,10 @@ export async function findIndustryAccounts(db: SupabaseClient, userId: string, i
 				.filter(Boolean)
 				.join("\n\n"),
 			schema: ACCOUNTS_SCHEMA,
-			maxFetches: 10,
+			// These networks refuse Claude's page reader, or give it little more than a title.
+			maxFetches: 0,
 			maxSearches: 8,
 			searchOnly: PROFILE_PLATFORMS.flatMap((x) => x.hosts),
-			// A profile says what is needed at its top.
-			pageTokens: 2500,
 			timeoutMs: 150_000,
 		});
 		const pages = pagesSeen(seen);

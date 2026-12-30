@@ -72,6 +72,7 @@
 		"start": "AI で作る",
 		"startName": "AI で作る: {opening}",
 		"request": "次の言葉で始まる短い縦型動画を作って:「{opening}」スタイル: {style}",
+		"filmBy": "{date}までに撮影",
 		"rules": "撮影時に守るルール",
 		"rulesNote": "ウェブで見つけたもので、法的助言ではありません。頼る前に出典を確認してください。",
 		"source": "出典",

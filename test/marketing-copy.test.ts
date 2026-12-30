@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { LOCALES } from "../lib/i18n/locales";
 import { updatesBoxStartsTicked, visitorCountry, wantsContentRewardsUpdates } from "../lib/marketing/copy";
 
 test("updates box is on only when the form sends it", () => {
@@ -26,7 +27,7 @@ test("the updates box starts ticked in the United States only, unless the link s
 });
 
 test("the sign-in form asks about the newsletter once, and never puts someone back on a list they left", async () => {
-	const { looksLikeAnEmailSoFar, newsletterChoiceAtSignIn, CONTENT_REWARDS_UPDATES_LABEL } = await import("../lib/marketing/copy");
+	const { looksLikeAnEmailSoFar, newsletterChoiceAtSignIn } = await import("../lib/marketing/copy");
 	// Never asked: the box decides.
 	assert.equal(newsletterChoiceAtSignIn({ updates: true, recorded: null, created: true }), "subscribe");
 	assert.equal(newsletterChoiceAtSignIn({ updates: true, recorded: undefined, created: false }), "subscribe");
@@ -44,8 +45,12 @@ test("the sign-in form asks about the newsletter once, and never puts someone ba
 	for (const partial of ["", "jane", "jane@", "jane@example", "jane@example.c", "a b@example.com"]) {
 		assert.equal(looksLikeAnEmailSoFar(partial), false, partial);
 	}
-	assert.ok(CONTENT_REWARDS_UPDATES_LABEL.startsWith("Subscribe to the Action Editor Newsletter, our free email newsletter"));
 	const { readFileSync } = await import("node:fs");
+	// Whoever agrees is told whose newsletter it is, on each site its own.
+	for (const locale of LOCALES) {
+		const said = ["login", "workspace"].map((file) => JSON.parse(readFileSync(`lib/i18n/messages/${locale}/${file}.json`, "utf8")));
+		for (const label of [said[0].form.updatesLabel, said[1].newsletter.contentRewardsUpdatesLabel]) assert.ok(label.includes("{site} Newsletter"), `${locale}: ${label}`);
+	}
 	const form = readFileSync("components/app-login-form.tsx", "utf8");
 	assert.ok(form.includes("const updatesBox = !updatesShown ? null : ("));
 	assert.ok(form.includes("updates: updatesShown && updates"));

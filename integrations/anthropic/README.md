@@ -93,8 +93,11 @@ A failed request body is `{ "type": "error", "error": { "type", "message" } }`.
   It is given the key as an argument and uses it for that one request. `anthropicProvider` is
   what the server calls; `anthropicProvider.inBrowser` is what a tab calls with a device key.
 - `web-research.ts`: `askTheWeb`, one question Claude answers from the web as JSON (`web_fetch` and
-  `web_search`, both run by Anthropic). Only the site's own key uses it (`lib/site-ai`). A paused turn
-  is sent back up to twice. A content plan asks for a longer answer and gives each request three minutes. `searchOnly` keeps the search to some sites; when Anthropic refuses one, the question is asked again without them. No refusal fallback model: a refusal is a failed lookup.
+  `web_search`, both run by Anthropic). The site's own key uses it (`lib/site-ai`), and a person's own key
+  for a plan of theirs (`askWebForUser`). A paused turn is sent back up to twice. A content plan asks for a
+  longer answer, gives each request four minutes and opens pages as they are now (`fresh`: without it
+  Anthropic may give a copy it kept). `opened` in the answer is what was read, `seen` also what a search gave,
+  which can be old. What Claude has read is cached between its steps (`cache_control`), at a tenth of the price or less. `searchOnly` keeps the search to some sites; when Anthropic refuses some of them, the question is asked again without the ones it names. No refusal fallback model: a refusal is a failed lookup.
 - `api.ts`: what every request shares.
 - `manifest.ts`: the inventory.
 

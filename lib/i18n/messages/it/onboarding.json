@@ -7,7 +7,7 @@
 	"saveFailed": "I tuoi obiettivi non sono stati salvati. Riprova o salta per ora.",
 	"loadFailed": "Impossibile caricare i tuoi obiettivi.",
 	"settingsTitle": "I tuoi obiettivi",
-	"settingsHint": "Che cosa vuoi ottenere con Action Editor. Scegli tutte le opzioni che vuoi.",
+	"settingsHint": "Che cosa vuoi ottenere con {site}. Scegli tutte le opzioni che vuoi.",
 	"goals": {
 		"grow-following": "Far crescere il mio seguito sui social",
 		"sell-products": "Vendere più prodotti",
@@ -22,7 +22,7 @@
 	},
 	"newsletter": {
 		"title": "Ricevi consigli gratuiti via email",
-		"body": "Action Editor Newsletter è gratuita. Ti invia consigli per far crescere i tuoi account social e raggiungere i tuoi obiettivi. Puoi annullare l’iscrizione in qualsiasi momento.",
+		"body": "{site} Newsletter è gratuita. Ti invia consigli per far crescere i tuoi account social e raggiungere i tuoi obiettivi. Puoi annullare l’iscrizione in qualsiasi momento.",
 		"yes": "Sì, iscrivimi",
 		"no": "No, grazie",
 		"failed": "L’iscrizione non è riuscita. Riprova o scegli No, grazie."
@@ -35,7 +35,7 @@
 	},
 	"apify": {
 		"title": "Collega Apify",
-		"body": "Apify legge i post pubblici dei social network. Con la tua chiave Apify, Action Editor può mostrare quali post vanno meglio, i tuoi e quelli di altri nel tuo settore, solo quando premi il pulsante. Aggiungi la chiave ora, o più tardi in Impostazioni → Chiavi.",
+		"body": "Apify legge i post pubblici dei social network. Con la tua chiave Apify, {site} può mostrare quali post vanno meglio, i tuoi e quelli di altri nel tuo settore, solo quando premi il pulsante. Aggiungi la chiave ora, o più tardi in Impostazioni → Chiavi.",
 		"signUp": "Crea un account Apify (link di affiliazione)",
 		"getKey": "Ottieni la tua chiave API",
 		"keyLabel": "Chiave API di Apify",

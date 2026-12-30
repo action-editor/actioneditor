@@ -11,9 +11,11 @@ import { useFormatter, useTranslations } from "use-intl";
 import { type ReactNode, useState } from "react";
 import { helpFor, type PlanResearch } from "@/lib/business/client-plan";
 import type { RankedPost } from "@/lib/business/plan";
+import { useFilmBy } from "@/lib/i18n/use-film-by";
 import { embedFor } from "@/lib/pages/embeds";
 import { ideaVideoHref } from "@/lib/pages/plan-browser";
 import type { BlockViewContext } from "@/lib/pages/types";
+import { publicSite } from "@/lib/site/public-site";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 import { Embedded } from "./frame";
 
@@ -194,17 +196,18 @@ function IdeaVideo({ opening, videos }: { opening: string; videos: Videos }) {
 function Ideas({ plan, max, helped, addIdea, videos }: { plan: PlanResearch; max: number; helped: boolean; addIdea?: AddIdea; videos?: Videos }) {
 	const business = useTranslations("business");
 	const help = useTranslations("clientPlans.help");
+	const filmBy = useFilmBy();
 	return (
 		<ol className="ael-cp-ideas">
 			{plan.report.ideas.slice(0, max).map((i) => (
 				<li key={i.opening} className="ael-cp-card">
-					<p className="ael-cp-small">{[i.platform && profilePlatformLabel(i.platform), i.format && business(`formats.${i.format}`)].filter(Boolean).join(" · ")}</p>
+					<p className="ael-cp-small">{[i.platform && profilePlatformLabel(i.platform), i.format && business(`formats.${i.format}`), filmBy(i.filmBy)].filter(Boolean).join(" · ")}</p>
 					<h3>“{i.opening}”</h3>
 					<p>{i.style}</p>
 					<p className="ael-cp-muted">
 						{i.why} {i.sourceUrl ? <Out inText href={i.sourceUrl}>{business("plan.source")}</Out> : null}
 					</p>
-					{helped ? <p className="ael-cp-help">{help(helpFor(i.format))}</p> : null}
+					{helped ? <p className="ael-cp-help">{help(helpFor(i.format), { site: publicSite().name })}</p> : null}
 					{addIdea ? <AddToPosts idea={{ title: i.opening, body: i.style, platform: i.platform ? profilePlatformLabel(i.platform) : "" }} add={addIdea} /> : null}
 					{videos ? <IdeaVideo opening={i.opening} videos={videos} /> : null}
 				</li>

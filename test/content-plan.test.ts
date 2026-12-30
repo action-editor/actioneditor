@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { fakeTables } from "./helpers/fake-tables";
-import { type ContentPlan, planIdeasLine, planMarkdown, planPostsLine, planSteerId } from "../lib/business/plan";
+import { type ContentPlan, goodIdeas, planIdeasLine, planMarkdown, planPostsLine, planSteerId } from "../lib/business/plan";
 import { changeIdea, listIdeas, makePlan, planState, readPlan, watchList } from "../lib/business/plan-store";
 import { accountSteerLine } from "../lib/inspiration/libraries";
 import { BROWSER_TOOL_ALLOW_LIST } from "../lib/ai-director/agent-loop";
@@ -93,9 +93,9 @@ const said = (over = {}) => ({
 	posts: [{ account: "https://www.instagram.com/janehomes", url: "", text: "Kitchen tour", posted_on: "", views: "900", likes: "", comments: "", shares: "", source_url: "https://list.example/top" }],
 	...over,
 });
-const answer = (json: unknown, seen = ["https://www.homes.com/about", "https://www.instagram.com/janehomes/reel/1", "https://list.example/top", "https://dos.ny.gov/ads"]) => ({
+const answer = (json: unknown, seen = ["https://www.homes.com/about", "https://www.instagram.com/janehomes/reel/1", "https://list.example/top", "https://dos.ny.gov/ads"], opened: string[] = []) => ({
 	stop_reason: "end_turn",
-	content: [{ type: "web_search_tool_result", content: seen.map((url) => ({ url })) }, { type: "text", text: JSON.stringify(json) }],
+	content: [{ type: "web_search_tool_result", content: seen.map((url) => ({ url })) }, ...opened.map((url) => ({ type: "web_fetch_tool_result", content: { url } })), { type: "text", text: JSON.stringify(json) }],
 	usage: { input_tokens: 9, output_tokens: 9 },
 });
 async function on(db: World) {
@@ -138,7 +138,7 @@ test("a plan keeps what Claude was given a page for, and says which page it coul
 	assert.deepEqual(db.tables.own_posts.map((p) => [p.account_id, p.views, p.via]), [["s1", 900, "web"]]);
 	const state = await planState(db.client, U);
 	assert.deepEqual([state.running, Boolean(state.madeAt), state.area], [false, true, "world"]);
-	assert.deepEqual([sent[0].max_tokens, sent[0].output_config.effort], [16000, "medium"]);
+	assert.deepEqual([sent[0].max_tokens, sent[0].output_config.effort], [20000, "medium"]);
 	const prompt = sent[0].messages[0].content;
 	assert.ok(prompt.includes("Write in Spanish") && prompt.includes("sell services") && prompt.includes("2: lahomes"));
 	// Their own account is not one to watch, and nothing private is sent.
@@ -242,21 +242,82 @@ test("votes steer the next ideas and the pipelines, and are the person's own", a
 	assert.match(planIdeasLine(await planOfRow(db)), /"Three things I check", "New one"/);
 });
 
-test("whoever posted what did best is watched, and no page carries more than two ideas", async () => {
+test("whoever made a post an idea rests on is watched, and no page carries more than two ideas", async () => {
 	const db = world();
 	await on(db);
 	db.tables.industry_posts = [1, 1, 1, 9].map((views, i) => ({ account_id: "a3", post_id: `p${i}`, url: `https://www.instagram.com/p/${i}`, text: `Tour ${i}`, posted_at: new Date(Date.now() - 86_400_000).toISOString(), views, likes: null, comments: null, shares: null, via: "apify", read_at: new Date().toISOString() }));
 	const page = "https://list.example/top";
 	const idea = (opening: string, source_url: string) => ({ opening, style: "", why: "", source_url });
 	const own = "https://www.homes.com/about";
-	reply = () => answer(said({ watch: [{ id: "2", why: "Hooks." }], ideas: [idea("One", page), idea("Two", `${page}/`), idea("Three", `${page}#more`), idea("Four", ""), idea("Five", ""), idea("Six", ""), ...["A", "B", "C"].map((x) => idea(x, own))] }));
+	const ideas = [idea("One", page), idea("Two", `${page}/`), idea("Three", `${page}#more`), idea("Four", ""), idea("Five", ""), idea("Six", ""), ...["A", "B", "C"].map((x) => idea(x, own))];
+	reply = () => answer(said({ watch: [{ id: "2", why: "Hooks." }], ideas: [...ideas, idea("Tour", "https://www.instagram.com/p/3")] }));
 	await makePlan(db.client, U, "English");
 	const plan = await planOfRow(db);
-	assert.deepEqual(plan.ideas.map((i) => i.opening), ["One", "Two", "Four", "Five", "Six", "A", "B", "C"]);
+	assert.deepEqual(plan.ideas.map((i) => i.opening), ["One", "Two", "Four", "Five", "Six", "A", "B", "C", "Tour"]);
 	assert.deepEqual(plan.watch.map((w) => [w.id, w.why]), [["a1", "Hooks."], ["a3", ""]]);
 	const prompt = sent[0].messages[0].content;
-	assert.match(prompt, /\n1: lahomes,[\s\S]*- account 1, instagram, 9x: "Tour 3"/);
-	assert.match(prompt, /Every account with a post in the list[\s\S]*No more than 2 ideas/);
+	assert.match(prompt, /\n1: lahomes,[\s\S]*- account 1, instagram, \d{4}-\d\d-\d\d, 9 views, 9x: "Tour 3" https:\/\/www\.instagram\.com\/p\/3\n/);
+	assert.match(prompt, /Those whose posts you use in an idea are among them[\s\S]*No more than 2 ideas/);
+	reply = () => answer(said({ watch: [{ id: "2", why: "Hooks." }], ideas }));
+	await makePlan(db.client, U, "English");
+	assert.deepEqual((await planOfRow(db)).watch.map((w) => w.id), ["a1"], "one Claude left out, and took nothing from, stays out");
+});
+
+const day = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+
+test("the question has today's date and all their newest posts, and Claude opens pages as they are now", async () => {
+	const db = world();
+	await on(db);
+	db.tables.own_posts = [3, 3, 3, 30].map((views, i) => ({ user_id: U, account_id: "s1", platform: "instagram", post_id: `o${i}`, url: `https://www.instagram.com/p/o${i}`, text: `12 Main Street ${i}`, posted_at: `${day(-i)}T09:00:00Z`, views, likes: 1, comments: null, shares: null, via: "highlevel", read_at: `${day(0)}T10:00:00Z` }));
+	reply = () => answer(said());
+	await makePlan(db.client, U, "English");
+	const prompt = sent[0].messages[0].content;
+	assert.ok(prompt.includes(`Today is ${day(0)}.`));
+	assert.ok(prompt.includes(`https://www.instagram.com/janehomes (read ${day(0)}):\n- ${day(0)}, 3 views, 1 likes, 1x: "12 Main Street 0" https://www.instagram.com/p/o0\n`) && prompt.includes("30 views, 1 likes, 10x"));
+	const asked = sent[0] as unknown as { tools: Array<Record<string, unknown>>; cache_control: unknown };
+	assert.deepEqual([asked.tools[0].use_cache, asked.cache_control], [false, { type: "ephemeral" }]);
+});
+
+test("a number is said only of a page opened now or read with its posts", async () => {
+	const db = world();
+	await on(db);
+	const words = { there: "It has 14.2K followers.", works: "Tours got 900 views.", fix: "Post 3 times a week." };
+	reply = () => answer(said({ reviews: [{ url: "https://homes.com", ...words, there: "26 homes from $729,000." }, { url: "https://www.instagram.com/janehomes", ...words }, { url: "https://www.tiktok.com/@janehomes", ...words, there: "One video a week." }] }), ["https://www.instagram.com/janehomes", "https://www.tiktok.com/@janehomes"], ["https://homes.com/listings"]);
+	await makePlan(db.client, U, "English");
+	const reviews = async () => (await planOfRow(db)).reviews.map((r) => [r.there, r.works, r.fix]);
+	assert.deepEqual(await reviews(), [["26 homes from $729,000.", words.works, words.fix], ["", "", words.fix], ["One video a week.", "", words.fix]]);
+	db.tables.own_posts = [{ user_id: U, account_id: "s1", platform: "instagram", post_id: "o1", url: "https://www.instagram.com/p/o1", text: "Tour", posted_at: `${day(-2)}T09:00:00Z`, views: 900, likes: 1, comments: null, shares: null, via: "highlevel", read_at: `${day(0)}T10:00:00Z` }];
+	await makePlan(db.client, U, "English");
+	assert.deepEqual((await reviews())[1], [words.there, words.works, words.fix]);
+});
+
+test("an idea about something that passes has a last day, and is not used after it", async () => {
+	const db = world();
+	await on(db);
+	const law = "https://dos.ny.gov/ads";
+	const idea = (opening: string, film_by: string, source_url = law) => ({ opening, style: "", why: "", source_url, film_by });
+	reply = () => answer(said({ ideas: [idea("New rule", day(9)), idea("Season", day(60), "https://list.example/top"), idea("Too far", day(400), ""), idea("Gone by", day(-1), ""), idea("No page", day(9), "https://remembered.example")] }));
+	await makePlan(db.client, U, "English");
+	const { ideas } = await planOfRow(db);
+	assert.deepEqual(ideas.map((i) => i.filmBy), [day(9), day(60), undefined, undefined, undefined]);
+	const words = { title: "Plan", accounts: "", unread: "", watch: "", ideas: "Ideas", rules: "", source: "Source", filmBy: (d: string) => `Film by ${d}` };
+	assert.ok(planMarkdown(await planOfRow(db), words).includes(`1. “New rule” Film by ${day(9)}. ([Source](${law}))`));
+	db.tables.content_ideas[0].film_by = day(-1);
+	db.tables.content_ideas[1].film_by = day(0);
+	const now = (await planOfRow(db)).ideas;
+	assert.deepEqual([now.length, goodIdeas(now).map((i) => i.opening)], [5, ["Season", "Too far", "Gone by", "No page"]]);
+	assert.ok(!planIdeasLine(await planOfRow(db)).includes("New rule"));
+});
+
+test("an account nothing could be read of is not offered to learn from", async () => {
+	const db = world();
+	await on(db);
+	const asked = (id: string, posts_read_at: string | null, last_post_on: string | null) => Object.assign(db.tables.industry_accounts.find((a) => a.id === id) ?? {}, { posts_read_at, last_post_on });
+	asked("a1", `${day(-1)}T00:00:00Z`, null);
+	asked("a3", null, null);
+	reply = () => answer(said());
+	await makePlan(db.client, U, "English");
+	assert.ok(sent[0].messages[0].content.includes("\n1: lahomes,") && !sent[0].messages[0].content.includes("nychomes"));
 });
 
 test("a full list to watch makes room for the best, in Claude's order", () => {

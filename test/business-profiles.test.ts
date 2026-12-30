@@ -122,7 +122,8 @@ test("a lookup keeps known industries and places, sends only public addresses, a
 	assert.equal(profile(db).lookup_started_at, null);
 	const prompt = JSON.stringify(sent[0]);
 	assert.ok(prompt.includes("https://homes.com") && prompt.includes("https://www.instagram.com/jane") && !prompt.includes(U));
-	assert.deepEqual(sent[0].tools.map((t) => [t.name, typeof t.max_uses]), [["web_fetch", "number"], ["web_search", "number"]]);
+	// A page Anthropic kept a copy of will do here.
+	assert.deepEqual(sent[0].tools.map((t) => [t.name, typeof t.max_uses, t.use_cache]), [["web_fetch", "number", undefined], ["web_search", "number", undefined]]);
 	const [used] = db.tables.provider_usage;
 	assert.deepEqual([used.billed_to, used.input_units, used.output_units, used.cost_cents], ["site_key", 1000, 50, 2]);
 });
@@ -225,10 +226,16 @@ test("a search for more adds to what is kept, names what is known, and a failed 
 test("sites that may not be searched are left out, and the question is asked again", async () => {
 	const db = world();
 	await on(db);
-	replies = [{ refuse: "domains not accessible: x.com" }, answer({ accounts: [listed()], posts: [] }, ["https://list.example/top"])];
+	const found = answer({ accounts: [listed()], posts: [] }, ["https://list.example/top"]);
+	const asked = (n: number) => sent.slice(0, n).map((s) => s.tools.find((t) => t.name === "web_search")?.allowed_domains as string[] | undefined);
+	replies = [{ refuse: "domains not accessible: ['x.com']" }, found];
 	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN);
-	const filters = sent.slice(0, 2).map((s) => "allowed_domains" in (s.tools.find((t) => t.name === "web_search") ?? {}));
-	assert.deepEqual([filters, db.tables.industry_accounts.length], [[true, false], 1]);
+	assert.deepEqual([asked(2).map((sites) => [sites?.includes("x.com"), sites?.includes("instagram.com")]), db.tables.industry_accounts.length], [[[true, true], [false, true]], 1]);
+	// A refusal that names none of them ends the limit.
+	sent = [];
+	replies = [{ refuse: "domains not accessible" }, found];
+	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN, true);
+	assert.deepEqual(asked(2).map((sites) => sites === undefined), [false, true]);
 });
 
 test("a search that fails can be tried again", async () => {

@@ -74,7 +74,7 @@
 		}
 	},
 	"newsletter": {
-		"contentRewardsUpdatesLabel": "Subscribe to the Action Editor Newsletter, our free email newsletter",
+		"contentRewardsUpdatesLabel": "Subscribe to the {site} Newsletter, our free email newsletter",
 		"loadError": "Could not load your email preference.",
 		"saveFailed": "Failed to save",
 		"loading": "Loading…",

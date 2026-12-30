@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
 import { loadOnboarding, saveOnboarding } from "@/lib/onboarding/client";
 import { type Goal, GOALS } from "@/lib/onboarding/goals";
+import { publicSite } from "@/lib/site/public-site";
 
 /** The goals as a list of checkboxes; any number may be ticked. */
 export function GoalsPicker({
@@ -76,7 +77,7 @@ export function GoalsSetting() {
 	return (
 		<div className="space-y-2" data-goals-setting>
 			<h3 className="text-2 font-medium text-text-primary">{t("settingsTitle")}</h3>
-			<p className="text-1 text-text-muted">{t("settingsHint")}</p>
+			<p className="text-1 text-text-muted">{t("settingsHint", { site: publicSite().name })}</p>
 			<GoalsPicker legend={t("settingsTitle")} value={goals ?? []} disabled={goals === null || saving} onChange={(next) => void save(next)} />
 			{error ? (
 				<p role="alert" className="text-1 text-red-11">

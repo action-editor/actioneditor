@@ -6,6 +6,7 @@ import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import { changeIdea } from "@/lib/business/client";
 import type { PlanIdea, Vote } from "@/lib/business/plan";
+import { useFilmBy } from "@/lib/i18n/use-film-by";
 import { FORMAT_IDS } from "@/lib/inspiration/format-taxonomy";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 
@@ -23,6 +24,7 @@ const FIELD = "h-8 rounded-md border border-border bg-background px-2 text-1 tex
 /** The ideas as cards in a row that scrolls sideways, to search, filter and vote on. */
 export function IdeaCards({ ideas, onChange, onStart }: { ideas: PlanIdea[]; onChange: (ideas: PlanIdea[]) => void; onStart: (idea: PlanIdea) => void }) {
 	const t = useTranslations("business");
+	const filmBy = useFilmBy();
 	const row = useRef<HTMLUListElement>(null);
 	const [search, setSearch] = useState("");
 	const [format, setFormat] = useState("");
@@ -121,7 +123,7 @@ export function IdeaCards({ ideas, onChange, onStart }: { ideas: PlanIdea[]; onC
 							<p className="break-words text-1 text-text-primary">{idea.style}</p>
 							<p className="break-words text-1 text-text-secondary">{idea.why}</p>
 							<p className="break-words text-1 text-text-secondary">
-								{[idea.platform && profilePlatformLabel(idea.platform), idea.format && t(`formats.${idea.format}`), idea.usedAt && t("cards.started")].filter(Boolean).join(" · ")}
+								{[idea.platform && profilePlatformLabel(idea.platform), idea.format && t(`formats.${idea.format}`), filmBy(idea.filmBy), idea.usedAt && t("cards.started")].filter(Boolean).join(" · ")}
 							</p>
 							{idea.sourceUrl ? (
 								<a href={idea.sourceUrl} target="_blank" rel="noopener noreferrer" className="text-1 text-text-secondary underline underline-offset-2">

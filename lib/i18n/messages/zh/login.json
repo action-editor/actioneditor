@@ -25,7 +25,7 @@
 		"passwordTooShort": "请使用至少 {min} 个字符的密码。",
 		"passwordWrong": "邮箱或密码不正确。",
 		"confirmEmail": "请查看邮箱确认你的账户。",
-		"updatesLabel": "订阅 Action Editor Newsletter，这是我们的免费电子邮件通讯，提供帮助你发展社交媒体账号、实现目标的建议",
+		"updatesLabel": "订阅 {site} Newsletter，这是我们的免费电子邮件通讯，提供帮助你发展社交媒体账号、实现目标的建议",
 		"updatesHeld": "勾选或保留此框，然后继续。",
 		"emailLabel": "邮箱",
 		"didYouMean": "你是不是要输入 <fix>{suggestion}</fix>？",

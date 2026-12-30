@@ -72,6 +72,7 @@
 		"start": "Make with AI",
 		"startName": "Make with AI: {opening}",
 		"request": "Make a short vertical video that opens with: “{opening}” Style: {style}",
+		"filmBy": "Film by {date}",
 		"rules": "Rules to film by",
 		"rulesNote": "Found on the web, not legal advice. Check the source before you rely on one.",
 		"source": "Source",

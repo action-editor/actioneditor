@@ -6,6 +6,7 @@ import { useFormatter, useLocale, useTranslations } from "use-intl";
 import { findAccounts, loadPlan, loadPosts, makePlan } from "@/lib/business/client";
 import { type PlanIdea, type PlanState, type PostNumbers, planMarkdown } from "@/lib/business/plan";
 import type { IndustryAccount } from "@/lib/business/profile";
+import { useFilmBy } from "@/lib/i18n/use-film-by";
 import { IdeaCards } from "./IdeaCards";
 import { IndustryAccountRow } from "./IndustryAccountRow";
 import { PostsPanel } from "./PostsPanel";
@@ -42,6 +43,7 @@ export function ContentPlanTab({
 }) {
 	const t = useTranslations("business");
 	const format = useFormatter();
+	const filmBy = useFilmBy();
 	const locale = useLocale();
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState(false);
@@ -89,6 +91,7 @@ export function ContentPlanTab({
 			ideas: t("plan.ideas"),
 			rules: t("plan.rules"),
 			source: t("plan.source"),
+			filmBy,
 		});
 		const res = await fetch("/api/mcp/invoke", {
 			method: "POST",

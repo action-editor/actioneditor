@@ -3,7 +3,6 @@ import { Switch, Input, Label } from "@actioneditor/ui";
 import { useLocale, useTranslations } from "use-intl";
 import { LanguageSelect } from "@/components/language-select";
 import { NewsletterToggle } from "@/components/newsletter-toggle";
-import { CONTENT_REWARDS_UPDATES_LABEL } from "@/lib/marketing/copy";
 import { GoalsSetting } from "../GoalsPicker";
 import { autoSaveManager } from "../../services/auto-save";
 import { useSettingsStore } from "../../stores/settings-store";
@@ -73,7 +72,7 @@ export const GeneralPanel: React.FC = () => {
           <div className="space-y-2">
             <h3 className="text-2 font-medium text-text-primary">{tAccount("emailUpdates")}</h3>
             <p className="text-1 text-text-muted">{tAccount("emailUpdatesHint")}</p>
-            <NewsletterToggle label={CONTENT_REWARDS_UPDATES_LABEL} />
+            <NewsletterToggle />
           </div>
 
           <div className="h-px bg-border" />

@@ -36,22 +36,24 @@
 	"steps": {
 		"accounts": "Passo {n} di {total}: ricerca dei migliori account del settore. Tieni aperta questa pagina.",
 		"posts": "Passo {n} di {total}: lettura dei post. Tieni aperta questa pagina.",
+		"market": "Passo {n} di {total}: lettura dei post di altri account del settore. Tieni aperta questa pagina.",
 		"plan": "Passo {n} di {total}: Claude la sta scrivendo. Può richiedere cinque minuti.",
 		"business": "Passo {n} di {total}: lettura delle pagine per capire di cosa parlano. Tieni aperta questa pagina."
 	},
 	"skipped": {
 		"accounts": "Non sono stati cercati nuovi account di punta.",
-		"posts": "I post non sono stati riletti."
+		"posts": "I post non sono stati riletti.",
+		"market": "I post degli altri account non sono stati riletti."
 	},
 	"notRead": "Non letti: {names}.",
 	"keyProblem": "Impossibile usare la tua chiave: {problem}",
 	"failed": "Non è stata completata. Riprova più tardi.",
 	"help": {
-		"captions": "Action Editor scrive i sottotitoli da ciò che dici e li sincronizza con le tue parole.",
-		"graphics": "Action Editor aggiunge titoli, testo e grafica animata sul tuo video.",
-		"screen": "Action Editor registra il tuo schermo, poi tagli e sottotitoli nello stesso posto.",
-		"voice": "Action Editor legge il tuo testo con una voce IA e la mette sulle tue riprese.",
-		"any": "Action Editor taglia il video, aggiunge i sottotitoli e programma il post."
+		"captions": "{site} scrive i sottotitoli da ciò che dici e li sincronizza con le tue parole.",
+		"graphics": "{site} aggiunge titoli, testo e grafica animata sul tuo video.",
+		"screen": "{site} registra il tuo schermo, poi tagli e sottotitoli nello stesso posto.",
+		"voice": "{site} legge il tuo testo con una voce IA e la mette sulle tue riprese.",
+		"any": "{site} taglia il video, aggiunge i sottotitoli e programma il post."
 	},
 	"page": {
 		"title": "Piano di contenuti per {name}",
@@ -61,7 +63,7 @@
 		"market": "I migliori post del tuo mercato",
 		"marketAbout": "Post pubblici di account del tuo settore andati meglio, rispetto al solito di ogni account.",
 		"ideas": "Cosa pubblicare ora",
-		"ideasAbout": "Ogni idea ha una prima frase, un modo per girarla e come aiuta Action Editor.",
+		"ideasAbout": "Ogni idea ha una prima frase, un modo per girarla e come aiuta {site}.",
 		"packages": "Vuoi che lo facciamo noi?",
 		"packagesAbout": "Scegli un piano.",
 		"choose": "Iscriviti",

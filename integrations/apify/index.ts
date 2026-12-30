@@ -3,7 +3,7 @@
  * server calls this for a key kept on an account, the tab for one kept in the browser (Apify
  * answers any origin). See README.md.
  */
-export { apifyCost, apifyReads, type OwnedPost, readApifyPosts, readApifyRun, startApifyPosts } from "./posts";
+export { apifyCost, apifyReads, apifyRecent, type OwnedPost, readApifyPosts, readApifyRun, startApifyPosts } from "./posts";
 import { type FetchLike, type ProviderAccount, ProviderError } from "@/lib/generators/types";
 
 const API = "https://api.apify.com/v2";

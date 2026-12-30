@@ -72,6 +72,7 @@
 		"start": "用 AI 制作",
 		"startName": "用 AI 制作：{opening}",
 		"request": "制作一个竖屏短视频，开头是：“{opening}” 风格：{style}",
+		"filmBy": "最晚 {date} 拍摄",
 		"rules": "拍摄须知",
 		"rulesNote": "来自网络，并非法律意见。采用前请核对来源。",
 		"source": "来源",

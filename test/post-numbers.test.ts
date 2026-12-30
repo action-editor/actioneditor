@@ -5,11 +5,12 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { fakeTables } from "./helpers/fake-tables";
-import { apifyCost, readApifyPosts } from "../integrations/apify";
+import { apifyCost, apifyRecent, readApifyPosts } from "../integrations/apify";
 import { highLevelPosts } from "../integrations/highlevel/posts";
 import { readUploadPostPosts } from "../integrations/upload-post/posts";
 import { webPosts } from "../lib/business/answers";
-import { bestPosts, goneQuiet, keepWebPosts, postNumbers, rankPosts, readMarketPosts, readNext, readOwnPosts } from "../lib/business/post-numbers";
+import type { RankedPost } from "../lib/business/plan";
+import { bestPosts, goneQuiet, inTurn, isStrong, keepWebPosts, marketPosts, postNumbers, postsToLearnFrom, rankPosts, readMarketPosts, readNext, readOwnPosts, readPublicPosts, recentPosts, shownPosts, withOlder } from "../lib/business/post-numbers";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 
 process.env.CREDENTIALS_KEY = "test-credentials-key";
@@ -24,13 +25,13 @@ const row = (account_id: string, n: number, over = {}) => ({ account_id, post_id
 test("a post is ranked against its own account's usual, by views where there are views", () => {
 	const rows = [
 		...[100, 100, 100, 900].map((views, i) => row("big", i + 1, { views, likes: 1000 - views })),
-		...[10, 10, 10, 60].map((likes, i) => row("small", i + 1, { likes })),
+		...[10, 10, 10, 40].map((likes, i) => row("small", i + 1, { likes })),
 		// Too few posts to have a usual, and one too old to count.
 		...[1, 1, 500].map((likes, i) => row("few", i + 1, { likes })),
 		row("small", 400, { likes: 9999 }),
 	];
 	const best = rankPosts(rows, (id) => ({ name: id, platform: "tiktok" }), 5, NOW);
-	assert.deepEqual(best.map((p) => [p.account, p.times]), [["big", 9], ["small", 6]]);
+	assert.deepEqual(best.map((p) => [p.account, p.times]), [["big", 9], ["small", 4]]);
 	assert.deepEqual(rankPosts([1, 2, 3, 4].map((i) => row("none", i, { likes: null, comments: null })), () => ({ name: "", platform: "" }), 5, NOW), []);
 });
 
@@ -39,6 +40,41 @@ test("each account's best comes before any account's second", () => {
 	const best = (max: number) => rankPosts(rows, (id) => ({ name: id, platform: "youtube" }), max, NOW).map((p) => [p.account, p.views]);
 	assert.deepEqual(best(3), [["lucky", 50], ["steady", 700], ["lucky", 40]]);
 	assert.deepEqual(best(9).length, 4);
+});
+
+test("a post that many saw comes before one that beat a small usual, whoever posted it", () => {
+	const rows = [...[20, 20, 20, 400].map((views, i) => row("tiny", i + 1, { views })), ...[900, 900, 900, 3000, 2700].map((views, i) => row("known", i + 1, { views })), ...[30, 30, 30, 90].map((likes, i) => row("photos", i + 1, { likes }))];
+	const best = rankPosts(rows, (id) => ({ name: id, platform: "tiktok" }), 9, NOW);
+	assert.deepEqual(best.map((p) => [p.account, p.views ?? p.likes, isStrong(p)]), [["known", 3000, true], ["photos", 90, true], ["known", 2700, true], ["tiny", 400, false]]);
+	assert.equal(isStrong({ views: 5000, likes: 1, comments: null, shares: null, times: 1.9 }), false);
+});
+
+const profile = (id: string) => ({ id, platform: "youtube", url: `https://x.example/${id}` });
+test("Claude is told of all the newest posts of a profile, and how each did, not only of the best", () => {
+	const rows = [...[100, 100, 100, 500].map((views, i) => row("a", i + 1, { views })), row("a", 370, { views: 9 }), row("a", 3, { post_id: "seen", via: "web", views: 7 }), row("b", 200, { views: 40 }), row("off", 1)];
+	const got = recentPosts(rows, [profile("b"), profile("a"), profile("none")], NOW);
+	assert.deepEqual(got.map((p) => [p.url, p.posts.map((x) => [x.views, x.times])]), [["https://x.example/b", [[40, null]]], ["https://x.example/a", [[100, 1], [100, 1], [100, 1], [500, 5]]]]);
+	const many = (id: string) => Array.from({ length: 70 }, (_, i) => row(id, i + 1, { views: 5 }));
+	const count = (ids: string[]) => recentPosts(ids.flatMap(many), ids.map(profile), NOW).map((p) => p.posts.length);
+	assert.deepEqual([count(["a"]), count(["a", "b", "c", "d", "e"])], [[40], [32, 32, 32, 32, 32]]);
+});
+
+test("older posts of a profile are kept beside those read again; one that was taken down goes", () => {
+	const kept = [row("a", 2, { views: 1 }), row("a", 3), row("a", 30), row("a", 400), row("a", 31, { posted_at: null }), row("b", 90)];
+	// A post from long ago that is pinned to the top does not make what lies between look new.
+	const read = [row("a", 1), row("a", 2, { views: 8 }), row("a", 4), row("a", 5), row("a", 6), row("a", 7), row("a", 300, { views: 7 })];
+	const got = withOlder(kept, read, NOW);
+	assert.deepEqual(got.map((r) => r.post_id), ["b90", "a1", "a2", "a4", "a5", "a6", "a7", "a300", "a30"]);
+	assert.equal(got.find((r) => r.post_id === "a2")?.views, 8);
+	assert.equal(withOlder(Array.from({ length: 90 }, (_, i) => row("a", i + 10)), read, NOW).length, 60);
+	assert.deepEqual(withOlder(kept, [], NOW), kept);
+});
+
+test("the posts ideas rest on are shown, then the best of the others, and none that teaches nothing", () => {
+	const posts = Array.from({ length: 12 }, (_, i) => ({ url: `https://x.example/${i}`, accountId: `a${i}` }) as RankedPost);
+	const shown = shownPosts(posts, ["https://x.example/11", "https://x.example/9", ""], ["https://x.example/0"]);
+	assert.deepEqual(shown.map((p) => p.accountId), ["a1", "a2", "a3", "a4", "a5", "a6", "a9", "a11"]);
+	assert.deepEqual(inTurn([["a", "b", "c"], ["b", "d"]], (x) => x), ["a", "b", "d", "c"]);
 });
 
 test("an account that stopped posting is not learned from; one with no known date is", () => {
@@ -70,29 +106,75 @@ test("Upload-Post's list, then the numbers of each post; one without numbers sta
 	await assert.rejects(readUploadPostPosts("k", "jane", "tiktok", 5, async () => json({}, 401)), /401/);
 });
 
+type RunInput = { directUrls?: string[]; resultsLimit?: number; maxResults?: number; maxResultsShorts?: number };
+/** Apify: it starts a run, says how far one is when it is asked, and gives what it read. `says`: its answers to that, one after another. */
+function apify(read: (input: RunInput, url: string) => unknown[] | Response, says: Array<string | number> = ["SUCCEEDED"]) {
+	const sets: unknown[][] = [];
+	const answers = [...says];
+	return (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = String(input);
+		assert.ok(url.startsWith("https://api.apify.com/v2/") && !url.includes("apify_api_"), url);
+		assert.match(new Headers(init?.headers).get("authorization") ?? "", /^Bearer apify_api_/);
+		const run = (n: string, status: string) => json({ data: { id: `run-${n}`, status, defaultDatasetId: `set-${n}` } });
+		if (init?.method === "POST") {
+			const items = read(JSON.parse(String(init.body)), url);
+			return items instanceof Response ? items : run(String(sets.push(items) - 1), "READY");
+		}
+		const n = url.match(/(?:run|set)-(\d+)/)?.[1] ?? "";
+		if (!url.includes("/actor-runs/")) return json(sets[Number(n)]);
+		const says = answers.length > 1 ? answers.shift() : answers[0];
+		return typeof says === "number" ? json({}, says) : run(n, String(says));
+	}) as typeof fetch;
+}
+const A = { handle: "a", url: "https://www.instagram.com/a" };
+
 test("an Apify run asks for a limited number of posts, with the key in the header only", async () => {
-	const got = await readApifyPosts("apify_api_secret", "instagram", [{ handle: "a", url: "https://www.instagram.com/a" }], 7, async (input, init) => {
-		assert.ok(!String(input).includes("secret") && String(input).includes("apify~instagram-scraper/run-sync-get-dataset-items"));
-		assert.equal(new Headers(init?.headers).get("authorization"), "Bearer apify_api_secret");
-		assert.equal(JSON.parse(String(init?.body)).resultsLimit, 7);
-		return json([{ id: "1", ownerUsername: "a", url: "https://www.instagram.com/p/1", likesCount: -1, videoPlayCount: 80 }, { error: "not_found" }]);
-	});
-	assert.deepEqual(got.map((g) => [g.owner, g.post.views, g.post.likes]), [["a", 80, null]]);
-	assert.ok(apifyCost("facebook", 16) < 0.1);
+	const found = [{ id: "1", ownerUsername: "a", url: "https://www.instagram.com/p/1", likesCount: -1, videoPlayCount: 80 }, { error: "not_found" }, { error: "not_found", username: "b" }, { error: "private", username: "c" }];
+	const got = await readApifyPosts("apify_api_secret", "instagram", [A], 7, apify((input, url) => {
+		assert.match(url, /\/acts\/apify~instagram-scraper\/runs\?timeout=\d+$/);
+		assert.equal(input.resultsLimit, 7);
+		return found;
+	}));
+	assert.deepEqual([got.posts.map((g) => [g.owner, g.post.views, g.post.likes]), got.gone, got.whole], [[["a", 80, null]], ["b"], true]);
+	assert.ok(apifyCost("facebook", 16) < 0.1 && ["instagram", "tiktok", "youtube", "facebook"].every((p) => apifyRecent(p) >= 30 && apifyCost(p, apifyRecent(p)) < 0.2));
+});
+
+test("a run is waited for until it is over; one that ran out of time gives what it had, and one with nothing is no reading", async () => {
+	const read = (says: Array<string | number>, items: unknown[] = [{ id: "1", ownerUsername: "a" }]) => readApifyPosts("apify_api_x", "instagram", [A], 7, apify(() => items, says));
+	const waited = await read(["RUNNING", 502, "RUNNING", "SUCCEEDED"]);
+	assert.deepEqual([waited.posts.length, waited.whole], [1, true]);
+	// Of a profile it had barely begun with, what came may be old posts pinned to its top.
+	const cut = await read(["TIMED-OUT"], ["a", "a", "a", "a", "b", "b", "b"].map((ownerUsername, i) => ({ id: String(i), ownerUsername })));
+	assert.deepEqual([cut.posts.map((p) => p.owner), cut.whole], [["a", "a", "a", "a"], false]);
+	await assert.rejects(read(["TIMED-OUT"], []), /TIMED-OUT/);
+	await assert.rejects(read(["FAILED"], []), /FAILED/);
+	assert.deepEqual(await read(["SUCCEEDED"], []), { posts: [], gone: [], whole: true });
+	await assert.rejects(readApifyPosts("apify_api_x", "instagram", [A], 7, apify(() => json({ error: { type: "actor-memory-limit-exceeded" } }, 402))), /402/);
+});
+
+test("half of a YouTube reading is Shorts; TikTok says when there is no such profile, YouTube only when there are no videos", async () => {
+	const read = (platform: string, items: unknown[]) => readApifyPosts("apify_api_x", platform, [A], apifyRecent(platform), apify((input) => {
+		if (platform === "youtube") assert.deepEqual([input.maxResults, input.maxResultsShorts], [20, 20]);
+		return items;
+	}));
+	assert.deepEqual((await read("youtube", [{ error: "CHANNEL_HAS_NO_SHORTS", input: "https://x.example/a" }])).gone, []);
+	assert.deepEqual((await read("tiktok", [{ errorCode: "NOT_FOUND", error: "none", url: "https://www.tiktok.com/@a" }, { errorCode: "PRIVATE", url: "https://www.tiktok.com/@b" }])).gone, ["https://www.tiktok.com/@a"]);
 });
 
 const realFetch = globalThis.fetch;
-let runs: Array<{ url: string; body: { directUrls?: string[] } }> = [];
+/** What was asked of Apify, and what it leaves out or adds, and how its runs end. */
+let runs: RunInput[] = [];
+type Post = { ownerUsername: string };
+const answering = (change: (posts: Post[]) => unknown[] = (posts) => posts, says?: string[]) => {
+	globalThis.fetch = apify((input, url) => {
+		runs.push(input);
+		if (url.includes("tiktok")) return json({ error: "no credit" }, 402);
+		return change((input.directUrls ?? []).flatMap((u) => [5, 5, 5, 40].map((likes, i) => ({ id: `${u}-${i}`, ownerUsername: u.split("/").pop()?.toUpperCase() ?? "", url: `${u}/p/${i}`, caption: `Post ${i}`, timestamp: ago(i + 1), likesCount: likes }))));
+	}, says);
+};
 beforeEach(() => {
 	runs = [];
-	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-		const url = String(input);
-		assert.ok(url.startsWith("https://api.apify.com/"), url);
-		const body = JSON.parse(String(init?.body));
-		runs.push({ url, body });
-		if (url.includes("tiktok")) return json({ error: "no credit" }, 402);
-		return json((body.directUrls as string[]).flatMap((u) => [5, 5, 5, 40].map((likes, i) => ({ id: `${u}-${i}`, ownerUsername: u.split("/").pop()?.toUpperCase(), url: `${u}/p/${i}`, caption: `Post ${i}`, timestamp: ago(i + 1), likesCount: likes }))));
-	}) as typeof fetch;
+	answering();
 });
 afterEach(() => {
 	globalThis.fetch = realFetch;
@@ -149,6 +231,36 @@ test("a shared key reads the same, and says that somebody else pays", async () =
 	db.tables.user_key_shares[0].in_use = false;
 	await addKey(db);
 	assert.deepEqual([(await postNumbers(db.client, U)).hasApify, (await postNumbers(db.client, U)).sharedKey], [true, false]);
+});
+
+test("a profile its network does not know is told from one with nothing to read", async () => {
+	const db = world();
+	await addKey(db);
+	answering((posts) => [...posts.filter((p) => p.ownerUsername === "JANE"), { error: "not_found", username: "Mistyped", url: "https://www.instagram.com/Mistyped" }]);
+	const typed = (platform: string, handle: string, profileUrl: string) => ({ platform, handle, profileUrl });
+	const got = await readPublicPosts(db.client, U, [typed("instagram", "jane", "https://www.instagram.com/jane"), typed("instagram", "mistyped", "https://www.instagram.com/mistyped"), typed("instagram", "quiet", "https://www.instagram.com/quiet"), typed("tiktok", "jane", "https://www.tiktok.com/@jane"), typed("linkedin", "jane", "https://www.linkedin.com/in/jane")]);
+	assert.deepEqual([[...new Set(got.rows.map((r) => r.account_id))], got.failed.sort(), got.gone], [["instagram:jane"], ["jane", "mistyped", "quiet"], ["instagram:mistyped"]]);
+	// Stopped as it began with the second, whose older posts then stay as they are.
+	answering((posts) => posts.slice(0, 7), ["TIMED-OUT"]);
+	const cut = await readPublicPosts(db.client, U, [typed("instagram", "jane", "https://www.instagram.com/jane"), typed("instagram", "quiet", "https://www.instagram.com/quiet")]);
+	assert.deepEqual([cut.rows.map((r) => r.account_id), cut.failed, cut.gone], [Array(4).fill("instagram:jane"), ["quiet"], []]);
+});
+
+test("of two industries the strong posts of both come first, and each in turn", async () => {
+	const db = world();
+	const of = (id: string) => ({ id, platform: "tiktok", handle: id, profile_url: `https://www.tiktok.com/@${id}`, name: id, about: "", source_url: "", industries: [], areas: ["world"], area: null, style: "", last_post_on: null });
+	db.client.rpc = async (_: string, args: Record<string, unknown>) => ({ data: (JSON.stringify(args).includes("food") ? ["f1", "both"] : ["r1", "r2", "both"]).map(of), error: null });
+	const seven = (id: string, top: number) => [10, 10, 10, top].map((views, i) => row(id, i + 1, { views }));
+	db.tables.industry_posts = [...seven("r1", 9000), ...seven("r2", 500), ...seven("f1", 2000), ...seven("both", 400)];
+	const at = (industry: string) => ({ industry, area: "world" });
+	assert.deepEqual((await marketPosts(db.client, U, [at("real-estate"), at("food")])).map((p) => p.account), ["r1", "f1", "r2", "both"]);
+	const mine = await postsToLearnFrom(db.client, U);
+	assert.deepEqual([mine.ownPosts, mine.marketPosts.map((p) => p.account)], [[], ["r1", "r2", "both"]]);
+	// With enough strong ones the others have nothing to add.
+	const strong = Array.from({ length: 12 }, (_, i) => `s${i}`);
+	db.client.rpc = async () => ({ data: [...strong, "weak"].map(of), error: null });
+	db.tables.industry_posts = [...strong.flatMap((id) => seven(id, 5000)), ...seven("weak", 500)];
+	assert.deepEqual((await marketPosts(db.client, U, [at("real-estate")])).map((p) => p.account).sort(), strong.sort());
 });
 
 const SOURCE = "https://news.example/best";
@@ -213,15 +325,15 @@ test("an account Apify finds nothing for does not take a place again this week; 
 	db.client.rpc = async () => ({ data: accounts, error: null });
 	// The TikTok one was found last, and the higher the number the later the others were.
 	db.tables.industry_accounts = accounts.map((x, i) => ({ id: x.id, last_post_on: null, posts_read_at: null, found_at: ago(20 - i) }));
-	const answer = globalThis.fetch;
-	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
-		const got = await answer(input, init);
-		return got.ok ? json(((await got.json()) as Array<{ ownerUsername: string }>).filter((p) => p.ownerUsername !== "M8")) : got;
-	}) as typeof fetch;
-	assert.deepEqual((await readMarketPosts(db.client, U)).sort(), ["m8", "t"]);
 	const read = () => db.tables.industry_accounts.filter((x) => x.posts_read_at).map((x) => x.id);
-	assert.deepEqual(read(), ["m2", "m3", "m4", "m5", "m6", "m7", "m8"]);
+	// One that ran out of time had not come to M8, and had one post of M7: both are due again.
+	answering((posts) => [...posts.filter((p) => p.ownerUsername < "M7"), ...posts.filter((p) => p.ownerUsername === "M7").slice(0, 1)], ["TIMED-OUT"]);
+	assert.deepEqual((await readMarketPosts(db.client, U)).sort(), ["m7", "m8", "t"]);
+	assert.deepEqual(read(), ["m2", "m3", "m4", "m5", "m6"]);
+	answering((posts) => posts.filter((p) => p.ownerUsername !== "M8"));
+	assert.deepEqual((await readMarketPosts(db.client, U)).sort(), ["m8", "t"]);
+	assert.deepEqual(read(), ["m0", "m1", "m2", "m3", "m4", "m5", "m6", "m7", "m8"]);
 	runs = [];
 	assert.deepEqual(await readMarketPosts(db.client, U), ["t"]);
-	assert.deepEqual(runs.flatMap((r) => r.body.directUrls ?? []).sort(), ["https://www.instagram.com/m0", "https://www.instagram.com/m1"]);
+	assert.deepEqual(runs.flatMap((r) => r.directUrls ?? []), []);
 });

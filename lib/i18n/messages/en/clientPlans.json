@@ -36,22 +36,24 @@
 	"steps": {
 		"accounts": "Step {n} of {total}: finding top accounts in this industry. Keep this page open.",
 		"posts": "Step {n} of {total}: reading posts. Keep this page open.",
+		"market": "Step {n} of {total}: reading the posts of other accounts in this industry. Keep this page open.",
 		"plan": "Step {n} of {total}: Claude is writing it up. This can take five minutes.",
 		"business": "Step {n} of {total}: reading the pages to see what they are about. Keep this page open."
 	},
 	"skipped": {
 		"accounts": "No new top accounts were looked up.",
-		"posts": "The posts were not read again."
+		"posts": "The posts were not read again.",
+		"market": "The posts of other accounts were not read again."
 	},
 	"notRead": "Not read: {names}.",
 	"keyProblem": "Your key could not be used: {problem}",
 	"failed": "It was not finished. Try again later.",
 	"help": {
-		"captions": "Action Editor writes the captions from what you say and times them to your words.",
-		"graphics": "Action Editor adds titles, text and moving graphics over your video.",
-		"screen": "Action Editor records your screen, then you cut and caption it in the same place.",
-		"voice": "Action Editor reads your script with an AI voice and lays it over your footage.",
-		"any": "Action Editor cuts the video, adds captions and schedules the post."
+		"captions": "{site} writes the captions from what you say and times them to your words.",
+		"graphics": "{site} adds titles, text and moving graphics over your video.",
+		"screen": "{site} records your screen, then you cut and caption it in the same place.",
+		"voice": "{site} reads your script with an AI voice and lays it over your footage.",
+		"any": "{site} cuts the video, adds captions and schedules the post."
 	},
 	"page": {
 		"title": "Content plan for {name}",
@@ -61,7 +63,7 @@
 		"market": "Top posts in your market",
 		"marketAbout": "Public posts from accounts in your industry that did best, against what each account usually gets.",
 		"ideas": "What to post next",
-		"ideasAbout": "Each idea has a first line to say, a way to film it, and how Action Editor helps.",
+		"ideasAbout": "Each idea has a first line to say, a way to film it, and how {site} helps.",
 		"packages": "Want it done for you?",
 		"packagesAbout": "Pick a plan.",
 		"choose": "Sign up",

@@ -9,7 +9,7 @@ import { SiteAiError } from "@/lib/site-ai";
 import { waitUntil } from "@/lib/util/wait-until";
 
 /**
- * POST { step: "business" | "accounts" | "posts" | "plan", locale } → ResearchState with `failed`, the
+ * POST { step: "business" | "accounts" | "posts" | "market" | "plan", locale } → ResearchState with `failed`, the
  * accounts whose posts could not be read. One step of making a plan page's research, for someone with an
  * account, on their own Claude and Apify keys or the site's (ResearchState.claude); each takes up to a few
  * minutes. A key that cannot be used answers `key: true`; `problem` names what is missing or wrong: pages,

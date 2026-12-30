@@ -74,7 +74,7 @@
 		}
 	},
 	"newsletter": {
-		"contentRewardsUpdatesLabel": "Abonnez-vous à Action Editor Newsletter, notre newsletter gratuite par e-mail",
+		"contentRewardsUpdatesLabel": "Abonnez-vous à {site} Newsletter, notre newsletter gratuite par e-mail",
 		"loadError": "Impossible de charger votre préférence d’e-mail.",
 		"saveFailed": "Échec de l’enregistrement",
 		"loading": "Chargement…",

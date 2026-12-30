@@ -16,8 +16,10 @@ export interface WebQuestion {
 	schema: Record<string, unknown>;
 	maxFetches: number;
 	maxSearches: number;
-	/** Search only these sites. A site Anthropic does not search makes it refuse the question: it is then asked again without them. */
+	/** Search only these sites. One that Anthropic does not search makes it refuse the question: it is then asked again without the ones it names, or without this limit when it names none. */
 	searchOnly?: readonly string[];
+	/** Open pages as they are now: without it Claude may be given a copy Anthropic kept. */
+	fresh?: boolean;
 	/** For a longer answer than a lookup: tokens to write, how hard to think, tokens read of each page, and how long one request may take. */
 	maxTokens?: number;
 	effort?: "low" | "medium";
@@ -29,6 +31,8 @@ export interface WebAnswer {
 	json: unknown;
 	/** Every page a search gave or a fetch read. */
 	seen: string[];
+	/** The ones a fetch read. What a search gave may be from long ago. */
+	opened: string[];
 }
 
 export interface WebUsage {
@@ -53,11 +57,13 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 	// "direct": the model reads results itself, with no code run on the side.
 	const direct = { allowed_callers: ["direct"] };
 	const toolsFor = (searchOnly?: readonly string[]) => [
-		...(ask.maxFetches > 0 ? [{ type: "web_fetch_20260318", name: "web_fetch", max_uses: ask.maxFetches, max_content_tokens: ask.pageTokens ?? 6000, ...direct }] : []),
+		...(ask.maxFetches > 0 ? [{ type: "web_fetch_20260318", name: "web_fetch", max_uses: ask.maxFetches, max_content_tokens: ask.pageTokens ?? 6000, ...(ask.fresh ? { use_cache: false } : {}), ...direct }] : []),
 		...(ask.maxSearches > 0 ? [{ type: "web_search_20260318", name: "web_search", max_uses: ask.maxSearches, ...(searchOnly?.length ? { allowed_domains: searchOnly } : {}), ...direct }] : []),
 	];
-	let tools = toolsFor(ask.searchOnly);
+	let sites = ask.searchOnly ?? [];
+	let tools = toolsFor(sites);
 	const seen = new Set<string>();
+	const opened = new Set<string>();
 	for (let i = 0; i < MAX_REQUESTS; i++) {
 		const send = async () => (await providerRequest({
 			label: LABEL,
@@ -71,19 +77,24 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 					max_tokens: ask.maxTokens ?? 8000,
 					system: ask.system,
 					messages,
-					...(tools.length ? { tools } : {}),
+					// Before each step Claude takes it is given all it has read so far again: with this, at a fraction of the price
+					// (agents-and-tools/tool-use/tool-use-with-prompt-caching, "Server tool results are cached automatically").
+					...(tools.length ? { tools, cache_control: { type: "ephemeral" } } : {}),
 					output_config: { effort: ask.effort ?? "low", format: { type: "json_schema", schema: ask.schema } },
 				}),
 			},
 			readError,
 			timeoutMs: ask.timeoutMs,
 		})) as Reply;
-		const reply = await send().catch((err) => {
-			if (!(i === 0 && ask.searchOnly?.length && err instanceof OwnKeyProviderError && err.status === 400)) throw err;
-			console.warn("[anthropic] the sites to search were refused:", err.message);
-			tools = toolsFor();
-			return send();
-		});
+		const refused = (err: unknown): Promise<Reply> => {
+			if (!(i === 0 && sites.length && err instanceof OwnKeyProviderError && err.status === 400)) throw err;
+			const others = sites.filter((site) => !err.message.includes(site));
+			console.warn("[anthropic] sites to search were refused:", err.message);
+			sites = others.length < sites.length ? others : [];
+			tools = toolsFor(sites);
+			return send().catch(refused);
+		};
+		const reply = await send().catch(refused);
 		const u = reply.usage;
 		onUsage({
 			inputTokens: count(u?.input_tokens) + count(u?.cache_read_input_tokens) + count(u?.cache_creation_input_tokens),
@@ -93,7 +104,11 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 		const content = Array.isArray(reply.content) ? reply.content : [];
 		for (const block of content) {
 			if (block.type !== "web_search_tool_result" && block.type !== "web_fetch_tool_result") continue;
-			for (const result of [block.content].flat() as Array<{ url?: unknown } | null>) if (typeof result?.url === "string") seen.add(result.url);
+			for (const result of [block.content].flat() as Array<{ url?: unknown } | null>) {
+				if (typeof result?.url !== "string") continue;
+				seen.add(result.url);
+				if (block.type === "web_fetch_tool_result") opened.add(result.url);
+			}
 		}
 		if (reply.stop_reason === "pause_turn") {
 			messages.push({ role: "assistant", content: reply.content });
@@ -106,7 +121,7 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 		const last = content.findLastIndex((b) => b.type !== "text" && b.type !== "thinking");
 		const text = content.slice(last + 1).map((b) => (b.type === "text" ? (b.text ?? "") : "")).join("");
 		try {
-			return { json: JSON.parse(text), seen: [...seen] };
+			return { json: JSON.parse(text), seen: [...seen], opened: [...opened] };
 		} catch {
 			throw new OwnKeyProviderError("unavailable", `${LABEL} sent an answer that could not be read.`, 200);
 		}

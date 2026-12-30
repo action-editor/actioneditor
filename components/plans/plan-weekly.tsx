@@ -67,10 +67,13 @@ export function PlanWeekly({ plan, keys, onRead, onSwitch }: { plan: string; /**
 		});
 	const read = () =>
 		run(t("reading"), async () => {
-			const { failed } = await runResearchStep(plan, "posts", locale);
+			const own = await runResearchStep(plan, "posts", locale);
+			// The numbers are of the plan's own accounts: without the posts of others they are as new.
+			const market = await runResearchStep(plan, "market", locale).catch(() => null);
 			show(await loadWeekly(plan));
 			onRead?.();
-			return [t("done"), failed.length ? all("notRead", { names: failed.join(", ") }) : ""].filter(Boolean).join(" ");
+			const failed = [...own.failed, ...(market?.failed ?? [])];
+			return [t("done"), failed.length ? all("notRead", { names: failed.join(", ") }) : "", market ? "" : all("skipped.market")].filter(Boolean).join(" ");
 		});
 
 	const busy = doing !== null;

@@ -25,7 +25,7 @@ export interface ClientReport {
 	summary: string;
 	audience: string;
 	reviews: PlanReview[];
-	ideas: Array<Pick<PlanIdea, "opening" | "style" | "format" | "platform" | "why" | "sourceUrl">>;
+	ideas: Array<Pick<PlanIdea, "opening" | "style" | "format" | "platform" | "why" | "sourceUrl" | "filmBy">>;
 	rules: ContentPlan["rules"];
 	ownPosts: RankedPost[];
 	marketPosts: RankedPost[];
@@ -70,7 +70,7 @@ export interface ResearchState {
 }
 
 /** The work, a request each: none outlasts what the server gives one. */
-export const CLIENT_STEPS = ["business", "accounts", "posts", "plan"] as const;
+export const CLIENT_STEPS = ["business", "accounts", "posts", "market", "plan"] as const;
 export type ClientStep = (typeof CLIENT_STEPS)[number];
 
 /** Of the directions Claude found, the most a plan is made for. */
@@ -80,8 +80,8 @@ export const MAX_WORDS = 200;
 /** There is more than one thing the videos can be about, and nobody said which. */
 export const needsDirection = (s: Pick<ResearchState, "offered" | "chosen" | "words">): boolean => s.offered.length > 1 && s.chosen.length === 0 && !s.words;
 
-/** The steps that are left to do: Claude looks once at what the videos can be about, and posts are read by Apify alone. */
-export const stepsFor = (state: Pick<ResearchState, "offered" | "hasApify">): ClientStep[] => CLIENT_STEPS.filter((step) => (step !== "business" || state.offered.length === 0) && (step !== "posts" || state.hasApify));
+/** The steps that are left to do: Claude looks once at what the videos can be about, and posts, the plan's own (`posts`) and its market's, are read by Apify alone. */
+export const stepsFor = (state: Pick<ResearchState, "offered" | "hasApify">): ClientStep[] => CLIENT_STEPS.filter((step) => (step !== "business" || state.offered.length === 0) && ((step !== "posts" && step !== "market") || state.hasApify));
 
 /** Something sold at the foot of a plan the site's owner made. */
 export interface PlanPackage {
@@ -114,7 +114,7 @@ export const pageSteerId = (pageId: string): string => STEER + pageId;
 export const pageOfSteer = (listId: string): string | null => (listId.startsWith(STEER) ? listId.slice(STEER.length) : null);
 
 /** A post to approve on the plan page: what the client says of it is the vote. */
-export type PostToApprove = Pick<PlanIdea, "opening" | "style"> & { vote: Vote };
+export type PostToApprove = Pick<PlanIdea, "opening" | "style" | "filmBy"> & { vote: Vote };
 
 /** What is on a plan page as a plan, for the lines that steer clip ideas and post texts: its posts to approve, then the research's other ideas. */
 export function planOfPage(research: Pick<PlanResearch, "report" | "madeAt"> | null, posts: readonly PostToApprove[]): ContentPlan | null {

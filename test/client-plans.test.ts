@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { AccessInputError, checkProductShape } from "../lib/access/types";
 import { type ClientStep, HELPS, helpFor, needsDirection, pageSteerId, planOfPage, stepsFor, usualViews } from "../lib/business/client-plan";
-import { changeResearch, claudeFor, freshenReport, ideasOnPage, planPackages, researchState, runResearchStep, shownResearch, startFromProfiles } from "../lib/business/client-plan-store";
+import { changeResearch, claudeFor, freshenReport, ideasOnPage, keepPosts, planNews, planPackages, researchState, runResearchStep, shownResearch, startFromProfiles } from "../lib/business/client-plan-store";
 import { planSteerId } from "../lib/business/plan";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 import { seal } from "../lib/credentials/seal";
@@ -19,6 +19,7 @@ import { clientPlanSeed, fillWords } from "../lib/pages/client-plan-seed";
 import { type EstimateInput, estimateMonth, firstWays, WAY_RATES, WAYS } from "../lib/pages/estimate";
 import { SITE_KIND, sanitizePageBlocks } from "../lib/pages/kinds";
 import { CLIENT_PLAN_PATH, CLIENT_PLAN_SAMPLE_TOKEN, openSitePath, sitePathProblem } from "../lib/pages/site-paths";
+import { publicSite, setPublicSite } from "../lib/site/public-site";
 import type { FakeTables } from "./helpers/fake-tables";
 import { CLIENT_PAGE, EDITOR, MAKER, OPEN_PAGE, OTHER, OTHERS_PAGE, OWN_PAGE, OWNER, planWorld, useSite, VIEWER } from "./helpers/plan-world";
 
@@ -309,8 +310,50 @@ test("a post of family news is neither shown nor a reason to watch its account, 
 	assert.deepEqual((await report())?.marketPosts, []);
 });
 
+test("a plan is told of the profiles that do not exist, keeps the older posts, and shows the ones its ideas rest on", async () => {
+	const db = world();
+	await typed(db);
+	await changeResearch(db.client, OWN_PAGE, { accounts: ["https://www.instagram.com/janehomes", "https://www.instagram.com/janehomez"] });
+	// A day to film by needs a page Claude opened or was given; a post it was told of names none.
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY);
+	const own = (i: number, days: number) => ({ ...post("instagram:janehomes", i, 5), url: `https://www.instagram.com/p/own${i}`, posted_at: new Date(Date.now() - days * 86_400_000).toISOString() });
+	await keepPosts(db.client, OWN_PAGE, "2026-12-21", [own(1, 40)], []);
+	await keepPosts(db.client, OWN_PAGE, "2026-12-28", [own(2, 1), own(3, 2), own(4, 3), own(5, 4)], ["instagram:janehomez"]);
+	assert.deepEqual((plan(db).posts as Array<{ post_id: string }>).map((p) => p.post_id), ["p2", "p3", "p4", "p5", "p1"]);
+	assert.deepEqual((plan(db).accounts as Array<{ gone?: true }>).map((a) => a.gone), [undefined, true]);
+	db.tables.industry_accounts = Array.from({ length: 12 }, (_, i) => account(`b${i}`, `other${i}`));
+	db.tables.industry_posts = db.tables.industry_accounts.flatMap(({ id }, n) => [1, 1, 1, 9000 - n].map((views, i) => ({ ...post(id as string, i, views), url: `https://www.instagram.com/p/${id}-${i}` })));
+	const last = "https://www.instagram.com/p/b11-3";
+	const film_by = new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10);
+	reply = () => {
+		const said = answer();
+		const text = said.content[1] as { text: string };
+		const was = JSON.parse(text.text);
+		text.text = JSON.stringify({ ...was, ideas: [{ ...was.ideas[0], source_url: "https://homes.com", film_by }, { ...was.ideas[0], opening: "Any day", source_url: last, film_by }] });
+		return said;
+	};
+	await run(db, MAKER);
+	const prompt = sent.at(-1)?.prompt ?? "";
+	assert.match(prompt, /lead to no profile[^"]*\\nhttps:\/\/www\.instagram\.com\/janehomez\\n/);
+	assert.ok(prompt.includes("/p/own1") && prompt.includes("/p/b11-3"));
+	const { research } = await shownResearch(db.client, OWN_PAGE, "x");
+	assert.deepEqual([research?.report.marketPosts.length, research?.report.marketPosts.at(-1)?.url, research?.report.ideas.map((i) => i.filmBy)], [8, last, [film_by, undefined]]);
+	assert.ok(research?.report.watch?.some((w) => w.name === "other11"));
+	assert.deepEqual((await ideasOnPage(db.client, OWN_PAGE)).map((i) => i.filmBy), [film_by, undefined]);
+	// Posts read again leave the ones the ideas rest on in place; an idea it is too late for stays on the page, not in the email.
+	await freshenReport(db.client, MAKER, OWN_PAGE);
+	assert.equal((await shownResearch(db.client, OWN_PAGE, "x")).research?.report.marketPosts.at(-1)?.url, last);
+	const news = async () => new Set((await Promise.all([1, 2, 3, 4, 5].map((weekday) => planNews(db.client, OWN_PAGE, { date: `2026-12-2${weekday}`, week: "2026-12-21", weekday } as never)))).map((n) => n.idea));
+	assert.deepEqual([...(await news())].sort(), ["Any day", "What $900k buys here"]);
+	(plan(db).report as { ideas: Array<{ filmBy?: string }> }).ideas[0].filmBy = "2026-12-01";
+	assert.deepEqual([[...(await news())], (await ideasOnPage(db.client, OWN_PAGE)).length], [["Any day"], 2]);
+	// Addresses put right are no longer known to lead nowhere.
+	await changeResearch(db.client, OWN_PAGE, { accounts: ["https://www.instagram.com/janehomez"] });
+	assert.equal((plan(db).accounts as Array<{ gone?: true }>)[0].gone, undefined);
+});
+
 test("only the steps that are left to do are asked for", () => {
-	assert.deepEqual(stepsFor({ offered: [], hasApify: true }), ["business", "accounts", "posts", "plan"]);
+	assert.deepEqual(stepsFor({ offered: [], hasApify: true }), ["business", "accounts", "posts", "market", "plan"]);
 	assert.deepEqual(stepsFor({ offered: ["Homes"], hasApify: false }), ["accounts", "plan"]);
 });
 
@@ -355,6 +398,10 @@ test("the starter page is valid, sells nobody's plans, and takes the client's na
 	assert.deepEqual(saved.find((b) => b.type === "packages")?.props.items, []);
 	assert.ok(!/\$\d|\/buy\//.test(JSON.stringify(saved)));
 	assert.equal(fillWords(saved, { name: "Jane Homes", date: "today" })[0].props.headline, "Content plan for Jane Homes");
+	const was = publicSite();
+	setPublicSite({ ...was, name: "Reel Works" });
+	assert.ok(JSON.stringify(clientPlanSeed(t)).includes("how Reel Works helps") && !JSON.stringify(clientPlanSeed(t)).includes("Action Editor"));
+	setPublicSite(was);
 	assert.equal(sitePathProblem(CLIENT_PLAN_PATH), null);
 	assert.deepEqual([openSitePath("press"), openSitePath(CLIENT_PLAN_PATH)], ["/press", `/plan/${CLIENT_PLAN_SAMPLE_TOKEN}`]);
 	assert.ok(sitePathProblem("plan/more") && sitePathProblem("guest"));

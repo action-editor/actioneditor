@@ -2,7 +2,7 @@
 
 import { useTranslations } from "use-intl";
 import { useEffect, useState } from "react";
-import { CONTENT_REWARDS_UPDATES_LABEL } from "@/lib/marketing/copy";
+import { publicSite } from "@/lib/site/public-site";
 
 type NewsletterState = {
 	optIn: boolean | null;
@@ -33,8 +33,7 @@ export function describeNewsletterStatus(status: string | null | undefined): str
 }
 
 /**
- * The Settings "Email updates" card: the consent wording (`label`, passed in by
- * the server page from lib/marketing/copy.ts), a checkbox that posts to
+ * The Settings "Email updates" card: the consent wording, a checkbox that posts to
  * /api/account/newsletter, and the newsletter status on record.
  */
 /** The status word's message key, for the person's language (the English is describeNewsletterStatus's). */
@@ -51,7 +50,7 @@ function newsletterStatusKey(status: string | null | undefined): "subscribed" | 
 	}
 }
 
-export function NewsletterToggle({ label }: { label: string }) {
+export function NewsletterToggle() {
 	const t = useTranslations("workspace.newsletter");
 	const [state, setState] = useState<NewsletterState | null>(null);
 	const [loading, setLoading] = useState(true);
@@ -127,7 +126,7 @@ export function NewsletterToggle({ label }: { label: string }) {
 				/>
 				<span className="flex flex-col gap-1">
 					<span className="text-3 text-gray-12">
-						{label === CONTENT_REWARDS_UPDATES_LABEL ? t("contentRewardsUpdatesLabel") : label}
+						{t("contentRewardsUpdatesLabel", { site: publicSite().name })}
 					</span>
 					<span className="text-1 text-gray-11">
 						{loading ? t("loading") : t(`status.${newsletterStatusKey(state?.status)}`)}

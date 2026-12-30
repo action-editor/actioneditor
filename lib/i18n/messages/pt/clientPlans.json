@@ -36,22 +36,24 @@
 	"steps": {
 		"accounts": "Passo {n} de {total}: procurando as principais contas do setor. Deixe esta página aberta.",
 		"posts": "Passo {n} de {total}: lendo publicações. Deixe esta página aberta.",
+		"market": "Passo {n} de {total}: lendo publicações de outras contas do setor. Deixe esta página aberta.",
 		"plan": "Passo {n} de {total}: o Claude está escrevendo. Pode levar cinco minutos.",
 		"business": "Etapa {n} de {total}: lendo as páginas para ver do que tratam. Mantenha esta página aberta."
 	},
 	"skipped": {
 		"accounts": "Nenhuma nova conta de destaque foi procurada.",
-		"posts": "As publicações não foram lidas de novo."
+		"posts": "As publicações não foram lidas de novo.",
+		"market": "As publicações de outras contas não foram lidas de novo."
 	},
 	"notRead": "Não lidas: {names}.",
 	"keyProblem": "Não foi possível usar sua chave: {problem}",
 	"failed": "Não foi concluído. Tente mais tarde.",
 	"help": {
-		"captions": "O Action Editor escreve as legendas a partir do que você fala e as ajusta às suas palavras.",
-		"graphics": "O Action Editor adiciona títulos, texto e gráficos animados sobre o seu vídeo.",
-		"screen": "O Action Editor grava sua tela, e você corta e legenda no mesmo lugar.",
-		"voice": "O Action Editor lê seu roteiro com uma voz de IA e a coloca sobre suas imagens.",
-		"any": "O Action Editor corta o vídeo, adiciona legendas e agenda a publicação."
+		"captions": "O {site} escreve as legendas a partir do que você fala e as ajusta às suas palavras.",
+		"graphics": "O {site} adiciona títulos, texto e gráficos animados sobre o seu vídeo.",
+		"screen": "O {site} grava sua tela, e você corta e legenda no mesmo lugar.",
+		"voice": "O {site} lê seu roteiro com uma voz de IA e a coloca sobre suas imagens.",
+		"any": "O {site} corta o vídeo, adiciona legendas e agenda a publicação."
 	},
 	"page": {
 		"title": "Plano de conteúdo para {name}",
@@ -61,7 +63,7 @@
 		"market": "As melhores publicações do seu mercado",
 		"marketAbout": "Publicações públicas de contas do seu setor que foram melhor, em relação ao normal de cada conta.",
 		"ideas": "O que publicar agora",
-		"ideasAbout": "Cada ideia tem uma primeira frase, um jeito de gravar e como o Action Editor ajuda.",
+		"ideasAbout": "Cada ideia tem uma primeira frase, um jeito de gravar e como o {site} ajuda.",
 		"packages": "Quer que a gente faça por você?",
 		"packagesAbout": "Escolha um plano.",
 		"choose": "Assinar",

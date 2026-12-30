@@ -76,6 +76,8 @@ export interface PlanIdea {
 	why: string;
 	/** The page the reason comes from; empty when it is Claude's own judgement. */
 	sourceUrl: string;
+	/** The last day to have it filmed, YYYY-MM-DD, for one about something that passes. */
+	filmBy?: string;
 	vote: Vote;
 	usedAt: string | null;
 	madeAt: string;
@@ -122,10 +124,13 @@ function joined(parts: string[]): string {
 }
 const stop = (text: string): string => (text && !/[.!?。！？।]$/.test(text) ? `${text}.` : text);
 
-/** The ideas to go by: the ones they liked, then the newest plan's others. One they turned down is never among them. */
+/** Whether the last day to film an idea has been. */
+export const isOver = ({ filmBy }: Pick<PlanIdea, "filmBy">): boolean => filmBy !== undefined && filmBy < new Date().toISOString().slice(0, 10);
+
+/** The ideas to go by: the ones they liked, then the newest plan's others. One they turned down, or that it is too late for, is never among them. */
 export function goodIdeas(ideas: readonly PlanIdea[], max = 6): PlanIdea[] {
 	const newest = ideas.reduce((at, i) => (i.madeAt > at ? i.madeAt : at), "");
-	return [...ideas.filter((i) => i.vote === 1), ...ideas.filter((i) => i.vote === 0 && i.madeAt === newest)].slice(0, max);
+	return [...ideas.filter((i) => i.vote === 1), ...ideas.filter((i) => i.vote === 0 && i.madeAt === newest)].filter((i) => !isOver(i)).slice(0, max);
 }
 
 /** For Clip Ideas: who it is for and the openings to look for. */
@@ -149,19 +154,22 @@ export interface PlanWords {
 	ideas: string;
 	rules: string;
 	source: string;
+	/** Said of an idea with a last day to film it. */
+	filmBy?: (day: string) => string;
 }
 
 /** The plan as a document. What it says came from web pages, so nothing in it can become markup. */
 export function planMarkdown(plan: ContentPlan, words: PlanWords): string {
 	const safe = (text: string) => text.replace(/[\\`*_[\]<>#|]/g, "\\$&");
+	const said = (...parts: Array<string | undefined>) => parts.flatMap((t) => (t ? [safe(stop(t))] : [])).join(" ");
 	const link = (url: string) => (url ? ` ([${safe(words.source)}](${url.replace(/[()\s<>]/g, (c) => `%${c.charCodeAt(0).toString(16)}`)}))` : "");
 	const part = (heading: string, lines: string[]) => (lines.length ? `## ${heading}\n\n${lines.join("\n")}` : "");
 	return `${[
 		`# ${words.title}`,
 		safe(plan.summary),
-		part(words.accounts, plan.reviews.map((r) => `- ${safe(r.url)}: ${r.read ? [r.there, r.works, r.fix].filter(Boolean).map((t) => safe(stop(t))).join(" ") : words.unread}`)),
-		part(words.watch, plan.watch.map((w) => `- ${safe(w.name)}: ${[w.style, w.why].filter(Boolean).map((t) => safe(stop(t))).join(" ")}${link(w.profileUrl)}`)),
-		part(words.ideas, goodIdeas(plan.ideas, 50).map((i, n) => `${n + 1}. “${safe(i.opening)}” ${[i.style, i.why].filter(Boolean).map((t) => safe(stop(t))).join(" ")}${link(i.sourceUrl)}`)),
+		part(words.accounts, plan.reviews.map((r) => `- ${safe(r.url)}: ${r.read ? said(r.there, r.works, r.fix) : words.unread}`)),
+		part(words.watch, plan.watch.map((w) => `- ${safe(w.name)}: ${said(w.style, w.why)}${link(w.profileUrl)}`)),
+		part(words.ideas, goodIdeas(plan.ideas, 50).map((i, n) => `${n + 1}. “${safe(i.opening)}” ${said(i.style, i.why, i.filmBy && words.filmBy?.(i.filmBy))}${link(i.sourceUrl)}`)),
 		part(words.rules, plan.rules.map((r) => `- ${safe(stop(r.rule))}${link(r.sourceUrl)}`)),
 	]
 		.filter(Boolean)

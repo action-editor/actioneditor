@@ -164,10 +164,12 @@ beforeEach(async () => {
 			assert.ok(!request.url.includes(KEY), "no key in an address");
 			apify.push({ path: url.pathname, query: url.searchParams, key, body: request.method === "POST" ? ((await request.json()) as Record<string, unknown>) : {} });
 			if (url.pathname.endsWith("/runs")) {
+				// One somebody waits for tells nobody when it is over.
+				if (!url.searchParams.has("webhooks")) return Response.json({ data: { id: "run-now", status: "READY", defaultDatasetId: "set-1" } }, { status: 201 });
 				starts += 1;
 				return Response.json({ data: { id: `run-${starts}` } }, { status: 201 });
 			}
-			if (url.pathname.includes("/actor-runs/")) return Response.json({ data: { status: run.status, defaultDatasetId: "set-1" } });
+			if (url.pathname.includes("/actor-runs/")) return Response.json({ data: { id: url.pathname.split("/").at(-1), status: run.status, defaultDatasetId: "set-1" } });
 			return Response.json(run.items);
 		},
 	);
@@ -316,7 +318,7 @@ test("a reading whose end was never heard of is asked about before another is pa
 	await turnOn();
 	await startReadings(db.client, MAKER, TUESDAY);
 	// Stopped halfway, it keeps what it had.
-	run = { status: "TIMED-OUT", items: [tiktok("jane", 1, 70)] };
+	run = { status: "TIMED-OUT", items: [tiktok("jane", 1, 70), ...[40, 41, 42].map((n) => tiktok("jane", n, 9))] };
 	await startReadings(db.client, MAKER, TUESDAY);
 	assert.equal(numbers()[0].read_at, undefined, "within the hour Apify may still say so");
 	numbers()[0].started_at = ago(1);
@@ -383,8 +385,8 @@ test("a reading by hand is this week's too, and nobody pays for that week again"
 	await turnOn();
 	run.items = [tiktok("jane", 1, 900), tiktok("jane", 2, 100)];
 	const failed = await runResearchStep(db.client, MAKER, CLIENT_PAGE, "posts", "English");
-	assert.ok(failed.includes("jane"), "Facebook's gave nothing here");
-	assert.ok(apify.every((a) => a.path.endsWith("/run-sync-get-dataset-items")));
+	assert.deepEqual(failed, ["jane"], "Facebook's gave nothing here");
+	assert.ok(apify.length > 0 && apify.every((a) => !a.query.has("webhooks")));
 	const [w] = await planWeeks(db.client, CLIENT_PAGE);
 	assert.deepEqual([w.platform, w.week, w.posts, w.views], ["tiktok", today().week, 2, 1000]);
 	await startReadings(db.client, MAKER, TUESDAY);
@@ -400,8 +402,8 @@ test("a reading by hand is this week's too, and nobody pays for that week again"
 test("a plan nobody said the industry of has its own accounts read, and nobody else's", async () => {
 	Object.assign(research(), { industry: null, accounts: [typed("tiktok", "jane")], posts: [], report: null, made_at: null });
 	run.items = [tiktok("jane", 1, 900)];
-	assert.deepEqual(await runResearchStep(db.client, MAKER, CLIENT_PAGE, "posts", "English"), []);
-	assert.deepEqual(apify.map((a) => a.body.profiles), [["jane"]]);
+	for (const step of ["posts", "market"] as const) assert.deepEqual(await runResearchStep(db.client, MAKER, CLIENT_PAGE, step, "English"), []);
+	assert.deepEqual(apify.flatMap((a) => a.body.profiles ?? []), ["jane"]);
 	assert.deepEqual([(await planWeeks(db.client, CLIENT_PAGE)).map((w) => w.views), research().report], [[900], null]);
 	// By itself too: at the price of its own accounts.
 	numbers().length = 0;

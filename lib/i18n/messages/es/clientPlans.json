@@ -36,22 +36,24 @@
 	"steps": {
 		"accounts": "Paso {n} de {total}: buscando las mejores cuentas del sector. Deja esta página abierta.",
 		"posts": "Paso {n} de {total}: leyendo publicaciones. Deja esta página abierta.",
+		"market": "Paso {n} de {total}: leyendo las publicaciones de otras cuentas del sector. Deja esta página abierta.",
 		"plan": "Paso {n} de {total}: Claude lo está redactando. Puede tardar cinco minutos.",
 		"business": "Paso {n} de {total}: leyendo las páginas para ver de qué tratan. Mantén esta página abierta."
 	},
 	"skipped": {
 		"accounts": "No se buscaron nuevas cuentas destacadas.",
-		"posts": "Las publicaciones no se volvieron a leer."
+		"posts": "Las publicaciones no se volvieron a leer.",
+		"market": "Las publicaciones de otras cuentas no se volvieron a leer."
 	},
 	"notRead": "Sin leer: {names}.",
 	"keyProblem": "No se pudo usar tu clave: {problem}",
 	"failed": "No se terminó. Inténtalo más tarde.",
 	"help": {
-		"captions": "Action Editor escribe los subtítulos a partir de lo que dices y los ajusta a tus palabras.",
-		"graphics": "Action Editor añade títulos, texto y gráficos en movimiento sobre tu vídeo.",
-		"screen": "Action Editor graba tu pantalla, y luego la cortas y subtitulas en el mismo lugar.",
-		"voice": "Action Editor lee tu guion con una voz de IA y la pone sobre tus imágenes.",
-		"any": "Action Editor corta el vídeo, añade subtítulos y programa la publicación."
+		"captions": "{site} escribe los subtítulos a partir de lo que dices y los ajusta a tus palabras.",
+		"graphics": "{site} añade títulos, texto y gráficos en movimiento sobre tu vídeo.",
+		"screen": "{site} graba tu pantalla, y luego la cortas y subtitulas en el mismo lugar.",
+		"voice": "{site} lee tu guion con una voz de IA y la pone sobre tus imágenes.",
+		"any": "{site} corta el vídeo, añade subtítulos y programa la publicación."
 	},
 	"page": {
 		"title": "Plan de contenido para {name}",
@@ -61,7 +63,7 @@
 		"market": "Las mejores publicaciones de tu mercado",
 		"marketAbout": "Publicaciones públicas de cuentas de tu sector que mejor funcionaron, frente a lo habitual en cada cuenta.",
 		"ideas": "Qué publicar ahora",
-		"ideasAbout": "Cada idea tiene una primera frase, una forma de grabarla y cómo ayuda Action Editor.",
+		"ideasAbout": "Cada idea tiene una primera frase, una forma de grabarla y cómo ayuda {site}.",
 		"packages": "¿Quieres que lo hagamos por ti?",
 		"packagesAbout": "Elige un plan.",
 		"choose": "Contratar",

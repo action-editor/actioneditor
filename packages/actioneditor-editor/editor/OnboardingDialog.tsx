@@ -25,6 +25,7 @@ import { LOCAL_PIPELINES_CHANGED_EVENT } from "@/lib/editor/session";
 import { joinNewsletter, loadOnboarding, makeFirstPipeline, type OnboardingState, saveAccountServiceKey, saveOnboarding } from "@/lib/onboarding/client";
 import type { Goal } from "@/lib/onboarding/goals";
 import { settleOnboarding } from "@/lib/onboarding/state";
+import { publicSite } from "@/lib/site/public-site";
 import { getEditorHost } from "@/packages/editor-host";
 import { BusinessProfileForm, type BusinessProfileHandle } from "./BusinessProfile";
 import { type FirstPlan, FirstPlanStep } from "./FirstPlanStep";
@@ -188,7 +189,7 @@ export function OnboardingDialog({ askApify = false }: { askApify?: boolean }) {
 			>
 				<DialogHeader>
 					<DialogTitle>{step === "goals" ? t("title") : t(`${step}.title`)}</DialogTitle>
-					<DialogDescription>{step === "goals" ? t("hint") : step === "plan" ? t("plan.body", { name: first?.name ?? "" }) : t(`${step}.body`)}</DialogDescription>
+					<DialogDescription>{step === "goals" ? t("hint") : step === "plan" ? t("plan.body", { name: first?.name ?? "" }) : t(`${step}.body`, { site: publicSite().name })}</DialogDescription>
 				</DialogHeader>
 				{step === "newsletter" ? (
 					<>

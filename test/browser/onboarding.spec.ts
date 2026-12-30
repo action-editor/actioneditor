@@ -1087,7 +1087,7 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(form.getByLabel("Renting")).toBeDisabled();
 		await reads(page, `plan-direction-${theme}`);
 		await form.getByRole("button", { name: "Run the analysis" }).click();
-		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "plan"]);
+		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "market", "plan"]);
 		expect(done.saved.at(-1)).toMatchObject({ chosen: ["Selling homes", "Moving house"] });
 	});
 
@@ -1279,7 +1279,7 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(box.getByRole("status")).toHaveText("The numbers are up to date. Not read: nychomes.");
 		await expect(box.getByRole("listitem").first()).toHaveText("Facebook: Monday (last read Dec 29, 2026)");
 		await expect(box).toContainText("$0.39 of $10.00");
-		expect(done.steps).toEqual(["posts"]);
+		expect(done.steps).toEqual(["posts", "market"]);
 		await reads(page, `weekly-${theme}`);
 		await box.getByRole("button", { name: "Turn off" }).click();
 		await expect(box.getByRole("status")).toHaveText("Saved. It is off.");

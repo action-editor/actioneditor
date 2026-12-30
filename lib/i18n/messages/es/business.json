@@ -72,6 +72,7 @@
 		"start": "Crear con IA",
 		"startName": "Crear con IA: {opening}",
 		"request": "Haz un video vertical corto que empiece con: “{opening}” Estilo: {style}",
+		"filmBy": "Grábalo a más tardar el {date}",
 		"rules": "Reglas para grabar",
 		"rulesNote": "Encontradas en la web; no son asesoría legal. Revisa la fuente antes de confiar en una.",
 		"source": "Fuente",

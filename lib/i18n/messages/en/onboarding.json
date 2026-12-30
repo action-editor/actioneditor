@@ -7,7 +7,7 @@
 	"saveFailed": "Your goals were not saved. Try again, or skip for now.",
 	"loadFailed": "Your goals could not be loaded.",
 	"settingsTitle": "Your goals",
-	"settingsHint": "What you want to achieve with Action Editor. Pick as many as you like.",
+	"settingsHint": "What you want to achieve with {site}. Pick as many as you like.",
 	"goals": {
 		"grow-following": "Grow my social media following",
 		"sell-products": "Sell more products",
@@ -22,7 +22,7 @@
 	},
 	"newsletter": {
 		"title": "Get free advice by email",
-		"body": "The Action Editor Newsletter is free. It sends you advice to help you grow your social media accounts and achieve your goals. You can unsubscribe at any time.",
+		"body": "The {site} Newsletter is free. It sends you advice to help you grow your social media accounts and achieve your goals. You can unsubscribe at any time.",
 		"yes": "Yes, sign me up",
 		"no": "No thanks",
 		"failed": "You were not subscribed. Try again, or choose No thanks."
@@ -35,7 +35,7 @@
 	},
 	"apify": {
 		"title": "Connect Apify",
-		"body": "Apify reads public posts on social networks. With your own Apify key, Action Editor can show which posts do best, yours and those of others in your industry, only when you press the button. Add your key now, or later in Settings → Keys.",
+		"body": "Apify reads public posts on social networks. With your own Apify key, {site} can show which posts do best, yours and those of others in your industry, only when you press the button. Add your key now, or later in Settings → Keys.",
 		"signUp": "Create an Apify account (affiliate link)",
 		"getKey": "Get your API key",
 		"keyLabel": "Apify API key",

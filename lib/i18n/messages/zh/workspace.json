@@ -74,7 +74,7 @@
 		}
 	},
 	"newsletter": {
-		"contentRewardsUpdatesLabel": "订阅 Action Editor Newsletter，这是我们的免费电子邮件通讯",
+		"contentRewardsUpdatesLabel": "订阅 {site} Newsletter，这是我们的免费电子邮件通讯",
 		"loadError": "无法加载你的邮件偏好。",
 		"saveFailed": "保存失败",
 		"loading": "正在加载…",

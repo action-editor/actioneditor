@@ -74,7 +74,7 @@
 		}
 	},
 	"newsletter": {
-		"contentRewardsUpdatesLabel": "無料メールニュースレター「Action Editor Newsletter」を購読する",
+		"contentRewardsUpdatesLabel": "無料メールニュースレター「{site} Newsletter」を購読する",
 		"loadError": "メールの設定を読み込めませんでした。",
 		"saveFailed": "保存に失敗しました",
 		"loading": "読み込み中…",

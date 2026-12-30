@@ -11,6 +11,7 @@ import {
 } from "@/lib/marketing/copy";
 import { useFieldLeft } from "@/components/email-hint";
 import { emailFieldProblemCode, suggestEmailFix } from "@/lib/email/hints";
+import { publicSite } from "@/lib/site/public-site";
 
 /**
  * Sign-in: a code by email (the default), a password
@@ -221,7 +222,7 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 				className="mt-1"
 			/>
 			<span>
-				{t("updatesLabel")}
+				{t("updatesLabel", { site: publicSite().name })}
 				{held ? <span className={`block mt-1 ${muted}`}>{t("updatesHeld")}</span> : null}
 			</span>
 		</label>

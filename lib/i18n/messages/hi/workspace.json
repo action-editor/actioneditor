@@ -74,7 +74,7 @@
 		}
 	},
 	"newsletter": {
-		"contentRewardsUpdatesLabel": "Action Editor Newsletter को सब्सक्राइब करें, हमारा मुफ़्त ईमेल न्यूज़लेटर",
+		"contentRewardsUpdatesLabel": "{site} Newsletter को सब्सक्राइब करें, हमारा मुफ़्त ईमेल न्यूज़लेटर",
 		"loadError": "आपकी ईमेल प्राथमिकता लोड नहीं हो सकी।",
 		"saveFailed": "सेव करना विफल रहा",
 		"loading": "लोड हो रहा है…",

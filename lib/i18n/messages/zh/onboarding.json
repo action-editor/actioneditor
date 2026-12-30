@@ -7,7 +7,7 @@
 	"saveFailed": "你的目标未能保存。请重试，或暂时跳过。",
 	"loadFailed": "无法加载你的目标。",
 	"settingsTitle": "你的目标",
-	"settingsHint": "你想用 Action Editor 实现什么。可以多选。",
+	"settingsHint": "你想用 {site} 实现什么。可以多选。",
 	"goals": {
 		"grow-following": "增加社交媒体粉丝",
 		"sell-products": "卖出更多产品",
@@ -22,7 +22,7 @@
 	},
 	"newsletter": {
 		"title": "通过电子邮件获取免费建议",
-		"body": "Action Editor Newsletter 是免费的，会向你发送帮助你发展社交媒体账号、实现目标的建议。你可以随时退订。",
+		"body": "{site} Newsletter 是免费的，会向你发送帮助你发展社交媒体账号、实现目标的建议。你可以随时退订。",
 		"yes": "好的，我要订阅",
 		"no": "不用了",
 		"failed": "订阅未成功。请重试，或选择“不用了”。"
@@ -35,7 +35,7 @@
 	},
 	"apify": {
 		"title": "连接 Apify",
-		"body": "Apify 读取社交网络上的公开帖子。有了你自己的 Apify 密钥，Action Editor 可以显示哪些帖子效果最好，包括你的和同行业其他人的，只在你按下按钮时读取。你可以现在添加密钥，或稍后在“设置”→“密钥”中添加。",
+		"body": "Apify 读取社交网络上的公开帖子。有了你自己的 Apify 密钥，{site} 可以显示哪些帖子效果最好，包括你的和同行业其他人的，只在你按下按钮时读取。你可以现在添加密钥，或稍后在“设置”→“密钥”中添加。",
 		"signUp": "创建 Apify 账号（联盟链接）",
 		"getKey": "获取你的 API 密钥",
 		"keyLabel": "Apify API 密钥",

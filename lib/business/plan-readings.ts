@@ -20,7 +20,7 @@ import { freshenReport, keepPosts } from "./client-plan-store";
 import { announcePlans } from "./plan-mail";
 import { type Day, MOST_USD, READ_ON, type WeeklyState } from "./plan-week";
 import { accountId } from "./plan-week-store";
-import { dueInMarket, handleOf, keepMarketPosts, markRead, OWN_POSTS, toRow } from "./post-numbers";
+import { dueInMarket, handleOf, keepMarketPosts, markRead, toRow, WEEKLY_POSTS } from "./post-numbers";
 
 const PLANS = "plan_research";
 const NUMBERS = "plan_numbers";
@@ -52,7 +52,7 @@ async function ownKey(db: SupabaseClient, userId: string): Promise<string | null
 	return (owner === userId && inUse?.apiKey) || null;
 }
 /** The most that reading this many accounts costs. */
-const costOf = (platform: string, accounts: number): number => apifyCost(platform, accounts * OWN_POSTS);
+const costOf = (platform: string, accounts: number): number => apifyCost(platform, accounts * WEEKLY_POSTS);
 
 /** The weekly readings of a plan, for one of its own people. */
 export async function weeklyState(db: SupabaseClient, viewer: string, pageId: string): Promise<WeeklyState> {
@@ -125,7 +125,7 @@ async function startFor(db: SupabaseClient, payer: string, platform: string, day
 	const profiles = new Map(mine.flatMap((w) => w.urls).map((url) => [handleOf(url), url]));
 	let run: string;
 	try {
-		run = await startApifyPosts(key, platform, [...profiles].map(([handle, url]) => ({ handle, url })), OWN_POSTS, siteUrl(`/api/plan-read/${signReading(reading, day.date)}`));
+		run = await startApifyPosts(key, platform, [...profiles].map(([handle, url]) => ({ handle, url })), WEEKLY_POSTS, siteUrl(`/api/plan-read/${signReading(reading, day.date)}`));
 	} catch (err) {
 		console.warn("[plans] reading not started:", err instanceof Error ? err.message : err);
 		rowsOf(await db.from(NUMBERS).delete().eq("reading", reading).select("page_id"));

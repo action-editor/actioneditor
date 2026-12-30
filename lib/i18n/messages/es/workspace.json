@@ -74,7 +74,7 @@
 		}
 	},
 	"newsletter": {
-		"contentRewardsUpdatesLabel": "Suscríbete a Action Editor Newsletter, nuestro boletín gratuito por correo",
+		"contentRewardsUpdatesLabel": "Suscríbete a {site} Newsletter, nuestro boletín gratuito por correo",
 		"loadError": "No se pudo cargar tu preferencia de correo.",
 		"saveFailed": "No se pudo guardar",
 		"loading": "Cargando…",

@@ -1,11 +1,8 @@
 /**
- * The newsletter opt-in's copy and form parsing. Pure, so the login form can
+ * The newsletter opt-in's form parsing. Pure, so the login form can
  * use it in the browser without dragging lib/marketing (and the
  * service-role Supabase client behind it) into the bundle.
  */
-
-export const CONTENT_REWARDS_UPDATES_LABEL =
-	"Subscribe to the Action Editor Newsletter, our free email newsletter with advice to help you grow your social media accounts and achieve your goals";
 
 /** Pure: whether what is typed so far reads as an email address. The sign-in form looks the address up once it does. */
 export function looksLikeAnEmailSoFar(value: string): boolean {

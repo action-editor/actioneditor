@@ -3,6 +3,7 @@
  * /admin → Pages: headings and the plan, with no offer of anyone's in it. A site's own words,
  * packages and prices are in its database, so a copy of this code does not carry them.
  */
+import { publicSite } from "@/lib/site/public-site";
 import { blockType } from "./blocks";
 import { PLAN_COMMENTS } from "./sections";
 import type { PageBlock, PageProps } from "./types";
@@ -29,7 +30,7 @@ export function clientPlanSeed(t: Words): PageBlock[] {
 		part("own", t("own"), t("ownAbout"), 6),
 		part("market", t("market"), t("marketAbout"), 6),
 		part("watch", t("watch"), t("watchAbout"), 14),
-		part("ideas", t("ideas"), t("ideasAbout")),
+		part("ideas", t("ideas"), t("ideasAbout", { site: publicSite().name })),
 		part("rules", t("rules")),
 		block("posts", "plan-platforms", {}),
 		block("links", "plan-links", { title: t("links"), sub: t("linksAbout") }),

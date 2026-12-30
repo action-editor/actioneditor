@@ -36,22 +36,24 @@
 	"steps": {
 		"accounts": "Étape {n} sur {total} : recherche des meilleurs comptes du secteur. Gardez cette page ouverte.",
 		"posts": "Étape {n} sur {total} : lecture des publications. Gardez cette page ouverte.",
+		"market": "Étape {n} sur {total} : lecture des publications d'autres comptes du secteur. Gardez cette page ouverte.",
 		"plan": "Étape {n} sur {total} : Claude rédige l'analyse. Cela peut prendre cinq minutes.",
 		"business": "Étape {n} sur {total} : lecture des pages pour voir de quoi elles parlent. Gardez cette page ouverte."
 	},
 	"skipped": {
 		"accounts": "Aucun nouveau compte n'a été recherché.",
-		"posts": "Les publications n'ont pas été relues."
+		"posts": "Les publications n'ont pas été relues.",
+		"market": "Les publications des autres comptes n'ont pas été relues."
 	},
 	"notRead": "Non lus : {names}.",
 	"keyProblem": "Votre clé n'a pas pu être utilisée : {problem}",
 	"failed": "Elle n'a pas été terminée. Réessayez plus tard.",
 	"help": {
-		"captions": "Action Editor écrit les sous-titres à partir de ce que vous dites et les cale sur vos mots.",
-		"graphics": "Action Editor ajoute des titres, du texte et des graphismes animés sur votre vidéo.",
-		"screen": "Action Editor enregistre votre écran, puis vous coupez et sous-titrez au même endroit.",
-		"voice": "Action Editor lit votre script avec une voix IA et la pose sur vos images.",
-		"any": "Action Editor coupe la vidéo, ajoute les sous-titres et programme la publication."
+		"captions": "{site} écrit les sous-titres à partir de ce que vous dites et les cale sur vos mots.",
+		"graphics": "{site} ajoute des titres, du texte et des graphismes animés sur votre vidéo.",
+		"screen": "{site} enregistre votre écran, puis vous coupez et sous-titrez au même endroit.",
+		"voice": "{site} lit votre script avec une voix IA et la pose sur vos images.",
+		"any": "{site} coupe la vidéo, ajoute les sous-titres et programme la publication."
 	},
 	"page": {
 		"title": "Plan de contenu pour {name}",
@@ -61,7 +63,7 @@
 		"market": "Les meilleures publications de votre marché",
 		"marketAbout": "Publications publiques de comptes de votre secteur qui ont le mieux marché, par rapport à l'habitude de chaque compte.",
 		"ideas": "Quoi publier ensuite",
-		"ideasAbout": "Chaque idée a une première phrase, une façon de la filmer et l'aide d'Action Editor.",
+		"ideasAbout": "Chaque idée a une première phrase, une façon de la filmer et ce que {site} peut faire pour vous aider.",
 		"packages": "Vous préférez qu'on s'en occupe ?",
 		"packagesAbout": "Choisissez une formule.",
 		"choose": "Souscrire",

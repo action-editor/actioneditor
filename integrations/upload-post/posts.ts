@@ -8,6 +8,8 @@ import type { AccountPost, FetchLike } from "@/lib/posting/types";
 import { uploadPostCall } from "./api";
 
 const AT_ONCE = 5;
+/** Posts of one account in one reading: each one's numbers are a request of their own, out of those 100. */
+const MOST = 16;
 
 /** Pure: the posts in the list, without numbers. */
 export function uploadPostMedia(body: unknown): AccountPost[] {
@@ -26,7 +28,8 @@ export function withUploadPostNumbers(post: AccountPost, platform: string, body:
 	return { ...post, views: count(n.views, n.impressions), likes: count(n.likes, n.reactions), comments: count(n.comments, n.replies), shares: count(n.shares, n.shares_count, n.reposts) };
 }
 
-export async function readUploadPostPosts(apiKey: string, profile: string, platform: string, limit: number, fetchImpl?: FetchLike): Promise<AccountPost[]> {
+export async function readUploadPostPosts(apiKey: string, profile: string, platform: string, asked: number, fetchImpl?: FetchLike): Promise<AccountPost[]> {
+	const limit = Math.min(asked, MOST);
 	const list = await uploadPostCall(apiKey, "/uploadposts/media", { query: { platform, user: profile, limit: String(limit) } }, fetchImpl);
 	if (list.status !== 200) throw new Error(`Upload-Post answered ${list.status} for the posts`);
 	const posts = uploadPostMedia(list.body).slice(0, limit);
