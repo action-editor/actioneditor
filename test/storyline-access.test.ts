@@ -9,7 +9,8 @@ import {
 	storylineRoleSatisfies,
 } from "../lib/storyline/access";
 import { storylineTools } from "../lib/mcp/tools/storylines";
-import { replaceStorylineScenes } from "../lib/storyline";
+import { createStoryline, forkStoryline, listStorylinesForUser, replaceStorylineScenes } from "../lib/storyline";
+import { fakeTables } from "./helpers/fake-tables";
 import { schemaColumn, schemaHasRls, schemaTableStatements } from "./helpers/schema-sql";
 
 test("owner and editor can edit; use-only cannot", () => {
@@ -95,6 +96,47 @@ test("edit requires editor; stranger is 404", async () => {
 		() => assertStorylineAccess(db, STORYLINE_ID, STRANGER_ID, "user"),
 		(e: unknown) => e instanceof StorylineAccessError && e.status === 404,
 	);
+});
+
+test("a storyline is pinned only to a pipeline that its maker may edit", async () => {
+	const world = () =>
+		fakeTables({
+			pipeline_configs: [{ id: "p1", user_id: OWNER_ID, generation_settings: {} }],
+			pipeline_shares: [
+				{ pipeline_id: "p1", user_id: EDITOR_ID, role: "editor" },
+				{ pipeline_id: "p1", user_id: USER_ID, role: "viewer" },
+			],
+			storyline_pipeline_links: [{ storyline_id: "the owner's", pipeline_id: "p1" }],
+			user_storylines: [storylineRow],
+			storyline_shares: [EDITOR_ID, USER_ID, STRANGER_ID].map((user_id) => ({ storyline_id: STORYLINE_ID, user_id, role: "user" })),
+			storyline_scenes: [],
+			storyline_outputs: [],
+			avatar_generations: [],
+		});
+	type World = ReturnType<typeof world>;
+	const pinned = (db: World) => db.tables.storyline_pipeline_links.map((l) => l.storyline_id);
+	const ways = [
+		(db: World, userId: string) => createStoryline(db.client, { userId, pipelineId: "p1" }),
+		(db: World, userId: string) => forkStoryline(db.client, { userId, storylineId: STORYLINE_ID, pipelineId: "p1" }),
+	];
+	for (const make of ways) {
+		for (const userId of [OWNER_ID, EDITOR_ID]) {
+			const db = world();
+			assert.deepEqual([(await make(db, userId)).storyline.id], pinned(db), userId);
+		}
+		for (const userId of [USER_ID, STRANGER_ID]) {
+			const db = world();
+			const before = structuredClone(db.tables);
+			await assert.rejects(make(db, userId), (e: unknown) => e instanceof StorylineAccessError && e.status === 404, userId);
+			assert.deepEqual(db.tables, before, "nothing was made or changed");
+		}
+	}
+	// Somebody's old generation on it gets its storyline, and the pipeline keeps the pinned one.
+	const db = world();
+	db.tables.avatar_generations.push({ id: "g1", user_id: STRANGER_ID, pipeline_id: "p1", storyline_id: null, created_at: "2026-08-20T00:00:00Z" });
+	const { storylines } = await listStorylinesForUser(db.client, { userId: STRANGER_ID });
+	assert.ok(storylines.some((s) => s.id === db.tables.avatar_generations[0].storyline_id));
+	assert.deepEqual(pinned(db), ["the owner's"]);
 });
 
 test("every storyline table has row level security and a deny-all policy", () => {

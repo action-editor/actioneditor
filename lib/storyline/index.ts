@@ -6,6 +6,7 @@ import {
 	parseSceneLines,
 	spokenLines,
 } from "../ai-content/storyboard";
+import { mayEditPipeline } from "../pipeline/access";
 import { clampClipDuration, clipDurationForLine } from "../speech/placement";
 import {
 	type AccessibleStoryline,
@@ -275,6 +276,10 @@ export async function createStoryline(
 		forkedFromStorylineId?: string | null;
 	},
 ): Promise<HydratedStoryline> {
+	// Pinning it below changes the pipeline: that is for those who may edit it.
+	if (opts.pipelineId && !(await mayEditPipeline(supabase, opts.pipelineId, opts.userId))) {
+		throw new StorylineAccessError("Pipeline not found", 404);
+	}
 	const { data, error } = await supabase
 		.from("user_storylines")
 		.insert({
@@ -778,6 +783,7 @@ export async function backfillStorylinesFromGenerations(
 			current as Array<Record<string, unknown>> as never,
 		);
 		const firstPrompt = drafts[0]?.motionPrompt;
+		const pipelineId = typeof gen.pipeline_id === "string" ? gen.pipeline_id : null;
 		const sl = await createStoryline(supabase, {
 			userId,
 			name: storylineNameFromPrompt(
@@ -785,7 +791,8 @@ export async function backfillStorylinesFromGenerations(
 				typeof gen.created_at === "string" ? gen.created_at : null,
 			),
 			scenes: drafts.length ? drafts : undefined,
-			pipelineId: typeof gen.pipeline_id === "string" ? gen.pipeline_id : null,
+			// A pipeline that is gone, or that they may not edit any more, is left alone.
+			pipelineId: pipelineId && (await mayEditPipeline(supabase, pipelineId, userId)) ? pipelineId : null,
 		});
 		await supabase
 			.from("avatar_generations")
