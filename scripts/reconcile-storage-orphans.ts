@@ -16,6 +16,7 @@
  */
 
 import { config } from "dotenv";
+import type { LedgerObject } from "../lib/storage/object-ledger";
 
 config({ path: ".env.local" });
 
@@ -146,14 +147,14 @@ async function main() {
 }
 
 /** Delete through the object's own store. Throws so the caller can leave the row untouched. */
-async function deleteObject(object: { provider: string; store: string; ref: Record<string, unknown> | null }): Promise<void> {
+async function deleteObject(object: LedgerObject): Promise<void> {
 	// Each account store deletes its own (lib/storage/account): Supabase by
 	// bucket and path, HighLevel by media and location id, S3 by key. Every
 	// store, not only the ones this install writes to: old rows stay deletable.
 	const { ALL_ACCOUNT_STORES } = await import("../lib/storage/account");
 	const store = ALL_ACCOUNT_STORES.find((s) => s.id === object.store);
 	if (!store?.deleteObject || !object.ref) throw new Error(`refusing to delete from store ${object.store}`);
-	await store.deleteObject(object.ref);
+	await store.deleteObject(object.ref, object);
 }
 
 main().catch((err) => {

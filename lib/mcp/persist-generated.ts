@@ -589,6 +589,7 @@ export async function persistKeeperUrls(opts: {
 							name: filename,
 							contentType: spec.mime,
 							ledgerKind,
+							justUploaded: true,
 						})
 					: ({
 							status: "failed",

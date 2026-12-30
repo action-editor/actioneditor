@@ -638,6 +638,7 @@ async function listHostedDocumentRows(ctx: McpToolContext) {
 export interface DocumentDeleteDeps {
 	getValidLocationToken?: (ghlLocationDbId: string) => Promise<string>;
 	deleteGhlMediaWithToken?: (params: { token: string; locationId: string; mediaId: string }) => Promise<void>;
+	isOwnSharedFile?: (userId: string, fileId: string) => Promise<boolean>;
 }
 
 /**
@@ -685,6 +686,9 @@ export async function deleteOwnedDocument(
 			.limit(1)
 			.maybeSingle();
 		if (!loc) throw new McpToolError("My Files storage is not connected.", 503);
+		// The location's token deletes anybody's file, and a document on a pipeline is named by whoever put it there.
+		const isOwnSharedFile = deps.isOwnSharedFile ?? (await import("@/integrations/highlevel")).isOwnSharedFile;
+		if (!(await isOwnSharedFile(ctx.userId, ref.fileId))) throw new McpToolError("Document not found in My Files.", 404);
 		const getValidLocationToken = deps.getValidLocationToken ?? (await import("@/lib/ghl")).getValidLocationToken;
 		const deleteGhlMediaWithToken = deps.deleteGhlMediaWithToken ?? (await import("@/integrations/highlevel")).deleteGhlMediaWithToken;
 		await deleteGhlMediaWithToken({

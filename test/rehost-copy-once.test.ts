@@ -21,7 +21,7 @@ import type { AccountStore } from "../lib/storage/account/types";
 import type { AccountUploadResult } from "../lib/storage/account-upload-result";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { claimCopy, COPY_CLAIM_STALE_MS, type CopyClaim, releaseCopyClaim } from "../lib/storage/copy-claim";
-import { copiedFromKey } from "../lib/storage/object-ledger";
+import { copiedFromKey, TEMPLATE_THUMBNAIL_KIND } from "../lib/storage/object-ledger";
 import { isThumbnailNameOf, removeReplacedThumbnail } from "../lib/template/thumbnail-cleanup";
 
 const U = "11111111-2222-4333-8444-555555555555";
@@ -149,7 +149,7 @@ function store(deleted: Array<Record<string, unknown>>, canDelete = true): Accou
 
 const OLD = "https://files.leadconnectorhq.com/file/aaaaaaaaaaaaaaaaaaaaaaaa/1_thumb.png";
 const NEW = "https://files.leadconnectorhq.com/file/bbbbbbbbbbbbbbbbbbbbbbbb/2_thumb.png";
-const ledgerRow = (filename: string) => ({ id: "row-1", provider: "supabase", store: "highlevel", ref: { media_id: "m-1", location_id: "shared" }, filename, ghl_location_id: "shared" });
+const ledgerRow = (filename: string) => ({ id: "row-1", provider: "supabase", store: "highlevel", ref: { media_id: "m-1", location_id: "shared" }, filename, ghl_location_id: "shared", kind: TEMPLATE_THUMBNAIL_KIND });
 
 test("thumbnail names: this template's, from either route", () => {
 	assert.equal(isThumbnailNameOf(T, `thumb_${T}.png`), true);
@@ -187,6 +187,7 @@ test("a thumbnail is left alone when it is not surely this template's to remove"
 	assert.equal(await run(ledgerRow(`thumb_${T}.png`), { previousUrl: NEW }), "none", "overwritten in place");
 	assert.equal(await run(null), "not-ours", "no ledger row");
 	assert.equal(await run(ledgerRow("holiday.png")), "not-ours", "a file the person put there");
+	for (const kind of ["thumbnail", "asset", null]) assert.equal(await run({ ...ledgerRow(`thumb_${T}.png`), kind }), "not-ours", "a file that a browser reported under this name");
 	assert.equal(await run(ledgerRow(`thumb_${T}.png`), { shownBy: ["another-template"] }), "in-use");
 	assert.equal(await run(ledgerRow(`thumb_${T}.png`), { canDelete: false }), "cannot-delete");
 	assert.equal(await run({ ...ledgerRow(`thumb_${T}.png`), ref: null }), "cannot-delete");
@@ -200,6 +201,7 @@ test("the routes and the editor use them", () => {
 	for (const file of ["app/api/editor/shotstack-templates/[id]/thumbnail/route.ts", "lib/template/thumbnail-upload.ts"]) {
 		assert.match(read(file), /removeReplacedThumbnail\(/, file);
 		assert.match(read(file), /is_builtin, thumbnail_url/, file);
+		assert.match(read(file), /\n\t+ledgerKind: TEMPLATE_THUMBNAIL_KIND,/, file);
 	}
 	const host = read("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
 	// One request per load, and the new addresses saved at once.

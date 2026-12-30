@@ -11,6 +11,7 @@ import * as accountStorage from "./shared-storage";
 import * as folders from "./folder-index";
 import * as list from "./media-list";
 import * as upload from "./media-upload";
+import { isOwnSharedFile } from "./my-files";
 import * as move from "@/lib/source/file-move";
 import { GENERATED_STILL_MAX_BYTES, type GeneratedSaveTo, type SaveToOutcome } from "@/lib/storage/generated-save-to";
 import * as ledger from "@/lib/storage/object-ledger";
@@ -29,6 +30,8 @@ export async function fileGeneratedIntoHighLevelMyFiles(opts: {
 	contentType: string;
 	/** Storage ledger kind of the original, so the folder copy counts the same. */
 	ledgerKind: string;
+	/** See fileGeneratedIntoMyFiles. */
+	justUploaded?: boolean;
 }): Promise<SaveToOutcome> {
 	const folderId = opts.saveTo.folderId;
 	const failed = (error: string): SaveToOutcome => ({ status: "failed", folderId, error });
@@ -38,6 +41,9 @@ export async function fileGeneratedIntoHighLevelMyFiles(opts: {
 		// My Files folder ids mean nothing.
 		if (opts.locationId !== target.location_id) {
 			return failed("This picture was saved to your own HighLevel location, not My Files");
+		}
+		if (!opts.justUploaded && !(await isOwnSharedFile(opts.userId, opts.ghlMediaId))) {
+			return failed("This picture is not in your My Files");
 		}
 		const dest = move.sharedStorageDestination(target.folder_id, folderId);
 		if (dest === target.folder_id) {

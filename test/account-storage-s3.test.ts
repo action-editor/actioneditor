@@ -134,10 +134,11 @@ test("a browser upload is a presigned PUT, confirmed by a HEAD", async () => {
 
 test("the reconcile deletes through the store, and only in this install's bucket", async () => {
 	answer = () => new Response(null, { status: 204 });
-	await s3AccountStore.deleteObject?.({ bucket: "install-media", key: "accounts/u1/a.mp4", region: "eu-west-2" });
+	const row = { userId: "u1", url: "https://app.example.com/a.mp4", kind: null, createdAt: "2026-12-01T00:00:00Z" };
+	await s3AccountStore.deleteObject?.({ bucket: "install-media", key: "accounts/u1/a.mp4", region: "eu-west-2" }, row);
 	assert.equal(calls.at(-1)?.method, "DELETE");
 	assert.equal(new URL(calls.at(-1)?.url ?? "").pathname, "/accounts/u1/a.mp4");
-	await assert.rejects(s3AccountStore.deleteObject?.({ bucket: "someone-else", key: "x" }) ?? Promise.resolve());
+	await assert.rejects(s3AccountStore.deleteObject?.({ bucket: "someone-else", key: "x" }, row) ?? Promise.resolve());
 });
 
 test("S3 failing falls back to Supabase, as HighLevel failing does", async () => {

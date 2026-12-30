@@ -1,4 +1,5 @@
 import { describeFallback } from "@/lib/storage/destination";
+import { TEMPLATE_THUMBNAIL_KIND } from "@/lib/storage/object-ledger";
 import { StorageFullError } from "@/lib/storage/usage";
 import { performStorageUpload } from "@/lib/storage/upload";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -75,7 +76,7 @@ export async function uploadTemplateThumbnail(params: {
 	let uploadResult;
 	try {
 		uploadResult = await performStorageUpload({
-			ledgerKind: "thumbnail",
+			ledgerKind: TEMPLATE_THUMBNAIL_KIND,
 			resolve: {
 				internalUserId,
 				activeGhlContext: params.activeGhlContext ?? null,

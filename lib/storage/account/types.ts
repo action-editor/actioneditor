@@ -194,11 +194,16 @@ export interface AccountStore {
 	 */
 	confirmUpload?(ref: Record<string, unknown>, request: { userId: string }): Promise<AccountStored | null>;
 	/**
-	 * Delete one object by its ledger `ref`, for the storage reconcile
-	 * (scripts/reconcile-storage-orphans.ts). Throws when it could not. A store
-	 * without it never has its objects deleted by us.
+	 * Delete one object by its ledger row's `ref`, for the storage reconcile
+	 * (scripts/reconcile-storage-orphans.ts) and a replaced thumbnail
+	 * (lib/template/thumbnail-cleanup.ts). Throws when it could not. A row can be
+	 * a browser's report, which can name anybody's file: a store whose `ref` can
+	 * come from one also throws unless the row's address names that file and,
+	 * but for a thumbnail this server saved (TEMPLATE_THUMBNAIL_KIND), the row's
+	 * account could delete it itself. A store without this never has its objects
+	 * deleted by us.
 	 */
-	deleteObject?(ref: Record<string, unknown>): Promise<void>;
+	deleteObject?(ref: Record<string, unknown>, row: { userId: string; url: string; kind: string | null; createdAt: string }): Promise<void>;
 	/**
 	 * The My Files browser on this store: list, folders, move, delete. The
 	 * install's first store with it holds My Files (lib/storage/account,

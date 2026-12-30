@@ -2,6 +2,7 @@ import type { AppRequest } from "@/src/web/http";
 import { StorageFullError } from "@/lib/storage/usage";
 import { getSessionUserForRequest } from "@/lib/auth/session";
 import { uploadForUser } from "@/lib/my-files/upload";
+import { TEMPLATE_THUMBNAIL_KIND } from "@/lib/storage/object-ledger";
 import { removeReplacedThumbnail } from "@/lib/template/thumbnail-cleanup";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -69,6 +70,7 @@ export async function PUT(request: AppRequest, { params }: { params: Promise<{ i
 			contentType,
 			filename,
 			bytes,
+			ledgerKind: TEMPLATE_THUMBNAIL_KIND,
 		});
 
 		const thumbnailUpdatedAt = new Date().toISOString();

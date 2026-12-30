@@ -12,7 +12,8 @@ const handlers = nextHandlers(router);
 
 const DISCOVERY_CACHE_CONTROL =
 	"public, s-maxage=300, stale-while-revalidate=3600";
-const discoveryMemo = new Map<string, Response>();
+/** The documents by path. Their text, not the answer: on Cloudflare's runtime a request cannot use one that another request made. */
+const discoveryMemo = new Map<string, { text: string; status: number; headers: Headers }>();
 
 function isDiscoveryPath(path: string): boolean {
 	return (
@@ -21,16 +22,6 @@ function isDiscoveryPath(path: string): boolean {
 		path.endsWith("/health") ||
 		path.endsWith("/.well-known/x402")
 	);
-}
-
-function withDiscoveryCache(res: Response): Response {
-	const headers = new Headers(res.headers);
-	headers.set("Cache-Control", DISCOVERY_CACHE_CONTROL);
-	return new Response(res.body, {
-		status: res.status,
-		statusText: res.statusText,
-		headers,
-	});
 }
 
 async function withConfigGate(
@@ -60,11 +51,14 @@ async function withConfigGate(
 export async function GET(request: Request) {
 	const path = new URL(request.url).pathname;
 	if (isDiscoveryPath(path)) {
-		const cached = discoveryMemo.get(path);
-		if (cached) return cached.clone();
-		const res = withDiscoveryCache(await withConfigGate("GET", request));
-		discoveryMemo.set(path, res.clone());
-		return res;
+		let kept = discoveryMemo.get(path);
+		if (!kept) {
+			const res = await withConfigGate("GET", request);
+			kept = { text: await res.text(), status: res.status, headers: new Headers(res.headers) };
+			kept.headers.set("Cache-Control", DISCOVERY_CACHE_CONTROL);
+			discoveryMemo.set(path, kept);
+		}
+		return new Response(kept.text, kept);
 	}
 	return withConfigGate("GET", request);
 }

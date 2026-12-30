@@ -18,6 +18,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { TRIAL_OUTPUT_KIND } from "@/lib/my-files/fallback";
 import { markGhlStorageChanged } from "@/lib/storage/provider-file-index";
 import type { SampledContent } from "@/lib/source/identity-write";
 import { highLevelFileIdFromUrl, isHighLevelFileHost } from "@/lib/storage/urls";
@@ -49,7 +50,7 @@ export interface StorageObjectRecord {
 	filename?: string | null;
 	contentType?: string | null;
 	sizeBytes?: number | null;
-	/** Descriptive only: 'render' | 'asset' | 'tts' | 'thumbnail' | … */
+	/** What it is: 'render' | 'asset' | 'tts' | 'thumbnail' | … A browser's word goes through {@link reportedKind}. */
 	kind?: string | null;
 	projectId?: string | null;
 	templateId?: string | null;
@@ -66,6 +67,21 @@ export interface StorageObjectRecord {
 	 * account's file this one's.
 	 */
 	fileIdFromBrowser?: boolean;
+}
+
+/**
+ * The kind of a template's thumbnail that this server saved itself
+ * (lib/template/thumbnail-cleanup.ts). A row of this kind is the only one whose
+ * file is deleted on the row's word alone.
+ */
+export const TEMPLATE_THUMBNAIL_KIND = "template-thumbnail";
+
+/**
+ * The kind of a file that a browser reports: what it says, but none that only
+ * this server gives, as those decide what is deleted and what is not counted.
+ */
+export function reportedKind(kind: unknown): string {
+	return typeof kind === "string" && kind && kind !== TEMPLATE_THUMBNAIL_KIND && kind !== TRIAL_OUTPUT_KIND ? kind : "asset";
 }
 
 export interface LedgerObject {
@@ -394,10 +410,12 @@ const IDS_IN_ADDRESSES_BY = Date.parse("2026-11-11T00:00:00Z");
  * Whether this row's address is the one HighLevel gave the upload. An address
  * with the file's id in it says so itself. The older kind names the location
  * alone, and a browser reports its own uploads (app/api/editor/record-direct-upload):
- * it could report anybody's address with a file of its own. When the row was
- * made is ours to say, so an older address counts on a row as old as that.
+ * it could report anybody's address with a file of its own, or its own address
+ * with anybody's file. When the row was made is ours to say, so an older
+ * address counts on a row as old as that.
  */
-function addressOfItsFile(row: GhlLedgerRow, locationId: string): boolean {
+export function addressOfItsFile(row: Pick<GhlLedgerRow, "url" | "ghl_media_id" | "created_at">, locationId: string): boolean {
+	if (!onHighLevelFileHost(row.url)) return false;
 	const named = highLevelFileIdFromUrl(row.url);
 	if (named) return named === (row.ghl_media_id ?? "").toLowerCase();
 	return Date.parse(row.created_at) < IDS_IN_ADDRESSES_BY && new URL(row.url).pathname.startsWith(`/${locationId}/`);
@@ -419,7 +437,7 @@ export async function ghlFileLedgerUrls(
 	const found = new Map<string, string[]>();
 	for (const row of await ghlFileLedgerRows(db, { ...files, urls: [] })) {
 		const mediaId = row.ghl_media_id ?? "";
-		if (!mediaId || !row.url || !onHighLevelFileHost(row.url) || !addressOfItsFile(row, files.locationId)) continue;
+		if (!mediaId || !addressOfItsFile(row, files.locationId)) continue;
 		const urls = found.get(mediaId) ?? [];
 		if (!urls.includes(row.url)) found.set(mediaId, [...urls, row.url]);
 	}

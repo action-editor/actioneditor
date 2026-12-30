@@ -2,7 +2,7 @@ import { ensureAccountLibraryId } from "@/lib/account/library";
 import { confirmAccountUpload, MyFilesError, offerAccountUpload } from "@/lib/storage/account";
 import { StorageQuotaError } from "@/lib/storage/quota";
 import { StorageFullError } from "@/lib/storage/usage";
-import { recordStorageObject } from "@/lib/storage/object-ledger";
+import { recordStorageObject, reportedKind } from "@/lib/storage/object-ledger";
 import { confirmDestinationUpload, describeDestinationFallback, destinationUploadFor } from "@/lib/storage/output-destination";
 import { confirmWorkflowUpload, offerWorkflowUpload, requireWorkflowSave, WorkflowSaveError, workflowSaveFolder } from "@/lib/storage/workflow-save";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -340,7 +340,7 @@ async function confirmWorkflowSave(body: ConfirmInput, auth: AuthResult): Promis
 	}
 	const supabase = getServiceSupabase();
 	const project_id = await ensureAccountLibraryId(supabase, internalUserId);
-	const kind = typeof body.kind === "string" && /^[a-z][a-z0-9-]{0,29}$/.test(body.kind) ? body.kind : "render";
+	const kind = typeof body.kind === "string" && /^[a-z][a-z0-9-]{0,29}$/.test(body.kind) ? reportedKind(body.kind) : "render";
 	const sizeBytes = typeof body.size_bytes === "number" ? body.size_bytes : kept.sizeBytes;
 	if (kind === "render") {
 		const { error: insertErr } = await supabase.from("shotstack_renders").insert({

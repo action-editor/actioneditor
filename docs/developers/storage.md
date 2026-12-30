@@ -106,7 +106,7 @@ export interface AccountStore {
 	upload(place: AccountPlace, request: AccountStoreRequest, file: AccountFile): Promise<AccountStored>;
 	offerUpload?(place: AccountPlace, request: AccountStoreRequest, file: AccountFileInfo): Promise<AccountUploadOffer>;
 	confirmUpload?(ref: Record<string, unknown>, request: { userId: string }): Promise<AccountStored | null>;
-	deleteObject?(ref: Record<string, unknown>): Promise<void>;
+	deleteObject?(ref: Record<string, unknown>, row: { userId: string; url: string; kind: string | null; createdAt: string }): Promise<void>;
 	myFiles?: AccountMyFiles;
 	holdsUrl?(url: string): boolean;
 	takesMoveBack?: true;
@@ -133,6 +133,7 @@ export async function storeAccountFile(
 What a store declares, so that no caller asks for it by id:
 
 - `myFiles.namedFolder(userId, name)`: its own way to find or make a named folder at the top of a person's files (HighLevel). Left out, `ensureMyFilesNamedFolder` (`lib/my-files/upload.ts`) uses `list` and `createFolder`.
+- `deleteObject(ref, row)`: `row` is the upload's record in the ledger. A browser reports its own uploads there, so a record can name anybody's file: a store whose `ref` can come from a browser checks the row before it deletes, as HighLevel's does.
 
 ### Id rules
 

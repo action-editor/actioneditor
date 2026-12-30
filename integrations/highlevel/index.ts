@@ -18,7 +18,7 @@ export {
 export { copyUrlToHighLevel, highLevelAccountStore } from "./storage";
 export { type HighLevelListing, listHighLevelFolder, moveHighLevelFile } from "./browse";
 export { fileGeneratedIntoHighLevelMyFiles } from "./file-generated";
-export { deleteHighLevelMedia, highLevelMyFiles } from "./my-files";
+export { deleteHighLevelMedia, highLevelMyFiles, isOwnSharedFile } from "./my-files";
 export {
 	deleteGhlMediaWithToken,
 	ensureGhlUserFolder,

@@ -16,7 +16,7 @@ import {
 } from "./media-upload";
 import { getValidLocationToken } from "@/lib/ghl";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { highLevelMyFiles } from "./my-files";
+import { highLevelMyFiles, isOwnSharedFile } from "./my-files";
 import type {
 	AccountFile,
 	AccountPlace,
@@ -25,6 +25,7 @@ import type {
 	AccountStoreRequest,
 } from "@/lib/storage/account/types";
 import { resolveHighLevelTarget } from "@/lib/storage/destination";
+import { addressOfItsFile, TEMPLATE_THUMBNAIL_KIND } from "@/lib/storage/object-ledger";
 import { assertStorageRoom, routeTypeToSupabase } from "@/lib/storage/usage";
 
 /**
@@ -161,14 +162,23 @@ export const highLevelAccountStore: AccountStore = {
 	},
 
 	/**
-	 * The storage reconcile's delete: `{ media_id, location_id }` from the
-	 * ledger. The ledger row is the authorisation (only locations we uploaded
-	 * to are recorded), so the location's own token is used, no person's grant.
+	 * `{ media_id, location_id }` from the ledger, deleted with the location's own
+	 * token, which opens everybody's files there. A browser reports the ids of its
+	 * own uploads (app/api/editor/record-direct-upload), and they can be those of
+	 * any file of any location. So only the file at the row's own address is
+	 * deleted, and unless this server recorded the row itself, only one that the
+	 * row's account could delete by hand.
 	 */
-	async deleteObject(ref) {
+	async deleteObject(ref, row) {
 		const mediaId = typeof ref.media_id === "string" ? ref.media_id : "";
 		const locationId = typeof ref.location_id === "string" ? ref.location_id : "";
 		if (!mediaId || !locationId) throw new Error("missing HighLevel media or location id");
+		if (!addressOfItsFile({ url: row.url, ghl_media_id: mediaId, created_at: row.createdAt }, locationId)) {
+			throw new Error("the address on record does not name this file");
+		}
+		if (row.kind !== TEMPLATE_THUMBNAIL_KIND && !(await mayDeleteFile(row.userId, locationId, mediaId))) {
+			throw new Error("the account on record may not delete this file");
+		}
 		const { data: loc } = await getServiceSupabase()
 			.from("ghl_locations")
 			.select("id")
@@ -188,6 +198,11 @@ export const highLevelAccountStore: AccountStore = {
 		return { attempted_ghl_location_id: place.data.locationId, ghl_upload_error: detail };
 	},
 };
+
+/** Whether an account could delete this file by hand, as far as that can be told here: one in its own folder of the shared location. */
+async function mayDeleteFile(userId: string, locationId: string, mediaId: string): Promise<boolean> {
+	return locationId === sharedGhlLocationId() && (await isOwnSharedFile(userId, mediaId));
+}
 
 /**
  * My Files: a location of the account's own first; when that upload fails,

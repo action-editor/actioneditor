@@ -66,6 +66,13 @@ export async function fileGeneratedIntoMyFiles(opts: {
 	contentType: string;
 	/** Storage ledger kind of the original, so the folder copy counts the same. */
 	ledgerKind: string;
+	/**
+	 * `ghlMediaId` is of an upload this server made a moment ago, which HighLevel
+	 * may not list yet. Any other id can be anybody's (a job's result is written by
+	 * the tab that ran the job), and filing deletes that file: it is looked for in
+	 * the person's own folder first.
+	 */
+	justUploaded?: boolean;
 }): Promise<SaveToOutcome> {
 	// HighLevel's own (integrations/highlevel/file-generated.ts): only that plugin lists or uploads HighLevel media.
 	const { fileGeneratedIntoHighLevelMyFiles } = await import("@/integrations/highlevel");

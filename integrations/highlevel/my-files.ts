@@ -239,6 +239,16 @@ export async function isOwnSharedFolder(userId: string, folderId: string): Promi
 }
 
 /**
+ * Whether a file is in this person's own folder in the shared location. Asked
+ * before a delete there of a file that a browser or an AI app named (a reported
+ * upload, a job's result, an entry on a pipeline): the location's token deletes
+ * anybody's.
+ */
+export async function isOwnSharedFile(userId: string, fileId: string): Promise<boolean> {
+	return inOwnTree(userId, await getSharedGhlUploadTarget(userId), { fileId });
+}
+
+/**
  * Whether a folder or file is in this person's tree in the shared location:
  * under their folder, or under a duplicate of it ("{user id} (0)") HighLevel
  * sometimes makes. The index first, then HighLevel (integrations/highlevel/folder-index.ts).

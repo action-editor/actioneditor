@@ -3,7 +3,7 @@ import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { sampledContentFrom } from "@/lib/source/identity-write";
 import { waitUntil } from "@/lib/util/wait-until";
 import { confirmAccountUpload, copyToUploadsFolder, OWN_STORE_ID } from "@/lib/storage/account";
-import { recordStorageObject } from "@/lib/storage/object-ledger";
+import { recordStorageObject, reportedKind } from "@/lib/storage/object-ledger";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { roleForMadeFile } from "@/lib/storage/output-destination";
 
@@ -74,7 +74,7 @@ export async function POST(request: AppRequest) {
 			filename: stored.name ?? (typeof body.filename === "string" ? body.filename : null),
 			contentType: typeof body.contentType === "string" ? body.contentType : null,
 			sizeBytes: Number.isFinite(n) && n > 0 ? n : null,
-			kind: typeof body.kind === "string" && body.kind ? body.kind : "asset",
+			kind: reportedKind(body.kind),
 		});
 		// Already in their own folder: nothing to copy there.
 		if (stored.store !== OWN_STORE_ID) copyLater(userId, stored.url, stored.name ?? body.filename, body.contentType, body.made === true);
@@ -100,7 +100,8 @@ export async function POST(request: AppRequest) {
 	);
 
 	// The ledger upserts by URL: a report must not take over another account's
-	// row, by its URL or by its HighLevel file id.
+	// row, by its URL or by its HighLevel file id, or put another file at an
+	// address already on record.
 	const mediaId = str(body.mediaId);
 	if (await ledgerHeldByAnother(userId, url, mediaId)) {
 		return Response.json({ error: "Not this account's upload" }, { status: 403 });
@@ -122,7 +123,7 @@ export async function POST(request: AppRequest) {
 		filename: str(body.filename),
 		contentType: str(body.contentType),
 		sizeBytes: Number.isFinite(size) && size > 0 ? size : null,
-		kind: str(body.kind) ?? "asset",
+		kind: reportedKind(body.kind),
 		sampled,
 		// Nothing here can check that the media id is this account's.
 		fileIdFromBrowser: true,
@@ -149,12 +150,13 @@ function copyLater(userId: string, url: string, filename: unknown, contentType: 
 	);
 }
 
-/** True when a ledger row at this URL, or for this HighLevel file id, is another account's. */
+/** True when a ledger row at this URL, or for this HighLevel file id, is another account's, when the row at this URL names another file, and when that cannot be read. */
 async function ledgerHeldByAnother(userId: string, url: string, mediaId: string | null): Promise<boolean> {
 	const supabase = getServiceSupabase();
-	const byUrl = await supabase.from("storage_objects").select("user_id").eq("url", url).limit(1).maybeSingle();
-	if (byUrl.data && byUrl.data.user_id !== userId) return true;
+	const byUrl = await supabase.from("storage_objects").select("user_id, ghl_media_id").eq("url", url).limit(1).maybeSingle();
+	if (byUrl.error || (byUrl.data && byUrl.data.user_id !== userId)) return true;
 	if (!mediaId) return false;
+	if (byUrl.data?.ghl_media_id && byUrl.data.ghl_media_id !== mediaId) return true;
 	const byId = await supabase
 		.from("storage_objects")
 		.select("user_id")
@@ -162,6 +164,6 @@ async function ledgerHeldByAnother(userId: string, url: string, mediaId: string 
 		.neq("user_id", userId)
 		.limit(1)
 		.maybeSingle();
-	return !!byId.data;
+	return !!byId.error || !!byId.data;
 }
 

@@ -1116,6 +1116,7 @@ const myFilesDeletes = (w: ReturnType<typeof world>): DocumentDeleteDeps => ({
 	deleteGhlMediaWithToken: async (args) => {
 		w.events.push(`ghl.delete ${args.mediaId}`);
 	},
+	isOwnSharedFile: async () => true,
 });
 const deleteFallbackDoc = (w: ReturnType<typeof world>) =>
 	deleteOwnedDocument(contextOf(w), { fileId: FALLBACK_PATH, url: FALLBACK_URL }, myFilesDeletes(w));
@@ -1174,6 +1175,7 @@ test("a document delete still in use frees nothing; with identity failing it sti
 				deleteGhlMediaWithToken: async () => {
 					throw new Error("HighLevel 429");
 				},
+				isOwnSharedFile: async () => true,
 			}),
 		),
 		/HighLevel 429/,
@@ -1189,6 +1191,19 @@ test("a document delete still in use frees nothing; with identity failing it sti
 		assert.equal(w.identity.calls.length, 0);
 	}
 	assert.ok(off.events.includes(`storage.remove ${FALLBACK_PATH}`) && offShared.events.includes("ghl.delete doc-1"));
+});
+
+test("a document that is not in the person's own folder is not deleted, whoever named it", async () => {
+	for (const isOwnSharedFile of [async () => false, async () => Promise.reject(new Error("the listing broke off"))]) {
+		const w = world({ rows: { storage_objects: [], ghl_locations: [{ id: "loc-row" }] } });
+		const id = await canonicalOf(w.model, shared("doc-1"));
+		await assert.rejects(
+			withFlag(true, () => deleteOwnedDocument(contextOf(w), { fileId: "doc-1", url: "https://files.leadconnectorhq.com/my-files/notes.md" }, { ...myFilesDeletes(w), isOwnSharedFile })),
+			/Document not found in My Files\.|the listing broke off/,
+		);
+		assert.ok(!w.events.some((e) => e.startsWith("ghl.delete")));
+		assert.equal(w.idOf(shared("doc-1")), id, "its address goes on naming it");
+	}
 });
 
 test("a document delete marks its upload's row by media id when the listing gives another URL", async () => {
