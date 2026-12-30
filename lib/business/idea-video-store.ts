@@ -21,7 +21,7 @@ export interface IdeaVideos {
 	drafts: Record<string, IdeaDraft>;
 	/** Whose Claude key writes a script for this person; null: they need one of their own. */
 	key: ScriptKey;
-	/** Where a video of them is made; null: the plan has no pipeline. */
+	/** Where this person makes a video of them; null: the plan has no pipeline, or not one they may change (the site's owner, on somebody else's plan). */
 	pipelineId: string | null;
 }
 
@@ -40,9 +40,9 @@ export async function ideaDrafts(db: SupabaseClient, pageId: string): Promise<Re
 	return Object.fromEntries(((data ?? []) as Array<{ opening: string; draft: unknown }>).flatMap((r) => (readDraft(r.draft) ? [[r.opening, readDraft(r.draft) as IdeaDraft]] : [])));
 }
 
-export const ideaVideos = async (db: SupabaseClient, userId: string, page: { id: string; pipelineId: string | null }): Promise<IdeaVideos> => {
+export const ideaVideos = async (db: SupabaseClient, userId: string, { page, mine }: { page: { id: string; pipelineId: string | null }; mine: boolean }): Promise<IdeaVideos> => {
 	const [drafts, key] = await Promise.all([ideaDrafts(db, page.id), scriptKey(db, userId)]);
-	return { drafts, key, pipelineId: page.pipelineId };
+	return { drafts, key, pipelineId: mine ? page.pipelineId : null };
 };
 
 async function keep(db: SupabaseClient, pageId: string, drafts: ReadonlyArray<[string, IdeaDraft]>, replace: boolean): Promise<void> {

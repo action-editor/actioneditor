@@ -25,7 +25,7 @@ async function asEditor(request: AppRequest, params: Params["params"]): Promise<
 export async function GET(request: AppRequest, { params }: Params) {
 	const open = await asEditor(request, params);
 	if (open instanceof Response) return open;
-	return Response.json(await ideaVideos(open.db, open.viewer, open.page));
+	return Response.json(await ideaVideos(open.db, open.viewer, open));
 }
 
 export async function POST(request: AppRequest, { params }: Params) {
@@ -40,7 +40,7 @@ export async function POST(request: AppRequest, { params }: Params) {
 			length: LENGTHS.find((l) => l === body?.length) ?? 30,
 			language: new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "English",
 		});
-		return Response.json(await ideaVideos(db, viewer, page));
+		return Response.json(await ideaVideos(db, viewer, open));
 	} catch (err) {
 		if (err instanceof OwnKeyAccountError) return Response.json({ error: err.message, key: true }, { status: err.status });
 		if (err instanceof SiteAiError) return Response.json({ error: err.message, problem: err.message }, { status: err.status });

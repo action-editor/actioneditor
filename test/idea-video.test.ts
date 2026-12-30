@@ -15,7 +15,7 @@ import { seal } from "../lib/credentials/seal";
 import { saveOwnKey } from "../lib/llm/own-keys";
 import { shotstackToOpenReel } from "../lib/template/converter";
 import type { FakeTables } from "./helpers/fake-tables";
-import { ask, CLIENT_PAGE, EDITOR, MAKER, OTHER, PIPELINE, planWorld, useSite, VIEWER } from "./helpers/plan-world";
+import { ask, CLIENT_PAGE, EDITOR, MAKER, OTHER, OWNER, PIPELINE, planWorld, useSite, VIEWER } from "./helpers/plan-world";
 
 const OPENING = "Two vegetables, both called kale";
 const shot = (n: number) => ({ line: `Line number ${n}, said slowly.`, prompt: `A kale leaf, picture ${n}`, motion: "Leaves sway" });
@@ -57,6 +57,8 @@ test("only who may change the plan sees its scripts, and only an idea of the pla
 	for (const who of [null, OTHER, VIEWER]) assert.notEqual((await scripts(who, "GET")).status, 200);
 	const got = (await scripts(EDITOR, "GET")).body;
 	assert.deepEqual(got, { drafts: {}, key: null, pipelineId: PIPELINE });
+	const visiting = await scripts(OWNER, "GET");
+	assert.deepEqual([visiting.status, visiting.body.pipelineId], [200, null], "the site's owner reads the scripts, and has no pipeline of theirs to make a video on");
 	const draft = draftOf(scriptsIn({ videos: [script(1)] }, [{ opening: OPENING, style: "" }], 30).get(OPENING) as never, 30);
 	assert.equal((await scripts(EDITOR, "PATCH", { opening: "Something else", draft })).status, 400);
 	assert.equal((await scripts(EDITOR, "PATCH", { opening: OPENING, draft: { shots: [] } })).status, 400);
