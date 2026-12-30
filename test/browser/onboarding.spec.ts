@@ -938,18 +938,18 @@ const EMAIL_VALUES: Record<string, string> = {
 	...Object.fromEntries([1, 2].flatMap((n) => [1, 2, 3].map((v) => [`plan_${n}_video_${v}_picture`, `https://site.example/${n === 1 && v < 3 ? `still-${v}.webp` : "none.png"}`]))),
 	plan_1_name: "Jane Homes",
 	plan_1_website: "homes.com",
-	plan_1_places: "Instagram",
-	plan_1_posts: "4",
-	plan_1_views: "9,400",
-	plan_1_change: "+36%",
+	plan_1_week_label: "Last 7 days: Instagram",
+	plan_1_week: "4 posts, 9,400 views, +36% from the week before",
+	plan_1_best_label: "Best post",
 	plan_1_best: "janehomes: Three things buyers miss before they walk into an open house",
-	plan_1_waiting: "2",
+	plan_1_waiting_label: "Waiting for your approval: 2",
 	plan_1_video_1: "Tour of the kitchen",
 	plan_1_video_2: "What $2M buys in Queens, and why the one next door sells first",
+	plan_1_idea_label: "To film next",
 	plan_1_idea: "Stand at the street door and say the price first.",
+	plan_1_post_label: "Doing well in your market",
 	plan_1_post: "nychomes: What $2M buys in Queens",
 	plan_2_name: "Second <plan>",
-	plan_2_waiting: "0",
 };
 
 for (const theme of ["light", "dark"] as const) {
@@ -1323,7 +1323,7 @@ for (const theme of ["light", "dark"] as const) {
 		await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: HARNESS_ORIGIN });
 		await gotoHarness(page);
 		await page.route("https://site.example/**", (route) => route.fulfill({ contentType: route.request().url().endsWith("none.png") ? "image/png" : "image/webp", path: route.request().url().endsWith("none.png") ? NO_PICTURE : PICTURE }));
-		const setup = { on: false, key: true, token: false, webhook: "https://site.example/api/beehiiv/webhook", email: EMAIL, plans: 2, fields: EMAIL_VALUES };
+		const setup = { on: false, key: true, token: false, publication: false, webhook: "https://site.example/api/beehiiv/webhook", email: EMAIL, plans: 2, fields: EMAIL_VALUES };
 		const days: string[] = [];
 		const saved: unknown[] = [];
 		await page.route(`${HARNESS_ORIGIN}/api/site/plan-emails*`, (route) => {
@@ -1338,6 +1338,7 @@ for (const theme of ["light", "dark"] as const) {
 		await addSpecBundle(page, bundle);
 		await page.evaluate((t) => window.__onboarding.mountPage(t, "plan-emails"), theme);
 		await expect(page.getByText("BEEHIIV_WEBHOOK_TOKEN is missing from this site's secrets (Keys), so BeeHiiv gets no values yet.")).toBeVisible();
+		await expect(page.getByText("This site does not name its BeeHiiv publication yet (Site → Newsletter), so nobody is subscribed and BeeHiiv gets no values.")).toBeVisible();
 
 		const reading = page.getByRole("checkbox", { name: /Read the numbers of plans for these emails/ });
 		await reading.click();
@@ -1711,7 +1712,21 @@ test("the email about plans reads on a phone and past axe, with its pictures or 
 	const heights = await page.locator("img").evaluateAll((all) => all.map((img) => img.getBoundingClientRect().height));
 	expect(heights.slice(0, 2).every((h) => h > 50)).toBe(true);
 	expect(heights.slice(2).every((h) => h <= 1)).toBe(true);
+	// A plan with nothing to tell is its name and its button, one under the other.
+	const [first, second] = [page.locator("body > table").nth(0), page.locator("body > table").nth(1)];
+	expect((await second.innerText()).split(/\s*\n\s*/).filter(Boolean)).toEqual(["Second <plan>", "Open the plan"]);
+	const [name, button] = [await second.getByRole("heading").boundingBox(), await second.getByRole("link", { name: "Open the plan" }).last().boundingBox()];
+	expect(button!.y - name!.y - name!.height).toBeLessThan(90);
+	const tall = async () => Promise.all([first, second].map(async (part) => Math.round((await part.boundingBox())!.height)));
+	const [full, bare] = await tall();
 	await reads(page, "email-phone");
+	// BeeHiiv's own style, as it was around a test email on December 29, 2026: it changes nothing of ours.
+	const theirs = await page.addStyleTag({
+		content: "h1,h2{font-family:Georgia;font-size:24px;line-height:36px;padding:16px 0 4px}p{font-family:Georgia;font-size:16px;line-height:24px;padding:12px 0;color:#374151}p a{color:#0c4a6e !important;font-style:italic}",
+	});
+	expect(await tall()).toEqual([full, bare]);
+	expect(await page.locator("body > table *").evaluateAll((all) => all.filter((e) => /Georgia/.test(getComputedStyle(e).fontFamily) || getComputedStyle(e).fontStyle === "italic").length)).toBe(0);
+	await theirs.evaluate((style) => (style as HTMLElement).remove());
 	await page.setViewportSize({ width: 800, height: 900 });
 	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/email-wide.png`, fullPage: true });
 	// Most mail apps with a dark look turn light boxes and dark words around, and leave pictures as they are.
@@ -1720,6 +1735,8 @@ test("the email about plans reads on a phone and past axe, with its pictures or 
 	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/email-phone-dark.png`, fullPage: true });
 	const off = Object.fromEntries(Object.entries(EMAIL_VALUES).map(([name, value]) => [name, name.endsWith("_picture") ? `${value}?off` : value]));
 	await page.setContent(previewOf(EMAIL, off), { waitUntil: "networkidle" });
-	await expect(page.getByRole("link", { name: "Tour of the kitchen" })).toBeVisible();
+	// The picture and the title are links of the same name, so either says where it goes.
+	await expect(page.getByRole("link", { name: "Tour of the kitchen" })).toHaveCount(2);
+	await expect(page.getByRole("link", { name: "Tour of the kitchen" }).last()).toBeVisible();
 	await reads(page, "email-no-pictures");
 });

@@ -71,6 +71,7 @@ export function PlanEmailsSection() {
 					{[setup.key ? "" : "BEEHIIV_API_KEY", setup.token ? "" : "BEEHIIV_WEBHOOK_TOKEN"].filter(Boolean).join(" and ")} is missing from this site's secrets (Keys), so BeeHiiv gets no values yet.
 				</p>
 			)}
+			{setup.publication ? null : <p className="text-2 text-amber-11">This site does not name its BeeHiiv publication yet (Site → Newsletter), so nobody is subscribed and BeeHiiv gets no values.</p>}
 			<section className={CARD}>
 				<h2 className="text-4 font-semibold">Weekly numbers</h2>
 				<label className="mt-3 flex items-start gap-2 text-2">

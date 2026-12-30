@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { fillFields, planEmail, previewOf, shownFor } from "../lib/business/plan-email";
+import { fillFields, LABELS, planEmail, previewOf, shownFor } from "../lib/business/plan-email";
 import { PLAN_FIELDS, planFields } from "../lib/business/plan-mail";
 import { addDays, dayOf, today } from "../lib/business/plan-week";
 import { EMAILED_MAX } from "../lib/pages/my-plans";
@@ -43,6 +43,15 @@ test("it is tables and inline styles, which mail apps keep, with every tag close
 		// A colour that is not there leaves an empty style.
 		assert.doesNotMatch(html, /undefined|null|color:;|bgcolor=""/);
 	}
+	// BeeHiiv styles paragraphs, headings and links in paragraphs its own way, and drops aria-hidden: each says all of it here, and every link has a name.
+	for (const { html } of email.parts) {
+		for (const [, style] of html.matchAll(/<(?:p|h1|h2) style="([^"]*)"/g)) assert.match(style, /^padding:0;font-family:inherit;font-size:\d+px;line-height:\d+px;color:#\w+;margin:/);
+		assert.equal(html.match(/<(p|h1|h2)\b/g)?.length, html.match(/<(p|h1|h2) style="padding:0;/g)?.length);
+		assert.doesNotMatch(html, /<p\b[^>]*>(?:(?!<\/p>).)*<a\b/s);
+		for (const [picture] of html.matchAll(/<img[^>]*>/g)) assert.match(picture, /alt="\{\{plan_\d_video_\d\}\}"/);
+		for (const [link, words] of html.matchAll(/<a\b[^>]*>(.*?)<\/a>/gs)) assert.ok(/ title="[^"]+"/.test(link) || /^[^{<]+$/.test(words), link);
+		assert.doesNotMatch(html, /aria-hidden|tabindex/);
+	}
 	// One heading of the whole email, in its first part, with the site's name made safe.
 	assert.deepEqual(email.parts.map((p) => p.html.includes("<h1")), [true, false, false, false, false]);
 	assert.ok(email.parts[0].html.includes("Homes &amp; Co &lt;Studio&gt;: new on your plans"));
@@ -60,6 +69,15 @@ test("a reader's values take the place of the fields, made safe, and a field wit
 	assert.ok(two.includes("First") && two.includes("Second") && !two.includes("{{"));
 	assert.equal(two.match(/>Open the plan</g)?.length, 2);
 	assert.ok(none.includes("{{plan_1_name}}") && !none.includes("{{plan_2_name}}"), "someone without a plan sees it as it is pasted");
+});
+
+test("a part with nothing to say leaves no words, not even what stands over it", () => {
+	const words = (values: Record<string, string>) => previewOf(email, { plan_count: "1", ...values }).replace(/<title>.*?<\/title>/, "").replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim();
+	const band = "Homes &amp; Co &lt;Studio&gt;: new on your plans You choose them under Research → Email updates.";
+	assert.equal(words({ plan_1_name: "First" }), `${band} First Open the plan`);
+	assert.equal(words({ plan_1_name: "First", plan_1_idea_label: "To film next", plan_1_idea: "The kitchen" }), `${band} First To film next The kitchen Open the plan`);
+	// Every part has its label, and there is a field for each.
+	for (const key of Object.keys(LABELS)) assert.ok(email.parts[1].html.includes(`{{plan_2_${key}_label}}`) && PLAN_FIELDS.includes(`plan_2_${key}_label`), key);
 });
 
 test("a part is shown to readers who have that many plans", () => {
@@ -117,6 +135,8 @@ test("only the site's owner sees the page the email is copied from, with their o
 	assert.deepEqual([tuesday.fields.plan_1_places, tuesday.fields.plan_1_views], today().date >= addDays(week, 1) ? ["TikTok", "101"] : ["TikTok", "50"]);
 	for (const day of ["0", "6", "x", ""]) assert.equal((await on(day)).fields.plan_1_places, "Facebook", day);
 	delete process.env.BEEHIIV_WEBHOOK_TOKEN;
-	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, planUpdates: true });
-	assert.deepEqual([(await on("1")).token, (await on("1")).on], [false, true]);
+	assert.equal(monday.publication, false, "no site writes to a publication it did not name");
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, planUpdates: true, newsletter: { beehiivPublicationId: "pub_0001" } });
+	const changed = await on("1");
+	assert.deepEqual([changed.token, changed.on, changed.publication], [false, true, true]);
 });

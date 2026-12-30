@@ -2,6 +2,7 @@ import { type PlanEmail, planEmail } from "@/lib/business/plan-email";
 import { planFields } from "@/lib/business/plan-mail";
 import { addDays, dayOf, today, WORKDAYS } from "@/lib/business/plan-week";
 import { myPlans } from "@/lib/pages/my-plans-store";
+import { getBeehiivPublicationId } from "@/lib/site/account-pages";
 import { siteUrl } from "@/lib/site/app-origin";
 import { siteName } from "@/lib/site/name";
 import { siteOwnerForRequest } from "@/lib/site/owner";
@@ -13,8 +14,9 @@ import type { AppRequest } from "@/src/web/http";
 export interface PlanEmailSetup {
 	/** Numbers are read for the emails (the setting `planUpdates`). */
 	on: boolean;
-	/** The site can reach its newsletter, and be reached by it. */
+	/** The site can reach its newsletter (a key, and which publication), and be reached by it. */
 	key: boolean;
+	publication: boolean;
 	token: boolean;
 	/** The webhook's address, without its token. */
 	webhook: string;
@@ -37,6 +39,7 @@ export async function GET(request: AppRequest) {
 	const setup: PlanEmailSetup = {
 		on: planUpdates,
 		key: Boolean(process.env.BEEHIIV_API_KEY?.trim()),
+		publication: Boolean(getBeehiivPublicationId()),
 		token: Boolean(process.env.BEEHIIV_WEBHOOK_TOKEN?.trim()),
 		webhook: siteUrl("/api/beehiiv/webhook"),
 		email: planEmail(siteName(), design),

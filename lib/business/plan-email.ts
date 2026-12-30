@@ -4,9 +4,13 @@
  * email for every weekday: the fields change, it does not. Copied from /admin → Plan emails, and a start to
  * change there: its words are plain, and of the site it says only the name. Browser-safe.
  *
- * Tables and inline styles, because mail apps drop the rest. Every box has its own background and text
- * colour, so one that turns colours dark turns both. A field with nothing in it leaves its fallback text or
- * nothing; a link or picture always has an address (plan-mail.ts), and gets no fallback, which would break it.
+ * Tables and inline styles, because mail apps drop the rest. BeeHiiv styles paragraphs, headings and links in
+ * paragraphs its own way: `line` says all of that here, and a link stands beside paragraphs, not in one. The
+ * boxes have their own background and text colour, so an app that turns colours dark turns both.
+ *
+ * BeeHiiv can only put words in the place of a field, so what stands over a part is a field too (LABELS): a
+ * part with nothing to say has two empty lines, which take no room. A link or picture always has an address
+ * (plan-mail.ts), and gets no fallback text, which would break it.
  */
 import { EMAILED_MAX } from "@/lib/pages/my-plans";
 import { DESIGN_VARS, type DesignVar, designColors, NO_DESIGN, type SiteDesign } from "@/lib/site/design";
@@ -14,6 +18,15 @@ import { STANDALONE_FONT } from "@/lib/theme/standalone-page";
 
 /** Videos to review that it shows of each plan. */
 export const EMAILED_VIDEOS = [1, 2, 3] as const;
+
+/** What stands over each part of a plan, in the fields `plan_1_week_label` and so on; empty with nothing to say. */
+export const LABELS = {
+	week: (places: string) => `Last 7 days: ${places}`,
+	best: "Best post",
+	waiting: (count: number) => `Waiting for your approval: ${count}`,
+	idea: "To film next",
+	post: "Doing well in your market",
+} as const;
 
 export interface EmailPart {
 	/** Which plan of the reader's it is about, from 1. */
@@ -36,28 +49,36 @@ export function planEmail(site: string, design: SiteDesign | null): PlanEmail {
 	const built = Object.fromEntries(Object.entries(DESIGN_VARS).map(([name, [, color]]) => [name, color])) as Record<DesignVar, string>;
 	const c = { ...built, ...designColors(design ?? NO_DESIGN) };
 	const name = escaped(site);
-	const small = `margin:0 0 8px;font-size:14px;line-height:20px;color:${c.muted}`;
-	const text = `margin:0;font-size:16px;line-height:24px;color:${c.text}`;
-	const link = `color:${c.link};text-decoration:underline`;
+	const link = `font-size:16px;line-height:24px;color:${c.link};text-decoration:underline`;
+	/** Text in its own tag: size and height in pixels, colour, and what else it needs. */
+	const line = (tag: "h1" | "h2" | "p", size: number, height: number, color: string, inside: string, more = "margin:0") =>
+		`<${tag} style="padding:0;font-family:inherit;font-size:${size}px;line-height:${height}px;color:${color};${more}">${inside}</${tag}>`;
 
 	const card = (plan: number): string => {
-		const field = (key: string, fallback = "") => `{{plan_${plan}_${key}${fallback && ` | ${fallback}`}}}`;
-		const row = (inside: string, bottom = 0) => `<tr><td style="padding:20px 24px ${bottom}px">\n${inside}\n</td></tr>`;
-		const tile = (key: string, label: string) => `<td width="32%" valign="top" bgcolor="${c.surface}" style="padding:12px;border-radius:10px;background-color:${c.surface};color:${c.text}"><strong style="display:block;font-size:20px;line-height:26px">${field(key, "–")}</strong><span style="font-size:13px;line-height:18px;color:${c.muted}">${label}</span></td>`;
-		const gap = '<td width="2%" style="font-size:0">&nbsp;</td>';
-		const post = (key: string, title: string, none: string) => `<p style="${small}">${title}</p>\n<p style="${text}"><a href="${field(`${key}_link`)}" style="${link}">${field(key, none)}</a></p>`;
-		// One link to a screen reader, the title; a video that is not there leaves a row nobody sees, whose link still says where it goes.
-		const video = (n: number) => `<tr><td width="96" valign="top" style="padding:0 12px 8px 0"><a href="${field(`video_${n}_link`)}" aria-hidden="true" tabindex="-1"><img src="${field(`video_${n}_picture`)}" alt="" width="96" style="display:block;width:96px;height:auto;border:0;border-radius:8px"></a></td><td valign="top" style="padding:0 0 8px"><a href="${field(`video_${n}_link`)}" title="Open the plan" style="${link};font-size:16px;line-height:24px">${field(`video_${n}`)}</a></td></tr>`;
+		const field = (key: string) => `{{plan_${plan}_${key}}}`;
+		const label = (key: keyof typeof LABELS) => line("p", 14, 20, c.muted, field(`${key}_label`), "margin:20px 0 4px");
+		// A link that may be empty has a title: without words it would have no name for whoever listens to the email.
+		const post = (key: "best" | "post") => `<a href="${field(`${key}_link`)}" title="Open" style="display:block;margin:0 0 20px;${link}">${field(key)}</a>`;
+		// A video that is not there leaves a row nobody sees.
+		const video = (n: number) => `<tr><td width="96" valign="top" style="padding:0 12px 8px 0"><a href="${field(`video_${n}_link`)}" title="Open the plan" style="font-size:12px;line-height:16px;color:${c.link}"><img src="${field(`video_${n}_picture`)}" alt="${field(`video_${n}`)}" width="96" style="display:block;width:96px;height:auto;border:0;border-radius:8px"></a></td><td valign="top" style="padding:0 0 8px"><a href="${field(`video_${n}_link`)}" title="Open the plan" style="${link}">${field(`video_${n}`)}</a></td></tr>`;
 		return [
 			`<table ${TABLE} bgcolor="${c.page}" style="width:100%;max-width:600px;margin:0 auto 24px;border:1px solid ${c.border};border-radius:16px;border-collapse:separate;overflow:hidden;background-color:${c.page};color:${c.text};font-family:${STANDALONE_FONT};text-align:left">`,
-			plan === 1 ? `<tr><td bgcolor="${c.accent}" style="padding:16px 24px;background-color:${c.accent};color:${c.onAccent}">\n<h1 style="margin:0;font-size:18px;line-height:24px;font-weight:700;color:${c.onAccent}">${name}: new on your plans</h1>\n<p style="margin:0;font-size:14px;line-height:20px;color:${c.onAccent}">You choose them under Research → Email updates.</p>\n</td></tr>` : "",
-			row(`<h2 style="margin:0;font-size:22px;line-height:28px;font-weight:700;color:${c.text}">${field("name")}</h2>\n<p style="${small};margin:0">${field("website")}</p>`),
-			row(`<p style="${small}">Last 7 days: ${field("places", "your accounts")}</p>\n<table ${TABLE}><tr>${[tile("posts", "posts"), tile("views", "views"), tile("change", "from the week before")].join(gap)}</tr></table>`),
-			row(post("best", "Best post", "No numbers of this week yet")),
-			row(`<p style="${small}">Waiting for your approval: ${field("waiting", "0")}</p>\n<table ${TABLE}>${EMAILED_VIDEOS.map(video).join("\n")}</table>`),
-			row(`<p style="${small}">To film next</p>\n<p style="${text}">${field("idea", "No idea on this plan yet")}</p>`),
-			row(post("post", "Doing well in your market", "Nothing read yet")),
-			row(`<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${c.accent}" style="border-radius:10px;background-color:${c.accent}"><a href="${field("link")}" style="display:inline-block;padding:12px 20px;font-size:16px;line-height:20px;font-weight:600;color:${c.onAccent};text-decoration:none">Open the plan</a></td></tr></table>`, 24),
+			plan === 1 ? `<tr><td bgcolor="${c.accent}" style="padding:16px 24px;background-color:${c.accent};color:${c.onAccent}">\n${line("h1", 18, 24, c.onAccent, `${name}: new on your plans`, "margin:0 0 4px;font-weight:700")}\n${line("p", 14, 20, c.onAccent, "You choose them under Research → Email updates.")}\n</td></tr>` : "",
+			'<tr><td style="padding:20px 24px 0">',
+			line("h2", 22, 28, c.text, field("name"), "margin:0;font-weight:700"),
+			line("p", 14, 20, c.muted, field("website")),
+			label("week"),
+			line("p", 18, 26, c.text, field("week"), "margin:0;font-weight:700"),
+			label("best"),
+			post("best"),
+			label("waiting"),
+			`<table ${TABLE}>${EMAILED_VIDEOS.map(video).join("\n")}</table>`,
+			label("idea"),
+			line("p", 16, 24, c.text, field("idea")),
+			label("post"),
+			post("post"),
+			"</td></tr>",
+			`<tr><td style="padding:0 24px 24px">\n<table role="presentation" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="${c.accent}" style="border-radius:10px;background-color:${c.accent}"><a href="${field("link")}" style="display:inline-block;padding:12px 20px;font-size:16px;line-height:20px;font-weight:600;color:${c.onAccent};text-decoration:none">Open the plan</a></td></tr></table>\n</td></tr>`,
 			"</table>",
 		]
 			.filter(Boolean)

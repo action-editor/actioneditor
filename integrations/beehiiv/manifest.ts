@@ -9,7 +9,7 @@ export default defineIntegration({
 	enabledWhen: ["BEEHIIV_API_KEY"],
 	env: [
 		{ name: "BEEHIIV_API_KEY", secret: true, about: "BeeHiiv API key." },
-		{ name: "BEEHIIV_PUBLICATION_ID", secret: false, about: "The publication people subscribe to (pub_…); defaults to the Action Editor publication." },
+		{ name: "BEEHIIV_PUBLICATION_ID", secret: false, about: "The publication people subscribe to (pub_…), unless /admin → Site names it. Without one, nobody is subscribed." },
 		{ name: "BEEHIIV_WEBHOOK_TOKEN", secret: true, about: "Shared token in the webhook URL (?token=…): BeeHiiv does not sign deliveries." },
 		{ name: "BEEHIIV_GHL_WELCOME_AUTOMATION_ID", secret: false, about: "Optional: the HighLevel referral welcome automation (aut_…)." },
 		{ name: "BEEHIIV_GHL_UNPAID_AUTOMATION_ID", secret: false, about: "Optional: the unpaid-after-trial reminder automation." },

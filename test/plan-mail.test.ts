@@ -88,6 +88,9 @@ test("the fields tell of each plan, and every field is there each time", async (
 	assert.deepEqual([f.plan_1_post_link, f.plan_1_post_views, f.plan_1_post_times, f.plan_1_post.length], ["https://www.instagram.com/p/9", "1,234,567", "9.3", 200]);
 	assert.deepEqual([f.plan_2_name, f.plan_2_website, f.plan_2_waiting, f.plan_2_video_1], ["own-plan", "", "0", ""]);
 	assert.ok(PLAN_FIELDS.filter((name) => /^plan_[345]_/.test(name)).every((name) => f[name] === ""));
+	// What stands over a part is there when the part is, and only then.
+	assert.deepEqual([f.plan_1_idea_label, f.plan_1_post_label, f.plan_1_week_label, f.plan_1_week, f.plan_1_best_label], ["To film next", "Doing well in your market", "", "", ""]);
+	assert.deepEqual(["week", "best", "waiting", "idea", "post"].map((key) => f[`plan_2_${key}_label`]), ["", "", "", "", ""]);
 	// A plan that is there has an address in every link and picture, whatever it has to tell: an empty one breaks the email.
 	for (const name of PLAN_FIELDS.filter((n) => /^plan_[12]_.*(link|picture)$/.test(n))) assert.match(f[name], /^https:\/\//, name);
 	assert.deepEqual([f.plan_2_post_link, f.plan_2_best_link, f.plan_2_video_3_link, f.plan_2_video_3_picture], ["https://site.example/plan/own-plan", "https://site.example/plan/own-plan", "https://site.example/plan/own-plan", "https://site.example/landing/email-none.png"]);
@@ -108,6 +111,19 @@ test("each day has its own network, post and idea, and says whether there is any
 	assert.deepEqual(await shown(MONDAY), ["Facebook", "3", "1,350", "+35%", "https://www.facebook.com/best"]);
 	assert.deepEqual(await shown(TUESDAY), ["TikTok", "3", "40,000", "", "https://www.tiktok.com/best"]);
 	assert.deepEqual((await shown(FRIDAY)).slice(0, 4), ["Facebook, TikTok", "6", "41,350", "+35%"]);
+	const week = async (day: typeof MONDAY) => {
+		const f = await told(MAKER, day);
+		return [f.plan_1_week_label, f.plan_1_week, f.plan_1_best_label];
+	};
+	assert.deepEqual(await week(MONDAY), ["Last 7 days: Facebook", "3 posts, 1,350 views, +35% from the week before", "Best post"]);
+	assert.deepEqual(await week(TUESDAY), ["Last 7 days: TikTok", "3 posts, 40,000 views", "Best post"]);
+	assert.deepEqual((await week(FRIDAY)).slice(0, 2), ["Last 7 days: Facebook, TikTok", "6 posts, 41,350 views, +35% from the week before"]);
+	const kept = db.tables.plan_numbers;
+	db.tables.plan_numbers = [numbers("facebook", MONDAY.week, 1, { posts: 1 })];
+	assert.equal((await week(MONDAY))[1], "1 post, 1 view");
+	db.tables.plan_numbers = [numbers("facebook", MONDAY.week, 0, { posts: 0, views: null, best: null })];
+	assert.deepEqual(await week(MONDAY), ["Last 7 days: Facebook", "0 posts", ""]);
+	db.tables.plan_numbers = kept;
 	const [monday, tuesday, wednesday] = [await told(MAKER, MONDAY), await told(MAKER, TUESDAY), await told(MAKER, WEDNESDAY)];
 	assert.deepEqual([tuesday.plan_1_idea, tuesday.plan_1_post_link, monday.plan_1_post_link, monday.plan_1_best, monday.plan_1_best_times], ["Three", "https://www.tiktok.com/@a/video/1", "https://www.instagram.com/p/9", "jane: Tour", "4.3"]);
 	assert.notEqual(monday.plan_1_idea, wednesday.plan_1_idea);
@@ -138,6 +154,7 @@ test("its videos wait in the email until someone answers, each with a picture an
 	await chooseEmailed(db.client, MAKER, [CLIENT_PAGE]);
 	const f = await told(MAKER);
 	assert.deepEqual([f.plan_1_waiting, f.plan_1_video_1, f.plan_1_video_2, f.plan_1_video_3, f.plan_1_video_3_picture], ["3", "Three things buyers miss", "Tour of the kitchen", "", "https://site.example/landing/email-none.png"]);
+	assert.equal(f.plan_1_waiting_label, "Waiting for your approval: 3");
 	assert.equal(f.plan_1_video_2_link, `https://site.example/plan/jane-homes#video-${WAITING}`);
 	assert.match(f.plan_1_video_2_picture, /^https:\/\/site\.example\/api\/plan-picture\/[\w-]+\.[\w-]+$/);
 	const { POST } = await import("../app/api/plan/[planId]/items/route");

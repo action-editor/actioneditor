@@ -1,10 +1,11 @@
 # BeeHiiv
 
-The newsletter list (the Action Editor Newsletter). One of the app's marketing providers: core
+The site's newsletter list. One of the app's marketing providers: core
 `lib/marketing` announces what happened to a person and this integration keeps the list up to
 date from it.
 
-**Optional.** Without `BEEHIIV_API_KEY` nobody is subscribed anywhere, the Settings card shows
+**Optional, and each site's own.** No publication, key or automation is named in the code. Without
+`BEEHIIV_API_KEY` and a publication id nobody is subscribed anywhere, the Settings card shows
 "Not subscribed", and the HighLevel referral welcome and reminders are not sent (nothing marks
 them sent, so they go out once a list provider is on). HighLevel's contact tags carry on.
 
@@ -33,16 +34,17 @@ by the daily core cron `/api/cron/marketing-reconcile`.
 
 ## Setup
 
-1. `BEEHIIV_API_KEY` and, for a publication other than ours, `BEEHIIV_PUBLICATION_ID`.
+1. `BEEHIIV_API_KEY`, and the publication's id (`pub_…`) in /admin → Site → Newsletter or as
+   `BEEHIIV_PUBLICATION_ID`.
 2. In BeeHiiv, add a webhook to
-   `https://www.actioneditor.com/api/beehiiv/webhook?token=<BEEHIIV_WEBHOOK_TOKEN>` for the
+   `https://<your site>/api/beehiiv/webhook?token=<BEEHIIV_WEBHOOK_TOKEN>` for the
    subscription events (created, confirmed, paused, resumed, deleted, list subscribed and
    unsubscribed). BeeHiiv does not sign deliveries; the token is the check.
 3. For the emails about plan pages, make the fields (`pnpm exec tsx scripts/beehiiv-fields.ts --yes`) and copy the
    email and its automation from /admin → Plan emails. That automation calls the same address with
    `&refresh=plans&zone=<time zone>` before it sends.
-4. For HighLevel referrals, publish API-triggered automations and set their `aut_…` ids
-   (`BEEHIIV_GHL_*_AUTOMATION_ID`); the defaults are ours.
+4. For HighLevel referrals, publish API-triggered automations and set their `aut_…` ids in /admin →
+   Site → Newsletter or as `BEEHIIV_GHL_*_AUTOMATION_ID`. One without an id is not sent.
 
 ## Files
 

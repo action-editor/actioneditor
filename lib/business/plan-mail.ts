@@ -16,12 +16,12 @@ import { siteUrl } from "@/lib/site/app-origin";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 import { planNews } from "./client-plan-store";
 import type { RankedPost } from "./plan";
-import { EMAILED_VIDEOS } from "./plan-email";
-import { type Day, READ_ON, today, toldOn, WHOLE_WEEK } from "./plan-week";
+import { EMAILED_VIDEOS, LABELS } from "./plan-email";
+import { type Day, READ_ON, type Told, today, toldOn, WHOLE_WEEK } from "./plan-week";
 import { planWeeks } from "./plan-week-store";
 
 type Of<N extends number> = `video_${N}` | `video_${N}_picture` | `video_${N}_link`;
-const TEXTS = ["name", "website", "link", "idea", "post", "post_link", "post_views", "post_times", "waiting", "places", "posts", "views", "change", "best", "best_link", "best_views", "best_times"] as const;
+const TEXTS = ["name", "website", "link", "idea", "post", "post_link", "post_views", "post_times", "waiting", "places", "posts", "views", "change", "best", "best_link", "best_views", "best_times", "week", "week_label", "best_label", "waiting_label", "idea_label", "post_label"] as const;
 type Field = (typeof TEXTS)[number] | Of<(typeof EMAILED_VIDEOS)[number]>;
 const FIELDS: readonly Field[] = [...TEXTS, ...EMAILED_VIDEOS.flatMap((n) => [`video_${n}`, `video_${n}_picture`, `video_${n}_link`] as const)];
 
@@ -44,6 +44,9 @@ const address = (url: string | undefined, otherwise: string): string => (url && 
 const number = (n: number | null | undefined): string => n?.toLocaleString("en-US", { maximumFractionDigits: 1 }) ?? "";
 const percent = (n: number | null | undefined): string => (n === null || n === undefined ? "" : `${n > 0 ? "+" : ""}${number(n)}%`);
 const said = (post: RankedPost | null | undefined): string => (post ? line(`${post.account}: ${post.text}`) : "");
+const counted = (n: number, thing: string): string => `${number(n)} ${thing}${n === 1 ? "" : "s"}`;
+/** The day's numbers in one line, those that were read: "3 posts, 1,350 views, +35% from the week before". */
+const weekLine = ({ posts, views, change }: Told): string => [counted(posts, "post"), ...(views === null ? [] : [counted(views, "view")]), ...(change === null ? [] : [`${percent(change)} from the week before`])].join(", ");
 
 /** `news`: there is something of the day, or something to answer. */
 async function mailOf(db: SupabaseClient, plan: MyPlan, day: Day): Promise<{ fields: Record<Field, string>; news: boolean }> {
@@ -66,6 +69,7 @@ async function mailOf(db: SupabaseClient, plan: MyPlan, day: Day): Promise<{ fie
 			[`video_${n}_link`]: v ? `${link}#video-${v.id}` : link,
 		};
 	};
+	const places = told?.platforms.map(profilePlatformLabel).join(", ") ?? "";
 	const texts: Record<(typeof TEXTS)[number], string> = {
 		name: line(plan.title || plan.pipeline || plan.id),
 		website: line(website),
@@ -77,7 +81,7 @@ async function mailOf(db: SupabaseClient, plan: MyPlan, day: Day): Promise<{ fie
 		post_views: number(post?.views),
 		post_times: number(post?.times),
 		waiting: String(toAnswer),
-		places: told?.platforms.map(profilePlatformLabel).join(", ") ?? "",
+		places,
 		posts: number(told?.posts),
 		views: number(told?.views),
 		change: percent(told?.change),
@@ -85,6 +89,13 @@ async function mailOf(db: SupabaseClient, plan: MyPlan, day: Day): Promise<{ fie
 		best_link: address(told?.best?.url, link),
 		best_views: number(told?.best?.views),
 		best_times: number(told?.best?.times),
+		week: told ? weekLine(told) : "",
+		// Over each part of the ready-made email, and empty with it: BeeHiiv shows a field's words, and cannot hide a part for want of them.
+		week_label: told ? LABELS.week(places) : "",
+		best_label: told?.best ? LABELS.best : "",
+		waiting_label: toAnswer ? LABELS.waiting(toAnswer) : "",
+		idea_label: idea ? LABELS.idea : "",
+		post_label: post ? LABELS.post : "",
 	};
 	return {
 		fields: Object.assign(texts, ...EMAILED_VIDEOS.map(video)) as Record<Field, string>,

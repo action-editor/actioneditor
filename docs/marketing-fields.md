@@ -33,11 +33,13 @@ is `yes` when one of them has something new that day (below), else empty. For ea
 | `plan_1_post`, `plan_1_post_link`, `plan_1_post_views`, `plan_1_post_times` | a post that did well in its market, on the day's network if there is one |
 | `plan_1_waiting` | how many videos, clip ideas and posts wait for this reader's answer; 0 where they may not give one |
 | `plan_1_video_1`, `plan_1_video_1_picture`, `plan_1_video_1_link` | a video to review: its title, a picture, and the page at that video. Also `video_2` and `video_3` |
+| `plan_1_week` | the numbers above in one line: `3 posts, 1,350 views, +35% from the week before` |
+| `plan_1_week_label`, `plan_1_best_label`, `plan_1_waiting_label`, `plan_1_idea_label`, `plan_1_post_label` | what stands over each part of the ready-made email, such as `To film next`; empty when that part has nothing to say |
 
 Every field is written each time. One with nothing to say is empty, except that a plan that is there always
 has an address in each `_link` and `_picture`: the plan's own page, or a picture nobody sees. Other people's
-words come without `<`, `>`, `"`, `{` and `}`, because BeeHiiv does not say whether it makes a field safe in
-custom HTML.
+words come without `<`, `>`, `"`, `{` and `}`: BeeHiiv makes `'` safe in custom HTML (seen on December 29,
+2026), but does not promise it of the others. So a field cannot carry HTML of its own either.
 
 **The day.** Monday tells of Facebook, Tuesday of TikTok, Wednesday of YouTube, Thursday of Instagram and
 Friday of the whole week (`READ_ON` in `lib/business/plan-week.ts`). Where the
@@ -55,10 +57,16 @@ HTML block for each of the five plans, and the address BeeHiiv asks at. It shows
 own plans on any weekday. The HTML (`lib/business/plan-email.ts`) has plain words, the site's name and its
 colours, and is a start to change in BeeHiiv.
 
+Every site has its own: the publication, the key and the address are that site's, and nothing of this names
+Action Editor. What stands over a part is in English; for other words, write them in BeeHiiv in the place of
+that `_label` field. They then stay when the part is empty.
+
 - The blocks of plans 2 to 5 are shown only to readers who have that many, with BeeHiiv's
   [dynamic content](https://www.beehiiv.com/support/article/37679600724375-using-dynamic-content-in-your-newsletter)
   on `plan_count`. Without dynamic content, paste the first alone.
 - Give a `_link` or `_picture` no fallback text: inside an address it breaks the address.
+- A part with nothing to say is not there: BeeHiiv puts words in the place of a field and cannot hide a part for
+  want of them, so what stands over a part is a field too, and two empty lines take no room.
 - A video's picture is a still of it (`lib/clip/still.ts`), or how its template looks, or a plain one with a
   play sign. The link opens the page at that video, where one press approves it. A link approves nothing by
   itself: mail scanners open links.
