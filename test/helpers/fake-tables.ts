@@ -1,6 +1,6 @@
 /**
  * A few tables in memory behind the parts of the Supabase client core posting
- * uses: select / insert / upsert / update / delete with eq, neq, in, is, not (null), lt, lte, gt, gte, or,
+ * uses: select / insert / upsert / update / delete with eq, neq, in, is, not (null), lt, lte, gt, gte, like, or,
  * contains, order, limit, range, single and maybeSingle, and a head count. Unique columns are
  * enforced, since a receipt's idempotency key is what stops a double post.
  */
@@ -114,6 +114,8 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	update(payload: Row) { this.op = "update"; this.payload = payload; return this; }
 	delete() { this.op = "delete"; return this; }
 	eq(col: string, value: unknown) { this.filters.push((r) => cell(r, col) === value); return this; }
+	/** With % for anything, at any place in the pattern. */
+	like(col: string, pattern: string) { const re = new RegExp(`^${pattern.split("%").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "s"); this.filters.push((r) => r[col] != null && re.test(String(r[col]))); return this; }
 	/** Case-insensitive, with the pattern's own % and _ escapes taken as written: whole-value matches only. */
 	ilike(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]).toLowerCase() === value.replace(/\\([%_\\])/g, "$1").toLowerCase()); return this; }
 	neq(col: string, value: unknown) { this.filters.push((r) => r[col] !== value); return this; }

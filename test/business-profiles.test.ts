@@ -8,7 +8,7 @@ import { fakeTables } from "./helpers/fake-tables";
 import { placeRows } from "../lib/business/place-rows";
 import { areasOf, readWebsite, slugOf } from "../lib/business/profile";
 import { findIndustryAccounts, industryAccounts, lookUpBusiness } from "../lib/business/lookup";
-import { findPlace, addIndustry, businessState, saveProfile } from "../lib/business/store";
+import { findPlace, addIndustry, businessState, saveProfile, searchPlaces } from "../lib/business/store";
 import { saveSiteAi, siteAiSettings } from "../lib/site-ai";
 
 process.env.CREDENTIALS_KEY = "test-credentials-key";
@@ -278,4 +278,22 @@ test("a city called City is found under its own name, and Kansas City stays itse
 	db.tables.places.push(place("united-states/new-york", "New York, United States", 1), place("united-states/missouri/kansas-city", "Kansas City, Missouri, United States", 2), place("united-states/missouri/kansas", "Kansas, Missouri, United States", 2));
 	const at = (city: string, state: string) => findPlace(db.client, { city, state, country: "United States" });
 	assert.deepEqual([await at("New York City", "New York"), await at("New York", "New York"), await at("Kansas City", "Missouri"), await at("", "New York")], [MANHATTAN, MANHATTAN, "united-states/missouri/kansas-city", "united-states/new-york"]);
+});
+
+test("a place is found by what people call it: New York is the city first, also as NYC or a part of it, and a state typed after a name counts", async () => {
+	const db = world();
+	const cities = ["New York, New York, NY", "New City, New York, NY", "Brooklyn, Alabama, AL", "Brooklyn, New York, NY", "Bronx, New York, NY", "Manhattan, Kansas, KS", "Kansas City, Missouri, MO", "Kansas, Illinois, IL", "Austin, Texas, TX"];
+	db.tables.places = placeRows(["city\tstate\tstate_abbr\tcountry\tpopulation\tlatitude\tlongitude", ...cities.map((c) => `${c.split(", ").join("\t")}\tUnited States\t\t\t`), "Usa\t\t\tJapan\t50000\t\t"].join("\n")) as never;
+	const found = async (typed: string) => (await searchPlaces(db.client, typed)).map((p) => p.label.replace(", United States", ""));
+	assert.deepEqual((await found("New York")).slice(0, 2), ["New York, New York", "New York"]);
+	assert.deepEqual(await found("New York City"), ["New York, New York", "New City, New York"]);
+	assert.equal((await found("new york, ny"))[0], "New York, New York");
+	for (const typed of ["NYC", "Manhattan NY", "Queens", "queens, new york"]) assert.deepEqual(await found(typed), ["New York, New York"], typed);
+	assert.deepEqual(await found("manhattan"), ["New York, New York", "Manhattan, Kansas"]);
+	assert.deepEqual(await found("Manhattan, KS"), ["Manhattan, Kansas"]);
+	assert.deepEqual([await found("brooklyn"), await found("Brooklyn NY"), await found("Brooklyn, AL"), await found("the Bronx")], [["Brooklyn, New York", "Brooklyn, Alabama"], ["Brooklyn, New York"], ["Brooklyn, Alabama"], ["Bronx, New York"]]);
+	assert.deepEqual([(await found("kansas city"))[0], await found("austin texas")], ["Kansas City, Missouri", ["Austin, Texas"]]);
+	assert.deepEqual([await found("USA"), await found("constructor"), await found("the"), await found("a")], [["United States", "Usa, Japan"], [], [], []]);
+	const at = (city: string, state: string) => findPlace(db.client, { city, state, country: "United States" });
+	assert.deepEqual([await at("Queens", "New York"), await at("New York", ""), await at("Manhattan", "Kansas"), await at("Brooklyn", "New York")], [MANHATTAN, MANHATTAN, "united-states/kansas/manhattan", "united-states/new-york/brooklyn"]);
 });

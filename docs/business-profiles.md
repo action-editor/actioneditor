@@ -116,4 +116,4 @@ Research → Email updates is an ordered list of up to five of a person's plan p
 ## Lists
 
 - `site_industries`: common industries and YouTube's categories, from the migration. When none fits, Claude's own short name for it is added (`source` = `added`).
-- `places`: countries, US states and cities, loaded with `pnpm exec tsx scripts/load-places.ts <file.tsv> --yes`. The file is not in this repository. With no places loaded the picker finds nothing and the rest works.
+- `places`: countries, US states and cities, loaded with `pnpm exec tsx scripts/load-places.ts <file.tsv> --yes`. The file is not in this repository. With no places loaded the picker finds nothing and the rest works. Typed names go by what people mean: New York is the city before the state, a state can follow the name, and NYC, its boroughs, the US and the UK are known by those names (`CALLED` in `store.ts`).

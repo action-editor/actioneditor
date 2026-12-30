@@ -38,26 +38,49 @@ export async function placesById(db: SupabaseClient, ids: readonly string[]): Pr
 	return ids.flatMap((id) => found.get(id) ?? []);
 }
 
+/** What is meant first by a name that is not in the list, or that many places have: other words for it. */
+const CALLED = new Map([
+	["nyc", "new york city"],
+	["brooklyn", "brooklyn new york"],
+	["manhattan", "new york city"],
+	["queens", "new york city"],
+	["us", "united states"],
+	["usa", "united states"],
+	["uk", "united kingdom"],
+]);
+type PlaceFound = Option & { kind: number; name_key: string; search: string };
+/** A city called as its state is: New York. */
+const asItsState = (p: Option): boolean => /\/([^/]+)\/\1$/.test(p.id);
+
 /**
- * Countries, states and cities for what is typed: the first word or words begin the name, any other
- * word is anywhere in it ("austin texas", "tx austin"). Exact names first, then the larger places.
+ * Countries, states and cities for what is typed. First those with that whole name, also with words of where
+ * they are after it ("austin texas", "new york ny", "new york city"). Then those whose name begins with the
+ * first word and that have the others anywhere. The larger places first.
  */
 export async function searchPlaces(db: SupabaseClient, typed: string): Promise<Option[]> {
 	const words = searchKey(typed).split(" ").filter(Boolean).slice(0, 6);
 	if (words.length === 0 || words.join("").length < 2) return [];
-	const read = async (exact: boolean) => {
-		let q = db.from("places").select("id, label");
-		if (exact) q = q.eq("name_key", words.join(" "));
-		else {
-			q = q.like("name_key", `${words[0]}%`);
-			for (const w of words.slice(1)) q = q.like("search", `% ${w}%`);
-		}
-		const { data, error } = await q.order("kind").order("population", { ascending: false }).order("label").limit(30);
+	const rows = () => db.from("places").select("id, label, kind, name_key, search");
+	const read = async (q: ReturnType<typeof rows>, most: number) => {
+		const { data, error } = await q.order("kind").order("population", { ascending: false }).order("label").limit(most);
 		fail(error);
-		return (data ?? []) as Option[];
+		return (data ?? []) as PlaceFound[];
 	};
-	const [exact, begins] = await Promise.all([read(true), read(false)]);
-	return [...new Map([...exact, ...begins].map((p) => [p.id, p])).values()].slice(0, 40);
+	/** Those of the longest name the words begin with; "city" after it says that it is one. */
+	const named = async (said: readonly string[]) => {
+		const names = said.map((_, i) => said.slice(0, i + 1).join(" ")).reverse();
+		const found = await read(rows().in("name_key", names), 200);
+		const there = (p: PlaceFound, after: readonly string[]) => after.every((w) => (w === "city" ? p.kind === 2 : p.search.includes(` ${w}`)));
+		const longest = names.map((name) => found.filter((p) => p.name_key === name && there(p, said.slice(name.split(" ").length)))).find((l) => l.length > 0) ?? [];
+		return longest.sort((a, b) => Number(asItsState(b)) - Number(asItsState(a)));
+	};
+	const [called, exact, begins] = await Promise.all([
+		CALLED.has(words[0]) ? named([...(CALLED.get(words[0]) ?? "").split(" "), ...words.slice(1)]) : [],
+		named(words),
+		read(words.slice(1).reduce((q, w) => q.like("search", `% ${w}%`), rows().like("name_key", `${words[0]}%`)), 30),
+	]);
+	const places = [...new Map([...called, ...exact, ...begins].map(({ id, label }) => [id, { id, label }])).values()].slice(0, 40);
+	return places.length === 0 && words[0] === "the" ? searchPlaces(db, words.slice(1).join(" ")) : places;
 }
 
 export async function readProfile(db: SupabaseClient, userId: string): Promise<BusinessProfile> {
@@ -171,8 +194,9 @@ export async function findPlace(db: SupabaseClient, at: { city?: string; state?:
 	const state = slugOf(at.state ?? "");
 	const named = slugOf(at.city ?? "");
 	// "New York City" is New York in the list; Kansas City is itself, and is tried first.
-	const cities = named ? [...new Set([named, named.replace(/-city$/, "")])] : [];
-	const wanted = [...cities.flatMap((city) => [state && `${country}/${state}/${city}`, `${country}/${city}`]), state && `${country}/${state}`, country].filter((id): id is string => Boolean(id));
+	const cities = [named, slugOf(CALLED.get(named) ?? "")].filter(Boolean).flatMap((city) => [...new Set([city, city.replace(/-city$/, "")])]);
+	// With no state said, New York is the city, not the state it is in.
+	const wanted = [...cities.flatMap((city) => [`${country}/${state || city}/${city}`, `${country}/${city}`]), state && `${country}/${state}`, country].filter((id): id is string => Boolean(id));
 	return (await placesById(db, wanted))[0]?.id ?? null;
 }
 
