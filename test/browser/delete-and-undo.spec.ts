@@ -9,7 +9,9 @@ import { addSpecBundle, gotoHarness, type SpecBundle, specBundle, specBundleOutp
  * An edit to a clip becomes an undo step 0.6 s after the last change, so a
  * drag is one step. A delete inside that time found the clip gone when the
  * step was due and dropped it: undo brought the clip back where it had been
- * moved to, and no further undo returned it to where it was. And
+ * moved to, and no further undo returned it to where it was. The same came of
+ * moving a title added a while ago with a clip added since: the move was put
+ * down as part of adding the title (seen on the live site, 2026-12-30). And
  * editor_edit_clip took one clip a call, so "delete the first and the third
  * clip" failed when a model named both (Qwen 3.5 4B, 2026-12-27).
  */
@@ -38,13 +40,15 @@ test.beforeEach(async ({ page }) => {
 });
 
 test.describe("a clip moved and deleted straight after", () => {
-	for (const kind of ["title", "shape", "drawing", "sticker", "lottie", "countdown", "caption", "scene"] as const) {
-		test(`${kind}: undo brings it back where it was deleted, the next undo to where it was before`, async ({ page }) => {
-			const at = await page.evaluate((k) => window.__deleteTest.movedThenGone(k), kind);
-			const start = at[0];
-			expect(start, "where it was made").not.toBeNull();
-			expect(at).toEqual([start, null, 5, start, 5, null]);
-		});
+	for (const fresh of [false, true]) {
+		for (const kind of ["title", "shape", "drawing", "sticker", "lottie", "countdown", "caption", "scene"] as const) {
+			test(`${kind}${fresh ? ", just added" : ""}: undo brings it back where it was deleted, the next undo to where it was before`, async ({ page }) => {
+				const at = await page.evaluate(([k, f]) => window.__deleteTest.movedThenGone(k, undefined, f), [kind, fresh] as const);
+				const start = at[0];
+				expect(start, "where it was made").not.toBeNull();
+				expect(at).toEqual([start, null, 5, start, 5, null]);
+			});
+		}
 	}
 
 	for (const how of [undefined, "rippleDelete", "removeTrack", "tool"] as const) {
@@ -58,6 +62,28 @@ test.describe("a clip moved and deleted straight after", () => {
 		const at = await page.evaluate(() => window.__deleteTest.movedThenGone("caption", "removeCaptions"));
 		expect(at).toEqual([1, null, 5, 1, 5, null]);
 	});
+});
+
+test.describe("a title added and changed: undo takes the steps back in the order they were made", () => {
+	const gone = { title: null, clips: 3 };
+	const added = { title: 1, clips: 3 };
+	const addedAndClip = { title: 1, clips: 4 };
+	const moved = { title: 5, clips: 3 };
+	const movedAndClip = { title: 5, clips: 4 };
+
+	for (const [what, doing, back] of [
+		["moved a while after it was added: the move is a step of its own", ["title", "wait", "move"], [moved, added, gone]],
+		["moved after a clip was added: undo takes back the move, not the clip", ["title", "wait", "clip", "wait", "move"], [movedAndClip, addedAndClip, added, gone]],
+		["the same with quick hands", ["title", "clip", "move"], [movedAndClip, addedAndClip, added, gone]],
+		["put in its place as it is added: one step", ["title", "move"], [moved, gone]],
+		["put in its place as it is added, a clip right after it: two steps", ["title", "move", "clip"], [movedAndClip, moved, gone]],
+	] as const) {
+		test(what, async ({ page }) => {
+			const seen = await page.evaluate((d) => window.__deleteTest.backAndForth(d), [...doing]);
+			expect([seen.done, ...seen.back]).toEqual(back);
+			expect(seen.forth).toEqual([...back].reverse().slice(1));
+		});
+	}
 });
 
 test.describe("editor_edit_clip over several clips", () => {

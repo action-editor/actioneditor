@@ -91,6 +91,7 @@ export function buildSearchIndex(words?: TourWords): SearchableItem[] {
   return items;
 }
 
+/** Words that name no part of the page. A term counts wherever it stands in a title: "her" found the Template Switcher. */
 const SHOW_ME_STOP = new Set([
 	"the",
 	"and",
@@ -119,6 +120,17 @@ const SHOW_ME_STOP = new Set([
 	"have",
 	"not",
 	"but",
+	"does",
+	"one",
+	"our",
+	"its",
+	"his",
+	"her",
+	"him",
+	"she",
+	"they",
+	"them",
+	"their",
 ]);
 
 /**

@@ -46,11 +46,8 @@ interface PropertyEditState {
    * touched it rather than by when the 600ms timer happened to fire.
    */
   lastEditAt: number;
-  /**
-   * The history group open when the edit began (a trim handle's "Trim clip",
-   * say), or null. See the fold in {@link commitPropertySnapshot}.
-   */
-  group: string | null;
+  /** Whether the edit still belongs to the step that added its clip: {@link beganWithCreate}. */
+  withCreate: boolean;
 }
 
 const propertyEditSnapshots = new Map<string, PropertyEditState>();
@@ -132,8 +129,33 @@ export function beginPropertySnapshot(clipId: string): void {
     beforeSnapshot: captured.snapshot,
     timer,
     lastEditAt: Date.now(),
-    group: useProjectStore.getState().actionHistory.getCurrentGroupId(),
+    withCreate: beganWithCreate(clipId, captured.clipType),
   });
+}
+
+/**
+ * Whether an edit that begins now is still part of adding its clip, so that one
+ * undo takes both back.
+ *
+ * It is when it follows at once, with nothing else done since. Both undo stacks
+ * count: a picture put on the timeline is on {@link ActionHistory}. A person
+ * added a title, put a picture under it and then moved the title. The move went
+ * into the title's creation, so Ctrl+Z took the picture away, left the title
+ * where it had been moved to, and no undo ever gave its old place back.
+ *
+ * Inside a history group the group decides: an edit there belongs to a create
+ * of that group and to no other. Folded, the first trim of a new title made one
+ * Ctrl+Z delete the title instead of giving back its length.
+ */
+function beganWithCreate(clipId: string, clipType: ClipHistoryEntryType): boolean {
+  const { actionHistory, clipUndoStack } = useProjectStore.getState();
+  const created = clipUndoStack[clipUndoStack.length - 1];
+  if (created?.action !== "create" || created.clipId !== clipId || created.type !== clipType) return false;
+  const group = actionHistory.getCurrentGroupId();
+  if (group) return group === created.groupId;
+  if (Date.now() - created.timestamp > PROPERTY_EDIT_DEBOUNCE_MS) return false;
+  const action = actionHistory.peekUndo();
+  return !action || action.timestamp <= created.timestamp || (action.groupId !== undefined && action.groupId === created.groupId);
 }
 
 /**
@@ -167,26 +189,23 @@ export function commitPropertySnapshot(clipId: string): void {
 
   const { clipUndoStack } = useProjectStore.getState();
 
-  // Only the top entry folds: a create, then some unrelated edit, then a
-  // property change on the created clip is genuinely three steps.
+  // Only the top entry folds, and only an edit that began with it
+  // (beganWithCreate): a create, then some unrelated edit, then a property
+  // change on the created clip is genuinely three steps.
   //
   // A change of kind never folds either. Folding is for "the clip ended up
   // somewhere other than where it was added", where one undo removing it is
   // right; turning a new shape into an emoji is a second decision, and folding
   // it would make that one Ctrl+Z delete the graphic instead of giving the
   // shape back.
-  //
-  // Nor does an edit made inside a history group the create is not part of:
-  // that is a gesture of its own. Folded, the first trim of a new title made
-  // one Ctrl+Z delete the title instead of giving back its length.
   const top = clipUndoStack[clipUndoStack.length - 1];
   if (
+    editState.withCreate &&
     top &&
     top.action === "create" &&
     top.clipId === clipId &&
     top.type === editState.clipType &&
-    afterCapture.clipType === editState.clipType &&
-    (!editState.group || editState.group === top.groupId)
+    afterCapture.clipType === editState.clipType
   ) {
     useProjectStore.setState({
       clipUndoStack: [

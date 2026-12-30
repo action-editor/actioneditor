@@ -101,6 +101,11 @@ test("a reply can offer Show me for the matching part of the page", () => {
 	const both = showMeTargets("voices and captions", items);
 	assert.deepEqual(both.map((item) => item.tourId).sort(), ["captions", "voices"]);
 	assert.equal(showMeTargets("hello", items).length, 0);
+	// "her" stands inside "Switcher", "his" inside "This" and "our" inside "Sources".
+	const more = [...items, step("templates:0", "Template Switcher", "Change the template."), step("places:0", "This Location", ""), step("sources:0", "Add sources", "")];
+	assert.deepEqual(showMeTargets("Does the title cover her face?", more), []);
+	assert.deepEqual(showMeTargets("Is his face in the middle of our video?", more), []);
+	assert.equal(showMeTargets("where do I switch the template", more)[0]?.tourId, "templates");
 });
 
 test("a website video offers Show me for that site in Sources", () => {

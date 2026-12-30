@@ -1,8 +1,9 @@
 /**
  * Browser bundle entry for deleting clips and taking it back, on the real
  * store, engines and undo stacks: a clip changed and deleted straight after
- * (inside the 600 ms an edit waits before it becomes an undo step), and
- * editor_edit_clip over several clips at once.
+ * (inside the 600 ms an edit waits before it becomes an undo step), a clip
+ * changed some time after it was added, and editor_edit_clip over several
+ * clips at once.
  */
 import { type Clip, sceneEngine, type Track } from "@actioneditor/core";
 import { waitForEditorReady } from "../../lib/editor/automation";
@@ -12,6 +13,8 @@ import { commitPendingClipHistory, useProjectStore } from "../../packages/action
 
 const store = () => useProjectStore.getState();
 const moment = (ms = 8) => new Promise((resolve) => setTimeout(resolve, ms));
+/** Longer than the 600 ms in which a change to a new clip is still part of adding it. */
+const WHILE = 650;
 
 export type Kind = "title" | "shape" | "drawing" | "sticker" | "lottie" | "countdown" | "video" | "caption" | "scene";
 
@@ -72,8 +75,11 @@ async function open() {
 	});
 }
 
-/** A clip of this kind at second 1 (the video clip is the project's second), with an empty history behind it. */
-async function add(kind: Kind): Promise<string> {
+/**
+ * A clip of this kind at second 1 (the video clip is the project's second): one that was there when the
+ * project was opened, with no steps behind it, or (`fresh`) one just added, its creation the last step.
+ */
+async function add(kind: Kind, fresh = false): Promise<string> {
 	let id = "";
 	if (kind === "title") id = store().createTextClip("titles", 1, "Winter sale", 2)?.id ?? "";
 	else if (kind === "shape") id = store().createShapeClip("graphics", 1, "rectangle", 2)?.id ?? "";
@@ -96,10 +102,9 @@ async function add(kind: Kind): Promise<string> {
 		id = (await store().addScene3DTrack())?.id ?? "";
 	} else id = "two";
 	if (!id) throw new Error(`no ${kind} was made`);
-	await moment();
+	await moment(fresh ? WHILE : undefined);
 	commitPendingClipHistory();
-	// As in a project just opened: the clip is there and has no steps behind it. A
-	// change to a clip whose creation is the last step joins that step on purpose.
+	if (fresh) return id;
 	store().actionHistory.clear();
 	useProjectStore.setState({ clipUndoStack: [], clipRedoStack: [] });
 	await moment();
@@ -136,9 +141,9 @@ async function remove(kind: Kind, id: string) {
 }
 
 /** Moved to 5, taken away at once by `how`, then two steps back and two forward: where the clip is after each. */
-async function movedThenGone(kind: Kind, how: (id: string) => unknown = (id) => remove(kind, id)) {
+async function movedThenGone(kind: Kind, how: (id: string) => unknown = (id) => remove(kind, id), fresh = false) {
 	await open();
-	const id = await add(kind);
+	const id = await add(kind, fresh);
 	const at: Array<number | null> = [place(kind, id)];
 	move(kind, id, 5);
 	await moment();
@@ -150,6 +155,29 @@ async function movedThenGone(kind: Kind, how: (id: string) => unknown = (id) => 
 		at.push(place(kind, id));
 	}
 	return at;
+}
+
+/**
+ * Do this in this order, then take every step back and do every one again: where the title is (null: not
+ * there) and how many clips the video row has, after all of it and after each step.
+ */
+async function backAndForth(doing: Array<"title" | "move" | "clip" | "wait">) {
+	await open();
+	let id = "";
+	const now = () => ({ title: place("title", id), clips: store().project.timeline.tracks.find((t) => t.id === "main")?.clips.length });
+	for (const what of doing) {
+		if (what === "title") id = store().createTextClip("titles", 1, "Winter sale", 2)?.id ?? "";
+		else if (what === "move") move("title", id, 5);
+		else if (what === "clip") await store().addClip("main", "media-two", 20);
+		else await moment(WHILE);
+		await moment();
+	}
+	const done = now();
+	const back: Array<ReturnType<typeof now>> = [];
+	while (back.length < 9 && (await store().undo()).success) back.push(now());
+	const forth: Array<ReturnType<typeof now>> = [];
+	while (forth.length < 9 && (await store().redo()).success) forth.push(now());
+	return { done, back, forth };
 }
 
 const HOW: Record<string, (id: string) => unknown> = {
@@ -202,8 +230,12 @@ async function edit(args: Record<string, unknown>, options: { titles?: number } 
 
 declare global {
 	interface Window {
-		__deleteTest: { movedThenGone: (kind: Kind, how?: string) => Promise<Array<number | null>>; edit: typeof edit };
+		__deleteTest: {
+			movedThenGone: (kind: Kind, how?: string, fresh?: boolean) => Promise<Array<number | null>>;
+			backAndForth: typeof backAndForth;
+			edit: typeof edit;
+		};
 	}
 }
 
-window.__deleteTest = { movedThenGone: (kind, how) => movedThenGone(kind, how ? HOW[how] : undefined), edit };
+window.__deleteTest = { movedThenGone: (kind, how, fresh) => movedThenGone(kind, how ? HOW[how] : undefined, fresh), backAndForth, edit };
