@@ -7,7 +7,7 @@ import type { PlanResearch } from "./client-plan";
 import type { RankedPost } from "./plan";
 import { addDays, type PlanWeek } from "./plan-week";
 
-const post = (account: string, text: string, views: number, times: number): RankedPost => ({ accountId: account, account, platform: "instagram", url: "", text, postedAt: null, views, likes: Math.round(views / 40), comments: Math.round(views / 900), shares: null, times, sourceUrl: "" });
+const post = (account: string, text: string, views: number, times: number, more: Pick<RankedPost, "kind" | "built"> = {}): RankedPost => ({ accountId: account, account, platform: "instagram", url: "", text, postedAt: null, views, likes: Math.round(views / 40), comments: Math.round(views / 900), shares: null, times, sourceUrl: "", ...more });
 
 export const SAMPLE_PLAN: PlanResearch = {
 	name: "Sample Bakery",
@@ -23,9 +23,15 @@ export const SAMPLE_PLAN: PlanResearch = {
 			{ opening: "Three things we never do to bread", style: "Talk to camera at the oven.", format: "talking-head-captions", platform: "tiktok", why: "It shows how you work.", sourceUrl: "" },
 		],
 		rules: [{ rule: "Say when a post is paid for.", sourceUrl: "" }],
-		ownPosts: [post("samplebakery", "Our first tray of the day", 4200, 3.5)],
-		marketPosts: [post("anotherbakery", "How we fold 400 croissants", 91_000, 8.2)],
-		watch: [{ platform: "instagram", name: "Another Bakery", profileUrl: "https://www.instagram.com/anotherbakery", style: "Close shots of the work, no talking.", lastPostOn: "2026-01-02", why: "Its openings show the result before the steps." }],
+		todo: ["Film ten seconds of the oven each morning.", "Say what a birthday cake costs: no page gives a price."],
+		kinds: [
+			{ name: "How it is made", own: { posts: 9, times: 2.1 }, market: { posts: 24, times: 1.6 }, next: "more" },
+			{ name: "Price of the week", own: { posts: 7, times: 0.6 }, market: null, next: "less" },
+			{ name: "A customer's story", own: null, market: { posts: 11, times: 1.9 }, next: "try" },
+		],
+		ownPosts: [post("samplebakery", "Our first tray of the day", 4200, 3.5, { kind: "How it is made" })],
+		marketPosts: [post("anotherbakery", "How we fold 400 croissants", 91_000, 8.2, { kind: "How it is made", built: { opening: "The finished tray, with the number on it.", story: "The dough, the folding and the oven, one shot each.", ask: "Which one would you eat first?" } })],
+		watch: [{ platform: "instagram", name: "Another Bakery", profileUrl: "https://www.instagram.com/anotherbakery", style: "Close shots of the work, no talking.", lastPostOn: "2026-01-02", usualViews: 11_000, why: "Its openings show the result before the steps." }],
 	},
 };
 

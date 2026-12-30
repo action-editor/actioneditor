@@ -4,10 +4,12 @@
 	"cost": "L'analisi parte solo quando premi il pulsante, con la tua chiave Claude. Claude la addebita sul tuo account.",
 	"costShared": "L'analisi parte solo quando premi il pulsante, con una chiave Claude che qualcuno ha condiviso con te. È quella persona a pagare Claude.",
 	"costSite": "L'analisi parte solo quando premi il pulsante, con la chiave Claude di questo sito.",
-	"apifyOwn": "I post vengono letti con la tua chiave Apify. Apify lo addebita sul tuo account.",
-	"apifyShared": "I post vengono letti con una chiave Apify che qualcuno ha condiviso con te. È quella persona a pagare Apify.",
+	"apifyOwn": "I post vengono letti con la tua chiave Apify. Apify lo addebita sul tuo account, circa {usd} al massimo.",
+	"apifyShared": "I post vengono letti con una chiave Apify che qualcuno ha condiviso con te. È quella persona a pagare Apify, circa {usd} al massimo.",
+	"firstReading": "La prima lettura dei tuoi post la paga questo sito.",
 	"needClaude": "Per avviare un'analisi, aggiungi la tua chiave Claude in <keys>Impostazioni → Chiavi</keys>.",
 	"needApify": "Per includere i post con le loro visualizzazioni, aggiungi anche la tua chiave Apify in <keys>Impostazioni → Chiavi</keys>.",
+	"needApifyMarket": "Per includere i post di altri account con le loro visualizzazioni, aggiungi anche la tua chiave Apify in <keys>Impostazioni → Chiavi</keys>.",
 	"website": "Sito web",
 	"accounts": "Profili social",
 	"accountsAbout": "Un indirizzo per riga, al massimo {max}.",
@@ -35,15 +37,19 @@
 	"update": "Rifalla",
 	"steps": {
 		"accounts": "Passo {n} di {total}: ricerca dei migliori account del settore. Tieni aperta questa pagina.",
+		"search": "Passo {n} di {total}: ricerca dei post più visti del settore. Tieni aperta questa pagina.",
 		"posts": "Passo {n} di {total}: lettura dei post. Tieni aperta questa pagina.",
 		"market": "Passo {n} di {total}: lettura dei post di altri account del settore. Tieni aperta questa pagina.",
+		"study": "Passo {n} di {total}: analisi dei tipi di post che funzionano. Tieni aperta questa pagina.",
 		"plan": "Passo {n} di {total}: Claude la sta scrivendo. Può richiedere cinque minuti.",
 		"business": "Passo {n} di {total}: lettura delle pagine per capire di cosa parlano. Tieni aperta questa pagina."
 	},
 	"skipped": {
 		"accounts": "Non sono stati cercati nuovi account di punta.",
+		"search": "I post più visti non sono stati cercati.",
 		"posts": "I post non sono stati riletti.",
-		"market": "I post degli altri account non sono stati riletti."
+		"market": "I post degli altri account non sono stati riletti.",
+		"study": "I tipi di post non sono stati confrontati."
 	},
 	"notRead": "Non letti: {names}.",
 	"keyProblem": "Impossibile usare la tua chiave: {problem}",
@@ -58,8 +64,11 @@
 	"page": {
 		"title": "Piano di contenuti per {name}",
 		"madeOn": "Aggiornato il {date}",
+		"todo": "Quello che puoi fare solo tu",
 		"own": "I tuoi post andati meglio",
 		"ownAbout": "Ognuno è confrontato con il solito di quell'account.",
+		"kinds": "Quali tipi di post funzionano",
+		"kindsAbout": "Cosa ottiene di solito un post di ogni tipo, rispetto al solito del suo account. Un tipo compare da cinque post in su.",
 		"market": "I migliori post del tuo mercato",
 		"marketAbout": "Post pubblici di account del tuo settore andati meglio, rispetto al solito di ogni account.",
 		"ideas": "Cosa pubblicare ora",
@@ -173,6 +182,12 @@
 	"saving": "Salvataggio…",
 	"saved": "Salvato.",
 	"made": "L'analisi è pronta.",
+	"see": "Vedi il piano",
+	"scripts": {
+		"writing": "Claude sta scrivendo un copione per ogni idea. Tieni aperta questa pagina finché non sono pronti.",
+		"ready": "I copioni delle idee sono pronti.",
+		"failed": "I copioni delle idee non sono stati completati. Ognuno si può scrivere anche più tardi, quando crei il suo video."
+	},
 	"costFree": "Questa è gratuita: usa la chiave Claude di questo sito. Puoi cambiarne l'argomento una volta gratis. Le successive usano le tue chiavi.",
 	"freeNewsletter": "La tua prima analisi è gratuita con la nostra newsletter: i tuoi post, i tuoi concorrenti e idee per i prossimi post. Le successive usano le tue chiavi Claude e Apify.",
 	"joinNewsletter": "Inviatemi la newsletter. Posso annullare l'iscrizione in qualsiasi momento.",

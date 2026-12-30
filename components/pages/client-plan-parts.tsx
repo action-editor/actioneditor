@@ -2,13 +2,14 @@
 
 /**
  * The parts of a plan's research on a page (lib/pages/blocks/client-plan.ts): their posts, their
- * market's, who to learn from, ideas. What it says of posts and pages came from the web, so it is
+ * market's, which kinds of them work, who to learn from, ideas, what is theirs to do. What it says of posts and pages came from the web, so it is
  * shown as text, every address is a plain link, and a post is framed only by its own network
  * (lib/pages/embeds.ts). `page` props (title, sub) are the site owner's words.
  */
 
 import { useFormatter, useTranslations } from "use-intl";
 import { type ReactNode, useState } from "react";
+import { HowBuilt, KindScores } from "@/components/plans/post-study";
 import { helpFor, type PlanResearch } from "@/lib/business/client-plan";
 import type { RankedPost } from "@/lib/business/plan";
 import { useFilmBy } from "@/lib/i18n/use-film-by";
@@ -40,7 +41,7 @@ function Post({ post, embedded }: { post: RankedPost; embedded: boolean }) {
 	return (
 		<li className="ael-cp-post">
 			<div className="ael-cp-post-top">
-				<p className="ael-cp-small">{[profilePlatformLabel(post.platform), post.account].filter(Boolean).join(" · ")}</p>
+				<p className="ael-cp-small">{[profilePlatformLabel(post.platform), post.account, post.kind].filter(Boolean).join(" · ")}</p>
 				{post.times === null ? null : <p className="ael-cp-times">{t("times", { times: post.times })}</p>}
 				<p className="ael-cp-small">{NUMBERS.flatMap((n) => (post[n] === null ? [] : [t(n, { count: post[n] ?? 0 })])).join(" · ")}</p>
 			</div>
@@ -50,7 +51,28 @@ function Post({ post, embedded }: { post: RankedPost; embedded: boolean }) {
 					{t("web")} <Out inText href={post.sourceUrl}>{plan("source")}</Out>
 				</p>
 			) : null}
+			{post.built ? <HowBuilt built={post.built} className="ael-cp-script" /> : null}
 		</li>
+	);
+}
+
+/** Which kinds of post work for them and for others, by the numbers of five posts or more. */
+function Kinds({ plan, max }: { plan: PlanResearch; max: number }) {
+	const t = useTranslations("business.kinds");
+	return (
+		<ul className="ael-cp-watch">
+			{(plan.report.kinds ?? []).slice(0, max).map((kind) => (
+				<li key={kind.name}>
+					<div>
+						<h3>{kind.name}</h3>
+						{kind.next ? <p className="ael-cp-next">{t(`next.${kind.next}`)}</p> : null}
+					</div>
+					<div>
+						<KindScores kind={kind} />
+					</div>
+				</li>
+			))}
+		</ul>
 	);
 }
 
@@ -119,6 +141,7 @@ function Accounts({ plan }: { plan: PlanResearch }) {
 
 function Watch({ plan, max }: { plan: PlanResearch; max: number }) {
 	const t = useTranslations("clientPlans.page");
+	const accounts = useTranslations("business.accounts");
 	const format = useFormatter();
 	return (
 		<ul className="ael-cp-watch">
@@ -128,7 +151,7 @@ function Watch({ plan, max }: { plan: PlanResearch; max: number }) {
 						<h3>
 							<Out href={a.profileUrl}>{a.name}</Out>
 						</h3>
-						<p className="ael-cp-small">{[profilePlatformLabel(a.platform), a.lastPostOn && t("lastPost", { date: format.dateTime(new Date(a.lastPostOn), { dateStyle: "medium", timeZone: "UTC" }) })].filter(Boolean).join(" · ")}</p>
+						<p className="ael-cp-small">{[profilePlatformLabel(a.platform), a.lastPostOn && t("lastPost", { date: format.dateTime(new Date(a.lastPostOn), { dateStyle: "medium", timeZone: "UTC" }) }), a.usualViews && accounts("usualViews", { count: a.usualViews })].filter(Boolean).join(" · ")}</p>
 					</div>
 					<div>
 						{a.style ? <p>{a.style}</p> : null}
@@ -216,6 +239,16 @@ function Ideas({ plan, max, helped, addIdea, videos }: { plan: PlanResearch; max
 	);
 }
 
+function Todo({ plan, max }: { plan: PlanResearch; max: number }) {
+	return (
+		<ol className="ael-cp-todo">
+			{(plan.report.todo ?? []).slice(0, max).map((what) => (
+				<li key={what}>{what}</li>
+			))}
+		</ol>
+	);
+}
+
 function Rules({ plan, max }: { plan: PlanResearch; max: number }) {
 	const business = useTranslations("business.plan");
 	return (
@@ -233,8 +266,12 @@ function Rules({ plan, max }: { plan: PlanResearch; max: number }) {
 export function planHas(plan: PlanResearch, part: string): boolean {
 	const { report } = plan;
 	switch (part) {
+		case "todo":
+			return Boolean(report.todo?.length);
 		case "own":
 			return report.ownPosts.length > 0;
+		case "kinds":
+			return Boolean(report.kinds?.length);
 		case "market":
 			return report.marketPosts.length > 0;
 		case "watch":
@@ -250,8 +287,12 @@ export function planHas(plan: PlanResearch, part: string): boolean {
 
 export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea, videos }: { plan: PlanResearch; part: string; max: number; embedded: boolean; helped: boolean; addIdea?: AddIdea; videos?: Videos }) {
 	switch (part) {
+		case "todo":
+			return <Todo plan={plan} max={max} />;
 		case "accounts":
 			return <Accounts plan={plan} />;
+		case "kinds":
+			return <Kinds plan={plan} max={max} />;
 		case "own":
 		case "market":
 			return (

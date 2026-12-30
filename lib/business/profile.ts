@@ -45,6 +45,8 @@ export interface IndustryAccount {
 	/** What it does well in its videos or posts, and the day of the newest one seen (YYYY-MM-DD); empty when the search did not show it. */
 	style: string;
 	lastPostOn: string;
+	/** The views its posts usually get, as of when they were last read; null when they were not, or show none. */
+	usualViews: number | null;
 }
 
 /** Everywhere: the area an international search is kept under. */

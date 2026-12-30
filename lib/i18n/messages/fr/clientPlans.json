@@ -4,10 +4,12 @@
 	"cost": "L'analyse se fait seulement quand vous appuyez sur le bouton, avec votre propre clé Claude. Claude la facture sur votre compte.",
 	"costShared": "L'analyse se fait seulement quand vous appuyez sur le bouton, avec une clé Claude que quelqu'un a partagée avec vous. C'est cette personne qui paie Claude.",
 	"costSite": "L'analyse se fait seulement quand vous appuyez sur le bouton, avec la clé Claude de ce site.",
-	"apifyOwn": "Les publications sont lues avec votre propre clé Apify. Apify le facture sur votre compte.",
-	"apifyShared": "Les publications sont lues avec une clé Apify que quelqu'un a partagée avec vous. C'est cette personne qui paie Apify.",
+	"apifyOwn": "Les publications sont lues avec votre propre clé Apify. Apify le facture sur votre compte, environ {usd} au maximum.",
+	"apifyShared": "Les publications sont lues avec une clé Apify que quelqu'un a partagée avec vous. C'est cette personne qui paie Apify, environ {usd} au maximum.",
+	"firstReading": "Ce site paie la première lecture de vos publications.",
 	"needClaude": "Pour lancer une analyse, ajoutez votre propre clé Claude dans <keys>Paramètres → Clés</keys>.",
 	"needApify": "Pour inclure les publications et leurs vues, ajoutez aussi votre propre clé Apify dans <keys>Paramètres → Clés</keys>.",
+	"needApifyMarket": "Pour inclure les publications d'autres comptes et leurs vues, ajoutez aussi votre propre clé Apify dans <keys>Paramètres → Clés</keys>.",
 	"website": "Site web",
 	"accounts": "Profils sociaux",
 	"accountsAbout": "Une adresse par ligne, {max} au maximum.",
@@ -35,15 +37,19 @@
 	"update": "La relancer",
 	"steps": {
 		"accounts": "Étape {n} sur {total} : recherche des meilleurs comptes du secteur. Gardez cette page ouverte.",
+		"search": "Étape {n} sur {total} : recherche des publications les plus vues du secteur. Gardez cette page ouverte.",
 		"posts": "Étape {n} sur {total} : lecture des publications. Gardez cette page ouverte.",
 		"market": "Étape {n} sur {total} : lecture des publications d'autres comptes du secteur. Gardez cette page ouverte.",
+		"study": "Étape {n} sur {total} : analyse des types de publications qui marchent. Gardez cette page ouverte.",
 		"plan": "Étape {n} sur {total} : Claude rédige l'analyse. Cela peut prendre cinq minutes.",
 		"business": "Étape {n} sur {total} : lecture des pages pour voir de quoi elles parlent. Gardez cette page ouverte."
 	},
 	"skipped": {
 		"accounts": "Aucun nouveau compte n'a été recherché.",
+		"search": "Les publications les plus vues n'ont pas été recherchées.",
 		"posts": "Les publications n'ont pas été relues.",
-		"market": "Les publications des autres comptes n'ont pas été relues."
+		"market": "Les publications des autres comptes n'ont pas été relues.",
+		"study": "Les types de publications n'ont pas été comparés."
 	},
 	"notRead": "Non lus : {names}.",
 	"keyProblem": "Votre clé n'a pas pu être utilisée : {problem}",
@@ -58,8 +64,11 @@
 	"page": {
 		"title": "Plan de contenu pour {name}",
 		"madeOn": "Mis à jour le {date}",
+		"todo": "Ce qui ne dépend que de vous",
 		"own": "Vos publications qui ont le mieux marché",
 		"ownAbout": "Chacune est comparée à l'habitude de ce compte.",
+		"kinds": "Quels types de publications marchent",
+		"kindsAbout": "Ce qu'obtient en général une publication de chaque type, par rapport à l'habitude de son compte. Un type apparaît à partir de cinq publications.",
 		"market": "Les meilleures publications de votre marché",
 		"marketAbout": "Publications publiques de comptes de votre secteur qui ont le mieux marché, par rapport à l'habitude de chaque compte.",
 		"ideas": "Quoi publier ensuite",
@@ -173,6 +182,12 @@
 	"saving": "Enregistrement…",
 	"saved": "Enregistré.",
 	"made": "L'analyse est terminée.",
+	"see": "Voir le plan",
+	"scripts": {
+		"writing": "Claude écrit un script pour chaque idée. Gardez cette page ouverte jusqu'à ce qu'ils soient prêts.",
+		"ready": "Les scripts des idées sont prêts.",
+		"failed": "Les scripts des idées n'ont pas été terminés. Chacun peut encore être écrit plus tard, quand vous créez sa vidéo."
+	},
 	"costFree": "Celle-ci est gratuite : elle utilise la clé Claude de ce site. Vous pouvez changer son sujet une fois gratuitement. Les suivantes utilisent vos propres clés.",
 	"freeNewsletter": "Votre première analyse est gratuite avec notre newsletter : vos publications, vos concurrents et des idées pour vos prochaines publications. Les suivantes utilisent vos propres clés Claude et Apify.",
 	"joinNewsletter": "Envoyez-moi la newsletter. Je peux me désabonner à tout moment.",

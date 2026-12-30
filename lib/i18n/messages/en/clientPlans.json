@@ -4,10 +4,12 @@
 	"cost": "The analysis runs only when you press the button, on your own Claude key. Claude charges your account for it.",
 	"costShared": "The analysis runs only when you press the button, on a Claude key somebody shared with you. They pay Claude for it.",
 	"costSite": "The analysis runs only when you press the button, on this site's Claude key.",
-	"apifyOwn": "Posts are read with your own Apify key. Apify charges your account for it.",
-	"apifyShared": "Posts are read with an Apify key somebody shared with you. They pay Apify for it.",
+	"apifyOwn": "Posts are read with your own Apify key. Apify charges your account for it, about {usd} at most.",
+	"apifyShared": "Posts are read with an Apify key somebody shared with you. They pay Apify for it, about {usd} at most.",
+	"firstReading": "This site pays for the first reading of your own posts.",
 	"needClaude": "To run an analysis, add your own Claude key under <keys>Settings → Keys</keys>.",
 	"needApify": "To include posts with their view counts, add your own Apify key under <keys>Settings → Keys</keys> too.",
+	"needApifyMarket": "To include other accounts' posts with their view counts, add your own Apify key under <keys>Settings → Keys</keys> too.",
 	"website": "Website",
 	"accounts": "Social profiles",
 	"accountsAbout": "One address on each line, {max} at most.",
@@ -35,15 +37,19 @@
 	"update": "Run it again",
 	"steps": {
 		"accounts": "Step {n} of {total}: finding top accounts in this industry. Keep this page open.",
+		"search": "Step {n} of {total}: searching for the most watched posts in this industry. Keep this page open.",
 		"posts": "Step {n} of {total}: reading posts. Keep this page open.",
 		"market": "Step {n} of {total}: reading the posts of other accounts in this industry. Keep this page open.",
+		"study": "Step {n} of {total}: working out which kinds of post do well. Keep this page open.",
 		"plan": "Step {n} of {total}: Claude is writing it up. This can take five minutes.",
 		"business": "Step {n} of {total}: reading the pages to see what they are about. Keep this page open."
 	},
 	"skipped": {
 		"accounts": "No new top accounts were looked up.",
+		"search": "The most watched posts were not searched for.",
 		"posts": "The posts were not read again.",
-		"market": "The posts of other accounts were not read again."
+		"market": "The posts of other accounts were not read again.",
+		"study": "The kinds of post were not compared."
 	},
 	"notRead": "Not read: {names}.",
 	"keyProblem": "Your key could not be used: {problem}",
@@ -58,8 +64,11 @@
 	"page": {
 		"title": "Content plan for {name}",
 		"madeOn": "Updated {date}",
+		"todo": "What only you can do",
 		"own": "Your posts that did best",
 		"ownAbout": "Each is measured against what that account usually gets.",
+		"kinds": "Which kinds of post work",
+		"kindsAbout": "What a post of each kind usually gets, against its account's usual. A kind is listed from five posts on.",
 		"market": "Top posts in your market",
 		"marketAbout": "Public posts from accounts in your industry that did best, against what each account usually gets.",
 		"ideas": "What to post next",
@@ -173,6 +182,12 @@
 	"saving": "Saving…",
 	"saved": "Saved.",
 	"made": "The analysis is done.",
+	"see": "See the plan",
+	"scripts": {
+		"writing": "Claude is writing a script for each idea. Keep this page open until they are ready.",
+		"ready": "The scripts of the ideas are ready.",
+		"failed": "The scripts of the ideas were not finished. Each can still be written later, when you make its video."
+	},
 	"costFree": "This one is free: it runs on this site's Claude key. You can change its direction once for free. Later ones run on your own keys.",
 	"freeNewsletter": "Your first analysis is free with our newsletter: your posts, your competitors and ideas for what to post next. Later ones run on your own Claude and Apify keys.",
 	"joinNewsletter": "Send me the newsletter. I can leave it any time.",

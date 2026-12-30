@@ -1,7 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { LENGTHS } from "@/lib/business/idea-video";
 import { ideaVideos, saveDraft, writeScripts } from "@/lib/business/idea-video-store";
-import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/locales";
+import { languageToWrite } from "@/lib/i18n/locales";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
 import { type OpenPlan, openPlan } from "@/lib/pages/plan-access";
 import { SiteAiError } from "@/lib/site-ai";
@@ -33,12 +33,11 @@ export async function POST(request: AppRequest, { params }: Params) {
 	if (open instanceof Response) return open;
 	const { db, viewer, page, id } = open;
 	const body = (await request.json().catch(() => null)) as { opening?: unknown; length?: unknown; locale?: unknown } | null;
-	const locale = isLocale(body?.locale) ? body.locale : DEFAULT_LOCALE;
 	try {
 		await writeScripts(db, viewer, page.id, id, {
 			...(typeof body?.opening === "string" ? { opening: body.opening } : {}),
 			length: LENGTHS.find((l) => l === body?.length) ?? 30,
-			language: new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "English",
+			language: languageToWrite(body?.locale),
 		});
 		return Response.json(await ideaVideos(db, viewer, open));
 	} catch (err) {

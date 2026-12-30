@@ -51,6 +51,7 @@
 		"followName": "{name} をフォロー",
 		"followed": "フォロー中に追加済み",
 		"lastPost": "確認できた最新の投稿: {date}",
+		"usualViews": "普段は 1 投稿あたり {count, number, ::compact-short} 回表示",
 		"style": "スタイル: {style}"
 	},
 	"plan": {
@@ -99,15 +100,32 @@
 		"few": "過去 6 か月で目立って伸びた投稿はまだありません。",
 		"readOwn": "{count, plural, other {# 件のアカウントの投稿を読む}}",
 		"readMarket": "{count, plural, other {# 件の上位アカウントの投稿を読む}}",
+		"findMarket": "人気の投稿を探して読む",
 		"cost": "Apify クレジットを使います。最大で約 {usd} です。",
 		"costShared": "キーを共有した人の Apify クレジットを使います。最大で約 {usd} です。",
+		"free": "この最初の読み取りは、このサイトが費用を負担します。",
 		"apifyOwn": "{count, plural, other {あと # 件のアカウントは Apify キーで読めます。設定 → キーで追加し、アカウントに保存してください。}}",
 		"apifyMarket": "{count, plural, other {# 件の上位アカウントは Apify キーで読めます。設定 → キーで追加し、アカウントに保存してください。}}",
 		"readAt": "{date} に読み取り",
 		"reading": "投稿を読み取っています。数分かかることがあります。",
 		"notRead": "読み取れませんでした: {names}",
 		"failed": "投稿を読み取れませんでした。後でもう一度お試しください。",
-		"web": "Claude がウェブで見つけた数字です。古い可能性があります。"
+		"web": "Claude がウェブで見つけた数字です。古い可能性があります。",
+		"built": {
+			"title": "どう作られているか",
+			"opening": "始まり方",
+			"story": "内容の流れ",
+			"ask": "最後の呼びかけ"
+		}
+	},
+	"kinds": {
+		"own": "あなたの投稿：普段の <b>{times, number} 倍</b>（{count, number} 件）",
+		"market": "同じ市場の他のアカウント：普段の <b>{times, number} 倍</b>（{count, number} 件）",
+		"next": {
+			"more": "もっと増やしましょう",
+			"less": "減らしましょう",
+			"try": "試してみましょう"
+		}
 	},
 	"cards": {
 		"search": "案を検索",

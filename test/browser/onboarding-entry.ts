@@ -94,6 +94,13 @@ function PlanPage(): React.ReactElement | null {
 	return state && React.createElement(React.Fragment, null, React.createElement(ContentPlanTab, { state, onState: setState, onFollow: follow, onStart: setRequest, onIndustry: () => setRequest("industry") }), React.createElement("output", null, request));
 }
 
+/** Asked again, its server gives what the test answers at /plan-page. */
+function PlanAt({ found: first, ...props }: React.ComponentProps<typeof PlanClient>): React.ReactElement {
+	const [found, setFound] = React.useState(first);
+	const onNews = React.useCallback(() => void fetch("/plan-page").then(async (res) => setFound(await res.json())), []);
+	return React.createElement(PlanClient, { ...props, found, onNews });
+}
+
 /** The page at /plan/<name>, with what its server gave this visitor. */
 function mountPlan(theme: "light" | "dark", props: React.ComponentProps<typeof PlanClient>): void {
 	document.documentElement.lang = "en";
@@ -101,7 +108,7 @@ function mountPlan(theme: "light" | "dark", props: React.ComponentProps<typeof P
 	document.documentElement.style.colorScheme = theme;
 	const host = document.createElement("div");
 	document.body.appendChild(host);
-	createRoot(host).render(React.createElement(IntlProvider, { locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>, React.createElement(PlanClient, props)));
+	createRoot(host).render(React.createElement(IntlProvider, { locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>, React.createElement(PlanAt, props)));
 }
 
 /** A pipeline's Plan link, as its drawer shows it. */

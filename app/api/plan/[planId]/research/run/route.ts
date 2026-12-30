@@ -2,15 +2,15 @@ import type { AppRequest } from "@/src/web/http";
 import { CLIENT_STEPS } from "@/lib/business/client-plan";
 import { researchState, runResearchStep } from "@/lib/business/client-plan-store";
 import { announcePlans } from "@/lib/business/plan-mail";
-import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/locales";
+import { languageToWrite } from "@/lib/i18n/locales";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
 import { openPlan } from "@/lib/pages/plan-access";
 import { SiteAiError } from "@/lib/site-ai";
 import { waitUntil } from "@/lib/util/wait-until";
 
 /**
- * POST { step: "business" | "accounts" | "posts" | "market" | "plan", locale } → ResearchState with `failed`, the
- * accounts whose posts could not be read. One step of making a plan page's research, for someone with an
+ * POST { step: one of CLIENT_STEPS, locale } → ResearchState with `failed`, the accounts whose posts could
+ * not be read. One step of making a plan page's research, for someone with an
  * account, on their own Claude and Apify keys or the site's (ResearchState.claude); each takes up to a few
  * minutes. A key that cannot be used answers `key: true`; `problem` names what is missing or wrong: pages,
  * industry, running, or used, when the one the site gives was had.
@@ -23,9 +23,8 @@ export async function POST(request: AppRequest, { params }: { params: Promise<{ 
 	const body = (await request.json().catch(() => null)) as { step?: unknown; locale?: unknown } | null;
 	const step = CLIENT_STEPS.find((s) => s === body?.step);
 	if (!step) return Response.json({ error: "Say which step." }, { status: 400 });
-	const locale = isLocale(body?.locale) ? body.locale : DEFAULT_LOCALE;
 	try {
-		const failed = await runResearchStep(db, viewer, page.id, step, new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "English");
+		const failed = await runResearchStep(db, viewer, page.id, step, languageToWrite(body?.locale));
 		if (step === "plan") waitUntil(announcePlans(db, viewer));
 		return Response.json({ ...(await researchState(db, viewer, page.id)), failed });
 	} catch (err) {

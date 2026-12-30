@@ -46,7 +46,12 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-ideas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
 .ael-c .ael-cp-ideas h3{font-size:20px}
 .ael-c .ael-cp-script summary{min-height:28px;color:${link};font-size:15px;font-weight:600;cursor:pointer}
-.ael-c .ael-cp-script ol{display:grid;gap:6px;margin:8px 0 0;padding-left:20px;font-size:15px;overflow-wrap:anywhere}
+.ael-c .ael-cp-script ol{display:grid;gap:6px;margin:8px 0 0;padding-left:20px;font-size:15px;overflow-wrap:anywhere;list-style:decimal}
+.ael-c .ael-cp-script dl{display:grid;gap:10px;margin:8px 0 0;font-size:15px;overflow-wrap:anywhere}
+.ael-c .ael-cp-script dt{color:${muted};font-size:13px;font-weight:600}
+.ael-c .ael-cp-script dd{margin:2px 0 0}
+.ael-c .ael-cp-next{color:${link};font-size:14px;font-weight:600}
+.ael-c .ael-cp-todo{display:grid;gap:12px;margin:0;padding-left:24px;font-size:17px;overflow-wrap:anywhere;list-style:decimal}
 .ael-c .ael-cp-help{margin-top:auto;padding-top:12px;border-top:1px solid ${border};color:${link};font-size:14px;font-weight:600}
 .ael-c .ael-cp-count{font-weight:600}
 .ael-c .ael-cp-count+*{margin-top:20px}

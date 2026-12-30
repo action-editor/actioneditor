@@ -35,7 +35,7 @@ import {
 } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
 import { createContext, Fragment, type ReactNode, useCallback, useContext, useEffect, useId, useMemo, useRef, useState } from "react";
-import { PlanPageTools } from "@/components/pages/plan-page-tools";
+import { PLAN_ANCHOR, PlanPageTools } from "@/components/pages/plan-page-tools";
 import { WhoApproves } from "@/components/pages/plan-pipeline-parts";
 import { ReportPage } from "@/components/pages/report-page";
 import { SitePage } from "@/components/pages/site-page";
@@ -235,6 +235,8 @@ interface PlanClientProps {
 	found: (PlanFound & { view: SectionPageView }) | null;
 	/** What starting one comes with, while there is none. */
 	offer?: StartOffer;
+	/** Has `found` given again with what the server knows now. The page stays, with all that goes on in it. */
+	onNews?: () => void;
 }
 
 /** Whether the viewer changes the plan, or only reads it, comments and answers. */
@@ -246,7 +248,7 @@ const ApprovalContext = createContext<Parameters<typeof WhoApproves>[0]["plan"]>
 /** What visitors may add here (/admin → Pages → Page kinds); everything, as before, when the page has no settings. */
 const VisitorRulesContext = createContext<VisitorRules>({ comments: true, contentRows: true, blocks: [] });
 
-export function PlanClient({ planId, found, offer }: PlanClientProps) {
+export function PlanClient({ planId, found, offer, onNews = () => window.location.reload() }: PlanClientProps) {
 	const [detail, setDetail] = useState<PromotionPlanDetail | null>(found?.detail ?? null);
 
 	const refreshDetail = useCallback(async () => {
@@ -285,7 +287,7 @@ export function PlanClient({ planId, found, offer }: PlanClientProps) {
 		>
 			<CanEditContext.Provider value={page.edit}>
 				<ApprovalContext.Provider value={{ approve, approvers, pipeline, signedIn, signInHref: guestSignInHref({ next: `/plan/${planId}` }) }}>
-					<PlanView planId={planId} detail={detail} setDetail={setDetail} refreshDetail={refreshDetail} view={view} page={page} />
+					<PlanView planId={planId} detail={detail} setDetail={setDetail} refreshDetail={refreshDetail} view={view} page={page} onNews={onNews} />
 				</ApprovalContext.Provider>
 			</CanEditContext.Provider>
 		</VisitorRulesContext.Provider>
@@ -347,20 +349,24 @@ interface PlanViewProps {
 	refreshDetail: () => Promise<void>;
 	view: SectionPageView;
 	page: PlanPageData;
+	onNews: () => void;
 }
 
-function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded }: PlanViewProps) {
+function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded, onNews }: PlanViewProps) {
 	const { plan } = detail;
 	const t = useTranslations("publicPages.planClient");
 	const seedWords = useTranslations("clientPlans.page");
 	const format = useFormatter();
 	const [page, setPage] = useState(loaded);
 	const [ideaVideos, setIdeaVideos] = useState<BlockViewContext["ideaVideos"]>();
-	const mayMake = page.edit && page.signedIn && page.research !== null;
-	useEffect(() => {
+	const readVideos = useCallback(() => {
 		// Without them the ideas are there as before.
-		if (mayMake) loadIdeaVideos(planId).then((got) => setIdeaVideos({ ...got, plan: planId }), () => undefined);
-	}, [mayMake, planId]);
+		loadIdeaVideos(planId).then((got) => setIdeaVideos({ ...got, plan: planId }), () => undefined);
+	}, [planId]);
+	useEffect(() => {
+		setPage(loaded);
+		if (loaded.edit && loaded.signedIn && loaded.research) readVideos();
+	}, [loaded, readVideos]);
 	/** The blocks being edited. */
 	const [draft, setDraft] = useState<PageBlock[] | null>(null);
 	const [pageSaved, setPageSaved] = useState(false);
@@ -848,71 +854,36 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 				setPageSaved(true);
 				change(() => saved);
 			}}
+			onNews={onNews}
+			onScripts={readVideos}
 		/>
 	) : null;
 	const header = shown && !edit ? null : <HeaderBar planId={planId} title={plan.title} onRenameTitle={(v) => patchPlan({ title: v })} onRefresh={() => refreshDetail()} saveStatus={saveStatus} />;
 	const visitors = <PlanVisitorBlocks planId={planId} view={view} switches={plan.visitors} canRemove={edit} />;
 	const switches = edit && view.siteVisitors ? <PlanVisitorSwitchesBox site={view.siteVisitors} switches={plan.visitors ?? {}} onChange={(visitors) => patchPlan({ visitors })} /> : null;
 
-	if (shown) {
-		const site = (
-			<SeparateCommentsContext.Provider value={separateComments}>
-				<SitePage
-					title={client ? fillWords(client.title || seedWords("title", { name: words.name }), words) : header && !draft ? "" : plan.title}
-					blocks={shown}
-					header={client?.header ?? null}
-					footer={client?.footer ?? null}
-					openHref={client?.links.openHref}
-					mcpUrl={client?.links.mcpUrl}
-					clientPlan={research ?? undefined}
-					packages={page.packages}
-					plan={onPage}
-					planSections={sectionViews}
-					addIdea={edit ? addIdea : undefined}
-					ideaVideos={ideaVideos}
-					notices={[client !== null && page.blocks === null && client.draft ? t("page.draftLayout") : "", page.on ? (empty ? t("page.empty") : "") : t("page.linkOff")].filter(Boolean)}
-					wide
-				/>
-			</SeparateCommentsContext.Provider>
-		);
-		return (
-			// The site's blocks have the site's colours, light in either theme, so the parts around them do too (plan.css).
-			<div data-plan-light className="light min-h-screen bg-gray-2">
-				<div className={draft ? "lg:grid lg:grid-cols-[minmax(320px,26rem)_minmax(0,1fr)]" : ""}>
-					<div data-plan-root className={`font-sans text-gray-12 ${header || tools ? "p-4" : ""} ${draft ? "lg:sticky lg:top-0 lg:max-h-screen lg:self-start lg:overflow-y-auto" : "md:px-8"}`}>
-						<div className="mx-auto max-w-6xl space-y-4">
-							{draft ? null : header}
-							{tools}
-						</div>
-					</div>
-					<div className="min-w-0">{site}</div>
-				</div>
-				{draft ? null : (
-					<div data-plan-root className="px-6 pb-10 font-sans text-gray-12">
-						<div className="mx-auto max-w-ui-984 space-y-8">
-							{visitors}
-							{switches}
-							{page.report ? <ReportPage plan={planId} /> : null}
-						</div>
-					</div>
-				)}
-				{!header && saveStatus.state === "error" ? (
-					<p role="alert" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-red-6 bg-red-2 px-4 py-2 text-2 text-red-11 shadow-lg">
-						{saveStatus.message ?? t("save.failed")}
-					</p>
-				) : null}
-			</div>
-		);
-	}
-
-	return (
-		<div
-			data-plan-root
-			className="min-h-screen bg-gray-2 p-4 md:p-8 font-sans text-gray-12"
-		>
-			<div className="max-w-6xl mx-auto space-y-8">
-				{header}
-				{tools}
+	const site = shown ? (
+		<SeparateCommentsContext.Provider value={separateComments}>
+			<SitePage
+				title={client ? fillWords(client.title || seedWords("title", { name: words.name }), words) : header && !draft ? "" : plan.title}
+				blocks={shown}
+				header={client?.header ?? null}
+				footer={client?.footer ?? null}
+				openHref={client?.links.openHref}
+				mcpUrl={client?.links.mcpUrl}
+				clientPlan={research ?? undefined}
+				packages={page.packages}
+				plan={onPage}
+				planSections={sectionViews}
+				addIdea={edit ? addIdea : undefined}
+				ideaVideos={ideaVideos}
+				notices={[client !== null && page.blocks === null && client.draft ? t("page.draftLayout") : "", page.on ? (empty ? t("page.empty") : "") : t("page.linkOff")].filter(Boolean)}
+				wide
+			/>
+		</SeparateCommentsContext.Provider>
+	) : (
+		<div data-plan-root className="px-4 pb-4 font-sans text-gray-12 md:px-8 md:pb-8">
+			<div className="mx-auto max-w-6xl space-y-8">
 				{page.on ? null : (
 					<p role="status" className="rounded-lg border border-gray-6 bg-gray-1 p-4 text-2">
 						{t("page.linkOff")}
@@ -931,6 +902,38 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 				{visitors}
 				{switches}
 			</div>
+		</div>
+	);
+	const around = draft ? "lg:sticky lg:top-0 lg:max-h-screen lg:self-start lg:overflow-y-auto" : shown ? "md:px-8" : "md:p-8";
+	return (
+		// The site's blocks have the site's colours, light in either theme, so the parts around them do too (plan.css).
+		<div data-plan-light={shown ? true : undefined} className={`min-h-screen bg-gray-2 ${shown ? "light" : ""}`}>
+			<div className={draft ? "lg:grid lg:grid-cols-[minmax(320px,26rem)_minmax(0,1fr)]" : ""}>
+				{/* In one place whether there is a plan yet or not: what the tools are doing goes on when it comes. */}
+				<div data-plan-root className={`font-sans text-gray-12 ${header || tools ? "p-4" : ""} ${around}`}>
+					<div className="mx-auto max-w-6xl space-y-4">
+						{draft ? null : header}
+						{tools}
+					</div>
+				</div>
+				<div id={PLAN_ANCHOR} className="min-w-0">
+					{site}
+				</div>
+			</div>
+			{draft || !shown ? null : (
+				<div data-plan-root className="px-6 pb-10 font-sans text-gray-12">
+					<div className="mx-auto max-w-ui-984 space-y-8">
+						{visitors}
+						{switches}
+						{page.report ? <ReportPage plan={planId} /> : null}
+					</div>
+				</div>
+			)}
+			{!header && saveStatus.state === "error" ? (
+				<p role="alert" className="fixed bottom-4 left-1/2 z-50 -translate-x-1/2 rounded-lg border border-red-6 bg-red-2 px-4 py-2 text-2 text-red-11 shadow-lg">
+					{saveStatus.message ?? t("save.failed")}
+				</p>
+			) : null}
 		</div>
 	);
 }

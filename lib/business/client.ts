@@ -4,7 +4,7 @@ import type { ClientStep, ResearchState } from "./client-plan";
 import type { IdeaDraft, Length } from "./idea-video";
 import type { IdeaVideos } from "./idea-video-store";
 import type { WeeklyState } from "./plan-week";
-import type { ContentPlan, PlanState, PostNumbers, Vote } from "./plan";
+import type { ContentPlan, PlanState, PostNumbers, PostStep, Vote } from "./plan";
 import type { BusinessState, IndustryAccount, Option, Reach } from "./profile";
 
 const BUSINESS = "/api/account/business";
@@ -65,8 +65,12 @@ async function plan(answer: Promise<PlanState>): Promise<PlanState> {
 	return got;
 }
 export const loadPlan = () => plan(ask(PLAN));
-/** Takes a few minutes. */
-export const makePlan = (locale: string) => plan(ask(PLAN, "POST", { locale }));
+/** Has Claude see which kinds of post work, then write the plan. Takes a few minutes. */
+export async function makePlan(locale: string): Promise<PlanState> {
+	// A request of its own: the two together outlast one. A plan can do without it.
+	await ask(PLAN, "POST", { locale, study: true }).catch(() => null);
+	return plan(ask(PLAN, "POST", { locale }));
+}
 /** A line of the plan a pipeline is steered by: "" when it is someone else's or cannot be read. */
 export async function planLineFor(listId: string, lineOf: (plan: ContentPlan | null) => string): Promise<string> {
 	const got = await ask<{ plan: ContentPlan | null }>(`${PLAN}?${new URLSearchParams({ steer: listId })}`).catch(() => null);
@@ -81,9 +85,18 @@ async function posts(answer: Promise<PostNumbers>): Promise<PostNumbers> {
 	if (!Array.isArray(got?.own?.posts) || !Array.isArray(got.market?.posts)) throw new Error("no posts");
 	return got;
 }
-export const loadPosts = () => posts(ask("/api/research/posts"));
-/** Takes up to a few minutes, and may use their Apify credit. */
-export const readPosts = (which: "own" | "market") => posts(ask("/api/research/posts", "POST", { which }));
+const POSTS = "/api/research/posts";
+export const loadPosts = (locale: string) => posts(ask(`${POSTS}?${new URLSearchParams({ locale })}`));
+/** One step of reading posts. Takes up to a few minutes, and may use their Apify credit. */
+const readStep = (step: PostStep, locale: string) => posts(ask(POSTS, "POST", { step, locale }));
+/** Reads the person's own posts, or their market's: what a search of it finds first, then how the best are built. */
+export async function readPosts(which: "own" | "market", locale: string): Promise<PostNumbers> {
+	if (which === "own") return readStep("own", locale);
+	// The posts are there without these two.
+	await readStep("search", locale).catch(() => null);
+	const read = await readStep("market", locale);
+	return { ...(await readStep("videos", locale).catch(() => read)), failed: read.failed };
+}
 
 /** The research of the plan page at /plan/<name>. */
 const researchOf = (plan: string) => `/api/plan/${encodeURIComponent(plan)}/research`;

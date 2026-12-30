@@ -51,6 +51,7 @@
 		"followName": "Seguir {name}",
 		"followed": "Em Seguindo",
 		"lastPost": "última publicação vista: {date}",
+		"usualViews": "normalmente {count, number, ::compact-short} visualizações por publicação",
 		"style": "Estilo: {style}"
 	},
 	"plan": {
@@ -99,15 +100,32 @@
 		"few": "Nenhuma publicação dos últimos seis meses se destaca ainda.",
 		"readOwn": "{count, plural, one {Ler publicações de # conta} other {Ler publicações de # contas}}",
 		"readMarket": "{count, plural, one {Ler publicações de # conta de destaque} other {Ler publicações de # contas de destaque}}",
+		"findMarket": "Encontrar e ler as melhores publicações",
 		"cost": "Usa seu crédito da Apify, cerca de {usd} no máximo.",
 		"costShared": "Usa crédito da Apify de quem compartilhou a chave, cerca de {usd} no máximo.",
+		"free": "Esta primeira leitura é paga por este site.",
 		"apifyOwn": "{count, plural, one {Mais # conta pode ser lida com sua chave da Apify. Adicione-a em Configurações → Chaves, salva na sua conta.} other {Mais # contas podem ser lidas com sua chave da Apify. Adicione-a em Configurações → Chaves, salva na sua conta.}}",
 		"apifyMarket": "{count, plural, one {# conta de destaque pode ser lida com sua chave da Apify. Adicione-a em Configurações → Chaves, salva na sua conta.} other {# contas de destaque podem ser lidas com sua chave da Apify. Adicione-a em Configurações → Chaves, salva na sua conta.}}",
 		"readAt": "Lido em {date}",
 		"reading": "Lendo publicações. Pode levar alguns minutos.",
 		"notRead": "Não lidas: {names}",
 		"failed": "As publicações não foram lidas. Tente mais tarde.",
-		"web": "Encontrado na web por Claude. Pode estar desatualizado."
+		"web": "Encontrado na web por Claude. Pode estar desatualizado.",
+		"built": {
+			"title": "Como é construída",
+			"opening": "Como começa",
+			"story": "O que acontece",
+			"ask": "O que pede"
+		}
+	},
+	"kinds": {
+		"own": "As suas: <b>{times, number}×</b> o normal, {count, number} publicações",
+		"market": "Outras contas do seu mercado: <b>{times, number}×</b> o normal, {count, number} publicações",
+		"next": {
+			"more": "Faça mais destas",
+			"less": "Faça menos destas",
+			"try": "Experimente uma destas"
+		}
 	},
 	"cards": {
 		"search": "Buscar ideias",

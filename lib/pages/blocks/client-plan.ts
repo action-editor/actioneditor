@@ -2,8 +2,10 @@ import { defineBlock } from "./define";
 
 export const CLIENT_PLAN_PARTS = [
 	{ value: "summary", label: "Summary and profiles" },
+	{ value: "todo", label: "What only they can do" },
 	{ value: "accounts", label: "Their pages: what is there, what works, what to fix" },
 	{ value: "own", label: "Their best posts" },
+	{ value: "kinds", label: "Which kinds of post work" },
 	{ value: "market", label: "Top posts in their market" },
 	{ value: "watch", label: "Account Inspiration" },
 	{ value: "ideas", label: "Ideas to post" },

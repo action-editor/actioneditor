@@ -3,6 +3,7 @@
 import { Button } from "@actioneditor/ui";
 import { type ReactNode, useEffect, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "use-intl";
+import { KindScores } from "@/components/plans/post-study";
 import { findAccounts, loadPlan, loadPosts, makePlan } from "@/lib/business/client";
 import { type PlanIdea, type PlanState, type PostNumbers, planMarkdown } from "@/lib/business/plan";
 import type { IndustryAccount } from "@/lib/business/profile";
@@ -42,6 +43,7 @@ export function ContentPlanTab({
 	onIndustry: () => void;
 }) {
 	const t = useTranslations("business");
+	const page = useTranslations("clientPlans.page");
 	const format = useFormatter();
 	const filmBy = useFilmBy();
 	const locale = useLocale();
@@ -58,7 +60,8 @@ export function ContentPlanTab({
 		return () => clearInterval(timer);
 	}, [busy, state.running, onState]);
 
-	useEffect(() => void loadPosts().then(setNumbers, () => undefined), []);
+	// Again with each new plan: what kind each post is comes with it.
+	useEffect(() => void loadPosts(locale).then(setNumbers, () => undefined), [locale, state.madeAt]);
 
 	const update = async () => {
 		setBusy(true);
@@ -87,6 +90,7 @@ export function ContentPlanTab({
 			title: t("plan.title"),
 			accounts: t("plan.reviews"),
 			unread: t("plan.unread"),
+			todo: page("todo"),
 			watch: t("plan.watch"),
 			ideas: t("plan.ideas"),
 			rules: t("plan.rules"),
@@ -167,6 +171,31 @@ export function ContentPlanTab({
 			) : null}
 			{plan ? (
 				<>
+					{plan.kinds?.length ? (
+						<Part title={page("kinds")}>
+							<p className="text-1 text-text-secondary">{page("kindsAbout")}</p>
+							<ul className="flex flex-col gap-2">
+								{plan.kinds.map((kind) => (
+									<li key={kind.name} className="break-words rounded-lg border border-border p-3 text-1 text-text-primary">
+										<p className="text-2 font-medium">{kind.name}</p>
+										<KindScores kind={kind} />
+										{kind.next ? <p className="font-medium text-(--brand-text)">{t(`kinds.next.${kind.next}`)}</p> : null}
+									</li>
+								))}
+							</ul>
+						</Part>
+					) : null}
+					{plan.todo?.length ? (
+						<Part title={page("todo")}>
+							<ol className="flex list-decimal flex-col gap-1 pl-5">
+								{plan.todo.map((what) => (
+									<li key={what} className="break-words text-2 text-text-primary">
+										{what}
+									</li>
+								))}
+							</ol>
+						</Part>
+					) : null}
 					<Part title={t("plan.ideas")}>
 						<p className="break-words text-2 text-text-primary">{plan.summary}</p>
 						<IdeaCards ideas={plan.ideas} onChange={(ideas) => onState({ ...state, plan: { ...plan, ideas } })} onStart={(idea) => onStart(request(idea))} />

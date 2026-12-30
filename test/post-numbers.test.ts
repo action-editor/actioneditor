@@ -4,6 +4,7 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
+import { apify, type RunInput } from "./helpers/fake-apify";
 import { fakeTables } from "./helpers/fake-tables";
 import { apifyCost, apifyRecent, readApifyPosts } from "../integrations/apify";
 import { highLevelPosts } from "../integrations/highlevel/posts";
@@ -12,6 +13,8 @@ import { webPosts } from "../lib/business/answers";
 import type { RankedPost } from "../lib/business/plan";
 import { bestPosts, goneQuiet, inTurn, isStrong, keepWebPosts, marketPosts, postNumbers, postsToLearnFrom, rankPosts, readMarketPosts, readNext, readOwnPosts, readPublicPosts, recentPosts, shownPosts, withOlder } from "../lib/business/post-numbers";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
+import { seal } from "../lib/credentials/seal";
+import { saveSiteApify, siteApifySettings } from "../lib/site-ai/apify";
 
 process.env.CREDENTIALS_KEY = "test-credentials-key";
 const U = "00000000-0000-4000-8000-000000000001";
@@ -106,26 +109,6 @@ test("Upload-Post's list, then the numbers of each post; one without numbers sta
 	await assert.rejects(readUploadPostPosts("k", "jane", "tiktok", 5, async () => json({}, 401)), /401/);
 });
 
-type RunInput = { directUrls?: string[]; resultsLimit?: number; maxResults?: number; maxResultsShorts?: number };
-/** Apify: it starts a run, says how far one is when it is asked, and gives what it read. `says`: its answers to that, one after another. */
-function apify(read: (input: RunInput, url: string) => unknown[] | Response, says: Array<string | number> = ["SUCCEEDED"]) {
-	const sets: unknown[][] = [];
-	const answers = [...says];
-	return (async (input: RequestInfo | URL, init?: RequestInit) => {
-		const url = String(input);
-		assert.ok(url.startsWith("https://api.apify.com/v2/") && !url.includes("apify_api_"), url);
-		assert.match(new Headers(init?.headers).get("authorization") ?? "", /^Bearer apify_api_/);
-		const run = (n: string, status: string) => json({ data: { id: `run-${n}`, status, defaultDatasetId: `set-${n}` } });
-		if (init?.method === "POST") {
-			const items = read(JSON.parse(String(init.body)), url);
-			return items instanceof Response ? items : run(String(sets.push(items) - 1), "READY");
-		}
-		const n = url.match(/(?:run|set)-(\d+)/)?.[1] ?? "";
-		if (!url.includes("/actor-runs/")) return json(sets[Number(n)]);
-		const says = answers.length > 1 ? answers.shift() : answers[0];
-		return typeof says === "number" ? json({}, says) : run(n, String(says));
-	}) as typeof fetch;
-}
 const A = { handle: "a", url: "https://www.instagram.com/a" };
 
 test("an Apify run asks for a limited number of posts, with the key in the header only", async () => {
@@ -233,6 +216,103 @@ test("a shared key reads the same, and says that somebody else pays", async () =
 	assert.deepEqual([(await postNumbers(db.client, U)).hasApify, (await postNumbers(db.client, U)).sharedKey], [true, false]);
 });
 
+const SITE_KEY = "apify_api_site_0123456789abcdefghij";
+/** A site that pays for first readings, and somebody without a key who said yes to its newsletter. */
+function giving(site = {}, user = {}) {
+	const db = world();
+	db.tables.site_ai = [{ id: true, sealed_apify_key: seal("site-ai", "apify", SITE_KEY), apify_key_hint: "ghij", first_readings_on: true, first_readings_limit: 100, ...site }];
+	db.tables.users = [{ id: U, email_opt_in: true, ...user }];
+	db.tables.provider_usage = [];
+	return db;
+}
+/** Every platform answers, `each` posts of a profile; `keys`: which ones were used. */
+function playing(each = 4) {
+	const keys: string[] = [];
+	globalThis.fetch = apify((input, url, key) => {
+		keys.push(key);
+		runs.push(input);
+		const tiktok = url.includes("tiktok");
+		const who = tiktok ? (input.profiles as string[]) : (input.directUrls ?? []).map((u) => u.split("/").pop() ?? "");
+		return who.flatMap((name) => Array.from({ length: each }, (_, i) => (tiktok ? { id: `${name}-${i}`, authorMeta: { name }, playCount: 10, createTimeISO: ago(i) } : { id: `${name}-${i}`, ownerUsername: name, likesCount: 5, timestamp: ago(i) })));
+	});
+	return keys;
+}
+
+test("somebody without a key has their own posts read once on the site's, for a few cents, and nothing else", async () => {
+	const db = giving();
+	const keys = playing();
+	const own = async () => {
+		const { own: o, hasApify } = await postNumbers(db.client, U);
+		return [hasApify, o.accounts, o.free, o.needApify, o.usd];
+	};
+	assert.deepEqual(await own(), [false, 2, true, 0, 0]);
+	assert.deepEqual(await readMarketPosts(db.client, U), []);
+	assert.equal(runs.length, 0, "what others post is not on the site");
+	assert.deepEqual(await readOwnPosts(db.client, U), []);
+	assert.deepEqual([keys, runs.map((r) => r.resultsLimit ?? r.resultsPerPage), db.tables.own_posts.length], [[SITE_KEY, SITE_KEY], [27, 21], 8]);
+	const [used] = db.tables.provider_usage;
+	assert.deepEqual([db.tables.provider_usage.length, used.user_id, used.provider, used.capability, used.model, used.billed_to, used.output_units], [1, U, "apify", "first_reading", "instagram tiktok", "site_key", 8]);
+	assert.ok(Number(used.cost_cents) > 10 && Number(used.cost_cents) <= 20);
+	assert.deepEqual(await own(), [false, 0, false, 2, 0]);
+	await readOwnPosts(db.client, U);
+	assert.equal(runs.length, 2);
+	assert.ok(!JSON.stringify(db.tables).includes(SITE_KEY));
+});
+
+test("the site pays for nobody who has a key, said no to the newsletter or comes after its month is used up", async () => {
+	const keys = playing();
+	const month = [{ id: "x", user_id: OTHER, provider: "apify", capability: "first_reading", billed_to: "site_key", output_units: 0, created_at: ago(0) }];
+	for (const [site, user, usage] of [[{ first_readings_on: false }, {}, []], [{ sealed_apify_key: null }, {}, []], [{ first_readings_limit: 1 }, {}, month], [{}, { email_opt_in: null }, []], [{}, { email_opt_in: false }, []]] as const) {
+		const db = giving(site, user);
+		db.tables.provider_usage = [...usage];
+		assert.deepEqual([(await postNumbers(db.client, U)).own.free, await readOwnPosts(db.client, U), keys.length], [false, [], 0], JSON.stringify([site, user]));
+	}
+	const db = giving();
+	await addKey(db);
+	assert.equal((await postNumbers(db.client, U)).own.free, false);
+	await readOwnPosts(db.client, U);
+	assert.deepEqual([[...new Set(keys)], db.tables.provider_usage.length], [["apify_api_0123456789abcdefghij"], 0]);
+});
+
+test("a first reading that came to nothing can be tried again, three times in all", async () => {
+	const db = giving();
+	globalThis.fetch = apify(() => json({}, 402));
+	for (let i = 0; i < 4; i++) await readOwnPosts(db.client, U);
+	assert.deepEqual([db.tables.provider_usage.map((r) => r.output_units), (await postNumbers(db.client, U)).own.free], [[0, 0, 0], false]);
+	db.tables.provider_usage.pop();
+	playing();
+	await readOwnPosts(db.client, U);
+	assert.deepEqual([db.tables.provider_usage.map((r) => r.output_units), (await postNumbers(db.client, U)).own.free], [[0, 0, 8], false]);
+});
+
+test("of a business with many profiles the site reads four, and the others are named", async () => {
+	const db = giving();
+	playing();
+	const accounts = ["a", "b", "c", "d", "e"].map((handle) => ({ platform: "instagram", handle, profileUrl: `https://www.instagram.com/${handle}` }));
+	const got = await readPublicPosts(db.client, U, accounts);
+	assert.deepEqual([[...new Set(got.rows.map((r) => r.account_id))].length, got.failed, runs.map((r) => r.resultsLimit)], [4, ["e"], [13]]);
+	assert.ok(Number(db.tables.provider_usage[0].cost_cents) <= 20);
+});
+
+test("the site's Apify key is tried before it is kept, sealed, and never answered back", async () => {
+	const db = world();
+	db.tables.provider_usage = [{ id: "x", provider: "apify", billed_to: "site_key", created_at: ago(0) }, { id: "y", provider: "anthropic", billed_to: "site_key", created_at: ago(0) }];
+	let status = 401;
+	globalThis.fetch = (async (input: RequestInfo | URL) => (assert.match(String(input), /\/users\/me$/), json({ data: { id: "acc", username: "site" } }, status))) as typeof fetch;
+	await assert.rejects(saveSiteApify(db.client, OTHER, { key: SITE_KEY }), /did not accept/);
+	await assert.rejects(saveSiteApify(db.client, OTHER, { key: "short" }), /does not look like/);
+	for (const limit of [-1, 1.5, 100_001]) await assert.rejects(saveSiteApify(db.client, OTHER, { limit }), /whole number/);
+	assert.equal(db.tables.site_ai?.length ?? 0, 0);
+	status = 200;
+	await saveSiteApify(db.client, OTHER, { key: ` ${SITE_KEY} ` });
+	await saveSiteApify(db.client, OTHER, { on: true, limit: 7 });
+	const settings = await siteApifySettings(db.client);
+	assert.deepEqual([settings.keyHint, settings.on, settings.limit, settings.thisMonth], ["ghij", true, 7, 1]);
+	assert.ok(![settings, db.tables].some((x) => JSON.stringify(x).includes(SITE_KEY)));
+	await saveSiteApify(db.client, OTHER, { key: null });
+	assert.deepEqual([(await siteApifySettings(db.client)).keyHint, (await siteApifySettings(db.client)).on], [null, false]);
+});
+
 test("a profile its network does not know is told from one with nothing to read", async () => {
 	const db = world();
 	await addKey(db);
@@ -301,6 +381,16 @@ test("what the web says of their posts is theirs alone, replaced by the next, an
 	assert.deepEqual((await postNumbers(db.client, U)).own.posts.map((p) => p.times), [8]);
 });
 
+test("how a video is built is said in the plan's language, and before there is a plan in the page's", async () => {
+	const db = world();
+	db.tables.industry_posts = [10, 10, 10, 9000].map((views, i) => row("a1", i + 1, { views, built: { opening: "Price first", story: "Three rooms", ask: "" } }));
+	const said = async (language?: string) => (await postNumbers(db.client, U, language)).market.posts.map((p) => p.built?.opening);
+	assert.deepEqual([await said("English"), await said("Spanish"), await said()], [["Price first"], [undefined], ["Price first"]]);
+	const { url } = db.tables.industry_posts[3] as { url: string };
+	db.tables.content_plans = [{ user_id: U, study: { language: "Spanish", kinds: [], of: {}, built: { [url]: { opening: "Primero el precio", story: "Tres cuartos", ask: "" } } } }];
+	assert.deepEqual(await said("English"), ["Primero el precio"]);
+});
+
 test("a web number does not stop an industry account from being read with Apify", async () => {
 	const db = world();
 	db.tables.industry_posts = [row("a2", 1, { via: "web", views: 700, source_url: SOURCE }), row("a1", 1, { via: "web", views: 500, source_url: SOURCE })];
@@ -312,9 +402,9 @@ test("a web number does not stop an industry account from being read with Apify"
 });
 
 test("accounts never read come first, the person's own area and the last found before the others; one read this week waits", () => {
-	const a = (id: string, foundAt: string, readAt = "", platform = "instagram", home = true) => ({ id, platform, foundAt, readAt, home });
-	const all = [a("read long ago", ago(30), ago(8)), a("read", ago(30), ago(2)), a("old", ago(30)), a("new", ago(1)), a("unreadable", ago(0), "", "threads"), a("next town", ago(0), "", "instagram", false)];
-	assert.deepEqual(readNext(all, NOW).map((x) => x.id), ["new", "old", "next town", "read long ago"]);
+	const a = (id: string, foundAt: string, readAt = "", platform = "instagram", home = true, usualViews: number | null = null) => ({ id, platform, foundAt, readAt, home, usualViews });
+	const all = [a("read, watched by few", ago(30), ago(9), "tiktok", true, 40), a("read long ago", ago(30), ago(8)), a("read", ago(30), ago(2)), a("old", ago(30)), a("new", ago(1)), a("unreadable", ago(0), "", "threads"), a("next town", ago(0), "", "instagram", false)];
+	assert.deepEqual(readNext(all, NOW).map((x) => x.id), ["new", "old", "next town", "read long ago", "read, watched by few"]);
 	assert.equal(readNext(Array.from({ length: 12 }, (_, i) => a(`${i}`, ago(i))), NOW).length, 8);
 });
 

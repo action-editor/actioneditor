@@ -11,22 +11,24 @@ import { anthropicProvider, askTheWeb, type WebAnswer, type WebQuestion } from "
 import { canSeal, open, seal } from "@/lib/credentials/seal";
 import { defaultModelOf } from "@/lib/llm/own-keys/default-model";
 
-const TABLE = "site_ai";
-const USAGE = "provider_usage";
+export const TABLE = "site_ai";
+export const USAGE = "provider_usage";
 export const SITE_KEY = "site_key";
-const PURPOSE = "site-ai";
+export const PURPOSE = "site-ai";
 const AAD = "anthropic";
 const DAY = 86_400_000;
 
 /** What the key may be used for, the switch each has, and how often one account may ask in 30 days. */
 export const SITE_AI_USES = {
 	business_profile: { column: "profiles_on", perAccount: 3 },
-	industry_accounts: { column: "accounts_on", perAccount: 10 },
-	content_plan: { column: "plans_on", perAccount: 5 },
+	/** To find an industry's accounts takes two, and so does searching it for its best posts; how the best videos are built, one. */
+	industry_accounts: { column: "accounts_on", perAccount: 20 },
+	/** Two for each plan: which kinds of post work, then the plan. */
+	content_plan: { column: "plans_on", perAccount: 10 },
 	/** The research of a plan page, for the site's owner alone (client-plan-store.ts): pressing the button is the switch. */
 	client_plan: { column: null, perAccount: Number.POSITIVE_INFINITY },
-	/** The one plan researched for free for everybody who says yes to the newsletter: four questions and the scripts of its ideas, as many again when a step fails or the direction changes, and a few scripts asked for one by one. */
-	free_plan: { column: "free_plans_on", perAccount: 20 },
+	/** The one plan researched for free for everybody who says yes to the newsletter: about six questions with the scripts of its ideas, 13 at most (two industries nobody searched, and an Apify key of their own), as many again when a step fails or the direction changes, and a few scripts asked for one by one. */
+	free_plan: { column: "free_plans_on", perAccount: 30 },
 } as const;
 export type SiteAiUse = keyof typeof SITE_AI_USES;
 
@@ -57,15 +59,16 @@ async function load(db: SupabaseClient): Promise<Row | null> {
 	return data;
 }
 
-async function countSince(db: SupabaseClient, since: Date, who?: { userId: string; use: SiteAiUse }): Promise<number> {
-	let q = db.from(USAGE).select("id", { count: "exact", head: true }).eq("billed_to", SITE_KEY).gte("created_at", since.toISOString());
+/** How often a key of the site's was used, by everyone or for one thing by one account. */
+export async function siteKeyUses(db: SupabaseClient, provider: "anthropic" | "apify", since: Date, who?: { userId: string; use: SiteAiUse }): Promise<number> {
+	let q = db.from(USAGE).select("id", { count: "exact", head: true }).eq("billed_to", SITE_KEY).eq("provider", provider).gte("created_at", since.toISOString());
 	if (who) q = q.eq("user_id", who.userId).eq("capability", who.use);
 	const { count, error } = await q;
 	if (error) throw new Error(error.message);
 	return count ?? 0;
 }
 
-function monthStart(now = new Date()): Date {
+export function monthStart(now = new Date()): Date {
 	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
 }
 
@@ -75,8 +78,8 @@ export async function siteAiReady(db: SupabaseClient, userId: string | null, use
 	const { column } = SITE_AI_USES[use];
 	if (!row?.sealed_key || !row.model || (column && !row[column])) return false;
 	const [month, mine] = await Promise.all([
-		countSince(db, monthStart()),
-		userId ? countSince(db, new Date(Date.now() - 30 * DAY), { userId, use }) : 0,
+		siteKeyUses(db, AAD, monthStart()),
+		userId ? siteKeyUses(db, AAD, new Date(Date.now() - 30 * DAY), { userId, use }) : 0,
 	]);
 	return month < row.monthly_limit && mine < SITE_AI_USES[use].perAccount;
 }
@@ -87,7 +90,7 @@ export async function askSiteAi(db: SupabaseClient, userId: string, use: SiteAiU
 	const row = (await load(db)) as Row;
 	const model = row.model as string;
 	const key = open(PURPOSE, AAD, row.sealed_key as string);
-	const { data, error } = await db.from(USAGE).insert({ user_id: userId, provider: "anthropic", capability: use, model, billed_to: SITE_KEY, created_at: new Date().toISOString() }).select("id").single<{ id: string }>();
+	const { data, error } = await db.from(USAGE).insert({ user_id: userId, provider: AAD, capability: use, model, billed_to: SITE_KEY, created_at: new Date().toISOString() }).select("id").single<{ id: string }>();
 	if (error || !data) throw new Error(error?.message ?? "usage was not recorded");
 	let input = 0;
 	let output = 0;
@@ -129,7 +132,7 @@ export async function siteAiSettings(db: SupabaseClient): Promise<SiteAiSettings
 	if (row?.sealed_key) {
 		models = await anthropicProvider.listModels(open(PURPOSE, AAD, row.sealed_key), AbortSignal.timeout(10_000)).catch(() => []);
 	}
-	const { data, error } = await db.from(USAGE).select("input_units, output_units, cost_cents").eq("billed_to", SITE_KEY).gte("created_at", monthStart().toISOString()).limit(1000);
+	const { data, error } = await db.from(USAGE).select("input_units, output_units, cost_cents").eq("billed_to", SITE_KEY).eq("provider", AAD).gte("created_at", monthStart().toISOString()).limit(1000);
 	if (error) throw new Error(error.message);
 	const used = (data ?? []) as Array<{ input_units: number; output_units: number; cost_cents: number }>;
 	const sum = (pick: (r: (typeof used)[number]) => number) => used.reduce((n, r) => n + Number(pick(r)), 0);
@@ -143,7 +146,7 @@ export async function siteAiSettings(db: SupabaseClient): Promise<SiteAiSettings
 		plansOn: row?.plans_on ?? false,
 		freePlansOn: row?.free_plans_on ?? false,
 		monthlyLimit: row?.monthly_limit ?? 200,
-		usedThisMonth: await countSince(db, monthStart()),
+		usedThisMonth: await siteKeyUses(db, AAD, monthStart()),
 		inputTokens: sum((r) => r.input_units),
 		outputTokens: sum((r) => r.output_units),
 		searches: sum((r) => r.cost_cents),

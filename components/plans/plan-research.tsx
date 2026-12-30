@@ -20,6 +20,7 @@ import { KEYS_HREF, planSignUpHref } from "@/lib/pages/plan-browser";
 import { SearchPicker } from "@/packages/actioneditor-editor/editor/SearchPicker";
 import { type Direction, PlanDirection } from "./plan-direction";
 import { PlanWeekly } from "./plan-weekly";
+import { PostsCost } from "./posts-cost";
 
 /** How often a page that did not start the work asks whether it is done. */
 const CHECK_MS = 10_000;
@@ -43,7 +44,29 @@ const fieldsOf = (s: ResearchState): Fields => ({
 	place: s.place ? [{ id: s.area, label: s.place }] : [],
 });
 
-export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: string; /** The plan is the viewer's. */ own: boolean; /** Opens Settings → Keys, inside the editor. */ onKeys?: () => void; onMade: () => void; /** Only its numbers were read. */ onRead?: () => void }) {
+export function PlanResearch({
+	plan,
+	own,
+	href,
+	onKeys,
+	onMade,
+	onScripts,
+	onRead,
+}: {
+	plan: string;
+	/** The plan is the viewer's. */
+	own: boolean;
+	/** Where the finished plan is: its page, or a place on this one. */
+	href: string;
+	/** Opens Settings → Keys, inside the editor. */
+	onKeys?: () => void;
+	/** The scripts of its ideas are still being written by this page: it must not be left or loaded again. */
+	onMade: () => void;
+	/** Those scripts are there. */
+	onScripts?: () => void;
+	/** Only its numbers were read. */
+	onRead?: () => void;
+}) {
 	const t = useTranslations("clientPlans");
 	const goalWords = useTranslations("onboarding.goals");
 	const locale = useLocale();
@@ -55,6 +78,9 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 	const [doing, setDoing] = useState<string | null>(null);
 	const [join, setJoin] = useState(false);
 	const [notes, setNotes] = useState("");
+	const [ask, setAsk] = useState("");
+	/** Of the plan this page made last. */
+	const [scripts, setScripts] = useState<{ of: Promise<boolean>; are: "writing" | "ready" | "failed" } | null>(null);
 	const [problem, setProblem] = useState("");
 	const change = (part: Partial<Fields>) => {
 		setProblem("");
@@ -111,6 +137,8 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 		setDoing(words);
 		setProblem("");
 		setNotes("");
+		setAsk("");
+		setScripts(null);
 		try {
 			await work();
 		} catch (err) {
@@ -142,7 +170,7 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 			now = await loadResearch(plan);
 			setState(now);
 		}
-		const { notRead, skipped, choose } = await makeResearch(plan, now, locale, {
+		const { notRead, skipped, choose, scripts: of } = await makeResearch(plan, now, locale, {
 			step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })),
 			state: (got) => {
 				setState(got);
@@ -150,12 +178,17 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 			},
 		});
 		if (choose) {
-			setNotes(t("choose"));
+			setAsk(t("choose"));
 			return;
 		}
 		const said = [...skipped.map((step) => t(`skipped.${step}`)), ...(notRead.length ? [t("notRead", { names: notRead.join(", ") })] : [])];
 		setNotes([t("made"), ...said].join(" "));
+		setScripts({ of, are: "writing" });
 		onMade();
+		void of.then((written) => {
+			setScripts((was) => (was?.of === of ? { of, are: written ? "ready" : "failed" } : was));
+			if (written) onScripts?.();
+		});
 	}
 
 	const busy = doing !== null || state.running;
@@ -208,7 +241,7 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 					{t("accountsAbout", { max: MAX_CLIENT_ACCOUNTS })}
 				</p>
 			</div>
-			<PlanDirection offered={state.offered} value={fields.direction} onChange={(direction) => change({ direction })} disabled={busy} />
+			<PlanDirection offered={state.offered} value={fields.direction} onChange={(direction) => change({ direction })} disabled={busy} ask={ask} />
 			{state.signedIn ? (
 				<>
 					<SearchPicker label={t("place")} placeholder={t("placePlaceholder")} value={fields.place} onChange={(place) => change({ place })} search={searchPlaces} max={1} disabled={busy} />
@@ -227,9 +260,9 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 				) : null}
 				{state.free === "change" ? <p>{t("freeChange")}</p> : null}
 				{state.claude === "free" ? state.free === "change" ? null : <p>{t("costFree")}</p> : state.claude === "site" ? <p>{t("costSite")}</p> : state.claude === "own" ? <p>{t(state.shared.claude ? "costShared" : "cost")}</p> : null}
-				{state.claude !== null && state.hasApify ? <p>{t(state.shared.apify ? "apifyShared" : "apifyOwn")}</p> : null}
+				{state.claude !== null ? <PostsCost state={state} /> : null}
 				{state.claude === null && state.signedIn && !offered && state.free !== "change" ? <p>{t.rich(state.free === "used" ? "usedFree" : "needClaude", { keys })}</p> : null}
-				{state.signedIn && !state.hasApify ? <p className="text-text-secondary">{t.rich("needApify", { keys })}</p> : null}
+				{state.signedIn && !state.hasApify ? <p className="text-text-secondary">{t.rich(state.firstReading ? "needApifyMarket" : "needApify", { keys })}</p> : null}
 				{state.signedIn ? null : <p>{t(state.free === "account" ? "signUpFree" : "signUpKeys")}</p>}
 			</div>
 
@@ -251,9 +284,15 @@ export function PlanResearch({ plan, own, onKeys, onMade, onRead }: { plan: stri
 					{t("save")}
 				</Button>
 			</div>
-			<p role="status" className="text-2 text-text-primary empty:hidden">
-				{doing ?? (state.running ? t("runningElsewhere") : notes)}
-			</p>
+			<div role="status" className="flex flex-col gap-1 text-2 text-text-primary empty:hidden">
+				{busy ? <p>{doing ?? t("runningElsewhere")}</p> : notes ? <p>{notes}</p> : null}
+				{scripts && !busy ? <p>{t(`scripts.${scripts.are}`)}</p> : null}
+			</div>
+			{scripts && !busy ? (
+				<a className={`self-start ${LINK}`} href={href} {...(href.startsWith("#") ? {} : { target: "_blank", rel: "noopener" })}>
+					{t("see")}
+				</a>
+			) : null}
 			{problem ? (
 				<p role="alert" className="break-words text-2 text-red-11">
 					{problem}

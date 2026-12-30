@@ -23,6 +23,12 @@ export async function listIndustries(db: SupabaseClient): Promise<Option[]> {
 	return (data ?? []) as Option[];
 }
 
+/** What the list calls these industries. */
+export async function industryNames(db: SupabaseClient, ids: readonly string[]): Promise<string[]> {
+	const all = await listIndustries(db);
+	return ids.map((id) => all.find((i) => i.id === id)?.label ?? id);
+}
+
 /** The places among these ids that exist, in the order given. */
 export async function placesById(db: SupabaseClient, ids: readonly string[]): Promise<Option[]> {
 	if (ids.length === 0) return [];

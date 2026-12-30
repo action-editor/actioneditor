@@ -501,7 +501,7 @@ Or one call: `publish { queueItemIds }`. Full guide: `action-editor://skills/pub
 | `tool_server_call` | server | Call one tool on one of the person's own tool servers (a remote MCP server they connected in Settings). |
 | `voice_share` | server | Owner: add/remove a Chatterbox clone share or mint /cloned-voice-invite/{token}. |
 | `voice_update` | server | Owner: rename a Chatterbox clone or set stored exaggeration (0–1.5). |
-| `content_plan_get` | server | The person's own content plan: a review of their website and social accounts, the public accounts to watch in their industry and what to study there, what is working in their market (market, and marketPosts: posts that … — `format`: talking-head-captions \| pov \| listicle-text \| green-screen \| stitch-reaction \| before-after \| day-in-the-life \| tutorial-screen \| storytime \| skit \| product-demo \| street-interview \| montage-vo; `vote`: 1 \| 0 \| -1 |
+| `content_plan_get` | server | The person's own content plan: a review of their website and social accounts, the accounts to watch in their industry and what to study there, what works in their market (market, and marketPosts: posts that beat their a… — `format`: talking-head-captions \| pov \| listicle-text \| green-screen \| stitch-reaction \| before-after \| day-in-the-life \| tutorial-screen \| storytime \| skit \| product-demo \| street-interview \| montage-vo; `vote`: 1 \| 0 \| -1 |
 
 ## Runtime summary
 

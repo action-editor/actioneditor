@@ -13,9 +13,9 @@ key" before anything runs on it, and never see it.
 
 ## What uses the key
 
-Research → Content Ideas, only when the person presses a button that says about what it can cost
-(`lib/business/post-numbers.ts`, `posts.ts` here): the newest posts, with their public numbers, of their own
-accounts that no connected service reads, and of the accounts to watch in their industry. One run
+Research → Content Ideas and the analysis of a plan page, only when the person presses a button that says
+about what it can cost (`lib/business/post-numbers.ts`, `posts.ts` here): the newest posts, with their public
+numbers, of their own accounts that no connected service reads, and of the accounts to watch in their industry. One run
 for each platform (Instagram, TikTok, YouTube, Facebook), at most two at a time, which is what a free
 Apify plan's memory holds: `POST /v2/acts/<actor>/runs`, then `GET /v2/actor-runs/<id>?waitForFinish=60`
 until it is over, then the posts from its dataset. Each post is charged, so the number of posts
@@ -26,6 +26,16 @@ A platform can make a run slow, so it is stopped after 140 seconds and what it h
 top, and say nothing of the others. The accounts it did not get to are due again at the next reading. `gone` names the
 profiles the platform says do not exist; each platform says so in its own way (`gone` of a `Scraper`).
 An industry's posts are kept for everyone in it and not paid for again within six days.
+
+Two more things are asked for with the industry's posts, and kept for everyone in it too:
+
+- **Search** (`search.ts`, `lib/business/market-search.ts`): the five best posts of the last month for each of
+  five searches, on YouTube (by views) and TikTok (by likes), once in six days for an industry and area. The scrapers of
+  Instagram and Facebook have no search by views.
+- **What a video says** (`words.ts`, `lib/business/market-videos.ts`): the subtitles of the five best videos, once for
+  each video. YouTube's and TikTok's cost what a post costs; a TikTok video without subtitles of its own is left alone,
+  since writing it out costs five cents a minute. Instagram's reader writes a reel out for about five cents a
+  minute that was begun, so its run is capped at 25 cents. Facebook's gives none.
 
 A plan page's **weekly numbers** (`lib/business/plan-readings.ts`) are the one use nobody presses a button
 for. Someone who may change the plan turns them on for it, with a key of their own (not one shared with them) and the most
@@ -38,7 +48,10 @@ counts what the posts asked for cost.
 The server reads the key with `getProviderSecrets(db, userId, "apify")` (`{ apiKey }`), which already
 answers with a shared key the person chose, and records its use with `recordSharedKeyUse`. A key kept
 only in the browser (`getDeviceServiceKey(vault, "apify")`) is not used for this. Apify is paid: run it
-only when a person asked for it, on their own key, never from a cron or on a key of the site's.
+only when a person asked for it, never from a cron, and on their own key.
+
+The one exception is the **first reading** (`lib/site-ai/apify.ts`): a site's owner can add an Apify key of the
+site's in /admin → Site AI and turn on that it pays, once for each new person, for reading that person's own posts.
 
 **Nothing to set up.** The install needs only the secret that seals stored keys (`CREDENTIALS_KEY`,
 or `GHL_SHARED_SECRET` when it is unset).

@@ -51,6 +51,7 @@
 		"followName": "Segui {name}",
 		"followed": "Tra i seguiti",
 		"lastPost": "ultimo post visto: {date}",
+		"usualViews": "di solito {count, number, ::compact-short} visualizzazioni a post",
 		"style": "Stile: {style}"
 	},
 	"plan": {
@@ -99,15 +100,32 @@
 		"few": "Nessun post degli ultimi sei mesi spicca ancora.",
 		"readOwn": "{count, plural, one {Leggi i post di # account} other {Leggi i post di # account}}",
 		"readMarket": "{count, plural, one {Leggi i post di # account di punta} other {Leggi i post di # account di punta}}",
+		"findMarket": "Trova e leggi i post migliori",
 		"cost": "Usa il tuo credito Apify, circa {usd} al massimo.",
 		"costShared": "Usa il credito Apify di chi ha condiviso la propria chiave, circa {usd} al massimo.",
+		"free": "Questa prima lettura la paga questo sito.",
 		"apifyOwn": "{count, plural, one {Un altro account può essere letto con la tua chiave Apify. Aggiungila in Impostazioni → Chiavi, salvata sul tuo account.} other {Altri # account possono essere letti con la tua chiave Apify. Aggiungila in Impostazioni → Chiavi, salvata sul tuo account.}}",
 		"apifyMarket": "{count, plural, one {# account di punta può essere letto con la tua chiave Apify. Aggiungila in Impostazioni → Chiavi, salvata sul tuo account.} other {# account di punta possono essere letti con la tua chiave Apify. Aggiungila in Impostazioni → Chiavi, salvata sul tuo account.}}",
 		"readAt": "Letto il {date}",
 		"reading": "Lettura dei post. Possono volerci alcuni minuti.",
 		"notRead": "Non letti: {names}",
 		"failed": "I post non sono stati letti. Riprova più tardi.",
-		"web": "Trovato sul web da Claude. Potrebbe non essere aggiornato."
+		"web": "Trovato sul web da Claude. Potrebbe non essere aggiornato.",
+		"built": {
+			"title": "Com'è costruito",
+			"opening": "Come inizia",
+			"story": "Cosa succede",
+			"ask": "Cosa chiede"
+		}
+	},
+	"kinds": {
+		"own": "I tuoi: <b>{times, number}×</b> il solito, {count, number} post",
+		"market": "Gli altri del tuo mercato: <b>{times, number}×</b> il solito, {count, number} post",
+		"next": {
+			"more": "Fanne di più",
+			"less": "Fanne di meno",
+			"try": "Provane uno"
+		}
 	},
 	"cards": {
 		"search": "Cerca idee",

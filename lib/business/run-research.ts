@@ -2,8 +2,8 @@
 import { type ClientStep, type ResearchState, needsDirection, stepsFor } from "./client-plan";
 import { ResearchRefused, runResearchStep, writeIdeaScripts } from "./client";
 
-/** Without new accounts or posts a plan can still be made. */
-const SPARED = ["accounts", "posts", "market"] as const;
+/** Without new accounts or posts, or a look at which kinds work, a plan can still be made. */
+const SPARED = ["accounts", "search", "posts", "market", "study"] as const;
 type Spared = (typeof SPARED)[number];
 
 export interface ResearchMade {
@@ -13,12 +13,14 @@ export interface ResearchMade {
 	skipped: Spared[];
 	/** It waits for the person to say what the videos are to be about; nothing was written. */
 	choose: boolean;
+	/** The scripts of its ideas, still being written when the plan is there. False: they were not. */
+	scripts: Promise<boolean>;
 }
 
 /** Throws when it was not made. `onStep`: which one is being done; `onState`: what is known after one. */
 export async function makeResearch(plan: string, from: ResearchState, locale: string, on: { step?: (step: ClientStep, n: number, total: number) => void; state?: (state: ResearchState) => void } = {}): Promise<ResearchMade> {
 	const steps = stepsFor(from);
-	const made: ResearchMade = { notRead: [], skipped: [], choose: needsDirection(from) };
+	const made: ResearchMade = { notRead: [], skipped: [], choose: needsDirection(from), scripts: Promise.resolve(false) };
 	if (made.choose) return made;
 	for (const [i, step] of steps.entries()) {
 		on.step?.(step, i + 1, steps.length);
@@ -34,7 +36,13 @@ export async function makeResearch(plan: string, from: ResearchState, locale: st
 			made.skipped.push(spared);
 		}
 	}
-	// The scripts of its ideas, ready for who wants to make one. The plan is there without them, so nobody waits.
-	void writeIdeaScripts(plan, locale).catch((err) => console.warn("[business] scripts:", err));
-	return made;
+	// Ready for who wants to make one. The plan is there without them, so nobody waits.
+	const scripts = writeIdeaScripts(plan, locale).then(
+		() => true,
+		(err) => {
+			console.warn("[business] scripts:", err);
+			return false;
+		},
+	);
+	return { ...made, scripts };
 }

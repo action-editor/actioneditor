@@ -83,7 +83,7 @@ the feature it belongs to; there are no loose files in `lib/` (`test/lib-feature
   Every other third-party service is in `integrations/`, by the kind its manifest gives: payment
   (PayPal, Stripe), storage (Google Drive, Dropbox, S3, Hugging Face), publishing (Upload-Post), compute
   (ShotStack, HeyGen, Higgsfield), llm (Anthropic, OpenAI, Gemini), marketing (BeeHiiv, HighLevel,
-  fRedirect), data (Apify: a person's own key), email (Resend), affiliate (FirstPromoter), paid-api (AgentCash), host (WordPress).
+  fRedirect), data (Apify: a person's own key, or the site's for a first reading), email (Resend), affiliate (FirstPromoter), paid-api (AgentCash), host (WordPress).
 - **Storage plugins:** core keeps the storage provider contract and registry in
   `lib/storage/providers/` and the record of pasted links in `lib/share/links.ts`; each provider
   (`integrations/google-drive`, `dropbox`, `s3`, `huggingface`) plugs in through its browser-safe

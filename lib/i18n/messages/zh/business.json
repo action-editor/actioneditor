@@ -51,6 +51,7 @@
 		"followName": "关注 {name}",
 		"followed": "已在关注中",
 		"lastPost": "看到的最新帖子：{date}",
+		"usualViews": "平时每条 {count, number, ::compact-short} 次观看",
 		"style": "风格：{style}"
 	},
 	"plan": {
@@ -99,15 +100,32 @@
 		"few": "最近六个月还没有特别突出的帖子。",
 		"readOwn": "{count, plural, other {读取 # 个账号的帖子}}",
 		"readMarket": "{count, plural, other {读取 # 个热门账号的帖子}}",
+		"findMarket": "查找并读取热门帖子",
 		"cost": "会使用您的 Apify 额度，最多约 {usd}。",
 		"costShared": "会使用共享密钥者的 Apify 额度，最多约 {usd}。",
+		"free": "这次首次读取由本站付费。",
 		"apifyOwn": "{count, plural, other {还有 # 个账号可用您的 Apify 密钥读取。请在设置 → 密钥中添加，并保存到账号。}}",
 		"apifyMarket": "{count, plural, other {有 # 个热门账号可用您的 Apify 密钥读取。请在设置 → 密钥中添加，并保存到账号。}}",
 		"readAt": "读取于 {date}",
 		"reading": "正在读取帖子，可能需要几分钟。",
 		"notRead": "未读取：{names}",
 		"failed": "帖子未读取，请稍后再试。",
-		"web": "由 Claude 在网上找到，可能不是最新数据。"
+		"web": "由 Claude 在网上找到，可能不是最新数据。",
+		"built": {
+			"title": "它是怎么做的",
+			"opening": "怎么开头",
+			"story": "讲了什么",
+			"ask": "最后请观众做什么"
+		}
+	},
+	"kinds": {
+		"own": "您的帖子：平时的 <b>{times, number} 倍</b>，{count, number} 条",
+		"market": "您市场中的其他账号：平时的 <b>{times, number} 倍</b>，{count, number} 条",
+		"next": {
+			"more": "多做这类",
+			"less": "少做这类",
+			"try": "试做一条"
+		}
 	},
 	"cards": {
 		"search": "搜索创意",

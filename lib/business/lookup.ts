@@ -122,7 +122,7 @@ export async function lookUpBusiness(db: SupabaseClient, userId: string, account
 const FINDINGS_SCHEMA = object({ working: list(object({ what: text, format: text, source_url: text })) });
 const ACCOUNTS_SCHEMA = object({ accounts: list(object({ name: text, profile_url: text, about: text, style: text, last_post_on: text, source_url: text, city: text, state: text, country: text })), posts: WEB_POSTS });
 
-type AccountRow = { id: string; platform: string; handle: string; profile_url: string; name: string; about: string; source_url: string; area: string | null; style: string; last_post_on: string | null };
+type AccountRow = { id: string; platform: string; handle: string; profile_url: string; name: string; about: string; source_url: string; area: string | null; style: string; last_post_on: string | null; usual_views: number | null };
 
 /** Degrees of latitude and longitude around a city that count as near it: the closer box first, the wider when that is empty. */
 export const NEAR = [0.25, 0.5] as const;
@@ -140,11 +140,9 @@ export async function industryAccounts(db: SupabaseClient, industry: string, are
 		rows = (data ?? []) as AccountRow[];
 		if (rows.length > 0) break;
 	}
-	const { data: search, error } = await db.from("industry_searches").select("finished_at").eq("industry", industry).eq("area", area).maybeSingle<{ finished_at: string | null }>();
-	if (error) throw new Error(error.message);
 	return {
-		accounts: rows.map((r) => ({ id: r.id, platform: r.platform, handle: r.handle, profileUrl: r.profile_url, name: r.name, about: r.about, sourceUrl: r.source_url, area: r.area ?? "", style: r.style, lastPostOn: r.last_post_on ?? "" })),
-		searched: Boolean(search?.finished_at),
+		accounts: rows.map((r) => ({ id: r.id, platform: r.platform, handle: r.handle, profileUrl: r.profile_url, name: r.name, about: r.about, sourceUrl: r.source_url, area: r.area ?? "", style: r.style, lastPostOn: r.last_post_on ?? "", usualViews: r.usual_views ?? null })),
+		searched: Boolean(await finishedAt(db, "industry_searches", industry, area)),
 	};
 }
 
@@ -159,26 +157,110 @@ export async function industryFindings(db: SupabaseClient, industry: string, are
 	return [];
 }
 
+/** An industry and area in words. */
+export async function inWords(db: SupabaseClient, industry: string, area: string): Promise<{ label: string; place: string }> {
+	const label = (await listIndustries(db)).find((i) => i.id === industry)?.label;
+	const place = area === WORLD ? "anywhere in the world" : (await placesById(db, [area]))[0]?.label;
+	if (!label || !place) throw new SiteAiError("Pick an industry and a place from the lists.", 400);
+	return { label, place };
+}
+
+/** Searches made once for everyone in an industry and area: of its accounts, and of its most watched posts (market-search.ts). */
+export type SearchTable = "industry_searches" | "industry_post_searches";
+export interface Claim {
+	table: SearchTable;
+	industry: string;
+	area: string;
+	/** When the last search finished, to put back if this one does not. */
+	before: string | null;
+}
+
+/** When the last search of an industry and area finished; null when it did not, or there was none. */
+export async function finishedAt(db: SupabaseClient, table: SearchTable, industry: string, area: string): Promise<string | null> {
+	const { data, error } = await db.from(table).select("finished_at").eq("industry", industry).eq("area", area).maybeSingle<{ finished_at: string | null }>();
+	if (error) throw new Error(error.message);
+	return data?.finished_at ?? null;
+}
+
 /**
- * Takes an industry and area to search; null when it is being searched now, or was before and `again`
- * is not asked for. `before`: when the last search finished, to put back if this one does not.
+ * Takes an industry and area to search; null when it is being searched now, or was before. `again`: a time;
+ * a search that finished before it does not count.
  */
-async function claimSearch(db: SupabaseClient, industry: string, area: string, again: boolean): Promise<{ before: string | null } | null> {
+export async function claimSearch(db: SupabaseClient, table: SearchTable, industry: string, area: string, again: number | null): Promise<Claim | null> {
+	const claim = { table, industry, area };
 	// One left unfinished by a server that stopped can be taken again.
 	const stale = new Date(Date.now() - 10 * 60_000).toISOString();
-	const { error: gone } = await db.from("industry_searches").delete().eq("industry", industry).eq("area", area).is("finished_at", null).lt("started_at", stale);
+	const { error: gone } = await db.from(table).delete().eq("industry", industry).eq("area", area).is("finished_at", null).lt("started_at", stale);
 	if (gone) throw new Error(gone.message);
-	const { data, error } = await db.from("industry_searches").upsert({ industry, area }, { onConflict: "industry,area", ignoreDuplicates: true }).select("industry");
+	const { data, error } = await db.from(table).upsert({ industry, area }, { onConflict: "industry,area", ignoreDuplicates: true }).select("industry");
 	if (error) throw new Error(error.message);
-	if ((data ?? []).length > 0) return { before: null };
-	if (!again) return null;
-	const { data: last, error: unread } = await db.from("industry_searches").select("finished_at").eq("industry", industry).eq("area", area).maybeSingle<{ finished_at: string | null }>();
-	if (unread) throw new Error(unread.message);
-	if (!last?.finished_at) return null;
+	if ((data ?? []).length > 0) return { ...claim, before: null };
+	if (again === null) return null;
+	const last = await finishedAt(db, table, industry, area);
+	if (!last || Date.parse(last) >= again) return null;
 	// Only one of two people who ask at once gets it.
-	const { data: taken, error: untaken } = await db.from("industry_searches").update({ started_at: new Date().toISOString(), finished_at: null }).eq("industry", industry).eq("area", area).eq("finished_at", last.finished_at).select("industry");
+	const { data: taken, error: untaken } = await db.from(table).update({ started_at: new Date().toISOString(), finished_at: null }).eq("industry", industry).eq("area", area).eq("finished_at", last).select("industry");
 	if (untaken) throw new Error(untaken.message);
-	return (taken ?? []).length > 0 ? { before: last.finished_at } : null;
+	return (taken ?? []).length > 0 ? { ...claim, before: last } : null;
+}
+
+/** Ends a search; one that was not `done` can be made again at once. */
+export async function endSearch(db: SupabaseClient, { table, industry, area, before }: Claim, done: boolean): Promise<void> {
+	const row = db.from(table);
+	const { error } = await (done || before ? row.update({ finished_at: done ? new Date().toISOString() : before }) : row.delete()).eq("industry", industry).eq("area", area);
+	if (error) console.warn("[business] search not closed:", error.message);
+}
+
+/** A public account a search found. */
+export interface FoundAccount {
+	platform: string;
+	handle: string;
+	profileUrl: string;
+	name: string;
+	about: string;
+	style: string;
+	/** YYYY-MM-DD, or null when no date was seen. */
+	lastPostOn: string | null;
+	sourceUrl: string;
+	/** The place it is kept under. */
+	area: string;
+}
+
+/** The city an account is in, as an answer says it; `area` when it says none, or a place wider than a city, which says no more than the search did. */
+export async function cityOr(db: SupabaseClient, said: Record<string, unknown>, area: string): Promise<string> {
+	const part = (v: unknown) => (typeof v === "string" ? v : "");
+	const at = part(said.city) ? await findPlace(db, { city: part(said.city), state: part(said.state), country: part(said.country) }) : null;
+	return at && (await isCity(db, at)) ? at : area;
+}
+
+/** Keeps an account for everyone in an industry, beside the industries and areas it is in already. Answers its id. */
+export async function keepAccount(db: SupabaseClient, industry: string, a: FoundAccount): Promise<string | undefined> {
+	const { data: had, error: unread } = await db
+		.from("industry_accounts")
+		.select("id, industries, areas, last_post_on")
+		.eq("platform", a.platform)
+		.eq("handle", a.handle)
+		.maybeSingle<{ id: string; industries: string[]; areas: string[]; last_post_on: string | null }>();
+	if (unread) throw new Error(unread.message);
+	const { data, error } = had
+		? await db
+				.from("industry_accounts")
+				.update({ industries: [...new Set([...had.industries, industry])], areas: [...new Set([...had.areas, a.area])], ...(a.lastPostOn && a.lastPostOn > (had.last_post_on ?? "") ? { last_post_on: a.lastPostOn } : {}) })
+				.eq("id", had.id)
+				.select("id")
+		: await db
+				.from("industry_accounts")
+				.insert({ platform: a.platform, handle: a.handle, profile_url: a.profileUrl, name: a.name, about: a.about, style: a.style, last_post_on: a.lastPostOn, industries: [industry], areas: [a.area], source_url: a.sourceUrl })
+				.select("id");
+	if (error) throw new Error(error.message);
+	return (data as Array<{ id: string }> | null)?.[0]?.id;
+}
+
+/** Keeps what works in an industry and area, each thing once. */
+export async function keepFindings(db: SupabaseClient, industry: string, area: string, findings: readonly Finding[]): Promise<void> {
+	if (findings.length === 0) return;
+	const { error } = await db.from("industry_findings").upsert(findings.map((f) => ({ industry, area, what: f.what, format: f.format, source_url: f.sourceUrl })), { onConflict: "industry,area,what", ignoreDuplicates: true });
+	if (error) throw new Error(error.message);
 }
 
 /** What pages say is working in the industry now, asked apart from the accounts: articles say it, and the search for accounts sees none. */
@@ -195,14 +277,12 @@ async function findWhatWorks(db: SupabaseClient, ask: Asker, a: { industry: stri
 		maxSearches: 2,
 	});
 	const pages = pagesSeen(seen);
-	const findings = rowsIn(json, "working", 6).flatMap((w) => {
-		const source = typeof w?.source_url === "string" ? w.source_url : "";
+	const findings = rowsIn(json, "working", 6).flatMap((w): Finding[] => {
+		const sourceUrl = typeof w?.source_url === "string" ? w.source_url : "";
 		const what = line(w?.what, 240);
-		return what && pages(source) ? [{ industry: a.industry, area: a.area, what, format: parseFormatId(line(w?.format, 40)) ?? "", source_url: source }] : [];
+		return what && pages(sourceUrl) ? [{ what, format: parseFormatId(line(w?.format, 40)) ?? "", sourceUrl }] : [];
 	});
-	if (findings.length === 0) return;
-	const { error } = await db.from("industry_findings").upsert(findings, { onConflict: "industry,area,what", ignoreDuplicates: true });
-	if (error) throw new Error(error.message);
+	await keepFindings(db, a.industry, a.area, findings);
 }
 
 /**
@@ -212,9 +292,7 @@ async function findWhatWorks(db: SupabaseClient, ask: Asker, a: { industry: stri
  * On the site's key, unless `ask` uses another.
  */
 export async function findIndustryAccounts(db: SupabaseClient, userId: string, industry: string, area: string, more = false, ask: Asker = (q) => askSiteAi(db, userId, "industry_accounts", q)): Promise<void> {
-	const label = (await listIndustries(db)).find((i) => i.id === industry)?.label;
-	const place = area === WORLD ? "anywhere in the world" : (await placesById(db, [area]))[0]?.label;
-	if (!label || !place) throw new SiteAiError("Pick an industry and a place from the lists.", 400);
+	const { label, place } = await inWords(db, industry, area);
 	const { accounts: kept } = await industryAccounts(db, industry, area);
 	if (kept.length > 0 && !more) return;
 	const city = area !== WORLD && (await isCity(db, area));
@@ -223,7 +301,7 @@ export async function findIndustryAccounts(db: SupabaseClient, userId: string, i
 	const where = !city
 		? `Area: ${place}.`
 		: `Area: ${place}, and ${largest.length ? `these cities near it: ${largest.map((p) => p.label).join("; ")}` : `the two or three cities with the most people within about ${Math.round(wide * 69)} miles (${Math.round(wide * 111)} km) of it`}. Search city by city, for example "${label} ${place}". Only accounts based in these cities.`;
-	const claim = await claimSearch(db, industry, area, more);
+	const claim = await claimSearch(db, "industry_searches", industry, area, more ? Number.POSITIVE_INFINITY : null);
 	if (!claim) {
 		if (more) throw new SiteAiError("This is already being searched.", 409);
 		return;
@@ -257,40 +335,18 @@ export async function findIndustryAccounts(db: SupabaseClient, userId: string, i
 			const read = readTypedAccount(typeof a?.profile_url === "string" ? a.profile_url : "");
 			// From a page Claude was given, not from memory.
 			if (!read.ok || !pages(source)) continue;
-			const name = line(a?.name, 100) || read.handle;
-			const part = (v: unknown) => (typeof v === "string" ? v : "");
-			const at = city && part(a?.city) ? await findPlace(db, { city: part(a?.city), state: part(a?.state), country: part(a?.country) }) : null;
-			// Its own city when that is known; a place wider than a city says no more than the search did.
-			const home = at && (await isCity(db, at)) ? at : area;
-			const { data: had, error: unread } = await db
-				.from("industry_accounts")
-				.select("id, industries, areas, last_post_on")
-				.eq("platform", read.platform)
-				.eq("handle", read.handle)
-				.maybeSingle<{ id: string; industries: string[]; areas: string[]; last_post_on: string | null }>();
-			const posted = pastDay(a?.last_post_on);
-			if (unread) throw new Error(unread.message);
-			const { data: saved, error } = had
-				? await db
-						.from("industry_accounts")
-						.update({ industries: [...new Set([...had.industries, industry])], areas: [...new Set([...had.areas, home])], ...(posted && posted > (had.last_post_on ?? "") ? { last_post_on: posted } : {}) })
-						.eq("id", had.id)
-						.select("id")
-				: await db.from("industry_accounts").insert({
-						platform: read.platform,
-						handle: read.handle,
-						profile_url: read.profileUrl,
-						name,
-						about: line(a?.about, 160),
-						style: line(a?.style, 160),
-						last_post_on: posted,
-						industries: [industry],
-						areas: [home],
-						source_url: source,
-					}).select("id");
-			if (error) throw new Error(error.message);
+			const id = await keepAccount(db, industry, {
+				platform: read.platform,
+				handle: read.handle,
+				profileUrl: read.profileUrl,
+				name: line(a?.name, 100) || read.handle,
+				about: line(a?.about, 160),
+				style: line(a?.style, 160),
+				lastPostOn: pastDay(a?.last_post_on),
+				sourceUrl: source,
+				area: city ? await cityOr(db, a, area) : area,
+			});
 			const theirs = posts.filter((p) => p.subject === `${read.platform}:${read.handle.toLowerCase()}`);
-			const id = (saved as Array<{ id: string }> | null)?.[0]?.id;
 			if (!id || theirs.length === 0) continue;
 			const { error: unkept } = await db.from("industry_posts").upsert(theirs.map(({ subject: _, ...post }) => ({ ...post, account_id: id })), { onConflict: "account_id,post_id" });
 			if (unkept) throw new Error(unkept.message);
@@ -298,8 +354,6 @@ export async function findIndustryAccounts(db: SupabaseClient, userId: string, i
 		await findWhatWorks(db, ask, { industry, area, label, place }).catch((err) => console.warn("[business] what works not found:", err instanceof Error ? err.message : err));
 		done = true;
 	} finally {
-		const row = db.from("industry_searches");
-		const { error } = await (done || claim.before ? row.update({ finished_at: done ? new Date().toISOString() : claim.before }) : row.delete()).eq("industry", industry).eq("area", area);
-		if (error) console.warn("[business] search not closed:", error.message);
+		await endSearch(db, claim, done);
 	}
 }

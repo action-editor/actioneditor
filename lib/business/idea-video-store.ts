@@ -78,7 +78,7 @@ export async function writeScripts(db: SupabaseClient, userId: string, pageId: s
 	const report = research?.report ?? null;
 	const ideas = wanted.map(({ opening, style }): IdeaToWrite => {
 		const known = report?.ideas.find((i) => i.opening === opening);
-		return { opening, style, platform: known?.platform, why: known?.why };
+		return { opening, style, platform: known?.platform, why: known?.why, built: report?.marketPosts.find((p) => p.url !== "" && p.url === known?.sourceUrl)?.built };
 	});
 	const use = key === "site" ? "client_plan" : "free_plan";
 	const ask: Asker = (question) => (key === "own" ? askWebForUser(db, userId, "client_plan", question) : askSiteAi(db, userId, use, question));

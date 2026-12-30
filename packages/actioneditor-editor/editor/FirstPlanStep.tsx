@@ -11,6 +11,7 @@ import { Button, DialogFooter } from "@actioneditor/ui";
 import { useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { type Direction, PlanDirection } from "@/components/plans/plan-direction";
+import { PostsCost } from "@/components/plans/posts-cost";
 import { changeResearch, loadResearch, ResearchRefused, runResearchStep } from "@/lib/business/client";
 import { needsDirection, type ResearchState } from "@/lib/business/client-plan";
 import { makeResearch } from "@/lib/business/run-research";
@@ -105,7 +106,7 @@ export function FirstPlanStep({ first, onDone }: { first: FirstPlan; onDone: () 
 						})}
 					</p>
 				)}
-				{(research.claude || offered) && research.hasApify ? <p>{words(research.shared.apify ? "apifyShared" : "apifyOwn")}</p> : null}
+				{research.claude || offered ? <PostsCost state={research} /> : null}
 				{research.claude || offered ? null : <p>{t("again")}</p>}
 			</div>
 			<p role="status" className="text-2 text-text-primary empty:hidden">

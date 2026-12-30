@@ -33,6 +33,9 @@ export function isLocale(value: unknown): value is Locale {
 	return typeof value === "string" && (LOCALES as readonly string[]).includes(value);
 }
 
+/** What a model is told to write in: the English name of a language of the app, and English for anything else. */
+export const languageToWrite = (locale: unknown): string => new Intl.DisplayNames(["en"], { type: "language" }).of(isLocale(locale) ? locale : DEFAULT_LOCALE) ?? "English";
+
 /**
  * The best supported language for an Accept-Language header, by quality.
  * `es-MX` matches `es`; anything unsupported falls back to English.

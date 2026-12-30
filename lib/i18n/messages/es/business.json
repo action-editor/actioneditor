@@ -51,6 +51,7 @@
 		"followName": "Seguir a {name}",
 		"followed": "En Siguiendo",
 		"lastPost": "última publicación vista: {date}",
+		"usualViews": "suele tener {count, number, ::compact-short} vistas por publicación",
 		"style": "Estilo: {style}"
 	},
 	"plan": {
@@ -99,15 +100,32 @@
 		"few": "Ninguna publicación de los últimos seis meses destaca todavía.",
 		"readOwn": "{count, plural, one {Leer publicaciones de # cuenta} other {Leer publicaciones de # cuentas}}",
 		"readMarket": "{count, plural, one {Leer publicaciones de # cuenta destacada} other {Leer publicaciones de # cuentas destacadas}}",
+		"findMarket": "Buscar y leer las mejores publicaciones",
 		"cost": "Usa tu crédito de Apify, unos {usd} como máximo.",
 		"costShared": "Usa crédito de Apify de la persona que compartió su clave, unos {usd} como máximo.",
+		"free": "Esta primera lectura la paga este sitio.",
 		"apifyOwn": "{count, plural, one {Se puede leer # cuenta más con tu clave de Apify. Añádela en Configuración → Claves, guardada en tu cuenta.} other {Se pueden leer # cuentas más con tu clave de Apify. Añádela en Configuración → Claves, guardada en tu cuenta.}}",
 		"apifyMarket": "{count, plural, one {Se puede leer # cuenta destacada con tu clave de Apify. Añádela en Configuración → Claves, guardada en tu cuenta.} other {Se pueden leer # cuentas destacadas con tu clave de Apify. Añádela en Configuración → Claves, guardada en tu cuenta.}}",
 		"readAt": "Leído el {date}",
 		"reading": "Leyendo publicaciones. Puede tardar unos minutos.",
 		"notRead": "No se leyó: {names}",
 		"failed": "No se leyeron las publicaciones. Inténtalo más tarde.",
-		"web": "Encontrado en la web por Claude. Puede estar desactualizado."
+		"web": "Encontrado en la web por Claude. Puede estar desactualizado.",
+		"built": {
+			"title": "Cómo está hecho",
+			"opening": "Cómo empieza",
+			"story": "Qué pasa",
+			"ask": "Qué pide"
+		}
+	},
+	"kinds": {
+		"own": "Las tuyas: <b>{times, number}×</b> lo habitual, {count, number} publicaciones",
+		"market": "Otras cuentas de tu mercado: <b>{times, number}×</b> lo habitual, {count, number} publicaciones",
+		"next": {
+			"more": "Haz más de estas",
+			"less": "Haz menos de estas",
+			"try": "Prueba una de estas"
+		}
 	},
 	"cards": {
 		"search": "Buscar ideas",

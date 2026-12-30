@@ -2,7 +2,8 @@
 
 import { Button } from "@actioneditor/ui";
 import { type ReactNode, useState } from "react";
-import { useFormatter, useTranslations } from "use-intl";
+import { useFormatter, useLocale, useTranslations } from "use-intl";
+import { HowBuilt } from "@/components/plans/post-study";
 import { readPosts } from "@/lib/business/client";
 import type { PostNumbers, RankedPost } from "@/lib/business/plan";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
@@ -14,15 +15,17 @@ export function PostsPanel({ title, which, numbers, onNumbers, children }: { tit
 	const t = useTranslations("business.posts");
 	const plan = useTranslations("business.plan");
 	const format = useFormatter();
+	const locale = useLocale();
 	const [busy, setBusy] = useState(false);
 	const [failed, setFailed] = useState<string[] | null>(null);
 	const side = numbers[which];
+	const due = side.accounts > 0 || side.search;
 
 	const read = async () => {
 		setBusy(true);
 		setFailed(null);
 		try {
-			const next = await readPosts(which);
+			const next = await readPosts(which, locale);
 			onNumbers(next);
 			setFailed(next.failed?.length ? next.failed : null);
 		} catch {
@@ -62,7 +65,8 @@ export function PostsPanel({ title, which, numbers, onNumbers, children }: { tit
 									</>
 								) : null}
 							</p>
-							<p className="break-words text-1 text-text-secondary">{[profilePlatformLabel(post.platform), post.account, said(post)].filter(Boolean).join(" · ")}</p>
+							<p className="break-words text-1 text-text-secondary">{[profilePlatformLabel(post.platform), post.account, post.kind, said(post)].filter(Boolean).join(" · ")}</p>
+							{post.built ? <HowBuilt built={post.built} className="text-1 text-text-primary [&_dl]:flex [&_dl]:flex-col [&_dl]:gap-1 [&_dl]:pt-1 [&_dt]:text-text-secondary [&_summary]:cursor-pointer" /> : null}
 						</li>
 					))}
 				</ol>
@@ -71,12 +75,13 @@ export function PostsPanel({ title, which, numbers, onNumbers, children }: { tit
 			)}
 			{children}
 			<div className="mt-auto flex flex-col gap-1 pt-1">
-				{side.accounts > 0 ? (
+				{due ? (
 					<Button size="sm" variant="outline" disabled={busy} onClick={() => void read()}>
-						{t(which === "own" ? "readOwn" : "readMarket", { count: side.accounts })}
+						{side.search ? t("findMarket") : t(which === "own" ? "readOwn" : "readMarket", { count: side.accounts })}
 					</Button>
 				) : null}
-				{side.accounts > 0 && side.usd > 0 ? <p className="text-1 text-text-secondary">{t(numbers.sharedKey ? "costShared" : "cost", { usd: format.number(Math.max(0.01, side.usd), { style: "currency", currency: "USD" }) })}</p> : null}
+				{side.free ? <p className="text-1 text-text-secondary">{t("free")}</p> : null}
+				{due && side.usd > 0 ? <p className="text-1 text-text-secondary">{t(numbers.sharedKey ? "costShared" : "cost", { usd: format.number(Math.max(0.01, side.usd), { style: "currency", currency: "USD" }) })}</p> : null}
 				{side.needApify > 0 ? <p className="text-1 text-text-secondary">{t(which === "own" ? "apifyOwn" : "apifyMarket", { count: side.needApify })}</p> : null}
 				{side.readAt ? <p className="text-1 text-text-secondary">{t("readAt", { date: format.dateTime(new Date(side.readAt), { dateStyle: "medium" }) })}</p> : null}
 				<p role="status" className="text-1 text-text-primary empty:hidden">

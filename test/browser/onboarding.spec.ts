@@ -138,10 +138,10 @@ async function business(page: Page, over: Partial<Business["state"]> = {}): Prom
 	await page.route(`${HARNESS_ORIGIN}/api/research/industry-accounts*`, (route) => {
 		if (route.request().method() === "POST") {
 			b.searches++;
-			const austin = { id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: PLACES[0].label, style: "Walk and talk", lastPostOn: "2026-12-01" };
+			const austin = { id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: PLACES[0].label, style: "Walk and talk", lastPostOn: "2026-12-01", usualViews: 12_400 as number | null };
 			b.accounts = [austin];
 			// A search for more adds one the first time and none after.
-			if (route.request().postDataJSON().more) b.accounts = [austin, { ...austin, id: "2", handle: "lonestar", profileUrl: "https://www.instagram.com/lonestar", name: "Lone Star Homes" }];
+			if (route.request().postDataJSON().more) b.accounts = [austin, { ...austin, id: "2", handle: "lonestar", profileUrl: "https://www.instagram.com/lonestar", name: "Lone Star Homes", usualViews: null }];
 		}
 		return route.fulfill(json({ accounts: b.accounts, searched: b.searches > 0 }));
 	});
@@ -320,6 +320,8 @@ interface FirstPlanSite {
 	fails?: boolean;
 	/** An Apify key somebody shared with them. */
 	apify?: boolean;
+	/** The site pays for the first reading of their posts. */
+	firstReading?: boolean;
 	/** What Claude finds the videos can be about, what is picked and what is typed. */
 	finds: string[];
 	offered: string[];
@@ -330,7 +332,7 @@ interface FirstPlanSite {
 /** The pipeline a person gets from signing up, and its plan's research. */
 async function firstPlan(page: Page, over: Partial<FirstPlanSite> = {}): Promise<FirstPlanSite> {
 	const f: FirstPlanSite = { claude: "free", free: null, steps: [], made: 0, finds: ["Selling plants"], offered: [], chosen: [], words: "", ...over };
-	const state = () => ({ website: "https://garden.example", accounts: [], goals: [], offered: f.offered, chosen: f.chosen, words: f.words, area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: f.claude, free: f.free, hasApify: f.apify === true, shared: { claude: false, apify: f.apify === true } });
+	const state = () => ({ website: "https://garden.example", accounts: [], goals: [], offered: f.offered, chosen: f.chosen, words: f.words, area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: f.claude, free: f.free, hasApify: f.apify === true, firstReading: f.firstReading === true, usd: f.apify ? 0.42 : 0, shared: { claude: false, apify: f.apify === true } });
 	const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 	await page.route(`${HARNESS_ORIGIN}/api/account/onboarding/pipeline`, (route) => {
 		f.made++;
@@ -368,13 +370,14 @@ test("their pipeline is made once, and Make my plan writes its plan after the wi
 	await press(page, "Make my plan");
 	await expect(dialog(page)).toHaveCount(0);
 	await expect.poll(() => messages(page)).toEqual(["Your plan is ready"]);
-	expect([f.steps, f.made, site.saves]).toEqual([["business", "accounts", "plan"], 1, [{ done: true }]]);
+	expect([f.steps, f.made, site.saves]).toEqual([["business", "accounts", "study", "plan"], 1, [{ done: true }]]);
 });
 
 test("someone whose pages are about several things says which the plan is for, before it is written", async ({ page }) => {
 	await stage(page, atSocial);
-	const f = await firstPlan(page, { finds: ["Growing food", "Healthy eating", "Garden design"] });
+	const f = await firstPlan(page, { finds: ["Growing food", "Healthy eating", "Garden design"], firstReading: true });
 	await toPlan(page);
+	await expect(dialog(page)).toContainText("This site pays for the first reading of your own posts.");
 	await press(page, "Make my plan");
 	const write = dialog(page).getByRole("button", { name: "Write my plan" });
 	await expect(write).toBeDisabled();
@@ -387,14 +390,14 @@ test("someone whose pages are about several things says which the plan is for, b
 	await write.click();
 	await expect(dialog(page)).toHaveCount(0);
 	await expect.poll(() => messages(page)).toEqual(["Your plan is ready"]);
-	expect([f.steps, f.chosen, f.words]).toEqual([["business", "accounts", "plan"], ["Growing food", "Healthy eating"], "Without a yard"]);
+	expect([f.steps, f.chosen, f.words]).toEqual([["business", "accounts", "posts", "study", "plan"], ["Growing food", "Healthy eating"], "Without a yard"]);
 });
 
 test("Not now asks Claude nothing, and leaving early still makes the pipeline", async ({ page }) => {
 	await stage(page, atSocial);
 	const f = await firstPlan(page, { apify: true });
 	await toPlan(page);
-	await expect(dialog(page)).toContainText("They pay Apify for it.");
+	await expect(dialog(page)).toContainText("They pay Apify for it, about $0.42 at most.");
 	await press(page, "Not now");
 	await expect(tour(page)).toBeVisible();
 	expect([f.steps, f.made]).toEqual([[], 1]);
@@ -643,12 +646,11 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(page.getByText("No other accounts were found.")).toHaveCount(0);
 		await more.click();
 		await expect(page.getByText("No other accounts were found.")).toBeVisible();
+		// What a post of theirs usually gets, where enough of them were read.
+		await expect(page.getByText(/last post seen/)).toHaveText([/ · usually 12K views a post$/, /seen Dec 1, 2026$/]);
 		await page.getByRole("combobox", { name: "Industries" }).first().click();
 		await expect(page.getByRole("listbox")).toBeVisible();
-		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/industry-${theme}.png`, fullPage: true });
+		await reads(page, `industry-${theme}`);
 	});
 }
 
@@ -659,20 +661,27 @@ const PLAN = {
 		{ url: "https://homes.com", read: true, there: "Listings and a contact form.", works: "Tours of kitchens get the most replies.", fix: "Say which city you serve." },
 		{ url: "https://www.tiktok.com/@janehomes", read: false, there: "", works: "", fix: "" },
 	],
-	watch: [{ id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: "Austin, Texas, United States", style: "Walk and talk", lastPostOn: "2026-12-01", why: "Study the first line." }],
+	watch: [{ id: "1", platform: "instagram", handle: "austinhomes", profileUrl: "https://www.instagram.com/austinhomes", name: "Austin Homes", about: "House tours", sourceUrl: "https://list.example/", area: "Austin, Texas, United States", style: "Walk and talk", lastPostOn: "2026-12-01", usualViews: null, why: "Study the first line." }],
 	ideas: [
 		{ id: "i1", opening: "What $900k buys here", style: "Walk-through tour", format: "pov", platform: "instagram", why: "Tours lead in this list.", sourceUrl: "https://list.example/", vote: 0, usedAt: null, madeAt: "2026-12-28T10:00:00Z" },
 		{ id: "i2", opening: "Three things I check first", style: "To camera", format: "talking-head-captions", platform: "tiktok", why: "Shows how you work.", sourceUrl: "", vote: 0, usedAt: null, madeAt: "2026-12-28T10:00:00Z" },
 		{ id: "i3", opening: "An idea from last month", style: "Skit", format: "skit", platform: "", why: "", sourceUrl: "", vote: -1, usedAt: null, madeAt: "2026-11-28T10:00:00Z" },
 	],
 	rules: [{ rule: "Name the brokerage in every ad.", sourceUrl: "https://rules.example/" }],
+	todo: ["Say what the corner flat costs: no page gives a price.", "Film the street door on a weekday morning."],
+	kinds: [
+		{ name: "Tour with its price", own: { posts: 9, times: 2.1 }, market: { posts: 24, times: 1.6 }, next: "more" },
+		{ name: "Quote card", own: { posts: 12, times: 0.4 }, market: null, next: "less" },
+		{ name: "A buyer's story", own: null, market: { posts: 11, times: 1.9 }, next: "try" },
+	],
 };
+const BUILT = { opening: "The price, said at the street door.", story: "Three rooms in the order somebody walks them, then the view.", ask: "Which room would you change first?" };
 
 const POSTS = {
 	hasApify: true,
 	sharedKey: false,
 	own: { posts: [{ account: "janehomes", platform: "instagram", url: "https://www.instagram.com/p/1", text: "Kitchen before and after", postedAt: "2026-12-01T00:00:00Z", views: 12400, likes: 310, comments: 12, shares: null, times: 4.2, sourceUrl: "" }, { account: "janehomes", platform: "tiktok", url: "", text: "Moving day", postedAt: null, views: 900, likes: null, comments: null, shares: null, times: null, sourceUrl: "https://list.example/top" }], readAt: "2026-12-28T09:00:00Z", accounts: 2, needApify: 0, usd: 0.06 },
-	market: { posts: [] as unknown[], readAt: null as string | null, accounts: 3, needApify: 0, usd: 0.12 },
+	market: { posts: [] as unknown[], readAt: null as string | null, accounts: 3, needApify: 0, usd: 0.42, search: true },
 };
 
 for (const theme of ["light", "dark"] as const) {
@@ -686,7 +695,8 @@ for (const theme of ["light", "dark"] as const) {
 		await page.route(`${HARNESS_ORIGIN}/api/research/plan`, (route) => {
 			if (route.request().method() === "POST") {
 				asked.push(route.request().postDataJSON());
-				if (!answers) return route.fulfill({ status: 502, contentType: "application/json", body: "{}" });
+				// Which kinds of post work is a request of its own, and a plan is made without it too.
+				if (!answers || route.request().postDataJSON().study) return route.fulfill({ status: 502, contentType: "application/json", body: "{}" });
 				Object.assign(state, { plan: PLAN, madeAt: "2026-12-28T10:00:00Z" });
 			}
 			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) });
@@ -696,11 +706,16 @@ for (const theme of ["light", "dark"] as const) {
 			changes.push(route.request().postDataJSON());
 			return route.fulfill({ status: changes.length === 2 ? 500 : 200, contentType: "application/json", body: '{"ok":true}' });
 		});
-		await page.route(`${HARNESS_ORIGIN}/api/research/posts`, (route) => {
-			const read = route.request().method() === "POST";
-			if (read) expect(route.request().postDataJSON()).toEqual({ which: "market" });
-			const market = { ...POSTS.market, posts: [{ ...POSTS.own.posts[0], account: "nychomes", url: "https://www.instagram.com/p/2", text: "Price first, then the tour", times: 9 }], readAt: "2026-12-28T11:00:00Z", accounts: 0 };
-			return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(read ? { ...POSTS, sharedKey: true, market, failed: ["lahomes"] } : POSTS) });
+		const read: string[] = [];
+		await page.route(`${HARNESS_ORIGIN}/api/research/posts*`, (route) => {
+			if (route.request().method() === "GET") return route.fulfill(json(POSTS));
+			const { step } = route.request().postDataJSON() as { step: string };
+			read.push(step);
+			// The posts are read without a search too.
+			if (step === "search") return route.fulfill(json({}, 502));
+			const post = { ...POSTS.own.posts[0], account: "nychomes", url: "https://www.instagram.com/p/2", text: "Price first, then the tour", times: 9, ...(step === "videos" ? { built: BUILT } : {}) };
+			const market = { ...POSTS.market, posts: [post], readAt: "2026-12-28T11:00:00Z", accounts: 0, search: false };
+			return route.fulfill(json({ ...POSTS, sharedKey: true, market, failed: step === "market" ? ["lahomes"] : [] }));
 		});
 		const saved: Array<{ tool: string; args: { markdown: string } }> = [];
 		await page.route(`${HARNESS_ORIGIN}/api/mcp/invoke`, (route) => {
@@ -719,7 +734,14 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(page.getByRole("alert")).toHaveCount(0);
 		await expect(page.getByText("Claude could not read this page.")).toBeVisible();
 		await expect(page.getByText("Instagram · Austin, Texas, United States · last post seen Dec 1, 2026")).toBeVisible();
-		expect([asked, b.searches]).toEqual([[{ locale: "en" }, { locale: "en" }], 2]);
+		expect([asked, b.searches]).toEqual([[{ locale: "en", study: true }, { locale: "en" }, { locale: "en", study: true }, { locale: "en" }], 2]);
+		const part = (name: string) => page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) }).last();
+		await expect(part("Which kinds of post work").getByRole("listitem")).toHaveText([
+			"Tour with its priceYours: 2.1× your usual, 9 postsOthers in your market: 1.6× their usual, 24 postsMake more of these",
+			"Quote cardYours: 0.4× your usual, 12 postsMake fewer of these",
+			"A buyer's storyOthers in your market: 1.9× their usual, 11 postsTry one of these",
+		]);
+		await expect(part("What only you can do").getByRole("listitem")).toHaveText(PLAN.todo);
 		// What works: theirs, then the market's once it is read.
 		const own = page.getByRole("region", { name: "What works for you" });
 		await expect(own).toContainText("4.2× this account's usual");
@@ -729,12 +751,15 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(own).toContainText("Tours of kitchens get the most replies.");
 		const market = page.getByRole("region", { name: "What works in your market" });
 		await expect(market).toContainText("Price-first tours");
-		await expect(market).toContainText("about $0.12 at most");
+		await expect(market).toContainText("about $0.42 at most");
 		await expect(own).toContainText("Uses your Apify credit, about $0.06 at most.");
-		await market.getByRole("button", { name: "Read posts from 3 top accounts" }).click();
+		await market.getByRole("button", { name: "Find and read the top posts" }).click();
 		await expect(own).toContainText("Uses Apify credit from the person who shared their key, about $0.06 at most.");
 		await expect(market.getByRole("link", { name: "Price first, then the tour" })).toBeVisible();
 		await expect(market.getByRole("alert")).toHaveText("Not read: lahomes");
+		expect(read).toEqual(["search", "market", "videos"]);
+		await market.getByText("How it is built").click();
+		await expect(market).toContainText(BUILT.story);
 		// Votes, and a card that stays where it is until the list is filtered again.
 		const cards = page.locator("[data-idea]");
 		await expect(cards).toHaveCount(2);
@@ -769,10 +794,8 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(page.getByText("Saved in My Files as content-ideas-2026-12-28.md.")).toBeVisible();
 		expect(saved[0].tool).toBe("source_create_document");
 		expect(saved[0].args.markdown).toContain("## Ideas for you");
-		const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
-		expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
-		expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
-		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plan-${theme}.png`, fullPage: true });
+		expect(saved[0].args.markdown).toContain("## What only you can do");
+		await reads(page, `plan-${theme}`);
 		// With room, the two panels are side by side.
 		await page.setViewportSize({ width: 800, height: 900 });
 		const [left, right] = [await own.boundingBox(), await market.boundingBox()];
@@ -786,7 +809,8 @@ test("a plan still being written elsewhere is waited for, and one with no indust
 	await gotoHarness(page);
 	await page.clock.install();
 	const state = { plan: null as unknown, market: [{ what: "Price-first tours", format: "pov", sourceUrl: "https://news.example/" }], madeAt: null as string | null, running: true, blocked: null as string | null, industry: "real-estate", area: "world", steerId: "content-plan:u" };
-	await page.route(`${HARNESS_ORIGIN}/api/research/posts`, (route) => route.fulfill({ status: 500, body: "{}" }));
+	const none = { posts: [], readAt: null, accounts: 0, needApify: 0, usd: 0 };
+	await page.route(`${HARNESS_ORIGIN}/api/research/posts*`, (route) => route.fulfill(json({ hasApify: false, sharedKey: false, own: { ...none, accounts: 2, free: true }, market: { ...none, needApify: 3 } })));
 	await page.route(`${HARNESS_ORIGIN}/api/research/plan`, (route) => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) }));
 	await page.addStyleTag({ content: css });
 	await addSpecBundle(page, bundle);
@@ -796,6 +820,12 @@ test("a plan still being written elsewhere is waited for, and one with no indust
 	Object.assign(state, { plan: PLAN, running: false, blocked: "industry" });
 	await page.clock.runFor(11_000);
 	await expect(page.getByRole("heading", { name: "Ideas for you" })).toBeVisible();
+	// Without an Apify key of theirs, the site may pay for their own posts once, and never for the market's.
+	const own = page.getByRole("region", { name: "What works for you" });
+	await expect(own.getByRole("button", { name: "Read posts from 2 accounts" })).toBeVisible();
+	await expect(own).toContainText("This site pays for this first reading.");
+	await expect(own).not.toContainText("credit");
+	await expect(page.getByRole("region", { name: "What works in your market" }).getByRole("button")).toHaveCount(0);
 	await expect(page.getByText("Pick your industry first.")).toBeVisible();
 	await page.getByRole("button", { name: "Go to My industry" }).click();
 	await expect(page.locator("output")).toHaveText("industry");
@@ -807,8 +837,10 @@ const REPORT = {
 	reviews: PLAN.reviews,
 	ideas: PLAN.ideas.slice(0, 2),
 	rules: PLAN.rules,
+	todo: PLAN.todo,
+	kinds: PLAN.kinds,
 	ownPosts: POSTS.own.posts,
-	marketPosts: [{ ...POSTS.own.posts[0], account: "nychomes", text: "What $2M buys in Queens", views: 812000, times: 9.6 }],
+	marketPosts: [{ ...POSTS.own.posts[0], account: "nychomes", text: "What $2M buys in Queens", views: 812000, times: 9.6, kind: PLAN.kinds[0].name, built: BUILT }],
 };
 const NAME = "jane-homes";
 const RESEARCH = { name: "Jane Homes", website: "https://homes.com", accounts: [{ platform: "instagram", handle: "janehomes", profileUrl: "https://www.instagram.com/janehomes" }], madeAt: "2026-12-28T10:00:00Z", report: REPORT };
@@ -838,16 +870,19 @@ async function openPlan(page: Page, theme: "light" | "dark", over: Record<string
 }
 /** Nothing axe finds, and nothing wider than a phone. */
 async function reads(page: Page, shot: string): Promise<void> {
+	// A colour on its way to another is not one to read by. What turns without end is not waited for.
+	await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running" || a.effect?.getTiming().iterations === Number.POSITIVE_INFINITY));
 	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/${shot}.png`, fullPage: true });
 	const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
 	expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
 	expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+	expect(await page.locator("body").innerText()).not.toMatch(/\bNaN\b|\bundefined\b|\[object /);
 }
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 /** A plan's research on the server, with Claude's and Apify's parts played. */
 async function research(page: Page, over: Record<string, unknown> = {}) {
-	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], offered: [], chosen: [], words: "", area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: "own", free: null, hasApify: true, shared: { claude: false, apify: false }, ...over };
+	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], offered: [], chosen: [], words: "", area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: "own", free: null, hasApify: true, firstReading: false, usd: over.hasApify === false ? 0 : 0.42, shared: { claude: false, apify: false }, ...over };
 	const done = { state, saved: [] as unknown[], steps: [] as string[], joined: 0, keyWorks: true };
 	await weekly(page);
 	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/research`, (route) => {
@@ -1073,22 +1108,51 @@ for (const theme of ["light", "dark"] as const) {
 		expect(done.steps).toEqual(["business"]);
 		// With an Apify key added in another tab posts are read too; a lookup that fails stops nothing.
 		done.keyWorks = true;
-		Object.assign(done.state, { hasApify: true, shared: { claude: true, apify: true } });
+		Object.assign(done.state, { hasApify: true, usd: 0.42, shared: { claude: true, apify: true } });
 		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
 		await expect(form).toContainText("on a Claude key somebody shared with you. They pay Claude for it.");
-		await expect(form).toContainText("Posts are read with an Apify key somebody shared with you. They pay Apify for it.");
+		await expect(form).toContainText("Posts are read with an Apify key somebody shared with you. They pay Apify for it, about $0.42 at most.");
 		await expect(form.getByRole("link", { name: "Settings → Keys" })).toHaveCount(0);
 		await form.getByRole("button", { name: "Run the analysis" }).click();
-		// What it is about is theirs to say; nothing is written before that.
-		await expect(form.getByRole("status")).toContainText("Pick what the videos should be about");
+		// What it is about is theirs to say, where they can see it; nothing is written before that.
+		await expect(form.getByRole("group", { name: "What should the videos be about?" }).getByRole("alert")).toContainText("Pick what the videos should be about");
+		await expect(form.getByLabel("Selling homes")).toBeFocused();
+		await expect(form.getByLabel("Selling homes")).toBeInViewport();
 		expect(done.steps).toEqual(["business", "business"]);
 		await form.getByLabel("Selling homes").check();
 		await form.getByLabel("Moving house").check();
 		await expect(form.getByLabel("Renting")).toBeDisabled();
 		await reads(page, `plan-direction-${theme}`);
+		// The plan is shown without loading the page again, which would cut the writing of its scripts short.
+		const opening = PLAN.ideas[0].opening;
+		let drafts: Record<string, unknown> = {};
+		let write = () => {};
+		const written = new Promise<void>((resolve) => {
+			write = resolve;
+		});
+		await page.route(`${HARNESS_ORIGIN}/plan-page`, (route) => route.fulfill(json(planData({ edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null, research: RESEARCH }).found)));
+		await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/scripts`, async (route) => {
+			if (route.request().method() === "POST") {
+				await written;
+				drafts = { [opening]: KALE_DRAFT };
+			}
+			return route.fulfill(json({ drafts, key: "own", pipelineId: null }));
+		});
 		await form.getByRole("button", { name: "Run the analysis" }).click();
-		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "market", "plan"]);
+		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "search", "posts", "market", "study", "plan"]);
 		expect(done.saved.at(-1)).toMatchObject({ chosen: ["Selling homes", "Moving house"] });
+		await expect(form.getByRole("status")).toContainText("The analysis is done.");
+		await expect(form.getByRole("status")).toContainText("Claude is writing a script for each idea. Keep this page open");
+		await expect(form.getByRole("link", { name: "See the plan" })).toHaveAttribute("href", "#plan");
+		await expect(page.locator("#plan").getByRole("heading", { name: `“${opening}”` })).toBeVisible();
+		await expect(page.locator("#plan").getByText("Script", { exact: true })).toHaveCount(0);
+		// Off the button, whose colour under the pointer is not one to read by.
+		await page.mouse.move(0, 0);
+		await reads(page, `plan-made-${theme}`);
+		write();
+		await expect(form.getByRole("status")).toContainText("The scripts of the ideas are ready.");
+		await expect(page.locator("#plan").getByText("Script", { exact: true })).toHaveCount(1);
+		await expect(page.locator(".ael-cp-script ol")).toHaveCSS("list-style-type", "decimal");
 	});
 
 	test(`a free plan can be made once more for another direction, and not for the same (${theme})`, async ({ page }) => {
@@ -1103,22 +1167,23 @@ for (const theme of ["light", "dark"] as const) {
 		await form.getByLabel("Selling homes").uncheck();
 		await form.getByLabel("Renting").check();
 		await again.click();
-		await expect.poll(() => done.steps).toEqual(["accounts", "plan"]);
+		await expect.poll(() => done.steps).toEqual(["accounts", "study", "plan"]);
 	});
 
 	test(`the first analysis is free for whoever joins the newsletter, and one made elsewhere is waited for (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);
-		const done = await research(page, { claude: null, free: "newsletter", hasApify: false, offered: ["Selling homes"], chosen: ["Selling homes"] });
+		const done = await research(page, { claude: null, free: "newsletter", hasApify: false, firstReading: true, offered: ["Selling homes"], chosen: ["Selling homes"] });
 		await openPlan(page, theme, { edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null });
 		const form = page.locator("[data-plan-research]");
 		const run = form.getByRole("button", { name: "Run the analysis" });
 		await expect(run).toBeDisabled();
 		await expect(form).toContainText("Your first analysis is free with our newsletter");
+		await expect(form).toContainText("To include other accounts' posts with their view counts, add your own Apify key");
 		await form.getByLabel("Send me the newsletter. I can leave it any time.").check();
 		await reads(page, `plan-free-${theme}`);
 		await run.click();
-		await expect.poll(() => done.steps).toEqual(["accounts", "plan"]);
+		await expect.poll(() => done.steps).toEqual(["accounts", "posts", "study", "plan"]);
 		expect(done.joined).toBe(1);
 	});
 
@@ -1408,7 +1473,7 @@ for (const theme of ["light", "dark"] as const) {
 			pack("Posting and fan pages", "1000", "Posting on your main accounts, and clips of your own content on up to 5 fan pages on each of up to 5 platforms."),
 			pack("Posting, fan pages and ads", "2000", "Everything in Posting, fan pages that we run, and management of up to $3,000 a month in ads. The ad budget is paid separately."),
 		];
-		const watch = [{ platform: "instagram", name: "NYC Homes", profileUrl: "https://www.instagram.com/nychomes", style: "Price first", lastPostOn: "2026-12-20", why: "Openings." }];
+		const watch = [{ platform: "instagram", name: "NYC Homes", profileUrl: "https://www.instagram.com/nychomes", style: "Price first", lastPostOn: "2026-12-20", why: "Openings.", usualViews: 21_400 }];
 		const found = { research: { ...RESEARCH, report: { ...REPORT, watch } }, packages, goals: ["sell-products", "monetize-social"] };
 		// The starter: no page saved, so the site's own products and nobody's sales copy.
 		await openPlan(page, theme, found);
@@ -1419,6 +1484,15 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(page.getByText("$1,000")).toBeVisible();
 		await expect(page.getByRole("link", { name: "NYC Homes" })).toBeVisible();
 		await expect(page.getByText("No profile was given for: Facebook, TikTok, YouTube, LinkedIn.")).toBeVisible();
+		// What five posts or more say of a kind, what is theirs to do, and how the best post is built.
+		const block = (name: string) => page.locator(".ael-sec").filter({ has: page.getByRole("heading", { name, exact: true }) });
+		await expect(block("Which kinds of post work").getByRole("listitem")).toHaveText([/^Tour with its price.*more of these.*2\.1× your usual, 9 posts.*1\.6× their usual, 24 posts$/, /^Quote card.*fewer of these.*0\.4× your usual, 12 posts$/, /^A buyer's story.*Try one of these.*1\.9× their usual, 11 posts$/]);
+		await expect(block("What only you can do").getByRole("listitem")).toHaveText(PLAN.todo);
+		await expect(block("What only you can do").getByRole("list")).toHaveCSS("list-style-type", "decimal");
+		await expect(page.getByText("usually 21K views a post")).toBeVisible();
+		await page.getByText("How it is built").click();
+		await expect(page.getByText(BUILT.opening)).toBeVisible();
+		await reads(page, `plan-starter-${theme}`);
 		// The site's blocks are light in either theme, so the plan's own parts and its form fields are too.
 		const looks = (sel: string) => page.locator(sel).first().evaluate((el) => [getComputedStyle(el).colorScheme, getComputedStyle(el).getPropertyValue("--gray-12").trim()]);
 		const [scheme, ink] = await looks(".ael-for-client input[type=checkbox]");
@@ -1672,12 +1746,18 @@ test("an idea without a script is written one when asked, and without a Claude k
 
 test("the owner saves a key that is not shown again, and switches a use on", async ({ page }) => {
 	await gotoHarness(page);
-	const state = { canKeep: true, keyHint: null as string | null, model: null as string | null, models: [] as unknown[], profilesOn: false, accountsOn: false, plansOn: false, monthlyLimit: 200, usedThisMonth: 0, inputTokens: 0, outputTokens: 0, searches: 0 };
+	const apify = { keyHint: null as string | null, on: false, limit: 100, thisMonth: 3, usd: 0.2 };
+	const state = { canKeep: true, keyHint: null as string | null, model: null as string | null, models: [] as unknown[], profilesOn: false, accountsOn: false, plansOn: false, freePlansOn: false, monthlyLimit: 200, usedThisMonth: 0, inputTokens: 0, outputTokens: 0, searches: 0, apify };
 	const changes: Array<Record<string, unknown>> = [];
 	await page.route(`${HARNESS_ORIGIN}/api/site/ai`, (route) => {
 		if (route.request().method() === "PUT") {
-			const { key, ...rest } = route.request().postDataJSON() as { key?: string };
+			const { key, ...rest } = route.request().postDataJSON() as { key?: string; apify?: { key?: string } };
 			changes.push({ ...rest, ...(key ? { key } : {}) });
+			if (rest.apify) {
+				const { key: read, ...change } = rest.apify;
+				Object.assign(apify, change, read ? { keyHint: read.slice(-4) } : {});
+				return route.fulfill(json(state));
+			}
 			if (key) Object.assign(state, { keyHint: key.slice(-4), model: "claude-opus-9", models: [{ id: "claude-opus-9", label: "Claude Opus 9" }] });
 			Object.assign(state, rest);
 		}
@@ -1687,13 +1767,27 @@ test("the owner saves a key that is not shown again, and switches a use on", asy
 	await addSpecBundle(page, bundle);
 	await page.evaluate(() => window.__onboarding.mountPage("light", "site-ai"));
 	await expect(page.getByRole("checkbox")).toHaveCount(0);
-	await page.getByLabel("Key", { exact: true }).fill("sk-ant-made-up-key-1234");
-	await page.getByRole("button", { name: "Check and save" }).click();
+	const card = (name: string) => page.locator("section").filter({ has: page.getByRole("heading", { name, exact: true }) });
+	await card("Claude API key").getByLabel("Key", { exact: true }).fill("sk-ant-made-up-key-1234");
+	await card("Claude API key").getByRole("button", { name: "Check and save" }).click();
 	await expect(page.getByText("A key ending in 1234 is saved.")).toBeVisible();
 	await expect(page.getByLabel("Replace it with")).toHaveValue("");
 	await page.getByRole("checkbox", { name: /Work out a new person/ }).click();
 	await expect(page.getByRole("checkbox", { name: /Work out a new person/ })).toBeChecked();
-	expect(changes).toEqual([{ key: "sk-ant-made-up-key-1234" }, { profilesOn: true }]);
+	expect(changes.splice(0)).toEqual([{ key: "sk-ant-made-up-key-1234" }, { profilesOn: true }]);
+	// The Apify key pays for one thing, once it is turned on.
+	await card("Apify API key").getByLabel("Key", { exact: true }).fill("apify_api_made_up_5678");
+	await card("Apify API key").getByRole("button", { name: "Check and save" }).click();
+	await expect(page.getByText("A key ending in 5678 is saved.")).toBeVisible();
+	const first = card("First readings");
+	await expect(first).toContainText("costs about $0.20 at most");
+	await expect(first).toContainText("3 of 100 people this month. The limit keeps it under about $20 a month.");
+	await first.getByRole("checkbox").click();
+	await expect(first.getByRole("checkbox")).toBeChecked();
+	await first.getByLabel("Most people in a month").fill("50");
+	await first.getByRole("button", { name: "Save the limit" }).click();
+	await expect(first).toContainText("3 of 50 people this month");
+	expect(changes).toEqual([{ apify: { key: "apify_api_made_up_5678" } }, { apify: { on: true } }, { apify: { limit: 50 } }]);
 	const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
 	expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
 	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/site-ai.png`, fullPage: true });

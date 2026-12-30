@@ -1,8 +1,8 @@
 import type { AppRequest } from "@/src/web/http";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { planOfSteer } from "@/lib/business/client-plan-store";
-import { makePlan, planState } from "@/lib/business/plan-store";
-import { DEFAULT_LOCALE, isLocale } from "@/lib/i18n/locales";
+import { makePlan, makeStudy, planState } from "@/lib/business/plan-store";
+import { languageToWrite } from "@/lib/i18n/locales";
 import { SiteAiError } from "@/lib/site-ai";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -12,8 +12,9 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * GET → PlanState
  * GET ?steer=<a pipeline's agent.steerList id> → { plan }: theirs, or what is on the plan page of a
  *     pipeline they are in; null when it is neither
- * POST { locale } → PlanState, after Claude has made a new plan in that language on the site's key.
- *     It takes a few minutes; `running` says so to a page that asks meanwhile.
+ * POST { locale, study?: true } → PlanState, after Claude has made a new plan in that language on the
+ *     site's key, or with `study` seen which kinds of post work, for the plan made next. It takes a few
+ *     minutes; `running` says to a page that asks meanwhile that a plan is being made.
  */
 export async function GET(request: AppRequest) {
 	const userId = await getCookieUserId();
@@ -26,11 +27,10 @@ export async function GET(request: AppRequest) {
 export async function POST(request: AppRequest) {
 	const userId = await getCookieUserId();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
-	const body = (await request.json().catch(() => null)) as { locale?: unknown } | null;
-	const locale = isLocale(body?.locale) ? body.locale : DEFAULT_LOCALE;
+	const body = (await request.json().catch(() => null)) as { locale?: unknown; study?: unknown } | null;
 	const db = getServiceSupabase();
 	try {
-		await makePlan(db, userId, new Intl.DisplayNames(["en"], { type: "language" }).of(locale) ?? "English");
+		await (body?.study === true ? makeStudy : makePlan)(db, userId, languageToWrite(body?.locale));
 	} catch (err) {
 		if (err instanceof SiteAiError) return Response.json({ error: err.message }, { status: err.status });
 		// The site's key, not the person's: what Anthropic said about it is for the log.

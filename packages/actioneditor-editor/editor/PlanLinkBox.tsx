@@ -298,6 +298,7 @@ function Manage({
 						<PlanResearch
 							plan={plan.name}
 							own
+							href={urlOf(plan.name)}
 							onMade={made}
 							onKeys={() => {
 								onClose();

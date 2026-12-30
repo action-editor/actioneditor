@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { fakeTables } from "./helpers/fake-tables";
 import { type ContentPlan, goodIdeas, planIdeasLine, planMarkdown, planPostsLine, planSteerId } from "../lib/business/plan";
-import { changeIdea, listIdeas, makePlan, planState, readPlan, watchList } from "../lib/business/plan-store";
+import { changeIdea, listIdeas, makePlan, makeStudy, planState, readPlan, watchList } from "../lib/business/plan-store";
 import { accountSteerLine } from "../lib/inspiration/libraries";
 import { BROWSER_TOOL_ALLOW_LIST } from "../lib/ai-director/agent-loop";
 import { GUIDED_PRIMITIVE_TOOL_NAMES } from "../lib/mcp/guided-names";
@@ -51,11 +51,11 @@ type World = ReturnType<typeof world>;
 
 /** What the database's save_content_plan does. */
 function keep(db: { tables: Record<string, Array<Record<string, unknown>>> }, { p_user, p_started, p_plan }: Record<string, unknown>): boolean {
-	const plan = p_plan as Record<"reviews" | "watch" | "rules" | "ideas", Array<Record<string, unknown>>> & Record<"summary" | "audience", string>;
+	const plan = p_plan as Record<"reviews" | "watch" | "rules" | "ideas", Array<Record<string, unknown>>> & Record<"summary" | "audience", string> & { todo: string[] };
 	const row = db.tables.content_plans.find((x) => x.user_id === p_user && x.started_at === p_started);
 	if (!row) return false;
 	const made_at = new Date(Date.now() + ++saves * 1000).toISOString();
-	Object.assign(row, { summary: plan.summary, audience: plan.audience, made_at, started_at: null });
+	Object.assign(row, { summary: plan.summary, audience: plan.audience, todo: plan.todo, made_at, started_at: null });
 	for (const [table, rows] of [["content_reviews", plan.reviews], ["content_watch", plan.watch], ["content_rules", plan.rules]] as const) db.tables[table] = [...(db.tables[table] ?? []).filter((x) => x.user_id !== p_user), ...rows.map((x) => ({ ...x, user_id: p_user }))];
 	db.tables.content_ideas = [...(db.tables.content_ideas ?? []), ...plan.ideas.map((x, i) => ({ ...x, id: `idea-${saves}-${i}`, user_id: p_user, vote: 0, used_at: null, made_at }))];
 	return true;
@@ -170,9 +170,9 @@ test("one plan at a time; a failed one leaves the last, is counted, and the next
 	assert.equal(JSON.stringify(await planOfRow(db)), first);
 	assert.match(sent[1].messages[0].content, /already given:\n- What \$900k buys here/);
 	reply = null;
-	for (let i = 0; i < 3; i++) await assert.rejects(makePlan(db.client, U, "English"), /Claude/);
+	for (let i = 0; i < 8; i++) await assert.rejects(makePlan(db.client, U, "English"), /Claude/);
 	const state = await planState(db.client, U);
-	assert.deepEqual([state.blocked, state.running, sent.length], ["unavailable", false, 5]);
+	assert.deepEqual([state.blocked, state.running, sent.length], ["unavailable", false, 10]);
 });
 
 test("a pipeline is steered by a plan only where it was chosen, and only by its owner's", async () => {
@@ -276,6 +276,27 @@ test("the question has today's date and all their newest posts, and Claude opens
 	assert.ok(prompt.includes(`https://www.instagram.com/janehomes (read ${day(0)}):\n- ${day(0)}, 3 views, 1 likes, 1x: "12 Main Street 0" https://www.instagram.com/p/o0\n`) && prompt.includes("30 views, 1 likes, 10x"));
 	const asked = sent[0] as unknown as { tools: Array<Record<string, unknown>>; cache_control: unknown };
 	assert.deepEqual([asked.tools[0].use_cache, asked.cache_control], [false, { type: "ephemeral" }]);
+});
+
+test("a plan goes by which kinds of post work for them, and says what only they can do", async () => {
+	const db = world();
+	await makeStudy(db.client, U, "English");
+	await on(db);
+	db.tables.own_posts = Array.from({ length: 10 }, (_, i) => ({ user_id: U, account_id: "s1", platform: "instagram", post_id: `o${i}`, url: `https://www.instagram.com/p/o${i}`, text: `Post ${i}`, posted_at: `${day(-i)}T09:00:00Z`, views: i < 5 ? 30 : 10, likes: null, comments: null, shares: null, via: "highlevel", read_at: `${day(0)}T10:00:00Z` }));
+	const kinds = [["Tour", 1], ["Quote card", 6]].map(([name, from]) => ({ name, posts: Array.from({ length: 5 }, (_, i) => String(Number(from) + i)) }));
+	reply = () => answer({ kinds, built: [] });
+	await makeStudy(db.client, U, "English");
+	assert.deepEqual([sent.length, db.tables.provider_usage.map((r) => r.capability), (await planState(db.client, U)).plan], [1, ["content_plan"], null]);
+	reply = () => answer(said({ todo: ["Say what the corner flat costs."] }));
+	await makePlan(db.client, U, "English");
+	const plan = await planOfRow(db);
+	assert.deepEqual([plan.kinds, plan.todo], [[{ name: "Tour", own: { posts: 5, times: 1.5 }, market: null, next: "more" }, { name: "Quote card", own: { posts: 5, times: 0.5 }, market: null, next: "less" }], ["Say what the corner flat costs."]]);
+	assert.match(sent[1].messages[0].content, /- Tour: theirs 1\.5x, 5 posts \(their best\)\n- Quote card: theirs 0\.5x, 5 posts \(their weakest\)/);
+	const words = { title: "Plan", accounts: "", unread: "", watch: "", ideas: "", rules: "", source: "", todo: "Yours to do" };
+	assert.ok(planMarkdown(plan, words).includes("## Yours to do\n\n- Say what the corner flat costs.\n"));
+	// Its words are English: a plan in Spanish is made without.
+	await makePlan(db.client, U, "Spanish");
+	assert.ok(!sent[2].messages[0].content.includes("Quote card"));
 });
 
 test("a number is said only of a page opened now or read with its posts", async () => {

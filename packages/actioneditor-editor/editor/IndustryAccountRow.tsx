@@ -19,7 +19,7 @@ export function IndustryAccountRow({ account: a, why, onFollow }: { account: Ind
 					{a.name}
 				</a>
 				<p className="break-words text-1 text-text-secondary">
-					{[profilePlatformLabel(a.platform), a.area, a.lastPostOn && t("accounts.lastPost", { date: format.dateTime(new Date(`${a.lastPostOn}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" }) })].filter(Boolean).join(" · ")}
+					{[profilePlatformLabel(a.platform), a.area, a.lastPostOn && t("accounts.lastPost", { date: format.dateTime(new Date(`${a.lastPostOn}T00:00:00Z`), { dateStyle: "medium", timeZone: "UTC" }) }), a.usualViews && t("accounts.usualViews", { count: a.usualViews })].filter(Boolean).join(" · ")}
 				</p>
 				{a.about ? <p className="break-words text-1 text-text-primary">{a.about}</p> : null}
 				{a.style ? <p className="break-words text-1 text-text-primary">{t("accounts.style", { style: a.style })}</p> : null}

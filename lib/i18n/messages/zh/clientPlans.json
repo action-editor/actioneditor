@@ -4,10 +4,12 @@
 	"cost": "分析只在您按下按钮时运行，使用您自己的 Claude 密钥。费用由 Claude 从您的账户收取。",
 	"costShared": "分析只在您按下按钮时运行，使用他人与您共享的 Claude 密钥。Claude 的费用由对方支付。",
 	"costSite": "分析只在您按下按钮时运行，使用本站的 Claude 密钥。",
-	"apifyOwn": "帖子使用您自己的 Apify 密钥读取。费用由 Apify 从您的账户收取。",
-	"apifyShared": "帖子使用他人与您共享的 Apify 密钥读取。Apify 的费用由对方支付。",
+	"apifyOwn": "帖子使用您自己的 Apify 密钥读取。费用由 Apify 从您的账户收取，最多约 {usd}。",
+	"apifyShared": "帖子使用他人与您共享的 Apify 密钥读取。Apify 的费用由对方支付，最多约 {usd}。",
+	"firstReading": "首次读取您的帖子由本站付费。",
 	"needClaude": "要运行分析，请在<keys>设置 → 密钥</keys>中添加您自己的 Claude 密钥。",
 	"needApify": "要包含帖子及其观看量，请在<keys>设置 → 密钥</keys>中同时添加您自己的 Apify 密钥。",
+	"needApifyMarket": "要包含其他账号的帖子及其观看量，请在<keys>设置 → 密钥</keys>中同时添加您自己的 Apify 密钥。",
 	"website": "网站",
 	"accounts": "社交主页",
 	"accountsAbout": "每行一个地址，最多 {max} 个。",
@@ -35,15 +37,19 @@
 	"update": "再次运行",
 	"steps": {
 		"accounts": "第 {n} 步（共 {total} 步）：正在查找该行业的热门账号。请保持此页面打开。",
+		"search": "第 {n} 步（共 {total} 步）：正在查找该行业观看量最高的帖子。请保持此页面打开。",
 		"posts": "第 {n} 步（共 {total} 步）：正在读取帖子。请保持此页面打开。",
 		"market": "第 {n} 步（共 {total} 步）：正在读取该行业其他账号的帖子。请保持此页面打开。",
+		"study": "第 {n} 步（共 {total} 步）：正在分析哪些类型的帖子表现好。请保持此页面打开。",
 		"plan": "第 {n} 步（共 {total} 步）：Claude 正在撰写，可能需要五分钟。",
 		"business": "第 {n} 步，共 {total} 步：正在阅读页面以了解其主题。请保持此页面打开。"
 	},
 	"skipped": {
 		"accounts": "没有查找新的热门账号。",
+		"search": "没有查找观看量最高的帖子。",
 		"posts": "没有重新读取帖子。",
-		"market": "没有重新读取其他账号的帖子。"
+		"market": "没有重新读取其他账号的帖子。",
+		"study": "没有比较帖子的类型。"
 	},
 	"notRead": "未读取：{names}。",
 	"keyProblem": "无法使用您的密钥：{problem}",
@@ -58,8 +64,11 @@
 	"page": {
 		"title": "{name} 的内容计划",
 		"madeOn": "更新于 {date}",
+		"todo": "只有您能做的事",
 		"own": "您表现最好的帖子",
 		"ownAbout": "每条都与该账号平时的表现相比。",
+		"kinds": "哪些类型的帖子有效",
+		"kindsAbout": "每种类型的帖子通常的表现，与其账号平时相比。至少有五条帖子的类型才会列出。",
 		"market": "您所在市场的热门帖子",
 		"marketAbout": "您所在行业的账号中，与平时相比表现最好的公开帖子。",
 		"ideas": "接下来发什么",
@@ -173,6 +182,12 @@
 	"saving": "正在保存…",
 	"saved": "已保存。",
 	"made": "分析已完成。",
+	"see": "查看计划",
+	"scripts": {
+		"writing": "Claude 正在为每个创意撰写脚本。在写完之前，请保持此页面打开。",
+		"ready": "创意的脚本已准备好。",
+		"failed": "创意的脚本没有完成。以后制作视频时，仍可逐个撰写。"
+	},
 	"costFree": "这次免费：使用本站的 Claude 密钥。你可以免费更改一次主题。之后的分析使用你自己的密钥。",
 	"freeNewsletter": "订阅我们的通讯，第一次分析免费：您的帖子、您的竞争对手，以及接下来可以发什么的创意。以后的分析使用您自己的 Claude 和 Apify 密钥。",
 	"joinNewsletter": "给我发送通讯。我可以随时退订。",

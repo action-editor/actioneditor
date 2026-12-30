@@ -38,7 +38,8 @@ beforeEach(() => {
 		},
 	);
 	// Sealing needs the site's settings, which are there from here on.
-	const report = { summary: "Film the garden.", audience: "home growers", reviews: [], ideas: [{ opening: OPENING, style: "Hold both up", format: "", platform: "tiktok", why: "They grow both", sourceUrl: "" }], rules: [], ownPosts: [], marketPosts: [], watch: [] };
+	const taken = { accountId: "a", platform: "tiktok", account: "Grower", url: "https://www.tiktok.com/@grower/video/1", text: "", postedAt: null, views: 900, likes: null, comments: null, shares: null, times: 3, sourceUrl: "", built: { opening: "Starts with the question", story: "Two pots, one tasted", ask: "" } };
+	const report = { summary: "Film the garden.", audience: "home growers", reviews: [], ideas: [{ opening: OPENING, style: "Hold both up", format: "", platform: "tiktok", why: "They grow both", sourceUrl: taken.url }], rules: [], ownPosts: [], marketPosts: [taken], watch: [] };
 	Object.assign(db.tables, {
 		idea_videos: [],
 		provider_usage: [],
@@ -76,7 +77,7 @@ test("the script is written on the person's own key, on the site's for who had t
 	assert.equal(free.key, "free");
 	assert.equal(asked[0].key, "sk-ant-site-0123456789abcdefghij");
 	assert.equal("tools" in asked[0].body, false, "it looks nothing up");
-	assert.match(JSON.stringify(asked[0].body.messages), /in Spanish/);
+	assert.match(JSON.stringify(asked[0].body.messages), /Taken from a video built so: Starts with the question.*in Spanish/);
 	assert.deepEqual(free.drafts[OPENING].shots.map((s) => s.move), ["ai", "camera", "camera", "camera", "camera", "camera"]);
 	assert.deepEqual(free.drafts[OPENING].post, { title: "Kale", caption: "Two kales.\n\nWhich one?", hashtags: ["kale", "gardenfood"] });
 
@@ -112,6 +113,11 @@ test("the question holds only what the plan says, and asks for one line every fi
 	const words = scriptPrompt(ideas, { name: "garden", website: "", report: null, length: 60, language: "English" });
 	assert.match(words, /exactly 12\./);
 	assert.match(words, /1: "Two vegetables, both called kale"; Hold both up \(They grow both\) For tiktok\./);
+	assert.ok(!words.includes("built"));
+	const built = { opening: "Starts with the question", story: "Two pots, one tasted", ask: "" };
+	const alike = scriptPrompt([{ ...ideas[0], built }], { name: "garden", website: "", report: null, length: 60, language: "English" });
+	assert.match(alike, /For tiktok\. Taken from a video built so: Starts with the question \/ Two pots, one tasted\n/);
+	assert.match(alike, /build this one the same way.*in words of your own\./);
 });
 
 test("a draft from anywhere is checked, and says what is still to be made", () => {

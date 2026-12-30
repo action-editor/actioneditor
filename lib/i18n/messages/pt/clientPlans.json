@@ -4,10 +4,12 @@
 	"cost": "A análise só é feita quando você aperta o botão, com a sua própria chave do Claude. O Claude cobra na sua conta.",
 	"costShared": "A análise só é feita quando você aperta o botão, com uma chave do Claude que alguém compartilhou com você. É essa pessoa que paga o Claude.",
 	"costSite": "A análise só é feita quando você aperta o botão, com a chave do Claude deste site.",
-	"apifyOwn": "As publicações são lidas com a sua própria chave do Apify. O Apify cobra na sua conta.",
-	"apifyShared": "As publicações são lidas com uma chave do Apify que alguém compartilhou com você. É essa pessoa que paga o Apify.",
+	"apifyOwn": "As publicações são lidas com a sua própria chave do Apify. O Apify cobra na sua conta, cerca de {usd} no máximo.",
+	"apifyShared": "As publicações são lidas com uma chave do Apify que alguém compartilhou com você. É essa pessoa que paga o Apify, cerca de {usd} no máximo.",
+	"firstReading": "Este site paga a primeira leitura das suas publicações.",
 	"needClaude": "Para fazer uma análise, adicione sua própria chave do Claude em <keys>Configurações → Chaves</keys>.",
 	"needApify": "Para incluir publicações com suas visualizações, adicione também sua própria chave do Apify em <keys>Configurações → Chaves</keys>.",
+	"needApifyMarket": "Para incluir publicações de outras contas com suas visualizações, adicione também sua própria chave do Apify em <keys>Configurações → Chaves</keys>.",
 	"website": "Site",
 	"accounts": "Perfis sociais",
 	"accountsAbout": "Um endereço por linha, no máximo {max}.",
@@ -35,15 +37,19 @@
 	"update": "Fazer de novo",
 	"steps": {
 		"accounts": "Passo {n} de {total}: procurando as principais contas do setor. Deixe esta página aberta.",
+		"search": "Passo {n} de {total}: procurando as publicações mais vistas do setor. Deixe esta página aberta.",
 		"posts": "Passo {n} de {total}: lendo publicações. Deixe esta página aberta.",
 		"market": "Passo {n} de {total}: lendo publicações de outras contas do setor. Deixe esta página aberta.",
+		"study": "Passo {n} de {total}: vendo quais tipos de publicação funcionam. Deixe esta página aberta.",
 		"plan": "Passo {n} de {total}: o Claude está escrevendo. Pode levar cinco minutos.",
 		"business": "Etapa {n} de {total}: lendo as páginas para ver do que tratam. Mantenha esta página aberta."
 	},
 	"skipped": {
 		"accounts": "Nenhuma nova conta de destaque foi procurada.",
+		"search": "As publicações mais vistas não foram procuradas.",
 		"posts": "As publicações não foram lidas de novo.",
-		"market": "As publicações de outras contas não foram lidas de novo."
+		"market": "As publicações de outras contas não foram lidas de novo.",
+		"study": "Os tipos de publicação não foram comparados."
 	},
 	"notRead": "Não lidas: {names}.",
 	"keyProblem": "Não foi possível usar sua chave: {problem}",
@@ -58,8 +64,11 @@
 	"page": {
 		"title": "Plano de conteúdo para {name}",
 		"madeOn": "Atualizado em {date}",
+		"todo": "O que só você pode fazer",
 		"own": "Suas publicações que foram melhor",
 		"ownAbout": "Cada uma é comparada com o normal daquela conta.",
+		"kinds": "Quais tipos de publicação funcionam",
+		"kindsAbout": "O que uma publicação de cada tipo costuma conseguir, em relação ao normal da sua conta. Um tipo aparece a partir de cinco publicações.",
 		"market": "As melhores publicações do seu mercado",
 		"marketAbout": "Publicações públicas de contas do seu setor que foram melhor, em relação ao normal de cada conta.",
 		"ideas": "O que publicar agora",
@@ -173,6 +182,12 @@
 	"saving": "Salvando…",
 	"saved": "Salvo.",
 	"made": "A análise está pronta.",
+	"see": "Ver o plano",
+	"scripts": {
+		"writing": "O Claude está escrevendo um roteiro para cada ideia. Mantenha esta página aberta até ficarem prontos.",
+		"ready": "Os roteiros das ideias estão prontos.",
+		"failed": "Os roteiros das ideias não foram concluídos. Cada um ainda pode ser escrito depois, quando você criar o vídeo."
+	},
 	"costFree": "Esta é grátis: usa a chave Claude deste site. Você pode mudar o tema uma vez de graça. As próximas usam suas próprias chaves.",
 	"freeNewsletter": "Sua primeira análise é grátis com a nossa newsletter: suas publicações, seus concorrentes e ideias para o que publicar em seguida. As próximas usam suas próprias chaves do Claude e do Apify.",
 	"joinNewsletter": "Quero receber a newsletter. Posso cancelar quando quiser.",

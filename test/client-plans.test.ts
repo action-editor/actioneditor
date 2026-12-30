@@ -20,6 +20,7 @@ import { type EstimateInput, estimateMonth, firstWays, WAY_RATES, WAYS } from ".
 import { SITE_KIND, sanitizePageBlocks } from "../lib/pages/kinds";
 import { CLIENT_PLAN_PATH, CLIENT_PLAN_SAMPLE_TOKEN, openSitePath, sitePathProblem } from "../lib/pages/site-paths";
 import { publicSite, setPublicSite } from "../lib/site/public-site";
+import { apify } from "./helpers/fake-apify";
 import type { FakeTables } from "./helpers/fake-tables";
 import { CLIENT_PAGE, EDITOR, MAKER, OPEN_PAGE, OTHER, OTHERS_PAGE, OWN_PAGE, OWNER, planWorld, useSite, VIEWER } from "./helpers/plan-world";
 
@@ -73,7 +74,7 @@ const answer = (opening = "What $900k buys here") => ({
 	stop_reason: "end_turn",
 	content: [
 		{ type: "web_search_tool_result", content: [{ url: "https://homes.com" }] },
-		{ type: "text", text: JSON.stringify({ summary: "Film tours.", audience: "first-time buyers", reviews: [{ url: "https://homes.com", there: "Listings.", works: "", fix: "Add a contact line." }], watch: [{ id: "1", why: "Study the openings." }], ideas: [{ opening, style: "Tour", format: "pov", platform: "instagram", why: "Tours lead.", source_url: "" }], rules: [], posts: [] }) },
+		{ type: "text", text: JSON.stringify({ summary: "Film tours.", audience: "first-time buyers", reviews: [{ url: "https://homes.com", there: "Listings.", works: "", fix: "Add a contact line." }], watch: [{ id: "1", why: "Study the openings." }], ideas: [{ opening, style: "Tour", format: "pov", platform: "instagram", why: "Tours lead.", source_url: "" }], rules: [], todo: ["Give the price  of the corner flat.", ""], posts: [] }) },
 	],
 	usage: { input_tokens: 9, output_tokens: 9 },
 });
@@ -353,8 +354,81 @@ test("a plan is told of the profiles that do not exist, keeps the older posts, a
 });
 
 test("only the steps that are left to do are asked for", () => {
-	assert.deepEqual(stepsFor({ offered: [], hasApify: true }), ["business", "accounts", "posts", "market", "plan"]);
-	assert.deepEqual(stepsFor({ offered: ["Homes"], hasApify: false }), ["accounts", "plan"]);
+	assert.deepEqual(stepsFor({ offered: [], hasApify: true, firstReading: false }), ["business", "accounts", "search", "posts", "market", "study", "plan"]);
+	assert.deepEqual(stepsFor({ offered: ["Homes"], hasApify: false, firstReading: false }), ["accounts", "study", "plan"]);
+	assert.deepEqual(stepsFor({ offered: ["Homes"], hasApify: false, firstReading: true }), ["accounts", "posts", "study", "plan"]);
+});
+
+const APIFY_KEY = "apify_api_0123456789abcdefghij";
+/** Apify beside Claude; `read`: what a run finds. */
+function withApify(read: Parameters<typeof apify>[0]): void {
+	const [claude, runs] = [globalThis.fetch, apify(read)];
+	globalThis.fetch = ((input: RequestInfo | URL, init?: RequestInit) => (String(input).startsWith("https://api.apify.com/") ? runs : claude)(input, init)) as typeof fetch;
+}
+const says = (json: unknown) => ({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(json) }], usage: { input_tokens: 9, output_tokens: 9 } });
+
+test("a plan is told which kinds of post work, and its page shows them, in its own language alone", async () => {
+	const db = world();
+	await typed(db);
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY);
+	const own = (i: number) => ({ ...post("instagram:janehomes", i, i < 5 ? 40 : 10), url: `https://www.instagram.com/p/own${i}`, posted_at: new Date(Date.now() - (i + 1) * 86_400_000).toISOString() });
+	await keepPosts(db.client, OWN_PAGE, "2026-12-28", Array.from({ length: 10 }, (_, i) => own(i)), []);
+	reply = () => says({ kinds: [{ name: "Tour with its price", posts: ["1", "2", "3", "4", "5"] }, { name: "Quote card", posts: ["6", "7", "8", "9", "10"] }], built: [] });
+	await run(db, MAKER, "study");
+	assert.deepEqual([sent.length, sent[0].key, /40 views|\dx/.test(sent[0].prompt)], [1, KEY, false]);
+	assert.equal((await shownResearch(db.client, OWN_PAGE, "x")).research, null, "nothing is shown before the plan is made");
+	reply = () => answer();
+	await run(db, MAKER);
+	const prompt = sent.at(-1)?.prompt ?? "";
+	assert.match(prompt, /- Tour with its price: theirs 1\.6x, 5 posts \(their best\)\\n- Quote card: theirs 0\.4x, 5 posts \(their weakest\)/);
+	assert.match(prompt, /40 views, 1\.6x, Tour with its price: \\"Tour 0\\"/);
+	const report = async () => (await shownResearch(db.client, OWN_PAGE, "x")).research?.report;
+	assert.deepEqual([(await report())?.kinds?.map((k) => [k.name, k.next]), (await report())?.todo], [[["Tour with its price", "more"], ["Quote card", "less"]], ["Give the price of the corner flat."]]);
+	assert.deepEqual([...new Set((await report())?.ownPosts.map((p) => p.kind))], ["Tour with its price"]);
+	await freshenReport(db.client, MAKER, OWN_PAGE);
+	assert.deepEqual([...new Set((await report())?.ownPosts.map((p) => p.kind))], ["Tour with its price"]);
+	// Its words are English: a plan in Spanish is made without.
+	await run(db, MAKER, "plan", "Spanish");
+	const said = async () => [(await report())?.language, (await report())?.kinds, (await report())?.ownPosts.some((p) => p.kind)];
+	assert.deepEqual([await said(), sent.at(-1)?.prompt.includes("Tour with its price")], [["Spanish", [], false], false]);
+	// Newer posts do not bring the English names back.
+	await freshenReport(db.client, MAKER, OWN_PAGE);
+	assert.deepEqual(await said(), ["Spanish", [], false]);
+});
+
+test("a market is searched on the keys of whoever presses the button, and what is found is there for the plan", async () => {
+	const db = world();
+	db.tables.industry_post_searches = [];
+	await typed(db);
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY);
+	await saveProviderConnection(db.client, MAKER, "apify", { apiKey: APIFY_KEY }, { accountId: "z" });
+	const keys: string[] = [];
+	withApify((_, url, key) => (keys.push(key), url.includes("youtube") ? [{ id: "v", url: "https://www.youtube.com/watch?v=v", title: "What $1M buys", date: new Date().toISOString(), viewCount: 50_000, channelName: "Jo Homes", channelUrl: "https://www.youtube.com/@johomes", input: "homes for sale" }] : []));
+	const answers = [{ phrases: ["homes for sale"] }, { sellers: [{ id: "1", about: "Tours", style: "", city: "", state: "", country: "" }], kinds: [] }];
+	reply = () => says(answers.shift());
+	await run(db, MAKER, "search");
+	assert.deepEqual([[...new Set(keys)], [...new Set(sent.map((s) => s.key))], sent.length], [[APIFY_KEY], [KEY], 2]);
+	assert.deepEqual(db.tables.industry_accounts.map((a) => a.handle), ["nychomes", "janehomes", "johomes"]);
+	assert.ok(!sent.some((s) => [MAKER, OWN_PAGE, "homes.com", "janehomes"].some((inside) => s.prompt.includes(inside))));
+	assert.ok(db.tables.industry_post_searches[0].finished_at);
+});
+
+test("the site reads a plan's posts once for somebody without an Apify key, where its owner turned that on", async () => {
+	const db = world({ free_plans_on: true, sealed_apify_key: seal("site-ai", "apify", "apify_api_site_0123456789abcdefghij"), first_readings_on: true, first_readings_limit: 100 });
+	await typed(db);
+	const state = (who: string | null) => researchState(db.client, who, OWN_PAGE);
+	assert.deepEqual(await Promise.all([MAKER, EDITOR, null].map(async (who) => (await state(who)).firstReading)), [true, false, false]);
+	assert.deepEqual([(await state(MAKER)).usd, (await state(MAKER)).hasApify], [0, false]);
+	const keys: string[] = [];
+	withApify((_, __, key) => (keys.push(key), [5, 5, 5, 40].map((likesCount, i) => ({ id: `${i}`, ownerUsername: "janehomes", url: `https://www.instagram.com/p/${i}`, timestamp: new Date().toISOString(), likesCount }))));
+	assert.deepEqual(await run(db, MAKER, "posts"), []);
+	assert.deepEqual([keys, (plan(db).posts as unknown[]).length, (await state(MAKER)).firstReading], [["apify_api_site_0123456789abcdefghij"], 4, false]);
+	await run(db, MAKER, "market");
+	assert.equal(keys.length, 1, "it reads nobody else's");
+	// Not for a plan with no profile Apify reads.
+	db.tables.provider_usage = [];
+	await changeResearch(db.client, OWN_PAGE, { accounts: ["https://www.linkedin.com/in/jane"] });
+	assert.equal((await state(MAKER)).firstReading, false);
 });
 
 test("a plan steers the pipelines of its own people, what the client approved first and never what they turned down", async () => {

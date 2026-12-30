@@ -51,6 +51,7 @@
 		"followName": "Suivre {name}",
 		"followed": "Dans Abonnements",
 		"lastPost": "dernière publication vue : {date}",
+		"usualViews": "en général {count, number, ::compact-short} vues par publication",
 		"style": "Style : {style}"
 	},
 	"plan": {
@@ -99,15 +100,32 @@
 		"few": "Aucune publication des six derniers mois ne se démarque encore.",
 		"readOwn": "{count, plural, one {Lire les publications de # compte} other {Lire les publications de # comptes}}",
 		"readMarket": "{count, plural, one {Lire les publications de # compte phare} other {Lire les publications de # comptes phares}}",
+		"findMarket": "Trouver et lire les meilleures publications",
 		"cost": "Utilise votre crédit Apify, environ {usd} au maximum.",
 		"costShared": "Utilise le crédit Apify de la personne qui a partagé sa clé, environ {usd} au maximum.",
+		"free": "Ce site paie cette première lecture.",
 		"apifyOwn": "{count, plural, one {# compte de plus peut être lu avec votre clé Apify. Ajoutez-la dans Paramètres → Clés, enregistrée sur votre compte.} other {# comptes de plus peuvent être lus avec votre clé Apify. Ajoutez-la dans Paramètres → Clés, enregistrée sur votre compte.}}",
 		"apifyMarket": "{count, plural, one {# compte phare peut être lu avec votre clé Apify. Ajoutez-la dans Paramètres → Clés, enregistrée sur votre compte.} other {# comptes phares peuvent être lus avec votre clé Apify. Ajoutez-la dans Paramètres → Clés, enregistrée sur votre compte.}}",
 		"readAt": "Lu le {date}",
 		"reading": "Lecture des publications. Cela peut prendre quelques minutes.",
 		"notRead": "Non lus : {names}",
 		"failed": "Les publications n'ont pas été lues. Réessayez plus tard.",
-		"web": "Trouvé sur le web par Claude. Peut ne plus être à jour."
+		"web": "Trouvé sur le web par Claude. Peut ne plus être à jour.",
+		"built": {
+			"title": "Comment c'est construit",
+			"opening": "Comment ça commence",
+			"story": "Ce qui se passe",
+			"ask": "Ce que ça demande"
+		}
+	},
+	"kinds": {
+		"own": "Les vôtres : <b>{times, number}×</b> votre habitude, {count, number} publications",
+		"market": "Les autres de votre marché : <b>{times, number}×</b> leur habitude, {count, number} publications",
+		"next": {
+			"more": "Faites-en plus",
+			"less": "Faites-en moins",
+			"try": "Essayez-en une"
+		}
 	},
 	"cards": {
 		"search": "Rechercher des idées",

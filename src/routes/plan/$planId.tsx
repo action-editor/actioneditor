@@ -1,5 +1,6 @@
-import { createFileRoute, notFound } from "@tanstack/react-router";
+import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
+import { useCallback } from "react";
 import { useTranslations } from "use-intl";
 import { PlanClient } from "@/app/(shared)/plan/[planId]/plan-client";
 import planCss from "@/app/(shared)/plan/plan.css?url";
@@ -80,6 +81,8 @@ export const Route = createFileRoute("/plan/$planId")({
 
 function PlanPage() {
 	const data = Route.useLoaderData();
+	const router = useRouter();
+	const again = useCallback(() => void router.invalidate(), [router]);
 	switch (data.is) {
 		case "sample":
 			return <SamplePlanPage {...data.sample} />;
@@ -90,7 +93,7 @@ function PlanPage() {
 		case "none":
 			return <PlanClient planId={data.planId} found={null} offer={data.offer} />;
 		case "plan":
-			return <PlanClient planId={data.planId} found={{ detail: data.initialDetail, view: data.view, page: data.page as unknown as PlanPageData }} />;
+			return <PlanClient planId={data.planId} found={{ detail: data.initialDetail, view: data.view, page: data.page as unknown as PlanPageData }} onNews={again} />;
 	}
 }
 

@@ -4,10 +4,12 @@
 	"cost": "El análisis se hace solo cuando pulsas el botón, con tu propia clave de Claude. Claude lo cobra en tu cuenta.",
 	"costShared": "El análisis se hace solo cuando pulsas el botón, con una clave de Claude que alguien compartió contigo. Esa persona se lo paga a Claude.",
 	"costSite": "El análisis se hace solo cuando pulsas el botón, con la clave de Claude de este sitio.",
-	"apifyOwn": "Las publicaciones se leen con tu propia clave de Apify. Apify lo cobra en tu cuenta.",
-	"apifyShared": "Las publicaciones se leen con una clave de Apify que alguien compartió contigo. Esa persona se lo paga a Apify.",
+	"apifyOwn": "Las publicaciones se leen con tu propia clave de Apify. Apify lo cobra en tu cuenta, unos {usd} como máximo.",
+	"apifyShared": "Las publicaciones se leen con una clave de Apify que alguien compartió contigo. Esa persona se lo paga a Apify, unos {usd} como máximo.",
+	"firstReading": "Este sitio paga la primera lectura de tus publicaciones.",
 	"needClaude": "Para hacer un análisis, añade tu propia clave de Claude en <keys>Configuración → Claves</keys>.",
 	"needApify": "Para incluir publicaciones con sus visualizaciones, añade también tu propia clave de Apify en <keys>Configuración → Claves</keys>.",
+	"needApifyMarket": "Para incluir publicaciones de otras cuentas con sus visualizaciones, añade también tu propia clave de Apify en <keys>Configuración → Claves</keys>.",
 	"website": "Sitio web",
 	"accounts": "Perfiles sociales",
 	"accountsAbout": "Una dirección en cada línea, {max} como máximo.",
@@ -35,15 +37,19 @@
 	"update": "Hacerlo otra vez",
 	"steps": {
 		"accounts": "Paso {n} de {total}: buscando las mejores cuentas del sector. Deja esta página abierta.",
+		"search": "Paso {n} de {total}: buscando las publicaciones más vistas del sector. Deja esta página abierta.",
 		"posts": "Paso {n} de {total}: leyendo publicaciones. Deja esta página abierta.",
 		"market": "Paso {n} de {total}: leyendo las publicaciones de otras cuentas del sector. Deja esta página abierta.",
+		"study": "Paso {n} de {total}: viendo qué tipos de publicación funcionan. Deja esta página abierta.",
 		"plan": "Paso {n} de {total}: Claude lo está redactando. Puede tardar cinco minutos.",
 		"business": "Paso {n} de {total}: leyendo las páginas para ver de qué tratan. Mantén esta página abierta."
 	},
 	"skipped": {
 		"accounts": "No se buscaron nuevas cuentas destacadas.",
+		"search": "No se buscaron las publicaciones más vistas.",
 		"posts": "Las publicaciones no se volvieron a leer.",
-		"market": "Las publicaciones de otras cuentas no se volvieron a leer."
+		"market": "Las publicaciones de otras cuentas no se volvieron a leer.",
+		"study": "No se compararon los tipos de publicación."
 	},
 	"notRead": "Sin leer: {names}.",
 	"keyProblem": "No se pudo usar tu clave: {problem}",
@@ -58,8 +64,11 @@
 	"page": {
 		"title": "Plan de contenido para {name}",
 		"madeOn": "Actualizado el {date}",
+		"todo": "Lo que solo tú puedes hacer",
 		"own": "Tus publicaciones que mejor funcionaron",
 		"ownAbout": "Cada una se compara con lo habitual en esa cuenta.",
+		"kinds": "Qué tipos de publicación funcionan",
+		"kindsAbout": "Lo que suele conseguir una publicación de cada tipo, frente a lo habitual de su cuenta. Un tipo aparece a partir de cinco publicaciones.",
 		"market": "Las mejores publicaciones de tu mercado",
 		"marketAbout": "Publicaciones públicas de cuentas de tu sector que mejor funcionaron, frente a lo habitual en cada cuenta.",
 		"ideas": "Qué publicar ahora",
@@ -173,6 +182,12 @@
 	"saving": "Guardando…",
 	"saved": "Guardado.",
 	"made": "El análisis está listo.",
+	"see": "Ver el plan",
+	"scripts": {
+		"writing": "Claude está escribiendo un guion para cada idea. Mantén esta página abierta hasta que estén listos.",
+		"ready": "Los guiones de las ideas están listos.",
+		"failed": "Los guiones de las ideas no se terminaron. Cada uno se puede escribir más tarde, cuando hagas su vídeo."
+	},
 	"costFree": "Este es gratis: usa la clave de Claude de este sitio. Puedes cambiar su tema una vez gratis. Los siguientes usan tus propias claves.",
 	"freeNewsletter": "Tu primer análisis es gratis con nuestro boletín: tus publicaciones, tus competidores e ideas para lo próximo que publiques. Los siguientes usan tus propias claves de Claude y Apify.",
 	"joinNewsletter": "Quiero recibir el boletín. Puedo darme de baja cuando quiera.",
