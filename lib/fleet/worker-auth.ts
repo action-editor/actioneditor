@@ -98,7 +98,19 @@ type MachineRow = {
 	provider?: unknown;
 	dedicated_user_id?: unknown;
 	control_token?: unknown;
+	status?: unknown;
+	enabled?: unknown;
 };
+
+/**
+ * A machine that was given back: its order is cancelled or its group closed, and its row is kept as a record. The
+ * computer belongs to somebody else, who may have kept the token and the sign-in links it was given. It gets nothing
+ * from this site any more, and nothing it sends counts. A machine that is only turned off is not over: it may still
+ * be finishing a job.
+ */
+export function rentalIsOver(row: { status?: unknown; enabled?: unknown } | null | undefined): boolean {
+	return row?.status === "terminated" && row.enabled === false;
+}
 
 async function machineOf(supabase: ServiceClient, instanceId: string, row: MachineRow | null | undefined): Promise<OwnerMachine> {
 	const machine: OwnerMachine = {
@@ -112,8 +124,9 @@ async function machineOf(supabase: ServiceClient, instanceId: string, row: Machi
 
 /**
  * Check a worker request's Bearer token and say which machine it acts as.
- * Null: no token, a wrong token, or a body naming another instance than the
- * one whose token was presented.
+ * Null: no token, a wrong token, a body naming another instance than the
+ * one whose token was presented, or a machine that was given back
+ * ({@link rentalIsOver}).
  *
  * `bodyInstanceId`: the instance the request body names (`instance_id`,
  * `instanceId`), if any. `lookupByToken`: with no instance named anywhere,
@@ -147,21 +160,21 @@ export async function authenticateWorker(
 	if (named) {
 		const { data } = await supabase
 			.from("worker_instances")
-			.select("instance_id, provider, dedicated_user_id, control_token")
+			.select("instance_id, provider, dedicated_user_id, control_token, status, enabled")
 			.eq("instance_id", named)
 			.maybeSingle();
 		const row = data as MachineRow | null;
-		if (typeof row?.control_token !== "string" || !sameToken(presented, row.control_token)) return null;
+		if (typeof row?.control_token !== "string" || !sameToken(presented, row.control_token) || rentalIsOver(row)) return null;
 		return { instanceId: named, shared: false, machine: await machineOf(supabase, named, row) };
 	}
 	if (!opts.lookupByToken) return null;
 	const { data } = await supabase
 		.from("worker_instances")
-		.select("instance_id, provider, dedicated_user_id, control_token")
+		.select("instance_id, provider, dedicated_user_id, control_token, status, enabled")
 		.eq("control_token", presented)
 		.maybeSingle();
 	const row = data as MachineRow | null;
 	const id = clean(row?.instance_id);
-	if (!id || typeof row?.control_token !== "string" || !sameToken(presented, row.control_token)) return null;
+	if (!id || typeof row?.control_token !== "string" || !sameToken(presented, row.control_token) || rentalIsOver(row)) return null;
 	return { instanceId: id, shared: false, machine: await machineOf(supabase, id, row) };
 }

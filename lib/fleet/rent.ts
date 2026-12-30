@@ -228,6 +228,32 @@ export async function rentCloreMachine(opts: {
 	}
 }
 
+/**
+ * Cancel an order. Null when it is over: Clore took the cancel, or does not list the order any more. Otherwise why
+ * that is not known. Its machine may go on running and being billed, so its row must not say `terminated`: that means
+ * a machine that was given back, and nothing it sends counts any more (rentalIsOver in ./worker-auth).
+ */
+export async function endCloreOrder(clore: Pick<CloreClient, "cancelOrder" | "myOrders">, id: number): Promise<string | null> {
+	try {
+		await clore.cancelOrder(id);
+		return null;
+	} catch (e) {
+		const listed = await clore.myOrders().then(
+			(orders) => orders.some((o) => Number(o.id) === id && o.expired !== true),
+			() => true,
+		);
+		return listed ? (e instanceof Error ? e.message : String(e)) : null;
+	}
+}
+
+/** What a machine's row says once its order was cancelled (endCloreOrder): that it was given back, or that this is not known. */
+export function endedRow(problem: string | null, notes?: string): Record<string, unknown> {
+	const updated_at = new Date().toISOString();
+	return problem
+		? { enabled: false, notes: `cancel not confirmed: ${problem}`.slice(0, 2000), updated_at }
+		: { status: "terminated", enabled: false, ...(notes ? { notes: notes.slice(0, 2000) } : {}), updated_at };
+}
+
 export async function cancelAndRerentSameServer(opts: {
 	cfg: FleetEnv;
 	incumbentId: string;
@@ -252,24 +278,9 @@ export async function cancelAndRerentSameServer(opts: {
 		.maybeSingle();
 	const family = opts.family ?? rowImageFamily(row ?? {});
 	const oid = Number(row?.provider_order_id);
-	if (clore && Number.isFinite(oid)) {
-		try {
-			await clore.cancelOrder(oid);
-		} catch (e) {
-			console.warn(
-				"[fleet] cancel before rerent failed",
-				e instanceof Error ? e.message : e,
-			);
-		}
-	}
-	await supabase
-		.from("worker_instances")
-		.update({
-			status: "terminated",
-			enabled: false,
-			updated_at: new Date().toISOString(),
-		})
-		.eq("instance_id", opts.incumbentId);
+	const problem = clore && Number.isFinite(oid) ? await endCloreOrder(clore, oid) : null;
+	if (problem) console.warn("[fleet] cancel before rerent failed", problem);
+	await supabase.from("worker_instances").update(endedRow(problem)).eq("instance_id", opts.incumbentId);
 	const sameServer = await rentSharedMachine({
 		cfg: opts.cfg,
 		now: opts.now,
@@ -338,18 +349,18 @@ export async function rerentExactServers(opts: {
 		};
 	}
 
+	const over = new Set<string>();
 	for (const t of opts.targets) {
 		const oid = Number(t.orderId);
 		if (!Number.isFinite(oid) || oid <= 0) continue;
-		try {
-			await clore.cancelOrder(oid);
-		} catch (e) {
-			console.warn(
-				"[fleet] cancel before exact rerent failed",
-				t.instanceId,
-				e instanceof Error ? e.message : e,
-			);
+		const problem = await endCloreOrder(clore, oid);
+		if (problem) {
+			console.warn("[fleet] cancel before exact rerent failed", t.instanceId, problem);
+			continue;
 		}
+		// It is somebody else's computer from here on, whatever comes of the new order.
+		over.add(t.instanceId);
+		await supabase.from("worker_instances").update(endedRow(null)).eq("instance_id", t.instanceId);
 	}
 
 	const banned = new Set(
@@ -398,7 +409,7 @@ export async function rerentExactServers(opts: {
 			await supabase
 				.from("worker_instances")
 				.update({
-					status: "unhealthy",
+					...(over.has(t.instanceId) ? {} : { status: "unhealthy" }),
 					notes: `rerent: server ${t.serverId} not on marketplace`.slice(0, 2000),
 					updated_at: new Date().toISOString(),
 				})

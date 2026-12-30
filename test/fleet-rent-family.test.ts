@@ -205,6 +205,92 @@ test("rows from before the column keep their family on a rerent", async () => {
 	assert.match(route, /orderSshEndpoint\(o\)/);
 });
 
+test("a machine of the site's own is marked as given back only when Clore says so, and then at once", async () => {
+	const { rerentExactServers } = await import("../lib/fleet/rent");
+	const { rentalIsOver } = await import("../lib/fleet/worker-auth");
+	const { POST } = await import("../app/api/cron/fleet-rerent/route");
+	const { AppRequest } = await import("../src/web/http");
+	const { parseFleetEnv } = await import("../lib/fleet/env");
+	const before = { ...process.env };
+	const realFetch = globalThis.fetch;
+	const realTimeout = globalThis.setTimeout;
+	const warn = console.warn;
+	type Row = Record<string, unknown>;
+	let rows: Row[] = [];
+	const fresh = () => {
+		rows = ["taken", "gone", "kept", "unread"].map((name, i) => ({ instance_id: `clore-${name}`, provider: "clore", provider_server_id: String(i + 1), provider_order_id: String(i + 11), status: "ready", enabled: true, control_token: `t-${name}` }));
+	};
+	/** 11: Clore takes the cancel. The others are refused: 12 is not in the list any more, 13 is. */
+	let listed: Array<{ id: number; expired?: boolean }> | null = [{ id: 13 }];
+	const clore = {
+		cancelOrder: async (id: number) => {
+			if (id !== 11) throw new Error("Clore /cancel_order → 500");
+		},
+		myOrders: async () => {
+			if (!listed) throw new Error("Clore /my_orders → 502");
+			return listed;
+		},
+		marketplace: async () => [],
+	} as never;
+	const told = () => rows.map((r) => [String(r.instance_id).slice(6), r.status, rentalIsOver(r)]);
+	Object.assign(process.env, { CRON_SECRET: "cron-for-tests", CLORE_API_KEY: "k", PUBLIC_APP_URL: "https://video.example.com", CLORE_IMAGE: "ghcr.io/acme/box:latest", PUBLIC_SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "service-key-for-tests" });
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = new URL(String(input instanceof Request ? input.url : input));
+		if (url.host === "sb.test") {
+			if (!url.pathname.endsWith("/worker_instances")) return Response.json([]);
+			const named = (url.searchParams.get("instance_id") ?? "").replace(/^(eq\.|in\.\()|\)$/g, "").replaceAll('"', "").split(",");
+			const found = rows.filter((r) => named.includes(String(r.instance_id)));
+			if (init?.method === "PATCH") for (const r of found) Object.assign(r, JSON.parse(String(init.body)));
+			return Response.json(found);
+		}
+		// The route asks Clore itself.
+		const body = init?.body ? (JSON.parse(String(init.body)) as { id?: number }) : {};
+		if (url.pathname.endsWith("/cancel_order")) return body.id === 11 ? Response.json({ code: 0 }) : new Response("{}", { status: 500 });
+		if (url.pathname.endsWith("/my_orders")) return listed ? Response.json({ code: 0, orders: listed }) : new Response("{}", { status: 502 });
+		return Response.json({ code: 0 });
+	}) as typeof fetch;
+	// The second it leaves between two questions to Clore.
+	globalThis.setTimeout = ((run: () => void) => realTimeout(run, 0)) as unknown as typeof setTimeout;
+	console.warn = () => undefined;
+	try {
+		const { getServiceSupabase } = await import("../lib/supabase/service");
+		// Rented again on the same servers, none of which is on the market.
+		fresh();
+		const targets = rows.slice(0, 3).map((r) => ({ instanceId: String(r.instance_id), serverId: String(r.provider_server_id), orderId: String(r.provider_order_id) }));
+		const rerent = await rerentExactServers({ cfg: parseFleetEnv(), targets, now: Date.now(), marketplaceWaitMs: 1, clore, supabase: getServiceSupabase() });
+		assert.deepEqual(rerent.results.map((r) => r.ok), [false, false, false]);
+		assert.deepEqual(told().slice(0, 3), [["taken", "terminated", true], ["gone", "terminated", true], ["kept", "unhealthy", false]]);
+
+		// Given back: only these two are over. The third keeps its order's number, to be asked for again.
+		const cancel = async (...names: string[]) => {
+			const res = await POST(new AppRequest("http://localhost/api/cron/fleet-rerent", { method: "POST", headers: { authorization: "Bearer cron-for-tests" }, body: JSON.stringify({ instanceIds: names.map((n) => `clore-${n}`), cancelOnly: true }) }));
+			return (await res.json()) as { ok: boolean; results: Array<{ ok: boolean; error?: string }> };
+		};
+		fresh();
+		const out = await cancel("taken", "gone", "kept");
+		assert.deepEqual([out.ok, ...out.results.map((r) => r.ok)], [false, true, true, false]);
+		assert.match(String(out.results[2].error), /500/);
+		assert.deepEqual(told().slice(0, 3), [["taken", "terminated", true], ["gone", "terminated", true], ["kept", "ready", false]]);
+		assert.deepEqual([rows[2].enabled, rows[2].provider_order_id], [false, "13"]);
+		assert.match(String(rows[2].notes), /^cancel not confirmed: /);
+		assert.deepEqual([rows[0].provider_order_id, rows[0].notes], [null, "cancelled: released 1"]);
+		// A list that cannot be read says nothing about an order.
+		listed = null;
+		assert.equal((await cancel("unread")).ok, false);
+		assert.deepEqual(told()[3], ["unread", "ready", false]);
+		// Asked again once Clore answers.
+		listed = [];
+		assert.equal((await cancel("kept", "unread")).ok, true);
+		assert.deepEqual(told().slice(2), [["kept", "terminated", true], ["unread", "terminated", true]]);
+	} finally {
+		console.warn = warn;
+		globalThis.setTimeout = realTimeout;
+		globalThis.fetch = realFetch;
+		for (const name of Object.keys(process.env)) if (!(name in before)) delete process.env[name];
+		Object.assign(process.env, before);
+	}
+});
+
 test("worker_rent is support-only, blocked in live audits, and reports the SSH line", async () => {
 	const { SUPPORT_OPS_TOOLS, workerFleetTools } = await import("../lib/mcp/tools/worker-fleet");
 	const { isMcpLiveBlockedTool } = await import("../lib/mcp/live-blocklist");

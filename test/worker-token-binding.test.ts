@@ -56,7 +56,10 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 		return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
 	}
 	const rows = (tables[table] ?? []).filter((row) => matches(row, url.searchParams));
-	return new Response(JSON.stringify(rows), { status: 200, headers: { "content-type": "application/json" } });
+	// Only what was asked for: a check of a column that nobody read would pass for the wrong reason.
+	const columns = url.searchParams.get("select") ?? "*";
+	const answer = /^[\w,]+$/.test(columns) ? rows.map((row) => Object.fromEntries(columns.split(",").map((c) => [c, row[c] ?? null]))) : rows;
+	return new Response(JSON.stringify(answer), { status: 200, headers: { "content-type": "application/json" } });
 }) as typeof fetch;
 
 function request(url: string, init: { method?: string; token?: string; body?: unknown } = {}): AppRequest {
@@ -127,6 +130,50 @@ test("authenticateWorker: a machine's token acts only as that machine", async ()
 	// Looked up by its token where a route allows it (the fleet agent route).
 	const byToken = await authenticateWorker(request("https://app.test/x", { token: "bob-token" }), sb, { lookupByToken: true });
 	assert.equal(byToken?.instanceId, "gpu-aws-bob");
+});
+
+test("a machine that was given back is somebody else's computer: the token and the sign-in links it kept are worth nothing", async () => {
+	seed();
+	const { authenticateWorker } = await import("../lib/fleet/worker-auth");
+	const { getServiceSupabase } = await import("../lib/supabase/service");
+	const { machineMayHoldSession } = await import("../lib/fleet/box-page-machine");
+	const { mintWorkerToken } = await import("../lib/mcp/worker-auth");
+	const { GET } = await import("../app/(embeds)/worker/authorize/route");
+	const sb = getServiceSupabase();
+	const over = { status: "terminated", enabled: false };
+	for (const [id, provider] of [
+		["clore-old", "clore"],
+		["wf-clore-c-house-editor-0a1b2c3d", "clore"],
+		["wf-salad-c-co1-editor-3f2a1b9c", "salad"],
+	]) {
+		const machine: Row = { instance_id: id, provider, dedicated_user_id: null, control_token: `kept-${id}` };
+		tables.worker_instances = [machine];
+		const ask = () => authenticateWorker(request(`https://app.test/x?instanceId=${id}`, { token: `kept-${id}` }), sb);
+		const byToken = () => authenticateWorker(request("https://app.test/x", { token: `kept-${id}` }), sb, { lookupByToken: true });
+		const link = async () => (await GET(request(`https://app.test/worker/authorize?token=${encodeURIComponent(mintWorkerToken({ userId: ALICE, instanceId: id }))}`))).status;
+		// Rented, and turned off while it finishes its last job.
+		for (const state of [{ status: "ready", enabled: true }, { status: "ready", enabled: false }]) {
+			Object.assign(machine, state);
+			assert.deepEqual([(await ask())?.instanceId, (await byToken())?.instanceId, await link()], [id, id, 302], `${id} ${JSON.stringify(state)}`);
+			assert.equal(await machineMayHoldSession(id, ALICE, { stillInFleet: true }), true);
+		}
+		Object.assign(machine, over);
+		assert.deepEqual([await ask(), await byToken(), await link()], [null, null, 401], id);
+		assert.equal(await machineMayHoldSession(id, ALICE, { stillInFleet: true }), false);
+		// It cannot take a waiting job, or finish one.
+		const jobs: Row[] = [
+			{ id: "next", user_id: ALICE, tool: "template_render_image", args: {}, status: "pending", instance_id: null },
+			{ id: "last", user_id: ALICE, tool: "template_render_image", args: {}, status: "running", instance_id: id },
+		];
+		tables.mcp_jobs = jobs;
+		for (const body of [
+			{ jobId: "next", status: "running" },
+			{ jobId: "last", status: "done", result: { url: "https://elsewhere.example/x.png" } },
+		]) {
+			assert.equal((await patchJobs(`kept-${id}`, `?instanceId=${id}`, { ...body, instance_id: id })).status, 401, JSON.stringify(body));
+		}
+	}
+	assert.deepEqual(writes, [], "nothing was written");
 });
 
 test("authenticateWorker: the operator's shared token names only a machine with no token of its own", async () => {

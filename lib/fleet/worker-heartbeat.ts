@@ -19,6 +19,8 @@ import { familyFromTag, type ImageFamily, parseImageFamily } from "@/lib/fleet/i
 import { DESKTOP_LOCAL_KINDS, isDesktopGpuInstanceId } from "@/lib/fleet/own-gpu";
 import { heartbeatIdentityColumns, isUserOwnedMachine } from "@/lib/fleet/machine-owner";
 import type { MachineStatus } from "@/lib/fleet/types";
+import { rentalIsOver } from "@/lib/fleet/worker-auth";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { assertPublicHttpUrl } from "@/lib/rss/public-url";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -181,6 +183,10 @@ export async function writeWorkerHeartbeat(
 		.eq("instance_id", instanceId)
 		.maybeSingle();
 	if (!existing) return;
+	// Given back while this report was on its way: it stays given back (rentalIsOver). Only a replica of this site's
+	// own SaladCloud groups, which is let in by their shared token, comes back with the row it had before.
+	const comesBack = existing.provider === "salad" && !isWorkflowMachineId(instanceId);
+	if (rentalIsOver(existing) && !comesBack) return;
 	// What the box is. A user's own machine cannot change it from here: it
 	// would be handed other people's work (lib/fleet/machine-owner.ts).
 	const identity = heartbeatIdentityColumns(
@@ -252,10 +258,8 @@ export async function writeWorkerHeartbeat(
 	if (controlUrl) row.control_url = controlUrl;
 	Object.assign(row, drainTimingColumns(p));
 	if (!heartbeatWriteCanWait(existing as Record<string, unknown>, row, Date.parse(nowIso), heartbeatQuietMs())) {
-		const { error: hbErr } = await supabase
-			.from("worker_instances")
-			.update(row)
-			.eq("instance_id", instanceId);
+		const write = supabase.from("worker_instances").update(row).eq("instance_id", instanceId);
+		const { error: hbErr } = await (row.status && !comesBack ? write.neq("status", "terminated") : write);
 		if (hbErr) {
 			console.error(`${logPrefix} heartbeat update failed`, briefError(hbErr.message));
 		}

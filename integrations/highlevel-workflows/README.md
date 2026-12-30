@@ -49,6 +49,8 @@ pnpm exec tsx scripts/highlevel-workflow-modules.ts https://www.actioneditor.com
   SaladCloud group's machines are marked gone only when the group's delete was taken. Otherwise the
   machine stays, turned off and marked `cancel not confirmed`; upkeep asks again every 5 minutes
   (`CANCEL_RETRY_MS`) and the Workflows card says so (`cancelError`).
+- A machine that is marked gone is somebody else's computer: its token, its sign-in links and its page's
+  session are refused (`rentalIsOver` in `lib/fleet/worker-auth.ts`).
 - A rental Clore refused is not asked for again for 10 minutes (`RENT_RETRY_MS`); the card keeps the
   reason (`rentError`), and no machine row is left for it.
 - A pool whose key can no longer be opened fails its waiting steps with the reason and shows a note.

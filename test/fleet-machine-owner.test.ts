@@ -367,6 +367,33 @@ test("writeWorkerHeartbeat: an own cloud box cannot become a transcribe or visio
 	assert.ok(!("image_tag" in update));
 });
 
+test("writeWorkerHeartbeat: a report that was under way when its machine was given back does not bring it back", async () => {
+	/** What is written for this report, and whether only over a row that has not ended meanwhile. */
+	const report = async (instanceId: string, row: Record<string, unknown>) => {
+		const { client, writes } = fakeSupabase({ image_family: "browser-editor", notes: null, ...row });
+		const kept: string[] = [];
+		const from = (client as { from: (table: string) => Record<string, unknown> }).from;
+		const watched = { from: (table: string) => {
+			const q = from(table);
+			return Object.assign(q, { neq: (column: string, value: string) => (kept.push(`${table}.${column} is not ${value}`), q) });
+		} } as never;
+		await writeWorkerHeartbeat(watched, beat(`instanceId=${instanceId}&gpuMode=chrome&contexts=1`));
+		return { row: rowUpdate(writes), wrote: writes.length, kept };
+	};
+	const over = { status: "terminated", enabled: false };
+	for (const [id, provider] of [["clore-1", "clore"], ["wf-clore-c-house-editor-0a1b2c3d", "clore"], ["wf-salad-c-co1-editor-3f2a1b9c", "salad"]]) {
+		assert.equal((await report(id, { provider, ...over })).wrote, 0, id);
+		// Read just before it ended: the row says so by the time this is written.
+		const first = await report(id, { provider, status: "provisioning", enabled: true });
+		assert.equal(first.row?.status, "ready");
+		assert.deepEqual(first.kept, ["worker_instances.status is not terminated"], id);
+		assert.deepEqual((await report(id, { provider, status: "ready", enabled: true })).kept, [], "no status, so nothing to keep");
+	}
+	// A replica of this site's own SaladCloud groups keeps its row over a restart.
+	const back = await report("salad-be-1", { provider: "salad", ...over, notes: "buried stale salad" });
+	assert.deepEqual([back.row?.status, back.row?.enabled, back.kept], ["ready", true, []]);
+});
+
 test("writeWorkerHeartbeat: a fleet box still reports its family and tag", async () => {
 	const { client, writes } = fakeSupabase({
 		status: "ready",

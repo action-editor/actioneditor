@@ -73,6 +73,7 @@ All of these are in the hand-written `test:unit` chain in `package.json`. A new 
 - A job a box cannot run is skipped, never claimed and put back (`claim-v2.ts`).
 - The entitlement check fails open: an outage must not stop paying users' jobs (`entitlement-gate.ts`).
 - The shared `SALAD_CONTROL_TOKEN` acts only as a machine with no `control_token` of its own, never a person's own or a workflow machine (`worker-auth.ts`, `sharedTokenMayActAs`). A box page's session lasts an hour and is kept by its own heartbeat (`lib/auth/box-session.ts`); what it may never ask for is in `lib/auth/person-session.ts`.
+- `terminated` with `enabled` false means a rented machine that was given back, to somebody who may have kept its token: `rentalIsOver` (`worker-auth.ts`) refuses it at every worker route and its page's session, and a late report does not bring it back. Write it only once the provider confirmed the end (`endCloreOrder` in `rent.ts`): one that goes on running would be paid for unseen.
 - Never send `controlUrl` / `controlToken` to the browser (`ops.ts`). The rented container never holds `WORKER_TOKEN_SECRET` (`authorize.ts`).
 - Clore replaces the ports object on a box; port 3000 must stay mapped (`providers/clore.ts`).
 - Fleet-wide recycle must not kill live Chrome sessions (`recycle-policy.ts`).

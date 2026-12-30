@@ -1,8 +1,9 @@
 import { machineMayServeUser, type OwnerMachine } from "@/lib/fleet/machine-owner";
 import { withSpaceBorrowers } from "@/lib/fleet/shared-space";
+import { rentalIsOver } from "@/lib/fleet/worker-auth";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
-type MachineRow = { provider?: unknown; dedicated_user_id?: unknown; status?: unknown };
+type MachineRow = { provider?: unknown; dedicated_user_id?: unknown; status?: unknown; enabled?: unknown };
 
 /**
  * Whether the machine a worker token was minted for may hold its user's session: a
@@ -11,9 +12,10 @@ type MachineRow = { provider?: unknown; dedicated_user_id?: unknown; status?: un
  * judged by its id alone (a `gpu-aws-…` / `gpu-desktop-…` id is a person's own).
  *
  * Asked when the page signs in (`/worker/authorize`) and again each time its session is
- * written for another hour (lib/auth/box-session.ts, `POST /api/presence`). The second
- * time (`stillInFleet`) a machine marked terminated is refused too: a box that was given
- * back keeps no session. False when the fleet table cannot be read: a sign-in is refused,
+ * written for another hour (lib/auth/box-session.ts, `POST /api/presence`). A machine that
+ * was given back is refused both times (`rentalIsOver`): a link it still has opens nothing,
+ * and its page keeps no session. The second time (`stillInFleet`) any machine marked
+ * terminated is refused. False when the fleet table cannot be read: a sign-in is refused,
  * and a renewal is tried again on the page's next call a minute later.
  */
 export async function machineMayHoldSession(
@@ -25,7 +27,7 @@ export async function machineMayHoldSession(
 	try {
 		const { data, error } = await getServiceSupabase()
 			.from("worker_instances")
-			.select("provider, dedicated_user_id, status")
+			.select("provider, dedicated_user_id, status, enabled")
 			.eq("instance_id", instanceId)
 			.maybeSingle();
 		if (error) return false;
@@ -33,7 +35,7 @@ export async function machineMayHoldSession(
 	} catch {
 		return false;
 	}
-	if (opts.stillInFleet && row?.status === "terminated") return false;
+	if (rentalIsOver(row) || (opts.stillInFleet && row?.status === "terminated")) return false;
 	const machine: OwnerMachine = {
 		instanceId,
 		provider: typeof row?.provider === "string" ? row.provider : null,
