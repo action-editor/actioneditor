@@ -15,14 +15,14 @@ import { profilePlatformLabel, readTypedAccount } from "@/lib/social/typed-accou
 import { type Asker, line, list, object, rowsIn, subjectOf, text, UNTRUSTED } from "./answers";
 import { cityOr, claimSearch, endSearch, industryAccounts, inWords, keepAccount, keepFindings } from "./lookup";
 import type { Finding } from "./plan";
-import { addMarketPosts, MARKET_FRESH, ownWhere, PHRASES, STRONG, type Where } from "./post-numbers";
+import { addMarketPosts, inTurn, MARKET_FRESH, ownWhere, PHRASES, STRONG, type Where } from "./post-numbers";
 import { WORLD } from "./profile";
 import { isCity, profilePages } from "./store";
 
 const SEARCHES = "industry_post_searches";
-/** Accounts kept of one search, the most watched first: as many as are read next. */
+/** Accounts kept of one search: as many as are read next. */
 const KEPT = 8;
-/** Accounts, and videos of all of them, that Claude is told of. */
+/** Accounts Claude is told of. */
 const TOLD = 40;
 
 interface Market extends Where {
@@ -66,28 +66,31 @@ async function searchAll(db: SupabaseClient, userId: string, key: string, phrase
 }
 
 const viewsOf = (f: FoundPost): number => f.post.views ?? 0;
+/** Pure: accounts, each by what was found of it, the most watched first and the networks in turn: a view on one is not a view on another. */
+const takeTurns = <M extends { theirs: readonly FoundPost[] }>(makers: readonly M[]): M[] => inTurn(APIFY_SEARCHES.map((platform) => makers.filter((m) => m.theirs[0].platform === platform)), (m) => subjectOf(m.theirs[0].maker.url));
 
 /** Keeps the videos of the accounts that sell the same, the ones already known and new ones, and what else was watched as findings. */
 async function keepWinners(db: SupabaseClient, ask: Asker, m: Market, phrases: readonly string[], found: readonly FoundPost[]): Promise<void> {
 	const known = new Map((await industryAccounts(db, m.industry, m.area)).accounts.map((a) => [subjectOf(a.profileUrl), a.id]));
 	const makers = new Map<string, FoundPost[]>();
 	for (const f of [...found].sort((a, b) => viewsOf(b) - viewsOf(a))) makers.set(subjectOf(f.maker.url), [...(makers.get(subjectOf(f.maker.url)) ?? []), f]);
-	const others: FoundPost[][] = [];
+	const unknown: Array<{ theirs: FoundPost[] }> = [];
 	for (const [subject, theirs] of makers) {
 		const id = known.get(subject);
 		if (id) await addMarketPosts(db, id, theirs.map((f) => f.post));
-		else if (others.length < TOLD) others.push(theirs);
+		else unknown.push({ theirs });
 	}
-	if (!others.length) return;
-	const videos = others.flatMap((theirs, i) => theirs.map((f) => ({ ...f, by: i + 1 }))).slice(0, TOLD);
+	if (!unknown.length) return;
+	const others = takeTurns(unknown).slice(0, TOLD);
+	const videos = others.flatMap(({ theirs }, i) => theirs.map((f) => ({ ...f, by: i + 1 })));
 	const { json } = await ask({
 		system: `You sort the social media accounts that a search for videos found. ${UNTRUSTED}`,
 		prompt: [
 			`Industry: ${m.label}. Area: ${m.place}.`,
 			`These videos were watched most in the last month among what people find who search for ${phrases.map((p) => JSON.stringify(p)).join(", ")}.`,
-			`Accounts (id: name, network, followers; what it says of itself):\n${others.map(([{ maker, platform }], i) => `${i + 1}: ${[maker.name, profilePlatformLabel(platform), maker.followers === null ? "" : `${maker.followers} followers`].filter(Boolean).join(", ")}${maker.about ? `; ${JSON.stringify(maker.about)}` : ""}`).join("\n")}`,
+			`Accounts (id: name, network, followers; what it says of itself, or under its video):\n${others.map(({ theirs: [{ maker, platform }] }, i) => `${i + 1}: ${[maker.name, profilePlatformLabel(platform), maker.followers === null ? "" : `${maker.followers} followers`].filter(Boolean).join(", ")}${maker.about ? `; ${JSON.stringify(maker.about)}` : ""}`).join("\n")}`,
 			`Videos (number: account, views, day, title):\n${videos.map((v, i) => `${i + 1}: account ${v.by}, ${viewsOf(v)} views, ${v.post.postedAt?.slice(0, 10) ?? ""}, ${JSON.stringify(v.post.text)}`).join("\n")}`,
-			"sellers: the accounts of a business or a professional, however small, that works in this industry and sells what it sells, as its name, its own words or its titles show. Leave out news, television, sports, travel and lifestyle, somebody who films the subject and does not sell it, and every one you are not sure of. id: its number. about: what it posts, in under 15 words, in English, without a phone number or an email address. style: what makes its videos work, in under 15 words, in English, only as far as the titles show it, otherwise empty. city, state, country: where it works, in English with the country in full (United States), empty text for what the lines do not say.",
+			"sellers: the accounts of a business or a professional, however small, that works in this industry and sells what it sells, as its name, its own words or its titles show. Leave out news, television, sports, travel and lifestyle, somebody who films the subject and does not sell it, one whose offers look untrue, such as a price far below what such a thing costs there, and every one you are not sure of. id: its number. about: what it posts, in under 15 words, in English, without a phone number or an email address. style: what makes its videos work, in under 15 words, in English, only as far as the titles show it, otherwise empty. city, state, country: where it works, in English with the country in full (United States), empty text for what the lines do not say.",
 			`kinds: up to three kinds of video by the other accounts that a business of this industry could film too, the most watched first; an empty list when there are none. video: the number of the one that shows it best. what: one sentence in English on what is in such a video and how many watched it, naming no private person. format: the closest of ${FORMAT_IDS.join(", ")}, or empty.`,
 		].join("\n\n"),
 		schema: object({ sellers: list(object({ id: text, about: text, style: text, city: text, state: text, country: text })), kinds: list(object({ video: text, what: text, format: text })) }),
@@ -96,7 +99,7 @@ async function keepWinners(db: SupabaseClient, ask: Asker, m: Market, phrases: r
 	});
 	const sells = new Map(rowsIn(json, "sellers", TOLD).map((s) => [Number(s.id), s]));
 	const city = m.area !== WORLD && (await isCity(db, m.area));
-	const sellers = others.flatMap((theirs, i) => (sells.has(i + 1) ? [{ theirs, said: sells.get(i + 1) ?? {} }] : [])).slice(0, KEPT);
+	const sellers = takeTurns(others.flatMap(({ theirs }, i) => (sells.has(i + 1) ? [{ theirs, said: sells.get(i + 1) ?? {} }] : []))).slice(0, KEPT);
 	for (const { theirs, said } of sellers) {
 		const [{ maker, post }] = theirs;
 		const read = readTypedAccount(maker.url);

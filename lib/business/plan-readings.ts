@@ -111,7 +111,7 @@ async function startFor(db: SupabaseClient, payer: string, platform: string, day
 	const wanted = await Promise.all(
 		theirs.map(async (plan) => {
 			const own = plan.accounts.filter((a) => a.platform === platform).map((a) => a.profileUrl);
-			const market = plan.industry ? (await dueInMarket(db, payer, { industry: plan.industry, area: plan.area }, platform)).slice(0, MARKET_EACH) : [];
+			const market = plan.industry ? (await dueInMarket(db, payer, { industry: plan.industry, area: plan.area }, { platform })).slice(0, MARKET_EACH) : [];
 			const usd = costOf(platform, own.length + market.length);
 			const spent = month.filter((r) => r.page_id === plan.page_id).reduce((n, r) => n + Number(r.usd), 0);
 			return { fits: spent + usd <= Number(plan.weekly_usd), urls: [...own, ...market.map((a) => a.url)], row: { page_id: plan.page_id, platform, week: day.week, started_at: new Date().toISOString(), reading, paid_by: payer, usd, market: market.map((a) => a.id) } };

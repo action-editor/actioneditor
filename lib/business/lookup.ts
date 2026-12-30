@@ -122,14 +122,14 @@ export async function lookUpBusiness(db: SupabaseClient, userId: string, account
 const FINDINGS_SCHEMA = object({ working: list(object({ what: text, format: text, source_url: text })) });
 const ACCOUNTS_SCHEMA = object({ accounts: list(object({ name: text, profile_url: text, about: text, style: text, last_post_on: text, source_url: text, city: text, state: text, country: text })), posts: WEB_POSTS });
 
-type AccountRow = { id: string; platform: string; handle: string; profile_url: string; name: string; about: string; source_url: string; area: string | null; style: string; last_post_on: string | null; usual_views: number | null };
+type AccountRow = { id: string; platform: string; handle: string; profile_url: string; name: string; about: string; source_url: string; area: string | null; style: string; last_post_on: string | null; usual_views: number | null; picked: boolean };
 
 /** Degrees of latitude and longitude around a city that count as near it: the closer box first, the wider when that is empty. */
 export const NEAR = [0.25, 0.5] as const;
 
 /**
- * What is kept for an industry in an area, near a city too: public accounts a web search found,
- * never anything of this site's own people.
+ * What is kept for an industry in an area, near a city too: public accounts a search found or the site's
+ * owner named, those first, never anything of this site's own people.
  * `searched`: it was looked for before, even if nothing came of it.
  */
 export async function industryAccounts(db: SupabaseClient, industry: string, area: string): Promise<{ accounts: IndustryAccount[]; searched: boolean }> {
@@ -141,7 +141,7 @@ export async function industryAccounts(db: SupabaseClient, industry: string, are
 		if (rows.length > 0) break;
 	}
 	return {
-		accounts: rows.map((r) => ({ id: r.id, platform: r.platform, handle: r.handle, profileUrl: r.profile_url, name: r.name, about: r.about, sourceUrl: r.source_url, area: r.area ?? "", style: r.style, lastPostOn: r.last_post_on ?? "", usualViews: r.usual_views ?? null })),
+		accounts: rows.map((r) => ({ id: r.id, platform: r.platform, handle: r.handle, profileUrl: r.profile_url, name: r.name, about: r.about, sourceUrl: r.source_url, area: r.area ?? "", style: r.style, lastPostOn: r.last_post_on ?? "", usualViews: r.usual_views ?? null, ...(r.picked ? { picked: true as const } : {}) })),
 		searched: Boolean(await finishedAt(db, "industry_searches", industry, area)),
 	};
 }
@@ -211,7 +211,7 @@ export async function endSearch(db: SupabaseClient, { table, industry, area, bef
 	if (error) console.warn("[business] search not closed:", error.message);
 }
 
-/** A public account a search found. */
+/** A public account a search found, or the site's owner named. */
 export interface FoundAccount {
 	platform: string;
 	handle: string;
@@ -233,13 +233,14 @@ export async function cityOr(db: SupabaseClient, said: Record<string, unknown>, 
 	return at && (await isCity(db, at)) ? at : area;
 }
 
-/** Keeps an account for everyone in an industry, beside the industries and areas it is in already. Answers its id. */
+/** Keeps an account for everyone in an industry, beside the industries and areas it is in already; a handle is the same whatever its capitals. Answers its id. */
 export async function keepAccount(db: SupabaseClient, industry: string, a: FoundAccount): Promise<string | undefined> {
 	const { data: had, error: unread } = await db
 		.from("industry_accounts")
 		.select("id, industries, areas, last_post_on")
 		.eq("platform", a.platform)
-		.eq("handle", a.handle)
+		.ilike("handle", a.handle.replace(/[%_\\]/g, (c) => `\\${c}`))
+		.limit(1)
 		.maybeSingle<{ id: string; industries: string[]; areas: string[]; last_post_on: string | null }>();
 	if (unread) throw new Error(unread.message);
 	const { data, error } = had
@@ -287,14 +288,14 @@ async function findWhatWorks(db: SupabaseClient, ask: Asker, a: { industry: stri
 
 /**
  * Finds an industry's accounts in an area and keeps them for everyone. Claude is asked when nothing is
- * kept there or near it, or for `more`: then what is found is added, and nothing kept is taken away. A city is searched with the two or three
+ * kept there or near it but what the site's owner named, or for `more`: then what is found is added, and nothing kept is taken away. A city is searched with the two or three
  * largest near it; an account is kept under the city it is in, so neighbours share what is found.
  * On the site's key, unless `ask` uses another.
  */
 export async function findIndustryAccounts(db: SupabaseClient, userId: string, industry: string, area: string, more = false, ask: Asker = (q) => askSiteAi(db, userId, "industry_accounts", q)): Promise<void> {
 	const { label, place } = await inWords(db, industry, area);
 	const { accounts: kept } = await industryAccounts(db, industry, area);
-	if (kept.length > 0 && !more) return;
+	if (kept.some((a) => !a.picked) && !more) return;
 	const city = area !== WORLD && (await isCity(db, area));
 	const wide = NEAR[NEAR.length - 1];
 	const largest = city ? await largestNear(db, area, wide) : [];

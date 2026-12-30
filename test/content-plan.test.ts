@@ -282,7 +282,7 @@ test("a plan goes by which kinds of post work for them, and says what only they 
 	const db = world();
 	await makeStudy(db.client, U, "English");
 	await on(db);
-	db.tables.own_posts = Array.from({ length: 10 }, (_, i) => ({ user_id: U, account_id: "s1", platform: "instagram", post_id: `o${i}`, url: `https://www.instagram.com/p/o${i}`, text: `Post ${i}`, posted_at: `${day(-i)}T09:00:00Z`, views: i < 5 ? 30 : 10, likes: null, comments: null, shares: null, via: "highlevel", read_at: `${day(0)}T10:00:00Z` }));
+	db.tables.own_posts = Array.from({ length: 10 }, (_, i) => ({ user_id: U, account_id: "s1", platform: "instagram", post_id: `o${i}`, url: `https://www.instagram.com/p/o${i}`, text: `Post ${i}`, posted_at: `${day(-i)}T09:00:00Z`, views: i < 5 ? 300 : 100, likes: null, comments: null, shares: null, via: "highlevel", read_at: `${day(0)}T10:00:00Z` }));
 	const kinds = [["Tour", 1], ["Quote card", 6]].map(([name, from]) => ({ name, posts: Array.from({ length: 5 }, (_, i) => String(Number(from) + i)) }));
 	reply = () => answer({ kinds, built: [] });
 	await makeStudy(db.client, U, "English");

@@ -75,10 +75,13 @@ test("a search asks for the most watched of the last month, and says who made th
 	const search = (platform: string, items: unknown[]) => searchApify("apify_api_x", platform, phrases, apify((input, url) => (runs.push({ url, input }), items)));
 	const tube = await search("youtube", [onYouTube("v1", "ana", 5000, "cake prices"), { url: "https://www.youtube.com/results?search_query=x", error: "NO_VIDEOS", input: "wedding cakes" }]);
 	assert.deepEqual(tube.map((f) => [f.phrase, f.maker.url, f.maker.followers, f.post.url, f.post.views]), [["cake prices", "https://www.youtube.com/@ana", 900, "https://www.youtube.com/watch?v=v1", 5000]]);
+	// Its search says nothing of who made a video; the text under it does, at its start or at its end.
+	const [short, long] = await search("youtube", [{ ...onYouTube("v2", "bea", 5000, "cake prices"), text: "Cakes to order.\n\nI am Bea, a baker." }, { ...onYouTube("v3", "cal", 5000, "cake prices"), text: `Prices ${"cake ".repeat(300)}Cal bakes here` }]);
+	assert.deepEqual([tube[0].maker.about, short.maker.about, long.maker.about.length < 620, long.maker.about.startsWith("Prices cake"), long.maker.about.endsWith("cake Cal bakes here")], ["", "Cakes to order. I am Bea, a baker.", true, true, true]);
 	// TikTok's search writes some characters out as their codes.
 	const [clip] = await search("tiktok", [onTikTok("7", "ben", 800, "wedding cakes", { text: "It\\u2019s cake" })]);
 	assert.deepEqual([clip.post.text, clip.maker.about, clip.post.views], ["It’s cake", "I bake", 800]);
-	const [{ url, input }, tok] = runs;
+	const [{ url, input }, , tok] = runs;
 	assert.match(url, /\/acts\/streamers~youtube-scraper\/runs\?timeout=\d+$/);
 	assert.deepEqual(input, { searchQueries: phrases, sortingOrder: "views", dateFilter: "month", maxResults: 5, maxResultsShorts: 0 });
 	assert.deepEqual(tok.input, { searchQueries: phrases, searchSection: "/video", videoSearchSorting: "MOST_LIKED", videoSearchDateFilter: "PAST_MONTH", resultsPerPage: 5 });
@@ -103,6 +106,21 @@ test("who sells the same is kept with their videos for everyone, others only as 
 	assert.deepEqual(db.tables.industry_findings.map((f) => [f.what, f.format, f.source_url]), [["A shop opens its first orders of the day.", "pov", "https://www.youtube.com/watch?v=n"]]);
 	// Accounts known already are not asked about, nor one with few views; the business is not told of.
 	assert.ok(asked.length === 2 && asked[1].includes("ANA") && !["KNOWN", "SMALL", "MINE", "mine", U].some((word) => asked.join().includes(word)));
+});
+
+test("the networks take turns, so the bigger numbers of one do not leave the sellers of another out", async () => {
+	const db = world([]);
+	await addKey(db);
+	const loud = Array.from({ length: 50 }, (_, i) => onTikTok(`t${i}`, `tok${i}`, 900_000 - i, "cake prices"));
+	found = { youtube: [onYouTube("y1", "ana", 6000, "cake prices"), onYouTube("y2", "ben", 5000, "wedding cakes"), onYouTube("y3", "ana", 4000, "wedding cakes")].map((v) => ({ ...v, text: `${v.channelName} bakes in town` })), tiktok: loud };
+	const all = claude(PHRASES, { sellers: Array.from({ length: 40 }, (_, i) => seller(`${i + 1}`)), kinds: [] });
+	await searchMarket(db.client, U, [BAKERY], [], all.ask);
+	const [accounts, videos] = all.asked[1].split("Videos (number");
+	assert.match(accounts, /1: ANA, YouTube, 900 followers; "ANA bakes in town"\n2: TOK0, TikTok, 70 followers; "I bake"\n3: BEN, YouTube/);
+	// All that was found of an account it is told of, also what fewer watched.
+	assert.deepEqual([accounts.includes("\n40: "), accounts.includes("\n41: "), videos.includes("Title y3")], [true, false, true]);
+	assert.deepEqual(db.tables.industry_accounts.map((a) => a.handle), ["ana", "tok0", "ben", "tok1", "tok2", "tok3", "tok4", "tok5"]);
+	assert.deepEqual(db.tables.industry_posts.filter((p) => String(p.url).includes("youtube")).map((p) => p.views), [6000, 4000, 5000]);
 });
 
 test("a market is searched once a week, whoever asks, and again at once when it did not work", async () => {

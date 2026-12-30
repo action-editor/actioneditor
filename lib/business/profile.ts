@@ -47,6 +47,8 @@ export interface IndustryAccount {
 	lastPostOn: string;
 	/** The views its posts usually get, as of when they were last read; null when they were not, or show none. */
 	usualViews: number | null;
+	/** The site's owner named it as one to learn from first (picked-accounts.ts). */
+	picked?: true;
 }
 
 /** Everywhere: the area an international search is kept under. */

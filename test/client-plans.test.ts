@@ -338,12 +338,12 @@ test("a plan is told of the profiles that do not exist, keeps the older posts, a
 	assert.match(prompt, /lead to no profile[^"]*\\nhttps:\/\/www\.instagram\.com\/janehomez\\n/);
 	assert.ok(prompt.includes("/p/own1") && prompt.includes("/p/b11-3"));
 	const { research } = await shownResearch(db.client, OWN_PAGE, "x");
-	assert.deepEqual([research?.report.marketPosts.length, research?.report.marketPosts.at(-1)?.url, research?.report.ideas.map((i) => i.filmBy)], [8, last, [film_by, undefined]]);
+	assert.deepEqual([research?.report.marketPosts.length, research?.report.marketPosts[0]?.url, research?.report.ideas.map((i) => i.filmBy)], [8, last, [film_by, undefined]]);
 	assert.ok(research?.report.watch?.some((w) => w.name === "other11"));
 	assert.deepEqual((await ideasOnPage(db.client, OWN_PAGE)).map((i) => i.filmBy), [film_by, undefined]);
 	// Posts read again leave the ones the ideas rest on in place; an idea it is too late for stays on the page, not in the email.
 	await freshenReport(db.client, MAKER, OWN_PAGE);
-	assert.equal((await shownResearch(db.client, OWN_PAGE, "x")).research?.report.marketPosts.at(-1)?.url, last);
+	assert.equal((await shownResearch(db.client, OWN_PAGE, "x")).research?.report.marketPosts[0]?.url, last);
 	const news = async () => new Set((await Promise.all([1, 2, 3, 4, 5].map((weekday) => planNews(db.client, OWN_PAGE, { date: `2026-12-2${weekday}`, week: "2026-12-21", weekday } as never)))).map((n) => n.idea));
 	assert.deepEqual([...(await news())].sort(), ["Any day", "What $900k buys here"]);
 	(plan(db).report as { ideas: Array<{ filmBy?: string }> }).ideas[0].filmBy = "2026-12-01";
@@ -380,7 +380,7 @@ test("a plan is told which kinds of post work, and its page shows them, in its o
 	reply = () => answer();
 	await run(db, MAKER);
 	const prompt = sent.at(-1)?.prompt ?? "";
-	assert.match(prompt, /- Tour with its price: theirs 1\.6x, 5 posts \(their best\)\\n- Quote card: theirs 0\.4x, 5 posts \(their weakest\)/);
+	assert.match(prompt, /- Tour with its price: theirs 1\.6x, 5 posts, few people saw most of them \(their best\)\\n- Quote card: theirs 0\.4x, 5 posts, few people saw most of them \(their weakest\)/);
 	assert.match(prompt, /40 views, 1\.6x, Tour with its price: \\"Tour 0\\"/);
 	const report = async () => (await shownResearch(db.client, OWN_PAGE, "x")).research?.report;
 	assert.deepEqual([(await report())?.kinds?.map((k) => [k.name, k.next]), (await report())?.todo], [[["Tour with its price", "more"], ["Quote card", "less"]], ["Give the price of the corner flat."]]);

@@ -45,6 +45,12 @@ test("each account's best comes before any account's second", () => {
 	assert.deepEqual(best(9).length, 4);
 });
 
+test("of posts that did equally well, one of an account the site's owner named comes first", () => {
+	const rows = [...[900, 900, 900, 9000].map((views, i) => row("other", i + 1, { views })), ...[900, 900, 900, 2700].map((views, i) => row("named", i + 1, { views })), ...[20, 20, 20, 400].map((views, i) => row("named, small", i + 1, { views }))];
+	const best = rankPosts(rows, (id) => ({ name: id, platform: "tiktok", picked: id.startsWith("named") }), 9, NOW);
+	assert.deepEqual(best.map((p) => [p.account, p.times]), [["named", 3], ["other", 10], ["named, small", 20]]);
+});
+
 test("a post that many saw comes before one that beat a small usual, whoever posted it", () => {
 	const rows = [...[20, 20, 20, 400].map((views, i) => row("tiny", i + 1, { views })), ...[900, 900, 900, 3000, 2700].map((views, i) => row("known", i + 1, { views })), ...[30, 30, 30, 90].map((likes, i) => row("photos", i + 1, { likes }))];
 	const best = rankPosts(rows, (id) => ({ name: id, platform: "tiktok" }), 9, NOW);
@@ -76,7 +82,7 @@ test("older posts of a profile are kept beside those read again; one that was ta
 test("the posts ideas rest on are shown, then the best of the others, and none that teaches nothing", () => {
 	const posts = Array.from({ length: 12 }, (_, i) => ({ url: `https://x.example/${i}`, accountId: `a${i}` }) as RankedPost);
 	const shown = shownPosts(posts, ["https://x.example/11", "https://x.example/9", ""], ["https://x.example/0"]);
-	assert.deepEqual(shown.map((p) => p.accountId), ["a1", "a2", "a3", "a4", "a5", "a6", "a9", "a11"]);
+	assert.deepEqual(shown.map((p) => p.accountId), ["a9", "a11", "a1", "a2", "a3", "a4", "a5", "a6"]);
 	assert.deepEqual(inTurn([["a", "b", "c"], ["b", "d"]], (x) => x), ["a", "b", "d", "c"]);
 });
 
@@ -402,9 +408,12 @@ test("a web number does not stop an industry account from being read with Apify"
 });
 
 test("accounts never read come first, the person's own area and the last found before the others; one read this week waits", () => {
-	const a = (id: string, foundAt: string, readAt = "", platform = "instagram", home = true, usualViews: number | null = null) => ({ id, platform, foundAt, readAt, home, usualViews });
+	const a = (id: string, foundAt: string, readAt = "", platform = "instagram", home = true, usualViews: number | null = null) => ({ id, platform, foundAt, readAt, home, usualViews, picked: id.startsWith("picked") });
 	const all = [a("read, watched by few", ago(30), ago(9), "tiktok", true, 40), a("read long ago", ago(30), ago(8)), a("read", ago(30), ago(2)), a("old", ago(30)), a("new", ago(1)), a("unreadable", ago(0), "", "threads"), a("next town", ago(0), "", "instagram", false)];
 	assert.deepEqual(readNext(all, NOW).map((x) => x.id), ["new", "old", "next town", "read long ago", "read, watched by few"]);
+	// Those the site's owner named are read first; of the ones due again they and the others take turns.
+	const picked = [a("picked, small", ago(40), ago(9), "tiktok", true, 40), a("picked", ago(40), ago(8)), a("picked, new", ago(40), "", "youtube", false)];
+	assert.deepEqual(readNext([...all, ...picked], NOW).map((x) => x.id), ["picked, new", "new", "old", "next town", "picked", "read long ago", "picked, small", "read, watched by few"]);
 	assert.equal(readNext(Array.from({ length: 12 }, (_, i) => a(`${i}`, ago(i))), NOW).length, 8);
 });
 

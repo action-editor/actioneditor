@@ -58,7 +58,7 @@ export function scriptsIn(json: unknown, ideas: readonly IdeaToWrite[], length: 
 
 export async function askForScripts(ask: Asker, ideas: readonly IdeaToWrite[], a: Parameters<typeof scriptPrompt>[1]): Promise<Map<string, Script>> {
 	const { json } = await ask({
-		system: `You write short vertical videos for one business from the content plan it was given. ${UNTRUSTED} Say nothing about the business that the plan does not say. About the subject itself, say only what is common knowledge and safe to repeat; state no number, study, result, price or health effect that is not in the plan.`,
+		system: `You write short vertical videos for one business from the content plan it was given. ${UNTRUSTED} Say nothing about the business that the plan does not say. About the subject itself, say only what is common knowledge and safe to repeat; state no number, study, result, price or health effect that is not in the plan. Give the speaker no opinion, feeling, memory or habit that the plan does not give. Every line is still true months from now: a year by its number, never "this year".`,
 		prompt: scriptPrompt(ideas, a),
 		schema: SCHEMA,
 		maxFetches: 0,

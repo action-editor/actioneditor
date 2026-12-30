@@ -6,6 +6,7 @@
 import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import type { SiteAiChange, SiteAiSettings } from "@/lib/site-ai";
 import type { SiteApifyChange, SiteApifySettings } from "@/lib/site-ai/apify";
+import { PickedAccountsCard } from "@/src/screens/admin-picked-accounts";
 import { CARD, INPUT, LINK, MUTED, PRIMARY, SECONDARY } from "@/src/screens/install-setup";
 
 type Settings = SiteAiSettings & { apify: SiteApifySettings };
@@ -212,6 +213,7 @@ export function SiteAiSection() {
 					<LimitForm key={apify.limit} label="Most people in a month" value={apify.limit} busy={busy} save={(limit) => void run({ apify: { limit } })} />
 				</section>
 			)}
+			<PickedAccountsCard />
 		</div>
 	);
 }

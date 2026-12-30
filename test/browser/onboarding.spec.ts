@@ -1781,6 +1781,18 @@ test("the owner saves a key that is not shown again, and switches a use on", asy
 		}
 		return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(state) });
 	});
+	const first = { accounts: [] as Array<Record<string, unknown>>, due: 0, usd: 0, hasApify: true };
+	const named: Array<[string, Record<string, unknown>]> = [];
+	await page.route(`${HARNESS_ORIGIN}/api/account/business`, (route) => route.fulfill(json({ profile: {}, industries: [{ id: "bakery", label: "Bakery" }, { id: "law", label: "Law" }], canLookUp: false })));
+	await page.route(`${HARNESS_ORIGIN}/api/site/picked-accounts*`, (route) => {
+		const method = route.request().method();
+		const asked = method === "GET" ? Object.fromEntries(new URL(route.request().url()).searchParams) : (route.request().postDataJSON() as Record<string, unknown>);
+		named.push([method, asked]);
+		if (method === "PUT") Object.assign(first, { accounts: [{ id: "a1", platform: "youtube", name: "Ana", profileUrl: "https://www.youtube.com/@ana", lastPostOn: null, usualViews: null }], due: 1, usd: 0.03 });
+		if (method === "POST") Object.assign(first, { accounts: [{ ...first.accounts[0], lastPostOn: "2026-12-29", usualViews: 2400 }], due: 0, usd: 0 });
+		if (method === "DELETE") first.accounts = [];
+		return route.fulfill(json({ ...first, ...(method === "PUT" ? { refused: ["not a profile"] } : {}), ...(method === "POST" ? { failed: [] } : {}) }));
+	});
 	await page.addStyleTag({ content: css });
 	await addSpecBundle(page, bundle);
 	await page.evaluate(() => window.__onboarding.mountPage("light", "site-ai"));
@@ -1797,18 +1809,36 @@ test("the owner saves a key that is not shown again, and switches a use on", asy
 	await card("Apify API key").getByLabel("Key", { exact: true }).fill("apify_api_made_up_5678");
 	await card("Apify API key").getByRole("button", { name: "Check and save" }).click();
 	await expect(page.getByText("A key ending in 5678 is saved.")).toBeVisible();
-	const first = card("First readings");
-	await expect(first).toContainText("costs about $0.20 at most");
-	await expect(first).toContainText("3 of 100 people this month. The limit keeps it under about $20 a month.");
-	await first.getByRole("checkbox").click();
-	await expect(first.getByRole("checkbox")).toBeChecked();
-	await first.getByLabel("Most people in a month").fill("50");
-	await first.getByRole("button", { name: "Save the limit" }).click();
-	await expect(first).toContainText("3 of 50 people this month");
+	const readings = card("First readings");
+	await expect(readings).toContainText("costs about $0.20 at most");
+	await expect(readings).toContainText("3 of 100 people this month. The limit keeps it under about $20 a month.");
+	await readings.getByRole("checkbox").click();
+	await expect(readings.getByRole("checkbox")).toBeChecked();
+	await readings.getByLabel("Most people in a month").fill("50");
+	await readings.getByRole("button", { name: "Save the limit" }).click();
+	await expect(readings).toContainText("3 of 50 people this month");
 	expect(changes).toEqual([{ apify: { key: "apify_api_made_up_5678" } }, { apify: { on: true } }, { apify: { limit: 50 } }]);
+	// The accounts to look at first are named for an industry, read, and taken off again.
+	const accounts = card("Accounts to look at first");
+	await accounts.getByLabel("Industry").fill("bak");
+	await accounts.getByRole("option", { name: "Bakery" }).click();
+	await expect(accounts).toContainText("None yet.");
+	await accounts.getByLabel("Add accounts").fill("https://www.youtube.com/@ana | Ana\nnot a profile");
+	await accounts.getByRole("button", { name: "Add", exact: true }).click();
+	await expect(accounts.getByRole("alert")).toHaveText("What is left in the field starts with no profile's address.");
+	await expect(accounts.getByLabel("Add accounts")).toHaveValue("not a profile");
+	await expect(accounts.getByRole("link", { name: "Ana" })).toHaveAttribute("href", "https://www.youtube.com/@ana");
+	await expect(accounts).toContainText("Reads the ten newest posts of one of them with your own Apify key, for about $0.03 at most");
 	const { violations } = await new AxeBuilder({ page }).withTags(["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"]).analyze();
 	expect(violations.map((v) => `${v.id}: ${v.nodes[0].html}`)).toEqual([]);
 	if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/site-ai.png`, fullPage: true });
+	await accounts.getByRole("button", { name: "Read their newest posts" }).click();
+	await expect(accounts.getByRole("status")).toHaveText("Read.");
+	await expect(accounts).toContainText("YouTube · newest post 2026-12-29 · usually 2,400 views");
+	await accounts.getByRole("button", { name: "Take off Ana on YouTube" }).click();
+	await expect(accounts).toContainText("None yet.");
+	const where = { industry: "bakery", area: "world" };
+	expect(named).toEqual([["GET", where], ["PUT", { ...where, typed: "https://www.youtube.com/@ana | Ana\nnot a profile" }], ["POST", where], ["DELETE", { ...where, id: "a1" }]]);
 });
 
 test("the email about plans reads on a phone and past axe, with its pictures or without, and where a mail app turns colours dark", async ({ page }) => {

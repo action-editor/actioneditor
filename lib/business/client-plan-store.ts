@@ -29,7 +29,7 @@ import { type ContentPlan, isOver, planSteerId, type Study, studied } from "./pl
 import { askForPlan, type Made, readPlan } from "./plan-store";
 import { type Day, READ_ON, today, turnOf } from "./plan-week";
 import { accountId, keepWeek } from "./plan-week-store";
-import { bestPosts, inTurn, marketPosts, marketSample, marketWork, type PostRow, readMarketPosts, readPublicPosts, recentPosts, searchedCost, shownPosts, type Where, withOlder } from "./post-numbers";
+import { bestPosts, inTurn, isStrong, marketPosts, marketSample, marketWork, type PostRow, readMarketPosts, readPublicPosts, recentPosts, searchedCost, shownPosts, type Where, withOlder } from "./post-numbers";
 import { type IndustryAccount, mainArea, readWebsite, WORLD } from "./profile";
 import { addIndustry, industryNames, listIndustries, placesById } from "./store";
 import { SAMPLE, studyPosts } from "./study";
@@ -407,17 +407,19 @@ export const ideasOnPage = async (db: SupabaseClient, pageId: string): Promise<P
 /**
  * What an email of a day tells of a plan's own page (plan-mail.ts). The idea is one of those approved, or
  * while none is of those nobody turned down, for the day's network where there is one, and another one each
- * day, never one it is too late to film; the post, the market's best on that network or else of all. `waiting`: posts nobody answered yet.
+ * day, never one it is too late to film; the post, the market's that did best on that network or else of all. `waiting`: posts nobody answered yet.
  */
 export async function planNews(db: SupabaseClient, pageId: string, day: Day): Promise<{ website: string; idea: string; post: ClientReport["marketPosts"][number] | null; waiting: number }> {
 	const [row, posts] = await Promise.all([readRow(db, pageId), postsToApprove(db, pageId)]);
 	const ideas = planOfPage(made(row), posts)?.ideas ?? [];
 	const market = row.report?.marketPosts ?? [];
 	const ofDay = <T extends { platform: string }>(list: readonly T[]) => list.filter((x) => x.platform === READ_ON[day.weekday]);
+	// Those the ideas rest on are first in the plan, whatever they got.
+	const didBest = [...market].sort((a, b) => Number(isStrong(b)) - Number(isStrong(a)) || (b.times ?? 0) - (a.times ?? 0));
 	const [approved, open] = [1, 0].map((vote) => ideas.filter((i) => i.opening && i.vote === vote && !isOver(i)));
 	const good = approved.length ? approved : open;
 	const fit = ofDay(good);
-	return { website: row.website, idea: turnOf(fit.length ? fit : good, day)?.opening ?? "", post: ofDay(market)[0] ?? market[0] ?? null, waiting: posts.filter((p) => p.opening && p.vote === 0).length };
+	return { website: row.website, idea: turnOf(fit.length ? fit : good, day)?.opening ?? "", post: ofDay(didBest)[0] ?? didBest[0] ?? null, waiting: posts.filter((p) => p.opening && p.vote === 0).length };
 }
 
 /** The plan a pipeline's `agent.steerList` names, when it is this person's: their own, or the plan page of a pipeline they are in or that they made. */

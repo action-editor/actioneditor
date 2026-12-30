@@ -9,11 +9,12 @@ import type { AccountPost } from "@/lib/posting/types";
 import { SCRAPERS } from "./posts";
 import { type Item, runActor } from "./run";
 
-/** Who posted it, as their profile says. */
+/** Who posted it. */
 export interface Maker {
 	url: string;
 	name: string;
 	followers: number | null;
+	/** What their profile says of them or, where a search gives none of it, the text under the post, where many say who they are. */
 	about: string;
 }
 export interface FoundPost {
@@ -32,13 +33,18 @@ interface Search {
 }
 
 const author = (i: Item): Item => (i.authorMeta as Item | null) ?? {};
+/** Of a long text its first and last 300 characters: under a video, who made it stands in either. */
+const startAndEnd = (v: unknown): string => {
+	const text = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
+	return text.length > 600 ? `${text.slice(0, 300)} … ${text.slice(-300)}` : text;
+};
 const SEARCHES: Record<string, Search> = {
 	youtube: {
 		usd: 0.004,
 		// Shorts are a search of their own there, which takes three times as long.
 		input: (phrases, each) => ({ searchQueries: phrases, sortingOrder: "views", dateFilter: "month", maxResults: each, maxResultsShorts: 0 }),
 		phrase: (i) => i.input,
-		maker: (i) => ({ url: webAddress(i.channelUrl), name: words(i.channelName), followers: count(i.numberOfSubscribers), about: "" }),
+		maker: (i) => ({ url: webAddress(i.channelUrl), name: words(i.channelName), followers: count(i.numberOfSubscribers), about: startAndEnd(i.text) }),
 	},
 	tiktok: {
 		usd: 0.0063,

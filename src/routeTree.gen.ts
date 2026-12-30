@@ -338,6 +338,7 @@ import { Route as ApiSiteAiIndexRouteImport } from './routes/api/site/ai/index'
 import { Route as ApiSiteDevKeyIndexRouteImport } from './routes/api/site/dev-key/index'
 import { Route as ApiSiteFontIndexRouteImport } from './routes/api/site/font/index'
 import { Route as ApiSiteManifestIndexRouteImport } from './routes/api/site/manifest/index'
+import { Route as ApiSitePickedAccountsIndexRouteImport } from './routes/api/site/picked-accounts/index'
 import { Route as ApiSitePlanEmailsIndexRouteImport } from './routes/api/site/plan-emails/index'
 import { Route as ApiSitePluginsIndexRouteImport } from './routes/api/site/plugins/index'
 import { Route as ApiSiteSettingsIndexRouteImport } from './routes/api/site/settings/index'
@@ -2352,6 +2353,12 @@ const ApiSiteManifestIndexRoute = ApiSiteManifestIndexRouteImport.update({
   path: '/api/site/manifest/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSitePickedAccountsIndexRoute =
+  ApiSitePickedAccountsIndexRouteImport.update({
+    id: '/api/site/picked-accounts/',
+    path: '/api/site/picked-accounts/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiSitePlanEmailsIndexRoute = ApiSitePlanEmailsIndexRouteImport.update({
   id: '/api/site/plan-emails/',
   path: '/api/site/plan-emails/',
@@ -4163,6 +4170,7 @@ export interface FileRoutesByFullPath {
   '/api/site/dev-key/': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font/': typeof ApiSiteFontIndexRoute
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
+  '/api/site/picked-accounts/': typeof ApiSitePickedAccountsIndexRoute
   '/api/site/plan-emails/': typeof ApiSitePlanEmailsIndexRoute
   '/api/site/plugins/': typeof ApiSitePluginsIndexRoute
   '/api/site/settings/': typeof ApiSiteSettingsIndexRoute
@@ -4747,6 +4755,7 @@ export interface FileRoutesByTo {
   '/api/site/dev-key': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font': typeof ApiSiteFontIndexRoute
   '/api/site/manifest': typeof ApiSiteManifestIndexRoute
+  '/api/site/picked-accounts': typeof ApiSitePickedAccountsIndexRoute
   '/api/site/plan-emails': typeof ApiSitePlanEmailsIndexRoute
   '/api/site/plugins': typeof ApiSitePluginsIndexRoute
   '/api/site/settings': typeof ApiSiteSettingsIndexRoute
@@ -5335,6 +5344,7 @@ export interface FileRoutesById {
   '/api/site/dev-key/': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font/': typeof ApiSiteFontIndexRoute
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
+  '/api/site/picked-accounts/': typeof ApiSitePickedAccountsIndexRoute
   '/api/site/plan-emails/': typeof ApiSitePlanEmailsIndexRoute
   '/api/site/plugins/': typeof ApiSitePluginsIndexRoute
   '/api/site/settings/': typeof ApiSiteSettingsIndexRoute
@@ -5924,6 +5934,7 @@ export interface FileRouteTypes {
     | '/api/site/dev-key/'
     | '/api/site/font/'
     | '/api/site/manifest/'
+    | '/api/site/picked-accounts/'
     | '/api/site/plan-emails/'
     | '/api/site/plugins/'
     | '/api/site/settings/'
@@ -6508,6 +6519,7 @@ export interface FileRouteTypes {
     | '/api/site/dev-key'
     | '/api/site/font'
     | '/api/site/manifest'
+    | '/api/site/picked-accounts'
     | '/api/site/plan-emails'
     | '/api/site/plugins'
     | '/api/site/settings'
@@ -7095,6 +7107,7 @@ export interface FileRouteTypes {
     | '/api/site/dev-key/'
     | '/api/site/font/'
     | '/api/site/manifest/'
+    | '/api/site/picked-accounts/'
     | '/api/site/plan-emails/'
     | '/api/site/plugins/'
     | '/api/site/settings/'
@@ -7660,6 +7673,7 @@ export interface RootRouteChildren {
   ApiSiteDevKeyIndexRoute: typeof ApiSiteDevKeyIndexRoute
   ApiSiteFontIndexRoute: typeof ApiSiteFontIndexRoute
   ApiSiteManifestIndexRoute: typeof ApiSiteManifestIndexRoute
+  ApiSitePickedAccountsIndexRoute: typeof ApiSitePickedAccountsIndexRoute
   ApiSitePlanEmailsIndexRoute: typeof ApiSitePlanEmailsIndexRoute
   ApiSitePluginsIndexRoute: typeof ApiSitePluginsIndexRoute
   ApiSiteSettingsIndexRoute: typeof ApiSiteSettingsIndexRoute
@@ -10220,6 +10234,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSiteManifestIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/site/picked-accounts/': {
+      id: '/api/site/picked-accounts/'
+      path: '/api/site/picked-accounts'
+      fullPath: '/api/site/picked-accounts/'
+      preLoaderRoute: typeof ApiSitePickedAccountsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/site/plan-emails/': {
       id: '/api/site/plan-emails/'
       path: '/api/site/plan-emails'
@@ -12432,6 +12453,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSiteDevKeyIndexRoute: ApiSiteDevKeyIndexRoute,
   ApiSiteFontIndexRoute: ApiSiteFontIndexRoute,
   ApiSiteManifestIndexRoute: ApiSiteManifestIndexRoute,
+  ApiSitePickedAccountsIndexRoute: ApiSitePickedAccountsIndexRoute,
   ApiSitePlanEmailsIndexRoute: ApiSitePlanEmailsIndexRoute,
   ApiSitePluginsIndexRoute: ApiSitePluginsIndexRoute,
   ApiSiteSettingsIndexRoute: ApiSiteSettingsIndexRoute,
