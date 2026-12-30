@@ -289,6 +289,7 @@ See [Clip pipeline](./clip-pipeline.md) steps 7–9 for detail.
 
 - An answer there posts and schedules nothing, and a client's approval is not the user's yes. `queue_list` has it as `planAnswer`: tell the user, ask, then `queue_approve` with `userApproved: true`.
 - Anyone with the link approves there, unless the pipeline's owner says otherwise: `op: "approvers"` with `approvers: "pipeline"` (only the people it is shared with, signed in) or `"owner"`.
+- `op: "rename"` with `name` gives the page another address; links with the old one go on leading to it, but give the user the new one.
 - `close` turns the link off, `open` turns it on again, `disconnect` leaves the page to its maker without the pipeline. The user sets its password themselves, in the pipeline's Plan link box.
 
 ## Image, text-only and outside video posts

@@ -12,7 +12,7 @@ import { parsePlanId } from "@/lib/social/promotion-plan";
 import { planLinks, saidOnPlan } from "./plan-answers";
 import type { PipelinePlan, PlanLinkProblem, Said } from "./plan-items";
 import { claims } from "./plan-passes";
-import { createPromotionPlan, listPlans, type PlanPage, planOfPipeline, promotionPage, updatePlanPage } from "./plan-store";
+import { createPromotionPlan, listPlans, type PlanPage, planOfPipeline, promotionPage, renamePlan, updatePlanPage } from "./plan-store";
 import { CLIENT_PLAN_SAMPLE_TOKEN } from "./site-paths";
 
 export class PlanLinkError extends Error {
@@ -56,6 +56,13 @@ const nameOf = (typed: unknown): string => {
 	if (!parsed.ok || parsed.id === CLIENT_PLAN_SAMPLE_TOKEN) throw new PlanLinkError("name");
 	return parsed.id;
 };
+
+/** Gives a plan's page another name, for its own people; links with the one it had go on leading to it. Answers the name. */
+export async function renamePlanPage(db: SupabaseClient, pageId: string, typed: unknown): Promise<string> {
+	const name = nameOf(typed);
+	if (!(await renamePlan(db, pageId, name))) throw new PlanLinkError("taken");
+	return name;
+}
 
 /** Whether a plan is this person's to put on a pipeline: they made it, or started it in this browser before they had an account. */
 const isTheirs = (page: PlanPage, viewer: string, claim: unknown): boolean => (page.createdBy ? page.createdBy === viewer : claims(claim, page.id));

@@ -18,8 +18,20 @@ const page = (pageId: string, slug: string, created_by: string | null, created_a
 const video = (queueId: string, status: string, title: string, more: Record<string, unknown> = {}) => ({ id: queueId, user_id: MAKER, pipeline_id: PIPELINE, status, clip_title: title, source_video_url: "https://files.example/source.mp4", trimmed_video_url: `https://files.example/${queueId}.mp4`, start_sec: 0, end_sec: 21, social_meta: null, selected_account_ids: [ACCOUNT], scheduled_for: null, template_id: TEMPLATE, created_at: `2026-12-2${queueId.slice(-1)}T00:00:00Z`, updated_at: "2026-12-28T00:00:00Z", ...more });
 const idea = (ideaId: string, title: string, startSec: number) => ({ id: ideaId, title, text: `What is said in ${title}`, startSec, endSec: startSec + 30, sourceName: "Talk", sourceUrl: "https://files.example/talk.mp4", providerFileId: "talk" });
 
+/** What the database's rename_plan does (supabase/migrations/20270102500000_plan_names.sql). */
+function renamePlan(db: FakeTables, { p_page: id, p_name: name }: { p_page: string; p_name: string }): boolean {
+	const { pages, plan_old_names: old, page_entries: entries } = db.tables;
+	const page = pages.find((p) => p.id === id && p.kind === "promotion");
+	if (!page || pages.some((p) => p.slug === name && p !== page) || old.some((o) => o.name === name && o.page_id !== id)) return false;
+	if (page.slug === name) return true;
+	db.tables.plan_old_names = [...old.filter((o) => o.name !== name), { name: page.slug, page_id: id }];
+	page.slug = name;
+	for (const entry of entries) if (entry.page_id === id) entry.page_key = name;
+	return true;
+}
+
 export function planWorld(): FakeTables {
-	return fakeTables(
+	const db = fakeTables(
 		{
 			users: [
 				{ id: MAKER, email: "maker@site.example", name: "Maker", email_opt_in: true, email_plans: [], free_plan_at: null },
@@ -54,12 +66,15 @@ export function planWorld(): FakeTables {
 			user_social_connections: [{ id: ACCOUNT, user_id: MAKER, platform: "instagram", display_name: "janehomes", avatar_url: null, profile_url: "https://www.instagram.com/janehomes" }],
 			shotstack_templates: [{ id: TEMPLATE, user_id: MAKER, name: "Reels", edit: { timeline: "private" }, is_builtin: false, thumbnail_url: "https://files.example/look.png" }],
 			page_entries: [],
+			plan_old_names: [],
 			plan_research: [],
 			page_kinds: [],
 			access_products: [],
 		},
 		{ pages: ["slug", "pipeline_id"] },
 	);
+	db.client.rpc = async (fn: string, args: { p_page: string; p_name: string }) => (fn === "rename_plan" ? { data: renamePlan(db, args), error: null } : { data: null, error: { message: `no function ${fn}` } });
+	return db;
 }
 
 /** The settings of a site, and its database answering at the address its routes ask. */

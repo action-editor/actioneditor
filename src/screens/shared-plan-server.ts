@@ -12,7 +12,6 @@ import { myPlans } from "@/lib/pages/my-plans-store";
 import { planAccess } from "@/lib/pages/plan-access";
 import { planLinks } from "@/lib/pages/plan-answers";
 import { ALL_PARTS, type Approvers, type PlanLink, type PlanPipeline, pipelineParts, withPipelineBlocks } from "@/lib/pages/plan-items";
-import { passCookie } from "@/lib/pages/plan-passes";
 import { planPipeline } from "@/lib/pages/plan-pipeline";
 import { type PlanPage, promotionPageId } from "@/lib/pages/plan-store";
 import { planVisitorRules } from "@/lib/pages/sections";
@@ -103,11 +102,11 @@ async function isOwners(db: ReturnType<typeof getServiceSupabase>, page: PlanPag
 
 export type PlanFound = { detail: PromotionPlanDetail; page: PlanPageData };
 
-/** A plan at /plan/<name>. "off": its link opens for its own people only; "password": it asks for one first; null: there is none, and anyone may start it. */
+/** A plan at /plan/<name>, by a name it had before too: `detail.plan.id` is the one it has. "off": its link opens for its own people only; "password": it asks for one first; null: there is none, and anyone may start it. */
 export async function planPage(name: string): Promise<PlanFound | "off" | "password" | null> {
 	const db = getServiceSupabase();
 	const viewer = await readFirstPartyInternalUserId().catch(() => null);
-	const access = await planAccess(db, name, viewer, (await cookies()).get(passCookie(name))?.value);
+	const access = await planAccess(db, name, viewer, await cookies());
 	if (!access) return (await promotionPageId(db, name)) ? "off" : null;
 	if (access.asks) return "password";
 	const { page, edit, mine, owner, approve } = access;

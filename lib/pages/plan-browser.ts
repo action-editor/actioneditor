@@ -36,6 +36,8 @@ export interface PlanChange {
 	on?: boolean;
 	password?: string;
 	approvers?: Approvers;
+	/** Where the page is from then on: /plan/<name>. */
+	name?: string;
 	claim?: string;
 }
 /** What the plan is kept as after a change; only what was changed. */
@@ -45,6 +47,7 @@ export interface PlanKept {
 	on?: boolean;
 	hasPassword?: boolean;
 	approvers?: Approvers;
+	name?: string;
 }
 export const changePlan = (name: string, change: PlanChange) => ask<PlanKept>(`${planUrl(name)}/page`, "PUT", change);
 export const removePlan = (name: string) => ask<void>(planUrl(name), "DELETE");

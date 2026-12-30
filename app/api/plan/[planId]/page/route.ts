@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { promotionVisitorRules } from "@/lib/pages/entries";
 import { PROMOTION_KIND, sanitizePageBlocks } from "@/lib/pages/kinds";
+import { PlanLinkError, renamePlanPage } from "@/lib/pages/pipeline-plan";
 import { NOT_YOURS, openPlan } from "@/lib/pages/plan-access";
 import { APPROVERS } from "@/lib/pages/plan-items";
 import { claims, hashPassword, PASSWORD_MAX } from "@/lib/pages/plan-passes";
@@ -25,6 +26,8 @@ const sorted = (value: unknown): string =>
  * { locked } whether only its maker edits it (a pipeline's plan always is its people's).
  * { on } whether its link opens for anyone else.
  * { password } what everyone else has to type first; "" takes it off. Only a hash of it is kept.
+ * { name } where the page is: /plan/<name>. The names it had go on leading to it. A refusal answers `problem`:
+ *   name (not one) or taken.
  *
  * Its owner alone:
  * { approvers } who may approve what is on it or ask for changes: "link", "pipeline" or "owner" (plan-items.ts).
@@ -37,7 +40,7 @@ export async function PUT(request: AppRequest, { params }: { params: Promise<{ p
 	}
 	const open = await openPlan(request, (await params).planId, "edit");
 	if (open instanceof Response) return open;
-	if ((body.locked !== undefined || body.on !== undefined || body.password !== undefined) && !open.mine) return Response.json({ error: NOT_YOURS }, { status: 403 });
+	if ([body.locked, body.on, body.password, body.name].some((v) => v !== undefined) && !open.mine) return Response.json({ error: NOT_YOURS }, { status: 403 });
 
 	const approvers = APPROVERS.find((a) => a === body.approvers);
 	if (body.approvers !== undefined && !open.owner) return Response.json({ error: NOT_YOURS }, { status: 403 });
@@ -66,7 +69,13 @@ export async function PUT(request: AppRequest, { params }: { params: Promise<{ p
 		if (typed.length > PASSWORD_MAX) return Response.json({ error: `A password is at most ${PASSWORD_MAX} characters.` }, { status: 400 });
 		change.password = typed ? hashPassword(typed) : null;
 	}
-	await updatePlanPage(open.db, open.id, change);
-	const { password, createdBy: _, ...said } = change;
-	return Response.json({ ...said, ...(password === undefined ? {} : { hasPassword: password !== null }) });
+	try {
+		const name = body.name === undefined ? undefined : await renamePlanPage(open.db, open.page.id, body.name);
+		await updatePlanPage(open.db, name ?? open.id, change);
+		const { password, createdBy: _, ...said } = change;
+		return Response.json({ ...said, ...(password === undefined ? {} : { hasPassword: password !== null }), ...(name === undefined ? {} : { name }) });
+	} catch (e) {
+		if (e instanceof PlanLinkError) return Response.json({ error: e.message, problem: e.problem }, { status: e.status });
+		throw e;
+	}
 }

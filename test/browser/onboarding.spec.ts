@@ -1195,6 +1195,7 @@ for (const theme of ["light", "dark"] as const) {
 		const none = { plan: null as unknown, ideas: [], said: [] as unknown[], links: [] as unknown[], free: [{ id: "old-plan", title: "An old plan" }] };
 		let state = { ...none };
 		const sent: Array<{ method: string; body: Record<string, unknown> }> = [];
+		const moved: string[] = [];
 		await page.route(`${HARNESS_ORIGIN}/api/pipeline-plan*`, (route) => {
 			const method = route.request().method();
 			if (method !== "GET") {
@@ -1206,9 +1207,11 @@ for (const theme of ["light", "dark"] as const) {
 			return route.fulfill(json(state));
 		});
 		await page.route(`${HARNESS_ORIGIN}/api/plan/*/page`, (route) => {
-			const body = route.request().postDataJSON() as { on?: boolean; password?: string; approvers?: string };
+			const body = route.request().postDataJSON() as { on?: boolean; password?: string; approvers?: string; name?: string };
 			sent.push({ method: "PUT", body });
-			return route.fulfill(json({ ...(body.approvers ? { approvers: body.approvers } : {}), ...(body.on === undefined ? {} : { on: body.on }), ...(body.password === undefined ? {} : { hasPassword: body.password !== "" }) }));
+			moved.push(new URL(route.request().url()).pathname.split("/")[3]);
+			if (body.name === "somebody-s") return route.fulfill(json({ error: "taken", problem: "taken" }, 409));
+			return route.fulfill(json({ ...(body.name ? { name: body.name } : {}), ...(body.approvers ? { approvers: body.approvers } : {}), ...(body.on === undefined ? {} : { on: body.on }), ...(body.password === undefined ? {} : { hasPassword: body.password !== "" }) }));
 		});
 		await page.addStyleTag({ content: css });
 		await addSpecBundle(page, bundle);
@@ -1240,9 +1243,24 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(window_.getByRole("status")).toHaveText("Saved.");
 		await expect(approvers).toHaveValue("pipeline");
 		expect(sent.slice(2)).toEqual([{ method: "PUT", body: { on: false } }, { method: "PUT", body: { password: "open sesame" } }, { method: "PUT", body: { approvers: "pipeline" } }]);
+		// Another address: what is typed is shown as it will be, and a name somebody has is refused.
+		const address = window_.getByLabel("Address of this page");
+		const move = window_.getByRole("button", { name: "Change address" });
+		await expect(address).toHaveValue("jane-homes");
+		await expect(move).toBeDisabled();
+		await address.fill("Somebody's");
+		await move.click();
+		await expect(window_.getByRole("alert")).toHaveText("That address is taken. Pick another one.");
+		await address.fill("Jane 2027");
+		await expect(window_).toContainText("/plan/jane-2027");
 		await reads(page, `plan-link-who-${theme}`);
+		await move.click();
+		await expect(window_.getByRole("status")).toHaveText("Saved.");
+		await expect(address).toHaveValue("jane-2027");
+		await window_.getByLabel("Who can approve or ask for changes").selectOption("link");
+		await expect.poll(() => moved).toEqual(["jane-homes", "jane-homes", "jane-homes", "jane-homes", "jane-homes", "jane-2027"]);
 		await window_.getByRole("button", { name: "Close" }).click();
-		await expect(box).toContainText("/plan/jane-homes");
+		await expect(box).toContainText("/plan/jane-2027");
 		await expect(box).toContainText("The link is off.");
 
 		// What people answered, and what they left.

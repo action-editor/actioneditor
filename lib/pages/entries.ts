@@ -26,6 +26,7 @@ import { blockType } from "./blocks";
 import { kindSettings } from "./kind-store";
 import { MEMBER_KIND, PROMOTION_KIND, type PageKind, UGC_KIND } from "./kinds";
 import { planAccess } from "./plan-access";
+import type { Cookies } from "./plan-passes";
 import { getPromotionPlan } from "./plan-store";
 import { type PageEntryView, type PlanVisitorSwitches, planVisitorRules, type SectionPageView, sectionLayoutOf, defaultSectionLayout, type VisitorRules } from "./sections";
 import { PageInputError } from "./types";
@@ -83,15 +84,15 @@ async function memberTarget(handle: string): Promise<EntryTarget | null> {
 	};
 }
 
-/** `pass`: that a plan's password was given (plan-passes.ts). */
-async function entryTarget(kindId: string, key: string, viewer: string | null, pass?: string): Promise<EntryTarget | null> {
+/** `cookies`: with the one that says a plan's password was given (plan-passes.ts). */
+async function entryTarget(kindId: string, key: string, viewer: string | null, cookies?: Cookies): Promise<EntryTarget | null> {
 	if (kindId === MEMBER_KIND.id) return memberTarget(key);
 	if (kindId !== PROMOTION_KIND.id) return null;
 	const db = getServiceSupabase();
-	const access = await planAccess(db, key, viewer, pass);
+	const access = await planAccess(db, key, viewer, cookies);
 	if (!access?.edit) return null;
 	const rules = planVisitorRules((await kindSettings(PROMOTION_KIND)).permissions.visitors, access.plan.visitors);
-	return { kind: PROMOTION_KIND, pageId: access.page.id, key, rules, ownerId: null, signInNeeded: false };
+	return { kind: PROMOTION_KIND, pageId: access.page.id, key: access.plan.id, rules, ownerId: null, signInNeeded: false };
 }
 
 let warned = false;
@@ -135,11 +136,11 @@ export async function addEntry(
 	kindId: string,
 	key: string,
 	raw: unknown,
-	author: { userId: string | null; name: string; pass?: string },
+	author: { userId: string | null; name: string; cookies?: Cookies },
 ): Promise<PageEntryView & { pending: boolean }> {
 	if (!ENTRY_KINDS[kindId]) throw new PageInputError("Visitors can't add blocks to this kind of page.");
 	const db = getServiceSupabase();
-	const target = await entryTarget(kindId, key, author.userId, author.pass);
+	const target = await entryTarget(kindId, key, author.userId, author.cookies);
 	if (!target) throw new PageInputError(kindId === MEMBER_KIND.id ? "This page isn't available." : "This page doesn't exist.");
 	if (target.signInNeeded && !author.userId) throw new PageInputError("Sign in to add a block to this page.");
 	const rules = target.rules;
@@ -245,22 +246,17 @@ export async function reviewEntry(id: string, approve: boolean): Promise<boolean
  * Takes a visitor block off its page. Returns false when there was none (or,
  * on a member page, when `callerId` is neither its member nor who added it).
  */
-export async function removeEntry(kindId: string, key: string, id: string, callerId: string | null = null, pass?: string): Promise<boolean> {
+export async function removeEntry(kindId: string, key: string, id: string, callerId: string | null = null, cookies?: Cookies): Promise<boolean> {
 	if (!ENTRY_KINDS[kindId] || !/^[0-9a-f-]{36}$/i.test(id)) return false;
-	let pageKey = key;
-	let author: string | null = null;
-	if (kindId === MEMBER_KIND.id) {
-		const target = await memberTarget(key);
-		if (!target || !callerId) return false;
-		pageKey = target.key;
-		if (callerId !== target.ownerId) author = callerId;
-	} else if (!(await entryTarget(kindId, key, callerId, pass))) return false;
+	const target = await entryTarget(kindId, key, callerId, cookies);
+	if (!target || (target.signInNeeded && !callerId)) return false;
+	const author = target.signInNeeded && callerId !== target.ownerId ? callerId : null;
 	let q = getServiceSupabase()
 		.from("page_entries")
 		.delete()
 		.eq("id", id)
 		.eq("page_kind", kindId)
-		.eq("page_key", pageKey)
+		.eq("page_key", target.key)
 		.eq("entry_type", "block");
 	if (author) q = q.eq("author_user_id", author);
 	const { data, error } = await q.select("id");

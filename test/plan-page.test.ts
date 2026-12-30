@@ -69,15 +69,60 @@ test("a password shows nothing until it is typed, is kept only as a hash, and a 
 	assert.equal((await unlock("wrong")).status, 403);
 	const opened = await unlock("open sesame");
 	const cookie = (opened.headers.get("set-cookie") ?? "").split(";")[0];
-	assert.match(opened.headers.get("set-cookie") ?? "", /^ae_plan_jane-homes=.*HttpOnly/i);
+	assert.match(opened.headers.get("set-cookie") ?? "", new RegExp(`^ae_plan_${CLIENT_PAGE}=.*HttpOnly`, "i"));
 	const seen = await plan("GET", "jane-homes", null, undefined, { cookie });
 	assert.equal(seen.status, 200);
 	assert.ok(!seen.text.includes(String(row(CLIENT_PAGE).data.password)));
-	assert.equal((await plan("GET", "own-plan", null, undefined, { cookie: cookie.replace("jane-homes", "own-plan") })).status, 200);
+	// It opens that page alone.
+	await page("own-plan", { password: "mine" }, MAKER);
+	assert.equal((await plan("GET", "own-plan", null, undefined, { cookie: cookie.replace(CLIENT_PAGE, OWN_PAGE) })).status, 401);
 	await page("jane-homes", { password: "another" }, MAKER);
 	assert.equal((await plan("GET", "jane-homes", null, undefined, { cookie })).status, 401);
 	assert.deepEqual((await page("jane-homes", { password: "" }, MAKER)).body, { hasPassword: false });
 	assert.equal((await plan("GET", "jane-homes", null)).status, 200);
+});
+
+test("a plan's own people move it to another address, and links with the old one go on leading to it", async () => {
+	const named = async (viewer: string | null, name: unknown, planId = "jane-homes") => {
+		const { status, body } = await page(planId, { name }, viewer);
+		return [status, body.problem ?? body.name ?? null];
+	};
+	for (const viewer of [null, OTHER, VIEWER, OWNER]) assert.deepEqual(await named(viewer, "jane-2027"), [403, null], String(viewer));
+	for (const name of ["ab", "Jane Homes", "0".repeat(32), "", 7, null]) assert.deepEqual(await named(EDITOR, name), [400, "name"], String(name));
+	assert.deepEqual([await named(EDITOR, "theirs"), await named(EDITOR, "jane-homes")], [[409, "taken"], [200, "jane-homes"]]);
+	assert.deepEqual(db.tables.plan_old_names, []);
+
+	// What was said there, and who gave the password, stay with the page.
+	await items("jane-homes", { key: `video:${WAITING}`, status: "approved", name: "Jane" }, null);
+	const link = await links("POST", { url: "drive.example/a" }, OTHER);
+	await page("jane-homes", { password: "open sesame" }, MAKER);
+	const cookie = ((await unlock("open sesame")).headers.get("set-cookie") ?? "").split(";")[0];
+	assert.deepEqual(await named(EDITOR, "jane-2027"), [200, "jane-2027"]);
+	for (const planId of ["jane-homes", "jane-2027"]) {
+		const seen = await plan("GET", planId, null, undefined, { cookie });
+		assert.deepEqual([seen.status, (seen.body.plan as { id: string }).id, (await plan("GET", planId, null)).status], [200, "jane-2027", 401], planId);
+	}
+	assert.equal((await links("DELETE", { id: link.body.id }, EDITOR)).status, 204);
+	assert.deepEqual(db.tables.page_entries.map((e) => e.page_key), ["jane-2027"]);
+	// Changed through an address it had, it is still the same page.
+	assert.equal((await page("jane-homes", { password: "" }, MAKER)).status, 200);
+	assert.equal((await unlock("anything")).status, 200);
+
+	// Nobody else can put a page where the links lead; the page itself may go back there.
+	assert.deepEqual([(await plan("PUT", "jane-homes", OTHER, {})).body.created, await named(OTHER, "jane-homes", "theirs")], [false, [409, "taken"]]);
+	assert.deepEqual(await named(MAKER, "jane-homes", "jane-2027"), [200, "jane-homes"]);
+	assert.deepEqual(db.tables.plan_old_names, [{ name: "jane-2027", page_id: CLIENT_PAGE }]);
+	// One without a pipeline is its maker's to move.
+	assert.deepEqual([await named(OTHER, "mine-2027", "own-plan"), await named(MAKER, "mine-2027", "own-plan")], [[403, null], [200, "mine-2027"]]);
+	assert.deepEqual([(await plan("GET", "own-plan", null)).status, (await plan("GET", "never-there", null)).status], [200, 404]);
+});
+
+test("a database that is not updated yet keeps no names a plan had, and its plans open as before", async () => {
+	const { getPromotionPlan } = await import("../lib/pages/plan-store");
+	const without = (error: { code: string; message: string }) => ({ ...db.client, from: (table: string) => (table === "plan_old_names" ? { select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: null, error }) }) }) } : db.client.from(table)) });
+	const old = without({ code: "PGRST205", message: "Could not find the table 'public.plan_old_names' in the schema cache" });
+	assert.deepEqual([(await getPromotionPlan(old, "jane-homes"))?.id, await getPromotionPlan(old, "nothing-here")], ["jane-homes", null]);
+	await assert.rejects(getPromotionPlan(without({ code: "57014", message: "canceling statement due to statement timeout" }), "nothing-here"), /timeout/);
 });
 
 test("a password cannot be guessed at speed", async () => {

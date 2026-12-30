@@ -258,6 +258,11 @@
 		"link": {
 			"on": "Toute personne ayant le lien peut l'ouvrir",
 			"off": "Seules les personnes de son pipeline et vous pouvez l'ouvrir maintenant.",
+			"address": "Adresse de cette page",
+			"addressSave": "Changer l'adresse",
+			"addressAbout": "Les liens avec l'ancienne adresse continuent de fonctionner et mènent ici. Une adresse facile à deviner peut être ouverte par des personnes à qui vous ne l'avez pas envoyée ; un mot de passe l'évite.",
+			"addressWrong": "Utilisez de 3 à 64 lettres, chiffres et tirets.",
+			"addressTaken": "Cette adresse est déjà prise. Choisissez-en une autre.",
 			"password": "Mot de passe (facultatif)",
 			"passwordChange": "Nouveau mot de passe",
 			"passwordSave": "Définir le mot de passe",

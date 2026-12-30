@@ -20,7 +20,7 @@ import { getPipelineMembership, roleSatisfies } from "@/lib/pipeline/access";
 import { parsePlanId, type PromotionPlanRow } from "@/lib/social/promotion-plan";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import type { AppRequest } from "@/src/web/http";
-import { passCookie, passOpens } from "./plan-passes";
+import { type Cookies, passCookie, passOpens } from "./plan-passes";
 import { type PlanPage, promotionPage } from "./plan-store";
 import type { PlanVisitorSwitches } from "./sections";
 
@@ -39,8 +39,8 @@ export interface PlanAccess {
 	asks: boolean;
 }
 
-/** Null when there is no such plan for this viewer. `pass`: their cookie for it (plan-passes.ts). */
-export async function planAccess(db: SupabaseClient, name: string, viewer: string | null, pass?: string | null): Promise<PlanAccess | null> {
+/** Null when there is no such plan for this viewer. `cookies`: with the one that says they gave its password (plan-passes.ts). */
+export async function planAccess(db: SupabaseClient, name: string, viewer: string | null, cookies?: Cookies): Promise<PlanAccess | null> {
 	const found = await promotionPage(db, name);
 	if (!found) return null;
 	const { page } = found;
@@ -49,7 +49,7 @@ export async function planAccess(db: SupabaseClient, name: string, viewer: strin
 	const owner = page.pipelineId ? member?.role === "owner" : mine;
 	const inside = mine || member !== null;
 	if (!page.on && !inside) return null;
-	const asks = page.password !== null && !inside && !passOpens(pass, page);
+	const asks = page.password !== null && !inside && !passOpens(cookies?.get(passCookie(page.id))?.value, page);
 	const edit = !asks && (mine || (!page.pipelineId && !page.locked) || (viewer !== null && (await isSiteOwner(db, viewer))));
 	const approve = !asks && (page.approvers === "link" || owner || (page.approvers === "pipeline" && member !== null));
 	return { ...found, edit, mine, owner, approve, asks };
@@ -63,7 +63,7 @@ export const NOT_AN_APPROVER = "Only the people this plan's owner chose can appr
 
 export interface OpenPlan extends PlanAccess {
 	db: SupabaseClient;
-	/** The plan's name. */
+	/** The plan's name now, which is another than the one asked for when it was renamed. */
 	id: string;
 	viewer: string | null;
 }
@@ -74,11 +74,11 @@ export async function openPlan(request: AppRequest, name: string, need: "see" | 
 	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 	const db = getServiceSupabase();
 	const viewer = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null;
-	const access = await planAccess(db, parsed.id, viewer, request.cookies.get(passCookie(parsed.id))?.value);
+	const access = await planAccess(db, parsed.id, viewer, request.cookies);
 	if (!access) return Response.json({ error: "Plan not found" }, { status: 404 });
 	if (access.asks) return Response.json({ error: "This page needs its password.", password: true }, { status: 401 });
 	if (need !== "see" && !(need === "own" ? access.mine : access.edit)) return Response.json({ error: NOT_YOURS }, { status: 403 });
-	return { ...access, db, id: parsed.id, viewer };
+	return { ...access, db, id: access.plan.id, viewer };
 }
 
 /** What a comment or an answer is signed with: the name typed with it or, signed in, the account's own; never part of its email address, which everyone with the link would see. */

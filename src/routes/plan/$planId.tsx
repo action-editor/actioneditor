@@ -1,4 +1,4 @@
-import { createFileRoute, notFound, useRouter } from "@tanstack/react-router";
+import { createFileRoute, notFound, redirect, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { useCallback } from "react";
 import { useTranslations } from "use-intl";
@@ -47,6 +47,8 @@ const getPlanPage = createServerFn({ method: "GET" })
 		if (!found) return { is: "none" as const, ...plain, planId, offer: await startOffer() };
 
 		const { detail, page } = found;
+		// Asked for by a name it had before. Not for good (301): it may be given that name again.
+		if (detail.plan.id !== planId) throw redirect({ href: `/plan/${detail.plan.id}`, statusCode: 302 });
 		const view = await planView(planId, page.edit);
 		const name = detail.plan.title.trim();
 		const words = { name, date: (page.research ? dayOfPlan(page.research) : detail.plan.created_at).slice(0, 10) };

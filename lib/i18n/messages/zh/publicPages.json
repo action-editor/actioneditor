@@ -258,6 +258,11 @@
 		"link": {
 			"on": "任何拥有链接的人都能打开",
 			"off": "现在只有您和其流水线的成员可以打开。",
+			"address": "此页面的地址",
+			"addressSave": "更改地址",
+			"addressAbout": "使用旧地址的链接仍然有效，会转到这里。容易猜到的地址可能被您没有发送的人打开；设置密码可以避免。",
+			"addressWrong": "请使用 3 到 64 个字母、数字和连字符。",
+			"addressTaken": "该地址已被占用。请换一个。",
 			"password": "密码（可选）",
 			"passwordChange": "新密码",
 			"passwordSave": "设置密码",

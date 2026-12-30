@@ -2,7 +2,7 @@
  * The tables of ./fake-tables.ts behind the addresses the Supabase client calls (/rest/v1/<table>),
  * for code that makes its own client: a route, or a whole server run beside it. Knows eq, neq, is, not is null,
  * ilike, or, in, gt(e), lt(e), order, limit, one row, counts and upserts. Of columns named plainly it answers
- * those alone.
+ * those alone. A function of the database (/rest/v1/rpc/<name>) is the client's own `rpc`.
  */
 import type { FakeTables } from "./fake-tables";
 
@@ -11,6 +11,11 @@ const typed = (v: string) => (v === "null" ? null : v === "true" ? true : v === 
 
 export async function fakeRest(db: FakeTables, request: Request): Promise<Response> {
 	const url = new URL(request.url);
+	const [, fn] = url.pathname.match(/\/rest\/v1\/rpc\/([a-z0-9_]+)$/) ?? [];
+	if (fn && db.client.rpc) {
+		const { data, error } = await db.client.rpc(fn, await request.json());
+		return Response.json(error ?? data, { status: error ? 400 : 200 });
+	}
 	const [, table] = url.pathname.match(/\/rest\/v1\/([a-z0-9_]+)$/) ?? [];
 	if (!table) return Response.json({ message: `not found: ${url.pathname}` }, { status: 404 });
 	db.tables[table] ??= [];

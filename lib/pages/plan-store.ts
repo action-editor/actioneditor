@@ -22,6 +22,7 @@ import {
 	sanitiseComparison,
 } from "@/lib/social/promotion-plan";
 import { sanitiseUgcData, type UgcPlanData, type UgcPlanRow } from "@/lib/social/ugc-plan";
+import { tableMissing } from "@/lib/training/types";
 import { PROMOTION_KIND, sanitizePageBlocks, UGC_KIND } from "./kinds";
 import { APPROVERS, type Approvers } from "./plan-items";
 import type { PlanVisitorSwitches } from "./sections";
@@ -79,10 +80,26 @@ interface PageRow {
 
 const PAGE_COLUMNS = "id, slug, blocks, data, status, created_by, pipeline_id, created_at, updated_at";
 
+/** A plan's page by its name; a promotion plan's by one it had before too, so a link that was given out goes on working. */
 async function planPage(db: SupabaseClient, kind: string, slug: string): Promise<PageRow | null> {
-	const { data, error } = await db.from("pages").select(PAGE_COLUMNS).eq("kind", kind).eq("slug", slug).eq("language", LANGUAGE).maybeSingle();
+	const plans = () => db.from("pages").select(PAGE_COLUMNS).eq("kind", kind);
+	const { data, error } = await plans().eq("slug", slug).eq("language", LANGUAGE).maybeSingle<PageRow>();
 	if (error) throw new Error(error.message);
-	return (data as PageRow | null) ?? null;
+	if (data || kind !== PROMOTION_KIND.id) return data;
+	const old = await db.from("plan_old_names").select("page_id").eq("name", slug).maybeSingle<{ page_id: string }>();
+	// A database that is not updated yet has no old names.
+	if (old.error && !tableMissing(old.error)) throw new Error(old.error.message);
+	if (!old.data) return null;
+	const { data: renamed, error: failed } = await plans().eq("id", old.data.page_id).maybeSingle<PageRow>();
+	if (failed) throw new Error(failed.message);
+	return renamed;
+}
+
+/** Gives a plan's page another name; those it had go on leading to it. False when another page has the name, or had it. */
+export async function renamePlan(db: SupabaseClient, pageId: string, name: string): Promise<boolean> {
+	const { data, error } = await db.rpc("rename_plan", { p_page: pageId, p_name: name });
+	if (error) throw new Error(error.message);
+	return data === true;
 }
 
 function num(v: unknown, fallback = 0): number {
@@ -118,6 +135,7 @@ function toPlanRow(page: PageRow): PromotionPlanRow & { visitors: PlanVisitorSwi
 
 // --- Promotion plans -------------------------------------------------------
 
+/** `id` of what these answer is the plan's name now, whichever of its names was asked for. */
 export async function getPromotionPlan(db: SupabaseClient, id: string): Promise<(PromotionPlanRow & { visitors: PlanVisitorSwitches }) | null> {
 	const page = await planPage(db, PROMOTION_KIND.id, id);
 	return page ? toPlanRow(page) : null;

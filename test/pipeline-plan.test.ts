@@ -124,6 +124,12 @@ test("an AI app makes, reads, opens and closes the page of a pipeline it may edi
 	await assert.rejects(call(VIEWER, { pipelineId: PIPELINE, op: "close" }), /editor/);
 	await assert.rejects(call(MAKER, { pipelineId: SECOND_PIPELINE, op: "connect", name: "theirs" }), /Pick another name/);
 	assert.deepEqual((await call(MAKER, { pipelineId: SECOND_PIPELINE, op: "connect", name: "second-2027", title: "Second" })).plan, { url: "https://site.example/plan/second-2027", name: "second-2027", title: "Second", open: true, hasPassword: false, approvers: "link" });
+	// Another address, by who may edit the pipeline; the old one still leads there.
+	await assert.rejects(call(VIEWER, { pipelineId: PIPELINE, op: "rename", name: "jane-2027" }), /editor/);
+	await assert.rejects(call(EDITOR, { pipelineId: PIPELINE, op: "rename", name: "theirs" }), /Pick another name/);
+	await assert.rejects(call(EDITOR, { pipelineId: PIPELINE, op: "rename" }), /name/);
+	assert.equal((await call(EDITOR, { pipelineId: PIPELINE, op: "rename", name: "jane-2027" })).plan?.url, "https://site.example/plan/jane-2027");
+	assert.deepEqual(db.tables.plan_old_names, [{ name: "jane-homes", page_id: CLIENT_PAGE }]);
 	page(CLIENT_PAGE).data.password = "salt.hash";
 	const closed = await call(EDITOR, { pipelineId: PIPELINE, op: "close" });
 	assert.deepEqual([closed.plan?.open, closed.plan?.hasPassword, JSON.stringify(closed).includes("salt")], [false, true, false]);

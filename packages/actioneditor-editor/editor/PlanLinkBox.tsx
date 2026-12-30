@@ -150,7 +150,7 @@ export function PlanLinkBox({
 							</button>
 						</div>
 						{plan ? (
-							<Manage key={plan.name} pipelineId={pipelineId} plan={plan} state={state} mayEdit={mayEdit} loaded={loaded} steers={steers} onMade={onMade} onClose={() => setOpen(false)} />
+							<Manage key={plan.steerId} pipelineId={pipelineId} plan={plan} state={state} mayEdit={mayEdit} loaded={loaded} steers={steers} onMade={onMade} onClose={() => setOpen(false)} />
 						) : (
 							<Create pipelineId={pipelineId} name={name} free={state.free} onPlan={loaded.set} />
 						)}
@@ -316,7 +316,7 @@ function Manage({
 							approvers={plan.approvers}
 							owner={plan.owner}
 							hasPipeline
-							onChanged={({ on = plan.on, hasPassword = plan.hasPassword, approvers = plan.approvers }) => set({ ...state, plan: { ...plan, on, hasPassword, approvers } })}
+							onChanged={({ name = plan.name, on = plan.on, hasPassword = plan.hasPassword, approvers = plan.approvers }) => set({ ...state, plan: { ...plan, name, on, hasPassword, approvers } })}
 							onRemoved={() => {
 								onClose();
 								void load();

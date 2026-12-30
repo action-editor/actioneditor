@@ -24,8 +24,12 @@ export function passwordOpens(typed: string, kept: string): boolean {
 	return hash?.length === 32 && timingSafeEqual(scramble(typed, salt), hash);
 }
 
-/** The cookie that says a plan's password was given in this browser. */
-export const passCookie = (name: string): string => `ae_plan_${name}`;
+/** The cookie that says a plan's password was given in this browser: by the page's id, which stays when its name changes. */
+export const passCookie = (pageId: string): string => `ae_plan_${pageId}`;
+/** A request's cookies. */
+export interface Cookies {
+	get(name: string): { value: string } | undefined;
+}
 
 /** Changes with the password, so a new one asks everybody again. */
 const mark = (kept: string): string => createHash("sha256").update(kept).digest("base64url").slice(0, 16);

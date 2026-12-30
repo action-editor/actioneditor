@@ -258,6 +258,11 @@
 		"link": {
 			"on": "Cualquiera con el enlace puede abrirla",
 			"off": "Ahora solo tú y las personas de su pipeline pueden abrirla.",
+			"address": "Dirección de esta página",
+			"addressSave": "Cambiar dirección",
+			"addressAbout": "Los enlaces con la dirección anterior siguen funcionando y llevan aquí. Una dirección fácil de adivinar la pueden abrir personas a las que no se la enviaste; una contraseña lo evita.",
+			"addressWrong": "Usa de 3 a 64 letras, números y guiones.",
+			"addressTaken": "Esa dirección ya está ocupada. Elige otra.",
 			"password": "Contraseña (opcional)",
 			"passwordChange": "Contraseña nueva",
 			"passwordSave": "Poner contraseña",
