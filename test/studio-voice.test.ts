@@ -35,7 +35,16 @@ LOG = os.path.join(work, "log.jsonl")
 os.environ["VOICE_LOG"] = LOG
 
 PACKAGES = {
-    "torch.py": "def manual_seed(n):\n    global seed\n    seed = n\n",
+    # Two modules the engine's packages ask for are missing here on every computer, also where Python has them.
+    "missing.py": """
+import sys
+class Missing:
+    def find_spec(self, name, path=None, target=None):
+        if name in ("onnx", "pkg_resources"):
+            raise ModuleNotFoundError(name)
+sys.meta_path.insert(0, Missing())
+""",
+    "torch.py": "import missing\ndef manual_seed(n):\n    global seed\n    seed = n\n",
     # The real one asks for onnx at import, which only its converters use.
     "s3tokenizer/__init__.py": "import onnx\n",
     # The real one hides that it found no pkg_resources: it then has no watermark.
@@ -50,7 +59,7 @@ class PerthImplicitWatermarker:
 """,
     "perth/weights": "marks",
     "librosa/__init__.py": """
-import types, wave
+import missing, types, wave
 def load(path, sr):
     with wave.open(path) as f:
         return [0.0] * f.getnframes(), sr
@@ -199,6 +208,14 @@ bare._setup()
 # Why is for the Space's log. A person is told when it may work.
 assert bare.STATE["error"] == "RuntimeError: RuntimeError: the watermark could not be loaded"
 raises(RuntimeError, "The voice engine could not be set up on this Space. Try again in about ten minutes.", bare.ready, 1)
+
+# Where Python does have the two modules, they are used as they are, and stay.
+own = voice_clone("own")
+packages(own.LIBS, **{"missing.py": "", "onnx.py": "", "perth/weights": "not these", "perth/own": "marks",
+    "pkg_resources.py": "import os, sys\\ndef resource_filename(package, name):\\n    return os.path.join(os.path.dirname(sys.modules[package].__file__), 'own')\\n"})
+logged()
+assert own._ask({"check": True}, 60, card=False) == {"ok": True}
+assert [x["left"] for x in logged()] == [["onnx", "pkg_resources"]]
 
 # A helper that cannot even start answers too.
 gone = voice_clone("gone")
