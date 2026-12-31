@@ -22,6 +22,7 @@ delete process.env.GHL_SHARED_LOCATION_ID;
 	assert.equal(parseSiteSetting("signups", "closed"), "closed");
 	assert.equal(parseSiteSetting("signups", "invite"), undefined);
 	assert.equal(parseSiteSetting("guests", "yes"), undefined);
+	assert.deepEqual([false, true, "off"].map((v) => parseSiteSetting("quietMachines", v)), [false, true, undefined]);
 	assert.deepEqual(parseSiteSetting("listedSites", ["https://Example.com/path", "example.com", "b.org"]), ["example.com", "b.org"]);
 	assert.equal(parseSiteSetting("listedSites", ["not a host"]), undefined);
 	assert.equal(parseSiteSetting("sharedHighLevelLocationId", ""), null);

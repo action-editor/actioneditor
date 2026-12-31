@@ -341,6 +341,7 @@ test("a box's session is refused on every route that makes a credential or chang
 		["PUT", "/api/site/settings"],
 		["POST", "/api/site/dev-key"],
 		["POST", "/api/access/admin"],
+		["PUT", "/api/highlevel-workflows/paid-admin"],
 	];
 	for (const [method, path] of closed) {
 		assert.equal(refuse(box, method, path), true, `box ${method} ${path}`);

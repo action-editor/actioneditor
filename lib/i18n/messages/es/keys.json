@@ -65,8 +65,8 @@
 	},
 	"whichAnswers": "Qué clave se usa",
 	"whichOwn": "Tu propio trabajo: la clave de este navegador mientras esta pestaña está abierta; si no, tu clave en este sitio.",
-	"whichWorkflows": "Flujos de HighLevel: empiezan sin nadie conectado, así que un administrador elige la clave: una añadida para esta ubicación o la agencia, o su propia clave («Ejecutar … con mi clave»). La elección de esta ubicación prevalece sobre la de la agencia. Quitar tu clave detiene los flujos que la usan.",
-	"workflowsElsewhere": "Los flujos de trabajo de HighLevel usan las claves de la ubicación o de la agencia, agregadas en la página de Ajustes de Action Editor dentro de HighLevel.",
+	"whichWorkflows": "Flujos de HighLevel: empiezan sin nadie conectado, así que un administrador elige la clave: una añadida para esta ubicación o la agencia, o su propia clave («Ejecutar … con mi clave»). La elección de esta ubicación prevalece sobre la de la agencia. Quitar tu clave detiene los flujos que la usan. Un paso usa la IA propia de {site} solo cuando elige una ejecución de pago que la agencia ha activado.",
+	"workflowsElsewhere": "Los flujos de trabajo de HighLevel usan las claves de la ubicación o de la agencia, agregadas en la página de Ajustes de {site} dentro de HighLevel. Un paso usa la IA propia de {site} solo cuando elige una ejecución de pago que la agencia ha activado.",
 	"machines": "Las claves de Hugging Face, SaladCloud y otras máquinas solo inician y pagan máquinas. Cuando el trabajo en una máquina necesita una clave de IA, la máquina se lo pide a este sitio y este sitio llama al proveedor, así que la clave nunca sale de donde se guarda.",
 	"fieldApiKey": "Clave API",
 	"checkField": "Revisa el campo {field}.",
@@ -129,7 +129,8 @@
 	},
 	"usage": {
 		"none": "Flujos de trabajo, últimos 30 días: aún sin llamadas.",
-		"line": "Flujos de trabajo, últimos 30 días: {calls, plural, one {# llamada} other {# llamadas}} · {input} tokens de entrada · {output} tokens de salida"
+		"line": "Flujos de trabajo, últimos 30 días: {calls, plural, one {# llamada} other {# llamadas}} · {input} tokens de entrada · {output} tokens de salida",
+		"lineAtLeast": "Flujos de trabajo, últimos 30 días: al menos {calls, plural, one {# llamada} other {# llamadas}} · {input} tokens de entrada · {output} tokens de salida"
 	},
 	"signedIn": "Sesión iniciada en {name}.",
 	"bucketFailed": "No se pudo crear su bucket para guardar los trabajos: {reason}",

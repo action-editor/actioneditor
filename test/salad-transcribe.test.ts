@@ -416,6 +416,7 @@ test("the transcribe image is Salad-only and copies the shared loop", () => {
 		"workers/ai-image-video/src/salad-job-loop.mjs",
 		"workers/ai-image-video/src/job-cancel.mjs",
 		"workers/ai-image-video/src/drain-policy.mjs",
+		"workers/ai-image-video/src/wake-cadence.mjs",
 	]) {
 		assert.ok(wf.includes(`"${file}"`), `${file} triggers the build`);
 	}
@@ -425,7 +426,7 @@ test("the transcribe image is Salad-only and copies the shared loop", () => {
 	// Only the loop's own imports: the job loop must not pull the controller's modules into this image.
 	const loop = read("workers/ai-image-video/src/salad-job-loop.mjs");
 	const imports = [...loop.matchAll(/from "([^"]+)"/g)].map((m) => m[1]);
-	assert.deepEqual(imports, ["./claim-v2-client.mjs", "./drain-policy.mjs", "./job-cancel.mjs"]);
+	assert.deepEqual(imports, ["./claim-v2-client.mjs", "./drain-policy.mjs", "./job-cancel.mjs", "./wake-cadence.mjs"]);
 	const policy = read("workers/ai-image-video/src/drain-policy.mjs");
 	assert.deepEqual([...policy.matchAll(/from "([^"]+)"/g)].map((m) => m[1]), []);
 	const cancel = read("workers/ai-image-video/src/job-cancel.mjs");

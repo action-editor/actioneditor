@@ -2,6 +2,7 @@ import type { AppRequest } from "@/src/web/http";
 import { redirectWithCookies, startOAuthBinding } from "@/lib/auth/oauth-browser-binding";
 import { GHL_OAUTH_STATE_TTL_MS, signGhlOAuthState } from "@/lib/ghl/oauth-state";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { refreshSiteSettings, siteSettings } from "@/lib/site/settings";
 
 /**
  * GET /api/ghl/auth/start
@@ -56,13 +57,18 @@ export async function GET(request: AppRequest) {
 	const binding = startOAuthBinding("ghl", GHL_OAUTH_STATE_TTL_MS / 1000);
 	const state = signGhlOAuthState(userId, Date.now(), binding.stateValue);
 
+	// Charging a location's wallet is for paid workflow runs only (integrations/highlevel-workflows/paid.ts).
+	// HighLevel refuses an install link that names a permission the app itself does not have, so only a site
+	// that has a meter for those runs asks for it.
+	await refreshSiteSettings();
+	const charges = siteSettings().workflowPaidMeter ? " charges.readonly charges.write" : "";
+
 	const params = new URLSearchParams({
 		response_type: "code",
 		client_id: clientId,
 		redirect_uri: redirectUri,
 		// workflows.write: telling a paused workflow step to carry on was refused without it (2026-12-27).
-		scope:
-			"medias.readonly medias.write socialplanner/post.readonly socialplanner/post.write socialplanner/account.readonly socialplanner/oauth.readonly socialplanner/oauth.write oauth.readonly oauth.write locations.readonly contacts.readonly contacts.write conversations.readonly conversations.write conversations/message.readonly conversations/message.write workflows.readonly workflows.write",
+		scope: `medias.readonly medias.write socialplanner/post.readonly socialplanner/post.write socialplanner/account.readonly socialplanner/oauth.readonly socialplanner/oauth.write oauth.readonly oauth.write locations.readonly contacts.readonly contacts.write conversations.readonly conversations.write conversations/message.readonly conversations/message.write workflows.readonly workflows.write${charges}`,
 		state,
 		version_id: versionId,
 	});

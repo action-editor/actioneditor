@@ -11,7 +11,9 @@ import {
 	outcomeOfInvoke,
 	parseScheduledFor,
 	runDueScheduledCalls,
+	runScheduledCall,
 	SCHEDULABLE_TOOLS,
+	scheduleToolCall,
 	SCHEDULED_FOR_ARG,
 	takeScheduledFor,
 } from "../lib/mcp/scheduled-calls";
@@ -293,6 +295,41 @@ test("run_now from a HighLevel workflow: its signed stamps go on this run only, 
 	const fs = await import("node:fs");
 	const src = fs.readFileSync(new URL("../lib/mcp/tools/schedule.ts", import.meta.url), "utf8");
 	assert.match(src, /for \(const key of \["__workflowKey", "__workflowMachine", "__workflowSave"\]\) if \(args\[key\] !== undefined\) stamps\[key\] = args\[key\];/);
+});
+
+test("a HighLevel workflow's stamp is neither kept with a call nor run from one", async () => {
+	const kept: Array<Record<string, unknown>> = [];
+	const inserts = {
+		from: () => ({
+			insert: (row: Record<string, unknown>) => {
+				kept.push(row);
+				return { select: () => ({ single: async () => ({ data: { id: "s1", scheduled_for: row.scheduled_for }, error: null }) }) };
+			},
+		}),
+	} as unknown as SupabaseService;
+	const args = { prompt: "a", __workflowMachine: "copied", scenes: [{ text: "b", __workflowKey: "copied" }] };
+	await scheduleToolCall(inserts, { userId: "u", tool: "editor_generate_image", args, at: NOW });
+	assert.deepEqual(kept.map((r) => r.args), [{ prompt: "a", scenes: [{ text: "b" }] }]);
+
+	// One that is in a stored call all the same is left out when it runs; the step that runs it brings its own.
+	const calls: Array<Record<string, unknown>> = [];
+	for (const extraArgs of [undefined, { __workflowMachine: "the step's own" }]) {
+		const row = { id: "s1", user_id: "u", tool: "editor_generate_image", args, status: "scheduled", scheduled_for: "2026-12-01T11:00:00.000Z" };
+		await runScheduledCall(
+			fakeSupabase([row]),
+			row,
+			async (_u, _tool, sent) => {
+				calls.push(sent);
+				return { status: 200, body: { result: { status: "running", jobId: "job-1" } } };
+			},
+			NOW,
+			{ extraArgs },
+		);
+	}
+	assert.deepEqual(calls, [
+		{ prompt: "a", scenes: [{ text: "b" }] },
+		{ prompt: "a", scenes: [{ text: "b" }], __workflowMachine: "the step's own" },
+	]);
 });
 
 test("a call more than a day late is marked missed, not made; one less late still runs", async () => {

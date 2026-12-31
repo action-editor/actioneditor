@@ -3,6 +3,7 @@
  * release. Never starts llama-server or the fleet agent tool loop.
  */
 
+import { machinesStillThere } from "@/lib/fleet/job-offer";
 import { completeChromeQwen9 } from "@/lib/fleet/ops";
 import {
 	QWEN9_CHAT_MAX_TOKENS,
@@ -39,12 +40,8 @@ export async function completeQwen9Chat(opts: {
 		loadMachines(supabase),
 		loadOccupancy(supabase, now),
 	]);
-	const box = pickQwen9ChromeBox({
-		machines,
-		occupancy,
-		now,
-		userId: opts.userId,
-	});
+	const pick = (up: typeof machines) => pickQwen9ChromeBox({ machines: up, occupancy, now, userId: opts.userId });
+	const box = pick(await machinesStillThere(supabase, machines, pick));
 	if (!box) throw new Qwen9ChatUnavailableError();
 
 	const flat = flattenChatMessages(opts.messages);

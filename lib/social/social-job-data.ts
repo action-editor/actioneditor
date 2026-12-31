@@ -17,7 +17,7 @@ import { nextStepAfterGenerateSocialMeta } from "@/lib/mcp/workflow";
 import { getPipelineMembership } from "@/lib/pipeline/access";
 import { silentGrounding } from "@/lib/pipeline/agent/silent-copy";
 import { socialCopyHintsFromAgent } from "@/lib/pipeline/agent/social-copy-context";
-import { withAiCopy } from "@/lib/posting/copy";
+import { captionedPlatforms, withAiCopy } from "@/lib/posting/copy";
 import { chooseCopyGrounding, substantive } from "@/lib/social/copy-text";
 import type { GenerateSocialMetaOptions } from "@/lib/social/meta-llm";
 import { brandWithPlan, pipelineWriting } from "@/lib/social/pipeline-writing";
@@ -164,16 +164,21 @@ export async function saveSocialMetaJob(
 	const meta = raw as unknown as { platforms: Array<{ platform: string }> };
 	if (!Array.isArray(meta?.platforms)) throw new Error("The AI returned no copy.");
 	const socialMeta = withAiCopy(item.social_meta as Record<string, unknown> | null, raw, { platforms, clipTitle: item.clip_title as string | null });
-	await supabase
+	const { data: saved, error } = await supabase
 		.from("pipeline_queue")
 		.update({ social_meta: socialMeta })
 		.eq("id", queueItemId)
-		.eq("user_id", userId);
+		.eq("user_id", userId)
+		.select("id");
+	if (error) throw new Error(`The copy could not be saved: ${error.message}`);
+	if (!saved?.length) throw new Error("The video was deleted before its copy was saved.");
 
 	return {
 		ok: true,
 		queueItemId,
 		platforms: meta.platforms.map((platform) => platform.platform),
+		// socialMeta also holds what was on the item before: this is what the run itself gave a caption to.
+		written: captionedPlatforms(raw),
 		socialMeta,
 		groundedIn: grounding.basis,
 		...(grounding.lowConfidence ? { lowConfidence: true } : {}),

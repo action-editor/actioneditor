@@ -1,5 +1,5 @@
 /** What every request to Claude shares: the address, the version, the headers and how an error reads. */
-import type { VendorError } from "@/lib/llm/own-keys/provider";
+import type { OwnKeyProviderErrorKind, VendorError } from "@/lib/llm/own-keys/provider";
 
 export const LABEL = "Claude";
 export const API = "https://api.anthropic.com";
@@ -37,4 +37,14 @@ export function headers(key: string, caller: Caller): Record<string, string> {
 export function readError(body: unknown): VendorError {
 	const error = (body as { error?: { type?: unknown; message?: unknown } } | null)?.error;
 	return { message: error?.message, code: error?.type };
+}
+
+/**
+ * A spend limit that the key's owner set is answered 400, like a faulty request, and without an error code: only the
+ * first words of its line say so (api/rate-limits, "Setting your own spend limit"). The other line is an empty balance.
+ */
+const SPENT = /^(you have reached your specified (workspace )?api usage limits|your credit balance is too low)/i;
+
+export function classify(_status: number, error: VendorError): OwnKeyProviderErrorKind | null {
+	return typeof error.message === "string" && SPENT.test(error.message) ? "rate_limited" : null;
 }

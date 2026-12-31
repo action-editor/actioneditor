@@ -16,6 +16,8 @@ import {
 	mergePendingScanRows,
 	PENDING_SCAN_LIMIT,
 	pendingScansForImage,
+	rowInScans,
+	toolInScans,
 } from "../lib/fleet/pending-scan";
 
 test("a Comfy image scans ComfyUI work, not the transcription backlog", () => {
@@ -44,7 +46,7 @@ test("saving a graphic from a parked edit opens that edit's page again, and stay
 	// The poll asks for these rows, and keeps them by that rule.
 	const route = readFileSync(new URL("../app/api/worker/pending/route.ts", import.meta.url), "utf8");
 	assert.match(route, /\.in\("tool", \[\.\.\.BROWSER_EDITOR_NAMED_EDIT_TOOLS, \.\.\.BROWSER_EDITOR_SESSION_TOOLS\]\)/);
-	assert.match(route, /named \?\? \[\]\) as PendingRow\[\]\)\.filter\(editorScanKeepsRow\)/);
+	assert.match(route, /named\.filter\(editorScanKeepsRow\)/);
 	assert.deepEqual([...BROWSER_EDITOR_SESSION_TOOLS], ["template_component_save"]);
 });
 
@@ -196,4 +198,17 @@ test("a clip job waits for its scene timeline and runs once that job finishes", 
 	assert.equal(clipJobReadyAfterVision(args, "error"), true);
 	assert.equal(clipJobReadyAfterVision(args, null), true);
 	assert.equal(clipJobReadyAfterVision({}, "running"), true);
+});
+
+test("one waiting row against a machine's scans: what its own look would bring", () => {
+	const editor = pendingScansForImage("browser-editor");
+	const comfy = pendingScansForImage("clore-sha-82e673d");
+	const brings = (scans: typeof editor) => ["editor_state", "template_render_video", "source_transcribe", "media_understand", "editor_interview", "editor_compose_image", "pipeline_get"].filter((tool) => rowInScans(scans, { tool, args: {} }));
+	assert.deepEqual(brings(editor), ["editor_state", "template_render_video", "source_transcribe", "media_understand"]);
+	assert.deepEqual(brings(comfy), ["editor_interview", "editor_compose_image"]);
+	assert.equal(brings(pendingScansForImage(null)).length, 7, "an unclassified box sees all");
+	// Saving a graphic is a machine's with its edit named, though the tool is in the scan either way.
+	const save = { tool: "template_component_save", args: { __sessionId: "s1" } };
+	assert.deepEqual([rowInScans(editor, save), rowInScans(editor, { ...save, args: {} }), toolInScans(editor, save.tool)], [true, false, true]);
+	assert.equal(rowInScans(editor, {}), false);
 });

@@ -31,6 +31,7 @@ import {
 	setMcpRelayPipelineId,
 	unregisterMcpRelayHandler,
 } from "../packages/actioneditor-editor/services/mcp-relay-client";
+import { finishAgainMs } from "../packages/actioneditor-editor/services/mcp-relay-lease";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const SPACE = ownCloudInstanceId("hf_space", "user-1");
@@ -356,6 +357,63 @@ function inStretches() {
 		},
 	};
 }
+
+test("the write that ends a job is sent again while the site does not answer, and what it refused is not", async () => {
+	const timeout = globalThis.setTimeout;
+	const waits: number[] = [];
+	registerMcpRelayHandlers({
+		source_transcribe: async (args) => {
+			if (args.name === "missing") throw new Error("no such file");
+			return { ok: true };
+		},
+	});
+	try {
+		await asMachinePage(SPACE, async (route) => {
+			const g = globalThis as unknown as { fetch: typeof route.fetchImpl };
+			const site = g.fetch;
+			/** What becomes of each write that ends a job, first to last; any after them lands. */
+			let ends: Array<number | "cut off" | "answer lost"> = [];
+			const sent: unknown[] = [];
+			g.fetch = async (input, init) => {
+				const body = JSON.parse(init?.body ?? "{}") as { status?: string; result?: unknown; error?: unknown };
+				if (init?.method !== "PATCH" || !body.status) return site(input, init);
+				sent.push(body.result ?? body.error);
+				const end = ends.shift();
+				if (end === "cut off") throw new TypeError("fetch failed");
+				if (typeof end === "number") return new Response("{}", { status: end });
+				const answer = await site(input, init);
+				if (end === "answer lost") throw new TypeError("fetch failed");
+				return answer;
+			};
+			globalThis.setTimeout = ((run: () => void, ms = 0) => {
+				if (ms === 2_000 || ms === 5_000) waits.push(ms);
+				return timeout(run, ms === 2_000 || ms === 5_000 ? 1 : ms);
+			}) as typeof setTimeout;
+			const run = async (name: string, happens: typeof ends) => {
+				ends = [...happens];
+				sent.length = 0;
+				waits.length = 0;
+				const row = route.add("source_transcribe", { name, __workerOnly: true });
+				await _pollForTests();
+				return [row.status, sent.length, waits.length];
+			};
+			for (const lost of [500, 503, 429, "cut off", "answer lost"] as const) assert.deepEqual(await run("talk", [lost]), ["done", 2, 1], String(lost));
+			assert.deepEqual(await run("missing", [502]), ["error", 2, 1], "a failure too");
+			assert.deepEqual(sent, ["no such file", "no such file"]);
+			for (const said of [400, 401, 413]) assert.deepEqual(await run("talk", [said]), ["running", 1, 0], `${said} is an answer`);
+			// This work took no time, so it is not worth a longer wait: the line goes on.
+			assert.deepEqual(await run("talk", [500, 500, 500]), ["running", 2, 1]);
+			assert.deepEqual(await run("talk", []), ["done", 1, 0]);
+			assert.equal(getMcpRelayActiveCount(), 0);
+		});
+	} finally {
+		globalThis.setTimeout = timeout;
+	}
+	assert.deepEqual(
+		[0, 5_000, 40_000, 600_000].map((took) => finishAgainMs(took)),
+		[[2_000], [2_000, 5_000], [2_000, 5_000, 15_000, 30_000], [2_000, 5_000, 15_000, 30_000, 60_000]],
+	);
+});
 
 test("a video run has its turn between two stretches of a transcription, though the page was opened for no pipeline", async () => {
 	const talk = inStretches();

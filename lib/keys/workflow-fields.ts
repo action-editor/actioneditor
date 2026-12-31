@@ -57,6 +57,11 @@ export const WORKFLOW_FIELDS: Readonly<Record<WorkflowBackendProvider, readonly 
 	],
 };
 
+/** What was typed into the fields. An empty one is not sent: when a key is replaced, its machines keep their sizes and cap. */
+export function typedFields(values: Readonly<Record<string, string>>): Record<string, string> {
+	return Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== ""));
+}
+
 export function isWorkflowBackendProvider(v: unknown): v is WorkflowBackendProvider {
 	return typeof v === "string" && (WORKFLOW_BACKEND_PROVIDERS as readonly string[]).includes(v);
 }

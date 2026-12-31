@@ -1,13 +1,19 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import {
+	argString,
 	dependentJobIds,
 	inferDependsOn,
+	isBlockedByDependency,
+	jobDependsOn,
 	jobQueueItemFromRow,
 	sortJobQueue,
 	validateReorder,
 	waitingOn,
 	type JobQueueItem,
 } from "./job-queue";
+import { workflowTargetsOf } from "@/lib/fleet/machine-owner";
+import { SALAD_TRANSCRIBE_TOOLS } from "@/lib/fleet/transcribe-replica";
+import { isWorkflowMachineId, WORKFLOW_MACHINE_ARG, WORKFLOW_STAMP_TTL_MS } from "@/lib/fleet/workflow-stamp";
 import { isJobStage } from "@/lib/mcp/job-progress";
 import { checkInRunner, claimedByMachine, jobStaleAfterMs, MACHINE_CHECKIN_MS } from "@/lib/mcp/job-staleness";
 
@@ -45,22 +51,104 @@ export type QueueRow = {
 	claimed_by?: string | null;
 };
 
+type StampedQuery<Q> = { in(column: string, values: readonly string[]): Q; is(column: string, value: null): Q };
+
+/**
+ * Narrow a query on mcp_jobs to the jobs the machine `here` ("" for a person's own tab) may be given, as far as
+ * HighLevel workflow stamps go (lib/fleet/workflow-stamp.ts): a workflow machine's own, or for a tab and any other
+ * machine those with no stamp. Asked for in the query, since a list of work reads a limited number of rows: many
+ * waiting jobs it may not take would leave no room for its own.
+ */
+export function onlyWorkFor<Q extends StampedQuery<Q>>(rows: Q, here: string): Q {
+	return isWorkflowMachineId(here)
+		? rows.in(`args->${WORKFLOW_MACHINE_ARG}->>instance`, workflowTargetsOf(here))
+		: rows.is(`args->>${WORKFLOW_MACHINE_ARG}`, null);
+}
+
+/**
+ * The person's jobs that wait, run or are paused, a HighLevel workflow's among them. `onMachine` is for a page that
+ * runs one of the rows, and leaves out the ones it may not take (onlyWorkFor).
+ */
 export async function loadLiveJobQueue(
 	supabase: SupabaseClient,
 	userId: string,
+	onMachine?: string,
 ): Promise<{ items: JobQueueItem[]; rows: QueueRow[] }> {
-	const { data, error } = await supabase
+	const live = supabase
 		.from("mcp_jobs")
 		.select(
 			"id, tool, status, args, progress, queue_position, created_at, updated_at, started_at, claimed_by",
 		)
 		.eq("user_id", userId)
-		.in("status", ["pending", "running", "paused"])
-		.limit(100);
+		.in("status", ["pending", "running", "paused"]);
+	const { data, error } = await (onMachine === undefined ? live : onlyWorkFor(live, onMachine)).limit(100);
 	if (error) throw new Error(error.message);
 	const rows = (data ?? []) as QueueRow[];
 	const items = sortJobQueue(rows.map((row) => jobQueueItemFromRow(row)));
 	return { items, rows };
+}
+
+/** A job that reads a file's transcript: a transcription of that file goes before it (jobDependsOn). */
+function readsTranscript(job: Pick<JobQueueItem, "id" | "tool" | "args">): boolean {
+	return SALAD_TRANSCRIBE_TOOLS.some((tool) => jobDependsOn(job, { id: `${job.id}'s transcription`, tool, args: job.args }));
+}
+
+/** These file ids in lists that each fit into an address: the id of a link, a feed or a web page is its whole address. */
+function listsForAddress(ids: string[], most = 3000): string[][] {
+	const lists: string[][] = [];
+	let room = 0;
+	for (const id of ids) {
+		const length = encodeURIComponent(id).length + 9;
+		if (lists.length === 0 || length > room) {
+			lists.push([]);
+			room = most;
+		}
+		lists[lists.length - 1].push(id);
+		room -= length;
+	}
+	return lists;
+}
+
+/**
+ * Which of these waiting jobs a transcription of their file goes before, by id. A list of work has only the rows its
+ * reader may take (onlyWorkFor), and a transcript is waited for whichever machine writes it, so the transcriptions are
+ * read here, and only when a job that reads one is waiting. One made longer ago than a workflow's stamp is valid holds
+ * nothing back: a step's can no longer be taken by any machine. When they cannot be read, every job that reads a
+ * transcript is named, and the next look asks again.
+ */
+export async function waitingForTranscript(
+	supabase: SupabaseClient,
+	jobs: (Pick<JobQueueItem, "id" | "tool" | "args"> & { userId: string })[],
+	now = Date.now(),
+): Promise<Set<string>> {
+	const readers = jobs.filter(readsTranscript);
+	if (readers.length === 0) return new Set();
+	const files = [...new Set(readers.flatMap((j) => argString(j.args, "fileId") ?? []))];
+	const parts = await Promise.all(
+		listsForAddress(files).map((ids) =>
+			supabase
+				.from("mcp_jobs")
+				.select("id, user_id, tool, args, status, queue_position, created_at")
+				.in("user_id", [...new Set(readers.map((j) => j.userId))])
+				.in("status", ["pending", "running", "paused"])
+				.in("tool", [...SALAD_TRANSCRIBE_TOOLS])
+				.in("args->>fileId", ids)
+				.gte("created_at", new Date(now - WORKFLOW_STAMP_TTL_MS).toISOString())
+				.limit(1000),
+		),
+	);
+	const failed = parts.find((part) => part.error);
+	if (failed) {
+		console.warn("[mcp] transcriptions not read; what reads one waits for the next look:", failed.error?.message);
+		return new Set(readers.map((j) => j.id));
+	}
+	const rows = parts.flatMap((part) => part.data ?? []) as (QueueRow & { user_id: string })[];
+	const waits = (job: (typeof readers)[number]) =>
+		isBlockedByDependency(
+			jobQueueItemFromRow({ id: job.id, tool: job.tool, status: "pending", args: job.args, queue_position: null, created_at: "" }),
+			rows.filter((row) => row.user_id === job.userId).map((row) => jobQueueItemFromRow(row)),
+		);
+	return new Set(readers.filter(waits).map((j) => j.id));
 }
 
 export function decorateQueueJob(item: JobQueueItem, siblings: JobQueueItem[], row: QueueRow) {

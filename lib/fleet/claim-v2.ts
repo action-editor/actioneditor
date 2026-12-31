@@ -56,6 +56,7 @@ import {
 	textJobUsesEditorPage,
 } from "@/lib/fleet/features";
 import { machineFamily } from "@/lib/fleet/image-family";
+import { endQuiet, grantQuiet, nothingWaitsFor } from "@/lib/fleet/quiet-wake";
 import { loadMachines } from "@/lib/fleet/registry";
 import { assignForInstance } from "@/lib/fleet/scheduler";
 import { loadTranscribeResume } from "@/lib/fleet/transcribe-persist";
@@ -68,10 +69,12 @@ import {
 	type RunningJobRow,
 	visionResumeFromResult,
 } from "@/lib/fleet/vision-replica";
+import { workflowJobAllowed } from "@/lib/fleet/workflow-stamp";
 import { WORKER_USER_AGENT } from "@/lib/mcp/editor-session";
 import { graceMsFor, type Lane, laneLeaseMs, type RunnerKind, runnerKindForMachine } from "@/lib/mcp/job-lanes";
 import { isBlockedByDependency, type JobQueueItem, jobQueueItemFromRow } from "@/lib/mcp/job-queue";
 import { loadLiveJobQueue } from "@/lib/mcp/job-queue-server";
+import { pagesSharingWorkWith } from "@/lib/mcp/page-runner";
 import { stampCloneAudioUrls } from "@/lib/mcp/stamp-clone-audio";
 import type { Feature } from "@/lib/plan/grants";
 import { appOrigin } from "@/lib/site/app-origin";
@@ -99,6 +102,8 @@ export const CLAIM_V2_PREREQUISITE_HOLD_MS = 30_000;
 export const CLAIM_V2_PRESENCE_HOLD_MS = 120_000;
 /** Peeks per attempt: a box that can run little of what heads its lanes looks past it. */
 const PEEK_ROUNDS = 3;
+/** Peeks per attempt in all: one that brings only HighLevel workflow jobs of other machines is not one of the three. */
+const PEEK_ROUNDS_MAX = 10;
 /** Accepted candidates sent to the claim beyond the limit, for rows another runner takes first. */
 const SPARE_CANDIDATES = 4;
 /** Candidates judged together: the reads (presence, queues, plans) are batched per chunk. */
@@ -130,6 +135,10 @@ export interface ClaimV2Request {
 	 * loop no text job.
 	 */
 	textLlm?: boolean | null;
+	/** The machine is idle, runs nothing and may be told to be quiet (lib/fleet/quiet.ts). */
+	quiet?: boolean;
+	/** Whole seconds since it started, with `quiet`. */
+	up?: number;
 	/** Stops the long poll when the caller goes away (the request's signal). */
 	signal?: AbortSignal | null;
 }
@@ -159,6 +168,8 @@ export interface ClaimV2Reply {
 	jobs: ClaimedJobV2[];
 	runnerKind?: RunnerKind;
 	lanes?: Lane[];
+	/** Nothing waits for this machine: it sends nothing for this long (ms). */
+	quietMs?: number;
 	/** Why a machine is not on v2, or why this claim failed (the runner polls /pending meanwhile). */
 	reason?: string;
 }
@@ -252,7 +263,8 @@ export interface RefusedJob {
 export interface ClaimV2Deps {
 	rpc: (fn: string, params: Record<string, unknown>) => Promise<{ data: unknown; error: { message: string } | null }>;
 	loadMachines: () => Promise<MachineView[]>;
-	loadPresence: (userIds: string[], now: number) => Promise<Presence>;
+	/** The pages of these users that could take work the machine `instanceId` is offered. */
+	loadPresence: (userIds: string[], now: number, instanceId: string) => Promise<Presence>;
 	/** The user's live jobs (pending, running, paused) as queue items. */
 	loadQueue: (userId: string) => Promise<JobQueueItem[]>;
 	splitFleetJobs: (
@@ -278,6 +290,10 @@ export interface ClaimV2Deps {
 		instanceId?: string | null;
 		appBaseUrl: string;
 	}) => string | null;
+	/** Lets the machine be quiet when nothing waits for it: for how long (ms), else null. Without it no machine is. */
+	grantQuiet?: (machine: MachineView, machines: MachineView[], upMs: number) => Promise<number | null>;
+	/** This ask was not answered with `quietMs`: what the machine's row says of an earlier one is over. Never throws: the jobs are held by then. */
+	endQuiet?: (machine: MachineView) => Promise<void>;
 	now: () => number;
 	sleep: (ms: number, signal?: AbortSignal | null) => Promise<void>;
 	env: Env;
@@ -294,7 +310,7 @@ function intIn(v: unknown, min: number, max: number, fallback: number): number {
 }
 
 /**
- * The claim body: `{ instanceId?, runnerKind?, lanes?, limit?, waitMs?, textLlm? }`.
+ * The claim body: `{ instanceId?, runnerKind?, lanes?, limit?, waitMs?, textLlm?, quiet?, up? }`.
  * The instance is the query's `instanceId` (what authorizedWorkerRequest
  * checked a per-machine token against); a body that names another is refused.
  */
@@ -318,6 +334,7 @@ export function parseClaimV2Body(
 			limit: intIn(b.limit, 1, CLAIM_V2_MAX_LIMIT, 1),
 			waitMs: intIn(b.waitMs, 0, CLAIM_V2_MAX_WAIT_MS, 0),
 			textLlm: b.textLlm === true || b.textLlm === 1 || b.textLlm === "1",
+			...(b.quiet === true && typeof b.up === "number" && b.up >= 0 ? { quiet: true, up: b.up } : {}),
 		},
 	};
 }
@@ -556,7 +573,7 @@ async function judge(ctx: Ctx, rows: ClaimRpcRow[], now: number): Promise<Accept
 	const young = pending.filter(({ job }) => !(job.createdAt < now - CLAIM_V2_PRESENCE_HOLD_MS));
 	if (young.length > 0) {
 		const presence = await deps
-			.loadPresence([...new Set(young.map(({ job }) => job.userId))], now)
+			.loadPresence([...new Set(young.map(({ job }) => job.userId))], now, ctx.machine.instanceId)
 			.catch((e: unknown): Presence => {
 				deps.warn?.("[worker/claim] presence read failed", e);
 				return { online: new Set(), onlineWorker: new Set() };
@@ -760,7 +777,8 @@ async function claimOnce(ctx: Ctx): Promise<ClaimedJobV2[]> {
 	const chunk = Math.max(JUDGE_CHUNK, 2 * want);
 	const accepted: Accepted[] = [];
 	const seen: string[] = [];
-	for (let round = 0; round < PEEK_ROUNDS; round++) {
+	let rounds = 0;
+	for (let peek = 0; rounds < PEEK_ROUNDS && peek < PEEK_ROUNDS_MAX; peek++) {
 		const rows = await claimRpc(ctx, {
 			...params,
 			p_peek: true,
@@ -768,8 +786,12 @@ async function claimOnce(ctx: Ctx): Promise<ClaimedJobV2[]> {
 		});
 		metrics.peeks++;
 		for (const row of rows) seen.push(row.job_id);
-		for (let i = 0; i < rows.length && accepted.length < want; i += chunk) {
-			accepted.push(...(await judge(ctx, rows.slice(i, i + chunk), now)));
+		// The RPC does not know workflow stamps (lib/fleet/workflow-stamp.ts), and hundreds of a person's workflow
+		// jobs for other machines can be ahead of a job of their own.
+		const mine = rows.filter((row) => workflowJobAllowed(ctx.machine, argsOf(row), row.user_id));
+		if (mine.length > 0) rounds++;
+		for (let i = 0; i < mine.length && accepted.length < want; i += chunk) {
+			accepted.push(...(await judge(ctx, mine.slice(i, i + chunk), now)));
 		}
 		if (accepted.length >= ctx.limit || rows.length < claimPeekSize(ctx.limit)) break;
 	}
@@ -854,13 +876,21 @@ export async function claimJobsV2(req: ClaimV2Request, deps: ClaimV2Deps): Promi
 
 	const textLlm = req.textLlm === true;
 	const lanes = claimLanesFor(kind, machine, req.lanes, textLlm);
-	const reply = (jobs: ClaimedJobV2[]): ClaimV2Reply => ({
+	const reply = (jobs: ClaimedJobV2[], quietMs: number | null = null): ClaimV2Reply => ({
 		v2: true,
 		runnerKind: kind,
 		lanes: [...lanes],
 		jobs,
+		...(quietMs === null ? {} : { quietMs }),
 	});
-	if (lanes.length === 0) return reply([]);
+	/** After the first look: how long the machine is quiet, or null, and then an earlier quiet is over. */
+	const quietAfter = async (jobs: ClaimedJobV2[]): Promise<number | null> => {
+		const idle = req.quiet === true && jobs.length === 0;
+		const quietMs = (idle && (await deps.grantQuiet?.(machine, fleet, (req.up ?? 0) * 1000))) || null;
+		if (quietMs === null) await deps.endQuiet?.(machine);
+		return quietMs;
+	};
+	if (lanes.length === 0) return reply([], await quietAfter([]));
 
 	const fleetCfg = parseFleetEnv(deps.env);
 	const limit = intIn(req.limit, 1, CLAIM_V2_MAX_LIMIT, 1);
@@ -901,8 +931,10 @@ export async function claimJobsV2(req: ClaimV2Request, deps: ClaimV2Deps): Promi
 			if (req.signal?.aborted) return reply([]);
 			metrics.calls++;
 			const jobs = await claimOnce(ctx);
+			const quietMs = metrics.calls === 1 ? await quietAfter(jobs) : null;
 			if (jobs.length > 0) return reply(jobs);
 			metrics.empty++;
+			if (quietMs !== null) return reply([], quietMs);
 			const left = deadline - deps.now();
 			if (left <= 0 || req.signal?.aborted) return reply([]);
 			const step = Math.min(CLAIM_V2_WAIT_STEP_MS, left);
@@ -944,15 +976,18 @@ export function defaultClaimV2Deps(supabase: ServiceClient, env: Env = process.e
 			return { data, error: error ? { message: error.message } : null };
 		},
 		loadMachines: () => loadMachines(supabase),
-		loadPresence: async (userIds, now) => {
+		loadPresence: async (userIds, now, instanceId) => {
 			if (userIds.length === 0) return { online: new Set(), onlineWorker: new Set() };
 			const { data } = await supabase
 				.from("device_sessions")
-				.select("user_id, user_agent")
+				.select("user_id, user_agent, capabilities")
 				.in("user_id", userIds)
 				.is("disconnected_at", null)
 				.gte("last_seen_at", new Date(now - PRESENCE_WINDOW_MS).toISOString());
-			const rows = (data ?? []) as Array<{ user_id: string; user_agent: string | null }>;
+			const rows = pagesSharingWorkWith(
+				instanceId,
+				(data ?? []) as Array<{ user_id: string; user_agent: string | null; capabilities: unknown }>,
+			);
 			return {
 				online: new Set(rows.map((r) => r.user_id)),
 				onlineWorker: new Set(rows.filter((r) => r.user_agent === WORKER_USER_AGENT).map((r) => r.user_id)),
@@ -977,6 +1012,9 @@ export function defaultClaimV2Deps(supabase: ServiceClient, env: Env = process.e
 		},
 		mintUploadUrl: (opts) => mintArtifactUploadUrl(opts),
 		mintAuthorizeUrl: (opts) => mintAuthorizeUrl(opts),
+		grantQuiet: async (machine, machines, upMs) =>
+			(await nothingWaitsFor(supabase, machine, machines, Date.now())) ? grantQuiet(supabase, machine, upMs, Date.now()) : null,
+		endQuiet: (machine) => endQuiet(supabase, machine, Date.now()),
 		now: () => Date.now(),
 		sleep: sleepFor,
 		env,

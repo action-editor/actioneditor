@@ -3,6 +3,7 @@
  * claim-skip, cascade delete. No I/O — unit tests stay DB-free.
  */
 
+import { WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
 import { toolDemand } from "./device-capability-routing";
 import { jobToolLabel } from "./job-labels";
 
@@ -189,9 +190,18 @@ export function inferDependsOn(
  * next render — deleting the first must not delete the queue behind it.
  *
  * `paused` does not block. A paused render is holding nothing.
+ *
+ * A HighLevel workflow's render runs only on the machine, or in the pool, its stamp names
+ * (lib/fleet/workflow-stamp.ts), so it waits only for renders stamped for the same one, and no
+ * other render waits for it.
  */
 export function isRenderLaneTool(tool: string): boolean {
 	return toolDemand(tool) === "render";
+}
+
+/** The workflow machine or pool a job's stamp names, as written; undefined for a job with no stamp. */
+function workflowTarget(job: Pick<JobQueueItem, "args">): unknown {
+	return (job.args[WORKFLOW_MACHINE_ARG] as { instance?: unknown } | null | undefined)?.instance;
 }
 
 /** The render this one is waiting on, or null when it may start. */
@@ -202,6 +212,7 @@ export function renderLaneBlocker(
 	if (!isRenderLaneTool(job.tool)) return null;
 	const ahead = siblings.filter((s) => {
 		if (s.id === job.id || !isRenderLaneTool(s.tool)) return false;
+		if (workflowTarget(s) !== workflowTarget(job)) return false;
 		if (s.status === "running") return true;
 		// Pending renders keep their queue order, so two agents' renders don't take
 		// turns jumping each other.

@@ -1,4 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
+import { siteName } from "@/lib/site/name";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { noteRefusedCall, proveCall, refusalReason } from "../auth";
 import { triggerDef } from "../catalog";
@@ -37,7 +38,7 @@ export async function POST(request: AppRequest) {
 	}
 	const action = await applySubscriptionChange(getServiceSupabase(), change);
 	if (action === "refused") {
-		return Response.json({ error: "Action Editor is not connected to this location, or workflows are not turned on for it." }, { status: 409 });
+		return Response.json({ error: `${siteName()} is not connected to this location, or workflows are not turned on for it.` }, { status: 409 });
 	}
 	return Response.json({ received: true, action });
 }

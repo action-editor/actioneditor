@@ -2,25 +2,28 @@
  * A HighLevel workflow step calling one of our actions. Server only.
  *
  * Every action runs as an account through the same tool calls a person or an
- * agent makes (lib/mcp/invoke-core.ts), but never at this site's cost: its
- * work runs only on backends the location or its agency connected (which of
- * the two the agency decides, policy.ts; which one a step may name, runOn and
- * aiKey), and its files are saved in the location's own HighLevel media library
- * or a Hugging Face bucket of theirs (saveTo). No plan, credit or trial is
- * spent. A run is recorded in ghl_workflow_runs whatever its outcome; it counts
- * against the location's limits unless a limit refused it.
+ * agent makes (lib/mcp/invoke-core.ts). Its work runs on backends the location
+ * or its agency connected (which of the two the agency decides, policy.ts;
+ * which one a step may name, runOn and aiKey), or, for a step that says so, on
+ * this site's own machines and AI as a paid run (paid.ts). Its files are saved
+ * in the location's own HighLevel media library or a Hugging Face bucket of
+ * theirs (saveTo). No plan, credit or trial is spent. A run is recorded in
+ * ghl_workflow_runs whatever its outcome; it counts against the location's
+ * limits unless a limit refused it.
  */
 
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invokeToolForUser } from "@/lib/mcp/invoke-core";
 import { getEntitlements } from "@/lib/plan/entitlements-read";
+import { siteName } from "@/lib/site/name";
 import { getStorageUsage } from "@/lib/storage/usage";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
-import { isWorkflowPoolId, keyedScopeId, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowMachineArg, isWorkflowPoolId, keyedScopeId, WORKFLOW_HOUSE, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
 import { type WorkflowKeyRef, workflowKeyArgs, workflowKeyNote } from "@/lib/llm/own-keys/job-tools";
-import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, workflowKeyLabel } from "./backend-store";
+import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, loadHouseRows, workflowKeyLabel } from "./backend-store";
 import {
 	actionNeeds,
 	type BackendRow,
@@ -40,6 +43,7 @@ import { actionDef } from "./catalog";
 import { resumeUrl } from "./fire";
 import {
 	type ActionAnswer,
+	type ActionCall,
 	ActionInputError,
 	actionOutput,
 	answer,
@@ -58,6 +62,9 @@ import {
 	type ToolStep,
 	wantsTranscript,
 } from "./logic";
+import { isPaidChoice, PAID_FAILURES, paidKinds, paidParts, partsRefusal, pickHouse } from "./paid";
+import { dropPaidRun, insist, keepPaidJob, type PaidRun, type PaidRunDeps, startPaidRun, unpaidReason } from "./paid-run";
+import { type ChargeStep, finishCharge, paidRunsAccount, readCharge, stepOfCharge } from "./paid-store";
 import { accountForAction, type LocationAccounts, loadLocationAccounts, sharedLocationAllowed } from "./store";
 
 export interface ActionHttpResult {
@@ -73,13 +80,19 @@ type Invoke = typeof invokeToolForUser;
 /** What one step did. */
 type StepOutcome =
 	| { kind: "done"; result: unknown }
-	| { kind: "running"; jobId: string }
+	| {
+			kind: "running";
+			jobId: string;
+			/** The job is the action's own work on the machine its step named, not a download before it. */
+			stamped: boolean;
+	  }
 	| { kind: "limit"; reason: string }
 	| { kind: "failed"; reason: string };
 
 async function run(invoke: Invoke, userId: string, step: ToolStep): Promise<StepOutcome> {
 	// handoff: a browser tool answers at once with its job, so the step never waits on a tab.
-	return classifyInvoke(await invoke(userId, { tool: step.tool, args: step.args }, { handoff: true }));
+	const out = classifyInvoke(await invoke(userId, { tool: step.tool, args: step.args }, { handoff: true }));
+	return out.kind === "running" ? { ...out, stamped: hasWorkflowMachineArg(step.args) } : out;
 }
 
 async function runsThisMonth(supabase: SupabaseClient, locationId: string, userId: string, now: Date) {
@@ -187,18 +200,22 @@ export async function performAction(
 		savedTool?: string | null;
 		/** Where the step's files are saved (workflowSaveArgs): on every tool call, so none falls to the account's own rules. */
 		saveArgs?: Record<string, unknown> | null;
+		/** A paid run: the call for our machine is answered as soon as it is queued, so upkeep alone sees how it ended (settle.ts). */
+		paid?: boolean;
 	},
 ): Promise<{ outcome: StepOutcome; fields: Record<string, unknown> }> {
 	const { supabase } = deps;
 	const saveArgs = deps.saveArgs ?? {};
-	const invoke: Invoke = (user, call, opts) => deps.invoke(user, { ...call, args: { ...(call.args ?? {}), ...saveArgs } }, opts);
+	const invoke: Invoke = (user, call, opts) =>
+		deps.invoke(user, { ...call, args: { ...(call.args ?? {}), ...saveArgs } }, deps.paid && hasWorkflowMachineArg(call.args) ? { ...opts, claimTimeoutMs: 0 } : opts);
 	const wk = deps.workflowKey ?? null;
 	const wm = deps.workflowMachine ?? null;
 	// Signed stamps (lib/fleet/workflow-stamp.ts). Writing is answered through the scope's key (a
 	// one-job pass); when it runs in an editor page, that page is on the scope's own editor machine
 	// (its Space or its Clore/Salad editor pool, the one its renders use). A voice, render or media job
-	// is taken by the scope's machine only. Never a tab, never one of this site's boxes: a tool that
-	// needs work and has nowhere of the scope's to do it stops here.
+	// is taken by the scope's machine only. The scope is the location or its agency, or this site itself
+	// for the paid part of a step (paid.ts). Never a tab, never a machine that is not for workflows: a
+	// tool that needs work and has nowhere of the scope's to do it stops here.
 	const off = () => new Error("HighLevel workflows are off on this site (no workflow secret).");
 	const keyed = (tool: string): Record<string, unknown> => {
 		const kinds = toolKinds(tool === "scheduled_call" && deps.savedTool ? deps.savedTool : tool) ?? [];
@@ -324,15 +341,14 @@ export async function performAction(
 	if (key === "translate" && wk) {
 		// Translation through the scope's key, here: the translate tool's own models run in a tab or on a box.
 		const translate = deps.translate ?? ((ref, t, target, source) => translateWithKey(supabase, ref, t, target, source));
+		if (deps.paid) return translateAll(steps, wk, translate);
 		const results: Array<{ language: string; text: string }> = [];
 		for (const step of steps) {
 			const target = String(step.args.target);
 			try {
 				results.push({ language: target, text: await translate(wk, String(step.args.text), target, text(step.args.source)) });
 			} catch (e) {
-				const code = e instanceof OwnKeyAccountError ? e.code : "unavailable";
-				const reason = workflowKeyNote(code, workflowKeyLabel(wk));
-				return { outcome: code === "rate_limited" ? { kind: "limit", reason } : { kind: "failed", reason }, fields: { results } };
+				return { outcome: notTranslated(e, wk), fields: { results } };
 			}
 		}
 		return { outcome: { kind: "done", result: null }, fields: { results, text: results[0]?.text ?? "" } };
@@ -355,9 +371,62 @@ export async function performAction(
 	return { outcome: last, fields: last.kind === "done" ? actionOutput(key, last.result, data) : {} };
 }
 
+/** A paid translation: every language at the same time, and all of them or none, since they are one charge. */
+async function translateAll(
+	steps: readonly ToolStep[],
+	key: WorkflowKeyRef,
+	translate: (ref: WorkflowKeyRef, text: string, target: string, source: string) => Promise<string>,
+): Promise<{ outcome: StepOutcome; fields: Record<string, unknown> }> {
+	const answers = await Promise.allSettled(steps.map((s) => translate(key, String(s.args.text), String(s.args.target), text(s.args.source))));
+	const results: Array<{ language: string; text: string }> = [];
+	for (const [i, answer] of answers.entries()) {
+		if (answer.status === "fulfilled" && answer.value) {
+			results.push({ language: String(steps[i].args.target), text: answer.value });
+			continue;
+		}
+		return { outcome: notTranslated(answer.status === "rejected" ? answer.reason : null, key), fields: {} };
+	}
+	return { outcome: { kind: "done", result: null }, fields: { results, text: results[0]?.text ?? "" } };
+}
+
+/**
+ * A text translated with this site's own AI, for a run sold in another way than HighLevel's workflows
+ * (lib/site/paid-ways.ts): into every language, or into none. `id` is the run's row in paid_runs, where
+ * each question is counted. A refusal says that nothing was charged.
+ */
+export async function translateOnHouse(
+	supabase: SupabaseClient,
+	run: { id: string; text: string; languages: readonly string[]; source?: string },
+	translate = (ref: WorkflowKeyRef, input: string, target: string, source: string) => translateWithKey(supabase, ref, input, target, source),
+): Promise<{ results: Array<{ language: string; text: string }> } | { refusal: string }> {
+	const house = pickHouse(["writing"], await loadHouseRows(supabase));
+	if ("refusal" in house) return house;
+	const key: WorkflowKeyRef = { scope: "company", id: WORKFLOW_HOUSE, provider: house.picks[0].provider as WorkflowKeyRef["provider"], charge: run.id };
+	const { outcome, fields } = await translateAll(planToolSteps("translate", { text: run.text, languages: [...run.languages], source: run.source }), key, translate);
+	if (outcome.kind === "done") return { results: fields.results as Array<{ language: string; text: string }> };
+	return { refusal: unpaidReason(outcome.kind === "running" ? PAID_FAILURES.notStarted : outcome.reason) };
+}
+
+/** What a step answers when a translation through a key gave no whole text. */
+function notTranslated(e: unknown, key: WorkflowKeyRef): StepOutcome {
+	if (e instanceof ActionInputError) return { kind: "failed", reason: e.message };
+	const code = e instanceof OwnKeyAccountError ? e.code : "unavailable";
+	return { kind: code === "rate_limited" ? "limit" : "failed", reason: workflowKeyNote(code, workflowKeyLabel(key), siteName()) };
+}
+
 async function record(supabase: SupabaseClient, row: Record<string, unknown>): Promise<void> {
 	const { error } = await supabase.from("ghl_workflow_runs").insert(row);
 	if (error) console.warn("[highlevel-workflows] run record failed:", error.message);
+}
+
+/** Record a run that must not be lost: the paused contact goes on only by its row. Throws when it was not written. */
+async function recordSurely(supabase: SupabaseClient, row: Record<string, unknown>): Promise<void> {
+	// The same id each time: a write whose answer was lost is refused as a duplicate, not made twice.
+	const id = randomUUID();
+	await insist(async () => {
+		const { error } = await supabase.from("ghl_workflow_runs").insert({ id, ...row });
+		if (error && error.code !== "23505") throw new Error(`run record failed: ${error.message}`);
+	});
 }
 
 const LANGUAGE_NAMES: Record<string, string> = {
@@ -365,7 +434,7 @@ const LANGUAGE_NAMES: Record<string, string> = {
 	ja: "Japanese", zh: "Chinese", ko: "Korean", ar: "Arabic", ru: "Russian", nl: "Dutch", tr: "Turkish", pl: "Polish",
 };
 
-/** One translation through a scope's own AI key: the translation only, nothing around it. */
+/** One translation through a scope's own AI key: the translation only, nothing around it. Throws when only a part of it was written. */
 export async function translateWithKey(
 	supabase: SupabaseClient,
 	ref: WorkflowKeyRef,
@@ -378,9 +447,11 @@ export async function translateWithKey(
 		systemPrompt:
 			"You translate text for video scripts and social posts. Reply with the translation only: no notes, no quotes, no label. Keep line breaks, names, hashtags, links and emoji as they are.",
 		prompt: `Translate ${source ? `from ${name(source)} ` : ""}into ${name(target)}:\n\n${input}`,
-		maxTokens: Math.min(8192, 512 + input.length),
+		// A language can take several tokens for one character of another.
+		maxTokens: Math.min(8192, 512 + 4 * input.length),
 		temperature: 0.2,
 	}, undefined, { job: "translation" });
+	if (answer.cut) throw new ActionInputError(`The text is too long to translate into ${name(target)} at once. Shorten it.`);
 	return answer.text.trim();
 }
 
@@ -426,10 +497,10 @@ export function saveTarget(
 	const row = rows.find((r) => isChosenRow(r, parsed));
 	const id = parsed.scope === "company" ? companyId : locationId;
 	if (!row || !id) {
-		return { refusal: `${choiceLabel(parsed, "bucket")}, chosen in this step, is not there: Hugging Face is not connected for this location's workflows. Connect it under Workflows in Action Editor's HighLevel settings, or choose another place in the step. Nothing was run.` };
+		return { refusal: `${choiceLabel(parsed, "bucket")}, chosen in this step, is not there: Hugging Face is not connected for this location's workflows. Connect it under Workflows in ${siteName()}'s HighLevel settings, or choose another place in the step. Nothing was run.` };
 	}
 	if (row.status === "needs_reconnect") {
-		return { refusal: `${choiceLabel({ ...parsed, keyName: row.keyName }, "bucket")}, chosen in this step, cannot be written: Hugging Face needs connecting again in Action Editor's HighLevel settings. Nothing was run.` };
+		return { refusal: `${choiceLabel({ ...parsed, keyName: row.keyName }, "bucket")}, chosen in this step, cannot be written: Hugging Face needs connecting again in ${siteName()}'s HighLevel settings. Nothing was run.` };
 	}
 	return { save: { target: "huggingface", scope: parsed.scope, id: keyedScopeId(id, parsed.keyId), location: locationId } };
 }
@@ -455,6 +526,8 @@ export async function handleActionCall(
 		runnable?: ReadonlySet<string>;
 		/** One translation through a scope's key; for tests. */
 		translate?: (ref: WorkflowKeyRef, text: string, target: string, source: string) => Promise<string>;
+		/** HighLevel, for a paid run; for tests. */
+		paid?: PaidRunDeps;
 	} = {},
 ): Promise<ActionHttpResult> {
 	const def = actionDef(key);
@@ -471,12 +544,12 @@ export async function handleActionCall(
 	const locations = await (deps.locations ?? ((ids) => loadLocationAccounts(supabase, ids)))([call.locationId]);
 	const location = locations.get(call.locationId);
 	if (!location) {
-		return { status: 200, body: answer("failed", {}, "Action Editor is not installed on this location, or it was disconnected.") };
+		return { status: 200, body: answer("failed", {}, `${siteName()} is not installed on this location, or it was disconnected.`) };
 	}
 	if (location.shared && !sharedLocationAllowed()) {
 		return { status: 200, body: answer("failed", {}, "Workflow actions are not turned on for this site's shared location.") };
 	}
-	// Where the work runs: the scope's own backends.
+	// Where the work runs, unless the step chose a paid run: the scope's own backends.
 	let rows: BackendRow[] = [];
 	try {
 		rows = await (deps.backends ?? ((c, l) => loadBackendRows(supabase, c, l)))(location.companyId, call.locationId);
@@ -490,7 +563,7 @@ export async function handleActionCall(
 		rows = payerRows(rows, payer);
 	} catch (e) {
 		console.warn("[highlevel-workflows] payer not read:", e instanceof Error ? e.message : e);
-		return { status: 200, body: answer("failed", {}, "Action Editor could not read who pays for this location's workflows. Try again in a minute. Nothing was run.") };
+		return { status: 200, body: answer("failed", {}, `${siteName()} could not read who pays for this location's workflows. Try again in a minute. Nothing was run.`) };
 	}
 	// W6: a scope with its own Action Editor site runs every action there.
 	const site = deps.forwarded ? null : forwardingSite(rows);
@@ -510,8 +583,17 @@ export async function handleActionCall(
 		return out;
 	}
 
-	const userId = await accountForAction(supabase, location, call.contactId);
-	if (!userId) return { status: 200, body: answer("failed", {}, "No Action Editor account is linked to this location.") };
+	let userId = await accountForAction(supabase, location, call.contactId);
+	// A paid run needs its payment and nothing else: whoever turned paid runs on stands for a location that nobody has opened yet.
+	if (!userId && location.companyId && paidParts(actionNeeds(key, call.data).kinds, call.data)) {
+		try {
+			userId = await paidRunsAccount(supabase, location.companyId, call.locationId);
+		} catch (e) {
+			console.warn("[highlevel-workflows] paid run not started:", e instanceof Error ? e.message : e);
+			return { status: 200, body: answer("failed", {}, PAID_FAILURES.unread) };
+		}
+	}
+	if (!userId) return { status: 200, body: answer("failed", {}, `No ${siteName()} account is linked to this location.`) };
 
 	const base = {
 		kind: "action",
@@ -522,7 +604,7 @@ export async function handleActionCall(
 		workflow_id: call.workflowId,
 	};
 
-	// W3: every plan may run actions; the work itself runs on the scope's own backends (below).
+	// W3: every plan may run actions; the work itself runs on the scope's own backends, or is paid for (below).
 
 	// D4–D6: the admin's monthly limits.
 	const refusal = limitRefusal(
@@ -538,7 +620,7 @@ export async function handleActionCall(
 		return { status: 200, body: answer("limit_reached", {}, refusal) };
 	}
 
-	// W2 + O2: every kind of work the action needs has a backend of the scope's, or nothing runs.
+	// W2 + O2: every kind of work the action needs has a backend of the scope's or is a paid run's, or nothing runs.
 	const savedTool = key === "run_saved_call" ? await savedCallTool(supabase, userId, text(call.data.scheduledId)) : null;
 	const needs = actionNeeds(key, call.data, savedTool);
 	if (needs.refused) {
@@ -548,7 +630,10 @@ export async function handleActionCall(
 	// What the step itself named (runOn, aiKey, saveTo). A value that names nothing is refused, not
 	// read as Automatic: the person meant one backend, and another could move the cost.
 	const choice: StepChoice = {};
+	const parts = paidParts(needs.kinds, call.data);
 	for (const [field, slot] of [["aiKey", "key"], ["runOn", "machine"]] as const) {
+		// Not a connection of theirs: what of the step is paid is in `parts`.
+		if (isPaidChoice(call.data[field])) continue;
 		const parsed = parseBackendChoice(call.data[field]);
 		if (parsed === "invalid") {
 			const reason = `This step's ${slot === "key" ? "AI key" : "Where it runs"} choice was not understood. Open the step and choose again. Nothing was run.`;
@@ -562,46 +647,133 @@ export async function handleActionCall(
 		await record(supabase, { ...base, status: "limit", error: saved.refusal });
 		return { status: 200, body: answer("limit_reached", {}, saved.refusal) };
 	}
-	const picked = pickBackends(needs.kinds, rows, deps.runnable, choice);
-	if ("refusal" in picked || needs.notYet) {
-		// "Not in this build" first: connecting a backend would not make it run.
-		const refusal = needs.notYet ?? (picked as { refusal: string }).refusal;
+	const paid = parts ? paidKinds(needs.kinds, parts) : [];
+	const picked = pickBackends(needs.kinds.filter((k) => !paid.includes(k)), rows, deps.runnable, choice);
+	const mixed = parts ? partsRefusal(needs.kinds, parts) : null;
+	if (needs.notYet || mixed || "refusal" in picked) {
+		// "Not in this build" first, then what the step mixes: connecting a backend would not make either run.
+		const refusal = needs.notYet ?? mixed ?? (picked as { refusal: string }).refusal;
 		await record(supabase, { ...base, status: "limit", error: refusal });
 		return { status: 200, body: answer("limit_reached", {}, refusal) };
 	}
+	// Last before the work: everything a paid run needs, and its price put aside.
+	let paidRun: PaidRun | null = null;
+	/** For the second of two equal translations: what the first one answered, once it has, in the time given. */
+	const asTheFirst = async (forMs: number): Promise<ActionHttpResult | null> => {
+		const first = paidRun?.repeat && !parts?.machine ? await runOfCharge(supabase, call.locationId, paidRun.id, forMs) : null;
+		if (!first) return null;
+		await record(supabase, { ...base, ...first });
+		if (first.status === "done") return { status: 200, body: answer("done", first.result?.fields ?? {}) };
+		return { status: 200, body: answer(first.status === "limit" ? "limit_reached" : "failed", {}, first.error ?? "") };
+	};
+	if (parts) {
+		const started = await startPaidRun(
+			supabase,
+			{ action: key, kinds: needs.kinds, parts, call, location, userId, forwarded: deps.forwarded === true },
+			deps.paid,
+		);
+		if ("branch" in started) {
+			await record(supabase, { ...base, status: started.branch === "failed" ? "failed" : "limit", error: started.reason });
+			return { status: 200, body: answer(started.branch, {}, started.reason) };
+		}
+		paidRun = started;
+		// HighLevel made the same call twice: this one waits for the job the first one started, or, for a
+		// translation, which has none, for what the first one answers.
+		if (paidRun.jobId) return waitForJob(supabase, { base, call, long: def.long }, paidRun, paidRun.jobId, await fieldsOfJob(supabase, paidRun.jobId));
+		const first = await asTheFirst(deps.paid?.firstAnswerMs ?? FIRST_ANSWER_MS);
+		if (first) return first;
+	}
+	const reasonOf = (said: string) => (paidRun ? unpaidReason(said, paidRun.repeat) : said);
+	/** What a paid run's row in the list of runs says: which charge it is. */
+	const ofCharge = paidRun ? { result: { charge: paidRun.id } } : {};
+	const data = paidRun?.data ?? call.data;
 
 	let performed: Awaited<ReturnType<typeof performAction>>;
 	try {
-		const writing = picked.picks.find((p) => p.kind === "writing");
+		const picks = [...picked.picks, ...(paidRun?.picks ?? [])];
+		const ownerOf = (p: KindPick) => p.ownerId ?? (p.scope === "company" ? (location.companyId as string) : call.locationId);
+		const writing = picks.find((p) => p.kind === "writing");
 		const workflowKey: WorkflowKeyRef | null =
 			writing && (writing.provider === "anthropic" || writing.provider === "openai" || writing.provider === "gemini")
-				? { scope: writing.scope, id: keyedScopeId(writing.scope === "company" ? (location.companyId as string) : call.locationId, writing.keyId), provider: writing.provider }
+				? {
+						scope: writing.scope,
+						id: keyedScopeId(ownerOf(writing), writing.keyId),
+						provider: writing.provider,
+						// This site's own key answers only for the run it is for (backend-store.ts).
+						...(writing.ownerId && paidRun ? { charge: paidRun.id } : {}),
+					}
 				: null;
 		// Each kind's machine: the scope's Hugging Face Space, or its Clore or SaladCloud pool.
 		const workflowMachines: Partial<Record<"voice" | "render" | "media", string>> = {};
 		const machineFor = (p: KindPick) => {
 			if (p.kind === "writing") return;
-			const id = p.scope === "company" ? (location.companyId as string) : call.locationId;
+			const id = ownerOf(p);
 			if (p.provider === "huggingface") workflowMachines[p.kind] = workflowMachineId(p.scope, keyedScopeId(id, p.keyId));
 			else if (p.provider === "clore" || p.provider === "salad") workflowMachines[p.kind] = workflowPoolId(p.provider, p.kind === "media" ? "media" : "editor", p.scope, id);
 		};
-		for (const p of picked.picks) machineFor(p);
+		for (const p of picks) machineFor(p);
 		const saveArgs = workflowSaveArgs(saved.save, userId);
 		if (!saveArgs) throw new Error("HighLevel workflows are off on this site (no workflow secret).");
-		performed = await performAction(key, call.data, userId, { supabase, invoke, workflowKey, translate: deps.translate, workflowMachines, savedTool, saveArgs });
+		performed = await performAction(key, data, userId, {
+			supabase,
+			invoke,
+			workflowKey,
+			translate: deps.translate,
+			workflowMachines,
+			savedTool,
+			saveArgs,
+			...(paidRun ? { paid: true } : {}),
+		});
 	} catch (e) {
-		const reason = e instanceof ActionInputError ? e.message : e instanceof Error ? e.message : "The action failed.";
-		await record(supabase, { ...base, status: "failed", error: reason });
+		const said = e instanceof ActionInputError ? e.message : e instanceof Error ? e.message : "The action failed.";
+		const other = paidRun ? await dropPaidRun(supabase, paidRun, said) : null;
+		if (paidRun && other) return waitForJob(supabase, { base, call, long: def.long }, paidRun, other, await fieldsOfJob(supabase, other));
+		const reason = reasonOf(said);
+		await record(supabase, { ...base, status: "failed", error: reason, ...ofCharge });
 		return { status: 200, body: answer("failed", {}, reason) };
 	}
 	const { outcome, fields } = performed;
-	if (outcome.kind === "limit") {
-		await record(supabase, { ...base, status: "limit", error: outcome.reason });
-		return { status: 200, body: answer("limit_reached", fields, outcome.reason) };
+	if (outcome.kind === "limit" || outcome.kind === "failed") {
+		// The same call was made twice, and the other one's job goes on: this step waits for it too.
+		const other = paidRun ? await dropPaidRun(supabase, paidRun, outcome.reason) : null;
+		if (paidRun && other) return waitForJob(supabase, { base, call, long: def.long }, paidRun, other, await fieldsOfJob(supabase, other));
+		const first = await asTheFirst(0);
+		if (first) return first;
+		const reason = reasonOf(outcome.reason);
+		await record(supabase, { ...base, status: outcome.kind, error: reason, ...ofCharge });
+		return { status: 200, body: answer(outcome.kind === "limit" ? "limit_reached" : "failed", fields, reason) };
 	}
-	if (outcome.kind === "failed") {
-		await record(supabase, { ...base, status: "failed", error: outcome.reason });
-		return { status: 200, body: answer("failed", fields, outcome.reason) };
+	if (paidRun && outcome.kind === "running" && outcome.stamped) {
+		const job = { id: outcome.jobId, userId };
+		let reason: string = PAID_FAILURES.notStarted;
+		try {
+			const jobId = await keepPaidJob(supabase, paidRun.id, job);
+			// The same call's other job does the work: what the step says of it already (the source it added, for example) is that job's.
+			const said = jobId && jobId !== job.id ? { ...fields, ...(await fieldsOfJob(supabase, jobId)) } : fields;
+			if (jobId) return await waitForJob(supabase, { base, call, long: def.long }, paidRun, jobId, said);
+		} catch (e) {
+			console.warn("[highlevel-workflows] paid run not kept:", e instanceof Error ? e.message : e);
+			const other = await dropPaidRun(supabase, paidRun, "The run could not be written down.", job);
+			if (paidRun.repeat || other) reason = "The run was not started.";
+		}
+		await record(supabase, { ...base, status: "failed", error: reason, ...ofCharge });
+		return { status: 200, body: answer("failed", fields, reason) };
+	}
+	if (paidRun) {
+		// Ended in the call. Only a translation is work of ours then: anything else had nothing for our machine to do.
+		if (outcome.kind === "done" && parts?.ai && !parts.machine) {
+			// When this cannot be written, settle.ts finds this step's record.
+			const held = await insist(() => finishCharge(supabase, paidRun.id)).catch((e) => console.warn("[highlevel-workflows] paid run not charged:", e instanceof Error ? e.message : e));
+			// The first of two equal calls failed meanwhile and let the run go: nothing can be charged for this text any more.
+			if (held === null && (await readCharge(supabase, paidRun.id).catch(() => null))?.status === "released") {
+				const first = await asTheFirst(1_000);
+				if (first) return first;
+				await record(supabase, { ...base, status: "failed", error: PAID_FAILURES.twice, ...ofCharge });
+				return { status: 200, body: answer("failed", {}, PAID_FAILURES.twice) };
+			}
+		} else {
+			await dropPaidRun(supabase, paidRun, "Nothing ran on this site's machines.");
+		}
 	}
 	if (outcome.kind === "running") {
 		// Paused until the job ends when HighLevel's resume address is set; otherwise the
@@ -616,6 +788,64 @@ export async function handleActionCall(
 		});
 		return { status: 200, body: answer("done", { ...fields, jobId: outcome.jobId, status: "running" }) };
 	}
-	await record(supabase, { ...base, status: "done", result: { fields } });
+	await record(supabase, { ...base, status: "done", result: { fields, ...ofCharge.result } });
 	return { status: 200, body: answer("done", fields) };
+}
+
+/**
+ * Answer a paid step that waits for its job, once the run's row says so. Throws when that cannot be
+ * written: the contact would never go on.
+ */
+async function waitForJob(
+	supabase: SupabaseClient,
+	step: { base: Record<string, unknown>; call: ActionCall; long: boolean },
+	paid: Pick<PaidRun, "id">,
+	jobId: string,
+	fields: Record<string, unknown>,
+): Promise<ActionHttpResult> {
+	const said = "jobId" in fields ? { ...fields, jobId } : fields;
+	await recordSurely(supabase, {
+		...step.base,
+		status: step.long && resumeUrl() !== null ? "paused" : "done",
+		job_id: jobId,
+		extras: step.call.extras,
+		result: { data: step.call.data, fields: said, charge: paid.id },
+	});
+	return { status: 200, body: answer("done", { ...said, jobId, status: "running" }) };
+}
+
+/**
+ * What the first of two equal calls answered besides its job: the source it added, for example. It writes
+ * that down just after its job, so one that is not there yet is looked for again, for a second at most.
+ */
+async function fieldsOfJob(supabase: SupabaseClient, jobId: string): Promise<Record<string, unknown>> {
+	for (let tries = 1; ; tries++) {
+		const { data } = await supabase.from("ghl_workflow_runs").select("result").eq("job_id", jobId).order("created_at", { ascending: true }).limit(1).maybeSingle();
+		if (data || tries >= 5) return (data as { result?: { fields?: Record<string, unknown> } | null } | null)?.result?.fields ?? {};
+		await new Promise((done) => setTimeout(done, 250));
+	}
+}
+
+/** How long the second of two equal translations waits for the first one's row, before it writes its own. */
+const FIRST_ANSWER_MS = 20_000;
+
+/**
+ * The row the first of two equal calls left in the list of runs, for a paid run without a job: what it
+ * answered, or why it failed. Null when there is none after this long: its server may have stopped.
+ */
+async function runOfCharge(
+	supabase: SupabaseClient,
+	locationId: string,
+	chargeId: string,
+	forMs: number,
+): Promise<ChargeStep | null> {
+	const until = Date.now() + forMs;
+	// The row is written when the first call ends, and a run counts as the same call for ten minutes.
+	const since = new Date(Date.now() - 30 * 60_000).toISOString();
+	for (;;) {
+		const first = await stepOfCharge(supabase, locationId, chargeId, since).catch(() => null);
+		if (first) return first;
+		if (Date.now() >= until) return null;
+		await new Promise((done) => setTimeout(done, Math.min(1_000, forMs)));
+	}
 }

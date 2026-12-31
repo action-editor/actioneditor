@@ -85,7 +85,7 @@
 		"paypal": "一种支付方式：月度套餐作为 PayPal 订阅，一次性购买（Monetize With Ads）作为 PayPal 订单，包括 Monetize With Ads 销售页上的免登录结账。它会把每笔付款报告给核心支付模块，由核心管理所授予的套餐。",
 		"stripe": "一种支付方式：通过嵌入结账面板的 Stripe Checkout 进行银行卡支付。月度套餐是 Stripe 订阅，一次性购买是单笔付款，均按目录价格。它会把每笔付款报告给核心支付模块，由核心管理所授予的套餐。",
 		"resend": "应用自身发送邮件（团队席位通知、预付月份提醒）所用的发送服务，以及把退信报告回核心的 Webhook。",
-		"agentcash": "位于 /api/agent 的按次付费 AI 代理 API（ShotStack 渲染，通过 x402 或 MPP 以 USDC 按次付费），同时也是一种支付方式：通过浏览器钱包或由代理（/api/agent/checkout）以 USDC 支付套餐，月度套餐以预付月份计。它会把每笔付款报告给核心支付模块。",
+		"agentcash": "位于 /api/agent 的按次付费 AI 代理 API（ShotStack 渲染，以及在网站所有者出售时由本网站 AI 完成的翻译，通过 x402 或 MPP 以 USDC 按次付费），同时也是一种支付方式：通过浏览器钱包或由代理（/api/agent/checkout）以 USDC 支付套餐，月度套餐以预付月份计。它会把每笔付款报告给核心支付模块。",
 		"turbopuffer": "账户中文件的搜索存储：卡片、说过和看到的内容，以及按含义或外观找到片段的向量。填入你自己的密钥后，此安装会把它们保存在你的 turbopuffer 账户中。",
 		"hosted-store": "另一个 Action Editor 站点的搜索存储，供没有自己 turbopuffer 密钥的站点使用。该站点把本站的记录与其他站点分开保存，并从预付余额中扣除索引、保存和搜索的费用。如果设置了您自己的 turbopuffer 密钥，则改用该密钥。"
 	},

@@ -16,6 +16,7 @@ import {
 	sealOwnCloudSecret,
 	stopOwnCloud,
 	terminateOwnCloud,
+	noMachinesYet,
 	upsertOwnCloudWorker,
 	wakeOwnCloud,
 } from "@/lib/fleet/own-cloud";
@@ -164,6 +165,9 @@ export async function PUT(request: Request) {
 			const saved = (await getComputeSecrets(supabase, userId, "runpod"))?.secrets.apiKey;
 			const apiKey = (saved || (existing ? ownCloudSecretOf(existing) : null) || "").trim();
 			if (apiKey.length < 20) return bad("Add your RunPod key in Settings → Keys first.");
+			// Before anything is changed: the machine they have now is deleted for the new one.
+			const wait = noMachinesYet();
+			if (wait) return bad(wait, 500);
 			const gpu = isRunpodGpuChoice(body.gpu) ? body.gpu : RUNPOD_GPU_CHOICES[0].id;
 			const idle = idleMinutes(body.idleMinutes);
 			const controlToken = await upsertOwnCloudWorker(supabase, { userId, host, instanceId });

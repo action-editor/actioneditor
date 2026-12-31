@@ -268,7 +268,12 @@ export function WebhooksSection() {
 						<a className={LINK} href={`${PORTAL}/apps`} target="_blank" rel="noreferrer">
 							the developer portal
 						</a>
-						. Locations installed before must uninstall and reinstall to get the steps.
+						. Locations installed before must uninstall and reinstall to get the steps. Only for paid workflow runs, also
+						add <code className={CODE}>charges.readonly</code> and <code className={CODE}>charges.write</code>, before you save a
+						meter under Paid workflow runs: from then on this site's install link asks for both, and HighLevel refuses a
+						link that names a scope the app does not have. A live version's scopes cannot be changed: make a new version
+						with both, and when it is live put its id in <code className={CODE}>GHL_APP_VERSION_ID</code> (Keys tab) before
+						you save a meter.
 					</li>
 					<li>
 						<span className="text-gray-12">Register every entry below</span> in the portal under Modules → Workflows

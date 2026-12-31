@@ -39,22 +39,22 @@ type GateJob = { userId: string; tool: string; args: Record<string, unknown> };
 /**
  * The fleet gate's read of own keys: the jobs a box may be offered at all, and
  * which of them a key answers. A HighLevel workflow's key job is offered for
- * clip ideas and social copy only when it also names a machine of its scope's
- * own (`__workflowMachine`; the fleet gate then lets only that machine take it),
- * and is always keyed: that machine's page gets the workflow key's one-job pass,
- * and fails the job without one (W2). One with no machine stamp is offered to
- * nobody: never one of this site's boxes. A job a person's
- * key answers is offered like any other: the box runs it in the person's page
- * and sends each prompt through a one-job pass, so it is
+ * clip ideas and social copy only when it also names a workflow machine
+ * (`__workflowMachine`: its scope's own or, for a paid run, this site's; the
+ * fleet gate then lets only that machine take it), and is always keyed: that
+ * machine's page gets the workflow key's one-job pass, and fails the job
+ * without one (W2). One with no machine stamp is offered to nobody. A job a
+ * person's key answers is offered like any other: the box runs it in the
+ * person's page and sends each prompt through a one-job pass, so it is
  * neither refused nor charged: no plan is checked and no credit is spent. A
  * read that fails marks no person's job keyed, as before keys existed.
  */
 export async function splitOwnKeyJobs<T extends GateJob>(jobs: T[], db?: SupabaseClient): Promise<{ offered: T[]; keyed: Set<T> }> {
 	// A HighLevel workflow's job is offered only for a kind of work its key answers on a page
-	// (clip ideas, social copy), and only with a stamp for its scope's own machine, which the
-	// fleet gate checks next (workflowJobAllowed): with none, no machine is offered it. It is keyed
+	// (clip ideas, social copy), and only with a stamp for a workflow machine, which the fleet
+	// gate checks next (workflowJobAllowed): with none, no machine is offered it. It is keyed
 	// whatever its stamp says: the page is handed the workflow key's pass, or none, and without
-	// one the page fails the job (W2). Never our model, never our boxes.
+	// one the page fails the job (W2). No model on a machine answers it.
 	const workflow = (job: T) => hasWorkflowKeyArg(job.args);
 	const offered = jobs.filter((job) => !workflow(job) || (ownKeyUseForTool(job.tool) !== null && hasWorkflowMachineArg(job.args)));
 	const workflowJobs = offered.filter(workflow);

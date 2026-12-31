@@ -640,6 +640,11 @@ test("resolved Auto CTA wins over invented social copy and appends URL", () => {
 		}),
 		"Great clip\nhttps://ex.com",
 	);
+	assert.equal(
+		applyAgentCtaToField("description", "", { line: "Visit the website", url: "https://ex.com", source: "auto" }),
+		"",
+		"a description the AI did not write is not made of the call to action",
+	);
 	const settings = applyAgentCtaToPlatformSettings(
 		{ pinterest: { title: "Pin" }, google_business: { topicType: "STANDARD" } },
 		{ line: "Visit the website", url: "https://ex.com", source: "auto" },

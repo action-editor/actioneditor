@@ -200,6 +200,13 @@ export const DEVELOPER_DOCS: readonly DeveloperDoc[] = [
 			{ name: "template packs", file: "lib/template/packs.ts" },
 		],
 	},
+	{
+		slug: "selling-runs",
+		title: "Selling runs",
+		description: "The ways a site is paid for a run on its own machines and AI: steps of HighLevel workflows, and requests of AI agents paid over x402.",
+		group: "reference",
+		seams: [{ name: "ways to sell a run", file: "lib/site/paid-ways.ts" }],
+	},
 ];
 
 const BY_SLUG = new Map(DEVELOPER_DOCS.map((doc) => [doc.slug, doc]));

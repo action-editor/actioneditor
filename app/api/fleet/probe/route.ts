@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { commissionOutcome, isComfyFeature } from "@/lib/fleet/features";
+import { lastHeardAt } from "@/lib/fleet/quiet";
 import { authorizedWorkerRequest } from "@/lib/fleet/worker-auth";
 
 type FeatureStatus = "pass" | "fail" | "degraded" | "unknown";
@@ -123,7 +124,7 @@ export async function POST(req: AppRequest) {
 
 	const { data: row } = await supabase
 		.from("worker_instances")
-		.select("status, last_seen_at")
+		.select("*")
 		.eq("instance_id", body.instanceId)
 		.maybeSingle();
 	const status = row?.status as string | undefined;
@@ -143,9 +144,7 @@ export async function POST(req: AppRequest) {
 		results[c.feature as string] = c.status as FeatureStatus;
 	}
 	const outcome = commissionOutcome(results);
-	const started = row?.last_seen_at
-		? new Date(row.last_seen_at as string).getTime()
-		: Date.now();
+	const started = row?.last_seen_at ? lastHeardAt(row, Date.now()) : Date.now();
 	const patch: Record<string, unknown> = {
 		status: outcome === "ready" ? "ready" : "unhealthy",
 		updated_at: nowIso,

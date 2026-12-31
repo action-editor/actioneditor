@@ -570,7 +570,7 @@ test("the new modules import nothing, and the transcribe image, its workflow and
 	}
 	const loop = read("workers/ai-image-video/src/salad-job-loop.mjs");
 	const loopImports = [...loop.matchAll(/from "\.\/([^"]+)"/g)].map((m) => m[1]);
-	assert.deepEqual(loopImports, ["claim-v2-client.mjs", "drain-policy.mjs", "job-cancel.mjs"]);
+	assert.deepEqual(loopImports, ["claim-v2-client.mjs", "drain-policy.mjs", "job-cancel.mjs", "wake-cadence.mjs"]);
 	const docker = read("workers/transcribe/Dockerfile");
 	const copy = docker.split("\n").find((l) => l.startsWith("COPY ") && l.includes("salad-job-loop.mjs"));
 	assert.ok(copy, "the Dockerfile copies the loop");
@@ -581,7 +581,7 @@ test("the new modules import nothing, and the transcribe image, its workflow and
 		assert.ok(wf.includes(`"workers/ai-image-video/src/${name}"`), `${name} triggers the transcribe build`);
 		assert.ok(pack.has(`src/${name}`), `the runtime pack carries ${name}`);
 	}
-	assert.match(wf, /# The five ai-image-video files the Dockerfile copies\./);
+	assert.match(wf, /# The six ai-image-video files the Dockerfile copies\./);
 	// The vision image copies all of workers/ai-image-video/src and rebuilds on any change there.
 	assert.match(read(".github/workflows/build-vision.yml"), /"workers\/ai-image-video\/src\/\*\*"/);
 	// Both servers name their runner kind (lib/mcp/job-lanes.ts runnerKindForMachine).

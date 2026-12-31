@@ -7,6 +7,7 @@
 
 import { requireFeature, UpgradeRequiredError } from "@/lib/plan/entitlements-read";
 import { asMcpError, useMachineForUser } from "@/lib/fleet/ops";
+import { wakeIfSilent } from "@/lib/fleet/job-offer";
 import { recycleSkipReason } from "@/lib/fleet/recycle-policy";
 import { isSupportAdminUser, requireSupportAdmin } from "@/lib/livestream/admin";
 import { loadMachines, loadOccupancy } from "@/lib/fleet/registry";
@@ -17,6 +18,7 @@ import {
 	loadPublicWorkerStatus,
 	PREFETCH_BUNDLES,
 } from "@/lib/fleet/worker-status";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import {
 	McpToolError,
@@ -302,11 +304,12 @@ export const workerTools: ToolDef[] = [
 			const instanceId = optString(args, "instanceId");
 			const supabase = getServiceSupabase();
 			const machines = await loadMachines(supabase);
+			// With no box named: this site's fleet, not the machines that run HighLevel workflow steps.
 			const targets = machines.filter(
 				(m) =>
 					m.enabled &&
 					m.status !== "terminated" &&
-					(!instanceId || m.instanceId === instanceId),
+					(instanceId ? m.instanceId === instanceId : !isWorkflowMachineId(m.instanceId)),
 			);
 			if (instanceId && targets.length === 0) {
 				throw new McpToolError(`No live worker ${instanceId}`, 404);
@@ -345,6 +348,9 @@ export const workerTools: ToolDef[] = [
 						},
 						body: JSON.stringify({ bundle }),
 					}).catch(() => {});
+				} else {
+					// Its next ask delivers what was written.
+					void wakeIfSilent(supabase, m).catch(() => {});
 				}
 			}
 			return {
@@ -409,11 +415,12 @@ export const workerTools: ToolDef[] = [
 				loadMachines(supabase),
 				loadOccupancy(supabase, now),
 			]);
+			// With no box named: this site's fleet, not the machines that run HighLevel workflow steps.
 			const targets = machines.filter(
 				(m) =>
 					m.enabled &&
 					m.status !== "terminated" &&
-					(!instanceId || m.instanceId === instanceId),
+					(instanceId ? m.instanceId === instanceId : !isWorkflowMachineId(m.instanceId)),
 			);
 			if (instanceId && targets.length === 0) {
 				throw new McpToolError(`No live worker ${instanceId}`, 404);

@@ -69,6 +69,7 @@ import keys from "./keys.json";
 import training from "./training.json";
 import community from "./community.json";
 import access from "./access.json";
+import workflowPrices from "./workflowPrices.json";
 
 const messages = {
 	language,
@@ -139,6 +140,7 @@ const messages = {
 	training,
 	community,
 	access,
+	workflowPrices,
 };
 
 export default messages;

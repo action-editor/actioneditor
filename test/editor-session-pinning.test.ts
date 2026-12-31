@@ -25,7 +25,8 @@ import {
 	resolveEditorSessionDevice,
 	WORKER_USER_AGENT,
 } from "../lib/mcp/editor-session";
-import { mayRunAgain } from "../lib/mcp/retry-chain";
+import { failedJobsToRunAgain } from "../lib/mcp/job-staleness";
+import { fakeTables } from "./helpers/fake-tables";
 import { readSource } from "./helpers/read-source";
 
 const ROOT = process.cwd();
@@ -356,7 +357,7 @@ test("the message tells the agent the state is gone, not just that a tab closed"
 	assert.match(EDITOR_SESSION_LOST_MESSAGE, /unsaved/i);
 });
 
-test("both claim paths and the drain loop honor the pin", () => {
+test("both claim paths and the drain loop honor the pin", async () => {
 	const client = read("packages/actioneditor-editor/services/mcp-relay-client.ts");
 	assert.ok(
 		// The realm holding the pinned session is the one exception: the server lets
@@ -390,11 +391,9 @@ test("both claim paths and the drain loop honor the pin", () => {
 	// hibernated session has no device, and the worker must still leave it alone.
 	const pending = read("app/api/worker/pending/route.ts");
 	assert.match(pending, /if \(isPinnedToRealm\(args\)\) continue;/, "the worker drain loop does not boot for a pinned job");
-	assert.match(pending, /\.filter\(\(j\) => mayRunAgain\(/);
-	const failed = { tool: "editor_set_text", status: "error", error: "Failed to fetch", attempts: 0 };
-	assert.equal(mayRunAgain({ ...failed, args: {} }), true);
-	assert.equal(mayRunAgain({ ...failed, args: { __deviceId: "d1" } }), false, "nor is one re-enqueued");
-	assert.equal(mayRunAgain({ ...failed, args: { __sessionId: "s1" } }), false, "nor is one re-enqueued");
+	const failed = { user_id: "u1", tool: "editor_set_text", status: "error", error: "Failed to fetch", attempts: 0, updated_at: new Date().toISOString() };
+	const db = fakeTables({ mcp_jobs: [{ ...failed, id: "loose", args: {} }, { ...failed, id: "device", args: { __deviceId: "d1" } }, { ...failed, id: "session", args: { __sessionId: "s1" } }] });
+	assert.deepEqual((await failedJobsToRunAgain(db.client, Date.now())).map((j) => j.id), ["loose"], "nor is one re-enqueued");
 });
 
 test("a saved session hands the store back to the page", () => {

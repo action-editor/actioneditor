@@ -14,6 +14,7 @@ import assert from "node:assert/strict";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { type TestContext, test } from "node:test";
+import { workflowPoolId } from "../lib/fleet/workflow-stamp";
 import { fakeRest } from "./helpers/fake-rest";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
 import { callRoute } from "./helpers/route-call";
@@ -455,6 +456,93 @@ test("taking an account off one location leaves it what else it has with the age
 	play(t, empty);
 	assert.equal(await disconnects("staff", "staff", { locationId: "loc-new", companyId: "co-1" }), 200);
 	assert.equal(empty.tables.ghl_connection_users.length, 1);
+});
+
+test("a disconnected account's own keys are taken out of the workflows there, and no other connection", async (t) => {
+	/** A connection of a location's or an agency's: on this person's key, or with a key pasted there. */
+	const key = (id: string, at: { company_id?: string; location_id?: string }, provider: string, linkedUser?: string) => ({ id, company_id: null, location_id: null, key_id: "", provider, details: linkedUser ? { linkedUser } : {}, status: "ok", updated_at: "2026-12-01T00:00:00Z", ...at });
+	const world = () =>
+		fakeTables({
+			ghl_connections: [agencyConnection({ user_id: "boss" })],
+			ghl_locations: [locationRow("loc-1", "ana"), locationRow("loc-2", "ana")],
+			// "admin" is of the agency in HighLevel, chose his key for all of it, and opened the app inside loc-1 alone.
+			ghl_connection_users: linked("ana", "bob", "staff", "admin"),
+			ghl_subaccount_users: [signedInAt("ana", "loc-1"), signedInAt("ana", "loc-2"), signedInAt("bob", "loc-1"), signedInAt("staff", ""), signedInAt("admin", "loc-1")],
+			ghl_workflow_backends: [
+				key("hers", { location_id: "loc-1" }, "anthropic", "ana"),
+				key("her-machines", { location_id: "loc-1" }, "clore", "ana"),
+				key("hers-elsewhere", { location_id: "loc-2" }, "anthropic", "ana"),
+				key("agencys", { company_id: "co-1" }, "anthropic", "admin"),
+				key("his", { location_id: "loc-1" }, "huggingface", "admin"),
+				key("bobs", { location_id: "loc-1" }, "openai", "bob"),
+				key("staffs", { location_id: "loc-1" }, "gemini", "staff"),
+				key("pasted", { location_id: "loc-2" }, "openai"),
+				key("of one who left before", { location_id: "loc-2" }, "gemini", "gone"),
+			],
+			worker_instances: [{ id: "m1", instance_id: `${workflowPoolId("clore", "editor", "location", "loc-1")}-a`, status: "ready", provider_order_id: 7 }],
+		});
+	const keys = (db: FakeTables) => db.tables.ghl_workflow_backends.filter((k) => k.status === "ok").map((k) => k.id);
+	for (const [by, who, at, left] of [
+		["bob", "ana", { locationId: "loc-1" }, ["hers-elsewhere", "agencys", "his", "bobs", "staffs", "pasted", "of one who left before"]],
+		// They belong to the agency, and may use the location still.
+		["ana", "staff", { locationId: "loc-1" }, ["hers", "her-machines", "hers-elsewhere", "agencys", "his", "bobs", "staffs", "pasted", "of one who left before"]],
+		// What the whole agency runs on is not for the people of one location to end.
+		["bob", "admin", { locationId: "loc-1" }, ["hers", "her-machines", "hers-elsewhere", "agencys", "bobs", "staffs", "pasted", "of one who left before"]],
+		["staff", "admin", { companyId: "co-1" }, ["hers", "her-machines", "hers-elsewhere", "bobs", "staffs", "pasted", "of one who left before"]],
+		["staff", "ana", { companyId: "co-1" }, ["agencys", "his", "bobs", "staffs", "pasted", "of one who left before"]],
+	] as const) {
+		const db = world();
+		play(t, db);
+		const label = `${by} takes ${who} off ${JSON.stringify(at)}`;
+		assert.equal(await disconnects(by, who, at), 200, label);
+		assert.deepEqual(keys(db), left, label);
+		// A machine is rented with it, whose end nobody has confirmed: the connection is turned off and kept until then.
+		assert.equal((db.tables.ghl_workflow_backends.find((k) => k.id === "her-machines")?.details as Row).closing, who === "ana" ? "1" : undefined, label);
+	}
+	const db = world();
+	play(t, db, { unreadable: "ghl_workflow_backends" });
+	assert.equal(await disconnects("bob", "ana", { locationId: "loc-1" }), 500);
+	play(t, db);
+	assert.equal(await disconnects("bob", "ana", { locationId: "loc-1" }), 200, "pressing again does the rest");
+	assert.ok(!keys(db).includes("hers"));
+
+	// Who takes themselves off is not there any more at the second try.
+	const own = world();
+	play(t, own, { unreadable: "ghl_workflow_backends" });
+	const off = { locationId: "loc-1", companyId: "co-1" };
+	assert.equal(await disconnects("ana", "ana", { companyId: "co-1" }), 500);
+	assert.deepEqual([own.tables.ghl_connection_users.some((l) => l.user_id === "ana"), keys(own).includes("hers")], [false, true]);
+	play(t, own);
+	assert.equal(await disconnects("eve", "ana", off), 404, "nobody else gets further than before");
+	assert.ok(keys(own).includes("hers"));
+	assert.equal(await disconnects("ana", "ana", off), 200);
+	assert.deepEqual(["hers", "hers-elsewhere"].filter((id) => keys(own).includes(id)), []);
+
+	// Taken out is taken out, though Hugging Face did not confirm that the Space there is paused.
+	const paused = world();
+	(paused.tables.ghl_workflow_backends.find((k) => k.id === "his") as Row).details = { linkedUser: "admin", space: "his-account/action-editor-workflows" };
+	play(t, paused);
+	assert.equal(await disconnects("bob", "admin", { locationId: "loc-1" }), 200);
+	assert.ok(!keys(paused).includes("his"));
+
+	// One that could not be taken out goes on: pressing again is needed, whichever provider's it is, also when it cannot be read whether it does.
+	for (const [who, id, unread] of [["ana", "hers"], ["admin", "his"], ["ana", "her-machines"], ["ana", "hers", true]] as const) {
+		const stuck = world();
+		stuck.tables.ghl_workflow_backends = stuck.tables.ghl_workflow_backends.filter((k) => k.id === id);
+		play(t, stuck);
+		const answer = globalThis.fetch;
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			const request = new Request(input, init);
+			const { pathname, searchParams } = new URL(request.url);
+			const fails = pathname.endsWith("/ghl_workflow_backends") && (request.method !== "GET" || (unread && searchParams.get("id") === `eq.${id}`));
+			return fails ? Response.json({ message: "canceling statement due to statement timeout" }, { status: 500 }) : answer(request);
+		}) as typeof fetch;
+		assert.equal(await disconnects("bob", who, { locationId: "loc-1" }), 500, id);
+		assert.deepEqual(keys(stuck), [id]);
+		globalThis.fetch = answer;
+		assert.equal(await disconnects("bob", who, { locationId: "loc-1" }), 200, id);
+		assert.deepEqual(keys(stuck), [], id);
+	}
 });
 
 test("the first visitor of an agency's connection is taken off one location, whose steps ran as them: it does not go back to them, and their other one stays theirs", async (t) => {

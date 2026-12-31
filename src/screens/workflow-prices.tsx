@@ -1,0 +1,125 @@
+import { createServerOnlyFn } from "@tanstack/react-start";
+import type { ReactNode } from "react";
+import { useFormatter, useTranslations } from "use-intl";
+import { elided, useSiteTexts } from "@/lib/i18n/use-site-texts";
+import { siteName } from "@/lib/site/name";
+import { siteSettings } from "@/lib/site/settings";
+import { workflowUsd } from "@/lib/site/workflow-paid";
+import { type WorkflowPriceLine, wholeRunParts, workflowPriceLines } from "@/lib/site/workflow-price-table";
+import { getLocale, getTranslations } from "@/src/web/intl-server";
+
+/**
+ * /ext/workflow-prices: what a HighLevel workflow step costs on this site's own machines and AI
+ * (integrations/highlevel-workflows/paid.ts). HighLevel's meter names this address, so it answers without a
+ * sign-in and shows nothing of any account. The prices are the owner's, from /admin → Paid workflow runs.
+ */
+
+export interface WorkflowPricesData {
+	site: string;
+	/** Empty: this site offers no paid runs. A meter is not needed to show prices: HighLevel asks for this page before there is one. */
+	lines: WorkflowPriceLine[];
+	tabTitle: string;
+	description: string;
+}
+
+export const loadWorkflowPrices = createServerOnlyFn(async (): Promise<WorkflowPricesData> => {
+	const { workflowPaid, workflowPaidPrices } = siteSettings();
+	const t = await getTranslations("workflowPrices");
+	const site = siteName();
+	return {
+		site,
+		lines: workflowPriceLines(workflowPaid ? workflowPaidPrices : null),
+		tabTitle: t("tabTitle", { site }),
+		description: elided(t("description", { site }), site, await getLocale()),
+	};
+});
+
+export function WorkflowPricesScreen({ site, lines }: Pick<WorkflowPricesData, "site" | "lines">) {
+	const t = useSiteTexts(useTranslations("workflowPrices"), site);
+	return (
+		<main className="min-h-screen bg-gray-1 px-5 py-16 text-gray-12">
+			<div className="mx-auto max-w-2xl">
+				<h1 className="mb-4 text-7 font-extrabold tracking-tight">{t("title")}</h1>
+				{lines.length === 0 ? <p className="text-gray-11">{t("notOffered")}</p> : <Offered site={site} lines={lines} />}
+			</div>
+		</main>
+	);
+}
+
+function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) {
+	const t = useSiteTexts(useTranslations("workflowPrices"), site);
+	// The names of the steps, and how one is chosen, are the texts of the settings page in HighLevel.
+	const tSettings = useSiteTexts(useTranslations("highLevelWorkflows"), site);
+	const format = useFormatter();
+	const machine = lines.some((line) => line.machine !== null);
+	const ai = lines.some((line) => line.ai !== null);
+	const both = lines.filter((line) => line.machine !== null && line.ai !== null).map((line) => tSettings(`paidPrice_${line.step}`));
+	return (
+		<div className="flex flex-col gap-8 text-gray-11 leading-relaxed">
+			<p>{t("intro")}</p>
+			<table className="w-full text-left">
+				<caption className="pb-2 text-left text-2">{t("caption")}</caption>
+				<thead>
+					<tr>
+						<th scope="col" className="py-2 pr-4 font-medium">
+							{t("step")}
+						</th>
+						<th scope="col" className="py-2 font-medium">
+							{t("price")}
+						</th>
+					</tr>
+				</thead>
+				<tbody>
+					{lines.map((line) => (
+						<tr key={line.step} className="border-t border-gray-a4 align-top">
+							<th scope="row" className="py-2 pr-4 font-medium text-gray-12">
+								{tSettings(`paidPrice_${line.step}`)}
+								{line.step !== "render" && line.step !== "copy" && <span className="block text-2 font-normal text-gray-11">{t(`upTo.${line.step}`)}</span>}
+							</th>
+							<td className="py-2 text-gray-12">
+								<Price site={site} line={line} />
+							</td>
+						</tr>
+					))}
+				</tbody>
+			</table>
+			<Part title={t("neverTitle")}>
+				<p>{t("never")}</p>
+			</Part>
+			<Part title={t("extraTitle")}>
+				<p>{t("markup")}</p>
+				<p>{t("premiumFee")}</p>
+			</Part>
+			<Part title={t("ownTitle")}>
+				<p>{t("own")}</p>
+			</Part>
+			<Part title={t("turnOnTitle")}>
+				<p>{t("turnOn", { section: tSettings("title"), card: tSettings("paidHeading") })}</p>
+				<p>{tSettings(machine && ai ? "paidChoose" : machine ? "paidChooseMachine" : "paidChooseAi")}</p>
+				{both.length > 0 && <p>{tSettings("paidBoth", { steps: format.list(both) })}</p>}
+			</Part>
+		</div>
+	);
+}
+
+/** What one run of a step costs: for a step that also writes, with the reader's own AI key and with this site's AI. */
+function Price({ site, line: { step, machine, ai } }: { site: string; line: WorkflowPriceLine }) {
+	const t = useSiteTexts(useTranslations("workflowPrices"), site);
+	if (machine === null) return <>{workflowUsd(ai ?? 0)}</>;
+	if (!wholeRunParts(step).ai) return <>{workflowUsd(machine)}</>;
+	return (
+		<>
+			<div>{t("withOwnKey", { price: workflowUsd(machine) })}</div>
+			{ai !== null && <div>{t("withSiteAi", { price: workflowUsd(machine + ai) })}</div>}
+		</>
+	);
+}
+
+function Part({ title, children }: { title: string; children: ReactNode }) {
+	return (
+		<section className="flex flex-col gap-3">
+			<h2 className="text-5 font-bold text-gray-12">{title}</h2>
+			{children}
+		</section>
+	);
+}

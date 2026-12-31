@@ -26,7 +26,8 @@ import {
 import { detectScriptLang, kokoroVoiceLang } from "@/lib/speech/script-lang";
 import { planTranslation } from "@/lib/browser-ai/translate-models";
 import { translateOnFleet } from "@/lib/translate/on-fleet";
-import { hasWorkflowKeyArg, workflowKeyNote, workflowKeyRef } from "@/lib/llm/own-keys/job-tools";
+import { hasWorkflowKeyArg, isHouseKeyRef, workflowKeyNote, workflowKeyRef } from "@/lib/llm/own-keys/job-tools";
+import { siteName } from "@/lib/site/name";
 import { getVoicePreviewUrl } from "@/lib/tts/voice-previews";
 import {
 	KOKORO_LANGUAGES,
@@ -93,7 +94,8 @@ export const TAB_TRANSLATE_MAX_CHARS = 2000;
  * The translator for a call a HighLevel workflow stamped with its scope's own AI key
  * (`__workflowKey`, lib/llm/own-keys/job-tools.ts): the same code the workflow's own Translate
  * action uses. Throws when the stamp was not signed here for this account, and when the key
- * fails (with `workflowKeyNote`): such a call is never answered another way.
+ * fails (with `workflowKeyNote`): such a call is never answered another way. Never through this
+ * site's own key: a paid translation is the Translate action's, which counts what it asks.
  */
 async function workflowKeyTranslator(
 	args: Record<string, unknown>,
@@ -102,9 +104,12 @@ async function workflowKeyTranslator(
 	const ref = workflowKeyRef(args, ctx.userId);
 	if (!ref) {
 		throw new McpToolError(
-			"The AI key connected for this HighLevel workflow could not be used. Check it in Action Editor's HighLevel settings, then run the step again.",
+			`The AI key connected for this HighLevel workflow could not be used. Check it in ${siteName()}'s HighLevel settings, then run the step again.`,
 			409,
 		);
+	}
+	if (isHouseKeyRef(ref)) {
+		throw new McpToolError("A paid translation is made by the workflow's own Translate text step, not by a saved call. Nothing was translated and nothing was charged.", 403);
 	}
 	// Loaded here, not at the top: the integration's actions reach back into the tool list.
 	const { translateWithKey, workflowKeyLabel } = await import("@/integrations/highlevel-workflows");
@@ -114,7 +119,7 @@ async function workflowKeyTranslator(
 		} catch (err) {
 			const code = (err as { code?: unknown } | null)?.code;
 			const known = typeof code === "string" ? code : "unavailable";
-			throw new McpToolError(workflowKeyNote(known, workflowKeyLabel(ref)), known === "rate_limited" ? 429 : 502);
+			throw new McpToolError(workflowKeyNote(known, workflowKeyLabel(ref), siteName()), known === "rate_limited" ? 429 : 502);
 		}
 	};
 }

@@ -78,7 +78,7 @@ for this Organization". The person is told to save the key to their account inst
 | The provider answers | The person sees | What happens |
 |---|---|---|
 | 401, 403 | "did not accept this key" with the provider's line | the stored key is marked refused and work falls back until it is replaced |
-| 429 | the provider's line about the limit | nothing is retried here |
+| 429; 402 (no credit left, a bill to pay); 400 beginning "You have reached your specified API usage limits" (the spend limit the key's owner set) | the provider's line about the limit | nothing is retried here |
 | 400 naming the schema, the temperature or the reasoning setting | nothing | that part is left out and the request sent again |
 | other 400 | the provider's line | |
 | 5xx, no answer, or no answer in 120 s | "not answering right now" | |

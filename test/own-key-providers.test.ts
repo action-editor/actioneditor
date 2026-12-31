@@ -217,11 +217,11 @@ for (const kit of kits) {
 	});
 
 	test(`${name}: a 400 that blames nothing and has no schema to drop is the error`, async () => {
-		const calls = fake([{ status: 400, body: kit.error("Your credit balance is too low.") }]);
+		const calls = fake([{ status: 400, body: kit.error("The prompt has a character in it that is not text.") }]);
 		try {
 			const err = await thrown(() => provider.complete(key, model, { prompt: "p" }));
 			assert.equal(err.kind, "bad_request");
-			assert.match(err.message, /credit balance/);
+			assert.match(err.message, /that is not text/);
 			assert.equal(calls.length, 1, "nothing is sent again");
 		} finally {
 			restore();
@@ -249,6 +249,9 @@ for (const kit of kits) {
 		try {
 			fake([{ status: 429, body: kit.error("Rate limit reached") }]);
 			assert.equal((await thrown(() => provider.complete(key, model, { prompt: "p" }))).kind, "rate_limited");
+			const unpaid = fake([{ status: 402, body: kit.error("There is a bill to pay.") }]);
+			const owing = await thrown(() => provider.complete(key, model, { prompt: "p", schema: SCHEMA }));
+			assert.deepEqual([owing.kind, owing.status, unpaid.length], ["rate_limited", 402, 1], "a good key without credit: not refused, and not asked again without the schema");
 			fake([{ status: 503, body: "upstream" }]);
 			const down = await thrown(() => provider.complete(key, model, { prompt: "p" }));
 			assert.equal(down.kind, "unavailable");
@@ -293,6 +296,28 @@ for (const kit of kits) {
 }
 
 // ─── Claude ──────────────────────────────────────────────────────────────────
+
+test("anthropic: a spend limit its owner set, or an empty balance, is a limit and not a faulty request", async () => {
+	const said = (message: string) => fake([{ status: 400, body: { type: "error", error: { type: "invalid_request_error", message } } }]);
+	const asked = () => thrown(() => anthropicProvider.complete(ANTHROPIC_KEY, "claude-opus-5-5", { prompt: "p", schema: SCHEMA }));
+	try {
+		for (const line of [
+			"You have reached your specified API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
+			"You have reached your specified workspace API usage limits. You will regain access on 2027-01-01 at 00:00 UTC.",
+			"Your credit balance is too low to access the Anthropic API. Please go to Plans & Billing to upgrade or purchase credits.",
+		]) {
+			const calls = said(line);
+			const err = await asked();
+			assert.deepEqual([err.kind, err.status, err.message, calls.length], ["rate_limited", 400, `Claude: ${line}`, 1], "asked once: another request would be refused too");
+		}
+		said("You have reached your specified API usage limits.");
+		assert.equal((await thrown(() => anthropicProvider.listModels(ANTHROPIC_KEY))).kind, "rate_limited");
+		said("messages: You have reached your specified API usage limits, says the text to translate");
+		assert.equal((await asked()).kind, "bad_request", "only how the line begins says so");
+	} finally {
+		restore();
+	}
+});
 
 test("anthropic: the request is a Messages request on the current API version, with no temperature", async () => {
 	const calls = fake([{ status: 200, body: kits[0].answerOk }]);
@@ -353,6 +378,25 @@ test("anthropic: a refusal is declined whatever text came with it, and running o
 		const cut = await thrown(() => anthropicProvider.complete(ANTHROPIC_KEY, "claude-opus-5-5", { prompt: "p", schema: SCHEMA }));
 		assert.match(cut.message, /ran out of room/);
 		assert.equal(calls.length, 1, "neither is sent again");
+	} finally {
+		restore();
+	}
+});
+
+test("an answer that ends at the most the model may write says so, a whole one does not", async () => {
+	/** What each provider sends when half an answer fit. */
+	const half: Record<string, unknown> = {
+		anthropic: { content: [{ type: "text", text: "hel" }], stop_reason: "max_tokens", usage: { input_tokens: 11, output_tokens: 7 } },
+		openai: { status: "incomplete", incomplete_details: { reason: "max_output_tokens" }, output: [{ type: "message", content: [{ type: "output_text", text: "hel" }] }], usage: { input_tokens: 11, output_tokens: 7 } },
+		gemini: { status: "incomplete", steps: [{ type: "model_output", content: [{ type: "text", text: "hel" }] }], usage: { total_input_tokens: 11, total_output_tokens: 7 } },
+	};
+	try {
+		for (const { provider, key, model, answerOk } of kits) {
+			fake([{ status: 200, body: half[provider.id] }]);
+			assert.deepEqual(await provider.complete(key, model, { prompt: "p" }), { text: "hel", inputTokens: 11, outputTokens: 7, cut: true }, provider.id);
+			fake([{ status: 200, body: answerOk }]);
+			assert.ok(!("cut" in (await provider.complete(key, model, { prompt: "p" }))), provider.id);
+		}
 	} finally {
 		restore();
 	}

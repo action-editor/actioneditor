@@ -1,6 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { getUserForApiKey } from "@/lib/mcp/api-key";
-import { ownCloudAppBaseUrl, upsertOwnCloudWorker } from "@/lib/fleet/own-cloud";
+import { machineAppBaseUrl, upsertOwnCloudWorker } from "@/lib/fleet/own-cloud";
 import { isOwnCloudHost, ownCloudInstanceId, spaceAddress } from "@/lib/fleet/own-cloud-hosts";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { isWorkflowLinkCode, linkPoolReplica, linkWorkflowSpace } from "@/integrations/highlevel-workflows";
@@ -23,11 +23,15 @@ export async function POST(req: AppRequest) {
 	const bearer = req.headers.get("authorization")?.replace(/^Bearer\s+/i, "").trim() ?? "";
 	if (isWorkflowLinkCode(bearer)) {
 		const body = (await req.json().catch(() => ({}))) as { controlUrl?: unknown; host?: unknown; replica?: unknown };
-		// A SaladCloud replica of a scope's pool, each its own machine; else the scope's Hugging Face Space.
-		const linked =
-			body.host === "salad"
-				? await linkPoolReplica(getServiceSupabase(), bearer, body.replica).catch(() => null)
-				: await linkWorkflowSpace(getServiceSupabase(), bearer, body.controlUrl).catch(() => null);
+		let linked: Awaited<ReturnType<typeof linkWorkflowSpace>>;
+		try {
+			// A SaladCloud replica of a scope's pool, each its own machine; else the scope's Hugging Face Space.
+			linked = await (body.host === "salad" ? linkPoolReplica(getServiceSupabase(), bearer, body.replica) : linkWorkflowSpace(getServiceSupabase(), bearer, body.controlUrl));
+		} catch (e) {
+			console.warn("[own-cloud-link] a HighLevel workflow machine was not linked:", e instanceof Error ? e.message : e);
+			// Not a refusal: the machine sends its code again.
+			return Response.json({ error: "This machine could not be linked right now. Try again in a minute." }, { status: 503 });
+		}
 		if (!linked) return Response.json({ error: "That link code was not accepted. Connect the backend again in the app's settings." }, { status: 401 });
 		return Response.json(linked);
 	}
@@ -65,5 +69,5 @@ export async function POST(req: AppRequest) {
 			.from("own_cloud_connections")
 			.insert({ user_id: user.userId, host, instance_id: instanceId, ...wake });
 	}
-	return Response.json({ instanceId, controlToken, appBaseUrl: ownCloudAppBaseUrl() });
+	return Response.json({ instanceId, controlToken, appBaseUrl: machineAppBaseUrl() });
 }

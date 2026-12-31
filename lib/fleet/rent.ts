@@ -8,6 +8,7 @@ import { resetMachineCapabilities } from "./capability-reset";
 import { resolveCloreCreateImage } from "./clore-image";
 import { buildCreateOrderEnv, familyRentProfile, type FleetEnv } from "./env";
 import { familyFromTag, type ImageFamily, parseImageFamily } from "./image-family";
+import { noMachinesYet } from "./own-cloud";
 import {
 	createCloreClient,
 	orderPublicUrl,
@@ -128,6 +129,9 @@ export async function rentCloreMachine(opts: {
 	if (cfg.serverDenylist.includes(sid)) {
 		return { error: `server ${sid} denylisted` };
 	}
+	// A machine that cannot reach this site or sign in to it is billed all the same.
+	const wait = noMachinesYet();
+	if (wait) return { error: wait };
 	if (!cfg.workerAppBaseUrl) {
 		return { error: new AppOriginUnsetError("a rented machine").message };
 	}

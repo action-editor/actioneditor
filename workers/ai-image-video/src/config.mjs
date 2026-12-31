@@ -376,6 +376,17 @@ config.maxContexts = editorPolicy.maxContexts;
 config.keepChrome = editorPolicy.keepChrome;
 
 /**
+ * Whether a page nobody uses stays open. The models of an editor machine live in its pages: a person's next job, and
+ * the site's direct questions to the Qwen 9B (lib/fleet/qwen9-chat-run.ts; it loads for 38 s on a T4, and Clore's
+ * gateway ends a request after about 50), are to find them loaded. A HighLevel workflow's machine is rented for steps
+ * that come now and then, and no such question goes there: its idle page is closed, and the sign-in in it goes with it.
+ * @param {{ keepChrome?: boolean, instanceId?: string | null }} [machine] This one, when left out.
+ */
+export function keepsIdlePages({ keepChrome, instanceId } = config) {
+	return Boolean(keepChrome) && !String(instanceId ?? "").startsWith("wf-");
+}
+
+/**
  * Chromium launch args. WebGPU on Linux with an NVIDIA GPU needs
  * ANGLE-over-Vulkan and the unsafe-webgpu flag. `--no-sandbox` is required in
  * most container runtimes; `--disable-dev-shm-usage` avoids /dev/shm exhaustion

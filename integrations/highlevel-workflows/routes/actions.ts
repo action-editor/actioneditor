@@ -1,4 +1,5 @@
 import { FORWARDED_HEADER } from "../backends";
+import { runUpkeepSoon } from "@/lib/fleet/upkeep";
 import type { AppRequest } from "@/src/web/http";
 import type { ActionBranch } from "../catalog";
 import { handleActionCall } from "../actions";
@@ -30,6 +31,8 @@ export async function POST(request: AppRequest) {
 		return Response.json({ error: "Unauthorized" }, { status: 401 });
 	}
 	if (body === null) return Response.json({ error: "Invalid JSON" }, { status: 400 });
+	// A site with nobody else on it still resumes the steps before this one, and charges for them.
+	runUpkeepSoon();
 	const result = await handleActionCall(key, body, { forwarded: request.headers.get(FORWARDED_HEADER) === "1" });
 	const out = result.body as Record<string, unknown>;
 	// The portal's "Test your request" gets the sample reply (actions.ts isPortalTest). Any other

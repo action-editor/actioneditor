@@ -128,6 +128,19 @@ export function withLeaseFence(
 	return { ...body, lease: leaseRef(lease) };
 }
 
+/** Waits between the tries of a finish the site did not answer, as a machine's own (workers/ai-image-video/src/wake-cadence.mjs). */
+const FINISH_AGAIN_MS: readonly number[] = [2_000, 5_000, 15_000, 30_000, 60_000];
+
+/** The waits for work that took this long. A wait longer than the work took is left out: doing it again is quicker. */
+export function finishAgainMs(tookMs: number): number[] {
+	return FINISH_AGAIN_MS.filter((ms, i) => i === 0 || ms <= tookMs);
+}
+
+/** The site neither took nor refused a write: no answer (0), too many at once, or a fault of its own. */
+export function siteDidNotAnswer(status: number): boolean {
+	return status === 0 || status === 408 || status === 429 || status >= 500;
+}
+
 /** The job list this page asks for: the server reads who is asking to decide v1 or v2. */
 export function relayJobsUrl(page: { worker: boolean; instanceId?: string | null }): string {
 	const params = new URLSearchParams({ worker: page.worker ? "1" : "0" });

@@ -9,13 +9,17 @@
  * claimV2ReplyFor; read it with claimV2FromPending). From then on:
  *
  * - claim:   POST /api/worker/claim `{ instanceId, runnerKind, limit, waitMs,
- *            lanes?, textLlm? }` answers `{ v2, jobs, runnerKind, lanes,
- *            reason? }` (app/api/worker/claim/route.ts, lib/fleet/claim-v2.ts).
+ *            lanes?, textLlm?, quiet?, up? }` answers `{ v2, jobs, runnerKind,
+ *            lanes, reason?, quietMs? }` (app/api/worker/claim/route.ts,
+ *            lib/fleet/claim-v2.ts).
  *            Every job in it already belongs to this machine: status running,
  *            the lease taken (`epoch`, `leaseMs`), the claim line ("Starting",
  *            5 %) written. `adoptedFrom` names the holder whose lapsed lease
  *            this claim took over; `resume` is what that holder saved (also at
  *            `args.resume`). `v2: false` with a `reason` means: poll /pending.
+ *            `quiet: true` is a machine with nothing to do, `up` the seconds
+ *            since its start, `quietMs` how long the site then leaves it alone
+ *            (wake-cadence.mjs createQuiet).
  * - renew:   PATCH /api/worker/jobs `{ jobId, renew: { epoch, progress? } }`
  *            answers `{ state, leaseUntil }`, state one of ok, lost, cancelled,
  *            done, error, paused, missing (renew_mcp_job_lease and
@@ -39,7 +43,7 @@
  * body kept on a non-2xx.
  *
  * API (createClaimV2Client):
- *   claim({ limit, waitMs, lanes?, textLlm? })      → ClaimResult
+ *   claim({ limit, waitMs, lanes?, textLlm?, quiet?, up? }) → ClaimResult
  *   renew(job, { progress? })                        → RenewResult
  *   startRenewing(job, { onState, onFail, onUnsupported, beat, ... })
  *                                                    → { stop, setEpoch, mode, epoch, fails, lastOkAt }
@@ -152,7 +156,8 @@ export function jobFromClaim(raw) {
 
 /**
  * A claim's raw reply as `{ ok, status, error?, v2, jobs, lanes,
- * runnerKind, reason }`. `v2` is true only for a 2xx that says so.
+ * runnerKind, reason, quietMs? }`. `v2` is true only for a 2xx that says so,
+ * and only then is there a `quietMs`.
  */
 export function claimResult(res) {
 	const body = res?.body && typeof res.body === "object" ? res.body : {};
@@ -166,6 +171,7 @@ export function claimResult(res) {
 		lanes: laneList(body.lanes),
 		runnerKind: typeof body.runnerKind === "string" && body.runnerKind ? body.runnerKind : null,
 		reason: typeof body.reason === "string" && body.reason ? body.reason : null,
+		...(v2 && typeof body.quietMs === "number" ? { quietMs: body.quietMs } : {}),
 	};
 }
 
@@ -265,6 +271,7 @@ export function createClaimV2Client(opts) {
 	 * Claim up to `limit` jobs from this machine's lanes. `waitMs` (at most
 	 * 20 s) lets the route wait for work, re-asking every 2 s. Without
 	 * `lanes` the route serves every lane the machine's state allows now.
+	 * `quiet` and `up` are what createQuiet's `ask` returned (wake-cadence.mjs).
 	 */
 	async function claim(req = {}) {
 		const body = {
@@ -276,6 +283,10 @@ export function createClaimV2Client(opts) {
 		const lanes = laneList(req.lanes);
 		if (lanes.length > 0) body.lanes = lanes;
 		if (req.textLlm === true) body.textLlm = true;
+		if (req.quiet) {
+			body.quiet = true;
+			body.up = req.up;
+		}
 		const res = await request("POST", "/api/worker/claim", body, Math.max(fetchTimeoutMs, body.waitMs + CLAIM_REPLY_MARGIN_MS));
 		return claimResult(res);
 	}

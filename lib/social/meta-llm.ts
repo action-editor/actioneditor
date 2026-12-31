@@ -32,6 +32,7 @@ import {
 	stripRuleEchoes,
 	titleFieldLimit,
 } from "../posting/required-text-rules";
+import { platformsToWrite, type SocialPlatform } from "./copy-platforms";
 import {
 	aspectRatioIn,
 	contentTitle,
@@ -68,13 +69,6 @@ async function askModel(prompt: string, opts?: LlmCompleteOpts): Promise<string>
 }
 
 // ─── Platform Identifiers ────────────────────────────────────────────────────
-
-/** All platforms we generate for. These map to GHL Social Planner platforms. */
-export const ALL_PLATFORMS = [
-	"facebook", "instagram", "youtube", "tiktok",
-	"linkedin", "pinterest", "google_business", "x",
-] as const;
-export type SocialPlatform = (typeof ALL_PLATFORMS)[number];
 
 /** X copy can be written. There is no auto-post connection for it yet. */
 export function canAutoPostPlatform(platform: string): boolean {
@@ -256,6 +250,8 @@ const PLATFORM_FIELDS: Record<string, GeneratableField[]> = {
 	linkedin:        ["title", "description", "tags", "call_to_action"],
 	pinterest:       ["title", "description", "tags", "call_to_action", "pinterest_title"],
 	google_business: ["title", "description", "tags", "call_to_action", "suggested_cta_type"],
+	threads:         ["title", "description", "tags", "call_to_action"],
+	bluesky:         ["title", "description", "tags", "call_to_action"],
 };
 
 /** Platform-specific style guidance for the LLM. */
@@ -267,6 +263,8 @@ const PLATFORM_STYLE: Record<string, string> = {
 	linkedin:        "Professional, thought-leadership tone. No emojis. Industry keywords.",
 	pinterest:       "Visual discovery. Compelling and actionable. Searchable keywords.",
 	google_business: "Local business-focused. Concise and actionable.",
+	threads:         "Conversational, as if talking to friends. One idea, short sentences. Under 400 chars.",
+	bluesky:         "Conversational and direct. One idea. Under 180 chars.",
 	reels:           "Polished and visual. Under 200 chars. Mix of broad + niche tags.",
 	shorts:          "SEO-focused title (max 100 chars). Searchable keyword tags.",
 };
@@ -305,9 +303,9 @@ export function applyAgentCtaToField(
 		url &&
 		(field === "description" || field === "youtube_description")
 	) {
+		// Text that could not be written stays empty: a call to action alone is not a caption.
 		const next = value.trim();
 		if (next && !next.includes(url)) return `${next}\n${url}`;
-		if (!next && resolved) return `${resolved}\n${url}`.trim();
 	}
 	return value;
 }
@@ -1066,10 +1064,7 @@ async function generateSocialMetaWith(rawOptions: GenerateSocialMetaRunOptions):
 
 	const platforms: PlatformMeta[] = [];
 
-	// If targetPlatforms is set, only generate for those; otherwise all platforms
-	const platformsToGenerate = options.targetPlatforms?.length
-		? ALL_PLATFORMS.filter((p) => options.targetPlatforms!.includes(p))
-		: ALL_PLATFORMS;
+	const platformsToGenerate = platformsToWrite(options.targetPlatforms);
 
 	// Nothing to write from: say so instead of inventing a topic.
 	if (options.grounding?.basis === "none") {

@@ -1,0 +1,1085 @@
+/**
+ * /admin → Paid workflow runs (integrations/highlevel-workflows/paid-admin.ts and its route): the site's
+ * owner alone sees and changes what paid runs need, is told what is missing in the order to put it right,
+ * and never gets a key back. The page itself, and the public page with the prices, are rendered to HTML, and
+ * the page is worked in on its routes: what a save sends, what is said about it, and where the focus goes.
+ *
+ * The database is in memory, and Claude and Clore are played: no network.
+ */
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import { before, beforeEach, type TestContext, test } from "node:test";
+import { fileURLToPath } from "node:url";
+import { build } from "esbuild";
+import { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { IntlProvider } from "use-intl";
+import { GET, PUT } from "../app/api/highlevel-workflows/paid-admin/route";
+import { PUT as PUT_SETTINGS } from "../app/api/site/settings/route";
+import { actionNeeds } from "../integrations/highlevel-workflows/backends";
+import { LANGUAGE_CHOICES } from "../integrations/highlevel-workflows/catalog";
+import { NARRATION_CHARACTERS } from "../integrations/highlevel-workflows/logic";
+import manifest from "../integrations/highlevel-workflows/manifest";
+import { PAID_LIMITS, paidOffer, paidParts, paidQuote, spendMonthOf } from "../integrations/highlevel-workflows/paid";
+import { type PaidAdminView, type PaidChargeView, savePaidAdmin } from "../integrations/highlevel-workflows/paid-admin";
+import { listPaidRuns } from "../integrations/highlevel-workflows/paid-store";
+import { LOCALES } from "../lib/i18n/locales";
+import { DEFAULT_MODEL_DETAIL, workflowBilledTo } from "../lib/llm/own-keys/workflow-models";
+import type { PaidWayState } from "../lib/site/paid-runs";
+import { OTHER_WAYS, PAID_WAYS } from "../lib/site/paid-ways";
+import { parseSiteSetting, SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } from "../lib/site/settings";
+import { workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
+import { type WorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
+import { proxy } from "../proxy";
+import { browserBundleAlias } from "../scripts/browser-bundle-alias.mjs";
+import { loadWorkflowPrices, WorkflowPricesScreen } from "../src/screens/workflow-prices";
+import { AppRequest } from "../src/web/http";
+import { mount } from "./helpers/dom";
+import { fakeRest } from "./helpers/fake-rest";
+import { fakeTables } from "./helpers/fake-tables";
+import { playPaidRuns } from "./helpers/paid-runs-db";
+import { callRoute, TEST_SUPABASE_URL } from "./helpers/route-call";
+
+type Row = Record<string, unknown>;
+
+const ROUTE = "/api/highlevel-workflows/paid-admin";
+const OWNER = "the-owner";
+const STRANGER = "somebody-else";
+const CLAUDE_KEY = "sk-ant-api03-a-key-of-this-site-wxyz";
+/** Of another Claude account, which has other models. */
+const OTHER_CLAUDE_KEY = "sk-ant-api03-a-key-of-another-account";
+const CLORE_KEY = "a-clore-key-of-this-site-1234";
+const METER = { id: "meter-1234567", minMicros: 10_000, maxMicros: 5_000_000 };
+const PRICES: WorkflowPrices = { render: 100_000, transcribe: 200_000, voice: 50_000, copyMachine: 60_000, copyAi: 40_000, clipsMachine: 300_000, clipsAi: 700_000, translateAi: 20_000 };
+const RUN = "11111111-1111-4111-8111-111111111111";
+/** Made up: what taking a payment over x402 needs. */
+const X402_KEYS = { EVM_PAYEE_ADDRESS: "0x2222222222222222222222222222222222222222", CDP_API_KEY_ID: "a-key-id-for-tests", CDP_API_KEY_SECRET: "a-key-secret-for-tests" };
+const WALLET = "0x3333333333333333333333333333333333333333";
+
+const read = (path: string) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
+
+beforeEach(() => {
+	process.env.PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
+	process.env.SUPABASE_SERVICE_ROLE_KEY = "service-key-for-tests";
+	process.env.GHL_SHARED_SECRET = "shared-secret-for-tests";
+	process.env.ADMIN_EMAILS = "owner@example.com";
+	process.env.PUBLIC_APP_URL = "https://app.test";
+	process.env.WORKER_TOKEN_SECRET = "worker-secret-for-tests";
+	for (const name of ["SETUP_TOKEN", "GHL_CLIENT_ID", "GHL_WORKFLOW_ACTION_SECRET", ...Object.keys(X402_KEYS)]) delete process.env[name];
+	setSiteSettingsSnapshot(SITE_SETTING_DEFAULTS);
+});
+
+/**
+ * A site: its tables, its saved settings, what the two providers were asked, and what its page sent. `older`: its
+ * database has no tables for workflow runs. `trouble`: which requests to the database fail from now on.
+ */
+function site(over: { settings?: Row; tables?: Record<string, Row[]>; older?: boolean } = {}) {
+	const db = fakeTables({
+		users: [
+			{ id: OWNER, email: "owner@example.com" },
+			{ id: STRANGER, email: "somebody@example.com" },
+		],
+		ghl_locations: [{ location_id: "loc1", location_name: "North Dental" }],
+		ghl_workflow_backends: [],
+		paid_runs: [],
+		worker_instances: [],
+		site_settings: Object.entries(over.settings ?? {}).map(([key, value]) => ({ key, value })),
+		...over.tables,
+	});
+	if (!over.older) playPaidRuns(db);
+	const asked: string[] = [];
+	const sent: unknown[] = [];
+	const state = { trouble: (_table: string, _method: string) => false, claudeIsBusy: false };
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		// The page's own calls go to the routes. One that breaks is answered as the site's server does.
+		if (typeof input === "string" && input.startsWith("/api/")) {
+			const body = init?.body ? JSON.parse(String(init.body)) : undefined;
+			if (body) sent.push(body);
+			const route = input.startsWith("/api/site/settings") ? PUT_SETTINGS : body ? PUT : GET;
+			const { status, json } = await callRoute(route, input, { userId: OWNER, method: init?.method, body }).catch(() => ({ status: 500, json: {} }));
+			return Response.json(json, { status });
+		}
+		const request = new Request(input, init);
+		const url = new URL(request.url);
+		const table = url.pathname.split("/").at(-1) ?? "";
+		if (url.origin === TEST_SUPABASE_URL) {
+			// Two reads whose filters fake-rest does not know.
+			if (request.method === "GET" && (table === "site_settings" || table === "worker_instances")) return Response.json(db.tables[table]);
+			if (over.older && (table === "paid_runs" || table.startsWith("ghl_workflow_"))) return Response.json({ code: "PGRST205", message: `Could not find the table ${table}` }, { status: 404 });
+			if (state.trouble(table, request.method)) return Response.json({ message: "the database is busy" }, { status: 400 });
+			if (table === "provider_usage") {
+				// However many are asked for, a database answers 1,000 rows at most.
+				const [from, limit] = ["offset", "limit"].map((name) => Number(url.searchParams.get(name) ?? 0));
+				return Response.json(db.tables[table].slice(from, from + Math.min(limit, 1_000)));
+			}
+			return fakeRest(db, request);
+		}
+		asked.push(url.host);
+		if (url.host === "api.anthropic.com") {
+			const key = request.headers.get("x-api-key");
+			if (key !== CLAUDE_KEY && key !== OTHER_CLAUDE_KEY) return Response.json({ type: "error", error: { type: "authentication_error", message: "invalid x-api-key" } }, { status: 401 });
+			if (state.claudeIsBusy) return Response.json({ type: "error", error: { type: "overloaded_error", message: "Overloaded" } }, { status: 529 });
+			const models = [{ id: "claude-opus-9", type: "model", display_name: "Claude Opus 9" }, { id: "claude-haiku-9", type: "model", display_name: "Claude Haiku 9" }];
+			return Response.json({ data: key === CLAUDE_KEY ? models : models.slice(0, 1), has_more: false });
+		}
+		assert.equal(url.host, "api.clore.ai");
+		return Response.json({ code: request.headers.get("auth") === CLORE_KEY ? 0 : 3, wallets: [] });
+	}) as typeof fetch;
+	return { db, asked, sent, state, house: () => db.tables.ghl_workflow_backends as Array<Row & { details: Record<string, string> }> };
+}
+
+const get = (userId: string | undefined = OWNER, query = "") => callRoute(GET, ROUTE + query, { userId });
+const put = (body: unknown, userId: string | undefined = OWNER) => callRoute(PUT, ROUTE, { userId, method: "PUT", body });
+const viewOf = async (over?: Parameters<typeof site>[0]) => {
+	site(over);
+	return (await get()).json as unknown as PaidAdminView;
+};
+/** The error of a change that is refused, which leaves the view out. */
+const refused = async (body: unknown) => {
+	const { status, json } = await put(body);
+	assert.deepEqual([status, Object.keys(json)], [400, ["error"]], JSON.stringify(json));
+	return String(json.error);
+};
+
+const charge = (over: Row = {}): Row => ({
+	id: RUN, way: "highlevel", payer: null, company_id: "co1", location_id: "loc1", user_id: "u1", action: "render_template", machine: true, ai: false, job_id: "j1", call_key: null, unit_micros: 100_000, units: 1,
+	status: "charged", ran: true, attempts: 1, next_try_at: null, sent_at: null, meter_id: METER.id, charge_id: "ch1", error: null, created_at: "2026-12-29T10:00:00.000Z", ...over,
+});
+/** A run bought over x402. */
+const bought = (over: Row = {}): Row => charge({ id: "33333333-3333-4333-8333-333333333333", way: "x402", payer: WALLET, company_id: null, location_id: null, user_id: null, action: "translate", machine: false, ai: true, job_id: null, unit_micros: 50_000, units: 2, meter_id: null, charge_id: "0xfeed", ...over });
+const connection = (provider: string, over: Row = {}): Row => ({ company_id: "house", location_id: null, key_id: "", key_name: null, provider, secret_sealed: "sealed-text", account_name: null, hint: "…wxyz", status: "ok", message: null, details: {}, updated_at: "2026-12-29T09:00:00.000Z", ...over });
+/** One whose payment nobody knows the end of. */
+const unclear = (over: Row = {}) => bought({ status: "sending", charge_id: null, sent_at: "2026-12-29T10:00:05.000Z", error: "The payment service did not say whether the payment was made: timeout", ...over });
+const HOUR = 3_600_000;
+const ago = (hours: number) => new Date(Date.now() - hours * HOUR).toISOString();
+/** So many runs over x402, an hour ago, that brought nothing in: no more are started for anybody. */
+const lost = (many = 20) => Array.from({ length: many }, (_, n) => bought({ id: `33333333-3333-4333-8333-${String(n).padStart(12, "0")}`, status: "released", ran: true, charge_id: null, created_at: ago(1), updated_at: ago(1) }));
+/** A site that sells translations over x402, and an AI key that works for them. */
+const SELLS = { workflowPaidPrices: PRICES, workflowPaidWays: { x402: { translate: null } } };
+const CLAUDE = connection("anthropic", { details: { [DEFAULT_MODEL_DETAIL]: "claude-haiku-9" } });
+
+// ── Who may ask ─────────────────────────────────────────────────────────────
+
+test("only the site's owner is answered: everyone else learns nothing and changes nothing", async () => {
+	const { house, db } = site({ settings: { workflowPaid: true }, tables: { ghl_workflow_backends: [connection("clore")], paid_runs: [charge()] } });
+	const change = { backend: { provider: "clore", values: null } };
+	for (const [userId, status, error] of [["nobody", 401, "Unauthorized"], [STRANGER, 403, "Only the site's owner can do that."]] as const) {
+		for (const answer of [await get(userId), await get(userId, "?models=anthropic"), await put(change, userId)]) assert.deepEqual([answer.status, answer.json], [status, { error }], userId);
+	}
+	assert.equal((await callRoute(GET, ROUTE, {})).status, 401);
+	assert.equal((await callRoute(PUT, ROUTE, { method: "PUT", body: { charge: { id: RUN, do: "cancel" } } })).status, 401);
+	assert.deepEqual([house().length, db.tables.paid_runs[0].status], [1, "charged"]);
+	assert.equal((await get()).status, 200);
+	// On a site with a setup token the owner has to be signed in at /admin too.
+	process.env.SETUP_TOKEN = "a-setup-token-long-enough-for-tests";
+	const { status, json } = await get();
+	assert.deepEqual([status, json.code, "house" in json], [403, "admin_sign_in", false]);
+});
+
+// ── What is there, and what is missing ──────────────────────────────────────
+
+test("what is missing is said in the order it is to be put right, and goes away one by one", async () => {
+	assert.deepEqual((await viewOf({ older: true })).missing, ["database", "secret", "app", "prices", "meter", "machine"]);
+	assert.deepEqual((await viewOf()).missing, ["secret", "app", "prices", "meter", "machine"]);
+	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
+	const noApp = await viewOf();
+	assert.deepEqual([noApp.missing, noApp.configured, noApp.appId], [["app", "prices", "meter", "machine"], true, null]);
+	process.env.GHL_CLIENT_ID = "app123-client";
+	assert.equal((await viewOf()).appId, "app123");
+	// A price that no step can use is none: this site's AI writes captions only on this site's machine.
+	assert.deepEqual((await viewOf({ settings: { workflowPaidPrices: { copyAi: 40_000 } } })).missing, ["prices", "meter", "machine"]);
+	assert.deepEqual((await viewOf({ settings: { workflowPaidPrices: PRICES } })).missing, ["meter", "machine"]);
+	const set = { workflowPaidPrices: PRICES, workflowPaidMeter: METER };
+	assert.deepEqual((await viewOf({ settings: set })).missing, ["machine"]);
+	// An AI key alone is not a machine, and one that does not work is not one either.
+	const claude = connection("anthropic", { details: { [DEFAULT_MODEL_DETAIL]: "claude-haiku-9" } });
+	assert.deepEqual((await viewOf({ settings: set, tables: { ghl_workflow_backends: [claude] } })).missing, ["machine"]);
+	assert.deepEqual((await viewOf({ settings: set, tables: { ghl_workflow_backends: [connection("clore", { status: "needs_reconnect" })] } })).missing, ["machine"]);
+	for (const provider of ["clore", "huggingface"]) assert.deepEqual((await viewOf({ settings: set, tables: { ghl_workflow_backends: [connection(provider)] } })).missing, [], provider);
+});
+
+test("a machine that could not call this site or sign in to it counts as missing, with the reason, and its key is refused before anybody is asked", async () => {
+	const saved = { settings: { workflowPaidPrices: PRICES, workflowPaidMeter: METER }, tables: { ghl_workflow_backends: [connection("clore")] } };
+	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
+	process.env.GHL_CLIENT_ID = "app123-client";
+	assert.deepEqual((await viewOf(saved)).missing, []);
+	delete process.env.WORKER_TOKEN_SECRET;
+	assert.deepEqual((await viewOf(saved)).missing, ["workerSecret"]);
+	// An address that is not https is none a machine is sent to.
+	process.env.PUBLIC_APP_URL = "http://app.test";
+	assert.deepEqual((await viewOf(saved)).missing, ["address", "workerSecret"]);
+	const { house, asked } = site(saved);
+	const reason =
+		"The key was not saved. No machine can work for this site until its owner sets PUBLIC_APP_URL (the site's public https address) and WORKER_TOKEN_SECRET (a long random string).";
+	assert.equal(await refused({ backend: { provider: "clore", values: { apiKey: CLORE_KEY } } }), reason);
+	assert.equal(await refused({ backend: { provider: "huggingface", values: { token: "hf_a_token_of_this_site_123456" } } }), reason);
+	assert.deepEqual([asked, house().length, house()[0].secret_sealed], [[], 1, "sealed-text"], "the provider was not asked, and the key that is there stays");
+	// An AI key needs no machine, and what is connected can still be taken away.
+	assert.equal((await put({ backend: { provider: "anthropic", values: { apiKey: CLAUDE_KEY } } })).status, 200);
+	assert.equal((await put({ backend: { provider: "anthropic", values: null } })).status, 200);
+	// The address saved in /admin → Site is one too.
+	process.env.WORKER_TOKEN_SECRET = "worker-secret-for-tests";
+	assert.deepEqual((await viewOf({ ...saved, settings: { ...saved.settings, address: "https://video.example.com" } })).missing, []);
+});
+
+test("the view: the settings as they are saved now, this site's own connections without a key, and the runs, newest first", async () => {
+	site({
+		settings: { workflowPaid: true, workflowPaidMeter: METER, workflowPaidPrices: PRICES, workflowPaidUnpaidMicros: 7_000_000 },
+		tables: {
+			ghl_workflow_backends: [
+				connection("clore", { details: { keep: "1", max: "3", linkHash: "a-hash" } }),
+				// An agency's own connection is not this site's.
+				connection("huggingface", { company_id: "co1", hint: "…abcd" }),
+			],
+			paid_runs: [
+				charge(),
+				charge({ id: "22222222-2222-4222-8222-222222222222", action: "translate", machine: false, ai: true, unit_micros: "20000", units: 3, status: "owed", error: "HighLevel answered 400: Wallet is empty", charge_id: null, location_id: "loc2", created_at: "2026-12-29T11:00:00.000Z", next_try_at: "2026-12-29T12:00:00.000Z" }),
+			],
+		},
+	});
+	const { status, json } = await get();
+	const v = json as unknown as PaidAdminView;
+	assert.equal(status, 200);
+	assert.deepEqual([v.on, v.meter, v.prices, v.unpaidMicros, v.pricesUrl], [true, METER, PRICES, 7_000_000, "https://app.test/ext/workflow-prices"]);
+	assert.deepEqual(v.house.map((b) => [b.provider, b.hint, b.status, b.details]), [["clore", "…wxyz", "ok", { keep: "1", max: "3" }]]);
+	assert.doesNotMatch(JSON.stringify(json), /sealed|a-hash/);
+	assert.deepEqual(
+		v.charges.map((c) => [c.actionName, c.locationName, c.locationId, c.micros, c.units, c.status, c.error, c.nextTryAt]),
+		[
+			["Translate text", null, "loc2", 60_000, 3, "owed", "HighLevel answered 400: Wallet is empty", "2026-12-29T12:00:00.000Z"],
+			["Render a template", "North Dental", "loc1", 100_000, 1, "charged", null, null],
+		],
+	);
+	assert.deepEqual(Object.keys(v.charges[0]), ["id", "createdAt", "way", "payer", "companyId", "locationId", "locationName", "action", "actionName", "machine", "ai", "micros", "units", "status", "ran", "error", "chargeId", "jobId", "nextTryAt"]);
+});
+
+test("the view and the page say when the machines there are have reached their monthly cap", async () => {
+	const spend = { spendUsd: "10.4", spendMonth: spendMonthOf(Date.now()) };
+	const capped = connection("clore", { details: { cap: "10", ...spend } });
+	const says = async (...rows: Row[]) => {
+		const view = await viewOf({ settings: { workflowPaid: true, workflowPaidPrices: PRICES, workflowPaidMeter: METER }, tables: { ghl_workflow_backends: rows } });
+		return [view.machinesCapped, words(page(view)).includes("This site's machines have reached their monthly cap, so a step that needs one takes the Limit reached branch.")];
+	};
+	assert.deepEqual(await says(capped), [true, true]);
+	assert.deepEqual(await says(connection("clore", { details: { cap: "11", ...spend } })), [false, false]);
+	assert.deepEqual(await says(connection("clore", { details: { cap: "10", ...spend, spendMonth: "2026-01" } })), [false, false], "last month's");
+	// Hugging Face takes the runs that Clore does not.
+	assert.deepEqual(await says(capped, connection("huggingface")), [false, false]);
+	assert.deepEqual(await says(capped, connection("huggingface", { status: "needs_reconnect" })), [true, true]);
+	assert.deepEqual(await says(), [false, false], "what is missing is said already");
+});
+
+test("a run that costs more than one agency may have started and not paid is said before a step meets it", async () => {
+	const says = async (prices: WorkflowPrices, workflowPaidUnpaidMicros: number) => {
+		const view = await viewOf({ settings: { workflowPaidPrices: prices, workflowPaidUnpaidMicros } });
+		return [view.dearestMicros, words(page(view)).match(/A run can cost [^:]*? Such a run is always refused\./)?.[0] ?? null];
+	};
+	// The clip ideas on the machine with the AI: 0.30 and 0.70.
+	assert.deepEqual(await says(PRICES, 1_000_000), [1_000_000, null]);
+	assert.deepEqual(await says(PRICES, 999_999), [1_000_000, "A run can cost $1.00, but one agency may have only $0.999999 started and not paid. Such a run is always refused."]);
+	// A translation costs its price for each language, and a step can name them all.
+	const all = 20_000 * LANGUAGE_CHOICES.length;
+	assert.deepEqual(await says({ translateAi: 20_000 }, all), [all, null]);
+	assert.deepEqual(await says({ translateAi: 20_000 }, all - 1), [all, `A run can cost ${workflowUsd(all)} (a translation into every language), but one agency may have only ${workflowUsd(all - 1)} started and not paid. Such a run is always refused.`]);
+	assert.deepEqual(await says({}, 1), [0, null]);
+});
+
+test("what an AI key was used for is added up past the 1,000 rows a database answers at once, and says when that is not all", async () => {
+	const used = async (rows: number) => {
+		const billed_to = workflowBilledTo("company", "house");
+		const provider_usage = Array.from({ length: rows }, (_, id) => ({ id, billed_to, provider: "anthropic", input_units: 100, output_units: 10 }));
+		const view = await viewOf({ tables: { ghl_workflow_backends: [connection("anthropic")], provider_usage } });
+		return [view.house[0].usage, words(page(view)).match(/In the last 30 days: [^.]*/)?.[0]];
+	};
+	assert.deepEqual(await used(999), [{ calls: 999, inputTokens: 99_900, outputTokens: 9_990 }, "In the last 30 days: 999 questions, 99,900 tokens read, 9,990 written"]);
+	assert.deepEqual(await used(2_500), [{ calls: 2_500, inputTokens: 250_000, outputTokens: 25_000 }, "In the last 30 days: 2,500 questions, 250,000 tokens read, 25,000 written"]);
+	assert.deepEqual(await used(20_050), [{ calls: 20_000, inputTokens: 2_000_000, outputTokens: 200_000, atLeast: true }, "In the last 30 days: at least 20,000 questions, 2,000,000 tokens read, 200,000 written"]);
+});
+
+// ── Changes ─────────────────────────────────────────────────────────────────
+
+test("an AI key: checked before it is kept, offered only once its model is picked, and replaced without losing it", async () => {
+	const { house, asked, state } = site();
+	const connect = (apiKey: string) => ({ backend: { provider: "anthropic", values: { apiKey } } });
+	assert.match(await refused(connect("not a key")), /does not look like a Claude \(Anthropic\) key/);
+	assert.match(await refused(connect("sk-ant-another-key-that-is-wrong")), /Claude \(Anthropic\) did not accept that key/);
+	assert.equal(house().length, 0);
+
+	const { status, json } = await put(connect(CLAUDE_KEY));
+	const [row] = (json as unknown as PaidAdminView).house;
+	// No model until the owner picks one: what a run costs this site is the model's price.
+	assert.deepEqual([status, row.provider, row.hint, row.status, row.details], [200, "anthropic", "…wxyz", "ok", {}]);
+	assert.deepEqual([house()[0].company_id, house()[0].set_by, asked.at(-1)], ["house", OWNER, "api.anthropic.com"]);
+	assert.doesNotMatch(JSON.stringify([json, house()]), new RegExp(CLAUDE_KEY));
+
+	assert.deepEqual((await get(OWNER, "?models=anthropic")).json, { models: [{ id: "claude-opus-9", label: "Claude Opus 9" }, { id: "claude-haiku-9", label: "Claude Haiku 9" }] });
+	assert.deepEqual([(await get(OWNER, "?models=clore")).status, (await get(OWNER, "?models=openai")).status], [400, 400]);
+
+	const pick = (model: unknown, provider = "anthropic") => ({ model: { provider, model } });
+	assert.match(await refused(pick("claude-opus-8")), /cannot use that model/);
+	assert.match(await refused(pick("no such name!")), /not a model name/);
+	assert.match(await refused(pick("claude-opus-9", "clore")), /Only AI keys/);
+	assert.match(await refused(pick("gpt-9", "openai")), /.+/);
+	const picked = (await put(pick("claude-haiku-9"))).json as unknown as PaidAdminView;
+	assert.equal(picked.house[0].details[DEFAULT_MODEL_DETAIL], "claude-haiku-9");
+	const replaced = (await put(connect(CLAUDE_KEY))).json as unknown as PaidAdminView;
+	assert.equal(replaced.house[0].details[DEFAULT_MODEL_DETAIL], "claude-haiku-9", "a new key keeps the model");
+	// Another account's key: a model it cannot use is not kept, unless nobody can say now what it can use.
+	state.claudeIsBusy = true;
+	assert.deepEqual([((await put(connect(OTHER_CLAUDE_KEY))).json as unknown as PaidAdminView).house[0].details, house()[0].status], [{ [DEFAULT_MODEL_DETAIL]: "claude-haiku-9" }, "unchecked"]);
+	state.claudeIsBusy = false;
+	assert.deepEqual([((await put(connect(OTHER_CLAUDE_KEY))).json as unknown as PaidAdminView).house[0].details, house()[0].status], [{}, "ok"]);
+	assert.deepEqual(((await put(pick("claude-opus-9"))).json as unknown as PaidAdminView).house[0].details, { [DEFAULT_MODEL_DETAIL]: "claude-opus-9" });
+	assert.deepEqual(((await put(pick(null))).json as unknown as PaidAdminView).house[0].details, {});
+
+	const gone = await put({ backend: { provider: "anthropic", values: null } });
+	assert.deepEqual([gone.status, (gone.json as unknown as PaidAdminView).house, house().length], [200, [], 0]);
+});
+
+test("machines: Clore with its sizes, never SaladCloud or another site, and an agency's own row is left alone", async () => {
+	const { house } = site({ tables: { ghl_workflow_backends: [connection("clore", { company_id: "co1", details: { keep: "4", max: "9" } })] } });
+	const own = () => house().filter((r) => r.company_id === "house");
+	const sizes = { keep: "1", max: "3", cap: "50" };
+	assert.match(await refused({ pool: { provider: "clore", values: sizes } }), /Connect it first/);
+	assert.match(await refused({ backend: { provider: "clore", values: { apiKey: "a-key-clore-does-not-know" } } }), /Clore\.ai did not accept that key/);
+	for (const provider of ["salad", "site"]) assert.match(await refused({ backend: { provider, values: { apiKey: "x".repeat(40), organization: "acme", url: "https://other.test", secret: "y".repeat(40) } } }), /Paid runs use Claude, OpenAI, Gemini, Clore or Hugging Face/);
+	assert.equal(own().length, 0);
+
+	// With no sizes given nothing is rented until a run waits.
+	await put({ backend: { provider: "clore", values: { apiKey: CLORE_KEY } } });
+	assert.deepEqual([own()[0].details.keep, own()[0].details.max, own()[0].details.cap], ["0", "2", undefined]);
+	const sized = (await put({ pool: { provider: "clore", values: sizes } })).json as unknown as PaidAdminView;
+	assert.deepEqual([sized.house[0].details.keep, sized.house[0].details.max, sized.house[0].details.cap], ["1", "3", "50"]);
+	assert.equal(sized.cloreUsdPerDay, 3, "the most the pool rents at (pool.ts)");
+	const again = (await put({ backend: { provider: "clore", values: { apiKey: CLORE_KEY } } })).json as unknown as PaidAdminView;
+	assert.deepEqual([again.house[0].details.keep, again.house[0].details.max, again.house[0].details.cap], ["1", "3", "50"], "a key that is replaced keeps them");
+	assert.equal(((await put({ pool: { provider: "clore", values: { ...sizes, cap: "" } } })).json as unknown as PaidAdminView).house[0].details.cap, undefined);
+	assert.equal(((await put({ pool: { provider: "clore", values: { keep: "", max: "3" } } })).json as unknown as PaidAdminView).house[0].details.keep, "0", "an emptied Keep ready is none here");
+	assert.match(await refused({ pool: { provider: "clore", values: { keep: "5", max: "3" } } }), /not below Keep ready/);
+	assert.match(await refused({ pool: { provider: "huggingface", values: sizes } }), /Only Clore/);
+
+	const gone = await put({ backend: { provider: "clore", values: null } });
+	assert.deepEqual([gone.status, own().length], [200, 0]);
+	assert.deepEqual(house().map((r) => [r.company_id, r.details.keep]), [["co1", "4"]]);
+});
+
+test("a request that is not one whole change changes nothing, and a forgotten key does not remove a connection", async () => {
+	const { house } = site({ tables: { ghl_workflow_backends: [connection("clore", { details: { keep: "1", max: "2" } })] } });
+	const pool = { provider: "clore", values: { keep: 0, max: 1 } };
+	const charged = { id: RUN, do: "cancel" };
+	const way = { id: "x402", do: "open" };
+	for (const body of [null, [], "on", {}, { backend: { provider: "clore" } }, { backend: { provider: "clore", values: "none" } }, { pool: { provider: "clore" } }, { pool, charge: charged }, { charge: { id: RUN } }, { charge: { ...charged, do: "refund" } }, { charge: { ...charged, do: "constructor" } }, { charge: { ...charged, id: "1 or true" } }, { way, charge: charged }, { way: { id: "x402" } }, { way: { ...way, do: "close" } }, { way: { ...way, id: "highlevel" } }]) {
+		assert.equal(await refused(body), "Not a valid change.", JSON.stringify(body));
+	}
+	assert.equal(await refused({ backend: { provider: "aws", values: null } }), "Unknown connection.");
+	assert.deepEqual([house().length, house()[0].details], [1, { keep: "1", max: "2" }]);
+});
+
+test("a run's charge is cancelled or sent again by its id, and what went wrong is said", async () => {
+	const { db } = site({ tables: { paid_runs: [charge({ status: "due", attempts: 0, charge_id: null })] } });
+	const told: unknown[] = [];
+	const charges = (answer: () => string | null) => {
+		const act = (what: string) => async (_db: unknown, id: string) => {
+			told.push([what, id]);
+			return answer();
+		};
+		return { cancel: act("cancel"), retry: act("retry") } as unknown as Parameters<typeof savePaidAdmin>[3];
+	};
+	const save = (what: string, answer: () => string | null) => savePaidAdmin(db.client, { charge: { id: RUN, do: what } }, OWNER, charges(answer));
+	assert.equal(await save("cancel", () => null), null);
+	assert.equal(await save("retry", () => "HighLevel answered 400: Wallet is empty"), "HighLevel answered 400: Wallet is empty");
+	const broken = () => {
+		throw new Error("charge ch1 is refunded, which could not be written: timeout");
+	};
+	assert.equal(await save("cancel", broken), "charge ch1 is refunded, which could not be written: timeout");
+	assert.deepEqual(told, [["cancel", RUN], ["retry", RUN], ["cancel", RUN]]);
+
+	// With what settles it for real: a charge that was not sent yet is dropped, and to cancel it again changes nothing.
+	assert.equal(await savePaidAdmin(db.client, { charge: { id: RUN, do: "cancel" } }, OWNER), null);
+	const { status, json } = await put({ charge: { id: RUN, do: "cancel" } });
+	const [after] = (json as unknown as PaidAdminView).charges;
+	assert.deepEqual([status, after.status, after.error], [200, "released", "Cancelled by the site's owner."]);
+	assert.match(await refused({ charge: { id: RUN, do: "retry" } }), /Only a charge that has not gone through/);
+	assert.match(await refused({ charge: { id: "22222222-2222-4222-8222-222222222222", do: "cancel" } }), /no such run/);
+});
+
+// ── The settings ────────────────────────────────────────────────────────────
+
+test("the five settings: off and empty at first, and a wrong value is refused whole", () => {
+	const { workflowPaid, workflowPaidMeter, workflowPaidPrices, workflowPaidWays, workflowPaidUnpaidMicros } = SITE_SETTING_DEFAULTS;
+	assert.deepEqual([workflowPaid, workflowPaidMeter, workflowPaidPrices, workflowPaidWays, workflowPaidUnpaidMicros], [false, null, null, null, 50_000_000]);
+	const good: Array<[Parameters<typeof parseSiteSetting>[0], unknown, unknown?]> = [
+		["workflowPaid", true],
+		["workflowPaid", false],
+		["workflowPaidMeter", METER],
+		["workflowPaidMeter", { ...METER, id: "  meter-1234567 ", extra: 1 }, METER],
+		["workflowPaidMeter", null],
+		["workflowPaidPrices", PRICES],
+		["workflowPaidPrices", {}, null],
+		["workflowPaidPrices", null],
+		["workflowPaidWays", { x402: { translate: 50_000 } }],
+		["workflowPaidWays", { x402: { translate: null } }],
+		["workflowPaidWays", { x402: {} }, null],
+		["workflowPaidWays", {}, null],
+		["workflowPaidWays", null],
+		["workflowPaidUnpaidMicros", 1],
+		["workflowPaidUnpaidMicros", 100_000_000_000],
+	];
+	for (const [name, raw, kept = raw] of good) assert.deepEqual(parseSiteSetting(name, raw), kept, `${name} ${JSON.stringify(raw)}`);
+	const bad: Array<[Parameters<typeof parseSiteSetting>[0], unknown]> = [
+		["workflowPaid", "true"],
+		["workflowPaid", 1],
+		["workflowPaidMeter", "meter-1234567"],
+		["workflowPaidMeter", { ...METER, id: "short" }],
+		["workflowPaidMeter", { ...METER, id: "meter 1234567" }],
+		["workflowPaidMeter", { ...METER, minMicros: 6_000_000 }],
+		["workflowPaidMeter", { ...METER, maxMicros: 200_000_001 }],
+		["workflowPaidMeter", { id: METER.id }],
+		["workflowPaidPrices", { ...PRICES, render: 0 }],
+		["workflowPaidPrices", { ...PRICES, render: 0.5 }],
+		["workflowPaidPrices", { ...PRICES, render: "100000" }],
+		["workflowPaidPrices", { ...PRICES, upscale: 100_000 }],
+		["workflowPaidPrices", [100_000]],
+		["workflowPaidWays", { x402: { translate: 0 } }],
+		["workflowPaidWays", { x402: { translate: "50000" } }],
+		["workflowPaidWays", { x402: { translate: 200_000_001 } }],
+		// A run that cannot be sold that way, HighLevel's own prices, and a way there is not.
+		["workflowPaidWays", { x402: { render: 100_000 } }],
+		["workflowPaidWays", { highlevel: { render: 100_000 } }],
+		["workflowPaidWays", { cheque: { translate: 50_000 } }],
+		["workflowPaidWays", ["x402"]],
+		["workflowPaidUnpaidMicros", 0],
+		["workflowPaidUnpaidMicros", 1.5],
+		["workflowPaidUnpaidMicros", 100_000_000_001],
+		["workflowPaidUnpaidMicros", null],
+	];
+	for (const [name, raw] of bad) assert.equal(parseSiteSetting(name, raw), undefined, `${name} ${JSON.stringify(raw)}`);
+});
+
+test("the switch, the prices, the meter and the limit are saved as site settings, and the view has them at once", async () => {
+	site();
+	const save = (body: Row, userId = OWNER) => callRoute(PUT_SETTINGS, "/api/site/settings", { userId, method: "PUT", body });
+	const now = async () => {
+		const v = (await get()).json as unknown as PaidAdminView;
+		return [v.on, v.prices, v.meter, v.unpaidMicros, v.ways];
+	};
+	assert.equal((await save({ workflowPaid: true }, STRANGER)).status, 403);
+	const ways = { x402: { translate: 50_000 } };
+	assert.equal((await save({ workflowPaid: true, workflowPaidPrices: PRICES, workflowPaidMeter: METER, workflowPaidUnpaidMicros: 12_500_000, workflowPaidWays: ways })).status, 200);
+	assert.deepEqual(await now(), [true, PRICES, METER, 12_500_000, ways]);
+	assert.deepEqual(await save({ workflowPaid: false, workflowPaidMeter: { ...METER, maxMicros: 1 } }), { status: 400, json: { error: "Not a valid value for workflowPaidMeter." } });
+	assert.deepEqual(await now(), [true, PRICES, METER, 12_500_000, ways], "nothing of a refused save is kept");
+	// What the page sends for prices that are all empty, and for a meter that is removed.
+	assert.equal((await save({ workflowPaidPrices: null, workflowPaidMeter: null, workflowPaidWays: null })).status, 200);
+	assert.deepEqual(await now(), [true, null, null, 12_500_000, null]);
+});
+
+test("the Site tab's save leaves the five settings alone, and nobody without a sign-in is told them", () => {
+	const save = /for \(const name of \[([^\]]+)\]\) delete body\[name\];/g;
+	const left = [...read("app/(workspace)/workspace/settings/site/site-client.tsx").matchAll(save)].flatMap((m) => m[1].match(/\w+/g) ?? []);
+	const ours = Object.keys(SITE_SETTING_DEFAULTS).filter((name) => name.startsWith("workflowPaid"));
+	assert.equal(ours.length, 5);
+	for (const name of ours) assert.ok(left.includes(name), name);
+	assert.doesNotMatch(read("lib/site/manifest.ts"), /workflowPaid/);
+});
+
+// ── The prices people read ──────────────────────────────────────────────────
+
+const STEP_ACTIONS = { render: "render_template", transcribe: "add_source", voice: "narrate", copy: "write_social_copy", clips: "generate_clip_ideas", translate: "translate" } as const;
+
+test("the prices shown are what is offered and what a run is charged", () => {
+	const some: Array<WorkflowPrices | null> = [null, PRICES, { copyAi: 1, clipsAi: 1 }, { copyMachine: 60_000 }, { translateAi: 20_000 }, { clipsMachine: 300_000, clipsAi: 700_000, copyAi: 40_000 }];
+	for (const prices of some) {
+		const lines = workflowPriceLines(prices);
+		const costs = new Set<number>();
+		for (const [step, action] of Object.entries(STEP_ACTIONS)) {
+			const line = lines.find((l) => l.step === step);
+			const offer = paidOffer(action, prices);
+			assert.deepEqual([line?.machine != null, line?.ai != null], [offer.machine, offer.ai], `${step} ${JSON.stringify(prices)}`);
+			// What the step itself would put aside, for each way it can be chosen.
+			const { kinds } = actionNeeds(action, { transcribe: true });
+			for (const chosen of [{ runOn: "paid" }, { aiKey: "paid" }, { runOn: "paid", aiKey: "paid" }]) {
+				const parts = paidParts(kinds, { ...chosen, transcribe: true });
+				const quote = parts && paidQuote(action, kinds, parts, { text: "Hello", languages: ["fr"] }, { prices, meter: { ...METER, minMicros: 1 } });
+				if (quote && "unitMicros" in quote) {
+					costs.add(quote.unitMicros);
+					assert.equal(quote.unitMicros, (parts.machine ? (line?.machine ?? 0) : 0) + (parts.ai ? (line?.ai ?? 0) : 0), step);
+				}
+			}
+		}
+		assert.deepEqual(workflowRunPrices(prices), [...costs].sort((a, b) => a - b), JSON.stringify(prices));
+	}
+});
+
+// ── The page in /admin ──────────────────────────────────────────────────────
+
+/** What a person reads: the page's HTML as text, a space where an element ends. */
+const words = (html: string) => html.replace(/<[^>]+>/g, " ").replaceAll("&#x27;", "'").replaceAll("&quot;", '"').replaceAll("&amp;", "&").replace(/\s+/g, " ");
+const never = async () => assert.fail("nothing was pressed");
+let PaidWorkflows: typeof import("../src/screens/admin-paid-workflows").PaidWorkflows;
+let PaidWorkflowsSection: typeof import("../src/screens/admin-paid-workflows").PaidWorkflowsSection;
+/** The page's own copy of what it knows about its site. */
+let pageSite: typeof import("../lib/site/public-site");
+
+/** Bundled as the browser tests bundle a page: the file with its styles reads `import.meta.env`, which is there on the site alone. */
+before(async () => {
+	const { outputFiles } = await build({
+		stdin: { contents: 'export * from "./src/screens/admin-paid-workflows"; export * as pageSite from "./lib/site/public-site";', resolveDir: fileURLToPath(new URL("..", import.meta.url)) },
+		bundle: true,
+		write: false,
+		format: "cjs",
+		platform: "node",
+		jsx: "automatic",
+		// The React this test renders with.
+		external: ["react", "react-dom"],
+		alias: browserBundleAlias(fileURLToPath(new URL("..", import.meta.url)).replace(/\/$/, "")),
+		define: { "import.meta.env": "{}" },
+	});
+	const module = { exports: {} as typeof import("../src/screens/admin-paid-workflows") & { pageSite: typeof pageSite } };
+	new Function("require", "module", "exports", outputFiles[0].text)(createRequire(import.meta.url), module, module.exports);
+	({ PaidWorkflows, PaidWorkflowsSection, pageSite } = module.exports);
+});
+
+const SHOP: PaidAdminView["shops"][number] = { way: "x402", ready: true, needs: Object.keys(X402_KEYS), ordersUrl: "https://app.test/llms.txt", runs: { translate: { micros: 20_000, not: null } }, state: null };
+const VIEW: PaidAdminView = { on: false, meter: null, prices: null, ways: null, shops: [SHOP], unpaidMicros: 50_000_000, appId: null, configured: false, pricesUrl: "https://app.test/ext/workflow-prices", house: [], cloreUsdPerDay: 3, machinesCapped: false, dearestMicros: 0, missing: [], charges: [] };
+const page = (over: Partial<PaidAdminView>) => renderToStaticMarkup(createElement(PaidWorkflows, { view: { ...VIEW, ...over }, actions: { save: never, change: never, models: never, reload: never } }));
+const houseView = (provider: string, over: Partial<PaidAdminView["house"][number]> = {}): PaidAdminView["house"][number] =>
+	({ scope: "company", provider, keyId: null, keyName: null, accountName: null, hint: "…wxyz", status: "ok", message: null, details: {}, updatedAt: "", linked: null, usage: null, ...over }) as PaidAdminView["house"][number];
+/** The texts come one after another in the page. */
+const inOrder = (text: string, parts: string[]) => {
+	let at = -1;
+	for (const part of parts) {
+		const next = text.indexOf(part, at + 1);
+		assert.ok(next > at, `"${part}" is not there, or not in its place`);
+		at = next;
+	}
+};
+
+test("the page: what does not work and what is missing first, then the steps in the order they are done", () => {
+	const broken = houseView("anthropic", { status: "needs_reconnect", message: "Claude: invalid x-api-key" });
+	const text = words(page({ missing: ["database", "secret", "app", "prices", "meter", "address", "workerSecret", "machine"], house: [broken] }));
+	inOrder(text, [
+		"It is off until everything below is set and an agency turns it on.",
+		"The Claude (Anthropic) key saved here does not work any more, so no paid run uses it. Paste one that works in step 4.",
+		"Claude: invalid x-api-key",
+		"Paid runs are turned off. Still missing:",
+		"The database has no tables for paid runs yet",
+		"GHL_WORKFLOW_ACTION_SECRET is not set",
+		"GHL_CLIENT_ID is not set",
+		"Set the prices in step 1",
+		"save its id in step 3",
+		"This site has no public https address that its machines could call. Fill in Address in the Site tab, or set PUBLIC_APP_URL in the Keys tab.",
+		"WORKER_TOKEN_SECRET is not set, so no machine can sign in to this site. Add it in the Keys tab",
+		"Connect Clore or Hugging Face in step 4",
+		"1. Prices",
+		"2. The price page",
+		"HighLevel asks for this address when the meter is made. It must open for anyone.",
+		"3. The meter in HighLevel",
+		"4. This site's machines and AI",
+		"A key ending in wxyz is saved. It does not work any more.",
+		"5. Locations that already have Action Editor",
+		"Uninstalling for the whole agency also turns paid runs off and removes the agency's own keys and machines; the monthly limit is kept.",
+		"6. Turn it on",
+		"Most one agency may have started and not paid ($)",
+		"7. Test it",
+		"Charges",
+		"No paid run yet.",
+	]);
+	const ready = words(page({ on: true, prices: PRICES, meter: METER, house: [houseView("clore")] }));
+	assert.match(ready, /Paid runs are turned on, and nothing is missing\./);
+	assert.match(ready, /There is a price for this site's AI, but no AI key that works with a model picked/);
+	assert.match(ready, /At the saved prices one run costs \$0\.02 to \$1\.00 \(a translation: for each language\)\./);
+	assert.doesNotMatch(ready, /the meter takes/);
+	// A price the meter does not take is refused by HighLevel: said before a step meets it.
+	assert.match(words(page({ prices: PRICES, meter: { ...METER, maxMicros: 500_000 } })), /A run can cost \$1\.00, but the meter takes \$0\.01 to \$0\.50\./);
+});
+
+test("the page: a removed Clore account that still has machines is said plainly, and a kept machine's cost before it is saved", () => {
+	const closing = words(page({ house: [houseView("clore", { status: "needs_reconnect", details: { closing: "1", keep: "2", note: "The app was uninstalled" } })] }));
+	assert.match(closing, /Clore is turned off, but it has not confirmed yet that every machine rented with it is cancelled\./);
+	assert.match(closing, /Paste a key to turn it on again\./);
+	assert.doesNotMatch(closing, /The app was uninstalled|does not work any more/);
+	const kept = page({ house: [houseView("clore", { details: { keep: "1", max: "3", spendUsd: "12.50", rentError: "Clore has no machine to rent." } })] });
+	assert.match(words(kept), /Rented this month: about \$12\.50\. Clore has no machine to rent\./);
+	assert.match(kept, /class="text-2 text-amber-12">Above 0, that many machines are rented and billed all the time/);
+	assert.match(page({}), /class="text-2 text-gray-11">Above 0, that many machines are rented and billed all the time/);
+	assert.match(words(page({ cloreUsdPerDay: 4.5 })), /when a paid run waits, for at most \$4\.5 a day, and gives it back/);
+});
+
+test("the page: each run with its state in words, Cancel while there is something to cancel, and Try again only for an unpaid one", () => {
+	const run = (status: PaidChargeView["status"], over: Partial<PaidChargeView> = {}): PaidChargeView => ({
+		id: status, createdAt: "2026-12-29T10:00:00.000Z", way: "highlevel", payer: null, companyId: "co1", locationId: "loc1", locationName: "North Dental", action: "render_template", actionName: "Render a template", machine: true, ai: false,
+		micros: 100_000, units: 1, status, ran: true, error: null, chargeId: null, jobId: "j1", nextTryAt: null, ...over,
+	});
+	const all: PaidChargeView["status"][] = ["held", "due", "sending", "charged", "owed", "released", "refunded"];
+	const html = page({ charges: [...all.map((status) => run(status)), run("owed", { id: "langs", actionName: "Translate text", machine: false, ai: true, micros: 60_000, units: 3, locationName: null, error: "HighLevel answered 400: Wallet is empty", nextTryAt: "2026-12-29T12:00:00.000Z" })] });
+	const rows = [...html.matchAll(/<tr [^>]*border-t[^>]*>.*?<\/tr>/g)].map((m) => words(m[0]));
+	assert.equal(rows.length, 8);
+	assert.deepEqual(rows.map((row) => row.includes("Cancel this charge")), [true, true, true, true, true, false, false, true]);
+	assert.deepEqual(rows.map((row) => row.includes("Try again now")), [false, false, false, false, true, false, false, true]);
+	for (const [n, said] of ["Nothing is charged yet", "To be charged in a few minutes", "has not said yet whether it took the charge", "Charged", "Not paid yet", "Nothing is charged for this run", "given back"].entries()) assert.ok(rows[n].includes(said), rows[n]);
+	assert.match(rows[0], /North Dental Render a template Machine \$0\.10/);
+	assert.match(rows[7], /loc1 Translate text AI \$0\.06 3 × \$0\.02 Not paid yet\. It is tried again after .+ HighLevel answered 400: Wallet is empty/);
+});
+
+test("the page: what x402 sells, for HighLevel's price or its own, and what keeps it from being sold", () => {
+	const x402 = (over: Partial<PaidAdminView>) => {
+		const html = page(over).match(/<fieldset.*?<\/fieldset>/)?.[0] ?? assert.fail("no part about x402");
+		return { text: words(html).trim(), ticked: /type="checkbox"[^>]*checked=""/.test(html), typed: html.match(/inputMode="decimal"[^>]*value="([^"]*)"/i)?.[1] ?? null, warned: /text-amber-12/.test(html) };
+	};
+	const off = x402({ prices: PRICES });
+	assert.match(off.text, /^Also sold over x402 AI agents and other programs order the same run at this site's address and pay for it in USDC, without an account here\. It is sold as soon as it is ticked and saved: the switch in step 6 is for HighLevel only\. Buyers read what they can order at https:\/\/app\.test\/llms\.txt ?\. Sell “Translate text” over x402/);
+	assert.deepEqual([off.ticked, off.typed, off.warned], [false, null, false]);
+	const same = x402({ prices: PRICES, ways: { x402: { translate: null } } });
+	assert.match(same.text, /Translate text over x402 \(\$\) For each language\. Empty: the same as HighLevel's, \$0\.02\./);
+	assert.deepEqual([same.ticked, same.typed, same.warned], [true, "", false]);
+	assert.deepEqual([x402({ prices: PRICES, ways: { x402: { translate: 50_000 } } }).typed], ["0.05"]);
+	// Ticked to cost what HighLevel's does, which has no price: it is not sold, and the page says so. With its own it is.
+	const unpriced = x402({ ways: { x402: { translate: null } } });
+	assert.match(unpriced.text, /Empty: the same as HighLevel's\. That has no price above yet, so type one here to sell it\./);
+	assert.deepEqual([unpriced.warned, x402({ ways: { x402: { translate: 50_000 } } }).warned], [true, false]);
+	// Without what takes a payment. While nothing is sold there it is nothing to put right.
+	const closed = { shops: [{ ...SHOP, ready: false }] };
+	assert.match(x402({ ...closed, ways: { x402: { translate: 50_000 } } }).text, /No payment can be taken over x402 yet, so nothing is sold there\. It needs EVM_PAYEE_ADDRESS ?, CDP_API_KEY_ID ? and CDP_API_KEY_SECRET ?\(Keys tab\)\./);
+	assert.equal(x402(closed).warned, false);
+	// Without an AI key that works for it.
+	const ways = { x402: { translate: 50_000 } };
+	const notReady = x402({ ways, shops: [{ ...SHOP, runs: { translate: { micros: 50_000, not: "house" } } }] });
+	assert.match(notReady.text, /“Translate text” is not sold over x402 right now: it needs this site's AI, and nothing that works is connected for that\. Set it up in step 4\./);
+	// Too many are going on at this moment, or were lost: then since when, until when, why, and the button.
+	const state: PaidWayState = { lost: 21, going: 1, paid: 3, closed: true, since: "2026-12-29T10:00:00.000Z", until: "2026-12-30T10:00:00.000Z" };
+	const said = (over: Partial<PaidWayState>) => x402({ ways, shops: [{ ...SHOP, runs: { translate: { micros: 50_000, not: "closed" } }, state: { ...state, ...over } }] }).text;
+	assert.match(said({}), /Since Dec \d+, 2026, \d+:\d\d [AP]M no run is started over x402, whoever orders it, and none is offered\. In the last 24 hours this site worked for 21 runs that brought nothing in: they gave nothing, their buyer went away, or they were not paid for\. 3 were paid for\. Runs start again by themselves when enough of those are a day old, at the latest Dec \d+, 2026, \d+:\d\d [AP]M\. Look at them under Charges first\. When you start runs again now, those count only for who ordered them, and no longer for everybody\. Start runs over x402 again/);
+	assert.match(said({ paid: 0 }), /None was paid for\./);
+	assert.match(said({ lost: 15, going: 5, since: null, until: null }), /No more runs are started over x402 at this moment: 5 are going on, and 15 of the last 24 hours brought nothing in\. They are started again when some have ended\./);
+	assert.doesNotMatch(said({ since: null, until: null }) + said({ closed: false, since: null, until: null }), /Start runs over/);
+	assert.doesNotMatch(said({ closed: false, since: null, until: null }), /are started|is started/);
+	// Its price alone makes this site's AI something that is sold.
+	const noAi = /There is a price for this site's AI, but no AI key that works with a model picked/;
+	assert.match(words(page({ ways: { x402: { translate: 50_000 } } })), noAi);
+	assert.doesNotMatch(words(page({ ways: { x402: { translate: null } } })), noAi);
+	assert.doesNotMatch(words(page({ ways: { x402: { translate: 50_000 } }, house: [houseView("anthropic", { details: { [DEFAULT_MODEL_DETAIL]: "claude-haiku-9" } })] })), noAi);
+});
+
+test("each way to sell a run is described, and its runs are named, for the page", () => {
+	for (const way of OTHER_WAYS) {
+		assert.ok(way.shop?.about && way.shop.orders.startsWith("/") && way.shop.paidTo, way.id);
+		assert.ok(way.runs.length > 0, way.id);
+	}
+	assert.equal(new Set(PAID_WAYS.map((way) => way.id)).size, PAID_WAYS.length);
+	const both = words(page({ prices: PRICES, ways: Object.fromEntries(OTHER_WAYS.map((way) => [way.id, Object.fromEntries(way.runs.map((run) => [run, 50_000]))])) }));
+	for (const way of OTHER_WAYS) assert.equal(both.split(`over ${way.label} ($)`).length - 1, way.runs.length, way.id);
+});
+
+const x402Of = (view: PaidAdminView) => view.shops.find((shop) => shop.way === "x402");
+
+test("the view: whether a payment can be taken over x402, which made-up settings do not make so", async () => {
+	const shop = async () => {
+		const seen = x402Of(await viewOf({ settings: SELLS, tables: { ghl_workflow_backends: [CLAUDE] } }));
+		return seen && { ...seen, runs: { translate: seen.runs.translate } };
+	};
+	const off = { ...SHOP, ready: false, runs: { translate: { micros: 20_000, not: "payment" } } };
+	assert.deepEqual(await shop(), off);
+	Object.assign(process.env, X402_KEYS);
+	assert.deepEqual(await shop(), { ...SHOP, state: { lost: 0, going: 0, paid: 0, closed: false, since: null, until: null } });
+	// What the shop's code puts in place of settings that are not there (integrations/agentcash/router.ts).
+	process.env.CDP_API_KEY_SECRET = "placeholder";
+	assert.deepEqual(await shop(), off);
+});
+
+test("the view: why nothing is sold over x402, as it is at this moment, and one change that starts the runs again", async () => {
+	Object.assign(process.env, X402_KEYS);
+	const { db } = site({ settings: SELLS, tables: { ghl_workflow_backends: [CLAUDE], paid_runs: lost(19) } });
+	const shop = async () => x402Of((await get()).json as unknown as PaidAdminView) ?? assert.fail("no x402");
+	assert.equal((await shop()).runs.translate?.not, null);
+	db.tables.paid_runs.push(...lost(20).slice(19));
+	const { runs, state } = await shop();
+	assert.deepEqual([runs.translate?.not, state?.lost, state?.since, state?.until], ["closed", 20, db.tables.paid_runs[19].updated_at, new Date(Date.parse(String(db.tables.paid_runs[0].created_at)) + 24 * HOUR).toISOString()]);
+	db.tables.ghl_workflow_backends.length = 0;
+	assert.equal((await shop()).runs.translate?.not, "house");
+	db.tables.ghl_workflow_backends.push(CLAUDE);
+
+	const { status, json } = await put({ way: { id: "x402", do: "open" } });
+	const after = x402Of(json as unknown as PaidAdminView);
+	assert.deepEqual([status, after?.runs.translate?.not, after?.state?.lost], [200, null, 0]);
+	assert.equal(db.tables.paid_runs.length, 20, "they are still there, and count for who ordered them");
+	db.rpc.open_paid_way = () => {
+		throw new Error("the database is busy");
+	};
+	assert.equal(await refused({ way: { id: "x402", do: "open" } }), "x402 not opened again: the database is busy");
+});
+
+test("a run whose payment is not known is settled once, by who has looked, and none that is known or going on", async () => {
+	const { db } = site({ tables: { paid_runs: [unclear(), unclear({ id: RUN, error: null, sent_at: ago(0) }), charge({ id: "22222222-2222-4222-8222-222222222222", status: "sending" })] } });
+	const ids = db.tables.paid_runs.map((r) => String(r.id));
+	const NOT = /^Nothing was changed\. The payment of this run is being collected right now, or it is known already how it ended/;
+	assert.match(await refused({ charge: { id: ids[1], do: "paid" } }), NOT, "it is being collected");
+	assert.match(await refused({ charge: { id: ids[2], do: "unpaid" } }), NOT, "HighLevel's charges have rules of their own");
+	const { json } = await put({ charge: { id: ids[0], do: "unpaid" } });
+	const now = (json as unknown as PaidAdminView).charges.find((c) => c.id === ids[0]);
+	assert.deepEqual([now?.status, now?.error], ["released", "This site's owner looked: the payment was not made."]);
+	assert.match(await refused({ charge: { id: ids[0], do: "paid" } }), NOT);
+	db.tables.paid_runs[1].error = "The payment service did not say";
+	assert.equal((await put({ charge: { id: ids[1], do: "paid" } })).status, 200);
+	assert.deepEqual(db.tables.paid_runs.map((r) => r.status), ["released", "charged", "sending"]);
+});
+
+test("the page: a run bought over x402 shows who paid and how, and has nothing to cancel", async () => {
+	const view = await viewOf({ tables: { paid_runs: [charge(), bought(), unclear({ id: "44444444-4444-4444-8444-444444444444", created_at: "2026-12-29T09:00:00.000Z" }), bought({ id: "55555555-5555-4555-8555-555555555555", status: "released", ran: true, charge_id: null, error: "The payment was not made: insufficient_funds.", created_at: "2026-12-29T08:00:00.000Z" })] } });
+	assert.deepEqual(view.charges.slice(0, 2).map((c) => [c.way, c.payer, c.locationName, c.locationId, c.actionName, c.micros]).sort(), [["highlevel", null, "North Dental", "loc1", "Render a template", 100_000], ["x402", WALLET, null, null, "Translate text", 100_000]]);
+	const html = page(view);
+	const rows = [...html.matchAll(/<tr [^>]*border-t[^>]*>.*?<\/tr>/g)].map((m) => words(m[0]).trim());
+	const x402 = rows.filter((row) => row.includes(WALLET));
+	assert.equal(x402.length, 3);
+	for (const row of x402) assert.doesNotMatch(row, /Cancel|Try again|HighLevel/);
+	assert.match(x402[0], new RegExp(`x402 ${WALLET} Translate text AI \\$0\\.10 2 × \\$0\\.05 Paid 0xfeed$`));
+	assert.match(x402[1], /Finished\. Whether it was paid is not known\. Look for the payment in the wallet in EVM_PAYEE_ADDRESS, then say here what you found\. That moves no money\. The payment service did not say .* It was paid It was not paid$/);
+	assert.doesNotMatch(x402[0] + x402[2], /It was (not )?paid/);
+	assert.match(x402[2], /Nothing is charged for this run\. It had used this site's machine or AI\. The payment was not made: insufficient_funds\./);
+	assert.match(words(html), /A run sold over x402 is paid straight into the wallet in EVM_PAYEE_ADDRESS\. It cannot be cancelled here: to give the money back, send it from there\./);
+	assert.doesNotMatch(words(page({ charges: view.charges.filter((c) => c.way === "highlevel") })), /A run sold over x402/);
+	// Asked for all the same, it is not one that HighLevel charged.
+	const { db } = site({ tables: { paid_runs: [bought({ status: "sending", charge_id: null })] } });
+	assert.match(await refused({ charge: { id: bought().id, do: "cancel" } }), /There is no such run/);
+	assert.match(await refused({ charge: { id: bought().id, do: "retry" } }), /Only a charge that has not gone through/);
+	assert.equal(db.tables.paid_runs[0].status, "sending");
+});
+
+test("the page says which runs the list of charges holds, as it is read", async () => {
+	const older = Array.from({ length: 1_150 }, (_, n) => charge({ id: `older-${n}`, status: n % 2 ? "owed" : "charged", created_at: new Date(Date.parse("2026-12-01T00:00:00Z") - n * 60_000).toISOString() }));
+	const oldest = unclear({ created_at: "2026-10-01T00:00:00.000Z" });
+	const { db } = site({ tables: { paid_runs: [...older, oldest, bought({ id: RUN, created_at: "2026-10-01T00:00:00.000Z" })] } });
+	const listed = (await listPaidRuns(db.client)) ?? [];
+	assert.deepEqual([listed.filter((c) => c.status === "charged").length, listed.filter((c) => c.status === "owed").length], [50, 575], "the newest 100 of all, and every older one that is owed");
+	assert.deepEqual(listed.filter((c) => c.way === "x402").map((c) => c.id), [oldest.id], "and one of x402 of which nobody knows whether it was paid");
+	assert.match(words(page({})), /The newest 100 paid runs, and the older ones that are still running, whose charge HighLevel has not taken yet, or of which it is not known whether they were paid, at most 1,000 of those\. While a run says “Not paid yet”, no new paid run starts at its location\./);
+});
+
+// ── The page in /admin, worked in on its routes ─────────────────────────────
+
+const SET = { workflowPaid: true, workflowPaidPrices: PRICES, workflowPaidMeter: METER };
+
+/** The tab as the owner has it open. */
+async function opened(t: TestContext, over: Parameters<typeof site>[0] = {}) {
+	process.env.GHL_CLIENT_ID = "app123-client";
+	const at = site({ settings: SET, ...over });
+	const tab = await mount(t, createElement(PaidWorkflowsSection));
+	const section = (title: string) => [...tab.root.querySelectorAll("section")].find((s) => s.querySelector("h2")?.textContent === title) ?? assert.fail(`no section "${title}"`);
+	const setting = (key: string) => at.db.tables.site_settings.find((r) => r.key === key) as { value: never };
+	/** The next change is written, and then the page cannot be read any more. */
+	const lostAfterWriting = () => {
+		let written = false;
+		at.state.trouble = (table, method) => {
+			written ||= method !== "GET";
+			return written && method === "GET" && table === "ghl_workflow_backends";
+		};
+	};
+	return { ...at, ...tab, section, setting, lostAfterWriting };
+}
+
+/** The rows of the runs at this location, by its name or id. */
+const rowsAt = (root: Element, location: string) => [...root.querySelectorAll("tbody tr")].filter((tr) => tr.children[1].textContent?.includes(location));
+
+const NOT_READ_AGAIN = "That went through, but this page could not be read again. Reload it to see how things are now.";
+
+test("in the page: a save lays what was typed over the settings as they are then, not as they were when the page was read", async (t) => {
+	const { db, sent, setting, house, field, type, press, button, section, said } = await opened(t, { tables: { ghl_workflow_backends: [connection("clore", { details: { keep: "0", max: "2", cap: "50" } })] } });
+	// Another page of the owner's changed a price, the meter and the pool since.
+	setting("workflowPaidPrices").value = { ...PRICES, voice: 90_000 } as never;
+	setting("workflowPaidMeter").value = { ...METER, id: "meter-7654321" } as never;
+	house()[0].details = { keep: "0", max: "4", cap: "80" };
+	await type(field("Render a template"), "0.12");
+	await type(field("Translate text"), "");
+	await press(button("Save the prices"));
+	const { translateAi: _none, ...others } = PRICES;
+	assert.deepEqual(setting("workflowPaidPrices").value, { ...others, voice: 90_000, render: 120_000 });
+	assert.deepEqual([field("Narrate text").value, said(section("1. Prices"))], ["0.09", ["Saved."]]);
+	await type(field("Highest price"), "6");
+	await press(button("Save the meter"));
+	assert.deepEqual([setting("workflowPaidMeter").value, field("Meter id").value], [{ id: "meter-7654321", minMicros: 10_000, maxMicros: 6_000_000 }, "meter-7654321"]);
+	await type(field("Keep ready"), "1");
+	await press(button("Save"));
+	assert.deepEqual([house()[0].details.keep, house()[0].details.max, house()[0].details.cap], ["1", "4", "80"]);
+	assert.deepEqual([sent.length, db.tables.site_settings.length], [3, 3]);
+});
+
+test("in the page: a run is sold over x402 for HighLevel's price or its own, saved with the prices", async (t) => {
+	const { sent, setting, tick, field, type, press, button, section, said } = await opened(t);
+	const x402 = () => setting("workflowPaidWays")?.value as unknown;
+	const save = () => press(button("Save the prices"));
+	const own = "Translate text over x402";
+	await tick(field("Sell “Translate text” over x402"));
+	assert.equal(field(own).value, "");
+	await save();
+	assert.deepEqual([x402(), sent.length, said(section("1. Prices"))], [{ x402: { translate: null } }, 1, ["Saved."]]);
+	// Another page of the owner's gave it a price since. A price of HighLevel's typed here leaves that alone.
+	setting("workflowPaidWays").value = { x402: { translate: 70_000 } } as never;
+	await type(field("Render a template"), "0.12");
+	await save();
+	assert.deepEqual([x402(), field(own).value], [{ x402: { translate: 70_000 } }, "0.07"]);
+	await type(field(own), "0");
+	await save();
+	assert.match(said(section("1. Prices")).join(), /“Translate text over x402 \(\$\)” needs an amount in dollars above 0/);
+	assert.deepEqual(x402(), { x402: { translate: 70_000 } });
+	await type(field(own), "0.05");
+	await save();
+	assert.deepEqual(x402(), { x402: { translate: 50_000 } });
+	await type(field(own), " ");
+	await save();
+	assert.deepEqual(x402(), { x402: { translate: null } });
+	await tick(field("Sell “Translate text” over x402"));
+	assert.equal([...section("1. Prices").querySelectorAll("label")].some((l) => l.textContent?.startsWith(own)), false);
+	await save();
+	assert.equal(x402(), undefined);
+});
+
+test("in the page: a change that went through and could not be read again is not shown as one that failed", async (t) => {
+	const { db, setting, house, field, type, press, button, section, root, lostAfterWriting } = await opened(t, { tables: { ghl_workflow_backends: [connection("clore", { details: { keep: "0", max: "2" } })], paid_runs: [charge({ status: "due", attempts: 0, charge_id: null })] } });
+	const lines = (within: Element) => [...within.querySelectorAll('[role="status"], [role="alert"]')].map((m) => [m.getAttribute("role"), m.textContent]);
+	lostAfterWriting();
+	await type(field("Render a template"), "0.12");
+	await press(button("Save the prices"));
+	assert.equal((setting("workflowPaidPrices").value as WorkflowPrices).render, 120_000);
+	assert.deepEqual([lines(section("1. Prices")), field("Render a template").value], [[["status", NOT_READ_AGAIN]], "0.12"]);
+	lostAfterWriting();
+	await type(field("At most"), "5");
+	await press(button("Save"));
+	assert.equal(house()[0].details.max, "5");
+	assert.deepEqual(lines(section("4. This site's machines and AI")), [["status", NOT_READ_AGAIN]]);
+	lostAfterWriting();
+	await press([...root.querySelectorAll("button")].find((b) => b.textContent === "Cancel this charge") as HTMLButtonElement);
+	await press(button("Yes, cancel it"));
+	assert.equal(db.tables.paid_runs[0].status, "released");
+	assert.deepEqual(lines(section("Charges")), [["status", NOT_READ_AGAIN]]);
+});
+
+test("in the page: what came of cancelling a charge, or of sending it again, stands in its row, and the focus stays there", async (t) => {
+	const due = charge({ status: "due", attempts: 0, charge_id: null });
+	// The app is gone from loc2: a charge there cannot be asked about or sent.
+	const owed = charge({ id: "22222222-2222-4222-8222-222222222222", status: "owed", charge_id: null, location_id: "loc2", created_at: "2026-12-29T09:00:00.000Z", error: "HighLevel answered 400: Wallet is empty" });
+	const { db, root, press, focused, said } = await opened(t, { tables: { paid_runs: [due, owed] } });
+	const row = (location: string) => rowsAt(root, location)[0] ?? assert.fail(`no run at ${location}`);
+	const pressed = (location: string, name: string) => press([...row(location).querySelectorAll("button")].find((b) => b.textContent === name) ?? assert.fail(`no "${name}"`));
+	/** What has the focus, when it is something in this run's row. */
+	const focusAt = (location: string) => (row(location).contains(focused()) ? focused()?.textContent : null);
+
+	await pressed("North Dental", "Cancel this charge");
+	assert.equal(focusAt("North Dental"), "Keep it");
+	await pressed("North Dental", "Keep it");
+	assert.equal(focusAt("North Dental"), "Cancel this charge");
+	await pressed("North Dental", "Cancel this charge");
+	await pressed("North Dental", "Yes, cancel it");
+	assert.deepEqual([said(row("North Dental")), said(row("loc2")), focusAt("North Dental")], [["Cancelled."], [], "Cancelled."]);
+
+	await pressed("loc2", "Try again now");
+	const why = String(db.tables.paid_runs[1].error);
+	assert.notEqual(why, owed.error);
+	assert.deepEqual([said(row("loc2")), said(row("North Dental")), row("loc2").textContent?.split(why).length], [[why], [], 2], "said once, in its own row");
+	assert.equal(focusAt("loc2"), "Try again now");
+
+	// Cancelled without HighLevel being asked: the row says so too.
+	await pressed("loc2", "Cancel this charge");
+	await pressed("loc2", "Yes, cancel it");
+	assert.equal(db.tables.paid_runs[1].status, "released");
+	assert.match(row("loc2").textContent ?? "", /HighLevel could not be asked, because Action Editor is not installed at the location any more\. Should HighLevel show this charge, give it back there\./);
+	assert.deepEqual([said(row("loc2")), focusAt("loc2")], [["Cancelled."], "Cancelled."]);
+});
+
+test("in the page: on a site with a name of its own, what there is to do and the question before a charge is cancelled say that name", async (t) => {
+	const product = pageSite.publicSite();
+	const read = async (t: TestContext, name: string) => {
+		pageSite.setPublicSite({ ...product, name });
+		const { root, press } = await opened(t, { tables: { paid_runs: [charge({ status: "owed", charge_id: null, error: "HighLevel answered 400: Wallet is empty" })] } });
+		await press([...rowsAt(root, "North Dental")[0].querySelectorAll("button")].find((b) => b.textContent === "Cancel this charge") ?? assert.fail("nothing to cancel"));
+		return root.textContent ?? "";
+	};
+	const texts: string[] = [];
+	try {
+		// The choice in the step is named as options.ts names it.
+		for (const name of ["Action Editor", "Acme Video"]) await t.test(name, async (t) => void texts.push(await read(t, name)));
+	} finally {
+		pageSite.setPublicSite(product);
+	}
+	const [asProduct, own] = texts;
+	for (const part of ["5. Locations that already have Acme Video", "“Acme Video's machines (paid)” chosen under Where it runs", "in Acme Video's settings in HighLevel", "as long as Acme Video is still installed at that location"]) assert.ok(own.includes(part), part);
+	assert.equal(own.replaceAll("Acme Video", "Action Editor"), asProduct);
+	assert.doesNotMatch(own, /Action Editor/);
+});
+
+test("in the page: a cancelled run that the list leaves out from then on stays, with what came of it", async (t) => {
+	const newer = Array.from({ length: 100 }, (_, n) => charge({ id: `newer-${n}`, created_at: new Date(Date.parse("2026-12-29T12:00:00Z") + n * 1_000).toISOString() }));
+	const old = charge({ status: "due", attempts: 0, charge_id: null, location_id: "loc2" });
+	const { root, press, button, said } = await opened(t, { tables: { paid_runs: [old, ...newer] } });
+	const [row] = rowsAt(root, "loc2");
+	await press([...row.querySelectorAll("button")][0]);
+	await press(button("Yes, cancel it"));
+	assert.deepEqual([rowsAt(root, "loc2").map((tr) => said(tr)), rowsAt(root, "").length], [[["Cancelled."]], 101]);
+	await press(button("Refresh"));
+	assert.deepEqual([rowsAt(root, "loc2").length, rowsAt(root, "").length], [0, 100]);
+});
+
+test("in the page: what the owner found out about a payment over x402 is said in the run's row, however old it is", async (t) => {
+	const newer = Array.from({ length: 100 }, (_, n) => charge({ id: `newer-${n}` }));
+	const { root, press, focused, said, sent } = await opened(t, { tables: { paid_runs: [unclear({ created_at: "2026-10-01T00:00:00.000Z" }), ...newer] } });
+	const row = () => rowsAt(root, WALLET)[0] ?? assert.fail("it is gone from the list");
+	await press([...row().querySelectorAll("button")].find((b) => b.textContent === "It was paid") ?? assert.fail("no button"));
+	assert.deepEqual(sent, [{ charge: { id: unclear().id, do: "paid" } }]);
+	assert.deepEqual([said(row()), row().querySelectorAll("button").length, focused()?.textContent], [["Written down as paid."], 0, "Written down as paid."]);
+	assert.match(row().textContent ?? "", /Paid.*This site's owner looked: the payment was made\./);
+});
+
+test("in the page: runs over x402 are started again after too many brought nothing in, and what was typed stays", async (t) => {
+	Object.assign(process.env, X402_KEYS);
+	const { sent, field, type, press, button, section, said, focused, state } = await opened(t, { settings: { ...SET, ...SELLS }, tables: { ghl_workflow_backends: [CLAUDE], paid_runs: lost() } });
+	await type(field("Render a template"), "0.12");
+	const open = "Start runs over x402 again";
+	state.trouble = (table) => table === "open_paid_way";
+	await press(button(open));
+	assert.match(said(section("1. Prices")).join(), /^x402 not opened again: /);
+	state.trouble = () => false;
+	await press(button(open));
+	assert.deepEqual(sent, [{ way: { id: "x402", do: "open" } }, { way: { id: "x402", do: "open" } }], "and the prices are not saved with it");
+	assert.deepEqual([said(section("1. Prices")), focused()?.textContent], [["Runs over x402 are started again."], "Runs over x402 are started again."]);
+	assert.doesNotMatch(section("1. Prices").textContent ?? "", /no run is started|Start runs over/);
+	assert.equal(field("Render a template").value, "0.12");
+});
+
+test("in the page: an AI key's model is asked for only when it has none, and the focus goes on to what is next", async (t) => {
+	const { house, field, type, press, button, section, said, focused } = await opened(t);
+	const ai = () => section("4. This site's machines and AI");
+	const connect = async (key: string) => {
+		await type(field("Claude (Anthropic) API key"), key);
+		await press([...ai().querySelectorAll<HTMLButtonElement>('form[aria-label="AI key"] button')][0]);
+	};
+	await connect(CLAUDE_KEY);
+	assert.deepEqual(said(ai()), ["Saved. Now pick its model above."]);
+	await press(button("Pick a model"));
+	assert.ok(focused() === field("Model for paid runs"), "the list has the focus");
+	await type(field("Model for paid runs"), "claude-haiku-9");
+	await press(button("Use this model"));
+	assert.deepEqual([focused()?.textContent, house()[0].details[DEFAULT_MODEL_DETAIL]], ["Change the model", "claude-haiku-9"]);
+	await connect(CLAUDE_KEY);
+	assert.deepEqual(said(ai()).filter((line) => line.startsWith("Saved. ")), [], "its model is kept");
+	await connect(OTHER_CLAUDE_KEY);
+	assert.ok(said(ai()).includes("Saved. Now pick its model above."), "it cannot use that one");
+	await press(button("Remove the Claude (Anthropic) key"));
+	assert.deepEqual([house().length, said(ai()), focused()?.textContent], [0, ["Removed."], "Removed."]);
+});
+
+test("in the page: removing the meter is answered where it was pressed", async (t) => {
+	const { setting, press, button, section, said, focused } = await opened(t);
+	await press(button("Remove the meter"));
+	const removed = "Removed. No step is offered as a paid run without a meter.";
+	assert.deepEqual([setting("workflowPaidMeter"), said(section("3. The meter in HighLevel")), focused()?.textContent], [undefined, [removed], removed]);
+});
+
+test("each place that says how to set paid runs up says that a live version's scopes cannot be changed, and when to install again", () => {
+	const places = {
+		"the tab": words(page({})),
+		"the Webhooks tab": words(read("src/screens/admin-webhooks.tsx")),
+		"the integration's README": words(read("integrations/highlevel-workflows/README.md")),
+		"the app's setup": words(read("docs/highlevel-app.md")),
+	};
+	for (const [place, text] of Object.entries(places)) {
+		assert.match(text, /A live version's scopes cannot be changed: make a new version with both, and when it is live put its id in\s*(\{" "\} )?`?GHL_APP_VERSION_ID`? ?\((`\/admin`, )?Keys tab\) before you save a meter/, place);
+	}
+	assert.match(manifest.operatorSetup?.steps ?? "", /every location to be installed again after a meter was saved there\./);
+	assert.match(places["the integration's README"], /Uninstalling for the whole agency also turns paid runs off and removes the agency's own keys and machines; the monthly limit is kept\./);
+});
+
+test("the tab is the owner's, in every language, and asks nothing with the browser's own dialogs", () => {
+	const admin = read("src/routes/admin.tsx");
+	assert.match(admin, /\{tab === "paidRuns" && \(owner \? <PaidWorkflowsSection \/> : <OwnerNeeded \/>\)\}/);
+	for (const locale of LOCALES) assert.ok(JSON.parse(read(`lib/i18n/messages/${locale}/installSetup.json`)).admin.tabs.paidRuns, locale);
+	assert.doesNotMatch(read("src/screens/admin-paid-workflows.tsx"), /\b(confirm|alert|prompt)\(/);
+});
+
+// ── The public page ─────────────────────────────────────────────────────────
+
+const messagesOf = (locale: string) => Object.fromEntries(["workflowPrices", "highLevelWorkflows"].map((area) => [area, JSON.parse(read(`lib/i18n/messages/${locale}/${area}.json`))]));
+/** A text that is missing or does not format fails the test. */
+function localized(element: ReactElement, locale: string): string {
+	const onError = (error: Error) => {
+		throw error;
+	};
+	return words(renderToStaticMarkup(createElement(IntlProvider, { locale, messages: messagesOf(locale), timeZone: "UTC", onError } as never, element)));
+}
+const pricesPage = (prices: WorkflowPrices | null, locale = "en") => localized(createElement(WorkflowPricesScreen, { site: "Acme Video", lines: workflowPriceLines(prices) }), locale);
+/** What the page's loader answers, asked in a language. */
+const load = async (language = "en") => (await callRoute(async () => Response.json(await loadWorkflowPrices()), "/ext/workflow-prices", { headers: { "accept-language": language } })).json as unknown as Awaited<ReturnType<typeof loadWorkflowPrices>>;
+
+test("the price page: each step's price, what is never charged, what comes on top, and how to do without", () => {
+	const text = pricesPage(PRICES);
+	inOrder(text, [
+		"Prices of paid workflow runs",
+		"HighLevel charges it to the wallet it bills for the location.",
+		"What one finished run costs, in US dollars",
+		"Render a template $0.10",
+		"Transcribe a source A recording of up to 2 hours $0.20",
+		"Narrate text Up to 400 characters $0.05",
+		"Write a caption $0.06 with your own AI key $0.10 with Acme Video's AI",
+		"Generate clip ideas Up to 10 ideas $0.30 with your own AI key $1.00 with Acme Video's AI",
+		"Translate text, for each language Up to 5,000 characters $0.02",
+		"A run that fails or finds nothing is not charged.",
+		"An agency can add its own markup in HighLevel",
+		"HighLevel's own fee for premium workflow steps is separate.",
+		"Acme Video charges nothing for a step that runs on your own Hugging Face, Clore or SaladCloud account, with your own AI key",
+		"An admin of the agency opens Acme Video's settings in HighLevel. There, under “HighLevel workflows”, “Paid runs” turns paid runs on",
+		"Acme Video's machines under Where it runs, or Acme Video's AI under AI key",
+		"Write a caption and Generate clip ideas: Acme Video's AI also needs Acme Video's machines, so choose both.",
+	]);
+	// Only what has a price, with the way to choose it that is left.
+	assert.match(pricesPage({ render: 100_000, copyMachine: 60_000, clipsMachine: 300_000, clipsAi: 700_000, translateAi: 20_000 }), /(?<! and) Generate clip ideas: Acme Video's AI also needs Acme Video's machines, so choose both\./);
+	const machine = pricesPage({ copyMachine: 60_000 });
+	assert.match(machine, /Write a caption \$0\.06 with your own AI key What is never charged/);
+	assert.doesNotMatch(machine, /Acme Video's AI|Render a template/);
+	const translation = pricesPage({ translateAi: 20_000 });
+	assert.match(translation, /Right now only translation can run this way/);
+	assert.doesNotMatch(translation, /choose both/);
+	const none = pricesPage(null);
+	assert.match(none, /This site does not offer paid runs\./);
+	assert.doesNotMatch(none, /\$|What is never charged/);
+});
+
+test("the price page in every language names the limits a paid run has", () => {
+	const limits = { transcribe: (PAID_LIMITS.transcriptPieces * 50) / 3600, voice: NARRATION_CHARACTERS, clips: PAID_LIMITS.clipIdeas, translate: PAID_LIMITS.translateCharacters };
+	for (const locale of LOCALES) {
+		const { upTo } = messagesOf(locale).workflowPrices as { upTo: Record<string, string> };
+		for (const [step, limit] of Object.entries(limits)) assert.equal(Number(upTo[step].replace(/\D/g, "")), limit, `${locale} ${step}`);
+		const text = pricesPage(PRICES, locale);
+		for (const micros of workflowRunPrices(PRICES)) assert.ok(text.includes(workflowUsd(micros)), `${locale} ${workflowUsd(micros)}`);
+		assert.ok(text.includes("Acme Video") && !/\{\w+\}|Action Editor/.test(text + pricesPage(null, locale)), locale);
+		if (locale === "fr") assert.ok(/d'Acme Video/.test(text) && !/\b(de|que) Acme Video/i.test(text), text);
+	}
+});
+
+test("the price page shows prices while the switch is on, before there is a meter, and nothing while it is off", async () => {
+	const at = (over: Partial<typeof SITE_SETTING_DEFAULTS>) => setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, name: "Acme Video", ...over });
+	at({ workflowPaid: true, workflowPaidPrices: PRICES });
+	assert.deepEqual(await load(), { site: "Acme Video", lines: workflowPriceLines(PRICES), tabTitle: "Acme Video: prices of paid workflow runs", description: "What HighLevel workflow steps cost when they run on Acme Video's own machines and AI." });
+	const french = await load("fr-FR,fr;q=0.9");
+	assert.equal(french.tabTitle, "Acme Video : prix des exécutions payantes de workflows");
+	assert.match(french.description, /sur les machines et l'IA d'Acme Video\./);
+	at({ workflowPaid: false, workflowPaidPrices: PRICES });
+	assert.deepEqual((await load()).lines, []);
+	at({ workflowPaid: true });
+	assert.deepEqual((await load()).lines, []);
+});
+
+test("the price page is kept out of search engines only while it has nothing to show", async () => {
+	const { Route } = await import("../src/routes/(public)/ext/workflow-prices");
+	const head = (lines: unknown[]) => JSON.stringify((Route.options.head as (given: unknown) => unknown)({ loaderData: { lines, tabTitle: "Prices", description: "x" } }));
+	assert.deepEqual([head([]).includes("noindex"), head([{}]).includes("noindex")], [true, false]);
+});
+
+test("the price page opens for anyone, and not under the tab bar of the HighLevel pages", async () => {
+	for (const headers of [{}, { "sec-fetch-dest": "iframe" }] as Record<string, string>[]) {
+		const res = await proxy(new AppRequest("https://app.test/ext/workflow-prices", { headers }));
+		assert.deepEqual([res.status, res.headers.get("location")], [200, null]);
+	}
+	const tree = read("src/routeTree.gen.ts");
+	assert.match(tree, /'\/\(public\)\/ext\/workflow-prices': \{\s+id: '\/\(public\)\/ext\/workflow-prices'\s+path: '\/ext\/workflow-prices'\s+fullPath: '\/ext\/workflow-prices'\s+preLoaderRoute: typeof \w+\s+parentRoute: typeof rootRouteImport\s+\}/);
+	assert.match(read("src/routes/(public)/ext/workflow-prices.tsx"), /createServerFn\(\{ method: "GET" \}\)\.handler\(async \(\) => loadWorkflowPrices\(\)\)/);
+});

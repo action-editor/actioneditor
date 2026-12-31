@@ -1,6 +1,6 @@
 # Action Editor Video API (`/api/agent`)
 
-Pay-per-call video rendering (and optional social insight packs) for agents / wallets. This is the **only** paid ShotStack path — subscriptions do not include render minutes. In-app users export in the browser.
+Pay-per-call video rendering for agents / wallets, and translations by the site's own AI where the site's owner sells them. This is the **only** paid ShotStack path — subscriptions do not include render minutes. In-app users export in the browser.
 
 ## Discovery
 
@@ -14,7 +14,9 @@ Pay-per-call video rendering (and optional social insight packs) for agents / wa
 | `GET` | `/api/agent/.well-known/x402` | Canonical well-known document |
 | `GET` | `/api/agent/health` | Free liveness |
 
-For **x402scan** “Add your API”, register the origin `https://www.extendcontent.com`, or a specific paid route such as `https://www.extendcontent.com/api/agent/shotstack/render`.
+The documents name the site's address: the one its owner set, or the one they are asked at when none is set. They say what a translation costs now, and leave it out while the site does not sell it or has no AI key for it that works. A copy of a document may be up to 65 minutes old: the price in the `402` answer is the one that counts.
+
+For **x402scan** “Add your API”, register your site's address (`https://<host>`), or a specific paid route such as `https://<host>/api/agent/shotstack/render`.
 
 ## How to build `edit` JSON (for LLMs)
 
@@ -41,6 +43,63 @@ Tips: prefer `html` text with padding on vertical (9:16) videos; `title` assets 
 
 Frame extracts inherit the parent render’s `resolution` / `aspectRatio` / `size` so stills match the video canvas.
 
+## Translations
+
+`POST /api/agent/runs/translate`, paid in USDC over x402:
+
+```json
+{ "text": "Watch how we fix a leaking tap in ten minutes.", "languages": ["es", "fr"], "source": "en" }
+```
+
+- `text`: up to 5,000 characters.
+- `languages`: one or more of `en`, `es`, `fr`, `hi`, `it`, `ja`, `pt`, `zh`. Each one is paid for; one that is named twice is paid for once.
+- `source` (optional): the language the text is in. Left out, it is found.
+
+The answer has every language, or there is an error and no text:
+
+```json
+{ "runId": "0b0f8a5e-…", "results": [{ "language": "es", "text": "Mira cómo…" }, { "language": "fr", "text": "Regardez…" }] }
+```
+
+The price for a language is what the site's owner set in `/admin` → Paid workflow runs; it is in the `402` answer and in the documents above. A request without a body is quoted for one language.
+
+The payment is checked first, and collected only when the translation is there. If your connection ends before that, the run is let go and nothing is charged. The answer comes once and is not kept: if your connection ends after the payment was collected, it cannot be asked for again.
+
+### What the answers mean
+
+Only a `200` has the translation. A payment pays for one run, so sending the same request with the same payment again never runs or charges anything a second time: it is the way to find out what became of a payment.
+
+| Status | What it means | What to do |
+| --- | --- | --- |
+| `400` | The body does not fit, or the payment can be read in more than one way: its `payload` has to have exactly one of `authorization`, `permit2Authorization` and `transaction`, with one `from` and one `nonce`. `error` says which. Nothing was charged | Correct it |
+| `402`, you sent no payment | The price, in the `PAYMENT-REQUIRED` header | Sign a payment for it |
+| `402`, you sent one | The payment was not taken, and nothing was run. `reason` says why, and the header has the price of now | See below |
+| `404` | Translations are not sold on this site | |
+| `408` | The connection ended before the payment was collected. Nothing was charged | As after `503` |
+| `409` | The payment was used for a run on this site already. Nothing was run again | `payment` says what became of it: see below |
+| `429` | 5 runs of this wallet are going on, or 5 of its runs in the last 24 hours gave nothing or were not paid for, and it did not pay for more than those. Nothing was charged | `error` says which. Wait until a run has ended, or a day |
+| `500`, `error` is `Settlement failed` | The translation was made, but the payment was not confirmed, so you do not get it. The payment may have been made all the same | Send the same request with the same payment again before you sign another one: `409` says what became of it |
+| `500`, anything else | The payment could not be checked. Nothing was run or charged | Send the same request with the same payment again in a minute |
+| `503` | Nothing was charged. `error` says why: the translation failed, this site has no AI that works, something could not be read, or this site starts no more runs because too many are going on or were not paid for | When `error` says that the text is too long, shorten it. Else try again later, with the same payment. `409` with `not_collected` says that it takes a new one |
+| None, your connection ended | The translation may have been made and paid for | Send the same request with the same payment again. `409` says what became of it. If the first one had not arrived, the run is made now |
+
+A `402` to a request with a payment, by its `reason`:
+
+- `requirements_mismatch`: the price changed since you signed, or the payment was signed for another order. Sign one for the price in the header.
+- one that ends in `nonce_already_used`: the payment was made before, but not for a run on this site. Look at the wallet before you sign another one.
+- any other, `insufficient_funds` for example: the payment cannot be made as it is.
+
+A `409` has `payment`, and `runId`, the run it was used for:
+
+| `payment` | What became of it | What to do |
+| --- | --- | --- |
+| `in_progress` | The run is not over. Its answer goes to the request that started it | Wait for that. If its connection ended, ask again later: after half an hour at the latest it is one of the others |
+| `collected` | It was collected. The answer was sent once and is not kept | If no answer reached you, ask the site's owner for the money back and name the `runId` |
+| `not_collected` | It was not collected, and it will not be | Sign a new payment for another run |
+| `unknown` | The payment service did not say whether it was made | Look at the wallet before you sign another one |
+
+The run's id is also in the `X-Request-ID` header of the answer that ended it, `500` and `503` included.
+
 ## Endpoints
 
 | Method | Path | Auth / price |
@@ -53,10 +112,8 @@ Frame extracts inherit the parent render’s `resolution` / `aspectRatio` / `siz
 | `POST` | `/api/agent/shotstack/render/{id}/frames` | SIWX; **stage only**, free |
 | `POST` | `/api/agent/shotstack/frames` | Paid **$0.002×N** (production) |
 | `GET` | `/api/agent/shotstack/render/{id}` | SIWX (owner only); includes `frames[]` for video jobs |
-| `POST` | `/api/agent/social/run` | Paid tier by pack slug |
-| `GET` | `/api/agent/social/run/{id}` | SIWX (owner only) |
-
-Social pack slugs: `tiktok.profile`, `instagram.profile`, `x.profile`, `instagram.views`.
+| `POST` | `/api/agent/runs/translate` | Paid for each language, at the site's price; only where it is sold |
+| `POST` | `/api/agent/checkout` | Paid: a plan of the site, `{ "productId", "email" }`. A monthly plan is a prepaid month |
 
 ### Frames body examples
 
@@ -88,6 +145,7 @@ Without the CDP + payee vars, non-discovery agent routes return `503`.
 
 ## Notes
 
-- Ownership is stored in `public.agent_jobs` keyed by wallet.
+- Ownership of a render is stored in `public.agent_jobs` keyed by wallet. A translation is a row of `public.paid_runs`, which `/admin` → Paid workflow runs lists.
+- Which runs of the site's own machines and AI are sold here, and how to add one: `docs/developers/selling-runs.md`.
 - Example client: `npx agentcash fetch https://<host>/api/agent/shotstack/render -m POST -b '{"edit":{...},"duration_seconds":60}'`
 - Local E2E: `node scripts/agentcash-test-slideshow.mjs` (add `--frames` for stage stills; `--paid` for production video).

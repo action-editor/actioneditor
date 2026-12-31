@@ -2660,6 +2660,34 @@ test("the 3060 browser editor transcribes when no Salad replica is heartbeating"
 		quantumSec: 0,
 	});
 	assert.equal(waited.users[0]?.userId, "a", "a transcript left waiting goes to the 3060 too");
+	/** The same transcript, 46 s old, while the transcribe machine is quiet for `ms` more. */
+	const whileQuiet = (ms: number, over: Partial<MachineView> = {}, asks = editor, args: Record<string, unknown> = {}) =>
+		assignForInstance({
+			instanceId: asks.instanceId,
+			machine: asks,
+			machines: [asks, { ...replica, quietUntil: now + ms, ...over }],
+			occupancy: [],
+			interactiveJobs: [{ ...job, args: { ...job.args, ...args }, createdAt: now - 46_000 }],
+			backgroundJobs: [],
+			now,
+			quantumJobs: 1,
+			quantumSec: 0,
+		}).users.length;
+	assert.equal(whileQuiet(14_000), 0, "a machine that is quiet is free: it asks for the transcript in a moment");
+	assert.equal(whileQuiet(0), 1, "its time is over and it did not take it");
+	// The site calls a quiet machine only for a job it may take: one that may not is not waited for.
+	for (const [why, over] of [
+		["it is kept for somebody else", { dedicatedUserId: "b" }],
+		["it is switched off", { enabled: false }],
+		["it is not given transcripts, which it got stuck on", { heldLanes: ["transcribe"] }],
+	] as Array<[string, Partial<MachineView>]>) {
+		assert.equal(whileQuiet(200_000, over), 1, why);
+	}
+	assert.equal(whileQuiet(200_000, {}, editor, { __instanceId: editor.instanceId }), 1, "the job names the editor");
+	const pod: MachineView = { ...editor, instanceId: "runpod-a", provider: "runpod", dedicatedUserId: "a" };
+	assert.equal(whileQuiet(200_000, {}, pod, { __instanceId: pod.instanceId }), 1, "it is held for the person's own machine");
+	assert.equal(whileQuiet(200_000, {}, pod), 1, "their own does not wait: nobody calls the site's machine for a person whose plan does not cover the job");
+	assert.equal(whileQuiet(200_000, { dedicatedUserId: "a" }), 0, "one that is kept for this person is called for it");
 	const alone = assignForInstance({
 		instanceId: editor.instanceId,
 		machine: editor,
@@ -3122,6 +3150,15 @@ test("the full editor is preferred over the light image", () => {
 		quantumSec: 0,
 	});
 	assert.equal(onFull.users[0]?.userId, "a");
+	/** Whether the person's own free Space is given the export while this other editor is up. */
+	const onOwnSpace = (other: MachineView, args: Record<string, unknown> = {}) => {
+		const space: MachineView = { ...light, instanceId: "hfspace-a", provider: "hf_space", dedicatedUserId: "a" };
+		return assignForInstance({ instanceId: space.instanceId, machine: space, machines: [other, space], occupancy: [], interactiveJobs: [{ ...job, args }], backgroundJobs: [], now, quantumJobs: 1, quantumSec: 0 }).users.length === 1;
+	};
+	const held = { __instanceId: "hfspace-a" };
+	assert.deepEqual([onOwnSpace(full), onOwnSpace(full, held)], [false, true], "it leaves its owner's work to a full editor of ours, but not what is held for it");
+	const theirs: MachineView = { ...full, instanceId: "runpod-b", provider: "runpod", dedicatedUserId: "b" };
+	assert.deepEqual([onOwnSpace(theirs), onOwnSpace(theirs, held)], [true, true], "another person's own machine never does this one's work");
 });
 
 test("editor images place SVG markup and canvas tools; chrome image gen stays on the full editor", () => {
@@ -3565,6 +3602,12 @@ test("two 3090s cannot both claim the same video", async () => {
 		}).action,
 		"write",
 	);
+	// The box that lost it does not fail it there. A video it finished all the same is taken.
+	const late = (nextStatus: string, over = {}) => workerJobWriteGate({ nextStatus, rowStatus: "running", heldBy: "gpu-a", caller: "gpu-b", ...over }).action;
+	assert.equal(late("error"), "skip");
+	assert.equal(late("done"), "write");
+	assert.equal(late("error", { caller: "gpu-a" }), "write");
+	assert.equal(late("error", { heldBy: null }), "write");
 
 	const pending = read("app/api/worker/pending/route.ts");
 	assert.match(

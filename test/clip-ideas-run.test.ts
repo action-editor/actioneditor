@@ -66,6 +66,35 @@ test("the run reads through its port, saves the ideas, links them, then labels t
 	assert.deepEqual(out.links, ["L"]);
 });
 
+test("in a workflow, a question the key fails on after the ideas are saved does not fail the job, and this site's own key is asked none", async () => {
+	const { OwnKeyError } = await import("../lib/llm/own-keys/client");
+	const { asExtra, jobKeyFor, withJobKey } = await import("../lib/llm/own-keys/job-key");
+	/** The key fails on this question, as completeViaJobKey leaves it. */
+	const failed = () => {
+		const key = jobKeyFor("clipping");
+		assert.ok(key);
+		key.failed = new OwnKeyError("out of credit", "rate_limited", 429);
+		return key.failed;
+	};
+	const run = async (key: Record<string, unknown>) => {
+		const calls: string[] = [];
+		const labelCards = async () => {
+			calls.push("cards");
+			throw failed();
+		};
+		const out = await withJobKey({ pass: "p", use: "clipping", provider: "anthropic", model: "m", workflow: true, ...key }, () =>
+			runClipIdeasOnTranscript({ ...base, workflow: true, mix: { maxClipsBrand: 0 }, port: fakePort(calls, { labelCards }) }),
+		);
+		assert.equal(out.count, 0);
+		return calls;
+	};
+	assert.deepEqual(await run({}), ["signals", "save:0:none", "links", "cards"]);
+	assert.deepEqual(await run({ house: true }), ["signals", "save:0:none", "links"]);
+	// One that failed before the ideas were saved still ends the job.
+	const claim = { pass: "p", use: "clipping", provider: "anthropic", model: "m", workflow: true };
+	await assert.rejects(withJobKey(claim, async () => (failed(), await asExtra("clipping", async () => "fine"))), /out of credit/);
+});
+
 /** The least a JSON schema allows: a model that always answers, and says nothing. */
 function leastOf(schema: Record<string, unknown>): unknown {
 	if (Array.isArray(schema.enum)) return schema.enum[0];
@@ -130,7 +159,7 @@ test("a slow model reads the talk once, is asked for the picks the count needs, 
 	assert.ok(usual.calls.includes("cards"));
 	const page = readFileSync("packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "utf8");
 	assert.match(page, /const slowModel = isOwnMachineLanguageJob\("clip_generate_ideas", args\) && \(await stillsTakeMinutesHere\(\)\.catch\(\(\) => false\)\);/);
-	assert.match(page, /pairs\.length === 0 \|\| slowModel/);
+	assert.match(page, /pairs\.length === 0 \|\| slowModel \|\| jobKeyFor\("clipping"\)\?\.house\)/);
 });
 
 test("a timeline it waited on is read and kept; one it gave up on is used if it finished", async () => {
@@ -186,7 +215,7 @@ test("a queued job's clip ideas run on the page through the shared core; the fil
 	const run = read("packages/actioneditor-editor/services/clip-ideas-browser-run.ts");
 	assert.match(run, /return runClipIdeasOnTranscript\(\{/);
 	assert.match(run, /await runAccountCards\(file, askRunModelStructured/);
-	assert.match(run, /const typed = await typeClipLinkPairs\(pairs\);/);
+	assert.match(run, /const typed = await asExtra\("clipping", \(\) => typeClipLinkPairs\(pairs\)\);/);
 	const handlers = read("packages/actioneditor-editor/services/mcp-relay-handlers.ts");
 	assert.match(handlers, /const queuedJobId = currentRelayJobId\(\);\n\tif \(queuedJobId\) \{/);
 	assert.match(handlers, /sceneTimeline: \(timelineArgs, stop\) => mediaUnderstand\(timelineArgs, sceneProgress, stop \?\? signal\),/);

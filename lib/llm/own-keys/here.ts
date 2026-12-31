@@ -199,7 +199,9 @@ export function completeWithOwnKeyHere(
  */
 function jobAnswer(use: OwnKeyUse): OwnKeyAnswer | null {
 	const key = jobKeyFor(use);
-	return key ? { provider: key.provider, model: key.model, place: "job", ...(key.workflow ? { workflow: true as const } : {}) } : null;
+	return key
+		? { provider: key.provider, model: key.model, place: "job", ...(key.workflow ? { workflow: true as const } : {}), ...(key.house ? { house: true as const } : {}) }
+		: null;
 }
 
 export function _resetOwnKeysHereForTests(): void {

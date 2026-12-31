@@ -25,11 +25,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { entitlementsEnforced, hasFeatureFor } from "@/lib/plan/entitlements-read";
 import { isSidecarTool, shouldStampComfyJob } from "@/lib/fleet/features";
-import { fleetFeatureForJob, isPlatformJob } from "@/lib/job/requirements";
+import { fleetFeatureForJob, isPlatformJob, trialCreditsForJob } from "@/lib/job/requirements";
 import { syncDomainOnJobEnd } from "@/lib/mcp/job-domain-sync";
 import type { Feature } from "@/lib/plan/grants";
 import { chargesKeyedOnContent } from "@/lib/fleet/trial-credit-ref";
-import { trialCoversJob } from "@/lib/plan/trial-credits";
+import { cloudCreditsUsable, trialCoversJob } from "@/lib/plan/trial-credits";
 import { FEATURE_COPY } from "@/lib/plan/upgrade-offers";
 import { splitOwnKeyJobs } from "@/lib/llm/own-keys/job-gate";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
@@ -53,6 +53,10 @@ type TrialCheck = typeof trialCoversJob;
 /** The credit spend the gate uses: a transcription's credit follows the file's content. */
 const spendTrial: TrialCheck = (job) => trialCoversJob(job, { keyCharges: chargesKeyedOnContent });
 
+/** Whether the owner has credits that may pay for the job. It spends none; what cannot be read counts as yes, and the machine's ask finds out. */
+const creditsLeft: TrialCheck = async (job) =>
+	!!job.id && trialCreditsForJob(job.tool, job.args, job.id) !== null && (await cloudCreditsUsable(job.userId).catch(() => true));
+
 /** Jobs a trial credit already covers: boxes poll every few seconds. */
 const TRIAL_TTL_MS = 60 * 60_000;
 const trialCovered = new Map<string, number>();
@@ -62,6 +66,8 @@ async function coveredByTrial(job: GateJob, trial: TrialCheck): Promise<boolean>
 	const at = trialCovered.get(job.id);
 	if (at && Date.now() - at < TRIAL_TTL_MS) return true;
 	if (!(await trial(job))) return false;
+	// Nothing is paid yet.
+	if (trial === creditsLeft) return true;
 	if (trialCovered.size > 5_000) trialCovered.clear();
 	trialCovered.set(job.id, Date.now());
 	return true;
@@ -177,8 +183,8 @@ export async function splitFleetJobs<T extends GateJob>(
 	const split = await ownKeyJobs(jobs);
 	const ownKeyed = new Set([...split.keyed].filter((job) => !hasWorkflowKeyArg(job.args)));
 	jobs = split.offered;
-	// A HighLevel workflow's job goes to its scope's own machine only, and runs there on
-	// their backend: no plan check, no credit, no trial (lib/fleet/workflow-stamp.ts).
+	// A HighLevel workflow's job goes to the machine its stamp names only: its scope's own, or this
+	// site's for a run HighLevel's wallet pays for. No plan check, no credit, no trial (lib/fleet/workflow-stamp.ts).
 	jobs = jobs.filter((job) => workflowJobAllowed(machine, job.args, job.userId));
 	if (isWorkflowMachineId(machine.instanceId)) return { allowed: jobs, refused: [], trialJobIds, ownKeyed };
 	jobs = jobs.filter((job) => boxBelongsToUser(machine, job.userId) || !ownerMachineTakes(job));
@@ -206,14 +212,32 @@ export async function splitFleetJobs<T extends GateJob>(
 		}
 		// Not known to be covered and its credits unreadable: wait, unfailed.
 		if (verdict.held) return;
-		logOnce(
-			{ jobId: job.id ?? null, userId: job.userId, tool: job.tool, feature: verdict.feature },
-			machine.instanceId,
-		);
+		if (machine !== SHARED_MACHINE) {
+			logOnce({ jobId: job.id ?? null, userId: job.userId, tool: job.tool, feature: verdict.feature }, machine.instanceId);
+		}
 		if (enforced) refused.push({ job, feature: verdict.feature });
 		else allowed.push(job);
 	});
 	return { allowed, refused, trialJobIds, ownKeyed };
+}
+
+/** A machine that is nobody's own. */
+const SHARED_MACHINE: GateMachine = { instanceId: "" };
+
+/**
+ * Of these jobs, the ones that a machine which is not their person's own has to ask for: it is given them, or its ask
+ * ends them, because the plan does not cover them and only a machine can run them. The others wait for the person's
+ * tab or their own machine. Nothing is spent here and no job is failed. It decides whether a machine is called, and
+ * whether it may be quiet (./job-offer.ts, ./quiet-wake.ts).
+ */
+export async function jobsForSharedMachines<T extends GateJob>(jobs: T[], ownerMachineTakes?: (job: T) => boolean): Promise<Set<T>> {
+	const { allowed, refused } = await splitFleetJobs(jobs, SHARED_MACHINE, hasFeatureFor, creditsLeft, ownerMachineTakes);
+	return new Set([...allowed, ...refused.map(({ job }) => job).filter((job) => !tabCanRun(job.tool, job.args))]);
+}
+
+/** Of these jobs, the ones that no plan, credit or key of their person covers on a machine that is not their own. Nothing is spent. */
+export async function uncoveredJobs<T extends GateJob>(jobs: T[], ownerMachineTakes?: (job: T) => boolean): Promise<Array<{ job: T; feature: Feature; backendOff?: true }>> {
+	return (await splitFleetJobs(jobs, SHARED_MACHINE, hasFeatureFor, creditsLeft, ownerMachineTakes)).refused;
 }
 
 /** The jobs this box may be handed. */

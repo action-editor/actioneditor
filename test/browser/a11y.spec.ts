@@ -34,6 +34,8 @@ const PARTS = [
 	"own-ai-keys",
 	"own-models",
 	"clip-settings",
+	"workflows-card",
+	"paid-runs",
 ];
 
 /** What GET /api/keys answers for an admin inside HighLevel. */
@@ -58,6 +60,36 @@ const KEYS = {
 		canEditCompany: true,
 		hasAgency: true,
 		remote: null,
+	},
+};
+
+/** What GET /api/highlevel-workflows/settings answers for an agency's admin: paid runs on, and a charge that has not gone through. */
+const WORKFLOWS = {
+	configured: true,
+	pauses: true,
+	triggers: [{ key: "video_ready", name: "Video ready for review", workflows: 1 }],
+	actions: [{ key: "render_template", name: "Render a template", runsThisMonth: 3 }],
+	runsThisMonth: 3,
+	limits: [{ scope: "company", userId: null, userEmail: null, monthlyRuns: 500 }],
+	canEditLocation: true,
+	canEditCompany: true,
+	hasAgency: true,
+	recentRuns: [
+		{ id: "r1", kind: "action", key: "render_template", status: "done", error: null, createdAt: "2026-12-29T10:00:00.000Z", paid: true },
+		{ id: "r2", kind: "action", key: "narrate", status: "limit", error: "Test limit", createdAt: "2026-12-29T09:00:00.000Z" },
+	],
+	backends: [
+		{ scope: "location", provider: "huggingface", keyId: null, keyName: null, accountName: "acme", hint: "…cccc", status: "ok", message: null, details: { space: "acme/worker" }, updatedAt: "" },
+		{ scope: "company", provider: "clore", keyId: null, keyName: null, accountName: null, hint: "…dddd", status: "needs_reconnect", message: "Test refusal", details: { keep: "0", max: "2", note: "Test note" }, updatedAt: "" },
+	],
+	payer: { effective: "agency", location: null, company: null },
+	paid: {
+		on: true,
+		agencyOn: true,
+		here: null,
+		pricesUrl: `${HARNESS_ORIGIN}/ext/workflow-prices`,
+		offers: { machine: true, ai: true, kinds: ["writing", "render", "voice"], both: ["write_social_copy", "generate_clip_ideas"] },
+		money: { capMicros: 50_000_000, spentMicros: 12_340_000, owedMicros: 1_500_000, prices: [{ key: "render", micros: 100_000 }, { key: "copyMachine", micros: 60_000 }, { key: "copyAi", micros: 40_000 }] },
 	},
 };
 
@@ -94,6 +126,8 @@ test.beforeAll(async () => {
 		banner: {
 			js: "globalThis.process = globalThis.process || { env: { NODE_ENV: 'development' } };",
 		},
+		// Vite's build values, which the /admin pages read as they load.
+		define: { "import.meta.env": "{}" },
 		loader: { ".css": "text" },
 		logLevel: "silent",
 		...specBundleOutput("a11y"),
@@ -129,6 +163,9 @@ for (const theme of ["light", "dark"] as const) {
 				contentType: "application/json",
 				body: JSON.stringify({ shares: [{ id: "share-out", user_id: "u2", user_name: "Dana Lee", user_email: "dana@example.com", in_use: true, share_bucket: false, share_space: false, uses: 14, created_at: "" }] }),
 			}),
+		);
+		await page.route(`${HARNESS_ORIGIN}/api/highlevel-workflows/settings**`, (route) =>
+			route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(WORKFLOWS) }),
 		);
 		await page.route("https://huggingface.co/api/models/example/Small-GGUF**", (route) =>
 			route.fulfill({
@@ -219,6 +256,19 @@ for (const theme of ["light", "dark"] as const) {
 		const clipSettings = page.locator("[data-a11y-part='clip-settings']");
 		await expect(clipSettings.getByRole("spinbutton", { name: "Seconds" })).toBeVisible();
 		await expect(clipSettings.getByRole("slider", { name: "Background opacity" })).toHaveValue("60");
+		// The Workflows card inside HighLevel: both switches of paid runs and the monthly limit by their names, and the amounts.
+		const workflows = page.locator("[data-a11y-part='workflows-card']");
+		await expect(workflows.getByRole("spinbutton", { name: "Monthly limit in US dollars" })).toHaveValue("50");
+		await expect(workflows).toContainText("$12.34");
+		await expect(workflows.getByRole("link", { name: "See the prices" })).toBeVisible();
+		// Paid workflow runs: what is missing, and each run's button named by what it does.
+		const paidRuns = page.locator("[data-a11y-part='paid-runs']");
+		await expect(paidRuns.getByTestId("paid-missing").getByRole("listitem")).toHaveCount(1);
+		await expect(paidRuns.getByRole("checkbox", { name: /Offer paid workflow runs on this site/ })).toBeChecked();
+		await expect(paidRuns.getByRole("group", { name: "Also sold over x402" }).getByRole("checkbox")).toBeChecked();
+		await expect(paidRuns.getByRole("table").getByRole("row")).toHaveCount(5);
+		await expect(paidRuns.getByRole("button", { name: "Start runs over x402 again" })).toBeVisible();
+		await expect(paidRuns.getByRole("button", { name: /^It was (not )?paid/ })).toHaveCount(2);
 		// Contrast measured mid-fade is a blend of two colours: wait for the panels to settle.
 		await page.waitForFunction(() => document.getAnimations().every((a) => a.playState !== "running"), null, {
 			timeout: 10_000,

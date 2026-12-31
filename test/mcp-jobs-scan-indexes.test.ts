@@ -35,7 +35,8 @@ test("the served queries still have the shape the predicates rely on", () => {
 	assert.match(read("app/api/worker/jobs/route.ts"), /\.eq\("args->>__parentJobId", body\.jobId\)/);
 	assert.match(read("lib/mcp/job-cancel.ts"), /\.eq\("args->>__parentJobId", opts\.jobId\)/);
 	const pending = read("app/api/worker/pending/route.ts");
-	assert.match(pending, /\.eq\("status", "pending"\)\s*\.order\("queue_position", \{ ascending: true, nullsFirst: false \}\)\s*\.order\("created_at", \{ ascending: true \}\)/);
-	assert.match(pending, /\.eq\("status", "error"\)\s*\.gte\("updated_at", errorSince\)/);
+	assert.match(pending, /let rows = supabase\.from\("mcp_jobs"\)\.select\("[^"]+"\)\.eq\("status", "pending"\);/);
+	assert.match(pending, /: rows\.order\("queue_position", \{ ascending: true, nullsFirst: false \}\)\.order\("created_at", \{ ascending: true \}\);/);
+	assert.match(read("lib/mcp/job-staleness.ts"), /\.eq\("status", "error"\)\s*\.gte\("updated_at", errorSince\)/);
 	assert.match(pending, /\.eq\("status", "running"\)\s*\.in\("tool", \[\.\.\.SALAD_TRANSCRIBE_TOOLS, \.\.\.SALAD_VISION_TOOLS\]\)/);
 });

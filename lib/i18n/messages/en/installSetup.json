@@ -181,7 +181,8 @@
 			"payments": "Payments & email",
 			"tutorials": "Tutorials",
 			"ai": "Site AI",
-			"emails": "Plan emails"
+			"emails": "Plan emails",
+			"paidRuns": "Paid workflow runs"
 		},
 		"signInButton": "Sign in",
 		"saved": {

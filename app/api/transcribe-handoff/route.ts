@@ -2,6 +2,7 @@ import { cookies } from "@/src/web/request";
 import type { AppRequest } from "@/src/web/http";
 import { featureAllowed, UpgradeRequiredError } from "@/lib/plan/entitlements-read";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { offerJob } from "@/lib/fleet/job-offer";
 import { fleetFeatureForJob, trialCreditsForJob } from "@/lib/job/requirements";
 import { requestIp, trialAdmission } from "@/lib/plan/trial-credits";
 import { BACKGROUND_REQUEST_HEADER, formatTrialNote, TRIAL_NOTE_HEADER } from "@/lib/plan/upgrade-offers";
@@ -11,6 +12,9 @@ import { transcribeStatusMessage } from "@/lib/transcript/status";
 import { assertFileJob } from "@/lib/mcp/file-job-reach";
 import { syncDomainOnJobEnd } from "@/lib/mcp/job-domain-sync";
 import { McpToolError } from "@/lib/mcp/types";
+import { hasWorkflowStamp, withoutWorkflowStamps } from "@/lib/mcp/workflow-args";
+import { WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
+import { WORKFLOW_KEY_ARG } from "@/lib/llm/own-keys/job-tools";
 
 const LOCAL_DROP_ERROR = "Stopped in the local browser";
 
@@ -18,6 +22,10 @@ const LOCAL_DROP_ERROR = "Stopped in the local browser";
  * A transcription running in the open tab. While the tab heartbeats, the job
  * stays here. If the window closes, release puts it back on the queue so the
  * cloud machine continues from the chunks already saved.
+ *
+ * Never a HighLevel workflow's: a tab's own job takes none of its stamps
+ * (lib/mcp/workflow-args.ts), and a job that has one runs on the machine it was
+ * queued for, so no action here changes it.
  */
 
 async function getInternalUser() {
@@ -54,7 +62,7 @@ export async function POST(request: AppRequest) {
 
 	if (action === "start") {
 		const tool = String(body.tool ?? "");
-		const args = body.args ?? {};
+		const args = withoutWorkflowStamps(body.args ?? {});
 		if (!isSaladTranscribeTool(tool)) {
 			return Response.json({ error: "unsupported tool" }, { status: 400 });
 		}
@@ -95,6 +103,15 @@ export async function POST(request: AppRequest) {
 	const jobId = String(body.jobId ?? "");
 	if (!jobId) return Response.json({ error: "jobId required" }, { status: 400 });
 
+	const readArgs = () => supabase.from("mcp_jobs").select("args").eq("id", jobId).eq("user_id", userId).maybeSingle();
+	const first = await readArgs();
+	const { data: named, error: unread } = first.error ? await readArgs() : first;
+	// The tab says "finish" once and reads no answer (lib/transcript/handoff-client.ts), so that one goes on below.
+	if (unread && action !== "finish") return Response.json({ error: unread.message }, { status: 500 });
+	if (hasWorkflowStamp(named?.args)) {
+		return Response.json({ error: "This job is a HighLevel workflow step's: it runs on that workflow's own machine, not in a tab. Nothing was changed." }, { status: 403 });
+	}
+
 	if (action === "release") {
 		const { data: row } = await supabase
 			.from("mcp_jobs")
@@ -130,17 +147,15 @@ export async function POST(request: AppRequest) {
 				return Response.json({ ok: false, trialOffer: credits });
 			}
 			if (credits) {
+				const onTrial = { ...args, __workerOnly: true, __trial: true };
 				const { error } = await supabase
 					.from("mcp_jobs")
-					.update({
-						status: "pending",
-						args: { ...args, __workerOnly: true, __trial: true },
-						updated_at: new Date().toISOString(),
-					})
+					.update({ status: "pending", args: onTrial, updated_at: new Date().toISOString() })
 					.eq("id", jobId)
 					.eq("user_id", userId)
 					.eq("status", "running");
 				if (error) return Response.json({ error: error.message }, { status: 500 });
+				offerJob({ id: jobId, tool, userId, args: onTrial });
 				return Response.json(
 					{ ok: true },
 					{
@@ -171,17 +186,16 @@ export async function POST(request: AppRequest) {
 			return new UpgradeRequiredError(fleetFeatureForJob(String(row.tool ?? ""), args)).toResponse();
 		}
 		const { __workerOnly: _workerOnly, ...tabArgs } = args;
+		const next = cloud ? { ...args, __workerOnly: true } : tabArgs;
 		const { error } = await supabase
 			.from("mcp_jobs")
-			.update({
-				status: "pending",
-				args: cloud ? { ...args, __workerOnly: true } : tabArgs,
-				updated_at: new Date().toISOString(),
-			})
+			.update({ status: "pending", args: next, updated_at: new Date().toISOString() })
 			.eq("id", jobId)
 			.eq("user_id", userId)
 			.eq("status", "running");
 		if (error) return Response.json({ error: error.message }, { status: 500 });
+		// Without the plan, the only machine this calls is the person's own.
+		offerJob({ id: jobId, tool, userId, args: next });
 		return Response.json({ ok: true });
 	}
 
@@ -217,7 +231,7 @@ export async function POST(request: AppRequest) {
 	}
 
 	if (action === "finish") {
-		const { error } = await supabase
+		let write = supabase
 			.from("mcp_jobs")
 			.update({
 				status: "done",
@@ -226,6 +240,9 @@ export async function POST(request: AppRequest) {
 			.eq("id", jobId)
 			.eq("user_id", userId)
 			.eq("status", "running");
+		// The row could not be read: written all the same, but to no workflow's job.
+		if (unread) write = write.is(`args->>${WORKFLOW_MACHINE_ARG}`, null).is(`args->>${WORKFLOW_KEY_ARG}`, null);
+		const { error } = await write;
 		if (error) return Response.json({ error: error.message }, { status: 500 });
 		return Response.json({ ok: true });
 	}

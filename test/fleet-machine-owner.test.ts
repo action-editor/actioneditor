@@ -130,11 +130,11 @@ test("the pending route checks the owner before it mints a session's authorize U
 	assert.match(route, /filterForMachine\(machine, assigned\.comfyJobs\)/);
 	assert.match(route, /filterForMachine\(machine, assigned\.transcribeJobs\)/);
 	// The row's own owner and provider, never the shared-box fallback's.
-	assert.match(route, /select\("image_tag, image_family, llm_tier, provider, dedicated_user_id"\)/);
+	assert.match(route, /provider: \(imageRow\?\.provider as string \| null\) \?\? null,\s*dedicatedUserId: \(imageRow\?\.dedicated_user_id as string \| null\) \?\? null,/);
 	assert.match(route, /dedicatedUserId: owner\.dedicatedUserId \?\? null/);
 	// A user's machine reads only its owner's rows.
 	assert.match(route, /ownRows\(rawJobs \?\? \[\]\)/);
-	assert.match(route, /ownRows\(erroredRaw \?\? \[\]\)/);
+	assert.match(route, /ownRows\(await failedJobsToRunAgain\(supabase, now\)\)/);
 	assert.match(route, /ownRows\(runningTranscribeRaw \?\? \[\]\)/);
 });
 

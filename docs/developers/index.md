@@ -104,6 +104,7 @@ A clip that a plugin draws exists only where that plugin is running. This is the
 | Files | account stores | `lib/storage/account/index.ts` | A site's code: an `integrations/<id>` folder | [Storage](/developers/storage) |
 | Templates | template sources | `lib/template/sources/index.ts` | A site's code (not yet wired to a gallery) | [Templates](/developers/templates) |
 | Templates | template packs | `lib/template/packs.ts` | Anyone the site allows, as data; the owner approves | [Templates](/developers/templates) |
+| Paid runs | ways to sell a run | `lib/site/paid-ways.ts` | A site's code: an entry, and an `integrations/<id>` folder | [Selling runs](/developers/selling-runs) |
 
 ## The three rules
 

@@ -12,6 +12,7 @@ import {
 	type MachineView,
 	type OccupancyRow,
 } from "@/lib/fleet/types";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 
 export const QWEN9_CHAT_MAX_TOKENS = 1024;
 export const QWEN9_CHAT_TEMPERATURE = 0.3;
@@ -58,9 +59,11 @@ function isReachable(m: MachineView, now: number): boolean {
 
 /**
  * In-Chrome Qwen 3.5 9B. Idle or already in Chrome is fine — /v1/llm opens
- * Chrome. Llama mode and Comfy own the GPU for something else.
+ * Chrome. Llama mode and Comfy own the GPU for something else. A HighLevel
+ * workflow machine runs only jobs stamped for it, and a chat carries no stamp.
  */
 export function isQwen9ChromeBox(m: MachineView, now: number): boolean {
+	if (isWorkflowMachineId(m.instanceId)) return false;
 	if (!isReachable(m, now)) return false;
 	if (m.gpuMode === "comfy" || m.gpuMode === "llm") return false;
 	if (!isFullEditor(m)) return false;

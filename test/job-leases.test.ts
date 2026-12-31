@@ -497,6 +497,8 @@ test("a release object goes to release_mcp_job; release: true keeps the clip-ide
 		notBeforeMs: 15_000,
 		argsPatch: { __x: 1 },
 	});
+	// A machine cannot take a HighLevel workflow's stamps off the job it gives back, nor put others on it.
+	assert.deepEqual(parseRelease({ epoch: 3, argsPatch: { __x: 1, __workflowMachine: null, __workflowKey: "typed" } })?.argsPatch, { __x: 1 });
 	const calls: Array<[string, Record<string, unknown>]> = [];
 	const rpc = async (fn: string, params: Record<string, unknown>) => {
 		calls.push([fn, params]);

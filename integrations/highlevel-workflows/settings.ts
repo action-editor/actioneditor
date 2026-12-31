@@ -9,9 +9,10 @@
  */
 
 import { randomBytes } from "node:crypto";
+import { type MachineSetting, missingForMachines, noMachinesYet } from "@/lib/fleet/own-cloud";
 import { keyedScopeId } from "@/lib/fleet/workflow-stamp";
-import { disableWorkflowMachine, prepareWorkflowSpace } from "./space";
-import { closeScopePoolsForUninstall, poolSettingsInput, prepareSaladGroup, readPoolSettings, saladApi, saladGroupName } from "./pool";
+import { type ConnectedSpace, connectedSpace, disableWorkflowMachine, pauseSpace, prepareWorkflowSpace, spaceRepoFor } from "./space";
+import { closeScopePoolsForUninstall, connectPool, type PoolDeps, prepareSaladGroup, resizePool, saladApi } from "./pool";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GhlSsoContext } from "@/lib/ghl/sso";
 import { mayUseLocation, peopleOfLocations } from "@/lib/ghl/location-access";
@@ -21,8 +22,10 @@ import {
 	type BackendScope,
 	type BackendView,
 	checkBackend,
+	HOUSE_SCOPE,
 	listNamedKeys,
 	listScopeModels,
+	loadBackendDetails,
 	loadBackendViews,
 	removeBackend,
 	renameNamedKey,
@@ -32,12 +35,17 @@ import {
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
 import type { WorkflowKeyRef } from "@/lib/llm/own-keys/job-tools";
 import type { OwnKeyModel } from "@/lib/llm/own-keys/uses";
-import { cleanModelId, isWorkflowKeyJob } from "@/lib/llm/own-keys/workflow-models";
-import { type BackendProvider, isBackendProvider, isPayer, KEY_ID_RE, KEY_NAME_MAX, NAMED_KEY_PROVIDERS, type Payer } from "./backends";
-import { loadPayer, type PayerView, savePayer } from "./policy";
+import { chosenWorkflowModel, cleanModelId, DEFAULT_MODEL_DETAIL, isWorkflowKeyJob, WORKFLOW_KEY_JOBS, workflowModelDetail } from "@/lib/llm/own-keys/workflow-models";
+import { type BackendProvider, forwardingSite, isBackendProvider, isPayer, KEY_ID_RE, KEY_NAME_MAX, MACHINE_PROVIDERS, NAMED_KEY_PROVIDERS, type Payer, payerRows } from "./backends";
+import { DEFAULT_PAYER, loadPayer, type PayerView, savePayer } from "./policy";
 import { ACTIONS, TRIGGERS } from "./catalog";
 import { resumeUrl } from "./fire";
 import { monthStart } from "./logic";
+import { HOUSE_AI, HOUSE_MACHINES, PAID_LIMITS } from "./paid";
+import { loadPaidView, type PaidRunsView } from "./paid-run";
+import { loadPaidRule, PAID_NEEDS_CAP, paidForNothing, savePaidRule } from "./paid-store";
+import { siteName } from "@/lib/site/name";
+import { microsFromUsd } from "@/lib/site/workflow-paid";
 import { loadLocationAccounts } from "./store";
 
 export interface WorkflowLimitView {
@@ -56,15 +64,21 @@ export interface WorkflowSettingsView {
 	limits: WorkflowLimitView[];
 	canEditLocation: boolean;
 	canEditCompany: boolean;
-	recentRuns: Array<{ id: string; kind: string; key: string; status: string; error: string | null; createdAt: string }>;
+	recentRuns: Array<{ id: string; kind: string; key: string; status: string; error: string | null; createdAt: string; /** On this site's machines or AI, paid through HighLevel. */ paid: boolean }>;
 	/** Connected backends that apply here: the agency's and this location's own. */
 	backends: BackendView[];
+	/** What this site's owner still has to set before any machine, theirs too, can work for it. */
+	machinesMissing: MachineSetting[];
 	hasAgency: boolean;
 	/**
 	 * Who pays for this location's workflow runs, as the agency set it: "agency" (this location may run
 	 * on the agency's connections) or "location" (only on its own). Null when it could not be read.
 	 */
 	payer: PayerView | null;
+	/** Paid runs on this site's own machines and AI; null when they are not offered here, or could not be read (`paidUnread`). */
+	paid: PaidRunsView | null;
+	/** This site offers paid runs, but what applies here could not be read now. */
+	paidUnread: boolean;
 }
 
 /** What the SSO payload lets its user change here. */
@@ -90,6 +104,7 @@ export async function loadWorkflowSettings(
 	if (!location) return null;
 	const companyId = location.companyId;
 	const since = monthStart(now);
+	const runsHere = () => supabase.from("ghl_workflow_runs").select("id, kind, key, status, error, created_at, charge:result->>charge").eq("location_id", locationId);
 	const [subs, monthRuns, limits, recent, backends] = await Promise.all([
 		supabase.from("ghl_workflow_subscriptions").select("trigger_key").eq("location_id", locationId),
 		supabase
@@ -104,12 +119,7 @@ export async function loadWorkflowSettings(
 			.from("ghl_workflow_limits")
 			.select("company_id, location_id, user_id, monthly_runs")
 			.or([`location_id.eq.${locationId}`, ...(companyId ? [`company_id.eq.${companyId}`] : [])].join(",")),
-		supabase
-			.from("ghl_workflow_runs")
-			.select("id, kind, key, status, error, created_at")
-			.eq("location_id", locationId)
-			.order("created_at", { ascending: false })
-			.limit(50),
+		runsHere().order("created_at", { ascending: false }).limit(50),
 		loadBackendViews(supabase, companyId, locationId).catch(() => [] as BackendView[]),
 	]);
 	const payer = await loadPayer(supabase, companyId, locationId).catch(() => null);
@@ -130,6 +140,18 @@ export async function loadWorkflowSettings(
 		const { data } = await supabase.from("users").select("id, email").in("id", userIds);
 		for (const u of (data ?? []) as Array<{ id: string; email: string | null }>) emails.set(u.id, u.email ?? "");
 	}
+	const forwards = forwardingSite(payerRows(backends, payer?.effective ?? DEFAULT_PAYER)) !== null;
+	const paid = await loadPaidView(supabase, { companyId, locationId, admin: rights.company, forwards }).catch((e) => {
+		console.warn("[highlevel-workflows] paid runs not read:", e instanceof Error ? e.message : e);
+		return undefined;
+	});
+	type RunRow = { id: string; kind: string; key: string; status: string; error: string | null; created_at: string; charge?: string | null };
+	// Paid runs that gave nothing are listed also when many newer ones were refused for them, with what each run's own
+	// row does not say: it is Done when a file had no speech in it.
+	const day = new Date(now.getTime() - 24 * 3600_000).toISOString();
+	const fruitless = new Map((paid ? await paidForNothing(supabase, locationId, day).catch(() => []) : []).map((r) => [r.id, r.error]));
+	const older = fruitless.size ? await runsHere().gte("created_at", day).in("result->>charge", [...fruitless.keys()]).order("created_at", { ascending: false }).limit(2 * PAID_LIMITS.failed) : null;
+	const listed = new Map([...((recent.data ?? []) as RunRow[]), ...((older?.data ?? []) as RunRow[])].map((r) => [r.id, r]));
 	return {
 		configured: !!process.env.GHL_WORKFLOW_ACTION_SECRET,
 		pauses: resumeUrl() !== null,
@@ -144,17 +166,21 @@ export async function loadWorkflowSettings(
 		})),
 		canEditLocation: rights.location,
 		canEditCompany: rights.company,
-		recentRuns: ((recent.data ?? []) as Array<{ id: string; kind: string; key: string; status: string; error: string | null; created_at: string }>).map((r) => ({
+		recentRuns: [...listed.values()].map((r) => ({
 			id: r.id,
 			kind: r.kind,
 			key: r.key,
 			status: r.status,
-			error: r.error,
+			error: r.error ?? fruitless.get(r.charge ?? "") ?? null,
 			createdAt: r.created_at,
+			paid: !!r.charge,
 		})),
 		backends,
+		machinesMissing: missingForMachines(),
 		hasAgency: !!companyId,
 		payer,
+		paid: paid ?? null,
+		paidUnread: paid === undefined,
 	};
 }
 
@@ -182,6 +208,47 @@ export async function saveWorkflowPayer(
 	if (!editRights(sso, locationId, location.companyId).company) return "Only an agency admin can set who pays for workflow runs.";
 	if (change.payer !== null && !isPayer(change.payer)) return "Choose the agency or the sub-account.";
 	return savePayer(supabase, location.companyId, change.scope === "company" ? null : locationId, change.payer, setBy);
+}
+
+export interface PaidChange {
+	/** "company": the agency's switch for every location. "location": this location's own. */
+	scope: "location" | "company";
+	/** null: this location follows the agency's switch again. Absent: the agency's switch stays as it is saved. */
+	on?: boolean | null;
+	/** The most the agency's paid runs may cost in a calendar month, in dollars as typed; null or empty: none. Absent: it stays as it is saved. The agency's only. */
+	capUsd?: unknown;
+}
+
+/**
+ * Turn paid runs on or off: only an agency admin, for the whole agency with its monthly limit, or for one
+ * of its locations. An error message, or null.
+ */
+export async function saveWorkflowPaid(
+	locationId: string,
+	sso: GhlSsoContext | null,
+	change: PaidChange,
+	setBy: string,
+	supabase: SupabaseClient = getServiceSupabase(),
+): Promise<string | null> {
+	const location = (await loadLocationAccounts(supabase, [locationId])).get(locationId);
+	if (!location) return "This location is not connected.";
+	if (!location.companyId) return "This location has no agency.";
+	if (!editRights(sso, locationId, location.companyId).company) return "Only an agency admin can turn paid runs on or off.";
+	const rule = await loadPaidRule(supabase, location.companyId, locationId).catch(() => undefined);
+	if (rule === undefined) return "The setting could not be read. Try again in a minute.";
+	if (rule === null) return "Paid runs are not offered on this site yet.";
+	const { on, capUsd } = change;
+	if (change.scope === "location") {
+		if (on === undefined) return "Choose on or off.";
+		if (on && rule.capMicros === null) return "Set the agency's monthly limit for paid runs first.";
+		return savePaidRule(supabase, location.companyId, locationId, { allowed: on }, setBy);
+	}
+	if (on === undefined && capUsd === undefined) return null;
+	const emptied = capUsd === null || capUsd === "";
+	const capMicros = capUsd === undefined ? undefined : emptied ? null : microsFromUsd(capUsd);
+	if (capMicros === null && !emptied) return "Enter the monthly limit as an amount in dollars, for example 50.";
+	if ((on ?? rule.agencyOn) && (capMicros === undefined ? rule.capMicros : capMicros) === null) return PAID_NEEDS_CAP;
+	return savePaidRule(supabase, location.companyId, null, { allowed: on, capMicros }, setBy);
 }
 
 export interface BackendChange {
@@ -276,55 +343,127 @@ export async function saveWorkflowBackend(
 		change,
 	);
 	if ("error" in target) return target.error;
+	return saveScopeBackend(supabase, target, change.provider, change.values, setBy, fetchImpl, link);
+}
+
+const HOUSE_PROVIDERS: readonly BackendProvider[] = [...HOUSE_MACHINES, ...HOUSE_AI];
+
+/** Remove a scope's Hugging Face connection: its Space is no machine of the scope any more, and is paused in its account. An error message, or null. */
+async function disconnectSpace(supabase: SupabaseClient, scope: BackendScope, fetchImpl: typeof fetch): Promise<string | null> {
+	const still = `Hugging Face is still connected: ${siteName()}'s database did not answer. Try again in a minute.`;
+	let space: ConnectedSpace | null;
+	try {
+		space = await connectedSpace(supabase, scope.scope, scope.id);
+	} catch {
+		return still;
+	}
+	if (!(await disableWorkflowMachine(supabase, scope.scope, scope.id))) return still;
+	const paused = !space || (await pauseSpace(space, fetchImpl));
+	const problem = await removeBackend(supabase, scope, "huggingface");
+	if (problem) return problem;
+	return space && !paused
+		? `Hugging Face is disconnected and its Space gets no more work, but Hugging Face did not confirm that the Space is paused. If it runs on paid hardware, pause it there: huggingface.co/spaces/${space.repo}`
+		: null;
+}
+
+/**
+ * Connect, replace or remove (no `values`) one backend of a scope: an agency's, a location's, or this
+ * site's own for paid runs (HOUSE_SCOPE). The caller has checked who may. An error message, or null.
+ */
+export async function saveScopeBackend(
+	supabase: SupabaseClient,
+	target: { scope: BackendScope; name: string | null },
+	provider: BackendProvider,
+	values: Record<string, unknown> | null,
+	setBy: string,
+	fetchImpl: typeof fetch = fetch,
+	link: { name: string | null } | null = null,
+	/** Their accounts at Clore and SaladCloud: a test puts something of its own in their place. */
+	pools: PoolDeps = {},
+): Promise<string | null> {
 	const scope = target.scope;
-	if (!change.values) {
-		if (change.provider === "huggingface" && !(await disableWorkflowMachine(supabase, scope.scope, scope.id))) {
-			return "Hugging Face is still connected: the database did not answer. Try again in a minute.";
-		}
-		if (change.provider === "clore" || change.provider === "salad") {
+	const deps: PoolDeps = {
+		salad: (key, organization, project) => saladApi(key, organization, project, fetchImpl),
+		prepareSalad: (group) => prepareSaladGroup(group, fetchImpl),
+		...pools,
+	};
+	const house = scope.id === HOUSE_SCOPE.id;
+	if (house && (link || !HOUSE_PROVIDERS.includes(provider))) return "Paid runs use Claude, OpenAI, Gemini, Clore or Hugging Face, each with a key pasted here.";
+	if (!values) {
+		if (provider === "huggingface") return disconnectSpace(supabase, scope, fetchImpl);
+		if (provider === "clore" || provider === "salad") {
 			// Their Clore rentals are cancelled and their SaladCloud group deleted, and the connection goes only
 			// once the provider confirmed it. Until then it is kept, turned off and marked closing: its key is the
 			// only way to cancel what is left, and upkeep tries again every few minutes, then removes it.
 			// Forgetting it now would leave machines billing them.
-			const { closing } = await closeScopePoolsForUninstall(supabase, scope, {}, Date.now(), { provider: change.provider, why: "Disconnected" });
-			if (closing.length === 0) return null;
-			const label = change.provider === "clore" ? "Clore" : "SaladCloud";
-			return `${label} did not confirm that every machine was cancelled. The connection is turned off and kept so Action Editor can keep trying; it disappears here once they are gone. Check your ${label} account if it is still listed in an hour.`;
+			const { closing, stillOn, elsewhere } = await closeScopePoolsForUninstall(supabase, scope, deps, Date.now(), { provider, why: "Disconnected" });
+			const label = provider === "clore" ? "Clore" : "SaladCloud";
+			if (closing.length === 0) return elsewhere ? `${label} is disconnected. ${elsewhere}` : null;
+			if (stillOn.length > 0) return `${label} is still connected and its machines go on: ${siteName()}'s database did not answer. Try again in a minute.`;
+			return `${label} did not confirm that every machine was cancelled. The connection is turned off and kept so ${siteName()} can keep trying; it disappears here once they are gone. Check your ${label} account if it is still listed in an hour.`;
 		}
-		return removeBackend(supabase, scope, change.provider);
+		return removeBackend(supabase, scope, provider);
 	}
-	const checked = await checkBackend(change.provider, change.values, fetchImpl);
+	// An agency or a location also keeps files in its Hugging Face account, which needs no machine: there the
+	// address its Space is told is enough (prepareWorkflowSpace).
+	const wait = MACHINE_PROVIDERS.includes(provider) && (house || provider !== "huggingface") ? noMachinesYet() : null;
+	if (wait) return `The key was not saved. ${wait}`;
+	const checked = await checkBackend(provider, values, fetchImpl);
 	if ("error" in checked) return checked.error;
-	if (change.provider === "huggingface") {
+	if (HOUSE_AI.includes(provider)) {
+		// The models a person chose stay when the key is replaced by one that can use them too: what a run costs is the
+		// model's price. With a list that could not be read they stay as well: the first run shows it.
+		const before = await loadBackendDetails(supabase, scope, provider).catch(() => null);
+		if (!before) return `The key was not saved: ${siteName()} could not read which models were chosen for the earlier one. Try again in a minute.`;
+		const { [DEFAULT_MODEL_DETAIL]: newest, ...rest } = checked.details;
+		const keep = (detail: string, model: string | null | undefined) => (model && (checked.models?.includes(model) ?? true) ? { [detail]: model } : {});
+		checked.details = {
+			...rest,
+			// Paid runs have no model that nobody picked.
+			...(house ? keep(DEFAULT_MODEL_DETAIL, before[DEFAULT_MODEL_DETAIL]) : newest ? { [DEFAULT_MODEL_DETAIL]: newest } : {}),
+			...Object.assign({}, ...WORKFLOW_KEY_JOBS.map((job) => keep(workflowModelDetail(job), chosenWorkflowModel(before, job)))),
+		};
+	}
+	let earlier: ConnectedSpace | null = null;
+	if (provider === "huggingface") {
 		// Their own copy of our worker Space, made in their account with their token (stage 3).
 		if (!checked.accountName) return "Hugging Face did not say whose token this is. Try again in a minute.";
-		const space = await prepareWorkflowSpace({ token: checked.secret, account: checked.accountName, scope: scope.scope, id: scope.id }, fetchImpl);
+		let repo: string;
+		try {
+			earlier = await connectedSpace(supabase, scope.scope, scope.id);
+			repo = await spaceRepoFor(supabase, checked.accountName, scope.scope, scope.id, earlier);
+		} catch {
+			return `The key was not saved: ${siteName()}'s database did not answer. Try again in a minute.`;
+		}
+		const space = await prepareWorkflowSpace({ token: checked.secret, account: checked.accountName, scope: scope.scope, id: scope.id, repo }, fetchImpl);
 		if ("error" in space) return space.error;
 		checked.details = { ...checked.details, ...space.details };
 	}
-	if (change.provider === "clore" || change.provider === "salad") {
-		// The pool (stage 4): how many to keep ready, at most, and an optional monthly cap.
-		const pool = poolSettingsInput(change.values);
+	let undo: (() => Promise<void>) | undefined;
+	if (provider === "clore" || provider === "salad") {
+		// Their machines (stage 4): how many to keep ready, at most, and an optional monthly cap.
+		const pool = await connectPool(supabase, provider, scope, { key: checked.secret, organization: checked.details.organization, typed: values }, deps);
 		if ("error" in pool) return pool.error;
 		checked.details = { ...checked.details, ...pool.details };
-		if (change.provider === "salad") {
-			const settings = readPoolSettings(checked.details);
-			const organization = checked.details.organization ?? "";
-			const group = await prepareSaladGroup({ apiKey: checked.secret, organization, settings, scope }, fetchImpl);
-			if ("error" in group) return group.error;
-			checked.details = { ...checked.details, ...group.details };
-			// A media group from an earlier connection links with a code no longer kept: delete it, so it does not
-			// restart and bill. Upkeep makes a new one when AI images and video are wanted.
-			await saladApi(checked.secret, organization, settings.project, fetchImpl)
-				.remove(saladGroupName(scope, "media"))
-				.catch(() => undefined);
+		undo = pool.undo;
+	}
+	const problem = await saveBackend(supabase, scope, provider, checked, setBy, link, target.name);
+	if (problem) {
+		await undo?.();
+		return problem;
+	}
+	if (provider === "huggingface") {
+		// The Space that worked until now may be in somebody else's account. After the save: the site then calls the new one.
+		const off = await disableWorkflowMachine(supabase, scope.scope, scope.id);
+		// Its key was in the connection that is replaced: nothing can pause it later.
+		if (earlier && earlier.repo !== checked.details.space && !(await pauseSpace(earlier, fetchImpl))) {
+			console.warn(`[highlevel-workflows] the earlier Space ${earlier.repo} of ${scope.scope} ${scope.id} was not paused`);
+		}
+		if (!off) {
+			return `Hugging Face is connected, but ${siteName()}'s database did not answer when the Space of the earlier connection was to be turned off, so it may still be given work. Connect the same account again in a minute.`;
 		}
 	}
-	const problem = await saveBackend(supabase, scope, change.provider, checked, setBy, link, target.name);
-	if (problem || change.provider !== "huggingface") return problem;
-	// The Space that worked until now may be in somebody else's account. After the save: the site then calls the new one.
-	if (await disableWorkflowMachine(supabase, scope.scope, scope.id)) return null;
-	return "The account is saved, but the database did not answer when the Space of the earlier one was to be turned off. Connect the same account again in a minute.";
+	return null;
 }
 
 /** A scope's AI key, for one who may change that scope's backends; an error message otherwise. */
@@ -419,19 +558,12 @@ export async function saveWorkflowPool(
 		return change.scope === "company" ? "Only an agency admin can set the agency's backends." : "Only an admin of this location can set its backends.";
 	}
 	if (change.scope === "company" && !location.companyId) return "This location has no agency.";
-	const pool = poolSettingsInput({ ...change.values, project: undefined });
-	if ("error" in pool) return pool.error;
-	let q = supabase.from("ghl_workflow_backends").select("details").eq("provider", change.provider);
-	q = change.scope === "company" ? q.eq("company_id", location.companyId as string).is("location_id", null) : q.eq("location_id", locationId);
-	const { data } = await q.maybeSingle();
-	if (!data) return "Connect it first.";
-	const details: Record<string, string> = { ...((data as { details: Record<string, string> | null }).details ?? {}), ...pool.details };
-	if (!("cap" in pool.details)) delete details.cap;
-	let up = supabase.from("ghl_workflow_backends").update({ details, updated_at: new Date().toISOString() }).eq("provider", change.provider);
-	up = change.scope === "company" ? up.eq("company_id", location.companyId as string).is("location_id", null) : up.eq("location_id", locationId);
-	const { error } = await up;
-	// The next upkeep pass rents, cancels or scales to the new size.
-	return error ? error.message : null;
+	return resizePool(
+		supabase,
+		change.provider,
+		change.scope === "company" ? { scope: "company", id: location.companyId as string } : { scope: "location", id: locationId },
+		change.values,
+	);
 }
 
 export interface LimitChange {

@@ -95,9 +95,8 @@ test("a retry is held for the person's own machine, and the hold covers a transc
 	const staleness = readFileSync("lib/mcp/job-staleness.ts", "utf8");
 	assert.match(staleness, /holdForOwnCloud\(supabase as never, \{ userId: row\.user_id, tool: row\.tool, args: workerArgs \}\)/);
 	assert.match(staleness, /args: tabArgs \?\? held\?\.args \?\? workerArgs/);
-	assert.match(staleness, /offerJob\(\{ id: retryId, tool: row\.tool, args: held\?\.args \?\? retryArgs \}\)/);
-	const pending = readFileSync("app/api/worker/pending/route.ts", "utf8");
-	assert.match(pending, /holdForOwnCloud\(supabase as never, \{ userId, tool: String\(j\.tool \?\? ""\), args: retryArgs \}\)/);
+	assert.match(staleness, /offerJob\(\{ id: retryId, tool: row\.tool, userId: row\.user_id, args: held\?\.args \?\? retryArgs \}\)/);
+	assert.match(staleness, /holdForOwnCloud\(supabase as never, \{ userId, tool: String\(j\.tool \?\? ""\), args: retryArgs \}\)/);
 	const ownCloud = readFileSync("lib/fleet/own-cloud.ts", "utf8");
 	assert.match(ownCloud, /const ownTranscript = kind === "box_chrome_light" && isSaladTranscribeTool\(opts\.tool\);/);
 	assert.match(ownCloud, /keyedPage \|\|\s*ownTranscript \|\|/);

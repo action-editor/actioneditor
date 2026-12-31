@@ -161,7 +161,7 @@ test("scheduler, heartbeat and the pending route read family and tier, not tag p
 	assert.match(heartbeat, /browserEditorReplicaInsert\(instanceId, imageTag, nowIso, ramGb, hbFamily\)/);
 	assert.match(heartbeat, /select\(`status, image_tag, image_family, notes, enabled, /);
 	const route = read("app/api/worker/pending/route.ts");
-	assert.match(route, /select\("image_tag, image_family, llm_tier, provider, dedicated_user_id"\)/);
+	assert.match(route, /imageFamily = parseImageFamily\(imageRow\?\.image_family\);\s*llmTier = \(imageRow\?\.llm_tier as string \| null\) \?\? null;/);
 	assert.match(route, /pendingScansForMachine\(/);
 	assert.match(read("lib/fleet/features.ts"), /"llm_qwen4b"/);
 	// The box reports its tier and readiness names family and tier.

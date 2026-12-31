@@ -7,7 +7,9 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
+	asMachine,
 	listReadyMachinesFrom,
+	markUnhealthy,
 	pickMachine,
 	releaseOccupancyFields,
 	reviveBuriedSalad,
@@ -17,6 +19,7 @@ import {
 import { isLiveOccupancy } from "../lib/fleet/scheduler";
 import { OCCUPANCY_LEASE_MS } from "../lib/fleet/types";
 import { PRESENCE_WINDOW_MS, type MachineView, type OccupancyRow } from "../lib/fleet/types";
+import { fakeTables } from "./helpers/fake-tables";
 
 function machine(partial: Partial<MachineView> = {}): MachineView {
 	return {
@@ -207,4 +210,23 @@ test("synthetic Salad env pair is machine zero", () => {
 		if (prevT === undefined) delete process.env.SALAD_CONTROL_TOKEN;
 		else process.env.SALAD_CONTROL_TOKEN = prevT;
 	}
+});
+
+test("a machine told to be quiet is ready until then, and not once a call of the site found it gone", async () => {
+	const now = Date.now();
+	const iso = (ms: number) => new Date(now + ms).toISOString();
+	const row = { instance_id: "m1", provider: "clore", status: "ready", enabled: true, control_url: "https://m1.example", control_token: "t", max_contexts: 1, last_seen_at: iso(-200_000), quiet_until: iso(100_000), reached_at: iso(-500_000) };
+	const db = fakeTables({ worker_instances: [row, { ...row, instance_id: "m2", quiet_until: iso(-100_000) }] });
+	const ready = () => listReadyMachinesFrom(db.tables.worker_instances.map((r) => asMachine(r, {}, now)), [], now).map((m) => m.instanceId);
+	assert.deepEqual(ready(), ["m1"]);
+	const { quietUntil, reachedAt } = asMachine(row, {}, now);
+	assert.deepEqual([quietUntil, reachedAt], [now + 100_000, now - 500_000]);
+	// A database that does not have the columns yet.
+	const { quiet_until: _until, reached_at: _at, ...older } = row;
+	assert.deepEqual([asMachine(older, {}, now).quietUntil, asMachine(older, {}, now).lastSeenAt], [undefined, now - 200_000]);
+
+	await markUnhealthy("m1", "did not answer a call", db.client);
+	const m1 = db.tables.worker_instances[0];
+	assert.deepEqual([m1.status, m1.notes, m1.quiet_until, m1.reached_at], ["unhealthy", "did not answer a call", null, null]);
+	assert.deepEqual(ready(), []);
 });

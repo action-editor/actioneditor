@@ -1,4 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
+import { unlinkLostKeys } from "@/integrations/highlevel-workflows";
 import {
 	SESSION_COOKIE,
 	clearSessionCookieHeader,
@@ -12,7 +13,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * Body: { userId: string, locationId?: string, companyId?: string }
  *
  * Takes an account off a HighLevel location, or with only a company off all of that agency's locations
- * (lib/ghl/disconnect-account.ts says what goes, and what the workflows then run as). Somebody of that very location, somebody of the agency, or the account itself may ask. A
+ * (lib/ghl/disconnect-account.ts says what goes, and what the workflows then run as). Workflows there stop using the
+ * account's own keys. Somebody of that very location, somebody of the agency, or the account itself may ask. A
  * location the caller may not use is answered as one that is not there.
  *
  * If the caller is disconnecting themselves (the current viewer), we also
@@ -50,9 +52,11 @@ export async function POST(request: AppRequest) {
 	const isSelf = targetUserId === viewerId;
 	try {
 		const there = await disconnectAccount(getServiceSupabase(), { userId: targetUserId, by: viewerId, companyId: companyId ?? null, locationId: locationId ?? null });
+		// Who took themselves off is not there any more when an earlier try got only that far: the rest is done now.
 		if (!there && !isSelf) {
 			return Response.json({ error: "Unknown GHL context" }, { status: 404 });
 		}
+		await unlinkLostKeys({ userId: targetUserId, agency: !locationId });
 	} catch (err) {
 		console.error("[ghl-disconnect-user] Failed:", err);
 		return Response.json(

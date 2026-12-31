@@ -9,6 +9,7 @@ import {
 	type ChatMessage,
 } from "@/lib/fleet/qwen9-chat";
 import { Qwen9ChatUnavailableError } from "@/lib/fleet/qwen9-chat-run";
+import { machinesStillThere } from "@/lib/fleet/job-offer";
 import { completeChromeQwen9 } from "@/lib/fleet/ops";
 import {
 	applyOccupancyUpdates,
@@ -28,12 +29,8 @@ export async function completeProductLabPlanner(opts: {
 		loadMachines(supabase),
 		loadOccupancy(supabase, now),
 	]);
-	const box = pickQwen9ChromeBox({
-		machines,
-		occupancy,
-		now,
-		userId: opts.userId,
-	});
+	const pick = (up: typeof machines) => pickQwen9ChromeBox({ machines: up, occupancy, now, userId: opts.userId });
+	const box = pick(await machinesStillThere(supabase, machines, pick));
 	if (!box) throw new Qwen9ChatUnavailableError();
 
 	const flat = flattenChatMessages(opts.messages);

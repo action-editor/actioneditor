@@ -249,8 +249,8 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 	// Sent by name to the person's own machine, a light one included (lib/fleet/own-machine-index.ts).
 	const ownMachineIndex = isOwnMachineJob(tool, args);
 	// Held for the person's own cloud machine (lib/fleet/own-cloud.ts holdForOwnCloud): a light one
-	// transcribes its owner's files and runs their clip ideas and social copy in its page
-	// (scheduler.ts ownLightTakesTranscript, keyedPageLanguageJob). The database's copy of this
+	// transcribes its owner's files, makes built-in voices and runs their clip ideas and social copy in
+	// its page (scheduler.ts ownLightTakesTranscript, keyedPageLanguageJob). The database's copy of this
 	// table (mcp_job_runner_kinds_for) does not list these: box pages claim by the stamps today.
 	const heldForOwnCloud = typeof args[OWN_CLOUD_WAIT_ARG] === "number";
 	// Queued by a HighLevel workflow for its agency's or location's own machine, a CPU Space included
@@ -335,7 +335,7 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 				kinds.add("box_chrome");
 				// No portrait or voice clone on the 0.6B tier. It has
 				// Whisper (every editor tier bakes it), so the captions stay.
-				if (!isFullEditorOnlyTool(tool, args) || (forWorkflowMachine && isBuiltInVoiceJob(tool, args))) kinds.add("box_chrome_light");
+				if (!isFullEditorOnlyTool(tool, args) || ((forWorkflowMachine || heldForOwnCloud) && isBuiltInVoiceJob(tool, args))) kinds.add("box_chrome_light");
 			}
 			// A held studio job handed to the person's own machine's page (lib/fleet/own-machine-studio.ts).
 			if (isOwnMachineStudioJob(tool, args)) {
@@ -511,10 +511,10 @@ export function lanesForRunner(kind: RunnerKind, machine?: RunnerMachine | null)
 
 // ─── Grace ──────────────────────────────────────────────────────────────────
 
-/** A box sees a job this long after a tab could have claimed it (app/api/worker/pending/route.ts GRACE_MS). */
+/** A box sees a job this long after a tab could have claimed it (lib/fleet/quiet.ts tabsTurnIsOver). */
 export const BOX_GRACE_MS = 15_000;
 
-/** A job the relay offered to the user's tab (`__browserIndex`) reaches a box after this (BROWSER_INDEX_GRACE_MS). */
+/** A job the relay offered to the user's tab (`__browserIndex`) reaches a box after this. */
 export const TAB_OFFER_GRACE_MS = 45_000;
 
 /** The transcribe machine goes first; a full editor's Chrome takes a transcript after this (scheduler.ts EDITOR_TRANSCRIBE_GRACE_MS). */

@@ -22,6 +22,7 @@ import type { ClipLink } from "@/lib/clip/links/types";
 import { askRunModelStructured, typeClipLinkPairs } from "@/lib/clip/segment-detection-llm";
 import { isOwnMachineLanguageJob } from "@/lib/fleet/own-machine-language";
 import { SPAN_TIMELINE_ARG, SPAN_TIMELINE_WAIT_MAX_MS, VISION_GAVE_UP_ARG } from "@/lib/fleet/vision-wait";
+import { asExtra, jobKeyFor } from "@/lib/llm/own-keys/job-key";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { clipSourceGate, normalizeVisionFrames, type VisionFrame } from "@/lib/vision/clip-fallback";
 import { stillsTakeMinutesHere } from "./browser-understand";
@@ -202,9 +203,10 @@ export async function runClipIdeasJobInBrowser(
 			try {
 				const first = await rebuildLinks(file);
 				const pairs = first?.pairs ?? [];
-				// A slow model is not asked how each pair relates: the links are there without it.
-				if (pairs.length === 0 || slowModel) return { links: first?.links ?? 0 };
-				const typed = await typeClipLinkPairs(pairs);
+				// A slow model is not asked how each pair relates: the links are there without it. Nor is this
+				// site's own key in a paid run, once the ideas are saved.
+				if (pairs.length === 0 || slowModel || jobKeyFor("clipping")?.house) return { links: first?.links ?? 0 };
+				const typed = await asExtra("clipping", () => typeClipLinkPairs(pairs));
 				const second = typed.length > 0 ? await rebuildLinks(file, typed) : null;
 				return { links: second?.links ?? first?.links ?? 0 };
 			} catch (err) {

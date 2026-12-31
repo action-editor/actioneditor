@@ -4,7 +4,9 @@
  *
  * "agency": the location may run on the agency's backends as well as its own
  * (the agency absorbs the cost). "location": only on the backends the location
- * connected itself (the sub-account pays). Never this site, either way.
+ * connected itself (the sub-account pays). A paid run on this site's own
+ * machines or AI is neither: HighLevel charges it to the wallet the agency's
+ * rebilling settings name (paid.ts).
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";

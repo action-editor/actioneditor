@@ -20,6 +20,7 @@ import {
 	ensureDefaultMcpRelayHandlers,
 	getMcpRelayActiveCount,
 	getMcpRelayHandler,
+	setMcpRelayResting,
 	startMcpRelay,
 	stopMcpRelay,
 	subscribeMcpRelayActivity,
@@ -127,7 +128,7 @@ async function postPresence(
 		});
 		// A page is signed in for an hour, and for a day at most while it says that it is here
 		// (lib/auth/box-session.ts); a machine may keep it open for longer. Its program signs it in again when
-		// it is handed work for this person (workers/ai-image-video/src/context-pool.mjs signInAgain).
+		// it is handed work for this person (workers/ai-image-video/src/context-pool.mjs _signInAgain).
 		(window as unknown as { __workerSignedOut?: boolean }).__workerSignedOut = res.status === 401;
 	} catch {
 		// Best-effort — the relay's own poll still drains jobs without presence.
@@ -195,38 +196,39 @@ export function WorkerBoot({
 		installWorkerBridge({ getRelayHandler: getMcpRelayHandler, loadRelayHandlers: ensureDefaultMcpRelayHandlers });
 
 		const isSessionRealm = Boolean(sessionId);
-		void postPresence(
-			"connect",
-			deviceId,
-			false,
-			instanceId,
-			isSessionRealm,
-		).then(() => {
+		// One after another: a hello that overtook a goodbye would leave a page online that is not.
+		let said: Promise<void> = Promise.resolve();
+		const say = (action: "connect" | "heartbeat" | "disconnect") => {
+			said = said.then(() => postPresence(action, deviceId, getMcpRelayActiveCount() > 0, instanceId, isSessionRealm));
+			return said;
+		};
+		void say("connect").then(() => {
 			startMcpRelay(userId);
 			setReady(true);
 		});
 
+		// The machine's program (workers/ai-image-video/src/context-pool.mjs rest) says here when the site
+		// leaves the machine alone and when that is over. A page that rests asks for no work and is not
+		// online, so nobody's job waits for it; told to go on, it looks at once and is online again.
+		const w = window as unknown as { __workerRest?: (on: boolean) => boolean };
+		let resting = false;
+		w.__workerRest = (on) => {
+			const was = resting;
+			resting = setMcpRelayResting(on);
+			if (resting !== was) void say(resting ? "disconnect" : "connect");
+			return resting;
+		};
+
 		const timer = setInterval(() => {
-			void postPresence(
-				"heartbeat",
-				deviceId,
-				getMcpRelayActiveCount() > 0,
-				instanceId,
-				isSessionRealm,
-			);
+			if (!resting) void say("heartbeat");
 		}, HEARTBEAT_MS);
 
 		return () => {
 			clearInterval(timer);
+			w.__workerRest = undefined;
 			stopMcpRelay();
 			if (sessionId) releaseEditorSession();
-			void postPresence(
-				"disconnect",
-				deviceId,
-				false,
-				instanceId,
-				isSessionRealm,
-			);
+			void say("disconnect");
 		};
 	}, [userId, sessionId, templateId, instanceIdProp]);
 

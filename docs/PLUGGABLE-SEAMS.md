@@ -39,6 +39,7 @@ The public version of this index, with a reference page per feature, is the deve
 | account stores | `lib/storage/account/index.ts` | `docs/developers/storage.md`, shown at /developers/storage |
 | template sources | `lib/template/sources/index.ts` | `docs/developers/templates.md`, shown at /developers/templates |
 | template packs | `lib/template/packs.ts` | `docs/developers/templates.md`, shown at /developers/templates |
+| ways to sell a run | `lib/site/paid-ways.ts` | `docs/developers/selling-runs.md`, shown at /developers/selling-runs |
 
 ## The three rules
 

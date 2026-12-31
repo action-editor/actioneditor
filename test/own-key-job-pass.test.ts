@@ -2,7 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createHmac } from "node:crypto";
 import { test } from "node:test";
-import { jobPassAnswers, mintOwnKeyJobPass, verifyOwnKeyJobPass } from "../lib/llm/own-keys/job-pass";
+import { jobPassAnswers, mintOwnKeyJobPass, ownKeyGrantForJob, verifyOwnKeyJobPass } from "../lib/llm/own-keys/job-pass";
+import { workflowKeyArgs } from "../lib/llm/own-keys/job-tools";
+import { fakeTables } from "./helpers/fake-tables";
+import { callRoute, restDatabase, TEST_SUPABASE_URL } from "./helpers/route-call";
 
 // The secret is read when a pass is made or checked.
 process.env.WORKER_TOKEN_SECRET = "test-secret-for-own-key-job-pass";
@@ -104,7 +107,7 @@ test("a HighLevel workflow's job runs on a box page only through its key's pass,
 	// The grant reads whose key from the row's signed stamp, and marks it a workflow's.
 	const pass = read("lib/llm/own-keys/job-pass.ts");
 	assert.match(pass, /const ref = workflowKeyRef\(args, opts\.userId\);\s*if \(!ref\) return null;/);
-	assert.match(pass, /return \{ pass, use, provider: ref\.provider, model, workflow: true \};/);
+	assert.match(pass, /return \{ pass, use, provider: ref\.provider, model, workflow: true, \.\.\.\(isHouseKeyRef\(ref\) \? \{ house: true as const \} : \{\}\) \};/);
 	// The forwarding route answers through the scope's key, from the row, never the bearer.
 	const route = read("app/api/llm/own-key/job-complete/route.ts");
 	assert.match(route, /\.select\("id, user_id, tool, status, instance_id, args"\)/);
@@ -114,7 +117,7 @@ test("a HighLevel workflow's job runs on a box page only through its key's pass,
 		assert.match(read(file), /const keyless = workflowJobWithoutKey\([^)]*\);\s*if \(keyless\) throw new Error\(keyless\);/, file);
 	}
 	// A key that stops answering fails the step with the HighLevel wording, never a fallback.
-	assert.match(read("lib/browser-ai/own-key-route.ts"), /if \(choice\.workflow\) return new OwnKeyError\(workflowKeyNote\(err\.code, provider\), err\.code, err\.status\);/);
+	assert.match(read("lib/browser-ai/own-key-route.ts"), /if \(choice\.workflow\) return new OwnKeyError\(workflowKeyNote\(err\.code, choice\.house \? null : provider\), err\.code, err\.status\);/);
 	// Nobody is at a computer: a file without a transcript fails the step on the page too.
 	assert.match(read("packages/actioneditor-editor/services/clip-ideas-browser-run.ts"), /if \(gate === "missing" && hasWorkflowKeyArg\(args\)\) \{\s*throw new Error\("This file has no completed transcript yet/);
 });
@@ -209,6 +212,114 @@ test("a HighLevel workflow's job: every prompt goes to its key, and a failed key
 	assert.match(read("integrations/highlevel-workflows/resume.ts"), /isWorkflowKeyLimitNote\(job\.error\) \? "limit_reached" : "failed"/);
 });
 
+/** A paid run's stamp: this site's own key, and the run that counts what the key is asked. */
+const paidStamp = () => {
+	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
+	return workflowKeyArgs({ scope: "company", id: "house", provider: "anthropic", charge: "c-1" }, "u1") as Record<string, unknown>;
+};
+/** This site's own machines for paid runs, and others that may hold a job of the same person's. */
+const PAID_MACHINES = ["wf-clore-c-house-editor-ab12", "wf-hfspace-c-house"];
+const OTHER_MACHINES = ["clore-42", "salad-abc", "wf-clore-c-co1-editor-ab12", "wf-hfspace-l-house", "wf-hfspace-c-household"];
+
+test("this site's own key is granted, for a paid run, only to its own machines, and says whose key it is", async () => {
+	process.env.CREDENTIALS_KEY ??= "credentials-key-for-tests";
+	const { seal } = await import("../lib/credentials/seal");
+	const connected = (id: string) => ({
+		company_id: id, location_id: null, key_id: "", provider: "anthropic", status: "ok", set_by: null, details: { model: `${id}-model` },
+		secret_sealed: seal("ghl-workflow-backends", `company:${id}:anthropic`, "a-key"),
+	});
+	const db = fakeTables({ ghl_workflow_backends: [connected("house"), connected("co1")] }).client;
+	const grant = (args: Record<string, unknown> | null, instanceId: string) => ownKeyGrantForJob(db, { userId: "u1", jobId: "j1", tool: "generate_social_meta", instanceId, args });
+	const paid = paidStamp();
+	for (const machine of PAID_MACHINES) {
+		const { pass, ...key } = (await grant(paid, machine)) ?? { pass: "" };
+		assert.deepEqual(key, { use: "contentWriting", provider: "anthropic", model: "house-model", workflow: true, house: true }, machine);
+		assert.equal(verifyOwnKeyJobPass(pass)?.instanceId, machine);
+	}
+	for (const machine of OTHER_MACHINES) assert.equal(await grant(paid, machine), null, machine);
+	// An agency's key is granted as before, and is not said to be this site's.
+	const { pass: _pass, ...theirs } = (await grant(workflowKeyArgs({ scope: "company", id: "co1", provider: "anthropic" }, "u1"), "wf-clore-c-co1-editor-ab12")) ?? { pass: "" };
+	assert.deepEqual(theirs, { use: "contentWriting", provider: "anthropic", model: "co1-model", workflow: true });
+});
+
+test("the forwarding route refuses this site's own key to any other machine that holds the job", async () => {
+	Object.assign(process.env, { PUBLIC_SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service-role" });
+	const { POST } = await import("../app/api/llm/own-key/job-complete/route");
+	const realFetch = globalThis.fetch;
+	const ask = async (instanceId: string) => {
+		const asked = restDatabase({ mcp_jobs: [{ id: "j1", user_id: "u1", tool: "generate_social_meta", status: "running", instance_id: instanceId, args: paidStamp() }] });
+		const pass = mintOwnKeyJobPass({ userId: "u1", jobId: "j1", instanceId });
+		const { status, json } = await callRoute(POST, "/api/llm/own-key/job-complete", { method: "POST", headers: { authorization: `Bearer ${pass}` }, body: { prompt: "Write a caption." } });
+		return { status, code: json.code, read: [...new Set(asked.map((a) => a.url.pathname.split("/").pop()))] };
+	};
+	try {
+		for (const machine of OTHER_MACHINES) assert.deepEqual(await ask(machine), { status: 403, code: "invalid", read: ["mcp_jobs"] }, machine);
+		// On its own machine the key is looked for. This database has none.
+		for (const machine of PAID_MACHINES) assert.equal((await ask(machine)).code, "no_key", machine);
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test("a paid run's writing that fails names no key to check, and says nothing was charged", async () => {
+	const { parseJobKey, withJobKey, workflowJobWithoutKey, _resetJobKeysForTests } = await import("../lib/llm/own-keys/job-key");
+	const { completeForTask, withJobKeyRoute, _resetOwnKeyRoutesForTests } = await import("../lib/browser-ai/own-key-route");
+	const { ownKeyHere } = await import("../lib/llm/own-keys/here");
+	const { isWorkflowKeyLimitNote } = await import("../lib/llm/own-keys/job-tools");
+	const grant = { pass: "wp", use: "contentWriting", provider: "anthropic", model: "m", workflow: true, house: true };
+	assert.deepEqual(parseJobKey(grant), grant);
+	assert.equal(workflowJobWithoutKey(paidStamp(), grant), null);
+	assert.equal(workflowJobWithoutKey(paidStamp(), null), "Action Editor's AI could not be used. Nothing was charged.");
+	// A stamp that cannot be read is not taken for a paid run's.
+	for (const odd of ["typed", null, 7, [], { scope: "company" }, { scope: "company", id: 5 }]) {
+		assert.match(String(workflowJobWithoutKey({ __workflowKey: odd }, null)), /AI key connected for this HighLevel workflow could not be used/, JSON.stringify(odd));
+	}
+
+	// On a site with a name of its own the page says that name, and the step that waits reads its line too.
+	const { setPublicSite, publicSite } = await import("../lib/site/public-site");
+	const { workflowKeyNote } = await import("../lib/llm/own-keys/job-tools");
+	const product = publicSite();
+	setPublicSite({ ...product, name: "Example Video" });
+	try {
+		assert.equal(workflowJobWithoutKey(paidStamp(), null), "Example Video's AI could not be used. Nothing was charged.");
+		assert.match(String(workflowJobWithoutKey({ __workflowKey: {} }, null)), /Check it in Example Video's HighLevel settings/);
+		assert.equal(workflowKeyNote("rate_limited", null), "Example Video's AI reached its limit. Nothing was charged.");
+		assert.ok(isWorkflowKeyLimitNote(workflowKeyNote("rate_limited", null)));
+		assert.equal(isWorkflowKeyLimitNote(workflowKeyNote("unavailable", null)), false);
+	} finally {
+		setPublicSite(product);
+	}
+
+	const silent = "Action Editor's AI did not answer. Nothing was charged.";
+	const limit = "Action Editor's AI reached its limit. Nothing was charged.";
+	assert.ok(isWorkflowKeyLimitNote(limit), "the step that waits reads it as Limit reached");
+	const realFetch = globalThis.fetch;
+	const device = async () => assert.fail("no model on the machine answers a workflow's prompt");
+	const prompt = () => completeForTask("contentWriting", device, "p");
+	try {
+		for (const [status, code, line] of [[429, "rate_limited", limit], [409, "no_key", silent], [409, "key_refused", silent], [403, "invalid", silent], [502, "unavailable", silent]] as const) {
+			_resetJobKeysForTests();
+			_resetOwnKeyRoutesForTests();
+			globalThis.fetch = (async () => Response.json({ error: "The Claude key is wrong", code }, { status })) as typeof fetch;
+			const says = (err: Error) => {
+				assert.equal(err.message, line, code);
+				return true;
+			};
+			// Under the route the page runners hold for the whole job, on a prompt outside it, and
+			// when the work went on after the prompt that failed.
+			await assert.rejects(withJobKeyRoute(grant, prompt), says);
+			await assert.rejects(withJobKey(grant, prompt), says);
+			await assert.rejects(withJobKeyRoute(grant, () => prompt().catch(() => "stock copy")), says);
+		}
+		const here = await withJobKey(grant, async () => ownKeyHere("contentWriting"));
+		assert.deepEqual(here, { provider: "anthropic", model: "m", place: "job", workflow: true, house: true }, "a lease on the job's key knows it too");
+	} finally {
+		globalThis.fetch = realFetch;
+		_resetJobKeysForTests();
+		_resetOwnKeyRoutesForTests();
+	}
+});
+
 test("a saved translate call run from a workflow is answered by the scope's key or not at all", async () => {
 	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
 	const { aiModelTools } = await import("../lib/mcp/tools/ai-models");
@@ -221,9 +332,26 @@ test("a saved translate call run from a workflow is answered by the scope's key 
 		translate.handler({ text: "Hello", source: "en", target: "es", __workflowKey: "typed-by-hand" }, { userId: "u1", supabase } as never),
 		/AI key connected for this HighLevel workflow could not be used/,
 	);
+	// On a site with a name of its own the person is sent to its settings, by that name.
+	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } = await import("../lib/site/settings");
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, name: "Example Video" });
+	await assert
+		.rejects(translate.handler({ text: "Hello", source: "en", target: "es", __workflowKey: "typed-by-hand" }, { userId: "u1", supabase } as never), /Check it in Example Video's HighLevel settings/)
+		.finally(() => setSiteSettingsSnapshot(SITE_SETTING_DEFAULTS));
+	// A paid translation is the workflow's own step's: a saved call never asks this site's key.
+	await assert.rejects(
+		translate.handler({ text: "Hello", source: "en", target: "es", ...paidStamp() }, { userId: "u1", supabase } as never),
+		(err: Error & { status?: number }) => {
+			assert.equal(err.status, 403);
+			assert.match(err.message, /^A paid translation is made by the workflow's own Translate text step.*nothing was charged\.$/);
+			return true;
+		},
+	);
 	assert.equal(touched, 0);
 	const src = readFileSync("lib/mcp/tools/ai-models.ts", "utf8");
 	assert.match(src, /const viaWorkflowKey = hasWorkflowKeyArg\(args\) \? await workflowKeyTranslator\(args, ctx\) : null;/);
 	assert.match(src, /return await translateWithKey\(ctx\.supabase as never, ref, text, target, source\);/);
+	// Only a page knows this site's name by itself.
+	assert.match(src, /workflowKeyNote\(known, workflowKeyLabel\(ref\), siteName\(\)\)/);
 	assert.match(src, /source !== target && graphics\.length === 0 && !viaWorkflowKey/);
 });

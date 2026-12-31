@@ -42,7 +42,7 @@ Pin CTranslate2 3.24.0 and faster-whisper 0.10.1 on the CUDA 11.8 image. That is
 `workers/transcribe/src/server.mjs` runs on the loop every thin Salad server shares, `workers/ai-image-video/src/salad-job-loop.mjs` (the vision image uses the same one; `docs/salad-vision.md`). Control-token calls:
 
 1. Heartbeat `GET /api/worker/heartbeat` every 10 s from its own timer with `family=transcribe`, `imageTag=transcribe`, `maxContexts` (the `WORKER_TRANSCRIBE_CONCURRENCY` env, 2 by default) and `stt=1` once the model is warm. A long chunk never hides the box.
-2. Poll `GET /api/worker/pending` every 15 s; the reply's `transcribeJobs` are taken up to the concurrency.
+2. Poll `GET /api/worker/pending` every 15 s while it runs nothing, every 45 s while it runs a job and could take another, and once a minute while it could not (`nextPollMs` in `drain-policy.mjs`); the reply's `transcribeJobs` are taken up to the concurrency. A replica that has had nothing to do for a minute adds `quiet=1`, and the reply may tell it to send nothing for up to a minute, heartbeats included (`quietMs`, `lib/fleet/quiet.ts`). It counts as up meanwhile.
 3. Claim with `PATCH /api/worker/jobs` (`status: running`, `claimed_by`), naming the previous holder as `adoptFrom` when the app offered the job as an orphan (`args.__adoptFrom`). A claim beat every 12 s keeps the row live. A 401 or any non-2xx on the claim is logged and the job is not taken: the PATCH helper answers `{ ok: false, status }` instead of throwing.
 4. Each finished chunk is saved on the row (`chunksDone`, `chunksTotal`, the merged words). The next replica resumes from `args.resume`, skipping the saved chunks.
 5. On `done`, patch the job with the transcript; on a real failure, `error`.

@@ -163,21 +163,18 @@ async function complete(
 		if (step.type !== "model_output" || !Array.isArray(step.content)) continue;
 		for (const part of step.content) if (part.type === "text" && typeof part.text === "string") text += part.text;
 	}
+	// Thought tokens are billed as output.
+	const wrote = count(body.usage?.total_output_tokens) + count(body.usage?.total_thought_tokens);
 	if (!text.trim()) {
 		if (body.status === "incomplete") {
-			throw new OwnKeyProviderError("bad_request", `${LABEL} ran out of room before answering. Try a shorter request.`, 200);
+			throw new OwnKeyProviderError("bad_request", `${LABEL} ran out of room before answering. Try a shorter request.`, 200, null, wrote);
 		}
 		if (body.status === "failed" || body.status === "cancelled") {
-			throw new OwnKeyProviderError("unavailable", `${LABEL} did not finish this request.`, 200);
+			throw new OwnKeyProviderError("unavailable", `${LABEL} did not finish this request.`, 200, null, wrote);
 		}
-		throw new OwnKeyProviderError("unavailable", `${LABEL} sent an empty answer.`, 200);
+		throw new OwnKeyProviderError("unavailable", `${LABEL} sent an empty answer.`, 200, null, wrote);
 	}
-	return {
-		text,
-		inputTokens: count(body.usage?.total_input_tokens),
-		// Thought tokens are billed as output.
-		outputTokens: count(body.usage?.total_output_tokens) + count(body.usage?.total_thought_tokens),
-	};
+	return { text, inputTokens: count(body.usage?.total_input_tokens), outputTokens: wrote, ...(body.status === "incomplete" ? { cut: true } : {}) };
 }
 
 function provider(caller: Caller): OwnKeyProvider {

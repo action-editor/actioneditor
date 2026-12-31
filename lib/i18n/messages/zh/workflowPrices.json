@@ -1,0 +1,27 @@
+{
+	"title": "工作流付费运行的价格",
+	"tabTitle": "{site}：工作流付费运行的价格",
+	"description": "HighLevel 工作流步骤在 {site} 自己的机器和 AI 上运行时的价格。",
+	"notOffered": "本站不提供付费运行。工作流步骤在你自己连接的机器和 AI 密钥上运行，{site} 不收取费用。",
+	"intro": "HighLevel 工作流步骤可以在 {site} 自己的机器和 AI 上运行。每次完成的运行只收一个价格，不论长短，以下方列出的上限为限。HighLevel 从为该地点付费的钱包中扣款。",
+	"caption": "每次完成的运行的价格（美元）",
+	"step": "步骤",
+	"price": "价格",
+	"withOwnKey": "使用你自己的 AI 密钥：{price}",
+	"withSiteAi": "使用 {site} 的 AI：{price}",
+	"upTo": {
+		"transcribe": "最长 2 小时的录音或视频",
+		"voice": "最多 400 个字符",
+		"clips": "最多 10 个创意",
+		"translate": "最多 5,000 个字符"
+	},
+	"neverTitle": "不收费的情况",
+	"never": "失败或没有找到任何内容的运行不收费。",
+	"extraTitle": "可能另加的费用",
+	"markup": "代理商可以在 HighLevel 中加价，因此其客户支付的金额可能高于此处的价格。",
+	"premiumFee": "HighLevel 对高级工作流步骤收取的费用另计。",
+	"ownTitle": "不向 {site} 付费的方式",
+	"own": "如果步骤在你自己的 Hugging Face、Clore 或 SaladCloud 账号上运行，并使用你自己的 AI 密钥，{site} 不收取任何费用。这些公司可能会按用量向你收费。",
+	"turnOnTitle": "如何开启",
+	"turnOn": "代理商管理员在 HighLevel 中打开 {site} 的设置。在“{section}”的“{card}”中，可以为所有地点或某一个地点开启付费运行，并设置每月的最高费用。"
+}

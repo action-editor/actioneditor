@@ -21,7 +21,9 @@ import {
 	segmentBoxSees,
 	visionAnswerers,
 } from "@/lib/fleet/editor-vision-fallback";
+import { OWN_CLOUD_WAIT_ARG } from "@/lib/fleet/own-cloud-hosts";
 import { PRESENCE_WINDOW_MS } from "@/lib/fleet/types";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { SEGMENT_CLIP_DIM, SEGMENT_CLIP_MODEL } from "@/lib/source/vision/segments";
 
 /** How long the search waits for a machine to claim the query embedding. */
@@ -70,6 +72,7 @@ type ControlMachine = EditorVisionMachine & { controlUrl?: string | null; contro
  * The control endpoints of the live boxes with the CLIP files, one per URL
  * (the Salad gateway URL is shared by every replica of a group and routes to
  * any of them), busy ones included: the embed route runs beside the job slot.
+ * Never a HighLevel workflow machine: it runs only jobs stamped for it.
  */
 export function clipEmbedTargets(
 	machines: ControlMachine[],
@@ -79,6 +82,7 @@ export function clipEmbedTargets(
 	const out: EmbedTarget[] = [];
 	const seen = new Set<string>();
 	for (const m of machines) {
+		if (isWorkflowMachineId(m.instanceId)) continue;
 		if (!m.enabled || !(m.status === "ready" || m.status === "degraded")) continue;
 		if (now - m.lastSeenAt > PRESENCE_WINDOW_MS) continue;
 		if (!segmentBoxSees(m)) continue;
@@ -192,7 +196,10 @@ export async function loadBoxRunnerView(supabase: SupabaseClient, userId: string
 /**
  * End the job with `reason` if no machine has claimed it yet. True when it was
  * dropped; false when a machine got it first (the claim is atomic, so this
- * never races a runner) or the row is gone.
+ * never races a runner), the row is gone, or the job is held for the person's
+ * own cloud machine. That one answers it late: a pod the site cannot call asks
+ * once a minute while it is idle (lib/fleet/quiet.ts), and a Space that sleeps
+ * has to start first.
  */
 export async function dropUnclaimedJob(
 	supabase: SupabaseClient,
@@ -205,6 +212,7 @@ export async function dropUnclaimedJob(
 		.update({ status: "error", error: reason, updated_at: now, finished_at: now })
 		.eq("id", jobId)
 		.eq("status", "pending")
+		.is(`args->>${OWN_CLOUD_WAIT_ARG}`, null)
 		.select("id")
 		.maybeSingle();
 	if (error) {

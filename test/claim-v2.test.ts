@@ -776,12 +776,20 @@ test("a refused job goes to failRefusedJobs and is not claimed; the next job is"
 
 test("the user's own tab goes first: a young interactive job is held while it is online", async () => {
 	const online = { online: new Set(["u1"]), onlineWorker: new Set<string>() };
+	const asked: unknown[] = [];
 	const young = harness(
 		[transcribeBox()],
 		[row("t1", "source_transcribe", { url: "https://x/a.mp4" }, { created_at: new Date(T0 - 30_000).toISOString() })],
-		{ loadPresence: async () => online },
+		{
+			loadPresence: async (...given) => {
+				asked.push(given);
+				return online;
+			},
+		},
 	);
 	assert.deepEqual((await claimJobsV2({ instanceId: "salad-transcribe-1" }, young.deps)).jobs, []);
+	// The claiming machine is named: which pages could take its jobs depends on it (lib/mcp/page-runner.ts pagesSharingWorkWith).
+	assert.deepEqual(asked, [[["u1"], T0, "salad-transcribe-1"]]);
 	const old = harness(
 		[transcribeBox()],
 		[row("t1", "source_transcribe", { url: "https://x/a.mp4" }, { created_at: new Date(T0 - 130_000).toISOString() })],
@@ -844,6 +852,33 @@ test("the peek looks past a head of jobs this box cannot take, up to three round
 	);
 	assert.equal(peeks(noBlender).length, 2);
 	assert.equal((peeks(noBlender)[1]?.params.p_exclude_ids as string[]).length, 64);
+
+	// More of them than three rounds bring: the box takes nothing and asks no further.
+	const deep: Row[] = [];
+	for (let i = 0; i < 400; i++) deep.push(row(`d${i}`, "object_bake_blender", { prompt: "x" }, { user_id: `u${i}` }));
+	deep.push(row("img", "editor_generate_image", { provider: "comfy" }));
+	const refusing = harness([comfyBox()], deep, {
+		splitFleetJobs: async (jobs) => ({ allowed: jobs.filter((j) => j.tool !== "object_bake_blender"), refused: [] }),
+	});
+	assert.deepEqual((await claimJobsV2({ instanceId: box.instanceId }, refusing.deps)).jobs, []);
+	assert.equal(peeks(refusing).length, 3);
+});
+
+test("a person's own file is found behind hundreds of their workflow transcriptions, which wait for other machines", async () => {
+	const file = (id: string, args: Record<string, unknown> = {}, user_id = "bob") =>
+		row(id, "source_transcribe", { provider: "HighLevel", fileId: id, __workerOnly: true, ...args }, { user_id });
+	const steps = (count: number, from = 0) => Array.from({ length: count }, (_, i) => file(`step${from + i}`, { __workflowMachine: { instance: "wf-clore-c-co1-editor" } }));
+	/** What the machine is given, and how often it looked. Carol's file is none that it may take. */
+	const ask = async (rows: Row[]) => {
+		const h = harness([transcribeBox()], rows, {
+			splitFleetJobs: async (jobs) => ({ allowed: jobs.filter((j) => j.userId !== "carol"), refused: [] }),
+		});
+		const { jobs } = await claimJobsV2({ instanceId: "salad-transcribe-1" }, h.deps);
+		return [jobs.map((j) => j.jobId), peeks(h).length];
+	};
+	assert.deepEqual(await ask([...steps(250), file("own")]), [["own"], 4]);
+	assert.deepEqual(await ask([...steps(63), file("carols", {}, "carol"), ...steps(300, 63), file("own")]), [["own"], 6], "the look with Carol's file is one of the three, the others are not");
+	assert.deepEqual(await ask([...steps(2000), file("own")]), [[], 10], "it does not look for ever");
 });
 
 // ─── The long poll ──────────────────────────────────────────────────────────
@@ -909,6 +944,39 @@ test("waitMs: a caller that went away stops the wait", async () => {
 	assert.deepEqual(reply.jobs, []);
 	assert.deepEqual(h.sleeps, [2_000]);
 	assert.equal(peeks(h).length, 1);
+});
+
+// ─── Quiet ──────────────────────────────────────────────────────────────────
+
+test("quiet: an idle machine is answered at once with how long, and any other answer ends an earlier quiet", async () => {
+	const asked: Array<[string, number?]> = [];
+	const quietDeps = (quietMs: number | null): Partial<ClaimV2Deps> => ({
+		grantQuiet: async (m, _machines, upMs) => {
+			asked.push([`grant ${m.instanceId}`, upMs]);
+			return quietMs;
+		},
+		endQuiet: async (m) => void asked.push([`end ${m.instanceId}`]),
+	});
+	const claim = async (over: { quiet?: boolean; up?: number; waitMs?: number }, rows: Row[] = [], quietMs: number | null = 300_000, box = transcribeBox()) => {
+		asked.length = 0;
+		const h = harness([box], rows, quietDeps(quietMs));
+		const reply = await claimJobsV2({ instanceId: "salad-transcribe-1", waitMs: 5_000, ...over }, h.deps);
+		return { reply, sleeps: h.sleeps.length, asked: [...asked] };
+	};
+	const idle = { quiet: true, up: 90 };
+	const told = await claim(idle);
+	assert.deepEqual([told.reply.quietMs, told.reply.jobs, told.sleeps, told.asked], [300_000, [], 0, [["grant salad-transcribe-1", 90_000]]]);
+	// Not now: it waits for work as ever.
+	const waits = await claim(idle, [], null);
+	assert.deepEqual(["quietMs" in waits.reply, waits.sleeps, waits.asked], [false, 3, [["grant salad-transcribe-1", 90_000], ["end salad-transcribe-1"]]]);
+	const works = await claim(idle, [row("t1", "source_transcribe", { url: "https://x/a.mp4" })]);
+	assert.deepEqual([works.reply.jobs.length, "quietMs" in works.reply, works.asked], [1, false, [["end salad-transcribe-1"]]]);
+	// A machine that never says so gets the reply it always got.
+	const older = await claim({});
+	assert.deepEqual([older.reply, older.sleeps, older.asked], [{ v2: true, runnerKind: "salad_transcribe", lanes: ["transcribe"], jobs: [] }, 3, [["end salad-transcribe-1"]]]);
+	// Turned off, with no lane to look in, it is quiet too.
+	const off = await claim(idle, [], 60_000, editorBox({ instanceId: "salad-transcribe-1", enabled: false }));
+	assert.deepEqual([off.reply.lanes, off.reply.quietMs], [[], 60_000]);
 });
 
 // ─── Errors and metrics ─────────────────────────────────────────────────────
@@ -992,4 +1060,9 @@ test("the body: the query's instance wins, a different body instance is refused,
 	assert.equal(empty.request.waitMs, 0);
 	assert.equal(empty.request.lanes, null);
 	assert.equal((parseClaimV2Body({ limit: 0, waitMs: -5 }, "b") as { request: { limit: number; waitMs: number } }).request.limit, 1);
+	const quiet = (body: Record<string, unknown>) => {
+		const { quiet, up } = (parseClaimV2Body(body, "b") as { request: { quiet?: boolean; up?: number } }).request;
+		return [quiet, up];
+	};
+	assert.deepEqual([quiet({ quiet: true, up: 12 }), quiet({ quiet: true }), quiet({ quiet: "1", up: 12 }), quiet({ up: 12 })], [[true, 12], [undefined, undefined], [undefined, undefined], [undefined, undefined]]);
 });

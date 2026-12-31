@@ -11,9 +11,10 @@ on:
       # Salad's deploy config, never COPY'd into the image.
       - "!workers/transcribe/salad-container-group.json"
       - "!workers/transcribe/**/*.md"
-      # The five ai-image-video files the Dockerfile copies.
+      # The six ai-image-video files the Dockerfile copies.
       - "workers/ai-image-video/src/box-guards.mjs"
       - "workers/ai-image-video/src/claim-v2-client.mjs"
+      - "workers/ai-image-video/src/wake-cadence.mjs"
       - "workers/ai-image-video/src/salad-job-loop.mjs"
       - "workers/ai-image-video/src/drain-policy.mjs"
       - "workers/ai-image-video/src/job-cancel.mjs"

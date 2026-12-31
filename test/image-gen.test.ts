@@ -457,7 +457,7 @@ test("a job on a person's own AI account is never stalled, failed by the sweep o
 	const failed = { tool: "provider_generate", status: "error", error: "timed out", attempts: 0 };
 	assert.equal(mayRunAgain({ ...failed, args: { __external: stamp.__external } }), false);
 	assert.equal(mayRunAgain({ ...failed, args: {} }), true, "the same failure of ours is run once more");
-	assert.match(readFileSync("app/api/worker/pending/route.ts", "utf8"), /\.filter\(\(j\) => mayRunAgain\(/);
+	assert.match(source, /export async function failedJobsToRunAgain[\s\S]{0,800}\.filter\(\(j\) => mayRunAgain\(/);
 	assert.match(readFileSync("lib/mcp/job-pause.ts", "utf8"), /if \(existing\.external\) return null;/);
 	assert.match(readFileSync("lib/mcp/job-cancel.ts", "utf8"), /cancelExternalJob\(supabase, opts\.jobId, opts\.userId\)/);
 });

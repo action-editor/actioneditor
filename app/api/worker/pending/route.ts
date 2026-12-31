@@ -1,5 +1,4 @@
 import { ownKeyGrantForJob } from "@/lib/llm/own-keys/job-pass";
-import { holdForOwnCloud } from "@/lib/fleet/own-cloud";
 import { withSpaceBorrowers } from "@/lib/fleet/shared-space";
 import { ownMachineTakes } from "@/lib/fleet/own-gpu";
 import type { AppRequest } from "@/src/web/http";
@@ -12,10 +11,9 @@ import {
 	gateFleetUsers,
 	splitFleetJobs,
 } from "@/lib/fleet/entitlement-gate";
-import { studioJobCanRunAgain } from "@/lib/fleet/own-machine-studio";
-import { dropDeadPin } from "@/lib/fleet/retry-pin";
-import { workerRetryArgs, workerRetryPlace } from "@/lib/mcp/job-staleness";
-import { tabVisionFallback } from "@/lib/mcp/vision-fallback";
+import { takesJob, tabsTurnIsOver, waitsFor } from "@/lib/fleet/quiet";
+import { endQuiet, grantQuiet, rowOf, withMarks } from "@/lib/fleet/quiet-wake";
+import { failedJobsToRunAgain, runFailedJobsAgain } from "@/lib/mcp/job-staleness";
 import {
 	busyVisionSince,
 	EDITOR_VISION_STAMP,
@@ -33,10 +31,11 @@ import {
 } from "@/lib/fleet/features";
 import {
 	applyOccupancyUpdates,
+	asMachine,
 	loadMachines,
 	loadOccupancy, isLlmOnlyNotes } from "@/lib/fleet/registry";
 import { browserExportInProgress } from "@/lib/fleet/editor-slots";
-import { assignForInstance } from "@/lib/fleet/scheduler";
+import { assignForInstance, jobsForInstance } from "@/lib/fleet/scheduler";
 import {
 	filterForMachine,
 	filterRowsForMachine,
@@ -46,6 +45,7 @@ import {
 	type OwnerMachine,
 } from "@/lib/fleet/machine-owner";
 import type { MachineView, PendingJob } from "@/lib/fleet/types";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { authorizedWorkerRequest } from "@/lib/fleet/worker-auth";
 import {
 	clipJobReadyAfterVision,
@@ -63,7 +63,7 @@ import {
 	jobQueueItemFromRow,
 	type JobQueueItem,
 } from "@/lib/mcp/job-queue";
-import { CONTAINER_MAX_RETRIES } from "@/lib/mcp/fallback-policy";
+import { onlyWorkFor, waitingForTranscript } from "@/lib/mcp/job-queue-server";
 import {
 	type HeldSession,
 	heldSessionsByUser,
@@ -71,14 +71,11 @@ import {
 	needsPipelinePage,
 	PAGE_RUNNER_COLUMNS,
 	type PageRow,
+	pagesSharingWorkWith,
 	pendingCoverage,
 } from "@/lib/mcp/page-runner";
 import { TEMPLATE_LOADING_RENDER_TOOLS } from "@/lib/mcp/visible-editor";
 import { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
-import { mayRunAgain } from "@/lib/mcp/retry-chain";
-import { declinedDownloadEndsJob } from "@/lib/mcp/retryable";
-import { studioRetryArgs } from "@/lib/mcp/studio-session";
-import { lacksCloudCompute } from "@/lib/mcp/vision-tab-route";
 import { stampCloneAudioUrls } from "@/lib/mcp/stamp-clone-audio";
 import { loadTranscribeResume } from "@/lib/fleet/transcribe-persist";
 import {
@@ -111,19 +108,16 @@ import { laneForTool } from "@/lib/mcp/job-lanes";
  * The fleet's only scheduler. Returns chrome users (with a pre-minted
  * authorizeUrl), comfyJobs the Chrome page must not claim, and backgroundUsers.
  * Occupancy leases live in worker_user_assignments. yield:true even when full.
+ *
+ * An idle machine adds `quiet=1` and `up` (whole seconds since it started). When
+ * nothing waits for it, the last field of the answer is `quietMs`: how long it is
+ * to send nothing (lib/fleet/quiet.ts).
  */
 
 const PRESENCE_WINDOW_MS = 90_000;
 const WORKER_USER_AGENT = "salad-headless-worker";
 /** What the coverage rule reads (lib/mcp/page-runner.ts), plus the worker-connect stamp. */
 const PENDING_PRESENCE_COLUMNS = `${PAGE_RUNNER_COLUMNS}, connected_at`;
-const GRACE_MS = 15_000;
-/**
- * A vision index the relay offered to the user's tab (`__browserIndex`) waits
- * longer: a tab busy with other work asks for jobs late, and a 15 s grace
- * would hand a deliberately tab-first job to a box.
- */
-const BROWSER_INDEX_GRACE_MS = 45_000;
 const STALLED_MS = 120_000;
 const JOB_SCAN_LIMIT = PENDING_SCAN_UNFILTERED_LIMIT;
 
@@ -136,13 +130,15 @@ type PendingRow = {
 	queue_position: number | null;
 };
 
-function pendingBacklog(supabase: ServiceClient) {
-	return supabase
-		.from("mcp_jobs")
-		.select("id, user_id, tool, args, created_at, queue_position")
-		.eq("status", "pending")
-		.order("queue_position", { ascending: true, nullsFirst: false })
-		.order("created_at", { ascending: true });
+/**
+ * The waiting jobs the machine `here` may be given, as far as HighLevel workflow stamps go, in the order of the queue
+ * or the last touched first. `people`: whose jobs only, for a machine of somebody's own.
+ */
+function pendingBacklog(supabase: ServiceClient, here: string, people: readonly string[] | null, lastFirst: boolean) {
+	let rows = supabase.from("mcp_jobs").select("id, user_id, tool, args, created_at, queue_position").eq("status", "pending");
+	if (people) rows = rows.in("user_id", [...people]);
+	rows = lastFirst ? rows.order("updated_at", { ascending: false }) : rows.order("queue_position", { ascending: true, nullsFirst: false }).order("created_at", { ascending: true });
+	return onlyWorkFor(rows, here);
 }
 
 async function dropClipsWaitingOnVision<T extends { id?: unknown; args?: unknown }>(
@@ -203,54 +199,52 @@ async function dropClipsWaitingOnVision<T extends { id?: unknown; args?: unknown
 	return out;
 }
 
-/** Task type first, then the oldest rows of that type. */
+/**
+ * Task type first, then the oldest rows of that type. A scan that reaches its limit brings the last touched rows too:
+ * the oldest may all be jobs that no machine is given, such as transcripts that wait for the tabs of people without a
+ * plan, which nothing ends, and new work behind them would never be seen.
+ */
 async function scanPendingBacklog(
 	supabase: ServiceClient,
 	machine: { imageTag: string | null; imageFamily?: ImageFamily | null; llmTier?: string | null },
-	opts: { userOwned?: boolean } = {},
+	opts: { owner: OwnerMachine | null; instanceId: string | null },
 ): Promise<{ data: PendingRow[] | null; error: { message: string } | null }> {
-	const scans = pendingScansForMachine(machine, opts);
-	if (scans.length === 1 && scans[0]?.kind === "all") {
-		const { data, error } = await pendingBacklog(supabase).limit(JOB_SCAN_LIMIT);
-		return { data: (data ?? null) as PendingRow[] | null, error };
-	}
-	const chunks: PendingRow[] = [];
-	for (const scan of scans) {
-		if (scan.kind === "tools") {
-			const { data, error } = await pendingBacklog(supabase)
-				.in("tool", [...scan.tools])
-				.limit(PENDING_SCAN_LIMIT);
-			if (error) return { data: null, error };
-			chunks.push(...((data ?? []) as PendingRow[]));
-			continue;
+	const { owner } = opts;
+	const userOwned = owner !== null && isUserOwnedMachine(owner);
+	// Whom it may serve (lib/fleet/machine-owner.ts machineMayServeUser). A workflow's Space is nobody's own: its jobs name it.
+	const people = userOwned && !isWorkflowMachineId(owner.instanceId) ? [owner.dedicatedUserId ?? "", ...(owner.sharedWith ?? [])].filter(Boolean) : null;
+	if (people?.length === 0) return { data: [], error: null };
+	const scans = pendingScansForMachine(machine, { userOwned });
+	const backlog = (lastFirst: boolean) => pendingBacklog(supabase, opts.instanceId ?? "", people, lastFirst);
+	const bring = async (scan: (rows: ReturnType<typeof backlog>) => ReturnType<typeof backlog>, limit: number): Promise<PendingRow[]> => {
+		const read = async (lastFirst: boolean) => {
+			const { data, error } = await scan(backlog(lastFirst)).limit(limit);
+			if (error) throw error;
+			return (data ?? []) as PendingRow[];
+		};
+		const oldest = await read(false);
+		return oldest.length < limit ? oldest : [...oldest, ...(await read(true))];
+	};
+	try {
+		if (scans.length === 1 && scans[0]?.kind === "all") {
+			return { data: mergePendingScanRows(await bring((rows) => rows, JOB_SCAN_LIMIT)), error: null };
 		}
-		if (scan.kind === "editor") {
-			const exclude = editorToolsHeldByComfy();
-			const [{ data: prefixed, error: prefixError }, { data: named, error: namedError }] =
-				await Promise.all([
-					pendingBacklog(supabase)
-						.like("tool", "editor_%")
-						.not("tool", "in", `(${exclude.join(",")})`)
-						.limit(PENDING_SCAN_LIMIT),
-					pendingBacklog(supabase)
-						.in("tool", [...BROWSER_EDITOR_NAMED_EDIT_TOOLS, ...BROWSER_EDITOR_SESSION_TOOLS])
-						.limit(PENDING_SCAN_LIMIT),
+		const chunks: PendingRow[] = [];
+		for (const scan of scans) {
+			if (scan.kind === "tools") chunks.push(...(await bring((rows) => rows.in("tool", [...scan.tools]), PENDING_SCAN_LIMIT)));
+			if (scan.kind === "editor") {
+				const [prefixed, named] = await Promise.all([
+					bring((rows) => rows.like("tool", "editor_%").not("tool", "in", `(${editorToolsHeldByComfy().join(",")})`), PENDING_SCAN_LIMIT),
+					bring((rows) => rows.in("tool", [...BROWSER_EDITOR_NAMED_EDIT_TOOLS, ...BROWSER_EDITOR_SESSION_TOOLS]), PENDING_SCAN_LIMIT),
 				]);
-			if (prefixError) return { data: null, error: prefixError };
-			if (namedError) return { data: null, error: namedError };
-			chunks.push(
-				...mergePendingScanRows([
-					...((prefixed ?? []) as PendingRow[]),
-					...((named ?? []) as PendingRow[]).filter(editorScanKeepsRow),
-				]).slice(0, PENDING_SCAN_LIMIT),
-			);
+				chunks.push(...prefixed, ...named.filter(editorScanKeepsRow));
+			}
 		}
+		return { data: mergePendingScanRows(chunks), error: null };
+	} catch (error) {
+		return { data: null, error: { message: error instanceof Error ? error.message : String((error as { message?: unknown })?.message ?? error) } };
 	}
-	return { data: mergePendingScanRows(chunks), error: null };
 }
-
-const ERROR_LOOKBACK_MS = 30 * 60_000;
-const MAX_RETRY_ENQUEUES = 25;
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
 
@@ -490,17 +484,21 @@ export async function GET(req: AppRequest) {
 	const llmOnly = await instanceIsLlmOnly(supabase, instanceId);
 	const cfg = parseFleetEnv();
 	const now = Date.now();
-	const cutoffMs = now - GRACE_MS;
+	// An idle machine asks whether it may stop asking for a while (lib/fleet/quiet.ts).
+	const upText = req.nextUrl.searchParams.get("up") ?? "";
+	const askedQuiet = req.nextUrl.searchParams.get("quiet") === "1" && /^\d+$/.test(upText);
 
 	let imageTag: string | null = null;
 	let imageFamily: ImageFamily | null = null;
 	let llmTier: string | null = null;
 	// Whose work this machine may see, from its row (lib/fleet/machine-owner.ts).
 	let owner: OwnerMachine | null = null;
+	/** The machine as its row was when it asked; null for one without a row. */
+	let asker: MachineView | null = null;
 	if (instanceId) {
 		const { data: imageRow } = await supabase
 			.from("worker_instances")
-			.select("image_tag, image_family, llm_tier, provider, dedicated_user_id")
+			.select("*")
 			.eq("instance_id", instanceId)
 			.maybeSingle();
 		imageTag = (imageRow?.image_tag as string | null) ?? null;
@@ -512,6 +510,7 @@ export async function GET(req: AppRequest) {
 			dedicatedUserId: (imageRow?.dedicated_user_id as string | null) ?? null,
 		};
 		await withSpaceBorrowers(supabase, [owner]);
+		if (imageRow) asker = { ...asMachine(imageRow, {}, now), sharedWith: owner.sharedWith };
 	}
 	// A user's own machine (own GPU, desktop, RunPod, Space, Modal) works only on
 	// its owner's rows from the first read on: nothing of anyone else's is
@@ -526,27 +525,25 @@ export async function GET(req: AppRequest) {
 			imageFamily,
 			llmTier,
 		},
-		{ userOwned },
+		{ owner, instanceId },
 	);
-	const jobs = ownRows(rawJobs ?? []).filter((j) => {
-		const created = Date.parse(String(j.created_at ?? ""));
-		const args = (j.args ?? {}) as Record<string, unknown>;
-		// A CLIP search, or a plan without cloud processing: the user's own
-		// tab or nothing. No box ever sees it.
-		if (args.__tabOnly === true) return false;
-		if (args.__browserIndex === true) return !Number.isFinite(created) || created < now - BROWSER_INDEX_GRACE_MS;
-		if (!Number.isFinite(created) || created < cutoffMs) return true;
-		// A vision index offered to the user's tab (`__browserIndex`, see
-		// lib/mcp/index-route.ts) waits out the grace window like any tab job;
-		// every other sidecar is the box's at once.
-		return (
-			args.__workerOnly === true ||
-			args.__comfyJob === true ||
-			args.__sidecarJob === true ||
-			(isSidecarTool(String(j.tool ?? ""), args) && args.__browserIndex !== true)
-		);
-	});
+	const jobs = ownRows(rawJobs ?? []).filter((j) => tabsTurnIsOver(j, now));
 	if (error) return Response.json({ error: error.message }, { status: 500 });
+	/**
+	 * The last field of an answer: how long the machine is to be quiet, when it asked to be, this answer
+	 * gives it nothing to do and nothing waits for it. Any other answer ends an earlier quiet.
+	 */
+	const quietField = async (nothingToDo: boolean): Promise<{ quietMs?: number }> => {
+		if (!asker) return {};
+		const machine = asker;
+		const waits = async () => (await withMarks(supabase, rawJobs ?? [], [machine], () => loadMachines(supabase), now)).some((j) => waitsFor(machine, j, now));
+		if (askedQuiet && nothingToDo && !(await waits())) {
+			const quietMs = await grantQuiet(supabase, machine, Number(upText) * 1000, now);
+			if (quietMs !== null) return { quietMs };
+		}
+		await endQuiet(supabase, machine, now);
+		return {};
+	};
 
 	const liveJobs = await dropClipsWaitingOnVision(
 		supabase,
@@ -563,16 +560,7 @@ export async function GET(req: AppRequest) {
 		isBackgroundJob(String(j.tool ?? ""), (j.args ?? {}) as Record<string, unknown>),
 	);
 
-	const errorSince = new Date(now - ERROR_LOOKBACK_MS).toISOString();
-	const { data: erroredRaw } = await supabase
-		.from("mcp_jobs")
-		.select("id, user_id, tool, args, error, attempts, created_at, updated_at")
-		.eq("status", "error")
-		.gte("updated_at", errorSince)
-		.lt("attempts", CONTAINER_MAX_RETRIES)
-		.order("updated_at", { ascending: true })
-		.limit(JOB_SCAN_LIMIT);
-	const errored = ownRows(erroredRaw ?? []).filter((j) => mayRunAgain({ ...j, status: "error" }));
+	const errored = ownRows(await failedJobsToRunAgain(supabase, now));
 
 	// Running Salad jobs: a transcription or a vision pass whose box died is
 	// offered to the next replica with what it saved (orphanSaladJobs).
@@ -595,16 +583,18 @@ export async function GET(req: AppRequest) {
 		// The machine is read only while someone is on claim v2.
 		const runner =
 			instanceId && claimV2Configured() ? await loadRunnerMachine(supabase, instanceId).catch(() => null) : null;
+		const prefetchRequests = await takePrefetchRequests(supabase, instanceId);
 		return Response.json({
 			users: [],
 			backgroundUsers: [],
 			comfyJobs: [],
 			transcribeJobs: [],
 			yield: false,
-			prefetchRequests: await takePrefetchRequests(supabase, instanceId),
+			prefetchRequests,
 			runtimeRev: workerRuntimePendingFields().runtimeRev,
 			llmOnly,
 			claimV2: claimV2ReplyFor(runner),
+			...(await quietField(prefetchRequests.length === 0)),
 		});
 	}
 
@@ -617,15 +607,17 @@ export async function GET(req: AppRequest) {
 	];
 
 	const since = new Date(now - PRESENCE_WINDOW_MS).toISOString();
-	const { data: sessions } = await supabase
+	const { data: openPages } = await supabase
 		.from("device_sessions")
 		.select(PENDING_PRESENCE_COLUMNS)
 		.in("user_id", userIds)
 		.is("disconnected_at", null)
 		.gte("last_seen_at", since);
-	const presenceRows = (sessions ?? []) as unknown as PageRow[];
+	// Nothing below waits for a page that could take none of this machine's jobs.
+	const sessions = pagesSharingWorkWith(instanceId, openPages ?? []);
+	const presenceRows = sessions as unknown as PageRow[];
 	const onlineWorker = new Set(
-		(sessions ?? [])
+		sessions
 			.filter((s) => s.user_agent === WORKER_USER_AGENT)
 			.map((s) => s.user_id as string),
 	);
@@ -634,7 +626,7 @@ export async function GET(req: AppRequest) {
 	// this work, and each new edit had a waiting video run start its two minutes again.
 	const workerConnectedAt = new Map<string, number>();
 	const editConnectedAt = new Map<string, number>();
-	for (const s of sessions ?? []) {
+	for (const s of sessions) {
 		if (s.user_agent !== WORKER_USER_AGENT) continue;
 		const connected = new Date(s.connected_at as string).getTime();
 		if (!Number.isFinite(connected)) continue;
@@ -720,86 +712,8 @@ export async function GET(req: AppRequest) {
 		});
 	}
 
-	let reenqueued = 0;
-	let retryMachines: Awaited<ReturnType<typeof loadMachines>> | null = null;
-	for (const j of errored) {
-		if (reenqueued >= MAX_RETRY_ENQUEUES) break;
-		const userId = j.user_id as string;
-		const args = (j.args ?? {}) as Record<string, unknown>;
-		// "Not now" to a download on a plan without cloud processing: the no stands.
-		if (await declinedDownloadEndsJob(j.error as string, () => lacksCloudCompute(userId, args))) continue;
-		const marked = await supabase
-			.from("mcp_jobs")
-			.update({
-				args: { ...args, __retried: true },
-				updated_at: new Date().toISOString(),
-			})
-			.eq("id", j.id)
-			.eq("status", "error")
-			// The claim: two overlapping polls both read this row as unretried, and
-			// status alone let both through, so one failed job ran three times.
-			.eq("updated_at", j.updated_at)
-			.select("id")
-			.maybeSingle();
-		if (!marked.data) continue;
-		const { __retried: _drop, __retryJobId: _prior, ...ownArgs } = args;
-		const cleanArgs = studioJobCanRunAgain(String(j.tool ?? ""), ownArgs)
-			? await studioRetryArgs({ supabase, userId, tool: String(j.tool ?? ""), args: ownArgs })
-			: ownArgs;
-		retryMachines ??= await loadMachines(supabase);
-		const unpinned = dropDeadPin(cleanArgs, retryMachines, now);
-		// A vision job this box failed goes to the user's own tab when a
-		// connected desktop can hold the models (lib/mcp/vision-fallback.ts);
-		// the box may still take it after the grace window.
-		const tabArgs = await tabVisionFallback(supabase, userId, { tool: String(j.tool ?? ""), args: unpinned });
-		if (tabArgs) console.log(`[worker/pending] ${j.tool} retry offered to the user's tab: a box failed it`);
-		// A worker-only retry keeps the failed job's queue place and restarts its
-		// wait clock (lib/mcp/job-staleness.ts workerRetryPlace).
-		const retrySource = { tool: (j.tool as string) ?? "", created_at: j.created_at as string | undefined };
-		const retryArgs: Record<string, unknown> = tabArgs ?? workerRetryArgs(retrySource, unpinned, now);
-		// The person's own machine (a Space, a RunPod pod) takes the retry when it can, as it would a
-		// new job (lib/mcp/relay.ts enqueueJob), never our machines past it.
-		if (!tabArgs) {
-			const held = await holdForOwnCloud(supabase as never, { userId, tool: String(j.tool ?? ""), args: retryArgs }).catch(() => null);
-			if (held) Object.assign(retryArgs, held.args);
-		}
-		if (!tabArgs && shouldStampComfyJob((j.tool as string) ?? "", retryArgs)) {
-			retryArgs.__comfyJob = true;
-		}
-		// Keeps a user's tab off a vision / QC retry it cannot run.
-		if (!tabArgs && isSidecarTool((j.tool as string) ?? "", retryArgs)) {
-			retryArgs.__sidecarJob = true;
-		}
-		const { data: inserted } = await supabase
-			.from("mcp_jobs")
-			.insert({
-				user_id: userId,
-				tool: j.tool,
-				args: retryArgs,
-				status: "pending",
-				attempts: ((j.attempts as number) ?? 0) + 1,
-				...workerRetryPlace(retrySource, tabArgs != null),
-			})
-			.select("id")
-			.maybeSingle();
-		// Pollers of the original id follow this to the retry (lib/mcp/retry-chain.ts).
-		if (inserted?.id) {
-			await supabase
-				.from("mcp_jobs")
-				.update({ args: { ...args, __retried: true, __retryJobId: inserted.id } })
-				.eq("id", j.id)
-				.eq("status", "error");
-		}
-		reenqueued++;
-		// Made for an open edit: the next look offers that edit's own page (editorSessions).
-		if (isPinnedToRealm(retryArgs)) continue;
-		interactiveJobs.push({
-			userId,
-			tool: (j.tool as string) ?? "",
-			args,
-			createdAt: now,
-		});
-	}
+	const again = await runFailedJobsAgain(supabase, errored, now);
+	interactiveJobs.push(...again.jobs);
 
 	// The user's worker Chrome gets first go, as with interactive jobs. It turns
 	// these down when it shows another pipeline, is in llm mode, or has no
@@ -852,8 +766,15 @@ export async function GET(req: AppRequest) {
 		for (const j of interactiveJobsRaw) addSibling({ ...j, status: "pending" });
 		for (const j of backgroundJobsRaw) addSibling({ ...j, status: "pending" });
 		for (const j of liveExtra ?? []) addSibling(j);
+		// The scan has only the transcriptions this machine may take (pendingBacklog).
+		const waits = await waitingForTranscript(
+			supabase,
+			[...interactiveJobs, ...backgroundJobs].flatMap((j) => (j.id ? { ...j, id: j.id } : [])),
+			now,
+		);
 		const claimable = (j: PendingJob) => {
 			if (!j.id) return true;
+			if (waits.has(j.id)) return false;
 			const item = jobQueueItemFromRow({
 				id: j.id,
 				tool: j.tool,
@@ -1003,11 +924,11 @@ export async function GET(req: AppRequest) {
 	// page claim the job.
 	await stampEditorVisionJobs(supabase, machine, fleet, filterForMachine(machine, [...interactiveJobs, ...backgroundJobs]), now);
 
-	// Unpaid work stays off our boxes (shadow mode: logged, not dropped).
-	const [interactiveGate, backgroundGate] = await Promise.all([
-		splitFleetJobs(interactiveJobs, machine, undefined, undefined, (job) => ownMachineTakes(fleet, job, machine.instanceId, now)),
-		splitFleetJobs(backgroundJobs, machine, undefined, undefined, (job) => ownMachineTakes(fleet, job, machine.instanceId, now)),
-	]);
+	// Unpaid work stays off our boxes (shadow mode: logged, not dropped). A job that names another machine was never
+	// for this one (a person's own runs theirs on every plan): it is not refused here and costs no credit.
+	const gate = (jobs: PendingJob[]) =>
+		splitFleetJobs(jobsForInstance(jobs, instanceId, { now }), machine, undefined, undefined, (job) => ownMachineTakes(fleet, job, machine.instanceId, now));
+	const [interactiveGate, backgroundGate] = await Promise.all([gate(interactiveJobs), gate(backgroundJobs)]);
 	// Not a kind of work this machine got stuck on (lib/fleet/lane-holds.ts).
 	const held = new Set(machine.heldLanes ?? []);
 	const notHeld = (job: { tool: string; args?: Record<string, unknown> | null }) =>
@@ -1220,6 +1141,9 @@ export async function GET(req: AppRequest) {
 		}),
 	);
 
+	const prefetchRequests = await takePrefetchRequests(supabase, instanceId);
+	const given = [users, backgroundUsers, comfyJobs, transcribeJobs, editorSessions, prefetchRequests].some((list) => list.length > 0);
+	const seesOrphan = [...orphanTranscribeJobs, ...orphanVisionJobs].some((j) => takesJob(machine, rowOf(j)));
 	return Response.json({
 		users,
 		backgroundUsers,
@@ -1227,10 +1151,11 @@ export async function GET(req: AppRequest) {
 		transcribeJobs,
 		editorSessions,
 		yield: assigned.yield,
-		prefetchRequests: await takePrefetchRequests(supabase, instanceId),
+		prefetchRequests,
 		runtimeRev: workerRuntimePendingFields().runtimeRev,
 		llmOnly,
 		claimV2: claimV2ReplyFor(machine),
+		...(await quietField(!given && !assigned.yield && again.queued === 0 && !seesOrphan)),
 	});
 }
 

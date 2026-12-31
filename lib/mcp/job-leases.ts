@@ -44,6 +44,7 @@
 import { MCP_JOB_CANCELLED } from "@/lib/mcp/job-cancelled";
 import { type JobProgressBlob, mergeWorkerJobProgress } from "@/lib/mcp/job-progress";
 import { type Lane, LANES, laneForTool, laneLeaseMs } from "@/lib/mcp/job-lanes";
+import { withoutWorkflowStamps } from "@/lib/mcp/workflow-args";
 
 type Env = Record<string, string | undefined>;
 
@@ -315,7 +316,8 @@ export function parseRelease(raw: unknown): ReleaseRequest | null {
 	const hold = raw.notBeforeMs;
 	const notBeforeMs =
 		typeof hold === "number" && Number.isFinite(hold) && hold > 0 ? Math.min(2_147_483_647, Math.round(hold)) : 0;
-	const argsPatch = isRecord(raw.argsPatch) ? (raw.argsPatch as Record<string, unknown>) : null;
+	// Not a HighLevel workflow's stamps: without them the job would be anybody's to run (workflow-args.ts).
+	const argsPatch = isRecord(raw.argsPatch) ? withoutWorkflowStamps(raw.argsPatch as Record<string, unknown>) : null;
 	return { epoch, notBeforeMs, argsPatch };
 }
 

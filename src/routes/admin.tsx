@@ -16,6 +16,7 @@ import { LinksSection } from "@/src/screens/admin-links";
 import { AccessSection } from "@/src/screens/admin-access";
 import { SiteAiSection } from "@/src/screens/admin-site-ai";
 import { PlanEmailsSection } from "@/src/screens/admin-plan-emails";
+import { PaidWorkflowsSection } from "@/src/screens/admin-paid-workflows";
 import { SearchStoreSection } from "@/src/screens/admin-search-store";
 import { lockAdminTokenVault, useAdminTokenVault } from "@/src/screens/admin-token-vault";
 import { AffiliatesSection } from "@/src/screens/admin-affiliates";
@@ -60,6 +61,8 @@ import {
  * - Machines: stuck or failing machines and their failed jobs, cleared once fixed (/api/setup/machines).
  * - Webhooks: setting up the HighLevel workflow triggers and actions, every entry for the
  *   marketplace app's developer portal, refused calls (/api/setup/webhooks).
+ * - Paid workflow runs: those actions on this site's own machines and AI, for a price HighLevel charges:
+ *   prices, meter, connections, the switch and every charge (/api/highlevel-workflows/paid-admin).
  * - Payments & email: providers, their settings and tests (lib/settings/setup.ts).
  * - Site AI: the site's own Claude key, what it may be used for and its monthly limit (/api/site/ai).
  * - Plan emails: the daily email about people's plan pages, to paste into the newsletter's service, and
@@ -67,14 +70,14 @@ import {
  * - Tutorials: walkthroughs that open beside these tabs, the first one setting up an install on
  *   AI Studio, and Action Editor's live chat (src/screens/admin-tutorials.tsx). Also on the sign-in
  *   page: whoever is setting up a site has no token yet.
- * Site, Pages, Design, Links, Questions and Payments & email need the signed-in owner account as well.
+ * Site, Pages, Design, Links, Questions, Paid workflow runs and Payments & email need the signed-in owner account as well.
  *
  * /setup leads here (docs/self-host-ai-studio.md). Text in the app's languages
  * (installSetup.json, `admin`); the Site and Payments & email panels are the
  * owner's English pages.
  */
 
-const TABS = ["keys", "database", "files", "site", "pages", "design", "links", "training", "community", "access", "ai", "emails", "search", "affiliates", "questions", "machines", "webhooks", "payments", "tutorials"] as const;
+const TABS = ["keys", "database", "files", "site", "pages", "design", "links", "training", "community", "access", "ai", "emails", "search", "affiliates", "questions", "machines", "webhooks", "paidRuns", "payments", "tutorials"] as const;
 type Tab = (typeof TABS)[number];
 
 /** The open tab, and the tutorial open beside it with its step. */
@@ -338,6 +341,7 @@ function AdminTabs({ owner, view }: { owner: boolean; view: Awaited<ReturnType<t
 				{tab === "questions" && (owner ? <QuestionsSection /> : <OwnerNeeded />)}
 				{tab === "machines" && <MachinesSection />}
 				{tab === "webhooks" && <WebhooksSection />}
+				{tab === "paidRuns" && (owner ? <PaidWorkflowsSection /> : <OwnerNeeded />)}
 				{tab === "tutorials" && <TutorialsSection site={{ signedIn: true, owner }} />}
 				{tab === "payments" && (owner && view ? <SetupClient initial={view} /> : <OwnerNeeded />)}
 			</div>

@@ -115,13 +115,17 @@ Nothing runs it on the server. When the job's owner chose a key for that use:
    key answering it needs none (`keyedPageLanguageJob` in `lib/fleet/scheduler.ts`,
    `holdForOwnCloud` in `lib/fleet/own-cloud.ts`). It never sees anyone else's job, except on a Space its owner shared (`lib/fleet/shared-space.ts`).
 4. **A HighLevel workflow's job** carries a signed `__workflowKey` reference to an agency's or a
-   location's key. It runs only on that scope's own editor machine (its Hugging Face Space, or
-   its Clore or SaladCloud machines; the job's signed `__workflowMachine` stamp names it), with
-   that key's one-job pass: never a tab, never the linked person's own machine and never one of
-   this site's boxes. A job with the key reference and no machine stamp is refused when it is
+   location's key. It runs only on the editor machine the job's signed `__workflowMachine` stamp
+   names (that scope's Hugging Face Space, or its Clore or SaladCloud machines), with that key's
+   one-job pass: never a tab, never the linked person's own machine and never a machine that is not
+   for workflows. A job with the key reference and no machine stamp is refused when it is
    queued (`WORKFLOW_WRITING_NEEDS_MACHINE`, `lib/mcp/relay.ts`) and no machine is offered it
    (`splitOwnKeyJobs`, `keyedPageLanguageJob`, `holdForOwnCloud`). With no pass, or when the key
    fails, the job fails with `workflowKeyNote`: no model on the machine answers it.
+5. **A paid workflow run** (`integrations/highlevel-workflows/paid.ts`) can be written for by this
+   site's own key (`isHouseKeyRef`). Its reference also names the run (`charge`), where every
+   question is counted against what one run may ask, and the key answers only this site's machines
+   for paid runs (`workflowKeyAnswersOn`).
 
 With no page up, the job waits until one is.
 

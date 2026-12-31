@@ -6,7 +6,7 @@
  * - WORKER_CPU_EDITOR=1: a box without a GPU (free HF Space, Modal CPU) is
  *   ready once the GPU gate says "not-applicable" (WORKER_GPU=0). Pair it with
  *   WORKER_LLM_TIER=gemma270m so the app treats it as box_chrome_light.
- * - WORKER_IDLE_EXIT_MS: after this long with no Chrome page, Chrome job or
+ * - WORKER_IDLE_EXIT_MS: after this long with no Chrome job, open edit or
  *   Comfy work, run WORKER_IDLE_EXIT_CMD (a RunPod pod asks /api/worker/own-cloud-idle) and
  *   exit 0, which boot.mjs does not relaunch.
  * - OWN_CLOUD_HOST (set by the Space/Modal image): the host does not start the

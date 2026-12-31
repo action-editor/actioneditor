@@ -1,13 +1,17 @@
 /**
- * Installing the HighLevel app: what the callback writes (app/api/ghl/auth/callback). An agency's own
+ * Installing the HighLevel app: which permissions the site's install link asks for
+ * (app/api/ghl/auth/start), and what the callback writes (app/api/ghl/auth/callback). An agency's own
  * install is one row per company, and its token gives each of the agency's locations a new one: an install
  * on one of those locations must leave that row alone, and an agency's install from the marketplace connects
  * its locations with it. A location's workflows go on in the account they run as, whoever installs next to it.
  * HighLevel and the database are played from memory.
  */
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { type TestContext, test } from "node:test";
 import { GET as callback } from "../app/api/ghl/auth/callback/route";
+import { GET as start } from "../app/api/ghl/auth/start/route";
 import { loadLocationAccounts } from "../integrations/highlevel-workflows/store";
 import { oauthBindingCookieName, startOAuthBinding } from "../lib/auth/oauth-browser-binding";
 import { getAgencyTokenForLocation } from "../lib/ghl";
@@ -15,6 +19,8 @@ import { usableLocations } from "../lib/ghl/location-access";
 import { getGhlLocationActivation } from "../lib/ghl/location-activation";
 import { signGhlOAuthState } from "../lib/ghl/oauth-state";
 import { SESSION_COOKIE, signSessionCookie } from "../lib/ghl/sso";
+import { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } from "../lib/site/settings";
+import type { WorkflowMeter } from "../lib/site/workflow-paid";
 import { AppRequest } from "../src/web/http";
 import { fakeRest } from "./helpers/fake-rest";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
@@ -26,6 +32,34 @@ process.env.PUBLIC_SUPABASE_URL = "https://sb.test";
 process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
 
 const signedIn = (userId: string) => `${SESSION_COOKIE}=${signSessionCookie(userId)}`;
+
+// ── The install link ────────────────────────────────────────────────────────
+
+/** The permissions the install link asks for on a site with this meter. */
+async function permissions(meter: WorkflowMeter | null): Promise<string[]> {
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, listedSites: [], workflowPaidMeter: meter });
+	try {
+		const res = await start(new AppRequest("https://app.test/api/ghl/auth/start", { headers: { cookie: signedIn("ana") } }));
+		assert.equal(res.status, 302);
+		return new URL(res.headers.get("location") as string).searchParams.get("scope")?.split(" ") ?? [];
+	} finally {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, listedSites: [] });
+	}
+}
+
+const METER: WorkflowMeter = { id: "meter-1", minMicros: 10_000, maxMicros: 5_000_000 };
+
+test("only a site with a meter for paid workflow runs asks to charge a location", async () => {
+	const plain = await permissions(null);
+	assert.ok(plain.includes("workflows.write") && plain.includes("medias.readonly"));
+	assert.deepEqual(plain.filter((p) => p.startsWith("charges.")), [], "HighLevel refuses a link that names a permission the app lacks");
+	assert.deepEqual(await permissions(METER), [...plain, "charges.readonly", "charges.write"]);
+});
+
+test("the setup guide names every permission the install link asks for", async () => {
+	const guide = readFileSync(join(process.cwd(), "docs/highlevel-app.md"), "utf8");
+	for (const permission of await permissions(METER)) assert.ok(guide.includes(`\`${permission}\``), permission);
+});
 
 // ── The callback ────────────────────────────────────────────────────────────
 
@@ -418,6 +452,36 @@ test("a location that is installed under another agency does not run as an accou
 		assert.equal(db.tables.ghl_locations[0].connection_id, "conn-agency", label);
 		assert.equal(await runsAs(db, "LOC1"), after, label);
 	}
+});
+
+test("a person's own key does not go along when a location goes over to another agency", async () => {
+	const key = (id: string, at: Record<string, string>, provider: string, linkedUser?: string) => ({ id, company_id: null, location_id: null, key_id: "", provider, details: linkedUser ? { linkedUser } : {}, status: "ok", ...at });
+	const world = (former = "CO-FORMER") =>
+		fakeTables({
+			ghl_connections: [{ ...agencyRow(), id: "conn-former", company_id: former }, agencyRow()],
+			ghl_locations: [locationRow("LOC1", { connection_id: "conn-former", user_id: "mallory", is_active: false })],
+			ghl_connection_users: [link("mallory", "conn-former"), link("vera", "conn-former"), link("vera")],
+			ghl_subaccount_users: ["mallory", "vera"].map((user_id) => ({ id: user_id, company_id: "", location_id: "LOC1", user_id, hl_user_id: "" })),
+			ghl_workflow_backends: [
+				key("hers", { location_id: "LOC1" }, "anthropic", "mallory"),
+				key("of somebody who belongs to both", { location_id: "LOC1" }, "openai", "vera"),
+				key("pasted for the location", { location_id: "LOC1" }, "gemini"),
+				key("the former agency's", { company_id: "CO-FORMER" }, "anthropic", "mallory"),
+			],
+		});
+	const keys = (db: FakeTables) => db.tables.ghl_workflow_backends.map((k) => k.id);
+	const all = keys(world());
+	const [byItsAgency, onItsOwn, unread] = [world(), world(), world()];
+	endsOnSuccessPage((await installForAgency(byItsAgency, ["LOC1"])).res);
+	endsOnSuccessPage(await install(onItsOwn, LOCATION_TOKEN));
+	for (const db of [byItsAgency, onItsOwn]) assert.deepEqual(keys(db), all.filter((id) => id !== "hers"));
+	// An agency that takes over what a location had connected for itself: its people are there still.
+	const itsOwn = world("loc:LOC1");
+	endsOnSuccessPage((await installForAgency(itsOwn, ["LOC1"])).res);
+	assert.deepEqual([itsOwn.tables.ghl_locations[0].connection_id, keys(itsOwn)], ["conn-agency", all]);
+	// When they cannot be looked at, the location is connected all the same.
+	endsOnSuccessPage(await install(unread, LOCATION_TOKEN, { unreadable: "ghl_workflow_backends" }));
+	assert.deepEqual([unread.tables.ghl_locations[0].connection_id, keys(unread)], ["conn-agency", all]);
 });
 
 /** One install where `first` sees every call to the database, and may answer it. */

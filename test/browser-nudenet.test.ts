@@ -69,7 +69,9 @@ test("the cloud gate takes the account's level: the relay stamps strict, every b
 	assert.match(relay, /browserAiPreferenceField\(supabase, opts\.userId, "nudenetCloud"\)/);
 	assert.match(relay, /normalizeNudenetLevel\([\s\S]{0,120}\{ allowOff: false \}\)/);
 	assert.match(relay, /__nudenetStrict: true/);
-	assert.equal((relay.match(/opts = await stampNudenetStrict\(supabase, opts\)/g) ?? []).length, 2, "the Comfy still and the compose job");
+	// Once, for the Comfy still and the compose job, before a HighLevel workflow's job is queued: that one too.
+	assert.equal((relay.match(/opts = await stampNudenetStrict\(supabase, opts\)/g) ?? []).length, 1);
+	assert.match(relay, /if \(opts\.tool === "editor_generate_image" \|\| opts\.tool === "editor_compose_image"\) \{[\s\S]{0,260}opts = await stampNudenetStrict\(supabase, opts\);[\s\S]{0,460}if \(opts\.args\?\.\[WORKFLOW_MACHINE_ARG\] !== undefined\) \{/);
 	for (const file of ["still-job.mjs", "gate-still.mjs", "rest.mjs", "context-pool.mjs", "nudenet.mjs"]) {
 		assert.match(read(`workers/ai-image-video/src/${file}`), /strict/, file);
 	}

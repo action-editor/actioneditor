@@ -192,7 +192,7 @@ const loop = createSaladJobLoop({
 		const job = withResume(claimed);
 		try {
 			const out = await runVisionTool(job, {
-				patchJob: ctx.patchJob,
+				patchJob: ctx.patchOnce,
 				instanceId: ctx.instanceId,
 				appBaseUrl: config.appBaseUrl,
 				controlToken: config.controlToken,

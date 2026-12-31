@@ -4,9 +4,9 @@ import { CARD, CODE, MUTED, SECONDARY } from "@/src/screens/install-setup";
 
 /**
  * Admin → Machines: which machines are held from a kind of work and why,
- * which are unhealthy, and the jobs machines failed in the last 24 hours.
- * A hold stays until it is cleared here (lib/fleet/lane-holds.ts). In English,
- * like the Site panel.
+ * which are unhealthy, the jobs machines failed in the last 24 hours, and
+ * whether idle machines may rest (lib/fleet/quiet.ts). A hold stays until it
+ * is cleared here (lib/fleet/lane-holds.ts). In English, like the Site panel.
  */
 
 const LANE_LABELS: Record<string, string> = {
@@ -50,19 +50,19 @@ function ago(iso: string | null | number): string {
 }
 
 export function MachinesSection() {
-	const [data, setData] = useState<{ machines: AdminMachine[]; failedJobs: AdminFailedJob[] } | null>(null);
+	const [data, setData] = useState<{ machines: AdminMachine[]; failedJobs: AdminFailedJob[]; quiet: boolean } | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [busy, setBusy] = useState<string | null>(null);
 
 	const load = useCallback(async () => {
 		const res = await fetch("/api/setup/machines", { credentials: "same-origin" });
-		const body = (await res.json().catch(() => ({}))) as { machines?: AdminMachine[]; failedJobs?: AdminFailedJob[]; error?: string };
+		const body = (await res.json().catch(() => ({}))) as { machines?: AdminMachine[]; failedJobs?: AdminFailedJob[]; quiet?: boolean; error?: string };
 		if (!res.ok || !body.machines) {
 			setError(body.error ?? `Could not load the machines (${res.status}).`);
 			return;
 		}
 		setError(null);
-		setData({ machines: body.machines, failedJobs: body.failedJobs ?? [] });
+		setData({ machines: body.machines, failedJobs: body.failedJobs ?? [], quiet: body.quiet !== false });
 	}, []);
 
 	useEffect(() => {
@@ -82,6 +82,20 @@ export function MachinesSection() {
 		setBusy(null);
 		if (!res.ok) setError(`Could not clear it (${res.status}).`);
 		await load();
+	};
+
+	const setQuiet = async (quiet: boolean) => {
+		setBusy("quiet");
+		const res = await fetch("/api/setup/machines", {
+			method: "POST",
+			credentials: "same-origin",
+			headers: { "content-type": "application/json" },
+			body: JSON.stringify({ quiet }),
+		});
+		const { error: refused } = (await res.json().catch(() => ({}))) as { error?: string };
+		setBusy(null);
+		setError(res.ok ? null : (refused ?? `Could not save it (${res.status}).`));
+		if (res.ok) setData((was) => was && { ...was, quiet });
 	};
 
 	if (error && !data) return <p className={`mt-6 ${CARD} ${MUTED}`}>{error}</p>;
@@ -166,6 +180,23 @@ export function MachinesSection() {
 						))}
 					</ul>
 				)}
+			</section>
+
+			<section className={CARD}>
+				<h2 className="text-4 font-semibold text-gray-12">Idle machines</h2>
+				<label className="mt-3 flex items-start gap-2 text-2">
+					<input type="checkbox" className="mt-1" checked={data.quiet} disabled={busy != null} onChange={(e) => void setQuiet(e.target.checked)} />
+					<span>
+						<span className="font-medium text-gray-12">Let idle machines rest</span>
+						<span className={`block ${MUTED}`}>
+							A machine with nothing to do sends nothing for five minutes at a time, or for one minute when this
+							site cannot call it, and is called when there is work for it. When this is off, every machine asks
+							for work every 15 seconds; one that rests starts to within five minutes. Turn it off if machines
+							miss work, and five minutes before you put back an older version of this site that does not have
+							this switch: that version takes a resting machine for dead and can end its rental.
+						</span>
+					</span>
+				</label>
 			</section>
 
 			{rest.length > 0 && (

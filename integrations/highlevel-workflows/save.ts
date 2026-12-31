@@ -21,6 +21,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { huggingFaceWriter, sealHubToken } from "@/integrations/huggingface";
 import { checkHuggingFaceToken } from "@/lib/compute/providers";
 import type { WorkflowSave } from "@/lib/fleet/workflow-stamp";
+import { siteName } from "@/lib/site/name";
 import type { StorageLocation, StorageWriter, WriterCredentials } from "@/lib/storage/providers/writer";
 import { onlyScope, openRowSecret } from "./backend-store";
 
@@ -60,7 +61,7 @@ async function scopeToken(supabase: SupabaseClient, scope: Scope): Promise<strin
 		details: Record<string, string> | null;
 		status: string;
 	} | null;
-	if (!row) throw new Error(`No Hugging Face account is connected for ${who(scope)} workflows. Connect one in Action Editor's HighLevel settings, or save to the HighLevel media library.`);
+	if (!row) throw new Error(`No Hugging Face account is connected for ${who(scope)} workflows. Connect one in ${siteName()}'s HighLevel settings, or save to the HighLevel media library.`);
 	if (row.status === "needs_reconnect") throw new Error(`The Hugging Face token connected for ${who(scope)} workflows needs connecting again.`);
 	return openRowSecret(supabase, row);
 }

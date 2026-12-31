@@ -3,12 +3,16 @@
  *
  * The agency, or one location, connects its own backends on the HighLevel
  * settings page. An action that needs a kind of work runs it only on a backend
- * of that scope (W2): never on this site's machines, whatever the plan. A
- * scope that connects its own Action Editor site gets every action forwarded
- * there whole (W6).
+ * of that scope (W2), whatever the plan. On this site's own machines and AI it
+ * runs only when the step itself says so, as a paid run (paid.ts). A scope that
+ * connects its own Action Editor site gets every action forwarded there whole
+ * (W6).
  *
  * Pure: no I/O. The store is backend-store.ts.
  */
+
+import { siteName } from "@/lib/site/name";
+import { wantsTranscript } from "./logic";
 
 /** The kinds of work an action can need. */
 export const WORK_KINDS = ["writing", "voice", "render", "media"] as const;
@@ -28,6 +32,9 @@ export const KIND_PROVIDERS: Readonly<Record<WorkKind, readonly BackendProvider[
 	render: ["huggingface", "clore", "salad"],
 	media: ["huggingface", "clore", "salad"],
 };
+
+/** The providers that are machines: what a machine needs of this site (own-cloud.ts missingForMachines) goes for these alone. */
+export const MACHINE_PROVIDERS: readonly BackendProvider[] = KIND_PROVIDERS.render;
 
 /**
  * The provider/kind pairs a workflow can run on in this build. A connected
@@ -172,7 +179,7 @@ export function actionNeeds(key: string, data: Record<string, unknown>, savedToo
 		case "generate_pipeline_videos":
 			return { kinds: toolKinds("generate_run") ?? ["render"], notYet: FAN_OUT_NOT_YET };
 		case "add_source":
-			return { kinds: wants(data.transcribe) ? ["render"] : [] };
+			return { kinds: wantsTranscript(data) ? ["render"] : [] };
 		case "run_saved_call": {
 			if (!savedTool) return { kinds: [] };
 			const kinds = toolKinds(savedTool);
@@ -184,10 +191,6 @@ export function actionNeeds(key: string, data: Record<string, unknown>, savedToo
 	}
 }
 
-function wants(v: unknown): boolean {
-	return v === true || v === "true" || v === "yes" || v === "on" || v === "1" || v === 1;
-}
-
 /** One connected backend, as the handler needs it (no secret). */
 export interface BackendRow {
 	scope: "company" | "location";
@@ -196,7 +199,12 @@ export interface BackendRow {
 	/** A named key's id and name; absent for the scope's default connection. */
 	keyId?: string;
 	keyName?: string | null;
+	/** Why its machines cannot work for this site now, whoever's they are: a step that would use them is refused with it. */
+	wait?: string | null;
 }
+
+/** What tells which connection applies: of a stored row, or of one as the settings page shows it. */
+type ScopedBackend = Pick<BackendRow, "scope" | "provider" | "status"> & { keyId?: string | null };
 
 /** The providers a scope may keep named keys for, beside its default one. */
 export const NAMED_KEY_PROVIDERS: readonly BackendProvider[] = ["anthropic", "openai", "gemini", "huggingface"];
@@ -208,8 +216,8 @@ export const KEY_ID_RE = /^[a-z0-9]{10}$/;
  * location's own row when it has one, otherwise the agency's. A named key
  * is never among them: it is used only by a step that chose it.
  */
-export function effectiveBackends(rows: BackendRow[]): BackendRow[] {
-	const out = new Map<BackendProvider, BackendRow>();
+export function effectiveBackends<T extends ScopedBackend>(rows: readonly T[]): T[] {
+	const out = new Map<BackendProvider, T>();
 	for (const r of rows) {
 		if (r.keyId) continue;
 		const had = out.get(r.provider);
@@ -219,7 +227,7 @@ export function effectiveBackends(rows: BackendRow[]): BackendRow[] {
 }
 
 /** The Action Editor site every action is forwarded to, when the scope connected one (rows after payerRows). */
-export function forwardingSite(rows: BackendRow[]): BackendRow | null {
+export function forwardingSite<T extends ScopedBackend>(rows: readonly T[]): T | null {
 	return effectiveBackends(rows).find((r) => r.provider === "site" && r.status !== "needs_reconnect") ?? null;
 }
 
@@ -314,7 +322,14 @@ export function choicesFor(what: "key" | "machine", rows: readonly BackendRow[],
 	return out;
 }
 
-export type KindPick = { kind: WorkKind; provider: BackendProvider; scope: "company" | "location"; keyId?: string };
+export type KindPick = {
+	kind: WorkKind;
+	provider: BackendProvider;
+	scope: "company" | "location";
+	keyId?: string;
+	/** Whose connection it is when it is not the calling location's or its agency's: this site's own, for a paid run (paid.ts pickHouse). */
+	ownerId?: string;
+};
 
 /**
  * The backend each needed kind runs on, or the reason the action cannot run
@@ -337,20 +352,22 @@ export function pickBackends(
 			const what = kind === "writing" ? "key" : "machine";
 			const row = rows.find((r) => isChosenRow(r, named));
 			if (!row) {
-				return { refusal: `${choiceLabel(named, what)}, chosen in this step, is not connected for this location's workflows. Connect it under Workflows in Action Editor's HighLevel settings, or choose another in the step. Nothing was run.` };
+				return { refusal: `${choiceLabel(named, what)}, chosen in this step, is not connected for this location's workflows. Connect it under Workflows in ${siteName()}'s HighLevel settings, or choose another in the step. Nothing was run.` };
 			}
 			if (row.status === "needs_reconnect") {
-				return { refusal: `${choiceLabel({ ...named, keyName: row.keyName }, what)}, chosen in this step, needs connecting again in Action Editor's HighLevel settings. Nothing was run.` };
+				return { refusal: `${choiceLabel({ ...named, keyName: row.keyName }, what)}, chosen in this step, needs connecting again in ${siteName()}'s HighLevel settings. Nothing was run.` };
 			}
 			if (!KIND_PROVIDERS[kind].includes(named.provider) || !runnable.has(`${named.provider}:${kind}`)) {
 				return { refusal: `${choiceLabel({ ...named, keyName: row.keyName }, what)}, chosen in this step, cannot do ${KIND_LABEL[kind]}. Choose another in the step. Nothing was run.` };
 			}
+			if (row.wait) return { refusal: `${row.wait} Nothing was run.` };
 			picks.push({ kind, provider: named.provider, scope: named.scope, ...(named.keyId ? { keyId: named.keyId } : {}) });
 			continue;
 		}
 		const connected = KIND_PROVIDERS[kind].filter((p) => usable.some((r) => r.provider === p));
 		const pick = connected.find((p) => runnable.has(`${p}:${kind}`));
 		const row = pick ? usable.find((r) => r.provider === pick) : undefined;
+		if (row?.wait) return { refusal: `${row.wait} Nothing was run.` };
 		if (pick && row) picks.push({ kind, provider: pick, scope: row.scope });
 		else if (connected.length) notYet.push(kind);
 		else missing.push(kind);
@@ -358,7 +375,7 @@ export function pickBackends(
 	if (missing.length) {
 		const named = missing.some((k) => rows.some((r) => r.keyId && r.status !== "needs_reconnect" && KIND_PROVIDERS[k].includes(r.provider)));
 		return {
-			refusal: `This needs a backend for ${listOf(missing.map((k) => KIND_LABEL[k]))}. Connect one under Workflows in Action Editor's HighLevel settings.${named ? " Named keys are used only by a step that chooses one: choose it in this step instead of Automatic." : ""}`,
+			refusal: `This needs a backend for ${listOf(missing.map((k) => KIND_LABEL[k]))}. Connect one under Workflows in ${siteName()}'s HighLevel settings.${named ? " Named keys are used only by a step that chooses one: choose it in this step instead of Automatic." : ""}`,
 		};
 	}
 	if (notYet.length) {

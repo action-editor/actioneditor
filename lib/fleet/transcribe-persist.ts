@@ -502,6 +502,17 @@ async function readTranscriptProbe(
 	return (data as Record<string, unknown> | null) ?? null;
 }
 
+/** The words of the stored transcript body. */
+async function storedWords(supabase: ServiceClient, target: { table: string; match: Record<string, string> }): Promise<TimedWord[]> {
+	let q = fileTranscript(supabase, target.table as TranscriptTable, "transcript_json");
+	for (const [k, value] of Object.entries(target.match)) {
+		q = q.eq(k, value);
+	}
+	const { data, error } = await q.maybeSingle();
+	if (error) throw new Error(error.message);
+	return timedWords((data as { transcript_json?: TranscriptDoc | null } | null)?.transcript_json?.words);
+}
+
 /**
  * The transcript to store for a write that carries `sent`. Cheap reads decide
  * whether saved words start before it (the stored body's first word, or each
@@ -514,6 +525,16 @@ async function wholeTranscript(
 	sent: TranscriptDoc,
 ): Promise<TranscriptDoc> {
 	const sentWords = timedWords(sent.words);
+	/**
+	 * For a finish that was here before, its first answer late or lost: the first time put the saved words in front
+	 * and took the chunk rows away, maybe a moment ago, so they are read from the finished transcript. Null for any
+	 * other: the row is `processing` while a machine works on it.
+	 */
+	const onFinished = async () => {
+		const row = transcriptProbeOf(await readTranscriptProbe(supabase, target));
+		if (row.status !== "done" || !sentSkippedSavedWords(row.bodyFirstStart, sentWords)) return null;
+		return finalTranscriptFromChunks({ words: await storedWords(supabase, target), chunksDone: 0 }, [], sent);
+	};
 	const key = chunkTargetKey(target);
 	let plan = savedTranscriptPlan(probe, []);
 	let rowsUpTo: number | null = null;
@@ -529,6 +550,7 @@ async function wholeTranscript(
 			.order("chunk_index", { ascending: true });
 		if (error) throw new Error(error.message);
 		const rows = (data ?? []) as Array<{ chunk_index: number; start_sec: number; first_word: unknown }>;
+		if (rows.length === 0) return (await onFinished()) ?? sent;
 		plan = savedTranscriptPlan(
 			probe,
 			rows.map((r) => Number(r.chunk_index)),
@@ -543,17 +565,7 @@ async function wholeTranscript(
 		if (!sentSkippedSavedWords(earliest, sentWords)) return sent;
 		rowsUpTo = plan.chunksDone - 1;
 	}
-	let base: { words: TimedWord[]; chunksDone: number } | null = null;
-	if (plan.bodyReach > 0) {
-		let q = fileTranscript(supabase, target.table as TranscriptTable, "transcript_json");
-		for (const [k, value] of Object.entries(target.match)) {
-			q = q.eq(k, value);
-		}
-		const { data, error } = await q.maybeSingle();
-		if (error) throw new Error(error.message);
-		const body = (data as { transcript_json?: TranscriptDoc | null } | null)?.transcript_json;
-		base = { chunksDone: plan.bodyReach, words: timedWords(body?.words) };
-	}
+	const base = plan.bodyReach > 0 ? { chunksDone: plan.bodyReach, words: await storedWords(supabase, target) } : null;
 	let rowsQuery = supabase
 		.from("transcribe_chunks")
 		.select("chunk_index, start_sec, words")
@@ -563,10 +575,9 @@ async function wholeTranscript(
 	if (rowsUpTo != null) rowsQuery = rowsQuery.lte("chunk_index", rowsUpTo);
 	const { data: rows, error: rowsError } = await rowsQuery.order("chunk_index", { ascending: true });
 	if (rowsError) throw new Error(rowsError.message);
-	return finalTranscriptFromChunks(
-		base,
-		(rows ?? []) as Array<{ chunk_index: number; start_sec: number; words: unknown }>,
-		sent,
+	return (
+		(await onFinished()) ??
+		finalTranscriptFromChunks(base, (rows ?? []) as Array<{ chunk_index: number; start_sec: number; words: unknown }>, sent)
 	);
 }
 

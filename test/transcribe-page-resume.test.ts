@@ -321,6 +321,45 @@ test("a resumed run hears only what is left, in the language already heard: a wh
 	});
 });
 
+test("a transcript that could not be saved fails its job, which the queue then runs again; progress that was not kept does not", async () => {
+	const { defaultMcpRelayHandlers } = await import("../packages/actioneditor-editor/services/mcp-relay-handlers");
+	const { isRetryableBrowserError } = await import("../lib/mcp/retryable");
+	const wait = globalThis.setTimeout;
+	/** The job of a one-minute file whose saves the server answers with `code`: what it sent, and how it ended. */
+	const run = async (code: (status: string, nth: number) => number) => {
+		const sent: string[] = [];
+		let ended = "";
+		await asListeningPage(60, async () => {
+			const g = globalThis as unknown as Record<string, unknown>;
+			const media = g.fetch as () => Promise<Response>;
+			g.fetch = async (url: string, init?: { method?: string; body?: string }) => {
+				if (!String(url).startsWith("/api/external-transcripts")) return media();
+				if (init?.method !== "PATCH") return Response.json({ items: {} });
+				const { status } = JSON.parse(String(init.body)) as { status: string };
+				sent.push(status);
+				return Response.json({}, { status: code(status, sent.filter((s) => s === status).length) });
+			};
+			// The two waits between its tries take no time here.
+			globalThis.setTimeout = ((fn: () => void, ms?: number) => wait(fn, ms === 2_000 || ms === 4_000 ? 0 : ms)) as never;
+			try {
+				const args = { provider: "url", fileId: "f1", url: "https://example.test/talk.mp3", mediaType: "audio" };
+				const result = (await defaultMcpRelayHandlers.source_transcribe(args, () => undefined, new AbortController().signal)) as { ok?: boolean };
+				ended = result.ok ? "done" : "no answer";
+			} catch (e) {
+				ended = (e as Error).message;
+			} finally {
+				globalThis.setTimeout = wait;
+			}
+		});
+		return { ended, done: sent.filter((s) => s === "done").length };
+	};
+	const never = await run((status) => (status === "done" ? 500 : 200));
+	assert.deepEqual(never, { ended: "The transcript could not be saved.", done: 3 });
+	assert.ok(isRetryableBrowserError(never.ended));
+	assert.deepEqual(await run((status, nth) => (status === "done" && nth < 3 ? 503 : 200)), { ended: "done", done: 3 });
+	assert.deepEqual(await run((status) => (status === "processing" ? 500 : 200)), { ended: "done", done: 1 });
+});
+
 test("the Transcribe button hands on what was saved, each kind of file its own", () => {
 	const button = read("components/transcribe-button.tsx");
 	assert.match(button, /await loadResume\?\.\(controller\.signal\)/, "read at the press");

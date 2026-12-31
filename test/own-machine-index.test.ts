@@ -173,8 +173,19 @@ test("a held studio 3D job is seated on its owner's machine only when handed the
 	const me = machine({}) as unknown as { instanceId: string };
 	const handed = { __ownMachineStudio: true, __runOn: "hf", __workerOnly: true, __instanceId: me.instanceId };
 	const light = { imageTag: "browser-editor", imageFamily: "browser-editor", llmTier: "gemma270m" } as never;
-	const scanned = (owned: boolean) =>
-		pendingScansForMachine(light, { userOwned: owned }).flatMap((s) => (s.kind === "tools" ? [...s.tools] : []));
+	const scanned = (owned: boolean, tier = light) =>
+		pendingScansForMachine(tier, { userOwned: owned }).flatMap((s) => (s.kind === "tools" ? [...s.tools] : []));
+	// A pod or a Space with a graphics card is handed the same jobs, so it has to look for them too:
+	// it would otherwise do one only while a page of its owner's happened to be open on it.
+	for (const llmTier of ["qwen4b", "qwen9b"]) {
+		const full = { imageTag: "browser-editor", imageFamily: "browser-editor", llmTier } as never;
+		for (const tool of OWN_MACHINE_STUDIO_TOOLS) {
+			assert.ok(scanned(true, full).includes(tool), `${tool} scanned on ${llmTier}`);
+			assert.ok(!scanned(false, full).includes(tool), `${tool} on a shared ${llmTier} box`);
+			assert.equal(await seated(machine({ llmTier }), "u1", tool, handed), true, `${tool} seated on ${llmTier}`);
+			assert.equal(await seated(machine({ llmTier }), "u2", tool, handed), false, `${tool} on ${llmTier}: never another person's`);
+		}
+	}
 	for (const tool of OWN_MACHINE_STUDIO_TOOLS) {
 		assert.equal(await seated(machine({}), "u1", tool, handed), true, `${tool} seated`);
 		assert.equal(await seated(machine({}), "u2", tool, handed), false, `${tool}: never another person's`);

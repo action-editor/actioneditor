@@ -330,6 +330,10 @@ type TranscriptPatch = (body: Record<string, unknown>) => Promise<unknown>;
  * `{status:"processing"}` can land *after* the final `{status:"done"}` and revert
  * the status — which then reads as "no completed transcript" to everything
  * downstream. Chaining guarantees the last enqueued patch wins.
+ *
+ * Progress that is not kept is told again with the next piece. The finished
+ * transcript is what the job is for: it is sent up to three times, and the job
+ * fails when it was not kept. Its next run goes on from the pieces that were.
  */
 function transcriptPatcher(
 	label: string,
@@ -337,16 +341,23 @@ function transcriptPatcher(
 	body: (patch: Record<string, unknown>) => Record<string, unknown>,
 ): TranscriptPatch {
 	let chain: Promise<unknown> = Promise.resolve();
-	return (patch) => {
-		chain = chain.then(() =>
-			fetch(url, {
+	const send = async (patch: Record<string, unknown>): Promise<void> => {
+		for (let tries = 1; ; tries++) {
+			const res = await fetch(url, {
 				method: "PATCH",
 				headers: { "Content-Type": "application/json" },
 				credentials: "include",
 				body: JSON.stringify(body(patch)),
-			}).catch((err) => console.warn(`[${label}] persist failed:`, err)),
-		);
-		return chain;
+			}).catch((err) => console.warn(`[${label}] persist failed:`, err));
+			if (res?.ok || patch.status !== "done") return;
+			if (tries >= 3) throw new Error("The transcript could not be saved.");
+			await new Promise((next) => setTimeout(next, tries * 2_000));
+		}
+	};
+	return (patch) => {
+		const sent = chain.then(() => send(patch));
+		chain = sent.catch(() => undefined);
+		return sent;
 	};
 }
 

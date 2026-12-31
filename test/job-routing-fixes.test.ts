@@ -103,9 +103,9 @@ test("every relay and drain retry records the new job id on the original", () =>
 	const relay = read("lib/mcp/relay.ts");
 	assert.match(relay, /args\.__retryJobId = retryJobId/);
 	assert.match(relay, /const retry = await enqueueForWorker\([\s\S]{0,80}\);\s*await markRetried\(supabase, jobId, retry\);/);
-	const pending = read("app/api/worker/pending/route.ts");
-	assert.match(pending, /__retried: true, __retryJobId: inserted\.id/);
-	assert.match(pending, /dropDeadPin\(cleanArgs, retryMachines, now\)/);
+	const queue = read("lib/mcp/job-staleness.ts");
+	assert.match(queue, /__retried: true, __retryJobId: inserted\.id/);
+	assert.match(queue, /dropDeadPin\(cleanArgs, retryMachines, now\)/);
 	for (const p of [
 		"app/api/mcp/jobs/[jobId]/route.ts",
 		"app/api/source-transcribe/offload/route.ts",
@@ -221,7 +221,7 @@ test("an unclaimed layout check fails after ten minutes and is resubmitted only 
 	const src = read("lib/mcp/job-staleness.ts");
 	// No checking machine came: the user's own tab is the only second chance (lib/mcp/vision-fallback.ts).
 	assert.match(src, /if \(row\.tool === "queue_qc_render" && !tabFallback\) return false;/);
-	assert.match(src, /new Date\(now - QC_PENDING_UNCLAIMED_MS\)\.toISOString\(\)/);
+	assert.match(src, /pendingPast\(supabase, now, QC_PENDING_UNCLAIMED_MS\)/);
 	assert.match(src, /\.lt\("created_at", new Date\(now - pendingUnclaimedMs\(row\.tool, row\.args\)\)\.toISOString\(\)\)/);
 });
 

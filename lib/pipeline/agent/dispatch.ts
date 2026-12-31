@@ -16,6 +16,7 @@ import { isBrandGuideEmpty } from "@/lib/pipeline/brand-guide";
 import { writingJobRow } from "@/lib/mcp/own-machine-writing";
 import { tabRoutedArgs } from "@/lib/mcp/vision-tab-route";
 import { pickQwen9ChromeBox } from "@/lib/fleet/qwen9-chat";
+import { insertJob, machinesStillThere } from "@/lib/fleet/job-offer";
 import { completeChromeQwen9 } from "@/lib/fleet/ops";
 import { applyOccupancyUpdates, loadMachines, loadOccupancy } from "@/lib/fleet/registry";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
@@ -202,7 +203,8 @@ async function claimPlannerBox(userId: string): Promise<string> {
 		loadMachines(supabase),
 		loadOccupancy(supabase, now),
 	]);
-	const box = pickQwen9ChromeBox({ machines, occupancy, now, userId });
+	const pick = (up: typeof machines) => pickQwen9ChromeBox({ machines: up, occupancy, now, userId });
+	const box = pick(await machinesStillThere(supabase, machines, pick));
 	if (!box) return "";
 	await applyOccupancyUpdates(
 		[
@@ -606,58 +608,50 @@ export async function planPipeline(opts: {
 	const clipTargets = more ? [{ file: more.file, pass: more.pass }] : footageWake.clipIdeaFiles.map((file) => ({ file, pass: 1 }));
 	for (const { file, pass } of clipTargets) {
 		if (!file.provider || !file.fileId || clipQuota <= 0) continue;
-		const { data } = await supabase
-			.from("mcp_jobs")
-			.insert({
-				user_id: opts.userId,
-				tool: "clip_generate_ideas",
-				...(await writingJobRow(supabase, opts.userId, "clip_generate_ideas", {
-					pipelineId: opts.pipelineId,
-					provider: file.provider,
-					fileId: file.fileId,
-					...(file.sourceId ? { sourceId: file.sourceId } : {}),
-					sourceVideoUrl: file.url,
-					sourceVideoName: file.name,
-					maxClips: clipQuota,
-					maxClipsBrand: brandJobQuota,
-					// The list that steers these ideas, by reference: the machine that runs the job reads it.
-					...(startAgent.steerList ? { steerList: startAgent.steerList } : {}),
-					...(pass > 1 ? { [IDEAS_PASS_ARG]: pass } : {}),
-					minDurationSec: clipLen.minDurationSec,
-					maxDurationSec: clipLen.maxDurationSec,
-					__background: true,
-					__workerOnly: true,
-				})),
-				attempts: 0,
-			})
-			.select("id")
-			.maybeSingle();
+		const { data } = await insertJob(supabase, {
+			user_id: opts.userId,
+			tool: "clip_generate_ideas",
+			...(await writingJobRow(supabase, opts.userId, "clip_generate_ideas", {
+				pipelineId: opts.pipelineId,
+				provider: file.provider,
+				fileId: file.fileId,
+				...(file.sourceId ? { sourceId: file.sourceId } : {}),
+				sourceVideoUrl: file.url,
+				sourceVideoName: file.name,
+				maxClips: clipQuota,
+				maxClipsBrand: brandJobQuota,
+				// The list that steers these ideas, by reference: the machine that runs the job reads it.
+				...(startAgent.steerList ? { steerList: startAgent.steerList } : {}),
+				...(pass > 1 ? { [IDEAS_PASS_ARG]: pass } : {}),
+				minDurationSec: clipLen.minDurationSec,
+				maxDurationSec: clipLen.maxDurationSec,
+				__background: true,
+				__workerOnly: true,
+			})),
+			attempts: 0,
+		});
 		if (data?.id) jobIds.push(data.id as string);
 	}
 	const transcribe = footageWake.transcribeFile;
 	if (transcribe?.provider && transcribe.fileId) {
-		const { data } = await supabase
-			.from("mcp_jobs")
-			.insert({
-				user_id: opts.userId,
-				tool: "source_transcribe",
-				args: {
-					pipelineId: opts.pipelineId,
-					provider: transcribe.provider,
-					fileId: transcribe.fileId,
-					...(transcribe.sourceId ? { sourceId: transcribe.sourceId } : {}),
-					url: transcribe.url,
-					mediaType: (transcribe.contentType ?? "").startsWith("audio/")
-						? "audio"
-						: "video",
-					name: transcribe.name,
-					__background: true,
-				},
-				status: "pending",
-				attempts: 0,
-			})
-			.select("id")
-			.maybeSingle();
+		const { data } = await insertJob(supabase, {
+			user_id: opts.userId,
+			tool: "source_transcribe",
+			args: {
+				pipelineId: opts.pipelineId,
+				provider: transcribe.provider,
+				fileId: transcribe.fileId,
+				...(transcribe.sourceId ? { sourceId: transcribe.sourceId } : {}),
+				url: transcribe.url,
+				mediaType: (transcribe.contentType ?? "").startsWith("audio/")
+					? "audio"
+					: "video",
+				name: transcribe.name,
+				__background: true,
+			},
+			status: "pending",
+			attempts: 0,
+		});
 		if (data?.id) jobIds.push(data.id as string);
 	}
 
@@ -763,7 +757,7 @@ async function harvestPipeline(opts: {
 
 	for (const item of items ?? []) {
 		if (lacksCopy(item) && !copyWasTried(item.social_meta)) {
-			await supabase.from("mcp_jobs").insert({
+			await insertJob(supabase, {
 				user_id: opts.userId,
 				tool: "generate_social_meta",
 				...(await writingJobRow(supabase, opts.userId, "generate_social_meta", {
@@ -781,7 +775,7 @@ async function harvestPipeline(opts: {
 			const question = qcQuestionForCta(resolveAgentCta(agent).line);
 			// The user's own desktop when "Describe, ask and compare" or an idle
 			// fleet says so, else the box as before (lib/mcp/vision-tab-route.ts).
-			await supabase.from("mcp_jobs").insert({
+			await insertJob(supabase, {
 				user_id: opts.userId,
 				tool: "queue_qc_render",
 				args: await tabRoutedArgs(supabase, opts.userId, "queue_qc_render", {

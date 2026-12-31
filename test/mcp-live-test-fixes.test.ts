@@ -72,8 +72,7 @@ async function main() {
 
 	// Every retry path claims the job, so one failure cannot run three times.
 	{
-		const drain = readFileSync("app/api/worker/pending/route.ts", "utf8");
-		assert.match(drain, /\.eq\("updated_at", j\.updated_at\)/, "the drain's retry claim is atomic");
+		// The drain's own: test/job-second-try.test.ts.
 		const relay = readFileSync("lib/mcp/relay.ts", "utf8");
 		assert.match(relay, /async function claimRetry\(/);
 		assert.equal(relay.match(/claimRetry\(supabase, jobId\)/g)?.length, 2, "both relay retries claim first");

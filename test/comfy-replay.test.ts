@@ -85,6 +85,18 @@ test("replay of a background photo keeps that photo and reframes it", () => {
 	assert.deepEqual(built.args.images, ["https://example.com/person.jpg"]);
 });
 
+test("a replay of a HighLevel workflow's generation is the person's own: the step's stamps stay behind", () => {
+	const args = { prompt: "a red cube", __workflowMachine: { sig: "s" }, __workflowSave: { sig: "s" }, __nudenetStrict: true };
+	const built = buildReplayArgs(
+		{ tool: "editor_generate_image", replayOf: "job-2", recipe: { kind: "txt2img", seed: 9, width: 768, height: 1344 }, args },
+		{ width: 768, height: 1344 },
+	);
+	assert.deepEqual(Object.keys(built.args).filter((key) => key.startsWith("__workflow")), []);
+	assert.equal(built.args.prompt, "a red cube");
+	assert.equal(built.args.__nudenetStrict, true);
+	assert.ok(args.__workflowMachine, "the job it is made from keeps its own");
+});
+
 test("normal scene dispatch still derives a seed and does not read a recipe", () => {
 	const run = read("lib/ai-content/run.ts");
 	assert.match(run, /const seed = opts\.seed \?\? sceneSeed\(opts\.segmentId, opts\.version\)/);

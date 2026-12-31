@@ -48,7 +48,7 @@ import { uploadJobArtifact, stillCacheClient } from "./artifact-upload.mjs";
  * 2026-11-04, whose upload link had expired after 31 minutes).
  */
 import { sceneResult, uploadRefused } from "./scene-result.mjs";
-import { cancelJob, runWithJobCancel } from "./job-cancel.mjs";
+import { cancelJob, jobSignal, runWithJobCancel } from "./job-cancel.mjs";
 import {
 	bakeSetCuboid,
 	bakePictures,
@@ -89,8 +89,18 @@ import {
 	planKey,
 	v1SidecarJobs,
 } from "./controller-claims.mjs";
-import { nextPollMs, shouldRecycleLeftoverChromeForComfy } from "./drain-policy.mjs";
-import { createWakeableLoop } from "./wake-cadence.mjs";
+import { boxIdle, boxReport, handsOverWork, nextPollMs, shouldRecycleLeftoverChromeForComfy } from "./drain-policy.mjs";
+import {
+	answerWithinMs,
+	createQuiet,
+	createQuietLoop,
+	isLastWrite,
+	isUnansweredPatch,
+	patchUntilAnswered,
+	START_ANSWER_MS,
+	START_RETRY_WAITS_MS,
+} from "./wake-cadence.mjs";
+import { shouldReportError } from "./salad-job-loop.mjs";
 import { drainTimingParams, startTick } from "./drain-timing.mjs";
 import {
 	getComfyPrefetchStatus,
@@ -191,9 +201,7 @@ async function pendingQueryParams(pool, bgUsers) {
 		params.set("segmentsClip", clipOnDisk ? "1" : "0");
 	}
 	// AuraFace on disk: the app routes editor_compare_media only to a box that
-	// passes face_compare (lib/mcp/tools/editor.ts). A generation box fetches
-	// the file itself, so a compare can reach one that has run no face job yet.
-	if (!config.browserEditor && !config.browserEditorVision) void ensureFaceModels();
+	// passes face_compare (lib/mcp/tools/editor.ts).
 	params.set("faceCompare", faceCompareReady() ? "1" : "0");
 	// sherpa-onnx and the two voice models: who is talking (source_index_speakers).
 	params.set("speakers", speakersReady() ? "1" : "0");
@@ -263,8 +271,7 @@ async function chromeOpenFailed(pool, userId, error) {
 }
 
 /** GET /pending — scheduler + last_seen write for old images. Must not hang. */
-async function fetchWorkerPending(pool, bgUsers) {
-	const params = await pendingQueryParams(pool, bgUsers);
+async function fetchWorkerPending(params) {
 	let res;
 	try {
 		res = await fetch(`${config.appBaseUrl}/api/worker/pending?${params}`, {
@@ -286,8 +293,51 @@ async function fetchWorkerPending(pool, bgUsers) {
 	return body;
 }
 
-/** Cheap last-seen. 404/401/network fall back to pending so last_seen cannot freeze. */
+/** Whether the site left this box alone (wake-cadence.mjs). */
+const quiet = createQuiet();
+
+/** What the box is doing and would report: read on the box, nobody is asked. */
+async function lookAtBox(pool, params) {
+	return {
+		idle: boxIdle({
+			sessionPages: pool.heldSessionIds().length,
+			activeJobs: await pool.totalActiveJobs().catch(() => 1),
+			claimsHeld: claimV2.held.size,
+			writing: writingLine.jobId !== null,
+			comfyBusy: comfyBusy(),
+			livestreamMode: getLivestreamMode(),
+			installing: getComfyInstallStatus().running,
+			downloading: getComfyPrefetchStatus().running || getImagePayloadStatus().running,
+		}),
+		report: boxReport(params),
+	};
+}
+
+/**
+ * The drain's ask for work, every globalDrainIntervalMs. A box with nothing to
+ * do adds `quiet=1`, and the site may answer with a time in which the box asks
+ * and reports nothing, nor do its open pages. A failed ask, or one that hands
+ * it work, brings none.
+ */
+async function askForWork(pool, bgUsers) {
+	// A generation box fetches the face models itself, so a compare can reach
+	// one that has run no face job yet.
+	if (!config.browserEditor && !config.browserEditorVision) void ensureFaceModels();
+	const params = await pendingQueryParams(pool, bgUsers);
+	const wish = quiet.ask(await lookAtBox(pool, params));
+	for (const [key, value] of Object.entries(wish ?? {})) params.set(key, String(value));
+	const pending = await fetchWorkerPending(params);
+	quiet.answer(pending, handsOverWork(pending));
+	await pool.rest(quiet.left() > 0, [...(pending?.users ?? []), ...(pending?.backgroundUsers ?? [])]);
+	return pending;
+}
+
+/**
+ * Cheap last-seen. 404/401/network fall back to pending so last_seen cannot
+ * freeze. None while the box is quiet: the site counts on it for that time.
+ */
 async function fetchWorkerHeartbeat(pool, bgUsers) {
+	if (quiet.silent) return;
 	const params = await pendingQueryParams(pool, bgUsers);
 	try {
 		const res = await fetch(`${config.appBaseUrl}/api/worker/heartbeat?${params}`, {
@@ -299,14 +349,24 @@ async function fetchWorkerHeartbeat(pool, bgUsers) {
 			console.warn(
 				`[heartbeat] /api/worker/heartbeat -> ${res.status}, falling back to pending`,
 			);
-			await fetchWorkerPending(pool, bgUsers);
+			await reportThroughPending(pool, bgUsers);
 			return;
 		}
 		console.warn(`[heartbeat] /api/worker/heartbeat -> ${res.status}`);
 	} catch (e) {
 		console.warn("[heartbeat] fetch failed, falling back to pending:", e?.message ?? e);
-		await fetchWorkerPending(pool, bgUsers);
+		await reportThroughPending(pool, bgUsers);
 	}
+}
+
+/**
+ * A report by way of /pending. It does not wish for quiet, which ends the
+ * site's side of one: the quiet time an ask under way brings back is not taken.
+ */
+async function reportThroughPending(pool, bgUsers) {
+	if (quiet.silent) return;
+	quiet.end();
+	await fetchWorkerPending(await pendingQueryParams(pool, bgUsers));
 }
 
 /**
@@ -332,7 +392,8 @@ async function busyDrainIntervalMs(pool) {
 }
 
 /** One drain tick, timed step by step so the next poll can report the slowest. */
-const idleExitState = { lastBusyAt: 0 };
+/** `handed`: the site's last answer gave this box work. */
+const idleExitState = { lastBusyAt: 0, handed: false };
 
 /** The clip ideas or social copy this machine's page is writing, on a person's own machine. */
 const writingLine = createWritingLine();
@@ -346,7 +407,7 @@ async function maybeIdleExit(pool) {
 	if (!limitMs) return;
 	const chromeJobs = await pool.totalActiveJobs().catch(() => 1);
 	const busy =
-		pool.size() > 0 || chromeJobs > 0 || writingLine.jobId !== null || comfyBusy() || getLivestreamMode() === "live";
+		pool.heldSessionIds().length > 0 || chromeJobs > 0 || writingLine.jobId !== null || comfyBusy() || getLivestreamMode() === "live";
 	if (!idleExitDue({ busy, now: Date.now(), state: idleExitState, limitMs })) return;
 	console.log(`[idle-exit] nothing ran for ${Math.round(limitMs / 60000)} min; stopping`);
 	poolEvent("idle-exit", { limitMs });
@@ -357,15 +418,18 @@ async function maybeIdleExit(pool) {
 
 async function globalDrainTick(pool, bgUsers) {
 	const tick = startTick();
+	idleExitState.handed = false;
 	try {
 		await drainTickSteps(pool, bgUsers, tick);
 	} finally {
+		// A job that ran in this turn is over before maybeIdleExit looks at what runs.
+		if (idleExitState.handed) idleExitState.lastBusyAt = Date.now();
 		tick.finish();
 	}
 }
 
 async function drainTickSteps(pool, bgUsers, tick) {
-	const pending = await fetchWorkerPending(pool, bgUsers);
+	const pending = await askForWork(pool, bgUsers);
 	tick.mark("pending");
 	if (!pending) return;
 	const {
@@ -417,7 +481,8 @@ async function drainTickSteps(pool, bgUsers, tick) {
 	}
 	tick.mark("runtime-pack");
 
-	await maybeIdleExit(pool);
+	idleExitState.handed = handsOverWork(pending);
+	if (!idleExitState.handed) await maybeIdleExit(pool);
 
 	if (getLivestreamMode() === "live") {
 		return;
@@ -426,7 +491,6 @@ async function drainTickSteps(pool, bgUsers, tick) {
 	const interactive = users ?? [];
 	const chromeUsers = interactive.filter((u) => u.jobClass !== "llm_interactive");
 	const waitingForUsers = interactive.length > 0;
-	await pool.signInAgain([...interactive, ...(backgroundUsers ?? [])]);
 
 	// Yield at job boundaries: if interactive work is waiting, close any
 	// background context that is not mid-job so the slot frees. An in-flight
@@ -477,6 +541,11 @@ async function drainTickSteps(pool, bgUsers, tick) {
 				: chromeUsers.length > 0
 					? chromeUsers
 					: interactive;
+		// Nobody this reply names loses their page to somebody else it names.
+		const named = new Set(
+			[...interactive, ...(backgroundUsers ?? []), ...(editorSessions ?? []), ...(comfyJobs ?? [])].map((item) => item?.userId),
+		);
+		let roomToFind = true;
 		for (const u of drainUsers) {
 			if (pool.has(u.userId)) {
 				// The app only marks a user stalled when their work has been pending
@@ -499,7 +568,6 @@ async function drainTickSteps(pool, bgUsers, tick) {
 					}
 				}
 			}
-			if (!pool.has(u.userId) && pool.size() >= config.maxContexts) break; // no capacity this tick
 			if (!u.authorizeUrl) {
 				console.warn(`[drain] ${u.userId} missing authorizeUrl — refusing to mint`);
 				continue;
@@ -512,6 +580,12 @@ async function drainTickSteps(pool, bgUsers, tick) {
 				if (llmOnlyBox()) {
 					console.log(`[drain] skip Chrome for ${u.userId} — language box, Qwen 3.8 holds the card`);
 					continue;
+				}
+				// Every slot taken: somebody else's idle page makes way, the one unused longest first.
+				// With none to close this tick, the next person is looked at: theirs may be open already.
+				if (!pool.has(u.userId) && pool.size() >= config.maxContexts) {
+					roomToFind = roomToFind && (await pool.makeRoom(named));
+					if (!roomToFind) continue;
 				}
 				if (getGpuMode() !== "llm") {
 					await switchToChrome().catch(() => {});
@@ -1083,7 +1157,11 @@ async function claimComfyJob(pool, plan, hinted, chromeUserCount) {
 	}
 }
 
-async function patchJob(body) {
+/**
+ * One PATCH of a job's row. Resolves the app's reply, or `{ ok: false, status,
+ * error }` when it answered with an error or nothing came back (status 0).
+ */
+async function patchOnce(body, limitMs = answerWithinMs(body)) {
 	// The last write of a job this box holds a v2 lease on names its epoch, so
 	// a route on leases can refuse it after the job was lost (withLeaseEpoch).
 	// Every other body goes out as it is.
@@ -1099,6 +1177,8 @@ async function patchJob(body) {
 					Authorization: `Bearer ${config.controlToken}`,
 				},
 				body: JSON.stringify({ ...sent, instance_id: config.instanceId }),
+				// Without a limit an answer that is lost holds this machine for five minutes.
+				signal: AbortSignal.timeout(limitMs),
 			},
 		);
 		const reply = await res.json().catch(() => ({}));
@@ -1115,11 +1195,33 @@ async function patchJob(body) {
 			// Another box adopted the row; every later write from here is dropped.
 			if (cancelJob(body.jobId)) console.log(`[drain] ${body.jobId} is held by another box now: stopped`);
 		}
-		return reply;
+		return res.ok ? reply : { ok: false, status: res.status, error: reply?.error ?? `http ${res.status}` };
 	} catch (e) {
 		if (body?.status === "running") console.warn(`[drain] ${body.jobId} start not sent:`, e?.message ?? e);
-		return {};
+		return { ok: false, status: 0, error: e?.message ?? String(e) };
 	}
+}
+
+/**
+ * A write of a job's row. The one that ends the job or gives it back is sent
+ * again while the app does not answer (patchUntilAnswered): a restart of the
+ * site would lose the finished work. Progress and check-ins go out once.
+ */
+function patchJob(body) {
+	return isLastWrite(body) ? untilAnswered(patchOnce, body) : patchOnce(body);
+}
+
+/** The write that starts a job: it may have landed without its answer (wake-cadence.mjs START_ANSWER_MS). */
+function startJob(body) {
+	return untilAnswered((b) => patchOnce(b, START_ANSWER_MS), body, START_RETRY_WAITS_MS);
+}
+
+function untilAnswered(send, body, waitsMs) {
+	return patchUntilAnswered(send, body, {
+		waitsMs,
+		over: () => jobSignal()?.aborted === true,
+		log: (line) => console.warn(`[drain] ${line}`),
+	});
 }
 
 /**
@@ -1166,7 +1268,7 @@ async function runComfyJob(job, pool, lease = null) {
 	try {
 		const reportProgress = makeProgressReporter(job.jobId);
 		const locked = wrapLockedWorkflow(runLockedWorkflow, reportProgress);
-		const claimed = await patchJob({
+		const claimed = await startJob({
 			jobId: job.jobId,
 			status: "running",
 			claimed_by: config.instanceId,
@@ -1188,6 +1290,10 @@ async function runComfyJob(job, pool, lease = null) {
 		});
 		if (claimed?.skipped) {
 			console.log(`[comfy] skip ${job.jobId} — another box already has it`);
+			return { skipped: true };
+		}
+		if (isUnansweredPatch(claimed)) {
+			console.warn(`[comfy] skip ${job.jobId}: the app never answered its start`);
 			return { skipped: true };
 		}
 		owned = true;
@@ -1260,7 +1366,7 @@ async function runComfyJob(job, pool, lease = null) {
 					return Array.isArray(reply?.children) ? reply.children : [];
 				},
 				claimJob: async (childId, message) => {
-					const reply = await patchJob({
+					const reply = await startJob({
 						jobId: childId,
 						status: "running",
 						claimed_by: config.instanceId,
@@ -1406,12 +1512,14 @@ async function runComfyJob(job, pool, lease = null) {
 		});
 	} catch (e) {
 		console.warn(`[comfy] ${job.jobId} failed:`, e?.message ?? e);
-		await patchJob({
-			jobId: job.jobId,
-			status: "error",
-			error: e?.message ?? String(e),
-			duration_ms: Math.max(0, Date.now() - startedAt),
-		});
+		if (shouldReportError({ error: e })) {
+			await patchJob({
+				jobId: job.jobId,
+				status: "error",
+				error: e?.message ?? String(e),
+				duration_ms: Math.max(0, Date.now() - startedAt),
+			});
+		}
 	} finally {
 		if (beat) clearInterval(beat);
 		// A skipped claim belongs to another 3090. Tearing Comfy down here
@@ -1448,11 +1556,8 @@ async function runSidecarJob(job, pool, lease = null) {
 				});
 			}, 10_000);
 	try {
-		await patchJob({
-			jobId: job.jobId,
-			status: "running",
-			claimed_by: config.instanceId,
-		});
+		// Once: the beat above says it again.
+		await patchOnce({ jobId: job.jobId, status: "running", claimed_by: config.instanceId }, START_ANSWER_MS);
 		if (isPageLanguageTool(job.tool)) {
 			// Clip ideas and social copy run whole in the person's page (page-language-job.mjs).
 			if (!runsInPage(job)) throw new Error("This job runs in a browser page, and this box was given no page to open for it.");
@@ -1524,7 +1629,8 @@ async function runSidecarJob(job, pool, lease = null) {
 			// A segment embed first hands the card over (withSegmentGpu).
 			const { withSegmentGpu } = await import("./segment-embed.mjs");
 			await runVisionTool(job, {
-				patchJob,
+				// It sends its own saves again.
+				patchJob: patchOnce,
 				instanceId: config.instanceId,
 				appBaseUrl: config.appBaseUrl,
 				controlToken: config.controlToken,
@@ -1713,6 +1819,7 @@ async function runSidecarJob(job, pool, lease = null) {
 		}
 		throw new Error(`unsupported sidecar tool ${job.tool}`);
 	} catch (e) {
+		if (!shouldReportError({ error: e })) return;
 		await patchJob({
 			jobId: job.jobId,
 			status: "error",
@@ -1901,9 +2008,13 @@ async function main() {
 	});
 	// First-boot apt can fail once and still write the stamp minutes later.
 	// Prefetch latched "skipped" on that miss; poll until the code is on disk.
+	// With every bundle found and still on disk a pass has nothing to pull: it
+	// would only post each of them to the site again.
 	const comfyHeal = setInterval(() => {
 		if (llmOnlyBox()) return;
 		if (!comfyCodeReady()) return;
+		const { order, done } = getComfyPrefetchStatus();
+		if (order.every((id) => done.includes(id) && bundleReady(id))) return;
 		startComfyPrefetch();
 	}, 60_000);
 	server.on("error", (err) => {
@@ -1983,10 +2094,18 @@ async function main() {
 					console.warn("[heartbeat] fetch failed:", e?.message ?? e),
 				);
 			}, config.heartbeatMs);
-			// The site's POST /control/wake (rest.mjs) pulls the next drain poll forward.
-			drainLoop = createWakeableLoop({
+			// The site's POST /control/wake (rest.mjs) pulls the next drain poll
+			// forward. While the site leaves the box alone, a look at the box takes
+			// the poll's place; the idle exit is counted there as in a drain tick.
+			drainLoop = createQuietLoop({
+				quiet,
 				run: () => globalDrainTick(pool, bgUsers),
 				delay: () => busyDrainIntervalMs(pool),
+				look: async () => {
+					await maybeIdleExit(pool);
+					return lookAtBox(pool, await pendingQueryParams(pool, bgUsers));
+				},
+				lookMs: config.globalDrainIntervalMs,
 				onError: (e) => console.warn("[worker] drain error:", e?.message ?? e),
 			});
 			onControlWake(() => drainLoop?.wake());

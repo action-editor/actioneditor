@@ -5,7 +5,8 @@ import { listSavedJobs, SavedJobsError, savedFileLink, savedJobDetails, savedJob
 import { failHfKeepCopy } from "@/lib/compute/store";
 import { recordSharedKeyUse } from "@/lib/keys/shares";
 import { workflowSpaceToken } from "@/integrations/highlevel-workflows";
-import { WORKFLOW_MACHINE_ARG, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
+import { workflowMachineOfRequest } from "@/lib/auth/workflow-machine-session";
+import { isHouseMachineId, machineInWorkflowTarget, WORKFLOW_MACHINE_ARG, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
 import { readSessionCookiePayload, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { supabaseBucket } from "@/lib/storage/account/supabase-files";
 import { POST_MEDIA_BUCKET_PRIVATE } from "@/lib/storage/post-media";
@@ -80,12 +81,19 @@ async function session(): Promise<{ userId: string; fromBox: boolean } | null> {
 
 /**
  * A workflow job's Hugging Face sign-in: the stamp must be signed for this user and the request must
- * come from a box's page (where the job runs). A string is the refusal.
+ * come from a page on the machine it names (where the job runs, `onMachine`). Never the account this
+ * site runs paid steps on: AI images and video are not paid steps. A string is the refusal.
  */
-async function workflowToken(stamp: unknown, userId: string, fromBox: boolean): Promise<{ token: string } | { refusal: string; status: number }> {
+async function workflowToken(stamp: unknown, userId: string, fromBox: boolean, onMachine: string | null): Promise<{ token: string } | { refusal: string; status: number }> {
 	const machine = fromBox ? workflowMachineOf({ [WORKFLOW_MACHINE_ARG]: stamp }, userId) : null;
-	if (!machine) return { refusal: "This HighLevel workflow step could not be confirmed. Run the step again.", status: 403 };
-	const token = await workflowSpaceToken(getServiceSupabase(), machine);
+	if (!machine || !onMachine || !machineInWorkflowTarget(onMachine, machine)) return { refusal: "This HighLevel workflow step could not be confirmed. Run the step again.", status: 403 };
+	if (isHouseMachineId(machine)) return { refusal: "AI images and video cannot run as a paid step. Connect Hugging Face, Clore or SaladCloud for these HighLevel workflows in the app's settings. Nothing was run.", status: 403 };
+	let token: string | null;
+	try {
+		token = await workflowSpaceToken(getServiceSupabase(), machine);
+	} catch {
+		return { refusal: "The Hugging Face sign-in of these HighLevel workflows could not be read right now. Run the step again.", status: 503 };
+	}
 	if (!token) return { refusal: "Hugging Face is no longer connected for these HighLevel workflows. Connect it again in the app's settings.", status: 409 };
 	return { token };
 }
@@ -163,7 +171,7 @@ export async function POST(request: Request) {
 	const { userId } = signedIn;
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 	const op = body?.op;
-	const workflow = body?.workflow !== undefined ? await workflowToken(body.workflow, userId, signedIn.fromBox) : null;
+	const workflow = body?.workflow !== undefined ? await workflowToken(body.workflow, userId, signedIn.fromBox, workflowMachineOfRequest(request)) : null;
 	if (workflow && "refusal" in workflow) return refuse(workflow.status, workflow.refusal);
 	if (workflow && op !== "inputs" && op !== "call" && op !== "cleanup") return refuse(400, "A HighLevel workflow job takes op inputs, call or cleanup.");
 

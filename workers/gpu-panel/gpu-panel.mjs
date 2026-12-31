@@ -35,7 +35,7 @@ import { certDaysLeft, issueIpCertificate, LETSENCRYPT, LETSENCRYPT_STAGING, LET
 import { ec2InstanceId, ec2PublicIp, editorCatalog, editorCors, pageAssets, pageForHost, instanceIdSignIn, panelHost, VENDOR_FILES, pageLangFor, withPageText } from "./panel-host.mjs";
 import { runBlenderPython } from "../ai-image-video/src/blender-spawn.mjs";
 import { h264Args } from "../ai-image-video/src/h264-encode.mjs";
-import { createWakeableLoop } from "../ai-image-video/src/wake-cadence.mjs";
+import { answerWithinMs, createQuiet, createQuietLoop, isLastWrite, patchUntilAnswered } from "../ai-image-video/src/wake-cadence.mjs";
 import {
 	fleetJobResult,
 	fleetKindForAccountJob,
@@ -457,6 +457,8 @@ let keys = readJson("keys.json", []);
 let jobs = readJson("jobs.json", []);
 let panelSettings = readJson("settings.json", {});
 let running = false;
+/** Whether the site left this machine alone. */
+const accountQuiet = createQuiet();
 let comfyChild = null;
 let blenderChild = null;
 let blenderResetState = { status: "idle", error: null, finishedAt: null };
@@ -1681,6 +1683,7 @@ function resumeRunningComfy() {
 		return;
 	}
 	running = true;
+	accountQuiet.see(true);
 	(async () => {
 		try {
 			let promptId = job.comfyPromptId || null;
@@ -1730,6 +1733,7 @@ function resumeRunningComfy() {
 		} finally {
 			job.finishedAt = new Date().toISOString();
 			saveJobs();
+			await reportFleetJob(job);
 			await releaseAfterJob(job);
 			running = false;
 			setTimeout(pump, 50);
@@ -2904,6 +2908,7 @@ async function pump() {
 	const next = jobs.find((j) => j.status === "queued");
 	if (!next) return;
 	running = true;
+	accountQuiet.see(true);
 	try {
 		await execute(next);
 		next.status = "done";
@@ -4224,16 +4229,32 @@ function readWorkerEnv() {
 	};
 }
 
-async function patchFleet(link, body) {
-	const res = await fetch(`${link.app}/api/worker/jobs?instanceId=${encodeURIComponent(link.instanceId)}`, {
-		method: "PATCH",
-		headers: {
-			"Content-Type": "application/json",
-			Authorization: `Bearer ${link.token}`,
-		},
-		body: JSON.stringify({ ...body, instance_id: link.instanceId, claimed_by: link.instanceId }),
-	});
-	if (!res.ok) throw new Error(`Account job update ${res.status}`);
+/**
+ * A write of an account job's row. The one that ends the job is sent again while the site does not answer,
+ * and so is the one that starts it (`again`). `skipped`: the site left it out, the job is not this machine's.
+ */
+async function patchFleet(link, body, again = isLastWrite(body)) {
+	const send = async () => {
+		try {
+			const res = await fetch(`${link.app}/api/worker/jobs?instanceId=${encodeURIComponent(link.instanceId)}`, {
+				method: "PATCH",
+				headers: {
+					"Content-Type": "application/json",
+					Authorization: `Bearer ${link.token}`,
+				},
+				body: JSON.stringify({ ...body, instance_id: link.instanceId, claimed_by: link.instanceId }),
+				// Without a limit an answer that is lost holds this machine for five minutes.
+				signal: AbortSignal.timeout(answerWithinMs(body)),
+			});
+			const answer = await res.json().catch(() => ({}));
+			return { ok: res.ok, status: res.status, skipped: answer?.skipped === true };
+		} catch (err) {
+			return { ok: false, status: 0, error: err?.message ?? String(err) };
+		}
+	};
+	const reply = again ? await patchUntilAnswered(send, body, { log: (line) => console.warn("[panel]", line) }) : await send();
+	if (!reply.ok) throw new Error(`Account job update ${reply.error ?? reply.status}`);
+	return reply;
 }
 
 async function reportFleetJob(job) {
@@ -4471,7 +4492,9 @@ async function acceptAccountJob(link, payload) {
 			console.warn("[panel] background download skipped", err?.message ?? err);
 		}
 	}
-	await patchFleet(link, { jobId: payload.jobId, status: "running", progress: 6, progressMessage: `Starting on your ${HOST.machine}` });
+	// Sent until it is answered: it may have landed without its answer, and the site gives a running job to nobody.
+	const started = await patchFleet(link, { jobId: payload.jobId, status: "running", progress: 6, progressMessage: `Starting on your ${HOST.machine}` }, true);
+	if (started.skipped) return;
 	const job = enqueue(kind, inputs);
 	job.fleet = {
 		...link,
@@ -4497,25 +4520,40 @@ function accountQuery(link) {
 	return q;
 }
 
+/** What this machine is doing and would report: read here, nobody is asked. */
+function lookAtPanel() {
+	const link = readWorkerEnv();
+	return { idle: !running, report: link ? String(accountQuery(link)) : "" };
+}
+
 async function pollAccountJobs() {
-	if (running) return;
+	// At work it asks for nothing, but for the ask that tells the site a quiet time is over.
+	const busy = running;
+	if (busy && !accountQuiet.silent) return;
 	const link = readWorkerEnv();
 	if (!link) return;
-	const res = await fetch(`${link.app}/api/worker/pending?${accountQuery(link)}`, {
+	const query = accountQuery(link);
+	const wish = accountQuiet.ask({ idle: !busy, report: String(query) });
+	for (const [key, value] of Object.entries(wish ?? {})) query.set(key, String(value));
+	const res = await fetch(`${link.app}/api/worker/pending?${query}`, {
 		headers: { Authorization: `Bearer ${link.token}` },
+		signal: AbortSignal.timeout(30_000),
 	});
 	if (!res.ok) return;
 	const body = await res.json();
-	const next = (body.comfyJobs ?? []).find((job) => job?.jobId && fleetKindForAccountJob(job.tool, job.args));
+	const next = busy ? null : (body.comfyJobs ?? []).find((job) => job?.jobId && fleetKindForAccountJob(job.tool, job.args));
+	accountQuiet.answer(body, Boolean(next));
 	if (!next) return;
 	await acceptAccountJob(link, next);
 }
 
 /**
- * The account's jobs: the panel polls /api/worker/pending every 15 s. The
- * poll is also its heartbeat, so the machine looks online while it is linked.
+ * The account's jobs: while it runs none, the panel asks /api/worker/pending
+ * every 15 s. The ask is also its report, so the machine looks online while it
+ * is linked. With nothing to do the ask says so, and the site may leave the
+ * panel alone for a time (../ai-image-video/src/wake-cadence.mjs createQuiet).
  * The site has no address to call this machine on, so it hears of a new job
- * on its next poll; linking an account polls at once.
+ * on its next ask; linking an account and the end of a job ask at once.
  */
 const ACCOUNT_POLL_MS = 15_000;
 let accountLoop = null;
@@ -4578,9 +4616,12 @@ function startAccountJobs() {
 	if (!HOST.accountLink || !readWorkerEnv()) return;
 	if (!accountJobsStarted) {
 		accountJobsStarted = true;
-		accountLoop = createWakeableLoop({
+		accountLoop = createQuietLoop({
+			quiet: accountQuiet,
 			run: () => pollAccountJobs(),
 			delay: () => ACCOUNT_POLL_MS,
+			look: lookAtPanel,
+			lookMs: ACCOUNT_POLL_MS,
 			onError: (err) => console.warn("[panel] account jobs", err?.message ?? err),
 		});
 		accountLoop.start(0);

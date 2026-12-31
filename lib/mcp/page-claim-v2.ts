@@ -37,6 +37,7 @@ import {
 	jobQueueItemFromRow,
 	sortJobQueue,
 } from "@/lib/mcp/job-queue";
+import { onlyWorkFor } from "@/lib/mcp/job-queue-server";
 
 type Env = Record<string, string | undefined>;
 
@@ -255,19 +256,20 @@ export function pageJobColumnsOf(row: {
 	};
 }
 
-/** loadLiveJobQueue (lib/mcp/job-queue-server.ts) with the lane columns beside each row. */
+/** loadLiveJobQueue (lib/mcp/job-queue-server.ts) for a page on `onMachine`, with the lane columns beside each row. */
 export async function loadPageJobQueue(
 	supabase: SupabaseClient,
 	userId: string,
+	onMachine: string,
 ): Promise<{ items: JobQueueItem[]; columns: Map<string, PageJobColumns> }> {
-	const { data, error } = await supabase
+	const live = supabase
 		.from("mcp_jobs")
 		.select(
 			"id, tool, status, args, progress, queue_position, created_at, updated_at, started_at, lane, runner_kinds, not_before, wait_on_job_id",
 		)
 		.eq("user_id", userId)
-		.in("status", ["pending", "running", "paused"])
-		.limit(100);
+		.in("status", ["pending", "running", "paused"]);
+	const { data, error } = await onlyWorkFor(live, onMachine).limit(100);
 	if (error) throw new Error(error.message);
 	const rows = (data ?? []) as PageQueueRow[];
 	const columns = new Map<string, PageJobColumns>();

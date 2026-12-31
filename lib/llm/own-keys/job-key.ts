@@ -12,8 +12,9 @@
  * one's again. Browser-safe: fetch only.
  */
 
+import { publicSite } from "@/lib/site/public-site";
 import { OwnKeyError } from "./client";
-import { hasWorkflowKeyArg, OWN_KEY_JOB_USES, workflowKeyNote } from "./job-tools";
+import { hasWorkflowKeyArg, isHouseKeyRef, OWN_KEY_JOB_USES, WORKFLOW_KEY_ARG, type WorkflowKeyRef, workflowKeyNote } from "./job-tools";
 import { isOwnKeyProviderId, isOwnKeyUse, type OwnKeyChoice, type OwnKeyRequest, type OwnKeyUse } from "./uses";
 
 export interface JobKey extends OwnKeyChoice {
@@ -21,6 +22,8 @@ export interface JobKey extends OwnKeyChoice {
 	pass: string;
 	/** A HighLevel workflow's key (an agency's or a location's): when it fails, the job fails. */
 	workflow?: true;
+	/** Beside `workflow`: this site's own key, for a paid run. The line the step reports names no key the person connected. */
+	house?: true;
 	/**
 	 * A workflow's key that failed during this job, with the line the step reports. Every later
 	 * prompt fails with it at once, and the job ends with it (`withJobKey`), whatever the work
@@ -44,7 +47,14 @@ export function parseJobKey(raw: unknown): (JobKey & { use: OwnKeyUse }) | null 
 	// Only the kinds of work a queued job is (clip ideas, social copy); never the Director's.
 	if (!Object.values(OWN_KEY_JOB_USES).includes(r.use)) return null;
 	if (typeof r.model !== "string" || !r.model) return null;
-	return { pass: r.pass, use: r.use, provider: r.provider, model: r.model, ...(r.workflow === true ? { workflow: true as const } : {}) };
+	return {
+		pass: r.pass,
+		use: r.use,
+		provider: r.provider,
+		model: r.model,
+		...(r.workflow === true ? { workflow: true as const } : {}),
+		...(r.house === true ? { house: true as const } : {}),
+	};
 }
 
 /**
@@ -56,7 +66,10 @@ export function workflowJobWithoutKey(args: Record<string, unknown> | null | und
 	if (!hasWorkflowKeyArg(args)) return null;
 	const key = parseJobKey(raw);
 	if (key?.workflow) return null;
-	return "The AI key connected for this HighLevel workflow could not be used. Check it in Action Editor's HighLevel settings, then run the step again.";
+	// Read as it is: a page cannot check a stamp, and this only picks the words.
+	const stamp = args?.[WORKFLOW_KEY_ARG] as WorkflowKeyRef | null | undefined;
+	if (typeof stamp?.id === "string" && isHouseKeyRef(stamp)) return `${publicSite().name}'s AI could not be used. Nothing was charged.`;
+	return `The AI key connected for this HighLevel workflow could not be used. Check it in ${publicSite().name}'s HighLevel settings, then run the step again.`;
 }
 
 /** The job key that answers this kind of work on this page right now, or null. */
@@ -98,13 +111,27 @@ export async function withJobKey<T>(raw: unknown, run: () => Promise<T>): Promis
 	}
 }
 
+/**
+ * Runs questions that are an extra to a job whose result is saved: one the key fails on ends them, and not
+ * the job. Throws what `run` throws.
+ */
+export async function asExtra<T>(use: OwnKeyUse, run: () => Promise<T>): Promise<T> {
+	const key = jobKeyFor(use);
+	const failedBefore = key?.failed;
+	try {
+		return await run();
+	} finally {
+		if (key) key.failed = failedBefore;
+	}
+}
+
 /** One answer through the job's pass. Throws `OwnKeyError` as the tab's own route does. */
 export async function completeViaJobKey(key: JobKey, request: OwnKeyRequest, signal?: AbortSignal): Promise<string> {
 	if (key.workflow && key.failed) throw key.failed;
 	// A workflow's key: the failure is kept on the job with the line its step reports (W2).
 	const failure = (err: OwnKeyError): OwnKeyError => {
 		if (!key.workflow) return err;
-		key.failed = new OwnKeyError(workflowKeyNote(err.code, PROVIDER_NAMES[key.provider] ?? "AI"), err.code, err.status);
+		key.failed = new OwnKeyError(workflowKeyNote(err.code, key.house ? null : (PROVIDER_NAMES[key.provider] ?? "AI")), err.code, err.status);
 		return key.failed;
 	};
 	let res: Response;

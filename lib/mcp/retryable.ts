@@ -27,6 +27,7 @@ const RETRYABLE_PATTERNS: RegExp[] = [
 	/no browser took this job/i, // never claimed: no tab was there (lib/mcp/page-runner.ts)
 	/no cloud editor took this job/i, // never claimed by the box it was pinned to; another may be free
 	/no progress/i,
+	/transcript could not be saved/i, // the pieces it saved before are not heard again
 	/model (failed to load|load failed)/i,
 	/timestamped speech model failed to load/i,
 	/download/i, // "could not download …"

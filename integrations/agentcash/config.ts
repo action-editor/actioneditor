@@ -1,7 +1,7 @@
 /**
  * Whether AgentCash can take real payments here. Pure: no router, so the
  * payment-method registry (lib/payments/methods.ts) can ask without building
- * the router, which phones the facilitator.
+ * the router and loading the payment libraries.
  *
  * Placeholder credentials keep the build and import-time router
  * construction working when AgentCash env is unset (router.ts); real

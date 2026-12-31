@@ -330,14 +330,17 @@ async function groundClipTitles(
 	return out;
 }
 
-/** Where a run's clip ideas came from: the model, the pause heuristic, or both. */
-export type ClipIdeasSource = "model" | "pause-fallback" | "mixed";
+/** Ideas the model did not pick: cut at the pauses in the speech, or, where nobody speaks, where the picture changes. */
+type StandInIdeas = "pause-fallback" | "scene-fallback";
+
+/** Where a run's clip ideas came from: the model, one of the stand-ins, or both. */
+export type ClipIdeasSource = "model" | StandInIdeas | "mixed";
 
 export interface ClipIdeasProvenance {
 	source: ClipIdeasSource;
-	/** Why the model path did not produce the heuristic ideas. Only with pause-fallback or mixed. */
+	/** Why the model path did not produce the heuristic ideas. Never with model. */
 	fallbackReason?: string;
-	/** For the caller to show the user. Only with pause-fallback or mixed. */
+	/** For the caller to show the user. Never with model. */
 	warning?: string;
 	/** The question an MCP caller puts to the user before using these ideas. */
 	askUser?: string;
@@ -350,20 +353,26 @@ export interface ClipIdeasProvenance {
  */
 export function clipIdeasProvenance(
 	segments: ReadonlyArray<{ detection_method?: string; fallbackReason?: string }>,
+	/** What the ones the model did not pick are. */
+	standIn: StandInIdeas = "pause-fallback",
 ): ClipIdeasProvenance {
 	const fallback = segments.filter((s) => s.detection_method === "heuristic");
 	if (fallback.length === 0) return { source: "model" };
 	const reasons = [...new Set(fallback.map((s) => s.fallbackReason).filter((r): r is string => !!r))];
 	const fallbackReason = reasons.join("; ") || "the clipping model did not return a usable clip";
-	const source: ClipIdeasSource = fallback.length === segments.length ? "pause-fallback" : "mixed";
+	const source: ClipIdeasSource = fallback.length === segments.length ? standIn : "mixed";
+	const [cut, titles] =
+		standIn === "scene-fallback"
+			? ["cut where the picture changes", "Their titles are the first words of what the pictures show."]
+			: ["cut at pauses in the transcript", "Their titles are the clip's first words and they score 1, below every model pick."];
 	const which =
-		source === "pause-fallback"
-			? `These ${fallback.length} clip idea${fallback.length === 1 ? "" : "s"} were cut at pauses in the transcript, not picked by the AI model`
-			: `${fallback.length} of ${segments.length} clip ideas were cut at pauses in the transcript, not picked by the AI model (the other ${segments.length - fallback.length} were; the pass that made these failed)`;
+		source === "mixed"
+			? `${fallback.length} of ${segments.length} clip ideas were ${cut}, not picked by the AI model (the other ${segments.length - fallback.length} were; the pass that made these failed)`
+			: `These ${fallback.length} clip idea${fallback.length === 1 ? "" : "s"} were ${cut}, not picked by the AI model`;
 	return {
 		source,
 		fallbackReason,
-		warning: `${which}: ${fallbackReason}. Their titles are the clip's first words and they score 1, below every model pick. Run clip_generate_ideas again once the model is available, or treat these as rough cut points.`,
+		warning: `${which}: ${fallbackReason}. ${titles} Run clip_generate_ideas again once the model is available, or treat these as rough cut points.`,
 		askUser: `${which} (${fallbackReason}). Use them as rough cut points anyway, or run clip_generate_ideas again for real AI picks?`,
 	};
 }

@@ -13,6 +13,8 @@ import {
 	PLACEHOLDER_PAYEE,
 } from "./config";
 import { createLoggingPlugin } from "./error-logging";
+// Before the router is made: it notes what the payment service answers.
+import "./payment";
 
 /** Tempo USDC, the token MPP charges in unless MPP_CURRENCY says otherwise. */
 const DEFAULT_MPP_CURRENCY = "0x20c000000000000000000000b9537d11c60e8b50";

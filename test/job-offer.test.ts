@@ -1,13 +1,14 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { machinesToOffer, offerTo } from "../lib/fleet/job-offer";
+import { machinesToOffer, OFFER_TIMEOUT_MS, offerTo } from "../lib/fleet/job-offer";
 import type { MachineView } from "../lib/fleet/types";
 import { UPKEEP_EVERY_MS, upkeepDue } from "../lib/fleet/upkeep";
 import {
 	claimedByMachine,
 	JOB_STALE_AFTER_MS,
 	jobStaleAfterMs,
+	COMFY_STALE_AFTER_MS,
 	MACHINE_SILENCE_MS,
 	machineStalledMessage,
 } from "../lib/mcp/job-staleness";
@@ -50,11 +51,42 @@ test("a job is offered only to up, reachable machines of a kind that runs it", (
 	assert.deepEqual(machinesToOffer(ms, ["tab"], now), [], "a tab is never called");
 });
 
+test("a job is offered only to machines that may be handed this person's work", () => {
+	const now = Date.now();
+	const editor = { imageFamily: "browser-editor", imageTag: "browser-editor-abc", provider: "clore" } as const;
+	const space = { ...editor, provider: "hf_space", llmTier: "gemma270m", controlUrl: null } as const;
+	const ms = [
+		machine({ ...editor, instanceId: "ours", llmTier: "qwen9b" }),
+		machine({ ...editor, instanceId: "anas-own", llmTier: "qwen9b", dedicatedUserId: "ana" }),
+		machine({ ...space, instanceId: "hfspace-ana", dedicatedUserId: "ana", sharedWith: ["cleo"] }),
+		machine({ ...space, instanceId: "hfspace-dan", dedicatedUserId: "dan" }),
+	];
+	const offered = (userId: string | null, args: Record<string, unknown> | null = null) =>
+		machinesToOffer(ms, ["box_chrome", "box_chrome_light"], now, 9, "editor", args, userId)
+			.map((m) => m.instanceId)
+			.sort();
+	assert.deepEqual(offered("ana"), ["anas-own", "hfspace-ana", "ours"]);
+	assert.deepEqual(offered("bob"), ["ours"]);
+	assert.deepEqual(offered(null), ["ours"], "a job of nobody's");
+	assert.deepEqual(offered("cleo"), ["ours"], "a Space she was lent takes only what is held for it");
+	assert.deepEqual(offered("cleo", { __instanceId: "hfspace-ana" }), ["hfspace-ana"]);
+	assert.deepEqual(offered("bob", { __instanceId: "hfspace-ana" }), [], "nobody lent it to him");
+	// A pinned job is its machine's alone.
+	assert.deepEqual(offered("ana", { __instanceId: "ours" }), ["ours"]);
+	assert.deepEqual(offered("bob", { __instanceId: "anas-own" }), ["anas-own"], "a machine of the site's that support pinned a job to");
+	assert.deepEqual(offered("ana", { __instanceId: "gone" }), []);
+});
+
 test("an offer reads received, refused, or no response", async () => {
-	const m = machine({});
+	const m = machine({ provider: "clore" });
 	const job = { id: "j1", tool: "source_transcribe" };
 	const ok = await offerTo(m, job, (async () => Response.json({ received: true })) as typeof fetch);
 	assert.equal(ok.outcome, "received");
+	assert.equal(ok.reached, undefined, "a machine from before does not say who it is");
+	const answers = (body: unknown, on = m) => offerTo(on, job, (async () => Response.json(body)) as typeof fetch);
+	assert.equal((await answers({ received: true, instanceId: "m1" })).reached, true);
+	assert.equal((await answers({ received: true, instanceId: "m2" })).reached, undefined, "another machine at its address");
+	assert.equal((await answers({ received: true, instanceId: "m1" }, machine({ provider: "salad" }))).reached, undefined, "one of a SaladCloud group");
 	const busy = await offerTo(m, job, (async () => new Response("no", { status: 503 })) as typeof fetch);
 	assert.equal(busy.outcome, "refused");
 	const dead = await offerTo(m, job, (async () => {
@@ -72,6 +104,9 @@ test("a machine's job is stalled after two missed check-ins; pages and the deskt
 	assert.equal(jobStaleAfterMs("generate_run", null, null, "clore-123"), MACHINE_SILENCE_MS);
 	assert.equal(jobStaleAfterMs("source_transcribe", null, null, "salad-1"), MACHINE_SILENCE_MS);
 	assert.equal(jobStaleAfterMs("template_render_video", null, null, "dev_tab"), JOB_STALE_AFTER_MS);
+	// The panel of a person's own AWS machine reports when a job starts and when it ends. A scene takes minutes.
+	assert.ok(!claimedByMachine("gpu-aws-someone-i-0abc"));
+	assert.equal(jobStaleAfterMs("editor_animate_scene", null, { progress: 6, message: "Starting on your machine" }, "gpu-aws-someone-i-0abc"), COMFY_STALE_AFTER_MS);
 });
 
 test("the stall message says whether the machine still answers and what happens next", () => {
@@ -86,6 +121,12 @@ test("upkeep runs at most every 15 s per process and never twice at once", () =>
 	assert.ok(upkeepDue(100_000, 0, false));
 	assert.ok(!upkeepDue(100_000, 90_000, false));
 	assert.ok(!upkeepDue(100_000, 0, true));
+	assert.ok(upkeepDue(100_000, 200_000, false), "the clock was set back: the next pass does not wait until it is there again");
+});
+
+test("a call to a machine is given up after 4 seconds", () => {
+	// An upkeep pass calls ten side by side, and the live host ends what follows a reply after 30 s.
+	assert.equal(OFFER_TIMEOUT_MS, 4_000);
 });
 
 test("machines answer the wake: the box controller, the transcription and vision servers", () => {

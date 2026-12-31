@@ -20,7 +20,7 @@ import {
 	REASONING_HEADROOM_TOKENS,
 } from "@/lib/llm/own-keys/provider";
 import type { OwnKeyModel, OwnKeyRequest } from "@/lib/llm/own-keys/uses";
-import { API, type Caller, headers, LABEL, readError } from "./api";
+import { API, type Caller, classify, headers, LABEL, readError } from "./api";
 
 export { askTheWeb, type WebAnswer, type WebQuestion } from "./web-research";
 
@@ -62,6 +62,7 @@ async function listModels(caller: Caller, key: string, signal?: AbortSignal): Pr
 			init: { method: "GET", headers: headers(key, caller) },
 			signal,
 			readError,
+			classify,
 		})) as ModelPage;
 		for (const model of Array.isArray(body.data) ? body.data : []) {
 			if (typeof model.id !== "string" || !model.id || model.lifecycle === "retired") continue;
@@ -123,22 +124,24 @@ async function complete(
 				init: { method: "POST", headers: headers(key, caller), body: JSON.stringify(payload) },
 				signal,
 				readError,
+				classify,
 			})) as Message;
 		},
 	);
+	const wrote = count(body.usage?.output_tokens);
 	// A refusal is a 200 whose text, if any, is not the answer that was asked for.
-	if (body.stop_reason === "refusal") throw new OwnKeyProviderError("bad_request", `${LABEL} declined this request.`, 200);
+	if (body.stop_reason === "refusal") throw new OwnKeyProviderError("bad_request", `${LABEL} declined this request.`, 200, null, wrote);
 	const text = (Array.isArray(body.content) ? body.content : [])
 		.filter((block) => block.type === "text" && typeof block.text === "string")
 		.map((block) => block.text as string)
 		.join("");
 	if (!text.trim()) {
 		if (body.stop_reason === "max_tokens") {
-			throw new OwnKeyProviderError("bad_request", `${LABEL} ran out of room before answering. Try a shorter request.`, 200);
+			throw new OwnKeyProviderError("bad_request", `${LABEL} ran out of room before answering. Try a shorter request.`, 200, null, wrote);
 		}
-		throw new OwnKeyProviderError("unavailable", `${LABEL} sent an empty answer.`, 200);
+		throw new OwnKeyProviderError("unavailable", `${LABEL} sent an empty answer.`, 200, null, wrote);
 	}
-	return { text, inputTokens: count(body.usage?.input_tokens), outputTokens: count(body.usage?.output_tokens) };
+	return { text, inputTokens: count(body.usage?.input_tokens), outputTokens: wrote, ...(body.stop_reason === "max_tokens" ? { cut: true } : {}) };
 }
 
 function provider(caller: Caller): OwnKeyProvider {

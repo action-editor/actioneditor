@@ -11,7 +11,8 @@ import { runUpkeepSoon } from "@/lib/fleet/upkeep";
  *
  * Auth is the pending route's: the shared control token, or the machine's
  * own token for `?instanceId=`. Body `{ instanceId?, runnerKind?, lanes?,
- * limit?, waitMs?, textLlm? }`; a body instanceId must match the query's.
+ * limit?, waitMs?, textLlm?, quiet?, up? }`; a body instanceId must match the
+ * query's.
  *
  * Reply `{ v2, jobs: [{ jobId, tool, args, userId, lane, leaseMs, epoch,
  * adoptedFrom?, resume?, uploadUrl?, authorizeUrl?, ... }], ... }`. Every job
@@ -20,7 +21,9 @@ import { runUpkeepSoon } from "@/lib/fleet/upkeep";
  * the claim could not run: the caller keeps polling /api/worker/pending.
  *
  * `waitMs` (at most 20 s, 10 s for the ai-image-video family) re-asks every
- * 2 s while nothing is claimable.
+ * 2 s while nothing is claimable. An idle machine sends `quiet: true` and `up`
+ * (whole seconds since it started): when nothing waits for it the reply comes at
+ * once with `quietMs`, how long it is to send nothing (lib/fleet/quiet.ts).
  *
  * No per-user cap of any kind, renders included (owner decision 2026-11-08):
  * a user's jobs wait only on their prerequisites and the queue order.

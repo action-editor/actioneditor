@@ -181,7 +181,8 @@
 			"payments": "付款和邮件",
 			"tutorials": "教程",
 			"ai": "站点 AI",
-			"emails": "计划邮件"
+			"emails": "计划邮件",
+			"paidRuns": "付费运行"
 		},
 		"signInButton": "登录",
 		"saved": {

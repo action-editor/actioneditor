@@ -154,4 +154,10 @@ test("clipIdeasProvenance tells model, pause-fallback and mixed apart", () => {
 	const mixed = clipIdeasProvenance([model, fallback[0]]);
 	assert.equal(mixed.source, "mixed");
 	assert.match(mixed.warning ?? "", /1 of 2/);
+	// Where nobody speaks they are cut where the picture changes, and the warning says so.
+	const silent = clipIdeasProvenance(fallback, "scene-fallback");
+	assert.equal(silent.source, "scene-fallback");
+	assert.match(silent.warning ?? "", /cut where the picture changes/);
+	assert.doesNotMatch(silent.warning ?? "", /transcript|pauses/);
+	assert.equal(clipIdeasProvenance([model, fallback[0]], "scene-fallback").source, "mixed");
 });

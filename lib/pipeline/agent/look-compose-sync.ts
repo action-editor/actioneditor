@@ -10,6 +10,7 @@ import { emptyTemplateGroup, normalizeBulkGenerate, type BulkGenerateConfig } fr
 import { upsertGroup } from "@/lib/bulk-generate/template-groups";
 import { COMPOSE_SIZE_PRESETS, composeUrlFromResult } from "@/lib/image/compose";
 import { createTemplateForUser } from "@/lib/editor/template-routes";
+import { insertJob } from "@/lib/fleet/job-offer";
 import type { LookIdea } from "./look-ideas";
 import { LOOK_ANCHOR_KEY } from "./avatar-look-slices";
 import { enqueueGenerateRun } from "./enqueue-generate-run";
@@ -361,7 +362,7 @@ export async function syncLookPlateFromJob(opts: {
 	if (!plate || opts.status !== "done" || !opts.userId) return false;
 	const url = composeUrlFromResult(opts.result);
 	if (!url || !plate.personUrl || !plate.composePrompt) return false;
-	await opts.supabase.from("mcp_jobs").insert({
+	await insertJob(opts.supabase, {
 		user_id: opts.userId,
 		tool: "editor_compose_image",
 		args: {

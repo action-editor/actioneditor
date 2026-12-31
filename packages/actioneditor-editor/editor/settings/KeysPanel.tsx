@@ -3,6 +3,7 @@
 import { ExternalLink, Globe, KeyRound, Loader2, LogIn, MonitorSmartphone, Server } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { type FormEvent, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useSiteTexts } from "@/lib/i18n/use-site-texts";
 import { COMPUTE_PROVIDER_INFO, type ComputeProviderId, isComputeProviderId, readKeyFields } from "@/lib/compute/providers";
 import { DEVICE_COMPUTE_CHANGED, deleteDeviceComputeConnection, listDeviceComputeConnections } from "@/lib/compute/device";
 import { HfSignInReplaced } from "@/lib/compute/hf-oauth";
@@ -20,13 +21,14 @@ import {
 	NAMED_KEY_PROVIDERS,
 	shareTargetProvider,
 	siteHost,
+	usageLine,
 	type WorkflowInput,
 } from "@/lib/keys/inventory";
 import { deleteDeviceServiceKey, listDeviceServiceKeys, saveDeviceServiceKey } from "@/lib/keys/device-service-keys";
 import { SERVICE_KEYS, serviceKey } from "@/lib/keys/service-keys";
 import { isShareableKey } from "@/lib/keys/shareable";
 import type { KeySharedWithMe } from "@/lib/keys/shares";
-import { isWorkflowBackendProvider, WORKFLOW_FIELDS } from "@/lib/keys/workflow-fields";
+import { isWorkflowBackendProvider, typedFields, WORKFLOW_FIELDS } from "@/lib/keys/workflow-fields";
 import { listOwnKeyModels, removeOwnKey, saveOwnKey, saveOwnKeyUses, setOwnKeysState } from "@/lib/llm/own-keys/client";
 import { defaultModelOf } from "@/lib/llm/own-keys/default-model";
 import { listDeviceKeyModels, loadDeviceKeys, removeDeviceKey, saveDeviceKey, saveDeviceKeyUses, subscribeDeviceKeys } from "@/lib/llm/own-keys/device";
@@ -119,7 +121,7 @@ async function callServiceKey(method: "PUT" | "DELETE", provider: string, key: s
 }
 
 export function KeysPanel({ highLevel = null, guest = false, className = "" }: KeysPanelProps) {
-	const t = useTranslations("keys");
+	const t = useSiteTexts(useTranslations("keys"));
 	const tWf = useTranslations("highLevelWorkflows");
 	const formId = useId();
 	const [server, setServer] = useState<ServerView | null>(null);
@@ -288,9 +290,12 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 				body: JSON.stringify({ scope, backend: { provider, values, ...which } }),
 			});
 			const j = (await res.json().catch(() => ({}))) as { error?: string };
-			if (!res.ok) throw new Error(j.error || t("failed"));
+			if (res.ok) return;
+			// The key may be gone or new all the same, with something its provider did not confirm.
+			await changed().catch(() => undefined);
+			throw new Error(j.error || t("failed"));
 		},
-		[query, ssoHeaders, t],
+		[changed, query, ssoHeaders, t],
 	);
 
 	const renameKey = (row: KeyRow, name: string) =>
@@ -540,9 +545,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 				) : null}
 				{row.usage ? (
 					<p className={muted} data-key-usage>
-						{row.usage.calls === 0
-							? t("usage.none")
-							: t("usage.line", { calls: row.usage.calls, input: numbers.format(row.usage.inputTokens), output: numbers.format(row.usage.outputTokens) })}
+						{t(usageLine(row.usage), { calls: row.usage.calls, input: numbers.format(row.usage.inputTokens), output: numbers.format(row.usage.outputTokens) })}
 					</p>
 				) : null}
 				{row.message ? <p className="text-1 text-red-11">{row.message}</p> : null}
@@ -693,7 +696,7 @@ export function KeysPanel({ highLevel = null, guest = false, className = "" }: K
 						async () => {
 							const { provider, owner, keep, values, name } = input;
 							if (owner !== "me") {
-								await putWorkflow(owner, provider, values, name ? { name } : {});
+								await putWorkflow(owner, provider, typedFields(values), name ? { name } : {});
 								return;
 							}
 							const service = serviceKey(provider);

@@ -10,11 +10,12 @@ import { checkComputeKey, readKeyFields } from "@/lib/compute/providers";
 import { getComputeSecrets } from "@/lib/compute/store";
 import { open as openSealed, seal } from "@/lib/credentials/seal";
 import { OwnKeyAccountError, openOwnKeyForShare, ownKeyFailure } from "@/lib/llm/own-keys";
-import type { WorkflowKeyRef } from "@/lib/llm/own-keys/job-tools";
-import { type OwnKeyCompletion, OwnKeyProviderError } from "@/lib/llm/own-keys/provider";
+import { isHouseKeyRef, type WorkflowKeyRef } from "@/lib/llm/own-keys/job-tools";
+import { clampMaxTokens, type OwnKeyCompletion, OwnKeyProviderError, REASONING_HEADROOM_TOKENS } from "@/lib/llm/own-keys/provider";
 import { isOwnKeyProviderId, type OwnKeyModel, type OwnKeyRequest } from "@/lib/llm/own-keys/uses";
 import {
 	DEFAULT_MODEL_DETAIL,
+	WORKFLOW_KEY_JOBS,
 	type WorkflowKeyJob,
 	type WorkflowKeyUsage,
 	workflowBilledTo,
@@ -22,11 +23,15 @@ import {
 	workflowModelDetail,
 } from "@/lib/llm/own-keys/workflow-models";
 import { defaultModelOf } from "@/lib/llm/own-keys/default-model";
-import { keyedScopeId, splitKeyedScopeId } from "@/lib/fleet/workflow-stamp";
+import { missingForMachines, noMachinesYet } from "@/lib/fleet/own-cloud";
+import { keyedScopeId, splitKeyedScopeId, WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
 import { ownKeyProvider } from "@/lib/llm/own-keys/providers";
 import { PublicUrlRefused, requestPublicUrl } from "@/lib/rss/public-url";
-import { type BackendProvider, type BackendRow, FORWARDED_HEADER } from "./backends";
+import { siteSettingsLoaded } from "@/lib/site/settings";
+import { type BackendProvider, type BackendRow, FORWARDED_HEADER, MACHINE_PROVIDERS } from "./backends";
 import { WORKFLOW_SECRET_HEADER_NAME } from "./modules";
+import { atMonthlyCap, HOUSE_AI, type HouseRow, spendMonthOf } from "./paid";
+import { beginAiCall, endAiCall } from "./paid-store";
 
 const PURPOSE = "ghl-workflow-backends";
 const FORWARD_TIMEOUT_MS = 25_000;
@@ -36,6 +41,9 @@ export interface BackendScope {
 	/** The company id or the location id, by scope; a named key of the scope's as keyedScopeId. */
 	id: string;
 }
+
+/** This site's own connections, which only paid runs use (paid.ts). The site's owner keeps them in /admin → Paid workflow runs. */
+export const HOUSE_SCOPE: BackendScope = { scope: "company", id: WORKFLOW_HOUSE };
 
 type ScopedQuery<Q> = { eq(column: string, value: string): Q; is(column: string, value: null): Q };
 
@@ -143,12 +151,14 @@ interface StoredRow {
 	updated_at: string;
 }
 
+const STORED_COLUMNS = "company_id, location_id, key_id, key_name, provider, secret_sealed, details, account_name, hint, status, message, updated_at";
+
 async function loadStored(supabase: SupabaseClient, companyId: string | null, locationId: string): Promise<StoredRow[]> {
 	const filters = [`location_id.eq.${locationId}`];
 	if (companyId) filters.push(`company_id.eq.${companyId}`);
 	const { data, error } = await supabase
 		.from("ghl_workflow_backends")
-		.select("company_id, location_id, key_id, key_name, provider, secret_sealed, details, account_name, hint, status, message, updated_at")
+		.select(STORED_COLUMNS)
 		.or(filters.join(","));
 	if (error) throw new Error(`workflow backends: ${error.message}`);
 	const rows = ((data ?? []) as StoredRow[]).filter((r) => r.location_id === locationId || (!r.location_id && !!companyId && r.company_id === companyId));
@@ -188,11 +198,14 @@ async function markLinkedRows(supabase: SupabaseClient, rows: StoredRow[]): Prom
 
 /** The rows that apply to a location, for the action handler. */
 export async function loadBackendRows(supabase: SupabaseClient, companyId: string | null, locationId: string): Promise<BackendRow[]> {
+	// The address may be one of the site's settings. Until this server could read those, no step is refused for it.
+	const wait = siteSettingsLoaded() ? noMachinesYet() : null;
 	return (await loadStored(supabase, companyId, locationId)).map((r) => ({
 		scope: rowScope(r).scope,
 		provider: r.provider,
 		status: r.status,
 		...(r.key_id ? { keyId: r.key_id, keyName: r.key_name } : {}),
+		...(wait && MACHINE_PROVIDERS.includes(r.provider) ? { wait } : {}),
 	}));
 }
 
@@ -203,7 +216,81 @@ export async function loadBackendViews(
 	/** The person looking, so a link to their own key says "you". */
 	viewerId: string | null = null,
 ): Promise<BackendView[]> {
-	const stored = await loadStored(supabase, companyId, locationId);
+	return asViews(supabase, await loadStored(supabase, companyId, locationId), viewerId);
+}
+
+/**
+ * This site's own connections for paid runs, as a step needs them: without its machines while they could not work
+ * for it (missingForMachines), so they are not offered and nothing is put aside for them. Throws when they cannot be read.
+ */
+export async function loadHouseRows(supabase: SupabaseClient): Promise<HouseRow[]> {
+	const stored = await loadHouseStored(supabase);
+	const rows = missingForMachines().length > 0 ? stored.filter((r) => !MACHINE_PROVIDERS.includes(r.provider)) : stored;
+	return rows.map((r) => ({
+		provider: r.provider,
+		status: r.status,
+		model: r.details?.[DEFAULT_MODEL_DETAIL] || null,
+		capped: atMonthlyCap(r.details),
+	}));
+}
+
+/** The same as /admin shows them: hints and statuses, never a key. */
+export async function loadHouseViews(supabase: SupabaseClient): Promise<BackendView[]> {
+	return asViews(supabase, await loadHouseStored(supabase), null);
+}
+
+async function loadHouseStored(supabase: SupabaseClient): Promise<StoredRow[]> {
+	let q = supabase.from("ghl_workflow_backends").select(STORED_COLUMNS);
+	q = onlyScope(q, HOUSE_SCOPE);
+	const { data, error } = await q;
+	if (error) throw new Error(`workflow backends of this site: ${error.message}`);
+	return (data ?? []) as StoredRow[];
+}
+
+/** What is kept with a scope's connection, the parts no page shows too; empty when it has none. Throws when it cannot be read. */
+export async function loadBackendDetails(supabase: SupabaseClient, scope: BackendScope, provider: BackendProvider): Promise<Record<string, string>> {
+	let q = supabase.from("ghl_workflow_backends").select("details").eq("provider", provider);
+	q = onlyScope(q, scope);
+	const { data, error } = await q.maybeSingle();
+	if (error) throw new Error(`workflow backend not read: ${error.message}`);
+	return (data as { details: Record<string, string> | null } | null)?.details ?? {};
+}
+
+/** What a page may show of a connection's details, besides the model chosen for each job. The rest is upkeep's own: link codes, marks, times. */
+const SHOWN_DETAILS: ReadonlySet<string> = new Set([
+	"url",
+	"space",
+	"organization",
+	"project",
+	DEFAULT_MODEL_DETAIL,
+	// Rented machines (pool.ts): their sizes, what they are and cost, and what upkeep last said.
+	"keep",
+	"max",
+	"mediaKeep",
+	"mediaMax",
+	"cap",
+	"spendUsd",
+	"spendMonth",
+	"gpu",
+	"mediaGpu",
+	"closing",
+	"note",
+	"rentError",
+	"cancelError",
+	"mediaNote",
+	"mediaRentError",
+	"mediaCancelError",
+	"otherAccountNote",
+	...WORKFLOW_KEY_JOBS.map(workflowModelDetail),
+]);
+
+/** The rent kept from an earlier month is not this month's: a page shows none until upkeep has counted. */
+function shownDetails(details: Record<string, string> | null): Record<string, string> {
+	const old = details?.spendMonth !== spendMonthOf(Date.now());
+	return Object.fromEntries(Object.entries(details ?? {}).filter(([k]) => SHOWN_DETAILS.has(k) && !(old && k === "spendUsd")));
+}
+
+async function asViews(supabase: SupabaseClient, stored: StoredRow[], viewerId: string | null): Promise<BackendView[]> {
 	const usage = await loadWorkflowUsage(supabase, stored);
 	return stored.map((r) => ({
 		scope: rowScope(r).scope,
@@ -214,10 +301,7 @@ export async function loadBackendViews(
 		hint: r.hint ?? "",
 		status: r.status,
 		message: r.message,
-		// The page sees only what a person reads: a Space's link-code hash and machine id stay here.
-		details: Object.fromEntries(
-			Object.entries(r.details ?? {}).filter(([k]) => k !== "linkHash" && k !== "mediaLinkHash" && k !== "machine" && k !== LINKED_USER),
-		),
+		details: shownDetails(r.details),
 		updatedAt: r.updated_at,
 		linked: linkedUserOf(r.details) ? { name: r.account_name, you: !!viewerId && linkedUserOf(r.details) === viewerId } : null,
 		usage: isOwnKeyProviderId(r.provider) && usage ? (usage.get(`${workflowBilledTo(rowScope(r).scope, rowScope(r).id)}|${r.provider}`) ?? ZERO_USAGE) : null,
@@ -228,32 +312,40 @@ const ZERO_USAGE: WorkflowKeyUsage = { calls: 0, inputTokens: 0, outputTokens: 0
 const USAGE_DAYS = 30;
 /** More rows than this in 30 days are not summed: the count says "at least". */
 const USAGE_ROWS = 20_000;
+/** The most rows the database answers at once. */
+const USAGE_PAGE = 1_000;
 
 /** The workflow calls on these rows' AI keys over the last 30 days, by `billed_to|provider`; null when unreadable. */
-async function loadWorkflowUsage(supabase: SupabaseClient, stored: readonly StoredRow[]): Promise<Map<string, WorkflowKeyUsage> | null> {
+async function loadWorkflowUsage(supabase: SupabaseClient, stored: readonly StoredRow[]): Promise<Map<string, NonNullable<BackendView["usage"]>> | null> {
 	const billed = [...new Set(stored.filter((r) => isOwnKeyProviderId(r.provider)).map((r) => workflowBilledTo(rowScope(r).scope, rowScope(r).id)))];
 	if (billed.length === 0) return new Map();
 	const since = new Date(Date.now() - USAGE_DAYS * 86_400_000).toISOString();
-	const { data, error } = await supabase
-		.from("provider_usage")
-		.select("billed_to, provider, input_units, output_units")
-		.in("billed_to", billed)
-		.gte("created_at", since)
-		.limit(USAGE_ROWS);
-	if (error) return null;
-	const sums = new Map<string, WorkflowKeyUsage>();
-	for (const u of (data ?? []) as Array<{ billed_to: string; provider: string; input_units: number | string; output_units: number | string }>) {
-		const k = `${u.billed_to}|${u.provider}`;
-		const s = sums.get(k) ?? { calls: 0, inputTokens: 0, outputTokens: 0 };
-		s.calls += 1;
-		s.inputTokens += Number(u.input_units) || 0;
-		s.outputTokens += Number(u.output_units) || 0;
-		sums.set(k, s);
+	const sums = new Map<string, NonNullable<BackendView["usage"]>>();
+	for (let from = 0; from < USAGE_ROWS; from += USAGE_PAGE) {
+		const { data, error } = await supabase
+			.from("provider_usage")
+			.select("billed_to, provider, input_units, output_units")
+			.in("billed_to", billed)
+			.gte("created_at", since)
+			.order("id")
+			.range(from, from + USAGE_PAGE - 1);
+		if (error) return null;
+		const rows = (data ?? []) as Array<{ billed_to: string; provider: string; input_units: number | string; output_units: number | string }>;
+		for (const u of rows) {
+			const k = `${u.billed_to}|${u.provider}`;
+			const s = sums.get(k) ?? { calls: 0, inputTokens: 0, outputTokens: 0 };
+			s.calls += 1;
+			s.inputTokens += Number(u.input_units) || 0;
+			s.outputTokens += Number(u.output_units) || 0;
+			sums.set(k, s);
+		}
+		if (rows.length < USAGE_PAGE) return sums;
 	}
+	for (const s of sums.values()) s.atLeast = true;
 	return sums;
 }
 
-type Checked = { secret: string; details: Record<string, string>; accountName: string | null; hint: string; status: "ok" | "unchecked" };
+type Checked = { secret: string; details: Record<string, string>; accountName: string | null; hint: string; status: "ok" | "unchecked"; /** What an AI key can use; absent when its list could not be read. */ models?: string[] };
 
 function lastFour(v: string): string {
 	return v.length >= 8 ? `…${v.slice(-4)}` : "";
@@ -277,7 +369,7 @@ export async function checkBackend(
 				const models = await p.listModels(key);
 				// Claude starts on its newest Opus, other providers on the first model they list; each job can pick another.
 				const model = defaultModelOf(provider, models);
-				return { secret: key, details: model ? { model } : {}, accountName: null, hint: lastFour(key), status: "ok" };
+				return { secret: key, details: model ? { model } : {}, accountName: null, hint: lastFour(key), status: "ok", models: models.map((m) => m.id) };
 			} catch (e) {
 				if (e instanceof OwnKeyProviderError && e.kind === "key_refused") return { error: `${p.label} did not accept that key.` };
 				return { secret: key, details: {}, accountName: null, hint: lastFour(key), status: "unchecked" };
@@ -346,25 +438,26 @@ export async function saveBackend(
 	keyName: string | null = null,
 ): Promise<string | null> {
 	const { id, keyId } = splitKeyedScopeId(scope.id);
-	const scopeCols = {
-		...(scope.scope === "company" ? { company_id: id, location_id: null } : { company_id: null, location_id: id }),
-		key_id: keyId,
+	const values = {
 		key_name: keyId ? keyName : null,
-	};
-	const del = await removeBackend(supabase, scope, provider);
-	if (del) return del;
-	const { error } = await supabase.from("ghl_workflow_backends").insert({
-		...scopeCols,
-		provider,
 		secret_sealed: link ? "" : seal(PURPOSE, aad(scope, provider), checked.secret),
 		details: link ? { ...checked.details, [LINKED_USER]: setBy } : checked.details,
 		// A link shows whose key it is; the provider account's name is that person's to know.
 		account_name: link ? link.name : checked.accountName,
 		hint: checked.hint,
 		status: checked.status,
+		message: null,
 		set_by: setBy,
-	});
-	return error ? error.message : null;
+		updated_at: new Date().toISOString(),
+	};
+	// Written over the earlier one, never removed first: machines rented with that key can be cancelled only while there is a row.
+	const { data, error } = await onlyScope(supabase.from("ghl_workflow_backends").update(values).eq("provider", provider), scope).select("provider");
+	if (error) return error.message;
+	if (data?.length) return null;
+	const { error: addError } = await supabase
+		.from("ghl_workflow_backends")
+		.insert({ ...(scope.scope === "company" ? { company_id: id, location_id: null } : { company_id: null, location_id: id }), key_id: keyId, provider, ...values });
+	return addError ? addError.message : null;
 }
 
 export async function removeBackend(supabase: SupabaseClient, scope: BackendScope, provider: BackendProvider): Promise<string | null> {
@@ -436,9 +529,9 @@ export async function forwardToSite(
 
 const PROVIDER_LABEL: Record<WorkflowKeyRef["provider"], string> = { anthropic: "Claude", openai: "OpenAI", gemini: "Gemini" };
 
-/** The name a person reads for a workflow key's provider ("Claude"). */
-export function workflowKeyLabel(ref: WorkflowKeyRef): string {
-	return PROVIDER_LABEL[ref.provider];
+/** The name a person reads for a workflow key's provider ("Claude"); null for this site's own key, which is not theirs to check. */
+export function workflowKeyLabel(ref: WorkflowKeyRef): string | null {
+	return isHouseKeyRef(ref) ? null : PROVIDER_LABEL[ref.provider];
 }
 
 type ScopeKeyRow = {
@@ -467,6 +560,8 @@ async function openScopeKey(
 	if (row.status === "needs_reconnect") throw new OwnKeyAccountError("key_refused", `The ${PROVIDER_LABEL[ref.provider]} key needs connecting again.`);
 	const key = await openRowSecret(supabase, row);
 	let model = job ? workflowJobModel(row.details, job) : (row.details?.[DEFAULT_MODEL_DETAIL] ?? "");
+	// Paid runs cost what the model costs: the site's owner names it, and nothing is chosen for them.
+	if (!model && job && isHouseKeyRef(ref)) throw new OwnKeyAccountError("unavailable", "No model is chosen for paid runs.");
 	if (!model) {
 		try {
 			model = defaultModelOf(ref.provider, await ownKeyProvider(ref.provider).listModels(key)) ?? "";
@@ -482,7 +577,23 @@ function asAccountError(e: unknown): OwnKeyAccountError {
 	if (e instanceof OwnKeyAccountError) return e;
 	const f = ownKeyFailure(e);
 	const code = (["key_refused", "rate_limited", "bad_request", "unavailable"] as const).find((c) => c === f.code) ?? "unavailable";
-	return new OwnKeyAccountError(code, f.error);
+	return Object.assign(new OwnKeyAccountError(code, f.error), { cause: e });
+}
+
+/**
+ * Whether a question to an AI failed because its service did not work: it was not reached, took no more questions (its
+ * limits, an account without credit) or had a fault, or this site could not ask it (its key, its model, the run's row).
+ * Not so when the answer took too long or was of no use: the text that was asked about may be the reason.
+ */
+export function aiServiceFailed(e: unknown): boolean {
+	const said = e instanceof OwnKeyAccountError ? (e.cause ?? e) : e;
+	if (said instanceof OwnKeyProviderError) {
+		if (said.kind === "key_refused" || said.kind === "rate_limited") return true;
+		// 504 is an answer that took too long, and so is 524, from Cloudflare in front of a provider.
+		return said.status === 0 || (said.status >= 500 && ![504, 524].includes(said.status));
+	}
+	// "rate_limited" without a word of the provider's: the run used what one run may.
+	return said instanceof OwnKeyAccountError && said.code !== "rate_limited";
 }
 
 /** The model a scope's key writes this job with, for the job runner's step. */
@@ -516,10 +627,31 @@ export async function setScopeModel(supabase: SupabaseClient, ref: WorkflowKeyRe
 	return upError ? upError.message : null;
 }
 
+/** Choose the one model this site's own key writes paid runs with; null: the key is not used. An error message, or null. */
+export async function setHouseModel(supabase: SupabaseClient, provider: BackendProvider, model: string | null): Promise<string | null> {
+	if (!HOUSE_AI.includes(provider)) return "Only AI keys have models to choose.";
+	let q = supabase.from("ghl_workflow_backends").select("details").eq("provider", provider);
+	q = onlyScope(q, HOUSE_SCOPE);
+	const { data, error } = await q.maybeSingle();
+	if (error) return error.message;
+	if (!data) return "Connect the key first.";
+	const details: Record<string, string> = { ...((data as { details: Record<string, string> | null }).details ?? {}) };
+	if (model) details[DEFAULT_MODEL_DETAIL] = model;
+	else delete details[DEFAULT_MODEL_DETAIL];
+	const { error: upError } = await onlyScope(
+		supabase.from("ghl_workflow_backends").update({ details, updated_at: new Date().toISOString() }).eq("provider", provider),
+		HOUSE_SCOPE,
+	);
+	return upError ? upError.message : null;
+}
+
 /**
  * One answer through an agency's or a location's own AI key. Throws
  * OwnKeyAccountError, as completeForUser does, so the job runner's waits and
  * retries treat both alike. A refused key is marked to connect again.
+ *
+ * Through this site's own key (a paid run), the question is counted on the run's row before it is
+ * asked, and refused once the run used what one run may (paid.ts PAID_AI_LIMITS).
  */
 export async function completeWithWorkflowKey(
 	supabase: SupabaseClient,
@@ -530,12 +662,27 @@ export async function completeWithWorkflowKey(
 	work: { job: WorkflowKeyJob; jobId?: string | null } = { job: "contentWriting" },
 ): Promise<OwnKeyCompletion> {
 	const { key, model, row } = await openScopeKey(supabase, ref, work.job);
+	const charge = isHouseKeyRef(ref) ? (ref.charge ?? "") : null;
+	if (charge !== null) {
+		const may = charge ? await beginAiCall(supabase, charge, request) : "no";
+		if (may === "unread") throw new OwnKeyAccountError("unavailable", "The paid run could not be read.");
+		if (may === "no") throw new OwnKeyAccountError("rate_limited", "This run asked for as much as one paid run may.");
+	}
+	// Until the answer says how much it wrote: the most it can have, which is what a call that broke off counts as.
+	let used = { input: 0, output: clampMaxTokens(request.maxTokens) + REASONING_HEADROOM_TOKENS };
 	try {
 		const answer = await ownKeyProvider(ref.provider).complete(key, model, request, signal);
+		used = { input: answer.inputTokens, output: answer.outputTokens || used.output };
 		await recordWorkflowCall(supabase, ref, row, work, model, answer);
 		return answer;
 	} catch (e) {
 		const err = asAccountError(e);
+		if (e instanceof OwnKeyProviderError) {
+			// The provider refused or failed the call: it wrote nothing. Not so when it took too long (504), which may cost as much as an answer.
+			if (e.status >= 400 && e.status !== 504) used = { input: 0, output: 0 };
+			// An answer of no use is billed like any other, so it counts as one, whatever the provider says it wrote.
+			else if (e.wrote !== null) used = { input: 0, output: Math.max(1, e.wrote) };
+		}
 		// A linked row shows the person's key's own status, so only a pasted copy is marked here.
 		if (err.code === "key_refused" && !linkedUserOf(row.details)) {
 			let up = supabase
@@ -546,6 +693,8 @@ export async function completeWithWorkflowKey(
 			await up.then(undefined, () => undefined);
 		}
 		throw err;
+	} finally {
+		if (charge) await endAiCall(supabase, charge, request, used);
 	}
 }
 

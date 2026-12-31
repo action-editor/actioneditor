@@ -67,7 +67,12 @@ export interface MachineView {
 	maxContexts: number;
 	gpuMode: GpuMode;
 	contexts: number;
+	/** When it was last heard of: its last report, or now while it is silent because it was told to be (lib/fleet/quiet.ts lastHeardAt). */
 	lastSeenAt: number;
+	/** Idle, and told to send nothing until then. Missing on a database without the column. */
+	quietUntil?: number | null;
+	/** When a call of the site last reached it. Missing on a database without the column. */
+	reachedAt?: number | null;
 	priceUsdPerHour: number | null;
 	gpuModel: string | null;
 	gpuArch: string | null;
@@ -178,6 +183,7 @@ export type OccupancyUpdate =
 			lastServedAt: number;
 			jobClass: JobClass;
 	  }
+	/** The person's seat among this site's machines; a HighLevel workflow machine's runs out by itself. */
 	| { op: "release"; userId: string; jobClass?: JobClass };
 
 export interface AssignResult {

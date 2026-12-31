@@ -3,6 +3,13 @@
  * finish, and die cleanly. workers/vision/src/server.mjs and
  * workers/transcribe/src/server.mjs run on it.
  *
+ * It asks /api/worker/pending every 15 s. With no job open its ask says so,
+ * and the site may answer with a time in which it asks and reports nothing
+ * (wake-cadence.mjs createQuiet). It goes on checking itself at the pace of
+ * the asks, and asks at once when that time is over, when what it reports has
+ * changed, when it can no longer take work, and on POST /control/wake
+ * (`wake()`).
+ *
  * The contract for a box Salad can replace without notice:
  * - A heartbeat every 10 s from its own timer, so a long unit does not look
  *   like a dead box. The claim beat carries `claimed_by`.
@@ -16,6 +23,9 @@
  *   job is cancelled here, since the app drops every later write from it.
  * - Every claim beat that fails or is refused is logged with how long ago
  *   the last good one was; the app re-offers a job after 60 s without one.
+ * - The last write of a job (done or error) is sent again while the app does
+ *   not answer (wake-cadence.mjs patchUntilAnswered), and so is its start, a
+ *   few times; every other write goes out once.
  * - On SIGTERM the loop stops polling, lets each open job save where it is
  *   (`onShutdown`), and exits 0 without writing `error`: the next box
  *   finishes the job from what was saved.
@@ -25,15 +35,16 @@
  * - Work comes from POST /api/worker/claim and is already this box's when
  *   it arrives: no claim PATCH, and the pending reply's job lists are left
  *   alone. A job that cannot run here now goes back (`release`).
- * - A lease renew takes the claim beat's place: every 60 s for a
- *   transcription and every 40 s in the vision lanes (a third of the lease),
- *   12 s after one fails. lost, done and missing stop the job without an
+ * - A lease renew takes the claim beat's place: every 10 s, and 12 s after
+ *   one fails. lost, done and missing stop the job without an
  *   error write, cancelled cancels it, error and paused leave it running as
  *   today. A route without the renew branch gets today's beat instead.
  * - The job's last write (done or error) carries `leaseEpoch`.
- * - Every claim waits up to 10 s for work, at the /pending cadence. The
- *   site's POST /control/wake (`wake()`) starts one sooner; claims start at
- *   least a second apart.
+ * - Every claim waits up to 10 s for work, at the /pending cadence, and
+ *   carries what an ask does (`quiet`, `up`), but no report: while the site
+ *   lacks the latest one, the claim does not wish for quiet and the
+ *   heartbeats go on. The site's POST /control/wake (`wake()`) starts a claim
+ *   sooner; claims start at least a second apart.
  * - A claim route that says no, or fails, sends the loop back to /pending
  *   for 5 min; running jobs keep their leases.
  * - SIGTERM is as above: the leases lapse, and the next box adopts the jobs
@@ -51,7 +62,8 @@ import {
 	withLeaseEpoch,
 } from "./claim-v2-client.mjs";
 import { BUSY_POLL_MS, nextPollMs } from "./drain-policy.mjs";
-import { cancelJob, isJobCancelledError, runWithJobCancel } from "./job-cancel.mjs";
+import { cancelJob, isJobCancelledError, jobSignal, runWithJobCancel } from "./job-cancel.mjs";
+import { answerWithinMs, createQuiet, isLastWrite, patchUntilAnswered, START_ANSWER_MS, START_RETRY_WAITS_MS } from "./wake-cadence.mjs";
 
 export const DEFAULT_POLL_MS = 15_000;
 export const DEFAULT_HEARTBEAT_MS = 10_000;
@@ -132,14 +144,14 @@ export function withResume(job) {
 }
 
 /**
- * Whether a failure writes `error` on the row. A dying box and a cancelled
- * job do not: the first leaves the job for the next box, the second was
- * already closed by the app.
+ * Whether a failure writes `error` on the row. Not when the box is shutting
+ * down: the job is for the next box. Not for a job that was cancelled or went
+ * to another box. And not when the work is finished and the app never answered
+ * the write that says so (`unanswered`): most errors are final, while a job
+ * nobody checks in on is run again, and ends from what was saved.
  */
-export function shouldReportError({ stopping, error }) {
-	if (stopping) return false;
-	if (isJobCancelledError(error)) return false;
-	return true;
+export function shouldReportError({ stopping = false, error }) {
+	return !stopping && !isJobCancelledError(error) && error?.unanswered !== true;
 }
 
 function describe(e) {
@@ -159,7 +171,7 @@ function describe(e) {
  *   accept?: (job: object) => boolean,
  *   onPending?: (body: object, ctx: { patchJob: Function, instanceId: string }) => void | Promise<void>,
  *   ready: () => Promise<{ ok: boolean, reason?: string }>,
- *   run: (job: object, ctx: { patchJob: Function, instanceId: string }) => Promise<void>,
+ *   run: (job: object, ctx: { patchJob: Function, patchOnce: Function, instanceId: string }) => Promise<void>,
  *   onShutdown?: (job: object) => Promise<void>,
  *   onIdle?: () => Promise<void>,
  *   concurrency?: number,
@@ -173,6 +185,7 @@ function describe(e) {
  *   shutdownGraceMs?: number,
  *   fetch?: typeof fetch,
  *   now?: () => number,
+ *   upSec?: () => number,
  *   setTimeout?: typeof setTimeout,
  *   clearTimeout?: typeof clearTimeout,
  *   setInterval?: typeof setInterval,
@@ -182,9 +195,11 @@ function describe(e) {
  *   warn?: (...args: unknown[]) => void,
  * }} opts
  * `runnerKind` (salad_transcribe, salad_vision) lets the loop move to claim
- * v2 when the app says so; without it the loop never does. `now` and the
- * timers drive the v2 cadence in tests, `renewMs` overrides the renew
- * interval (a third of the lease, at most 60 s).
+ * v2 when the app says so; without it the loop never does. `now`, `upSec` and
+ * the timers drive the cadence in tests, `renewMs` overrides the renew
+ * interval (10 s, or a third of a lease shorter than 30 s). `run` gets `patchJob`, which
+ * repeats the job's last write, and `patchOnce` for a runner that repeats its
+ * own saves (vision-dispatch.mjs).
  */
 export function createSaladJobLoop(opts) {
 	const name = opts.name || "salad";
@@ -248,6 +263,13 @@ export function createSaladJobLoop(opts) {
 	let lastClaimAt = Number.NEGATIVE_INFINITY;
 	let claims = 0;
 
+	/** Whether the site left this server alone. */
+	const quiet = createQuiet({ now, upSec: opts.upSec });
+	/** The report of the last heartbeat the site took. */
+	let told = "";
+	/** What this server is doing and would report: read here, nobody is asked. A claim carries no report, so on claim v2 the site must have it first. */
+	const look = () => ({ idle: readyState.ok && active.size === 0 && (!v2 || told === query()), report: query(opts.pendingParams?.()) });
+
 	function headers() {
 		return { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 	}
@@ -266,24 +288,27 @@ export function createSaladJobLoop(opts) {
 		return q.toString();
 	}
 
+	/** None while the site left this server alone: it counts on it for that time. */
 	async function heartbeat() {
-		if (!configured()) return;
+		if (!configured() || quiet.silent) return;
+		const report = query();
 		try {
-			await doFetch(`${app}/api/worker/heartbeat?${query()}`, {
+			const res = await doFetch(`${app}/api/worker/heartbeat?${report}`, {
 				headers: headers(),
 				signal: AbortSignal.timeout(fetchTimeoutMs),
 			});
+			if (res.ok) told = report;
 		} catch (e) {
 			warn("heartbeat", describe(e));
 		}
 	}
 
 	/**
-	 * PATCH /api/worker/jobs. Resolves the app's reply, or `{ ok: false,
+	 * PATCH /api/worker/jobs, once. Resolves the app's reply, or `{ ok: false,
 	 * status, error }` on a non-2xx or a transport failure; never throws.
 	 * A reply that says the row was cancelled stops the job's children.
 	 */
-	async function patchJob(body) {
+	async function patchOnce(body, limitMs = answerWithinMs(body)) {
 		if (!configured()) return { ok: false, status: 0, error: "not configured" };
 		try {
 			const res = await doFetch(
@@ -292,7 +317,7 @@ export function createSaladJobLoop(opts) {
 					method: "PATCH",
 					headers: headers(),
 					body: JSON.stringify({ ...body, instance_id: instanceId }),
-					signal: AbortSignal.timeout(fetchTimeoutMs),
+					signal: AbortSignal.timeout(limitMs),
 				},
 			);
 			const reply = await res.json().catch(() => ({}));
@@ -316,11 +341,33 @@ export function createSaladJobLoop(opts) {
 		}
 	}
 
+	/**
+	 * Send a write through `send`. The one that ends the job goes out again
+	 * while the app does not answer: a restart of the site would lose the
+	 * finished work.
+	 */
+	function deliver(send, body) {
+		return isLastWrite(body) ? untilAnswered(send, body) : send(body);
+	}
+
+	/** A box that stops, and a job that was cancelled, end the tries. */
+	function untilAnswered(send, body, waitsMs) {
+		return patchUntilAnswered(send, body, {
+			waitsMs,
+			sleep: (ms) => new Promise((resolve) => timers.setTimeout(resolve, ms)),
+			over: () => stopping || jobSignal()?.aborted === true,
+			log: warn,
+		});
+	}
+
+	const patchJob = (body) => deliver(patchOnce, body);
+
 	async function discover() {
 		if (!configured()) return [];
+		const wish = quiet.ask(look());
 		let res;
 		try {
-			res = await doFetch(`${app}/api/worker/pending?${query(opts.pendingParams?.())}`, {
+			res = await doFetch(`${app}/api/worker/pending?${query({ ...opts.pendingParams?.(), ...wish })}`, {
 				headers: headers(),
 				signal: AbortSignal.timeout(fetchTimeoutMs),
 			});
@@ -344,7 +391,9 @@ export function createSaladJobLoop(opts) {
 		// On claim v2 the claim route serves this loop; the lists here are v1's.
 		if (client && takeUpClaimV2(body)) return [];
 		const accept = typeof opts.accept === "function" ? opts.accept : () => true;
-		return pickJobs(body, opts.pendingKeys).filter((job) => accept(job));
+		const jobs = pickJobs(body, opts.pendingKeys).filter((job) => accept(job));
+		quiet.answer(body, jobs.length > 0);
+		return jobs;
 	}
 
 	/**
@@ -413,7 +462,8 @@ export function createSaladJobLoop(opts) {
 	async function take(job) {
 		const jobId = job.jobId;
 		const adoptFrom = adoptFromOf(job);
-		const claimed = await patchJob(claimBody(job, instanceId, { progress: 5, message: "Starting", phase: "claimed" }));
+		const start = claimBody(job, instanceId, { progress: 5, message: "Starting", phase: "claimed" });
+		const claimed = await untilAnswered((body) => patchOnce(body, START_ANSWER_MS), start, START_RETRY_WAITS_MS);
 		if (claimed?.ok === false || claimed?.skipped) {
 			log(`${jobId} not claimed${adoptFrom ? ` (adopt from ${adoptFrom})` : ""}`);
 			return;
@@ -424,7 +474,7 @@ export function createSaladJobLoop(opts) {
 			void beat(entry);
 		}, beatMs);
 		active.set(jobId, entry);
-		entry.promise = runEntry(entry, { patchJob, instanceId });
+		entry.promise = runEntry(entry, { patchJob, patchOnce, instanceId });
 	}
 
 	// ─── Claim v2 ───────────────────────────────────────────────────────────
@@ -460,7 +510,7 @@ export function createSaladJobLoop(opts) {
 	async function claimV2Jobs(limit) {
 		lastClaimAt = now();
 		claims += 1;
-		const reply = await client.claim({ limit, waitMs: claimLongPollMs });
+		const reply = await client.claim({ limit, waitMs: claimLongPollMs, ...quiet.ask(look()) });
 		lastPending = { at: Date.now(), status: reply.status, via: "claim" };
 		if (!reply.v2) {
 			leaveV2(
@@ -471,13 +521,18 @@ export function createSaladJobLoop(opts) {
 			return [];
 		}
 		if (v2 && !stopping && reply.lanes.length > 0) v2.lanes = reply.lanes;
+		quiet.answer(reply, reply.jobs.length > 0);
 		return reply.jobs;
 	}
 
 	/** Hand a claimed job back: `notBeforeMs` keeps every runner off it that long. */
 	function giveBack(job, notBeforeMs, why) {
 		log(`${job.tool} ${job.jobId} claimed but ${why}: releasing it`);
-		void client.release(job, { notBeforeMs }).then((r) => {
+		const send = async () => {
+			const r = await client.release(job, { notBeforeMs });
+			return { ok: !r.error, ...r };
+		};
+		void deliver(send, { jobId: job.jobId, release: true }).then((r) => {
 			if (!r.released) {
 				log(`${job.jobId} release ${r.state ? `answered ${r.state}` : `not taken (${r.error ?? `http ${r.status}`})`}: its lease lapses instead`);
 			}
@@ -526,10 +581,10 @@ export function createSaladJobLoop(opts) {
 
 	function onRenewFail(entry, f) {
 		entry.beatFails = f.fails;
-		const quiet = now() - f.lastOkAt;
+		const sinceOk = now() - f.lastOkAt;
 		const leaseMs = entry.lease?.leaseMs;
-		const late = leaseMs && quiet >= leaseMs - RENEW_RETRY_MS ? "; the lease may lapse and another box adopt the job" : "";
-		warn(`lease renew failed (${f.why}) for ${entry.job.jobId}: ${f.fails} in a row, last good ${Math.round(quiet / 1000)}s ago${late}`);
+		const late = leaseMs && sinceOk >= leaseMs - RENEW_RETRY_MS ? "; the lease may lapse and another box adopt the job" : "";
+		warn(`lease renew failed (${f.why}) for ${entry.job.jobId}: ${f.fails} in a row, last good ${Math.round(sinceOk / 1000)}s ago${late}`);
 	}
 
 	/** Run a job the claim route handed over: already held, so no claim PATCH; its lease is renewed instead of beaten. */
@@ -561,10 +616,8 @@ export function createSaladJobLoop(opts) {
 				log(`lease renew not on this app (${why}) for ${jobId}: beating it every ${Math.round(beatMs / 1000)}s instead`);
 			},
 		});
-		entry.promise = runEntry(entry, {
-			patchJob: (body) => patchJob(withLeaseEpoch(body, entry.lease.epoch, jobId)),
-			instanceId,
-		});
+		const send = (body) => patchOnce(withLeaseEpoch(body, entry.lease.epoch, jobId));
+		entry.promise = runEntry(entry, { patchJob: (body) => deliver(send, body), patchOnce: send, instanceId });
 	}
 
 	async function tickV2() {
@@ -592,10 +645,14 @@ export function createSaladJobLoop(opts) {
 			readyState = await opts.ready();
 			if (!readyState.ok) {
 				warn("not ready:", readyState.reason);
+				// An ask that wishes for no quiet ends the site's side of it; the jobs it brings are left alone.
+				if (quiet.silent) await discover();
 				return;
 			}
 			if (active.size >= concurrency) return;
-			if (v2) {
+			if (quiet.holds(look())) {
+				// Left alone, and nothing has changed since the last ask.
+			} else if (v2) {
 				await tickV2();
 			} else {
 				const jobs = await discover();
@@ -618,33 +675,42 @@ export function createSaladJobLoop(opts) {
 		}
 	}
 
-	/** The next v2 claim: on the cadence, a second after the last claim at the earliest. */
+	/** The next v2 claim: on the cadence, a second after the last claim at the earliest. A clock that was set back does not make the gap longer. */
 	function v2Delay() {
-		const gap = Math.max(0, lastClaimAt + WAKE_MIN_GAP_MS - now());
+		const gap = Math.min(WAKE_MIN_GAP_MS, Math.max(0, lastClaimAt + WAKE_MIN_GAP_MS - now()));
 		const cadence = pollSoon
 			? Math.min(pollMs, 1_000)
 			: nextPollMs({ active: active.size, capacity: concurrency, baseMs: pollMs, busyMs: busyPollMs });
 		return Math.max(cadence, gap);
 	}
 
-	/** The next poll: sooner when slots are free, at once after a job ends (drain-policy nextPollMs). */
+	/**
+	 * The next turn: sooner when slots are free, at once after a job ends
+	 * (drain-policy nextPollMs). While the site leaves this server alone a turn
+	 * is a look, as far apart as two asks are; on claim v2 the wait at the route
+	 * is a part of that.
+	 */
 	function arm() {
 		if (stopping) return;
 		if (pollTimer) timers.clearTimeout(pollTimer);
-		const delay = v2
-			? v2Delay()
-			: pollSoon
-				? Math.min(pollMs, 1_000)
-				: nextPollMs({ active: active.size, capacity: concurrency, baseMs: pollMs, busyMs: busyPollMs });
+		const left = quiet.left();
+		const delay = left > 0
+			? Math.min(left, v2 ? pollMs + claimLongPollMs : pollMs)
+			: v2
+				? v2Delay()
+				: pollSoon
+					? Math.min(pollMs, 1_000)
+					: nextPollMs({ active: active.size, capacity: concurrency, baseMs: pollMs, busyMs: busyPollMs });
 		pollTimer = timers.setTimeout(() => {
 			pollTimer = null;
 			tick().finally(arm);
 		}, delay);
 	}
 
-	/** A slot freed: poll soon. A tick already running re-arms with this when it ends. */
+	/** A slot freed, or the site called: poll soon. A tick already running re-arms with this when it ends. */
 	function wake() {
 		if (stopping) return;
+		quiet.end();
 		pollSoon = true;
 		if (!ticking) arm();
 	}

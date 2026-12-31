@@ -183,8 +183,8 @@ export function isFullEditorOnlyTool(
 }
 
 /**
- * Speech with a built-in voice. The voice engine (Kokoro) runs on a processor, so a customer's own
- * CPU Space makes it for its own HighLevel workflows (scheduler.ts). A cloned voice needs a graphics card.
+ * Speech with a built-in voice. The voice engine (Kokoro) runs on a processor, so somebody's own CPU
+ * Space makes it for them and for its HighLevel workflows (scheduler.ts). A cloned voice needs a graphics card.
  */
 export function isBuiltInVoiceJob(tool: string | null | undefined, args?: Record<string, unknown> | null): boolean {
 	return tool === "ai_preview_voice" && !usesCloneVoice(args);

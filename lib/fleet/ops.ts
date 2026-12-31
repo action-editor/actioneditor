@@ -21,6 +21,7 @@ import {
 } from "@/lib/fleet/ops-types";
 import { parseFleetEnv } from "@/lib/fleet/env";
 import { machineFamily, type ImageFamily } from "@/lib/fleet/image-family";
+import { offerJob, wakeIfSilent } from "@/lib/fleet/job-offer";
 import { createCloreClient } from "@/lib/fleet/providers/clore";
 import { recycleSkipReason } from "@/lib/fleet/recycle-policy";
 import { rentSharedMachine } from "@/lib/fleet/rent";
@@ -37,6 +38,7 @@ import { occupyingOn } from "@/lib/fleet/scheduler";
 import type { MachineView } from "@/lib/fleet/types";
 import { recommendInstanceId } from "@/lib/fleet/worker-select";
 import { isPrefetchBundle } from "@/lib/fleet/worker-status";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { McpToolError } from "@/lib/mcp/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { createTemplateForUser } from "@/lib/editor/template-routes";
@@ -179,6 +181,8 @@ export async function pickIdleControlBox(opts?: {
 	const supabase = getServiceSupabase();
 	const machines = (await loadMachines(supabase)).filter(
 		(m) =>
+			// Those run only jobs stamped for them (lib/fleet/workflow-stamp.ts), and this work carries no stamp.
+			!isWorkflowMachineId(m.instanceId) &&
 			m.status === "ready" &&
 			m.enabled &&
 			m.controlUrl &&
@@ -553,6 +557,8 @@ export async function prefetchMachine(instanceId: string, bundle: string) {
 		},
 		{ onConflict: "instance_id,feature" },
 	);
+	// Its next ask delivers what was written. The call below reaches only a machine with an address on its row.
+	if (!m.controlUrl) await wakeIfSilent(supabase, m);
 	return controlPost(m, "/control/prefetch", { bundle });
 }
 
@@ -580,6 +586,10 @@ async function occupyAndEnsure(opts: {
 	machine: MachineView;
 	userId: string;
 }) {
+	// An agency's, a location's or this site's machine for workflow steps: no person's page opens there.
+	if (isWorkflowMachineId(opts.machine.instanceId)) {
+		throw new FleetOpError("this box runs HighLevel workflow steps only", 409);
+	}
 	if (opts.machine.livestreamMode === "live") {
 		throw new FleetOpError("livestreamMode=live", 409);
 	}
@@ -723,7 +733,9 @@ async function enqueuePinnedJob(opts: {
 	if (error || !data) {
 		throw new FleetOpError(error?.message ?? "Failed to enqueue job", 500);
 	}
-	return { jobId: data.id as string };
+	const jobId = data.id as string;
+	offerJob({ id: jobId, tool: opts.tool, userId: opts.userId, args });
+	return { jobId };
 }
 
 export async function runFleetTest(opts: {

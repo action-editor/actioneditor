@@ -184,7 +184,7 @@ const GONE_CODES = new Set(["no_key", "key_refused", "locked"]);
 function goneError(choice: OwnKeyAnswer, err: OwnKeyError): OwnKeyError {
 	const provider = ownKeyProviderLabel(choice);
 	// A HighLevel workflow's key: the step fails, and is never run another way.
-	if (choice.workflow) return new OwnKeyError(workflowKeyNote(err.code, provider), err.code, err.status);
+	if (choice.workflow) return new OwnKeyError(workflowKeyNote(err.code, choice.house ? null : provider), err.code, err.status);
 	const message =
 		err.code === "key_refused"
 			? `${provider} refused your AI key, so this stopped. Replace the key in Settings, or start again to run it without the key.`
@@ -264,7 +264,7 @@ export function completeForTask(
 function workflowJobAnswer(scope: LlmScope): OwnKeyAnswer | null {
 	if (!isOwnKeyUse(scope)) return null;
 	const key = jobKeyFor(scope);
-	return key?.workflow ? { provider: key.provider, model: key.model, place: "job", workflow: true } : null;
+	return key?.workflow ? { provider: key.provider, model: key.model, place: "job", workflow: true, ...(key.house ? { house: true as const } : {}) } : null;
 }
 
 /**
@@ -284,6 +284,7 @@ export function withJobKeyRoute<T>(raw: unknown, run: () => Promise<T>): Promise
 					model: held.model,
 					place: "job",
 					...(held.workflow ? { workflow: true as const } : {}),
+					...(held.house ? { house: true as const } : {}),
 				})
 			: null;
 		try {

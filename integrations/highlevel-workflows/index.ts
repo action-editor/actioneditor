@@ -1,22 +1,30 @@
 /**
  * HighLevel workflow triggers and actions.
- * Server only. Core reaches it here: the job upkeep runs the sweep and the
- * resumes on traffic (lib/fleet/upkeep.ts), the queue's delete paths report a
- * rejection, and the app's HighLevel webhook forgets an uninstalled location.
+ * Server only. Core reaches it here: the job upkeep runs the sweep, the
+ * resumes and the charges for paid runs on traffic (lib/fleet/upkeep.ts), the
+ * queue's delete paths report a rejection, and the app's HighLevel webhook
+ * forgets an uninstalled location.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { isWorkflowPoolId } from "@/lib/fleet/workflow-stamp";
+import { aiServiceFailed } from "./backend-store";
 import { rejectionEvent } from "./logic";
 import { resumeFinishedRuns } from "./resume";
-import { sweepWorkflowSpaceJobs } from "./space";
+import type { WaySale } from "./sale";
+import { sweepWorkflowSpaceJobs, wakeWorkflowSpace } from "./space";
 import { fireEventNow, sweepWorkflowTriggers } from "./sweep";
 
 export { completeWithWorkflowKey, workflowKeyLabel, workflowKeyModel } from "./backend-store";
-export { isWorkflowLinkCode, linkWorkflowSpace, wakeWorkflowSpace, workflowSpaceToken } from "./space";
+export { isWorkflowLinkCode, linkWorkflowSpace, workflowSpaceAddress, workflowSpaceToken } from "./space";
 export { linkPoolReplica } from "./pool";
 export { forgetLocation, sharedLocationAllowed } from "./store";
 export { WORKFLOW_SAVE_BUCKET, workflowSaveBucket, workflowSaveCredentials } from "./save";
-export { type RemoteKeys, linkKeyToWorkflow, type WorkflowKeysView, workflowKeysForPage } from "./keys";
+export { type RemoteKeys, linkKeyToWorkflow, unlinkLostKeys, type WorkflowKeysView, workflowKeysForPage } from "./keys";
+export { settlePaidRuns } from "./settle";
+export { LANGUAGE_CHOICES } from "./catalog";
+export { PAID_LIMITS } from "./paid";
+export type { NotSold, RunSale, WaySale } from "./sale";
 
 /**
  * One translation through a scope's own AI key (./actions.ts), for the `translate` tool when a
@@ -32,6 +40,33 @@ export async function translateWithKey(
 ): Promise<string> {
 	const actions = await import("./actions");
 	return actions.translateWithKey(supabase, ref, input, target, source);
+}
+
+/**
+ * A text translated with this site's own AI, for a run sold in another way than HighLevel's workflows
+ * (lib/site/paid-ways.ts, ./actions.ts). `aiDown`: every language that is missing is missing because the AI's
+ * service did not work. Loaded on the call, like the one above.
+ */
+export async function translateOnHouse(
+	supabase: SupabaseClient,
+	run: { id: string; text: string; languages: readonly string[]; source?: string },
+): Promise<{ results: Array<{ language: string; text: string }> } | { refusal: string; aiDown?: true }> {
+	const actions = await import("./actions");
+	/** For each language that gave no text. */
+	const down: boolean[] = [];
+	const done = await actions.translateOnHouse(supabase, run, (ref, input, target, source) =>
+		actions.translateWithKey(supabase, ref, input, target, source).catch((e: unknown) => {
+			down.push(aiServiceFailed(e));
+			throw e;
+		}),
+	);
+	return "refusal" in done && down.length > 0 && down.every(Boolean) ? { ...done, aiDown: true } : done;
+}
+
+/** Whether the runs of a way other than HighLevel's can be sold right now, and for how much (./sale.ts). Loaded on the call: it reaches every payment method. */
+export async function waySale(way: string, database: () => SupabaseClient, fresh?: boolean): Promise<WaySale> {
+	const sale = await import("./sale");
+	return sale.waySale(way, database, fresh);
 }
 
 /**
@@ -53,17 +88,38 @@ export async function forgetWorkflowInstall(
 	}
 }
 
-/** One upkeep pass: fire new events, then resume steps whose jobs ended. */
-export async function runWorkflowUpkeep(supabase: SupabaseClient): Promise<void> {
+/** When this server last looked after a pool because of a job, and how soon it does so again: the time before saw a job waiting too. */
+const lastStart = new Map<string, number>();
+const START_EVERY_MS = 10_000;
+
+/**
+ * A step's job waits for `target` and no machine of it is up to be called: wakes that Space, or rents or
+ * starts a machine of that pool, within its sizes and cap. Upkeep does both too, but only at its next pass.
+ */
+export async function startWorkflowMachine(supabase: SupabaseClient, target: string, now = Date.now()): Promise<void> {
+	if (!isWorkflowPoolId(target)) return void (await wakeWorkflowSpace(supabase, target, now));
+	if (Math.abs(now - (lastStart.get(target) ?? 0)) < START_EVERY_MS) return;
+	lastStart.set(target, now);
+	const { runWorkflowPools } = await import("./pool");
+	await runWorkflowPools(supabase, now, {}, target);
+}
+
+/** One upkeep pass: fire new events, then resume steps whose jobs ended and look after the machines. `began`: when the upkeep it is part of did. */
+export async function runWorkflowUpkeep(supabase: SupabaseClient, began = Date.now()): Promise<void> {
 	// Off (no secret): HighLevel cannot reach us, so there is nothing to fire or resume.
 	if (!process.env.GHL_WORKFLOW_ACTION_SECRET) return;
-	await sweepWorkflowTriggers(supabase);
-	// Wake scope Spaces with waiting workflow jobs; fail the jobs whose Space never came up.
-	await sweepWorkflowSpaceJobs(supabase).catch(() => undefined);
-	// Keep each scope's Clore and SaladCloud pool at its size, within its cap (stage 4).
-	const { runWorkflowPools } = await import("./pool");
-	await runWorkflowPools(supabase).catch(() => undefined);
-	await resumeFinishedRuns(supabase);
+	// Each part on its own: a contact held at a finished step goes on whatever happened before it here.
+	await sweepWorkflowTriggers(supabase).catch((e) => console.warn("[highlevel-workflows] triggers not read:", e instanceof Error ? e.message : e));
+	// Side by side: the host ends a pass after 30 seconds, and a contact does not wait for a machine to be rented.
+	await Promise.all([
+		resumeFinishedRuns(supabase, Date.now(), undefined, began).catch((e) => console.warn("[highlevel-workflows] paused steps not read:", e instanceof Error ? e.message : e)),
+		// Wake scope Spaces with waiting workflow jobs; fail the jobs whose Space never came up.
+		sweepWorkflowSpaceJobs(supabase).catch((e) => console.warn("[highlevel-workflows] Space upkeep failed:", e instanceof Error ? e.message : e)),
+		// Keep each scope's Clore and SaladCloud pool at its size, within its cap (stage 4).
+		import("./pool")
+			.then((m) => m.runWorkflowPools(supabase))
+			.catch((e) => console.warn("[highlevel-workflows] machine upkeep failed:", e instanceof Error ? e.message : e)),
+	]);
 }
 
 /**

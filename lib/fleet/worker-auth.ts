@@ -112,6 +112,25 @@ export function rentalIsOver(row: { status?: unknown; enabled?: unknown } | null
 	return row?.status === "terminated" && row.enabled === false;
 }
 
+/**
+ * A machine's row, or null when there is none. Throws when the database does not answer, twice: "unauthorized" would
+ * tell a machine that its token is wrong, and one that reports finished work never sends it again after that, as it
+ * does after a server error (workers/ai-image-video/src/wake-cadence.mjs patchUntilAnswered).
+ */
+async function machineRow(supabase: ServiceClient, by: "instance_id" | "control_token", value: string): Promise<MachineRow | null> {
+	const read = () =>
+		supabase
+			.from("worker_instances")
+			.select("instance_id, provider, dedicated_user_id, control_token, status, enabled")
+			.eq(by, value)
+			.maybeSingle();
+	const first = await read();
+	const { data, error } = first.error ? await read() : first;
+	// More than one machine with this token is an answer: it names none.
+	if (error && error.code !== "PGRST116") throw new Error(`the machine's row could not be read: ${error.message}`);
+	return data as MachineRow | null;
+}
+
 async function machineOf(supabase: ServiceClient, instanceId: string, row: MachineRow | null | undefined): Promise<OwnerMachine> {
 	const machine: OwnerMachine = {
 		instanceId,
@@ -131,6 +150,7 @@ async function machineOf(supabase: ServiceClient, instanceId: string, row: Machi
  * `bodyInstanceId`: the instance the request body names (`instance_id`,
  * `instanceId`), if any. `lookupByToken`: with no instance named anywhere,
  * find the machine by its token (the fleet agent route's old callers).
+ * Throws when the database does not answer.
  */
 export async function authenticateWorker(
 	req: AppRequest,
@@ -147,33 +167,18 @@ export async function authenticateWorker(
 	const salad = process.env.SALAD_CONTROL_TOKEN;
 	if (salad && sameToken(presented, salad)) {
 		if (!named) return { instanceId: null, shared: true, machine: null };
-		const { data } = await supabase
-			.from("worker_instances")
-			.select("instance_id, provider, dedicated_user_id, control_token")
-			.eq("instance_id", named)
-			.maybeSingle();
-		const row = data as MachineRow | null;
+		const row = await machineRow(supabase, "instance_id", named);
 		if (!sharedTokenMayActAs(named, row, presented)) return null;
 		return { instanceId: named, shared: true, machine: await machineOf(supabase, named, row) };
 	}
 
 	if (named) {
-		const { data } = await supabase
-			.from("worker_instances")
-			.select("instance_id, provider, dedicated_user_id, control_token, status, enabled")
-			.eq("instance_id", named)
-			.maybeSingle();
-		const row = data as MachineRow | null;
+		const row = await machineRow(supabase, "instance_id", named);
 		if (typeof row?.control_token !== "string" || !sameToken(presented, row.control_token) || rentalIsOver(row)) return null;
 		return { instanceId: named, shared: false, machine: await machineOf(supabase, named, row) };
 	}
 	if (!opts.lookupByToken) return null;
-	const { data } = await supabase
-		.from("worker_instances")
-		.select("instance_id, provider, dedicated_user_id, control_token, status, enabled")
-		.eq("control_token", presented)
-		.maybeSingle();
-	const row = data as MachineRow | null;
+	const row = await machineRow(supabase, "control_token", presented);
 	const id = clean(row?.instance_id);
 	if (!id || typeof row?.control_token !== "string" || !sameToken(presented, row.control_token) || rentalIsOver(row)) return null;
 	return { instanceId: id, shared: false, machine: await machineOf(supabase, id, row) };

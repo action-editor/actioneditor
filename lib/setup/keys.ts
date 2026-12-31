@@ -239,7 +239,7 @@ const KEY_ABOUT: Readonly<Record<string, string>> = {
 	GHL_EXT_AUTH_CLIENT_ID: "Optional. For an app that checks people have an account here (HighLevel's External Authentication, OAuth 2.0): the client id you enter in that app's External Authentication settings. Any name you choose.",
 	GHL_EXT_AUTH_CLIENT_SECRET: "The client secret entered with it in HighLevel. Any long random string you make up.",
 	CLORE_API_KEY: "Rents Clore machines for the whole site. On clore.ai → Profile → API key.",
-	CLORE_IMAGE: "Where your machine images are on GitHub Packages: ghcr.io/<owner>/<any package>. Only the owner counts; each machine gets the image for its kind (ComfyUI or the browser editor) under it, at the tag the image builds published.",
+	CLORE_IMAGE: "Where your machine images are on GitHub Packages: ghcr.io/<owner>/<any package>. Only the owner counts; each machine gets the image for its kind (ComfyUI or the browser editor) under it, at the tag the image builds published. Empty: this site rents no machines for its own work, and machines for HighLevel workflow steps run the images the Action Editor project publishes.",
 	CLORE_SSH_PUBLIC_KEY: "Optional. Your SSH public key (the .pub file, never the private one), added to every rented machine so you can log in; each rental also gets its own password.",
 	SALAD_CONTROL_TOKEN: "Lets this site and the Salad machines trust each other: the same value goes in the Salad container group's environment. Any long random string you make up.",
 	SALAD_WORKER_CONTROL_URL: "Optional. The Access Domain Name of your Salad container group (portal.salad.com → the container group → Networking), used while no machine has registered yet.",

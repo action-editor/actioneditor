@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "use-intl";
+import { useFormatter, useTranslations } from "use-intl";
+import { useSiteTexts } from "@/lib/i18n/use-site-texts";
 import { WORKFLOW_POOL_FIELDS as POOL_FIELDS } from "@/lib/keys/workflow-fields";
 
 export interface BackendView {
@@ -16,6 +17,14 @@ export interface BackendView {
 	message: string | null;
 	details: Record<string, string>;
 	updatedAt: string;
+}
+
+/** What came of a change. With neither, it is saved and the page shows it. */
+export interface Sent {
+	/** It was not saved: why, to show. */
+	error?: string;
+	/** It is saved, but the page still shows what was there before: it could not be read again. */
+	unread?: boolean;
 }
 
 /** Who pays for this location's workflow runs, as policy.ts PayerView. */
@@ -46,11 +55,12 @@ const KINDS: Array<{ kind: "writing" | "voice" | "render" | "media"; providers: 
 	{ kind: "media", providers: ["huggingface", "clore", "salad"] },
 ];
 
-const box: React.CSSProperties = { border: "1px solid #e5e7eb", borderRadius: 8, padding: 12, marginTop: 12 };
-const muted: React.CSSProperties = { color: "#6b7280", fontSize: 13 };
-const row: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "4px 0", fontSize: 14 };
-const input: React.CSSProperties = { border: "1px solid #d1d5db", borderRadius: 6, padding: "6px 8px", fontSize: 14, minWidth: 0 };
-const button: React.CSSProperties = { border: "1px solid #155e75", background: "#155e75", color: "#fff", borderRadius: 6, padding: "6px 12px", fontSize: 14, cursor: "pointer" };
+export const box: React.CSSProperties = { border: "1px solid #e5e7eb", borderRadius: 8, padding: 12, marginTop: 12 };
+export const muted: React.CSSProperties = { color: "#6b7280", fontSize: 13 };
+export const link: React.CSSProperties = { color: "var(--accent-11)", textDecoration: "underline" };
+export const row: React.CSSProperties = { display: "flex", justifyContent: "space-between", alignItems: "center", gap: 12, padding: "4px 0", fontSize: 14 };
+export const input: React.CSSProperties = { border: "1px solid #d1d5db", borderRadius: 6, padding: "6px 8px", fontSize: 14, minWidth: 0 };
+export const button: React.CSSProperties = { border: "1px solid #155e75", background: "#155e75", color: "#fff", borderRadius: 6, padding: "6px 12px", fontSize: 14, cursor: "pointer" };
 const linkButton: React.CSSProperties = { border: "1px solid #d1d5db", background: "#fff", color: "#374151", borderRadius: 6, padding: "4px 10px", fontSize: 13, cursor: "pointer" };
 
 /**
@@ -59,22 +69,29 @@ const linkButton: React.CSSProperties = { border: "1px solid #d1d5db", backgroun
  */
 export function WorkflowBackendsCard({
 	backends,
+	machinesMissing = [],
 	hasAgency,
 	payer,
+	payable,
 	canEditLocation,
 	canEditCompany,
 	send,
 }: {
 	backends: BackendView[];
+	/** The settings this site's owner still has to make before any machine can work for it. */
+	machinesMissing?: readonly string[];
 	hasAgency: boolean;
 	/** Null when the location has no rule to show (no agency) or it could not be read. */
 	payer: PayerView | null;
+	/** The kinds of work a step here may choose a paid run for; none when paid runs are off or not offered. */
+	payable: readonly string[];
 	canEditLocation: boolean;
 	canEditCompany: boolean;
-	/** PUTs the body to the settings route; resolves to an error message or null. */
-	send: (body: Record<string, unknown>) => Promise<string | null>;
+	/** PUTs the body to the settings route. */
+	send: (body: Record<string, unknown>) => Promise<Sent>;
 }) {
-	const t = useTranslations("highLevelWorkflows");
+	const t = useSiteTexts(useTranslations("highLevelWorkflows"));
+	const format = useFormatter();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -99,10 +116,10 @@ export function WorkflowBackendsCard({
 		setBusy(true);
 		setError(null);
 		setNotice(null);
-		const err = await send(body);
+		const { error: err, unread } = await send(body);
 		setBusy(false);
 		if (err) setError(err);
-		else setNotice(done);
+		else setNotice(unread ? t("savedReload") : done);
 	};
 
 	return (
@@ -113,13 +130,15 @@ export function WorkflowBackendsCard({
 				<p style={{ ...muted, color: "#155e75" }}>{t("siteForwards", { site: site.details.url ?? site.accountName ?? "" })}</p>
 			) : (
 				<div>
+					{machinesMissing.length > 0 && <p style={{ ...muted, color: "#92400e" }}>{t("machinesMissing", { settings: format.list(machinesMissing) })}</p>}
 					{KINDS.map(({ kind, providers }) => {
 						const on = providers.map(applying).find((b) => b && b.status !== "needs_reconnect");
+						const canPay = payable.includes(kind);
 						return (
 							<div key={kind} style={row}>
 								<span>{t(`kind_${kind}`)}</span>
-								<span style={on ? undefined : { ...muted, color: "#92400e" }}>
-									{on ? `${label(on.provider)} · ${scopeLabel(on.scope)}` : t("noBackend")}
+								<span style={on ? undefined : canPay ? muted : { ...muted, color: "#92400e" }}>
+									{on ? `${label(on.provider)} · ${scopeLabel(on.scope)}` : canPay ? t("noBackendPaid") : t("noBackend")}
 								</span>
 							</div>
 						);
@@ -146,7 +165,7 @@ export function WorkflowBackendsCard({
 									{b.details.space ? (
 										<>
 											{" · "}
-											<a href={`https://huggingface.co/spaces/${b.details.space}`} target="_blank" rel="noreferrer">
+											<a style={link} href={`https://huggingface.co/spaces/${b.details.space}`} target="_blank" rel="noreferrer">
 												{t("spaceLink")}
 											</a>
 										</>
@@ -181,7 +200,9 @@ export function WorkflowBackendsCard({
 			{/* Keys are added, shared and removed in one place: Settings → Keys. */}
 			<p style={muted}>
 				{canEdit ? t("keysMoved") : t("backendsAdminOnly")}{" "}
-				<a href="#keys">{t("keysLink")}</a>
+				<a style={link} href="#keys">
+					{t("keysLink")}
+				</a>
 			</p>
 			{notice && (
 				<p style={{ ...muted, color: "#166534" }} role="status">
@@ -203,13 +224,16 @@ export function WorkflowBackendsCard({
  */
 export function WorkflowPayerCard({
 	payer,
+	paidOffered,
 	canEditCompany,
 	send,
 }: {
 	payer: PayerView;
+	/** This site offers paid runs: this choice is not about them. */
+	paidOffered: boolean;
 	canEditCompany: boolean;
-	/** PUTs the body to the settings route; resolves to an error message or null. */
-	send: (body: Record<string, unknown>) => Promise<string | null>;
+	/** PUTs the body to the settings route. */
+	send: (body: Record<string, unknown>) => Promise<Sent>;
 }) {
 	const t = useTranslations("highLevelWorkflows");
 	const [busy, setBusy] = useState(false);
@@ -220,16 +244,17 @@ export function WorkflowPayerCard({
 		setBusy(true);
 		setError(null);
 		setNotice(null);
-		const err = await send({ scope, payer: value === "agency" || value === "location" ? value : null });
+		const { error: err, unread } = await send({ scope, payer: value === "agency" || value === "location" ? value : null });
 		setBusy(false);
 		if (err) setError(err);
-		else setNotice(t("saved"));
+		else setNotice(t(unread ? "savedReload" : "saved"));
 	};
 
 	return (
 		<div style={box}>
 			<h3 style={{ fontSize: 14, margin: 0 }}>{t("payerHeading")}</h3>
 			<p style={muted}>{payer.effective === "location" ? t("payerLocationNow") : t("payerAgencyNow")}</p>
+			{paidOffered && <p style={muted}>{t("paidPayerNote")}</p>}
 			{canEditCompany ? (
 				<div style={{ display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8, alignItems: "flex-end" }}>
 					<label style={{ display: "grid", gap: 4, fontSize: 13 }}>
@@ -303,14 +328,14 @@ function PoolLine({
 				{d.mediaMax === "0" ? t("poolMediaOff") : t("poolMediaState", { keep: d.mediaKeep ?? "0", max: d.mediaMax ?? "1" })}
 				{d.mediaGpu ? ` · ${d.mediaGpu}` : ""}
 			</span>
-			{[d.note, d.rentError, d.cancelError, d.mediaNote, d.mediaRentError, d.mediaCancelError]
+			{[d.note, d.otherAccountNote, d.rentError, d.cancelError, d.mediaNote, d.mediaRentError, d.mediaCancelError]
 				.filter((x): x is string => Boolean(x))
 				.map((x) => (
 					<span key={x} style={{ ...muted, color: "#92400e" }}>
 						{x}
 					</span>
 				))}
-			{mayEdit && !open && (
+			{mayEdit && !open && !d.closing && (
 				<button type="button" style={linkButton} onClick={() => setOpen(true)}>
 					{t("poolChange")}
 				</button>
@@ -340,6 +365,7 @@ function PoolLine({
 					<button type="submit" style={button} disabled={busy}>
 						{t("poolSave")}
 					</button>
+					<span style={{ ...muted, flexBasis: "100%" }}>{t("poolOneAccount")}</span>
 				</form>
 			)}
 		</span>

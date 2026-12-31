@@ -19,7 +19,8 @@
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { hasWorkflowKeyArg, ownKeyUseForTool, workflowKeyRef } from "./job-tools";
+import { isHouseMachineId } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowKeyArg, isHouseKeyRef, ownKeyUseForTool, type WorkflowKeyRef, workflowKeyRef } from "./job-tools";
 import type { OwnKeyUse } from "./uses";
 
 const PURPOSE = "own-key-job";
@@ -116,9 +117,19 @@ export function jobPassAnswers(
 /**
  * What a machine is handed with a job a key answers: the pass, and which key it stands for.
  * `workflow`: the key is a HighLevel workflow's (an agency's or a location's), so when it
- * fails the job fails and nothing else answers it (W2).
+ * fails the job fails and nothing else answers it (W2). `house`: beside it, when the key is this
+ * site's own, for a paid run: the line the step reports then names no key anyone connected.
  */
-export type OwnKeyJobGrant = { pass: string; use: string; provider: string; model: string; workflow?: true };
+export type OwnKeyJobGrant = { pass: string; use: string; provider: string; model: string; workflow?: true; house?: true };
+
+/**
+ * Whether a machine may have a workflow key's answers. This site's own key, for a paid run, answers
+ * only for a machine of its own for paid runs, whatever machine the row says holds the job. Any other
+ * key is its scope's, whose machine the job's own stamp names.
+ */
+export function workflowKeyAnswersOn(ref: WorkflowKeyRef, instanceId: string): boolean {
+	return !isHouseKeyRef(ref) || isHouseMachineId(instanceId);
+}
 
 /** The workflow job a kind of work is, for the scope key's model choice: clip ideas, or writing. */
 export function workflowJobForUse(use: OwnKeyUse): "clipping" | "contentWriting" {
@@ -146,10 +157,11 @@ export async function ownKeyGrantForJob(
 		if (hasWorkflowKeyArg(args)) {
 			const ref = workflowKeyRef(args, opts.userId);
 			if (!ref) return null;
+			if (!workflowKeyAnswersOn(ref, opts.instanceId)) return null;
 			const { workflowKeyModel } = await import("@/integrations/highlevel-workflows");
 			const model = await workflowKeyModel(db as never, ref, workflowJobForUse(use));
 			const pass = mintOwnKeyJobPass({ userId: opts.userId, jobId: opts.jobId, instanceId: opts.instanceId });
-			return { pass, use, provider: ref.provider, model, workflow: true };
+			return { pass, use, provider: ref.provider, model, workflow: true, ...(isHouseKeyRef(ref) ? { house: true as const } : {}) };
 		}
 		const { ownKeyChoicesFor } = await import("./index");
 		const choice = (await ownKeyChoicesFor(db as never, [opts.userId], use)).get(opts.userId);

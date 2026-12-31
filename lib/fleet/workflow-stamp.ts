@@ -1,6 +1,6 @@
 /**
  * Signed stamps on jobs a HighLevel workflow started on an agency's or a
- * location's own backend.
+ * location's own backend, or on this site's own for a paid run (WORKFLOW_HOUSE).
  *
  * A signed-in person can send any `__` argument with a tool call
  * (lib/mcp/invoke-core.ts passes them through), so a stamp that names whose
@@ -97,11 +97,27 @@ export function splitKeyedScopeId(id: string): { id: string; keyId: string } {
 	return at < 0 ? { id, keyId: "" } : { id: id.slice(0, at), keyId: id.slice(at + 1) };
 }
 
+/**
+ * The company id this site's own connections for paid workflow runs are kept under
+ * (integrations/highlevel-workflows/paid.ts). HighLevel's ids are 20 letters and digits: none is this.
+ */
+export const WORKFLOW_HOUSE = "house";
+
+const HOUSE_MACHINE_RE = new RegExp(`^${WORKFLOW_MACHINE_PREFIX}(?:hfspace-c-${WORKFLOW_HOUSE}(?:-k[a-z0-9]+)?|(?:clore|salad)-c-${WORKFLOW_HOUSE}-(?:editor|media)(?:-[A-Za-z0-9]+)?)$`);
+
+/** Whether a machine, or the pool a stamp names, is one of this site's own for paid workflow runs. */
+export function isHouseMachineId(id: string | null | undefined): boolean {
+	return typeof id === "string" && HOUSE_MACHINE_RE.test(id);
+}
+
+/** How the machine id of every workflow Space starts. */
+export const WORKFLOW_SPACE_PREFIX = `${WORKFLOW_MACHINE_PREFIX}hfspace-`;
+
 /** The machine id of a scope's workflow Space (`wf-hfspace-c-<company>` / `wf-hfspace-l-<location>`, a named key's with `-k<key id>`). */
 export function workflowMachineId(scope: "company" | "location", id: string): string {
 	const own = splitKeyedScopeId(id);
 	const safe = own.id.replace(/[^A-Za-z0-9_-]/g, "");
-	return `${WORKFLOW_MACHINE_PREFIX}hfspace-${scope === "company" ? "c" : "l"}-${safe}${own.keyId ? `-k${own.keyId}` : ""}`;
+	return `${WORKFLOW_SPACE_PREFIX}${scope === "company" ? "c" : "l"}-${safe}${own.keyId ? `-k${own.keyId}` : ""}`;
 }
 
 /** Where a scope's Clore or SaladCloud machines run: the editor image (voice, renders, transcription) or the AI media image. */

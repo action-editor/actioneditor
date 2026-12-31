@@ -1,5 +1,5 @@
 diff --git a/dist/index.cjs b/dist/index.cjs
-index b6a394b89e425c89556100c0e56e6e1c2155eb44..4478baf669f566803f023bd85bb61ef36051af3e 100644
+index b6a394b89e425c89556100c0e56e6e1c2155eb44..d52fa0d099271efa3be89bd6d04336adb5a5e351 100644
 --- a/dist/index.cjs
 +++ b/dist/index.cjs
 @@ -483,7 +483,12 @@ async function createX402Server(config, kvStore) {
@@ -45,8 +45,32 @@ index b6a394b89e425c89556100c0e56e6e1c2155eb44..4478baf669f566803f023bd85bb61ef3
  }
  async function buildSIWXExtension() {
    const { declareSIWxExtension } = await import("@x402/extensions/sign-in-with-x");
+@@ -5608,7 +5616,11 @@ function createRouter(config) {
+     tempoClient: null,
+     mppSessionConfig: config.mpp?.session && config.mpp.operatorKey ? { depositMultiplier: config.mpp.session.depositMultiplier ?? 10 } : null
+   };
+-  deps.initPromise = (async () => {
++  // Each request that finds the router not started starts it itself, until one start has come to its end.
++  // On Cloudflare Workers a promise settles only while the request that made it goes on: the one start-up
++  // of all requests was lost with the first request, and every later one failed.
++  let started = false;
++  const start = async () => {
+     const x402Result = await initX402(config, kvStore, x402ConfigError);
+     deps.x402Server = x402Result.server ?? null;
+     deps.x402FacilitatorsByNetwork = x402Result.facilitatorsByNetwork;
+@@ -5620,7 +5632,9 @@ function createRouter(config) {
+       deps.mppInitError = mppResult.initError;
+       console.error(`[router] MPP initialization failed: ${mppResult.initError}`);
+     }
+-  })();
++    started = true;
++  };
++  Object.defineProperty(deps, "initPromise", { get: () => started ? void 0 : start() });
+   const pricesKeys = config.prices ? Object.keys(config.prices) : void 0;
+   const basePath = (config.basePath ?? "api").replace(/^\/+|\/+$/g, "");
+   const prefix = basePath ? `/${basePath}` : "";
 diff --git a/dist/index.js b/dist/index.js
-index a195ddfb5a5c56ce194b2a6a9e4ca7118e07c2bd..ca77b2a2a1201814f9aff7c8d86dbca8c76e2a51 100644
+index a195ddfb5a5c56ce194b2a6a9e4ca7118e07c2bd..c57366d38adac330208356bbcb4f3663b69b0ff7 100644
 --- a/dist/index.js
 +++ b/dist/index.js
 @@ -460,8 +460,13 @@ async function createX402Server(config, kvStore) {
@@ -93,3 +117,27 @@ index a195ddfb5a5c56ce194b2a6a9e4ca7118e07c2bd..ca77b2a2a1201814f9aff7c8d86dbca8
  }
  async function buildSIWXExtension() {
    const { declareSIWxExtension } = await import("@x402/extensions/sign-in-with-x");
+@@ -5571,7 +5579,11 @@ function createRouter(config) {
+     tempoClient: null,
+     mppSessionConfig: config.mpp?.session && config.mpp.operatorKey ? { depositMultiplier: config.mpp.session.depositMultiplier ?? 10 } : null
+   };
+-  deps.initPromise = (async () => {
++  // Each request that finds the router not started starts it itself, until one start has come to its end.
++  // On Cloudflare Workers a promise settles only while the request that made it goes on: the one start-up
++  // of all requests was lost with the first request, and every later one failed.
++  let started = false;
++  const start = async () => {
+     const x402Result = await initX402(config, kvStore, x402ConfigError);
+     deps.x402Server = x402Result.server ?? null;
+     deps.x402FacilitatorsByNetwork = x402Result.facilitatorsByNetwork;
+@@ -5583,7 +5595,9 @@ function createRouter(config) {
+       deps.mppInitError = mppResult.initError;
+       console.error(`[router] MPP initialization failed: ${mppResult.initError}`);
+     }
+-  })();
++    started = true;
++  };
++  Object.defineProperty(deps, "initPromise", { get: () => started ? void 0 : start() });
+   const pricesKeys = config.prices ? Object.keys(config.prices) : void 0;
+   const basePath = (config.basePath ?? "api").replace(/^\/+|\/+$/g, "");
+   const prefix = basePath ? `/${basePath}` : "";

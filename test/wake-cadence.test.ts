@@ -126,7 +126,7 @@ test("machine: the Node 20 WebSocket flag, for ComfyUI's progress socket and the
 
 test("machine: the controller and the AWS panel poll on their own interval, and a wake pulls the poll forward", () => {
 	const controller = readFileSync("workers/ai-image-video/src/controller.mjs", "utf8");
-	assert.match(controller, /drainLoop = createWakeableLoop\(/);
+	assert.match(controller, /drainLoop = createQuietLoop\(/);
 	assert.match(controller, /delay: \(\) => busyDrainIntervalMs\(pool\)/);
 	assert.match(controller, /onControlWake\(\(\) => drainLoop\?\.wake\(\)\)/);
 	assert.match(controller, /\}, config\.heartbeatMs\);/);

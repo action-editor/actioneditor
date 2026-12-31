@@ -1,0 +1,27 @@
+{
+	"title": "Precios de las ejecuciones de pago en flujos de trabajo",
+	"tabTitle": "{site}: precios de las ejecuciones de pago en flujos de trabajo",
+	"description": "Cuánto cuestan los pasos de los flujos de trabajo de HighLevel cuando se ejecutan en las máquinas y la IA propias de {site}.",
+	"notOffered": "Este sitio no ofrece ejecuciones de pago. Los pasos de los flujos de trabajo se ejecutan en las máquinas y con las claves de IA que conectas tú, y {site} no cobra por ellos.",
+	"intro": "Un paso de un flujo de trabajo de HighLevel puede ejecutarse en las máquinas y la IA propias de {site}. Cada ejecución terminada tiene un solo precio, sea corta o larga, hasta los límites indicados abajo. HighLevel lo cobra a la billetera que paga por la ubicación.",
+	"caption": "Cuánto cuesta una ejecución terminada, en dólares estadounidenses",
+	"step": "Paso",
+	"price": "Precio",
+	"withOwnKey": "{price} con tu propia clave de IA",
+	"withSiteAi": "{price} con la IA de {site}",
+	"upTo": {
+		"transcribe": "Una grabación de hasta 2 horas",
+		"voice": "Hasta 400 caracteres",
+		"clips": "Hasta 10 ideas",
+		"translate": "Hasta 5.000 caracteres"
+	},
+	"neverTitle": "Lo que nunca se cobra",
+	"never": "Una ejecución que falla o no encuentra nada no se cobra.",
+	"extraTitle": "Lo que puede sumarse",
+	"markup": "Una agencia puede añadir su propio recargo en HighLevel, así que sus clientes pueden pagar más que los precios de esta página.",
+	"premiumFee": "La tarifa propia de HighLevel por los pasos premium de un flujo de trabajo va aparte.",
+	"ownTitle": "Sin pagar a {site}",
+	"own": "Un paso que se ejecuta en tu propia cuenta de Hugging Face, Clore o SaladCloud, con tu propia clave de IA, no tiene ningún cargo de {site}. Esas empresas pueden cobrarte por lo que use.",
+	"turnOnTitle": "Cómo activarlas",
+	"turnOn": "Un administrador de la agencia abre los ajustes de {site} en HighLevel. Allí, en “{section}”, el apartado “{card}” activa las ejecuciones de pago en todas las ubicaciones o en una, y fija lo máximo que pueden costar al mes."
+}

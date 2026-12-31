@@ -311,7 +311,7 @@ test("the editor and vision families keep three Chrome users", async () => {
 	const controller = read("workers/ai-image-video/src/controller.mjs");
 	assert.match(controller, /if \(config\.keepChrome\) return/);
 	assert.match(controller, /config\.keepChrome &&/);
-	assert.match(read("workers/ai-image-video/src/context-pool.mjs"), /if \(config\.keepChrome\) return/);
+	assert.match(read("workers/ai-image-video/src/context-pool.mjs"), /if \(keepsIdlePages\(\)\) return/);
 	assert.match(read("workers/ai-image-video/src/rest.mjs"), /!config\.keepChrome/);
 });
 

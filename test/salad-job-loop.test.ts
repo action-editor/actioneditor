@@ -55,6 +55,7 @@ function loopWith(overrides: Record<string, unknown>, fetchImpl: typeof fetch) {
 		exit: () => {},
 		log: () => {},
 		warn: () => {},
+		upSec: () => 5,
 		...noTimers,
 		...overrides,
 	});
@@ -464,6 +465,7 @@ function v2Harness(over: Record<string, unknown> = {}) {
 		log: (...a: unknown[]) => logs.push(a.join(" ")),
 		warn: (...a: unknown[]) => warnings.push(a.join(" ")),
 		now: clock.now,
+		upSec: () => 5,
 		setTimeout: clock.setTimeout,
 		clearTimeout: clock.clearTimeout,
 		setInterval: clock.setInterval,

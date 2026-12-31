@@ -42,14 +42,15 @@ import type {
 } from "./types";
 import { OCCUPANCY_LEASE_MS, PRESENCE_WINDOW_MS } from "./types";
 import { OWN_GPU_PROVIDER, ownGpuTakes, ownGpuTakesComfy, ownGpuTakesCompare, ownMachineTakes } from "./own-gpu";
-import { isUserOwnedMachine, machineMayServeUser, machineOwnedOrShared, workflowHereFor } from "./machine-owner";
+import { isUserOwnedMachine, machineMayServeUser, machineOwnedOrShared, sharesWorkWith, workflowHereFor } from "./machine-owner";
 import { isOwnMachineCardsJob } from "./own-machine-index";
 import { isOwnMachineLanguageJob } from "./own-machine-language";
 import { isOwnMachineStudioJob } from "./own-machine-studio";
-import { WORKFLOW_MACHINE_ARG, workflowJobAllowed } from "./workflow-stamp";
+import { isWorkflowMachineId, WORKFLOW_MACHINE_ARG, workflowJobAllowed } from "./workflow-stamp";
 import {
 	isSaladTranscribeTool,
 	isTranscribeReplica,
+	transcribeReplicaQuiet,
 	transcribeReplicaReady,
 } from "./transcribe-replica";
 import {
@@ -349,7 +350,8 @@ export function directorAskTarget(
 	return qwen9bQuestionBox(machines, now) ? "qwen9b" : "none";
 }
 
-function qwen9bQuestionBox(machines: MachineView[], now: number): MachineView | null {
+/** The editor that answers them, busy or not. */
+export function qwen9bQuestionBox(machines: MachineView[], now: number): MachineView | null {
 	return (
 		machines.find(
 			(machine) =>
@@ -633,9 +635,10 @@ function editorWhisperTabs(
 
 /**
  * How long the transcribe machine has before a 3060 editor's Chrome may take a
- * transcript too. It polls every 15 s, so a job still pending after this means
- * it is busy or down. The machine is faster and has nothing else to do, so it
- * goes first; the editor's Chrome also edits and answers language jobs.
+ * transcript too. Awake with a slot free it polls every 15 s, so a job still pending
+ * after this means it is busy or down; one that is quiet (lib/fleet/quiet.ts) is
+ * waited for until it asks, a minute at most. The machine is faster and has nothing
+ * else to do, so it goes first; the editor's Chrome also edits and answers language jobs.
  */
 export const EDITOR_TRANSCRIBE_GRACE_MS = 45_000;
 
@@ -658,6 +661,26 @@ function ownLightTakesTranscript(
 	);
 }
 
+/**
+ * Whether a machine is for this job's person (lib/fleet/machine-owner.ts): a user-owned machine only ever takes its
+ * owner's jobs, pinned or not (a Space also those held for it of people it is shared with), and an operator box
+ * dedicated to someone takes theirs and jobs pinned to it. A HighLevel workflow's job goes to its scope's machine only
+ * (lib/fleet/workflow-stamp.ts).
+ */
+function machineIsFor(machine: MachineView, job: Partial<Pick<PendingJob, "userId" | "args">>): boolean {
+	const args = job.args ?? {};
+	return (
+		workflowJobAllowed(machine, args, job.userId) &&
+		machineMayServeUser(machine, job.userId, { pinnedHere: pinnedInstanceId(args) === machine.instanceId, workflowHere: workflowHereFor(machine, args, job.userId) })
+	);
+}
+
+/** A job is left for another machine only when that one may take it: it is for the person, and the job names no other. */
+function mayTakeInstead(machine: MachineView, job: Partial<Pick<PendingJob, "userId" | "args">>): boolean {
+	const pin = pinnedInstanceId(job.args ?? {});
+	return (!pin || pin === machine.instanceId) && machineIsFor(machine, job);
+}
+
 function editorTakesTranscript(
 	machine: Pick<MachineView, "imageTag" | "features"> &
 		Partial<Pick<MachineView, "imageFamily" | "llmTier" | "instanceId" | "provider" | "dedicatedUserId" | "sharedWith">>,
@@ -668,7 +691,15 @@ function editorTakesTranscript(
 	if (ownLightTakesTranscript(machine, job)) return true;
 	return (
 		editorWhisperTabs(machine) &&
-		(!transcribeReplicaReady(machines, now) || now - job.createdAt >= EDITOR_TRANSCRIBE_GRACE_MS)
+		(!transcribeReplicaReady(machines, now) ||
+			(now - job.createdAt >= EDITOR_TRANSCRIBE_GRACE_MS &&
+				// One at rest is waited for only when the site calls it for this job. Whether the person's plan covers the
+				// job is not known here, so a machine of their own waits for none: it needs no plan, and may be the only one.
+				(isUserOwnedMachine({ instanceId: machine.instanceId ?? "", provider: machine.provider ?? null }) ||
+					!transcribeReplicaQuiet(
+						machines.filter((m) => m.enabled && !m.heldLanes?.includes("transcribe") && mayTakeInstead(m, job)),
+						now,
+					))))
 	);
 }
 
@@ -786,18 +817,13 @@ function jobsRunnableOnMachine(
 			if (isBrowserEditorReplica(machine)) {
 				if (isVisionFamily(machine)) return false;
 				if (isLightEditor(machine)) {
-					// A HighLevel workflow's job stamped for this very Space runs here or nowhere, so a full
-					// editor being up does not take it away, and a built-in voice is made here.
+					// A built-in voice is made here for its workflow or its owner (own-cloud.ts holdForOwnCloud).
 					const forItsWorkflow = workflowHereFor(machine, j.args, j.userId);
-					if (isFullEditorOnlyTool(j.tool, j.args) && !(forItsWorkflow && isBuiltInVoiceJob(j.tool, j.args))) return false;
-					if (
-						!forItsWorkflow &&
-						machines.some(
-							(m) => editorReplicaUp(m, now) && isFullEditor(m),
-						)
-					) {
-						return false;
-					}
+					const heldForOwner = isUserOwnedMachine(machine) && pinnedInstanceId(j.args) === machine.instanceId;
+					if (isFullEditorOnlyTool(j.tool, j.args) && !((forItsWorkflow || heldForOwner) && isBuiltInVoiceJob(j.tool, j.args))) return false;
+					// A full editor goes first, but not one that never takes this job: another person's own, or any
+					// other machine when the job is held for this one or comes from a HighLevel workflow.
+					if (machines.some((m) => editorReplicaUp(m, now) && isFullEditor(m) && mayTakeInstead(m, j))) return false;
 				}
 				return browserEditorModelReady(machine);
 			}
@@ -881,16 +907,8 @@ function jobsAllowedOnMachine(
 ): PendingJob[] {
 	const held = ownersHeldToDedicated(machines, now);
 	return jobs.filter((j) => {
-		const pin = pinnedInstanceId(j.args);
-		// A user-owned machine only ever its owner's jobs, pinned or not (a Space
-		// also those held for it of people it is shared with); an
-		// operator box dedicated to someone, theirs and jobs pinned to it
-		// (lib/fleet/machine-owner.ts).
-		// A HighLevel workflow's job goes to its scope's machine only (lib/fleet/workflow-stamp.ts).
-		if (!workflowJobAllowed(machine, j.args, j.userId)) return false;
-		const workflowHere = workflowHereFor(machine, j.args, j.userId);
-		if (!machineMayServeUser(machine, j.userId, { pinnedHere: pin === machine.instanceId, workflowHere })) return false;
-		if (pin === machine.instanceId || workflowHere) return true;
+		if (!machineIsFor(machine, j)) return false;
+		if (pinnedInstanceId(j.args) === machine.instanceId || workflowHereFor(machine, j.args, j.userId)) return true;
 		// A user's own GPU machine runs only its owner's image, video and compare.
 		if (machine.provider === OWN_GPU_PROVIDER) return ownGpuTakes(machine, j);
 		if (isSaladTranscribeTool(j.tool)) {
@@ -993,7 +1011,23 @@ function editorFleetBumpVictim(
 	});
 }
 
-export function assignForInstance(input: AssignInput): AssignResult {
+/**
+ * The machines and seats a machine's turn depends on: those that may take the same jobs
+ * (machine-owner.ts sharesWorkWith). A HighLevel workflow machine runs only jobs stamped for it or
+ * its pool, and no other machine runs one of those. So an agency's full editor being up is no reason
+ * for our light one to turn an edit down, a free seat in one pool does not keep an idle seat in
+ * another from being given away, and a person's seat in one does not keep their jobs from the other.
+ */
+function sharingWorkOnly(input: AssignInput): AssignInput {
+	return {
+		...input,
+		machines: input.machines.filter((m) => sharesWorkWith(input.instanceId, m.instanceId)),
+		occupancy: input.occupancy.filter((r) => sharesWorkWith(input.instanceId, r.instanceId)),
+	};
+}
+
+export function assignForInstance(given: AssignInput): AssignResult {
+	const input = sharingWorkOnly(given);
 	const {
 		instanceId,
 		machine,
@@ -1701,22 +1735,25 @@ export function pickMachineForUser(opts: {
 	now: number;
 }): MachineView | null {
 	const wantClass = jobClassForFeature(opts.feature);
+	// A HighLevel workflow machine takes only jobs stamped for it.
+	const machines = opts.machines.filter((m) => !isWorkflowMachineId(m.instanceId));
 	const live = opts.occupancy.find(
 		(r) =>
 			r.userId === opts.userId &&
+			!isWorkflowMachineId(r.instanceId) &&
 			isLiveOccupancy(r, opts.now) &&
 			occupancyClass(r) === wantClass,
 	);
 	if (live) {
-		return opts.machines.find((m) => m.instanceId === live.instanceId) ?? null;
+		return machines.find((m) => m.instanceId === live.instanceId) ?? null;
 	}
-	const upDedicated = opts.machines.filter(
+	const upDedicated = machines.filter(
 		(m) => m.dedicatedUserId === opts.userId && isDedicatedBoxUp(m, opts.now),
 	);
 	const pool =
 		upDedicated.length > 0
 			? upDedicated
-			: opts.machines.filter((m) => !m.dedicatedUserId);
+			: machines.filter((m) => !m.dedicatedUserId);
 	const ready = pool
 		.filter((m) => acceptsNewUsers(m))
 		.filter((m) => (opts.feature ? featurePasses(m, opts.feature as never) : true))

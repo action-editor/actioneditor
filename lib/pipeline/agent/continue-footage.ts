@@ -9,6 +9,7 @@ import { planFootageWake } from "./ideas-quota";
 import { planMoreIdeas } from "./more-ideas";
 import { IDEAS_PASS_ARG } from "@/lib/clip/ideas-pass";
 import { autoMediaAnalysisOn } from "@/lib/media/auto-analysis";
+import { insertJob } from "@/lib/fleet/job-offer";
 import { gatherPlannerSources } from "./gather-sources";
 import { normalizePipelineAgent } from "./settings";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
@@ -106,7 +107,7 @@ export async function continueFootageClip(opts: {
 	if (!file?.provider || !file.fileId) return;
 
 	const clipLen = clipLengthFromGenerationSettings(gen);
-	await opts.supabase.from("mcp_jobs").insert({
+	await insertJob(opts.supabase, {
 		user_id: opts.userId,
 		tool: "clip_generate_ideas",
 		...(await writingJobRow(opts.supabase, opts.userId, "clip_generate_ideas", {

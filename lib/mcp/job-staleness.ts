@@ -40,6 +40,7 @@ import {
 	CONTAINER_MAX_RETRIES,
 	isContainerFallbackEnabled,
 } from "./fallback-policy";
+import { mayRunAgain, paidRunIsOver } from "./retry-chain";
 import { declinedDownloadEndsJob, isRetryableBrowserError } from "./retryable";
 import { lacksCloudCompute } from "./vision-tab-route";
 import { isLlmLongJobTool, LLM_STALE_AFTER_MS } from "./llm-job-tools";
@@ -48,7 +49,7 @@ import {
 	TRANSCRIBE_JOB_TOOLS,
 	TRANSCRIBE_STALE_AFTER_MS,
 } from "./transcribe-job-tools";
-import { isComfyTool } from "../fleet/features";
+import { isComfyTool, isSidecarTool, shouldStampComfyJob } from "../fleet/features";
 import {
 	jobExpireNoRunnerMs,
 	jobExpiryV2Enabled,
@@ -63,14 +64,17 @@ import { recordCapabilityFromOutcome } from "../fleet/capability-outcome";
 import { retargetProductLabJob, syncDomainOnJobEnd } from "./job-domain-sync";
 import { isBlockedByPrerequisite, type JobQueueItem, jobQueueItemFromRow } from "./job-queue";
 import { loadLiveJobQueue } from "./job-queue-server";
-import { loadMachines } from "../fleet/registry";
+import { lastHeardAt } from "../fleet/quiet";
+import { loadMachines, markUnhealthy } from "../fleet/registry";
+import { isOwnGpuInstanceId } from "../fleet/own-gpu";
 import { studioJobCanRunAgain } from "../fleet/own-machine-studio";
 import { dropDeadPin } from "../fleet/retry-pin";
+import type { MachineView, PendingJob } from "../fleet/types";
 import { studioRetryArgs } from "./studio-session";
 import { tabVisionFallback } from "./vision-fallback";
 import { hasExternalStamp } from "../generators/external-marker";
 import { hasWorkflowKeyArg } from "../llm/own-keys/job-tools";
-import { hasWorkflowMachineArg } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowMachineArg, WORKFLOW_MACHINE_ARG, WORKFLOW_STAMP_TTL_MS, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
 import { offerJob } from "@/lib/fleet/job-offer";
 import { holdLane } from "@/lib/fleet/lane-holds";
 import { holdForOwnCloud } from "@/lib/fleet/own-cloud";
@@ -116,15 +120,16 @@ export function claimedByBrowserPage(claimedBy: unknown): boolean {
 }
 
 /**
- * A machine of ours (a rented box, a Salad replica, a person's own GPU
+ * A machine of ours (a rented box, a Salad replica, a person's own cloud
  * machine) checks in on the job it runs every MACHINE_CHECKIN_MS: the claim
  * beat or the lease renew, each carrying the step it is on. Two missed
  * check-ins and the job is called stalled: it is retried once elsewhere, then
  * failed (resolveStalledJob). A page (`dev_`) keeps its own windows, since a
- * hidden tab's timers slow down. The desktop app (`gpu-desktop-`) counts as
- * a machine once its job says it checks in ({@link DESKTOP_CHECKIN_KEY} in the
- * progress: desktop 0.1.2 and later); an older one reports only when its
- * progress moves and keeps the tool's own window.
+ * hidden tab's timers slow down. A person's own GPU (the desktop app and the
+ * AWS panel, lib/fleet/own-gpu.ts) counts as a machine once its job says it
+ * checks in ({@link DESKTOP_CHECKIN_KEY} in the progress: desktop 0.1.2 and
+ * later). An older desktop app reports only when its progress moves, and the
+ * panel when a job starts and when it ends: they keep the tool's own window.
  */
 export const MACHINE_CHECKIN_MS = 10_000;
 export const MACHINE_MISSED_CHECKINS = 2;
@@ -142,12 +147,12 @@ export function progressChecksIn(progress: unknown): boolean {
 }
 
 /**
- * Claimed by one of our machines' own loops: not a page, and the desktop app
+ * Claimed by one of our machines' own loops: not a page, and a person's own GPU
  * only when its job says it checks in (`progress`).
  */
 export function claimedByMachine(claimedBy: unknown, progress?: unknown): boolean {
 	if (typeof claimedBy !== "string" || claimedBy.trim() === "" || claimedBy.startsWith("dev_")) return false;
-	if (claimedBy.startsWith("gpu-desktop-")) return progressChecksIn(progress);
+	if (isOwnGpuInstanceId(claimedBy)) return progressChecksIn(progress);
 	return true;
 }
 
@@ -180,11 +185,11 @@ export const QC_PENDING_UNCLAIMED_MS = 10 * 60_000;
 /**
  * A HighLevel workflow's job waits for its agency's or location's own machines, and their upkeep
  * is what fails it: 20 minutes for a Hugging Face Space that does not start, 3 hours for a Clore
- * or SaladCloud pool with nothing up (integrations/highlevel-workflows space.ts and pool.ts,
- * POOL_JOB_WAIT_MS). The plain hour here cut a pool's wait short. This longer cap is only the
- * backstop for a job whose connection is gone, so nothing sweeps it there any more.
+ * or SaladCloud pool with nothing up, at the next passes when the connection is gone
+ * (integrations/highlevel-workflows space.ts and pool.ts). While a machine of theirs is up and works
+ * through its queue, a job may wait as long as its stamp allows a machine to take it, and no longer.
  */
-export const WORKFLOW_PENDING_UNCLAIMED_MS = 4 * 60 * 60_000;
+export const WORKFLOW_PENDING_UNCLAIMED_MS = WORKFLOW_STAMP_TTL_MS;
 
 /** How long a never-claimed row of this tool may wait. */
 export function pendingUnclaimedMs(tool: string | null | undefined, args?: Record<string, unknown> | null): number {
@@ -204,8 +209,8 @@ export function pendingNoRunnerMs(row: {
 	args?: Record<string, unknown> | null;
 }): number | null {
 	if (!jobExpiryV2Enabled()) return null;
-	// A HighLevel workflow's job waits for its scope's own machines, never one of ours, and the
-	// fleet's liveness says nothing about those: it ends on the fixed cap (pendingUnclaimedMs:
+	// A HighLevel workflow's job waits for the machines its stamp names, never one of the fleet's, and
+	// the fleet's liveness says nothing about those: it ends on the fixed cap (pendingUnclaimedMs:
 	// WORKFLOW_PENDING_UNCLAIMED_MS for a machine-stamped job), not on the shorter no-machine window.
 	if (hasWorkflowKeyArg(row.args) || hasWorkflowMachineArg(row.args)) return null;
 	const lane = laneForTool(row.tool, row.args);
@@ -443,10 +448,10 @@ async function holderMachineLost(supabase: Supabase, row: StaleJobRow, now: numb
 	try {
 		const { data } = await supabase
 			.from("worker_instances")
-			.select("last_seen_at")
+			.select("*")
 			.eq("instance_id", row.instance_id)
 			.maybeSingle();
-		return machineWasLost((data as { last_seen_at?: string | null } | null)?.last_seen_at, now);
+		return machineWasLost(data?.last_seen_at ? lastHeardAt(data, now) : null, now);
 	} catch {
 		return false;
 	}
@@ -469,6 +474,8 @@ export interface StaleResolution {
  */
 function canRedispatch(row: StaleJobRow, machineLost = false): boolean {
 	const args = row.args ?? {};
+	// A workflow's stamp is good for a day. After that no machine may take the job again.
+	if (hasWorkflowMachineArg(args) && !workflowMachineOf(args, row.user_id)) return false;
 	// Never a box's or a tab's: a job on a person's own AI account is not run again here.
 	if (hasExternalStamp(args)) return false;
 	if (isPinnedToRealm(args) && !studioJobCanRunAgain(row.tool, args)) return false;
@@ -528,15 +535,7 @@ export async function askMachine(
 		await fetchImpl(`${controlUrl.replace(/\/$/, "")}/readyz`, { signal: AbortSignal.timeout(MACHINE_ASK_TIMEOUT_MS) });
 		return "responding";
 	} catch {
-		await supabase
-			.from("worker_instances")
-			.update({ status: "unhealthy", notes: "stopped checking in on a job and did not answer", updated_at: new Date().toISOString() })
-			.eq("instance_id", instanceId)
-			.neq("status", "terminated")
-			.then(
-				() => undefined,
-				() => undefined,
-			);
+		await markUnhealthy(instanceId, "stopped checking in on a job and did not answer", supabase).catch(() => undefined);
 		return "not_responding";
 	}
 }
@@ -857,8 +856,127 @@ async function enqueueWorkerRetry(
 		.select("id")
 		.maybeSingle();
 	const retryId = (retry?.id as string | undefined) ?? null;
-	if (retryId && !tabArgs) offerJob({ id: retryId, tool: row.tool, args: held?.args ?? retryArgs });
+	if (retryId && !tabArgs) offerJob({ id: retryId, tool: row.tool, userId: row.user_id, args: held?.args ?? retryArgs });
 	return retryId;
+}
+
+const ERROR_LOOKBACK_MS = 30 * 60_000;
+const FAILED_SCAN_LIMIT = 200;
+const MAX_RETRY_ENQUEUES = 25;
+
+/** A failed job as the queue reads it to run it once more. */
+export interface FailedJob {
+	id: string;
+	user_id: string;
+	tool: string;
+	args: Record<string, unknown> | null;
+	error: string | null;
+	attempts: number | null;
+	instance_id: string | null;
+	started_at: string | null;
+	created_at: string;
+	updated_at: string;
+}
+
+/** The jobs that failed in the last half hour and may run once more, oldest failure first. `stepsOnly`: those of HighLevel workflows alone. */
+export async function failedJobsToRunAgain(supabase: Supabase, now: number, stepsOnly = false): Promise<FailedJob[]> {
+	const errorSince = new Date(now - ERROR_LOOKBACK_MS).toISOString();
+	const failed = supabase
+		.from("mcp_jobs")
+		.select("id, user_id, tool, args, error, attempts, instance_id, started_at, created_at, updated_at")
+		.eq("status", "error")
+		.gte("updated_at", errorSince)
+		.lt("attempts", CONTAINER_MAX_RETRIES);
+	const { data } = await (stepsOnly ? failed.not(`args->${WORKFLOW_MACHINE_ARG}`, "is", null) : failed)
+		.order("updated_at", { ascending: true })
+		.limit(FAILED_SCAN_LIMIT);
+	return ((data ?? []) as FailedJob[]).filter((j) => mayRunAgain({ ...j, status: "error" }) && !paidRunIsOver(j, now));
+}
+
+/**
+ * Queues failed jobs once more, at most MAX_RETRY_ENQUEUES of them: for a machine that asks for work
+ * (app/api/worker/pending/route.ts), and in the upkeep pass while machines are silent
+ * (lib/fleet/quiet-wake.ts). Answers how many, and those the asking machine may be given at once.
+ */
+export async function runFailedJobsAgain(supabase: Supabase, errored: readonly FailedJob[], now: number): Promise<{ queued: number; jobs: PendingJob[] }> {
+	const jobs: PendingJob[] = [];
+	let queued = 0;
+	let retryMachines: MachineView[] | null = null;
+	for (const j of errored) {
+		if (queued >= MAX_RETRY_ENQUEUES) break;
+		const userId = j.user_id;
+		const args = j.args ?? {};
+		// "Not now" to a download on a plan without cloud processing: the no stands.
+		if (await declinedDownloadEndsJob(j.error, () => lacksCloudCompute(userId, args))) continue;
+		const marked = await supabase
+			.from("mcp_jobs")
+			.update({
+				args: { ...args, __retried: true },
+				updated_at: new Date().toISOString(),
+			})
+			.eq("id", j.id)
+			.eq("status", "error")
+			// The claim: two overlapping polls both read this row as unretried, and
+			// status alone let both through, so one failed job ran three times.
+			.eq("updated_at", j.updated_at)
+			.select("id")
+			.maybeSingle();
+		if (!marked.data) continue;
+		const { __retried: _drop, __retryJobId: _prior, ...ownArgs } = args;
+		const cleanArgs = studioJobCanRunAgain(String(j.tool ?? ""), ownArgs)
+			? await studioRetryArgs({ supabase, userId, tool: String(j.tool ?? ""), args: ownArgs })
+			: ownArgs;
+		retryMachines ??= await loadMachines(supabase);
+		const unpinned = dropDeadPin(cleanArgs, retryMachines, now);
+		// A vision job this box failed goes to the user's own tab when a
+		// connected desktop can hold the models (lib/mcp/vision-fallback.ts);
+		// the box may still take it after the grace window.
+		const tabArgs = await tabVisionFallback(supabase, userId, { tool: String(j.tool ?? ""), args: unpinned });
+		if (tabArgs) console.log(`[worker/pending] ${j.tool} retry offered to the user's tab: a box failed it`);
+		// A worker-only retry keeps the failed job's queue place and restarts its
+		// wait clock (workerRetryPlace).
+		const retrySource = { tool: j.tool ?? "", created_at: j.created_at };
+		const retryArgs: Record<string, unknown> = tabArgs ?? workerRetryArgs(retrySource, unpinned, now);
+		// The person's own machine (a Space, a RunPod pod) takes the retry when it can, as it would a
+		// new job (lib/mcp/relay.ts enqueueJob), never our machines past it.
+		if (!tabArgs) {
+			const held = await holdForOwnCloud(supabase as never, { userId, tool: String(j.tool ?? ""), args: retryArgs }).catch(() => null);
+			if (held) Object.assign(retryArgs, held.args);
+		}
+		if (!tabArgs && shouldStampComfyJob(j.tool ?? "", retryArgs)) {
+			retryArgs.__comfyJob = true;
+		}
+		// Keeps a user's tab off a vision / QC retry it cannot run.
+		if (!tabArgs && isSidecarTool(j.tool ?? "", retryArgs)) {
+			retryArgs.__sidecarJob = true;
+		}
+		const { data: inserted } = await supabase
+			.from("mcp_jobs")
+			.insert({
+				user_id: userId,
+				tool: j.tool,
+				args: retryArgs,
+				status: "pending",
+				attempts: (j.attempts ?? 0) + 1,
+				...workerRetryPlace(retrySource, tabArgs != null),
+			})
+			.select("id")
+			.maybeSingle();
+		// Pollers of the original id follow this to the retry (lib/mcp/retry-chain.ts).
+		if (inserted?.id) {
+			await supabase
+				.from("mcp_jobs")
+				.update({ args: { ...args, __retried: true, __retryJobId: inserted.id } })
+				.eq("id", j.id)
+				.eq("status", "error");
+		}
+		queued++;
+		if (inserted?.id && !tabArgs) offerJob({ id: String(inserted.id), tool: j.tool ?? "", userId, args: retryArgs });
+		// Made for an open edit: the next look offers that edit's own page (editorSessions).
+		if (isPinnedToRealm(retryArgs)) continue;
+		jobs.push({ userId, tool: j.tool ?? "", args, createdAt: now });
+	}
+	return { queued, jobs };
 }
 
 /**
@@ -878,7 +996,7 @@ export async function redispatchFailedJob(
 ): Promise<string | null> {
 	if (row.status !== "error") return null;
 	if (!isRetryableBrowserError(row.error)) return null;
-	if (!canRedispatch(row)) return null;
+	if (!canRedispatch(row) || paidRunIsOver(row)) return null;
 	if (await declinedDownloadEndsJob(row.error, () => lacksCloudCompute(row.user_id, row.args ?? undefined))) return null;
 
 	// `updated_at` is the claim: whoever writes first moves it, so a second poll
@@ -946,11 +1064,28 @@ const PENDING_PAGE_ROWS = 200;
 const PENDING_MAX_PAGES = 5;
 
 /**
+ * The waiting jobs whose window may be over, oldest first. Left out are transcriptions, which never expire, and a
+ * HighLevel workflow's jobs until their own window (WORKFLOW_PENDING_UNCLAIMED_MS): a pass reads a limited number of
+ * rows, and many of those would keep everybody else's from being ended.
+ */
+function pendingPast(supabase: Supabase, now: number, windowMs: number) {
+	const before = (ms: number) => new Date(now - ms).toISOString();
+	return supabase
+		.from("mcp_jobs")
+		.select("id, user_id, tool, args, attempts, progress, status, created_at, updated_at, instance_id, claimed_by")
+		.eq("status", "pending")
+		.lt("created_at", before(windowMs))
+		.not("tool", "in", `(${TRANSCRIBE_JOB_TOOLS.join(",")})`)
+		.or(`args->>${WORKFLOW_MACHINE_ARG}.is.null,created_at.lt.${before(WORKFLOW_PENDING_UNCLAIMED_MS)}`)
+		.order("created_at", { ascending: true })
+		.order("id", { ascending: true });
+}
+
+/**
  * JOB_EXPIRY_V2's pending pass. Rows that wait on a live runner stay pending,
  * so the oldest-first read pages past them instead of stopping at `limit`
- * rows, and leaves transcription out (it never expires). The fleet and the
- * owners' pages are read once, for every row past its window; at most
- * `limit` rows are resolved.
+ * rows. The fleet and the owners' pages are read once, for every row past its
+ * window; at most `limit` rows are resolved.
  */
 async function sweepPendingByLiveness(
 	supabase: Supabase,
@@ -960,19 +1095,10 @@ async function sweepPendingByLiveness(
 ): Promise<void> {
 	out.pendingWaiting = 0;
 	const windowMs = Math.max(QC_PENDING_UNCLAIMED_MS, jobExpireNoRunnerMs());
-	const cutoff = new Date(now - Math.min(QC_PENDING_UNCLAIMED_MS, jobExpireNoRunnerMs())).toISOString();
 	const rows: StaleJobRow[] = [];
 	for (let page = 0; page < PENDING_MAX_PAGES; page++) {
 		const from = page * PENDING_PAGE_ROWS;
-		const { data, error } = await supabase
-			.from("mcp_jobs")
-			.select("id, user_id, tool, args, attempts, progress, status, created_at, updated_at, instance_id, claimed_by")
-			.eq("status", "pending")
-			.lt("created_at", cutoff)
-			.not("tool", "in", `(${TRANSCRIBE_JOB_TOOLS.join(",")})`)
-			.order("created_at", { ascending: true })
-			.order("id", { ascending: true })
-			.range(from, from + PENDING_PAGE_ROWS - 1);
+		const { data, error } = await pendingPast(supabase, now, Math.min(QC_PENDING_UNCLAIMED_MS, jobExpireNoRunnerMs())).range(from, from + PENDING_PAGE_ROWS - 1);
 		if (error || !data) break;
 		rows.push(...(data as StaleJobRow[]));
 		if (data.length < PENDING_PAGE_ROWS) break;
@@ -1053,14 +1179,7 @@ export async function sweepStalledJobs(
 	}
 
 	// The shortest window selects; isPendingUnclaimed applies each tool's own.
-	const pendingCutoff = new Date(now - QC_PENDING_UNCLAIMED_MS).toISOString();
-	const { data: pendingRows } = await supabase
-		.from("mcp_jobs")
-		.select("id, user_id, tool, args, attempts, progress, status, created_at, updated_at, instance_id, claimed_by")
-		.eq("status", "pending")
-		.lt("created_at", pendingCutoff)
-		.order("created_at", { ascending: true })
-		.limit(limit);
+	const { data: pendingRows } = await pendingPast(supabase, now, QC_PENDING_UNCLAIMED_MS).limit(limit);
 	for (const row of (pendingRows ?? []) as StaleJobRow[]) {
 		if (!isPendingUnclaimed(row, now)) continue;
 		const res = await resolvePendingUnclaimedJob(supabase, row, now);

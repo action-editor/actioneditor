@@ -2,7 +2,7 @@
 
 The app can connect to HighLevel (GoHighLevel, GHL) through a Marketplace app, for the media library and social planner. Skip this page if you do not use HighLevel.
 
-What the app does with HighLevel once it is connected (account storage, posting, marketing tags) is described in `integrations/highlevel/README.md`.
+What the app does with HighLevel once it is connected (account storage, posting, marketing tags) is described in `integrations/highlevel/README.md`, and its workflow triggers and actions in `integrations/highlevel-workflows/README.md`.
 
 ## Required environment variables
 
@@ -22,7 +22,12 @@ What the app does with HighLevel once it is connected (account storage, posting,
 
 1. Create a Private app at [marketplace.gohighlevel.com](https://marketplace.gohighlevel.com)
 2. Target User: Sub-Account, Who Can Install: Both Agency & Sub-Account
-3. Add scopes: `medias.readonly`, `medias.write`, `socialplanner/post.readonly`, `socialplanner/post.write`, `socialplanner/account.readonly`, `socialplanner/oauth.readonly`, `socialplanner/oauth.write` (a connect link adds the channel or page a sign-in ended on with these two; a location linked before they were asked for has to be unlinked and linked again), `oauth.readonly`, `oauth.write`
+3. Add scopes. The app's own install link (`app/api/ghl/auth/start`) asks for all of them, and HighLevel refuses a link that names one the app does not have:
+   - Files and posting: `medias.readonly`, `medias.write`, `socialplanner/post.readonly`, `socialplanner/post.write`, `socialplanner/account.readonly`, `socialplanner/oauth.readonly`, `socialplanner/oauth.write` (a connect link adds the channel or page a sign-in ended on with these two; a location linked before they were asked for has to be unlinked and linked again)
+   - Accounts and locations: `oauth.readonly`, `oauth.write`, `locations.readonly`, `contacts.readonly`, `contacts.write`
+   - "Ask our team" chat: `conversations.readonly`, `conversations.write`, `conversations/message.readonly`, `conversations/message.write`
+   - Workflow triggers and actions: `workflows.readonly`, `workflows.write`
+   - Only for paid workflow runs: `charges.readonly`, `charges.write`. The install link asks for these two only on a site that has a meter saved, so add them before you save it. A live version's scopes cannot be changed: make a new version with both, and when it is live put its id in `GHL_APP_VERSION_ID` (`/admin`, Keys tab) before you save a meter
 4. Set Redirect URL to `GHL_REDIRECT_URI`
 5. Set Webhook URL to `https://your-domain.com/api/ghl/webhooks`
 6. Generate Client Keys and store in `.env.local`
@@ -36,4 +41,8 @@ An agency's install gives the app all of its locations (sub-accounts), and its c
 
 A person's uploads and videos go to a location of the first kind, or to this site's shared location. They never go to a location the person can use only because they belong to the agency.
 
-The settings page inside HighLevel lists the accounts connected to a location and can disconnect them. The people of that location, the agency's people and the account itself can do that. The rule is `lib/ghl/location-access.ts`.
+The settings page inside HighLevel lists the accounts connected to a location and can disconnect them. The people of that location, the agency's people and the account itself can do that. The workflows there then stop using that account's own keys. The rule is `lib/ghl/location-access.ts`.
+
+## Paid workflow runs (optional)
+
+Steps of HighLevel workflows run on the machines and AI keys their agency or location connected. A site can also offer its own machines and AI for them, at a price for each finished run that HighLevel charges. That is off until the site's owner has set it up in `/admin` → **Paid workflow runs** and an agency's admin has turned it on with a monthly limit. The HighLevel app then needs the two `charges` scopes above and one usage meter (custom event, dynamic price). The steps in their order, the rules and the tables are under "Paid runs" in `integrations/highlevel-workflows/README.md`.

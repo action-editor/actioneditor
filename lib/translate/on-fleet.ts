@@ -3,6 +3,7 @@ import { browserAiText } from "../i18n/page-text";
 import { ownCloudControlTargets, startOwnCloudControl } from "@/lib/fleet/own-cloud";
 import { OWN_CLOUD_REDIRECT, OWN_SPACE_TURNED_AWAY, ownCloudHeaders, spaceTurnedAway } from "@/lib/fleet/own-cloud-hosts";
 import { controlAuthFor, loadMachines } from "@/lib/fleet/registry";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /** The vision box answers first. Translation runs on the CPU, so it does not take the card from Qwen3-VL. */
@@ -37,7 +38,8 @@ export async function translateOnFleet(input: {
 		redirect: OWN_CLOUD_REDIRECT as RequestRedirect,
 		own: true,
 	}));
-	const machines = await loadMachines(supabase);
+	// A HighLevel workflow machine runs only jobs stamped for it, and a translation carries no stamp.
+	const machines = (await loadMachines(supabase)).filter((m) => !isWorkflowMachineId(m.instanceId));
 	const fleet = machines
 		.filter((m) => m.controlUrl && (m.status === "ready" || m.status === "degraded"))
 		.sort((a, b) => translateMachineRank(a) - translateMachineRank(b))

@@ -4,6 +4,8 @@
  */
 
 const DEFAULT_BASE = "https://api.clore.ai/v1";
+/** A request without an answer ends after this long: the caller has other accounts to look after. */
+const REQUEST_MS = 20_000;
 
 /** Worker HTTP + SSH. Clore replaces the ports object; 3000 must stay mapped. */
 export const CLORE_WORKER_PORTS = {
@@ -45,10 +47,22 @@ export class CloreApiError extends Error {
 		message: string,
 		readonly status: number,
 		readonly body: unknown,
+		/** The request it answers ("/create_order"), and whether Clore answered it with a no. */
+		readonly path = "",
+		readonly refused = false,
 	) {
 		super(message);
 		this.name = "CloreApiError";
 	}
+}
+
+/**
+ * Whether this error means that Clore made no order: it answered create_order, and refused (an empty
+ * balance, a server taken meanwhile). After any other error there may be one: no answer came, Clore had a
+ * fault of its own, or its list does not show the order yet.
+ */
+export function cloreRefusedOrder(e: unknown): boolean {
+	return e instanceof CloreApiError && e.path === "/create_order" && e.refused;
 }
 
 export interface CloreNet {
@@ -144,6 +158,7 @@ export class CloreClient {
 		let res: Response;
 		try {
 			res = await fetch(url, {
+				signal: AbortSignal.timeout(REQUEST_MS),
 				...fetchInit,
 				headers: {
 					auth: this.apiKey,
@@ -156,6 +171,7 @@ export class CloreClient {
 				`Clore network error: ${e instanceof Error ? e.message : String(e)}`,
 				0,
 				null,
+				path,
 			);
 		}
 		const body = await res.json().catch(() => null);
@@ -178,6 +194,9 @@ export class CloreClient {
 				`Clore ${path} → ${res.status}${code != null ? ` code=${code}` : ""}${detail ? ` ${detail}` : ""}`,
 				res.status,
 				body,
+				path,
+				// Code 1 is a fault of Clore's database: the request may have been carried out.
+				res.status < 500 && (res.status >= 400 || code !== 1),
 			);
 		}
 		return body;
@@ -187,13 +206,17 @@ export class CloreClient {
 		const body = (await this.request("/marketplace")) as {
 			servers?: CloreOffer[];
 			offers?: CloreOffer[];
-		};
+		} | null;
+		if (!body) throw new CloreApiError("Clore /marketplace sent no readable answer", 200, null, "/marketplace");
 		return body.servers ?? body.offers ?? [];
 	}
 
 	async myOrders(): Promise<CloreOrder[]> {
-		const body = (await this.request("/my_orders")) as { orders?: CloreOrder[] };
-		return (body.orders ?? []).map(normalizeCloreOrder);
+		const body = (await this.request("/my_orders")) as { code?: unknown; orders?: unknown } | null;
+		// An answer without a list is not an empty list, unless Clore says that all is well (code 0): a machine
+		// missing from the list counts as ended.
+		if (!Array.isArray(body?.orders) && body?.code !== 0) throw new CloreApiError("Clore /my_orders sent no readable answer", 200, null, "/my_orders");
+		return ((body.orders ?? []) as CloreOrder[]).map(normalizeCloreOrder);
 	}
 
 	async wallets(): Promise<CloreWallet[]> {

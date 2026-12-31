@@ -14,12 +14,14 @@ import { syncAvatarLooksFromJob } from "@/lib/avatar/looks";
 import { syncLookComposeFromJob, syncLookPlateFromJob } from "@/lib/pipeline/agent/look-compose-sync";
 import { continueLooksAfterVision, continueLooksAfterAnchor } from "@/lib/pipeline/agent/avatar-look-wake";
 import {
+	dropStagedFiles,
 	finalizeGeneratedMediaResult,
 	generatedPersistSpec,
 	syncAiContentSegmentFromJob,
 } from "@/lib/mcp/persist-generated";
 import { isMeshGenerateTool } from "@/lib/fleet/features";
 import { workerJobWriteGate } from "@/lib/fleet/job-claim";
+import { callForNewJobs } from "@/lib/fleet/job-offer";
 import { authenticateWorker } from "@/lib/fleet/worker-auth";
 import { workerJobAccess } from "@/lib/fleet/worker-job-access";
 import { withOwnTargets } from "@/lib/mcp/job-targets";
@@ -89,6 +91,7 @@ import {
 import { failureCountsAgainstMachine, recordLaneOutcome } from "@/lib/fleet/lane-holds";
 import { laneForTool } from "@/lib/mcp/job-lanes";
 import { checkInRunner } from "@/lib/mcp/job-staleness";
+import { withoutWorkflowStamps, workflowStampsOf } from "@/lib/mcp/workflow-args";
 
 /**
  * PATCH /api/worker/jobs
@@ -192,11 +195,19 @@ export async function PATCH(req: AppRequest) {
 	const supabase = getServiceSupabase();
 	// JOB_LEASES=1 also reads the lane and the lease (lib/mcp/job-leases.ts).
 	const leases = jobLeasesEnabled();
-	const { data: row } = await supabase
-		.from("mcp_jobs")
-		.select(withLeaseColumns(JOB_ROW_COLUMNS, leases) as typeof JOB_ROW_COLUMNS)
-		.eq("id", body.jobId)
-		.maybeSingle();
+	const jobRow = () =>
+		supabase
+			.from("mcp_jobs")
+			.select(withLeaseColumns(JOB_ROW_COLUMNS, leases) as typeof JOB_ROW_COLUMNS)
+			.eq("id", body.jobId)
+			.maybeSingle();
+	const first = await jobRow();
+	const { data: row, error: unread } = first.error ? await jobRow() : first;
+	// "Skipped" would tell the machine that its finished work is dealt with. A start or a check-in is skipped as before:
+	// the machine leaves the job in the queue, or checks in again in a few seconds.
+	if (unread && body.status !== "running") {
+		return Response.json({ ok: false, status: 503, error: "The job could not be read. Send this again." }, { status: 503 });
+	}
 	if (!row) return Response.json({ ok: true, skipped: true });
 	// Whose job it is: a machine writes only jobs it may serve (machine-owner.ts),
 	// so a token cannot finish, fail or take over another user's job by its id,
@@ -275,6 +286,11 @@ export async function PATCH(req: AppRequest) {
 	if (gate.action === "skip") {
 		return Response.json({ ok: true, skipped: true, ...(lost && row?.status === "running" ? { lost: true } : {}) });
 	}
+	// Only the machine that runs a job gives it back. It sends this again when the answer was lost, and another may run the job by then.
+	const givenBack = body.release === true || body.questionYield === true;
+	if (givenBack && (row.status !== "running" || (heldBy && caller && heldBy !== caller))) {
+		return Response.json({ ok: true, skipped: true });
+	}
 	if (Array.isArray(body.spawn) || body.children === true) {
 		if (!row || row.status !== "running" || !heldBy || heldBy !== caller) {
 			return Response.json({ ok: true, skipped: true });
@@ -286,7 +302,8 @@ export async function PATCH(req: AppRequest) {
 				.map((args) => ({
 					user_id: row.user_id as string,
 					tool: row.tool as string,
-					args: { ...args, __parentJobId: body.jobId, __comfyJob: true, __workerOnly: true },
+					// A HighLevel workflow's stamps are its parent row's, never what the machine sends.
+					args: { ...withoutWorkflowStamps(args), ...workflowStampsOf(row.args), __parentJobId: body.jobId, __comfyJob: true, __workerOnly: true },
 					status: "pending",
 					attempts: 0,
 					instance_id: null,
@@ -294,6 +311,7 @@ export async function PATCH(req: AppRequest) {
 			if (!rows.length) return Response.json({ ok: true, spawned: [] });
 			const { data: spawned, error: spawnError } = await supabase.from("mcp_jobs").insert(rows).select("id");
 			if (spawnError) return Response.json({ error: spawnError.message }, { status: 500 });
+			callForNewJobs();
 			return Response.json({ ok: true, spawned: (spawned ?? []).map((r) => r.id as string) });
 		}
 		const { data: children, error: childError } = await supabase
@@ -387,8 +405,16 @@ export async function PATCH(req: AppRequest) {
 	if ((body.status === "done" || body.status === "error") && row.args && typeof row.args === "object") {
 		row.args = await withOwnTargets(supabase, { id: body.jobId, userId: String(row.user_id ?? ""), args: row.args as Record<string, unknown> });
 	}
-	/** Set when a HighLevel workflow job's file could not be kept where its save stamp says: the job fails with this. */
-	let workflowSaveFailure: string | null = null;
+	/** Set when what the machine made could not be kept, a HighLevel workflow's file where its save stamp says or a transcript: the job fails with this. */
+	let saveFailure: string | null = null;
+	const failSave = (why: string) => {
+		saveFailure = why;
+		update.status = "error";
+		update.error = why;
+		update.result = { ok: false, error: why };
+	};
+	/** The files the machine staged. They go once the row is written, or once it says that nobody waits for this finish. */
+	const staged: string[] = [];
 	if (body.status === "done" && body.result != null) {
 		if (row?.tool && generatedPersistSpec(row.tool)) {
 			try {
@@ -401,6 +427,7 @@ export async function PATCH(req: AppRequest) {
 					jobId: body.jobId,
 					// The machine reported this URL: read only its job's staging, or a public address.
 					stagingOnly: true,
+					staged,
 				});
 			} catch (e) {
 				const warning = e instanceof Error ? e.message : String(e);
@@ -408,10 +435,7 @@ export async function PATCH(req: AppRequest) {
 					// A HighLevel workflow's file that is not in its stamp's place: the step failed, and
 					// the row says so (lib/storage/workflow-save.ts). The machine did its work: its own
 					// outcome below stays a success.
-					workflowSaveFailure = warning;
-					update.status = "error";
-					update.error = warning;
-					update.result = { ok: false, error: warning };
+					failSave(warning);
 				} else {
 					update.result =
 						body.result && typeof body.result === "object" && !Array.isArray(body.result)
@@ -442,30 +466,35 @@ export async function PATCH(req: AppRequest) {
 		// row keeps the counts, so the row every pending scan reads stays small.
 		// A chunk whose save failed leaves a gap, and resume restarts there.
 		if (body.status === "running" && body.result !== undefined) update.result = runningJobResult(body.result);
-		try {
-			// A resumed worker sends only the chunks it transcribed; `stored` is
-			// the whole transcript the row got, so the preview counts every word.
-			const stored = await persistTranscribeJob(supabase, {
-				tool: String(row.tool),
-				userId: String(row.user_id ?? ""),
-				args: (row.args ?? {}) as Record<string, unknown>,
-				status: body.status,
-				result: body.result,
-				error: body.error,
-			});
-			if (body.status === "done") {
-				const transcript =
-					stored ??
-					(body.result &&
-					typeof body.result === "object" &&
-					!Array.isArray(body.result)
-						? (body.result as { transcript?: Parameters<typeof transcriptPreview>[0] })
-								.transcript
-						: null);
-				update.result = transcriptPreview(transcript);
+		// A finished transcript is saved at the second try, or the job says that it was not: done would name a transcript that is nowhere.
+		for (let tries = body.status === "done" ? 2 : 1; tries > 0; tries--) {
+			try {
+				// A resumed worker sends only the chunks it transcribed; `stored` is
+				// the whole transcript the row got, so the preview counts every word.
+				const stored = await persistTranscribeJob(supabase, {
+					tool: String(row.tool),
+					userId: String(row.user_id ?? ""),
+					args: (row.args ?? {}) as Record<string, unknown>,
+					status: body.status,
+					result: body.result,
+					error: body.error,
+				});
+				if (body.status === "done") {
+					const transcript =
+						stored ??
+						(body.result &&
+						typeof body.result === "object" &&
+						!Array.isArray(body.result)
+							? (body.result as { transcript?: Parameters<typeof transcriptPreview>[0] })
+									.transcript
+							: null);
+					update.result = transcriptPreview(transcript);
+				}
+				break;
+			} catch (e) {
+				console.warn("[worker/jobs] transcribe persist failed", e);
+				if (body.status === "done" && tries === 1) failSave(`The transcript could not be saved: ${e instanceof Error ? e.message : String(e)}`);
 			}
-		} catch (e) {
-			console.warn("[worker/jobs] transcribe persist failed", e);
 		}
 	}
 	if (row?.tool === "source_search_vision" && body.status === "done") {
@@ -502,13 +531,14 @@ export async function PATCH(req: AppRequest) {
 			jobId: body.jobId,
 			owner: caller,
 			epoch: finishEpoch,
-			status: body.status === "error" || workflowSaveFailure ? "error" : "done",
+			status: body.status === "error" || saveFailure ? "error" : "done",
 			result: fields.result,
-			error: workflowSaveFailure ?? (typeof body.error === "string" ? body.error : null),
+			error: saveFailure ?? (typeof body.error === "string" ? body.error : null),
 			durationMs: leaseDurationMs(body.duration_ms),
 		});
 		if ("error" in finished || finished.state !== "ok") await discardJobResult(supabase, stored?.ref);
 		if ("error" in finished) return Response.json({ error: finished.error }, { status: 500 });
+		await dropStagedFiles(supabase, String(row.user_id), staged);
 		if (finished.state !== "ok") {
 			const reply = finishStateReply(finished.state);
 			return Response.json(reply.body, { status: reply.status });
@@ -525,10 +555,12 @@ export async function PATCH(req: AppRequest) {
 			.eq("id", body.jobId)
 			.in("status", finishedWhilePaused ? ["paused"] : gate.statuses);
 		if (body.adoptFrom) write = write.eq("instance_id", body.adoptFrom);
+		if (givenBack && heldBy) write = write.eq("instance_id", heldBy);
 		if (leases && body.adoptFrom) write = write.or(`lease_until.is.null,lease_until.lt.${nowIso}`);
 		const { data: written, error } = await write.select("id").maybeSingle();
 		if ((error || !written) && stored?.ref) await discardJobResult(supabase, stored.ref);
 		if (error) return Response.json({ error: error.message }, { status: 500 });
+		await dropStagedFiles(supabase, String(row.user_id), staged);
 		if (!written) return Response.json({ ok: true, skipped: true });
 	}
 	// A user's own device failed a heavy job for an environmental reason: count
@@ -811,6 +843,14 @@ export async function PATCH(req: AppRequest) {
 				error: String(body.error ?? ""),
 				progress: row.progress,
 			});
+		}
+		if (saveFailure && isSaladTranscribeTool(String(row.tool))) {
+			// The file's own row, which still says "processing".
+			await syncDomainOnJobEnd(
+				supabase,
+				{ id: body.jobId, tool: String(row.tool), user_id: String(row.user_id ?? ""), args: row.args as Record<string, unknown> },
+				{ status: "error", error: saveFailure },
+			);
 		}
 		if (body.status === "done" && row?.tool) {
 			// A job that finished here takes back the `fail` an earlier job wrote (capability-outcome.ts).

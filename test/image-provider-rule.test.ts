@@ -4,8 +4,11 @@
  * The rule is pure (lib/mcp/image-provider-rule.ts); the rest is source-level,
  * checking the relay applies it to both image tools, the fleet classifiers let
  * a chrome animation reach the tab, the tool definitions say so, and the editor
- * hides its Local tab on a plan that includes Comfy.
+ * hides its Local tab on a plan that includes Comfy. What no picture or scene may
+ * be asked to show, and the account's nudity level, run through the relay itself:
+ * they hold for a HighLevel workflow's job too.
  */
+import "./helpers/shared-location";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,12 +16,14 @@ import { test } from "node:test";
 
 import { isChromeImageGen } from "../lib/fleet/browser-editor-replica";
 import { shouldStampComfyJob } from "../lib/fleet/features";
+import { workflowMachineArgs, workflowPoolId } from "../lib/fleet/workflow-stamp";
 import { fleetFeatureForJob } from "../lib/job/requirements";
 import type { DeviceCapabilities } from "../lib/mcp/device-capability-routing";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { validateToolArgs } from "../lib/mcp/validate-args";
 import { IMAGE_EDIT_IS_COMPOSE, providerRefusal, resolveImageProvider, tabCanGenerate, wantsImageEdit } from "../lib/mcp/image-provider-rule";
 import { readSource } from "./helpers/read-source";
+import { type DbRow, restDatabase, TEST_SUPABASE_URL } from "./helpers/route-call";
 
 const ROOT = process.cwd();
 const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
@@ -148,4 +153,46 @@ test("the user's own GPU machine takes pictures and animations on any plan, befo
 	assert.match(relay, /ownMachineTakes\(\s*await loadMachinesFor\(supabase, opts\.userId\),\s*\{ userId: opts\.userId, tool: opts\.tool, args: opts\.args \},\s*"",\s*now,\s*\)/);
 	assert.match(relay, /resolveImageProvider\(\{ tool: opts\.tool, requested, entitled, trialLeft, enforced, devices, ownMachine \}\)/);
 	assert.match(relay, /if \(!entitled && enforced && !ownMachine\)/);
+});
+
+test("a HighLevel workflow's picture or scene is refused for what every other is, and checked as strictly", async () => {
+	Object.assign(process.env, { PUBLIC_SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service-role", GHL_WORKFLOW_ACTION_SECRET: "workflow-secret-for-tests" });
+	const { dispatchBrowserJob } = await import("../lib/mcp/relay");
+	const realFetch = globalThis.fetch;
+	const stamped = workflowMachineArgs(workflowPoolId("clore", "media", "company", "co1"), "u1");
+	const scene = { characters: [{ id: "a", name: "A", description: "a woman in a red coat" }] };
+	const refused = /^Child-related prompts are not allowed for (image|video) generation\.$/;
+	/** What the relay said and what it queued, for an account with this nudity level. */
+	const send = async (tool: string, args: DbRow, level?: string) => {
+		const tables: Record<string, DbRow[]> = {
+			mcp_jobs: [],
+			device_ai_preferences: level ? [{ user_id: "u1", browser_ai: { nudenetCloud: level }, updated_at: "2026-12-29T00:00:00Z" }] : [],
+		};
+		restDatabase(tables);
+		const said = await dispatchBrowserJob({ userId: "u1", tool, args, handoff: true, claimTimeoutMs: 0 } as never).then(
+			() => "queued",
+			(err: Error & { status?: number }) => `${err.status} ${err.message}`,
+		);
+		return { said, queued: tables.mcp_jobs.map((r) => r.args as DbRow) };
+	};
+	try {
+		for (const stamp of [stamped, {}]) {
+			for (const [tool, args] of [
+				["editor_generate_image", { prompt: "a child on a beach" }],
+				["editor_compose_image", { prompt: "a child on a beach", refs: ["https://files.test/a.png"] }],
+				["editor_animate_scene", { ...scene, prompt: "a child on a beach", segments: [{ speaker: "a", text: "Hello" }] }],
+			] as Array<[string, DbRow]>) {
+				const { said, queued } = await send(tool, { ...args, ...stamp });
+				assert.match(said.replace(/^400 /, ""), refused, `${tool}: ${said}`);
+				assert.deepEqual(queued, [], tool);
+			}
+		}
+		for (const tool of ["editor_generate_image", "editor_compose_image"]) {
+			const args = { prompt: "a red cube on a table", refs: ["https://files.test/a.png"], ...stamped };
+			assert.deepEqual((await send(tool, args, "strict")).queued.map((a) => a.__nudenetStrict), [true], tool);
+			assert.deepEqual((await send(tool, args)).queued.map((a) => a.__nudenetStrict), [undefined], tool);
+		}
+	} finally {
+		globalThis.fetch = realFetch;
+	}
 });

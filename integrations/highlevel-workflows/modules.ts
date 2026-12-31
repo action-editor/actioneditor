@@ -8,6 +8,7 @@
  * site's GHL_WORKFLOW_ACTION_SECRET: never filled in here, the owner pastes it.
  */
 
+import { siteName } from "@/lib/site/name";
 import { ACTION_BRANCHES, ACTIONS, TRIGGERS } from "./catalog";
 
 export const WORKFLOW_SECRET_HEADER_NAME = "X-AE-Workflow-Secret";
@@ -57,8 +58,11 @@ export interface WorkflowModules {
 	actions: ActionModule[];
 }
 
-export function workflowModules(siteAddress: string): WorkflowModules {
+/** `name`: what the steps call this site, as their choices do (options.ts). */
+export function workflowModules(siteAddress: string, name = siteName()): WorkflowModules {
 	const site = siteAddress.replace(/\/+$/, "");
+	// HighLevel's portal refuses a text that names HighLevel, so a site with such a name keeps the catalog's own words.
+	const named = (text: string) => (/highlevel|\bghl\b/i.test(name) ? text : text.replaceAll("Action Editor", () => name));
 	const optionsUrl = (source: string) => `${site}/api/highlevel-workflows/options?source=${source}`;
 	return {
 		site,
@@ -66,7 +70,7 @@ export function workflowModules(siteAddress: string): WorkflowModules {
 		triggers: TRIGGERS.map((t) => ({
 			key: t.key,
 			name: t.name,
-			description: t.description,
+			description: named(t.description),
 			subscriptionUrl: `${site}/api/highlevel-workflows/subscriptions`,
 			filters: t.filters.map((f) => ({
 				field: f.field,
@@ -80,7 +84,7 @@ export function workflowModules(siteAddress: string): WorkflowModules {
 		actions: ACTIONS.map((a) => ({
 			key: a.key,
 			name: a.name,
-			description: a.description,
+			description: named(a.description),
 			url: `${site}/api/highlevel-workflows/actions?action=${a.key}`,
 			pauseExecution: !!a.long,
 			branches: ACTION_BRANCHES.map((b) => ({ id: b.id, name: b.name })),
@@ -91,7 +95,7 @@ export function workflowModules(siteAddress: string): WorkflowModules {
 				required: !!f.required,
 				...(f.options ? { options: f.options } : {}),
 				...(f.dynamic ? { optionsUrl: optionsUrl(f.dynamic) } : {}),
-				...(f.help ? { help: f.help } : {}),
+				...(f.help ? { help: named(f.help) } : {}),
 			})),
 			sampleResponse: { ok: true, branchId: "done", reason: "", ...a.sample },
 		})),

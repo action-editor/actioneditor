@@ -65,8 +65,8 @@
 	},
 	"whichAnswers": "Quelle clé est utilisée",
 	"whichOwn": "Votre propre travail : la clé de ce navigateur tant que cet onglet est ouvert, sinon votre clé sur ce site.",
-	"whichWorkflows": "Workflows HighLevel : ils démarrent sans personne de connecté, donc un administrateur choisit la clé : une clé ajoutée pour cet emplacement ou l'agence, ou sa propre clé (« Exécuter … avec ma clé »). Le choix de cet emplacement l'emporte sur celui de l'agence. Supprimer votre clé arrête les workflows qui l'utilisent.",
-	"workflowsElsewhere": "Les workflows HighLevel utilisent les clés de l'emplacement ou de l'agence, ajoutées sur la page Paramètres d'Action Editor dans HighLevel.",
+	"whichWorkflows": "Workflows HighLevel : ils démarrent sans personne de connecté, donc un administrateur choisit la clé : une clé ajoutée pour cet emplacement ou l'agence, ou sa propre clé (« Exécuter … avec ma clé »). Le choix de cet emplacement l'emporte sur celui de l'agence. Supprimer votre clé arrête les workflows qui l'utilisent. Une étape n'utilise l'IA de {site} que si elle choisit une exécution payante que l'agence a activée.",
+	"workflowsElsewhere": "Les workflows HighLevel utilisent les clés de l'emplacement ou de l'agence, ajoutées sur la page Paramètres de {site} dans HighLevel. Une étape n'utilise l'IA de {site} que si elle choisit une exécution payante que l'agence a activée.",
 	"machines": "Les clés Hugging Face, SaladCloud et des autres machines servent seulement à démarrer et payer des machines. Quand le travail sur une machine a besoin d'une clé IA, la machine la demande à ce site, et ce site appelle le fournisseur : la clé ne quitte jamais l'endroit où elle est gardée.",
 	"fieldApiKey": "Clé API",
 	"checkField": "Vérifiez le champ {field}.",
@@ -129,7 +129,8 @@
 	},
 	"usage": {
 		"none": "Workflows, 30 derniers jours : aucun appel pour l'instant.",
-		"line": "Workflows, 30 derniers jours : {calls, plural, one {# appel} other {# appels}} · {input} tokens en entrée · {output} tokens en sortie"
+		"line": "Workflows, 30 derniers jours : {calls, plural, one {# appel} other {# appels}} · {input} tokens en entrée · {output} tokens en sortie",
+		"lineAtLeast": "Workflows, 30 derniers jours : au moins {calls, plural, one {# appel} other {# appels}} · {input} tokens en entrée · {output} tokens en sortie"
 	},
 	"signedIn": "Connecté à {name}.",
 	"bucketFailed": "Son bucket pour enregistrer les tâches n'a pas pu être créé : {reason}",

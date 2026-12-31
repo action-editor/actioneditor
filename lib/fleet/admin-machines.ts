@@ -6,6 +6,7 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { holdsInForce, type LaneHold } from "./lane-holds";
+import { lastHeardAt } from "./quiet";
 
 export interface AdminMachine {
 	instanceId: string;
@@ -40,15 +41,16 @@ function failuresOf(raw: unknown): Record<string, number> {
 }
 
 /** Pure: a worker_instances row as the admin page shows it. */
-export function adminMachineFromRow(row: Record<string, unknown>): AdminMachine {
+export function adminMachineFromRow(row: Record<string, unknown>, now = Date.now()): AdminMachine {
 	const text = (v: unknown) => (typeof v === "string" && v.trim() ? v : null);
+	const heard = lastHeardAt(row, now);
 	return {
 		instanceId: String(row.instance_id ?? ""),
 		provider: text(row.provider),
 		status: text(row.status),
 		notes: text(row.notes),
 		gpuModel: text(row.gpu_model),
-		lastSeenAt: text(row.last_seen_at),
+		lastSeenAt: heard ? new Date(heard).toISOString() : null,
 		holds: holdsInForce(row.held_lanes, { instanceId: String(row.instance_id ?? ""), provider: text(row.provider) }),
 		failures: failuresOf(row.lane_failures),
 	};
@@ -69,7 +71,7 @@ export async function loadAdminMachines(
 ): Promise<{ machines: AdminMachine[]; failedJobs: AdminFailedJob[] }> {
 	const { data: rows, error } = await db
 		.from("worker_instances")
-		.select("instance_id, provider, status, notes, gpu_model, last_seen_at, held_lanes, lane_failures")
+		.select("*")
 		.neq("status", "terminated")
 		.limit(200);
 	if (error) throw new Error(error.message);
@@ -83,7 +85,7 @@ export async function loadAdminMachines(
 		.order("updated_at", { ascending: false })
 		.limit(FAILED_JOBS_LIMIT);
 	return {
-		machines: sortAdminMachines((rows ?? []).map((r) => adminMachineFromRow(r as Record<string, unknown>))),
+		machines: sortAdminMachines((rows ?? []).map((r) => adminMachineFromRow(r as Record<string, unknown>, now))),
 		failedJobs: (jobs ?? []).map((j) => ({
 			id: String(j.id),
 			tool: String(j.tool),

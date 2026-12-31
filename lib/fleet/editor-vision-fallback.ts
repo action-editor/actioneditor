@@ -37,6 +37,7 @@ import { browserEditorModelReady, isFullEditor } from "./browser-editor-replica"
 import { featurePasses } from "./features";
 import { pinnedSinceMs, type SoftPinEnv, softPinMs } from "./retry-pin";
 import { type MachineView, PRESENCE_WINDOW_MS, type PendingJob } from "./types";
+import { workflowJobAllowed } from "./workflow-stamp";
 
 /** The eight vision tools the editor's Chrome answers. */
 export const EDITOR_VISION_TOOLS: readonly string[] = [
@@ -239,7 +240,7 @@ function pinnedElsewhere(args: Record<string, unknown>, instanceId: string): boo
 
 export interface EditorVisionStampInput {
 	machine: EditorVisionMachine;
-	job: Pick<PendingJob, "id" | "tool" | "args" | "createdAt">;
+	job: Pick<PendingJob, "id" | "tool" | "args" | "createdAt"> & Partial<Pick<PendingJob, "userId">>;
 	machines: EditorVisionMachine[];
 	now: number;
 	/**
@@ -293,7 +294,8 @@ export function shouldStampEditorVision(input: EditorVisionStampInput): boolean 
 	const age = now - job.createdAt;
 	if (!(age >= EDITOR_VISION_GRACE_MS)) return false;
 	if (pinnedElsewhere(job.args, machine.instanceId)) return false;
-	const answerers = visionAnswerers(job, machines, now);
+	// A HighLevel workflow's job is answered only by the machines its stamp names, and a workflow machine answers no other.
+	const answerers = visionAnswerers(job, machines, now).filter((m) => workflowJobAllowed(m, job.args, job.userId, now));
 	// A replica that answers it gets the first EDITOR_VISION_SPILL_MS; after
 	// that the editor's Chrome may take it too, idle-looking replica or not.
 	if (answerers.length > 0 && !(age >= EDITOR_VISION_SPILL_MS)) return false;

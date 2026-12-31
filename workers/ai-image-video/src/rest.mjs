@@ -4,8 +4,9 @@
  *   GET  /healthz                     liveness
  *   GET  /readyz                      readiness (browser reachable + GPU verified
  *                                     when WORKER_GPU=1)
- *   POST /control/wake               (control token) the site sent a job: answer
- *                                    `received: true` now, then claim it
+ *   POST /control/wake               (control token) the site sent a job, or sees
+ *                                    whether it reaches this box: answer
+ *                                    `received: true` now, then ask for work
  *   POST /control/ensure-worker       (control token) spin up a user's context
  *                                     for the relay-drain fallback path
  *   POST /control/recycle            (control token) close idle Chrome; `{ force: true }`
@@ -348,6 +349,7 @@ export function createRestApp(pool) {
 
 	// ── Control: the site sent a job (lib/fleet/job-offer.ts) ────────────────
 	// Answer at once; the claim that follows is what tells the site the job is ours.
+	// The call also ends a time in which the box asks for nothing (wake-cadence.mjs).
 	app.post("/control/wake", requireControl, (_req, res) => {
 		controlWake?.();
 		res.json({ received: true, instanceId: config.instanceId, gpuMode: getGpuMode() });

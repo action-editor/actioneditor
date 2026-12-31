@@ -209,6 +209,24 @@ test("AI asked for some platforms only writes those layers and keeps General", a
 	assert.equal(resolvePost({ source_video_url: "https://cdn.example.com/v.mp4", social_meta: out }, "tiktok", {}, undefined, "t").text, "General caption");
 });
 
+test("which platforms a run gave a caption to, under the names the app uses", async () => {
+	const { captionedPlatforms, withAiCopy } = await import("../lib/posting/copy");
+	const written = [
+		{ platform: "tiktok", description: "Said", tags: [] },
+		{ platform: "google", description: "Local" },
+		{ platform: "youtube", title: "A title alone", description: "  ", tags: ["left"] },
+	];
+	assert.deepEqual(captionedPlatforms({ platforms: written }), ["tiktok", "google_business"]);
+	assert.deepEqual(captionedPlatforms({}), []);
+	// Asked for by another of its names, it is still the one platform that was written: General stays.
+	const local = { platforms: [{ platform: "google_business", description: "Local", tags: [] }] };
+	const meta = writeCopy({}, { ...base, platforms: { tiktok: { caption: "For TikTok" }, google_business: { caption: "Before" } } });
+	const out = readCopy(withAiCopy(meta, local, { platforms: ["google"] }));
+	assert.deepEqual([out.general.caption, out.platforms?.tiktok?.caption, out.platforms?.google_business?.caption], ["General caption", "For TikTok", "Local"]);
+	const alone = readCopy(withAiCopy({ platforms: [{ platform: "google_business", description: "Before" }] }, local, { platforms: ["google"] }));
+	assert.equal(alone.general.caption, "Local", "nothing but the asked platform is there: it is General");
+});
+
 test("old-key writers are settled into the layers, and a stale settings title never beats the layer's", async () => {
 	const { settleCopy } = await import("../lib/posting/copy");
 	const legacy = { platforms: [{ platform: "youtube", title: "Old", description: "Legacy", tags: ["l"] }], platform_settings: { youtube: { title: "Old" } } };

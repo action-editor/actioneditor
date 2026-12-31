@@ -31,3 +31,5 @@ Add a migration to `supabase/migrations/` with a version later than every other 
 ## Tests
 
 `test/helpers/schema-sql.ts` reads tables, columns, indexes and functions out of `schema.sql` for tests that check the code against the database's shape. `test/setup-upgrades.test.ts` checks that every migration is newer than the schema file and has a version of its own.
+
+`test/sql/run.sh` runs the functions that hold the money rules of paid runs (`test/sql/checked.mjs` names them) on a throwaway Postgres on this computer: what each answers and writes, and many calls at the same moment. It also checks what deleting an account leaves of the HighLevel connections it was on (`test/sql/location-accounts.sql`). It then writes a mark of each function, and of the tables they work on, to `test/sql/checked.json`. The unit tests have no Postgres, so `test/sql-checked.test.ts` compares the marks and fails when one of them was changed since: run the script again. In the unit tests, `test/helpers/paid-runs-db.ts` plays the two functions that put a run's price aside, with the same rules.

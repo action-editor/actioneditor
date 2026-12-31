@@ -566,7 +566,7 @@ test("the v2 list: no one-render-per-user rule; prerequisites, not_before and wa
 function fakeSupabase(reply: { data: unknown; error: { message: string } | null }) {
 	const calls: Array<[string, ...unknown[]]> = [];
 	const chain: Record<string, unknown> = {};
-	for (const op of ["select", "eq", "in", "limit", "update"]) {
+	for (const op of ["select", "eq", "in", "is", "limit", "update"]) {
 		chain[op] = (...args: unknown[]) => {
 			calls.push([op, ...args]);
 			return chain;
@@ -594,7 +594,7 @@ test("the v2 list reads the user's live rows with their lane columns", async () 
 		],
 		error: null,
 	});
-	const { items, columns } = await loadPageJobQueue(db.client, USER);
+	const { items, columns } = await loadPageJobQueue(db.client, USER, "");
 	assert.deepEqual(items.map((i) => i.id), ["a", "b"]);
 	assert.deepEqual(columns.get("a"), { lane: "editor", runnerKinds: ["box_chrome", "tab"], notBefore: null, waitOnJobId: null });
 	assert.deepEqual(columns.get("b"), { lane: null, runnerKinds: null, notBefore: null, waitOnJobId: null }, "a row the trigger never filled");
@@ -602,7 +602,7 @@ test("the v2 list reads the user's live rows with their lane columns", async () 
 	assert.match(String(db.calls[1]?.[1]), /lane, runner_kinds, not_before, wait_on_job_id/);
 	assert.deepEqual(db.calls[2], ["eq", "user_id", USER]);
 	assert.deepEqual(db.calls[3], ["in", "status", ["pending", "running", "paused"]]);
-	await assert.rejects(loadPageJobQueue(fakeSupabase({ data: null, error: { message: "boom" } }).client, USER), /boom/);
+	await assert.rejects(loadPageJobQueue(fakeSupabase({ data: null, error: { message: "boom" } }).client, USER, ""), /boom/);
 });
 
 // ─── The server: renew ──────────────────────────────────────────────────────
@@ -827,7 +827,7 @@ test("the route: v1 untouched without the flag, the RPC claim with the realm che
 	const route = read("app/api/mcp/jobs/route.ts");
 	// GET: the page says who it is; anyone not on v2 gets today's list.
 	assert.match(route, /const page = await resolvePageClaimer\(supabase, pageIdentityFromSearch\(request\.nextUrl\.searchParams\)\);/);
-	assert.match(route, /const items = forThisPage\(\(await loadLiveJobQueue\(supabase, userId\)\)\.items\);\s*claimable = pendingClaimable\(items, items\);/);
+	assert.match(route, /const items = forThisPage\(\(await loadLiveJobQueue\(supabase, userId, onMachine\)\)\.items\);\s*claimable = pendingClaimable\(items, items\);/);
 	assert.match(route, /claimable = pageClaimable\(forThisPage\(queue\.items\), queue\.columns, Date\.now\(\)\);/);
 	assert.match(route, /return Response\.json\(\{ jobs, claimV2: pageClaimV2Reply\(page\) \}\);/);
 	// POST: only a relay that sends claimV2, and only after every realm check.

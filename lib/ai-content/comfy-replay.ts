@@ -9,6 +9,7 @@ import { insertSegment, updateSegment } from "@/lib/ai-content/generations";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
 import { McpToolError, type SupabaseService } from "@/lib/mcp/types";
 import { LANDS_ON_CLIP_ARG } from "@/lib/mcp/workflow";
+import { withoutWorkflowStamps } from "@/lib/mcp/workflow-args";
 
 const SCENE_MAX_LONG = 832;
 const SCENE_MAX_SHORT = 480;
@@ -186,7 +187,8 @@ function resolveCanvas(source: ReplaySource, canvas: ReplayCanvas): {
 
 /**
  * Pinned job args. Steps, cfg, and scheduler are not copied — the worker
- * still derives those from quality and the box.
+ * still derives those from quality and the box. Nor are a HighLevel workflow's
+ * stamps: they were for that step's job, and a replay is the person's own.
  */
 export function buildReplayArgs(
 	source: ReplaySource,
@@ -195,7 +197,7 @@ export function buildReplayArgs(
 	const seed = positiveInt(source.recipe.seed);
 	if (!seed) throw new McpToolError("This generation has no seed to replay.", 400);
 	const size = resolveCanvas(source, canvas);
-	const args: Record<string, unknown> = { ...source.args };
+	const args: Record<string, unknown> = { ...withoutWorkflowStamps(source.args) };
 	delete args.steps;
 	delete args.cfg;
 	delete args.scheduler;

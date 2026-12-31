@@ -109,7 +109,10 @@ export interface DeviceCapabilities {
 	 * routing off exactly when the worker is awake and ready to take the work.
 	 */
 	headless?: boolean;
-	/** Cloud worker instance hosting this session (occupancy attribution). */
+	/**
+	 * Cloud worker instance hosting this session. Kept with the row only for a HighLevel workflow
+	 * machine, from the page's signed session (app/api/presence/route.ts).
+	 */
 	instanceId?: string;
 	/**
 	 * Short side (px) of the largest frame this device's H.264 encoder actually

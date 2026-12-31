@@ -114,7 +114,7 @@ export function StoragePreferencesSection({
 							value={prefs.preferred_storage}
 							disabled={saving}
 							onChange={(e) => void save({ preferred_storage: e.target.value as Preference })}
-							style={{ padding: "6px 8px", borderRadius: "var(--radius-3)", border: "1px solid var(--gray-a6)", fontSize: "var(--font-size-13px)" }}
+							style={{ minWidth: 0, maxWidth: "100%", padding: "6px 8px", borderRadius: "var(--radius-3)", border: "1px solid var(--gray-a6)", fontSize: "var(--font-size-13px)" }}
 						>
 							<option value="ghl">{t("optGhl")}</option>
 							<option value="auto">
@@ -132,7 +132,7 @@ export function StoragePreferencesSection({
 								onChange={(e) =>
 									void save({ preferred_ghl_location_id: e.target.value === "" ? null : e.target.value })
 								}
-								style={{ padding: "6px 8px", borderRadius: "var(--radius-3)", border: "1px solid var(--gray-a6)", fontSize: "var(--font-size-13px)" }}
+								style={{ minWidth: 0, maxWidth: "100%", padding: "6px 8px", borderRadius: "var(--radius-3)", border: "1px solid var(--gray-a6)", fontSize: "var(--font-size-13px)" }}
 							>
 								<option value="">
 									{prefs.linked_ghl_locations.length === 1 ? t("onlyLocation") : t("autoPick")}

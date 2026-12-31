@@ -35,14 +35,17 @@ import {
 
 import { isOwnCloudProvider } from "./own-cloud-hosts";
 import { heldLanesOf } from "./lane-holds";
-import { machineMayServeUser } from "./machine-owner";
+import { machineMayServeUser, workflowTargetsOf } from "./machine-owner";
+import { lastHeardAt } from "./quiet";
 import { withSpaceBorrowers } from "./shared-space";
+import { isWorkflowMachineId } from "./workflow-stamp";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
 
 export function asMachine(
 	row: Record<string, unknown>,
 	features: Record<string, FeatureStatus>,
+	now = Date.now(),
 ): MachineView {
 	return {
 		instanceId: String(row.instance_id),
@@ -54,9 +57,13 @@ export function asMachine(
 		maxContexts: Number(row.max_contexts) || 1,
 		gpuMode: (row.gpu_mode as GpuMode) || "idle",
 		contexts: Number(row.contexts) || 0,
-		lastSeenAt: row.last_seen_at
-			? new Date(String(row.last_seen_at)).getTime()
-			: 0,
+		lastSeenAt: lastHeardAt(row, now),
+		...("quiet_until" in row
+			? {
+					quietUntil: row.quiet_until ? new Date(String(row.quiet_until)).getTime() : null,
+					reachedAt: row.reached_at ? new Date(String(row.reached_at)).getTime() : null,
+				}
+			: {}),
 		priceUsdPerHour:
 			row.price_usd_per_hour != null ? Number(row.price_usd_per_hour) : null,
 		gpuModel: (row.gpu_model as string | null) ?? null,
@@ -191,6 +198,15 @@ export function syntheticSaladMachine(): MachineView | null {
 	};
 }
 
+/**
+ * How a seat's row names its person. One has a seat per class among this site's machines, and one of their own in each
+ * group of HighLevel workflow machines that share work: with a single row for both, the seat a workflow step takes
+ * would end the seat their open page holds on another machine, and that machine would look free to the next person.
+ */
+function seatHolder(userId: string, instanceId: string): string {
+	return isWorkflowMachineId(instanceId) ? `${workflowTargetsOf(instanceId).at(-1)}/${userId}` : userId;
+}
+
 export async function loadOccupancy(
 	supabase: ServiceClient,
 	now = Date.now(),
@@ -202,7 +218,7 @@ export async function loadOccupancy(
 		);
 	return (data ?? [])
 		.map((r) => ({
-			userId: r.user_id as string,
+			userId: (r.user_id as string).slice((r.user_id as string).lastIndexOf("/") + 1),
 			instanceId: r.instance_id as string,
 			occupying: r.occupying === true,
 			assignedAt: r.assigned_at
@@ -298,6 +314,8 @@ export function listReadyMachinesFrom(
 	now = Date.now(),
 ): MachineView[] {
 	return machines.filter((m) => {
+		// A HighLevel workflow machine takes only jobs stamped for it.
+		if (isWorkflowMachineId(m.instanceId)) return false;
 		if (!acceptsNewUsers(m)) return false;
 		if (now - m.lastSeenAt > PRESENCE_WINDOW_MS) return false;
 		// Comfy holds the GPU with contexts=0 — not a free Chrome slot.
@@ -336,21 +354,37 @@ export function pickMachine(opts: {
 	});
 }
 
+/**
+ * Whether a machine was turned off or is gone. A HighLevel workflow machine that is to be cancelled is turned off first,
+ * and is cancelled once the job it runs is over. Null when that could not be read.
+ */
+export async function machineIsOff(supabase: ServiceClient, instanceId: string): Promise<boolean | null> {
+	const { data, error } = await supabase.from("worker_instances").select("enabled, status").eq("instance_id", instanceId).maybeSingle();
+	if (error) return null;
+	return !data || data.enabled === false || data.status === "terminated";
+}
+
+/**
+ * `quietUntil`: the machine's as it was read before the call that failed. One that asked since is up, and
+ * its row then holds another time: it is left alone. Without it the machine is marked whatever its row says.
+ */
 export async function markUnhealthy(
 	instanceId: string,
 	reason: string,
 	supabase?: ServiceClient,
+	quietUntil?: number | null,
 ): Promise<void> {
 	const db = supabase ?? getServiceSupabase();
-	await db
-		.from("worker_instances")
-		.update({
-			status: "unhealthy",
-			notes: reason.slice(0, 2000),
-			updated_at: new Date().toISOString(),
-		})
-		.eq("instance_id", instanceId)
-		.neq("status", "terminated");
+	const down = { status: "unhealthy", notes: reason.slice(0, 2000), updated_at: new Date().toISOString() };
+	const unheard = { quiet_until: null, reached_at: null };
+	if (quietUntil !== undefined) {
+		const row = db.from("worker_instances").update({ ...down, ...unheard }).eq("instance_id", instanceId).neq("status", "terminated");
+		await (quietUntil === null ? row.is("quiet_until", null) : row.eq("quiet_until", new Date(quietUntil).toISOString()));
+		return;
+	}
+	await db.from("worker_instances").update(down).eq("instance_id", instanceId).neq("status", "terminated");
+	// Written apart, and a failure is left at that: a database that was not updated yet lacks these columns.
+	await db.from("worker_instances").update(unheard).eq("instance_id", instanceId);
 }
 
 /** Fields that make `isLiveOccupancy` false and start the release hold. */
@@ -409,7 +443,7 @@ export async function applyOccupancyUpdates(
 		if (u.op === "yield") {
 			await db.from("worker_user_assignments").upsert(
 				{
-					user_id: u.userId,
+					user_id: seatHolder(u.userId, u.instanceId),
 					instance_id: u.instanceId,
 					job_class: jobClass,
 					occupying: false,
@@ -429,14 +463,14 @@ export async function applyOccupancyUpdates(
 					jobs_served_this_turn: u.jobsServedThisTurn,
 					updated_at: nowIso,
 				})
-				.eq("user_id", u.userId)
+				.eq("user_id", seatHolder(u.userId, u.instanceId))
 				.eq("instance_id", u.instanceId)
 				.eq("job_class", jobClass);
 			continue;
 		}
 		await db.from("worker_user_assignments").upsert(
 			{
-				user_id: u.userId,
+				user_id: seatHolder(u.userId, u.instanceId),
 				instance_id: u.instanceId,
 				job_class: jobClass,
 				occupying: true,
@@ -455,6 +489,11 @@ export function controlAuthFor(
 	return machine.controlToken || process.env.SALAD_CONTROL_TOKEN || null;
 }
 
+/**
+ * The person's live seat, for the class asked or the most interactive one. A seat on a HighLevel
+ * workflow machine is left out: a workflow step of theirs runs there, and nothing else may, so no
+ * other work of theirs is pinned to it, and their page there is not reopened or closed.
+ */
 export function liveOccupancyForUser(
 	occupancy: OccupancyRow[],
 	userId: string,
@@ -462,7 +501,10 @@ export function liveOccupancyForUser(
 	jobClass?: JobClass,
 ): OccupancyRow | null {
 	const live = occupancy.filter(
-		(r) => r.userId === userId && isLiveOccupancy(r, now),
+		(r) =>
+			r.userId === userId &&
+			!isWorkflowMachineId(r.instanceId) &&
+			isLiveOccupancy(r, now),
 	);
 	if (jobClass) {
 		return live.find((r) => occupancyClass(r) === jobClass) ?? null;

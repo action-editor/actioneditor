@@ -20,6 +20,7 @@ import {
 	requiredMachineFeature,
 	featurePasses,
 } from "../lib/fleet/features";
+import { tabsTurnIsOver } from "../lib/fleet/quiet";
 import { deviceCanHandle, toolDemand } from "../lib/mcp/device-capability-routing";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -93,11 +94,11 @@ test("image gen is a Comfy job with or without a ready box: no Chrome draws a pi
 		]),
 		"llm_qwen38_vision",
 	);
-	const pending = read("app/api/worker/pending/route.ts");
-	assert.match(pending, /isSidecarTool/);
-	assert.match(pending, /__workerOnly === true/);
-	assert.match(pending, /__comfyJob === true/);
-	assert.match(pending, /cutoffMs/);
+	// Work no tab runs is a machine's at once; any other job waits 15 s for the person's tab.
+	const now = Date.now();
+	const turn = (tool: string, args: Record<string, unknown>, seconds: number) => tabsTurnIsOver({ tool, args, created_at: new Date(now - seconds * 1000).toISOString() }, now);
+	assert.deepEqual([turn("media_understand", {}, 1), turn("narrate", { __workerOnly: true }, 1), turn("narrate", { __comfyJob: true }, 1)], [true, true, true]);
+	assert.deepEqual([turn("narrate", {}, 14), turn("narrate", {}, 16)], [false, true]);
 });
 
 test("mesh and scene are always Comfy and never satisfied by a local GPU", () => {

@@ -34,6 +34,22 @@ scheduler: one live occupancy per (user, job class), round-robin by `last_served
 after a quantum. `ensureCloudWorker` is keep-alive only. Jobs are claimed
 atomically (`mcp_jobs` `UPDATE … WHERE status='pending'`).
 
+**How a box asks for work.** The drain loop asks `/api/worker/pending` every 15 s
+and reports to `/api/worker/heartbeat` every 15 s. A box with nothing to do (no
+job, no edit open, no ComfyUI prompt, no install or download running, no stream,
+and a minute since its last work) adds `quiet=1` and `up=<seconds since its
+start>` to the ask, and the app may answer with `quietMs`. For that long the box
+sends neither, and looks at itself every 15 s. Its open pages rest with it: they
+ask for no work and are not online (`ContextPool.rest`). It asks at once when it
+is no longer idle, when something it reports has changed, when the time is over,
+and when the app calls `POST /control/wake`; a person the answer names is signed
+in again in their page, since a page's sign-in lasts a day at most
+(`lib/auth/box-session.ts`). Without `quietMs` in the answer it goes on as before. The rules are in `src/wake-cadence.mjs`; the vision and transcription
+servers (`src/salad-job-loop.mjs`), the GPU panel (`../gpu-panel`) and the desktop
+app follow the same ones. The write that ends a job is sent again while the app
+does not answer, so the app removes a job's staged files only once its row is
+written.
+
 See the local-AI inventory at [`docs/mcp/local-ai-inventory.md`](../../docs/mcp/local-ai-inventory.md).
 
 ## How it fits together
@@ -691,6 +707,7 @@ so no-tab MCP jobs transparently route to the container.
 | GET | `/healthz` | — | — |
 | GET | `/readyz` | — | — |
 | POST | `/control/ensure-worker` | `SALAD_CONTROL_TOKEN` | `{ userId, authorizeUrl?, pipelineId? }` |
+| POST | `/control/wake` | `SALAD_CONTROL_TOKEN` | — → `{ received: true, instanceId }`; the box asks for work at once |
 | POST | `/control/recycle` | `SALAD_CONTROL_TOKEN` | `{ force?: true }` drops leftover Chrome including sticky `activeJobs`; 409 if livestream live or `gpuMode=llm`; no-op if `gpuMode=comfy` |
 | POST | `/control/selftest` | `SALAD_CONTROL_TOKEN` | `{ kind: txt2img\|i2v\|t2v }` locked Comfy smoke; 409 if live compositor or bundle not enabled |
 | POST | `/control/llm` | `SALAD_CONTROL_TOKEN` | `{ enabled: boolean }` pin Qwen / llama-server |

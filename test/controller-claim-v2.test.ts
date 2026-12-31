@@ -532,11 +532,11 @@ test("a job's last write names its lease epoch only while this box holds its lea
 	});
 	assert.deepEqual(withLeaseEpoch({ jobId: "job-1", status: "error", error: "x" }, 3, "job-1").leaseEpoch, 3);
 	assert.deepEqual(withLeaseEpoch({ jobId: "job-1", status: "running" }, 3, "job-1"), { jobId: "job-1", status: "running" });
-	// patchJob looks the lease up by the body's job, so an interview's child rows (claimed by PATCH) and every v1 job go out as before.
-	const patch = fn("patchJob");
+	// patchOnce looks the lease up by the body's job, so an interview's child rows (claimed by PATCH) and every v1 job go out as before.
+	const patch = fn("patchOnce");
 	assert.match(patch, /const lease = claimV2\.held\.get\(body\?\.jobId\);\n\tconst sent = lease \? withLeaseEpoch\(body, lease\.epoch, body\.jobId\) : body;/);
 	assert.match(patch, /body: JSON\.stringify\(\{ \.\.\.sent, instance_id: config\.instanceId \}\)/);
-	// patchJob's cancelled and lost replies still stop the work.
+	// patchOnce's cancelled and lost replies still stop the work.
 	assert.match(patch, /if \(reply\?\.cancelled === true && typeof body\?\.jobId === "string"\) \{\s*if \(cancelJob\(body\.jobId\)\)/);
 	const hold = fn("holdLease");
 	assert.match(hold, /claimV2\.held\.set\(jobId, entry\);/);

@@ -181,7 +181,8 @@
 			"payments": "Paiements et e-mail",
 			"tutorials": "Tutoriels",
 			"ai": "IA du site",
-			"emails": "E-mails des plans"
+			"emails": "E-mails des plans",
+			"paidRuns": "Exécutions payantes"
 		},
 		"signInButton": "Se connecter",
 		"saved": {

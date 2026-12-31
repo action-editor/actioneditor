@@ -61,7 +61,8 @@ jobs:
 
   check:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # 25 minutes on most runners; a slow one was stopped at 30 with every test passing (2026-12-30).
+    timeout-minutes: 45
 
     steps:
       - name: Checkout

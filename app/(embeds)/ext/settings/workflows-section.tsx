@@ -2,8 +2,10 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { useTranslations } from "use-intl";
+import { useSiteTexts } from "@/lib/i18n/use-site-texts";
 import { KEYS_CHANGED_EVENT } from "@/lib/keys/inventory";
-import { type BackendView, type PayerView, WorkflowBackendsCard, WorkflowPayerCard } from "./workflow-backends-card";
+import { type BackendView, type PayerView, type Sent, WorkflowBackendsCard, WorkflowPayerCard } from "./workflow-backends-card";
+import { type PaidView, WorkflowPaidCard } from "./workflow-paid-card";
 
 interface LimitView {
 	scope: "location" | "company";
@@ -21,11 +23,17 @@ interface SettingsView {
 	limits: LimitView[];
 	canEditLocation: boolean;
 	canEditCompany: boolean;
-	recentRuns: Array<{ id: string; kind: string; key: string; status: string; error: string | null; createdAt: string }>;
+	recentRuns: Array<{ id: string; kind: string; key: string; status: string; error: string | null; createdAt: string; paid?: boolean }>;
 	backends: BackendView[];
+	/** What this site's owner still has to set before a machine can work for it. */
+	machinesMissing?: string[];
 	hasAgency: boolean;
 	/** Who pays for this location's runs; null when it could not be read. */
 	payer?: PayerView | null;
+	/** Null when paid runs are not offered to this location. */
+	paid?: PaidView | null;
+	/** They are offered, but could not be read: `paid` is from before, or null. */
+	paidUnread?: boolean;
 }
 
 const box: React.CSSProperties = { border: "1px solid #e5e7eb", borderRadius: 8, padding: 12, marginTop: 12 };
@@ -40,7 +48,7 @@ const button: React.CSSProperties = { border: "1px solid #155e75", background: "
  * the monthly run limits (admins only) and the last runs.
  */
 export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPayload: string | null }) {
-	const t = useTranslations("highLevelWorkflows");
+	const t = useSiteTexts(useTranslations("highLevelWorkflows"));
 	const [view, setView] = useState<SettingsView | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
@@ -51,16 +59,22 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 
 	const headers = useCallback((): Record<string, string> => (ssoPayload ? { "x-ghl-sso": ssoPayload } : {}), [ssoPayload]);
 
+	/** The page as it was read now. Paid runs that could not be read stay as they were. */
+	const show = useCallback((now: SettingsView) => setView((before) => (now.paidUnread && before?.paid ? { ...now, paid: before.paid } : now)), []);
+
+	/** Read and shown again. Throws when it cannot be read; the page then stays as it is. */
+	const read = useCallback(async (): Promise<SettingsView> => {
+		const res = await fetch(apiUrl, { credentials: "include", headers: headers() });
+		if (!res.ok) throw new Error(t("loadFailed", { status: res.status }));
+		const now = (await res.json()) as SettingsView;
+		show(now);
+		return now;
+	}, [apiUrl, headers, show, t]);
+
 	const load = useCallback(async () => {
 		setError(null);
-		try {
-			const res = await fetch(apiUrl, { credentials: "include", headers: headers() });
-			if (!res.ok) throw new Error(t("loadFailed", { status: res.status }));
-			setView((await res.json()) as SettingsView);
-		} catch (e) {
-			setError(e instanceof Error ? e.message : String(e));
-		}
-	}, [apiUrl, headers, t]);
+		await read().catch((e: unknown) => setError(e instanceof Error ? e.message : String(e)));
+	}, [read]);
 
 	useEffect(() => {
 		void load();
@@ -73,30 +87,8 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 		return () => window.removeEventListener(KEYS_CHANGED_EVENT, reload);
 	}, [load]);
 
-	const save = useCallback(async () => {
-		setSaving(true);
-		setNotice(null);
-		setError(null);
-		try {
-			const res = await fetch(apiUrl, {
-				method: "PUT",
-				credentials: "include",
-				headers: { "Content-Type": "application/json", ...headers() },
-				body: JSON.stringify({ scope, userEmail: email.trim() || null, monthlyRuns: runs.trim() === "" ? null : Number(runs) }),
-			});
-			const j = (await res.json().catch(() => ({}))) as SettingsView & { error?: string };
-			if (!res.ok) throw new Error(j.error || t("saveFailed", { status: res.status }));
-			setView(j);
-			setNotice(t("saved"));
-		} catch (e) {
-			setError(e instanceof Error ? e.message : String(e));
-		} finally {
-			setSaving(false);
-		}
-	}, [apiUrl, email, headers, runs, scope, t]);
-
-	const sendBackend = useCallback(
-		async (body: Record<string, unknown>): Promise<string | null> => {
+	const send = useCallback(
+		async (body: Record<string, unknown>): Promise<Sent> => {
 			try {
 				const res = await fetch(apiUrl, {
 					method: "PUT",
@@ -104,16 +96,31 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 					headers: { "Content-Type": "application/json", ...headers() },
 					body: JSON.stringify(body),
 				});
-				const j = (await res.json().catch(() => ({}))) as SettingsView & { error?: string };
-				if (!res.ok) return j.error || t("saveFailed", { status: res.status });
-				setView(j);
-				return null;
+				const j = (await res.json().catch(() => ({}))) as SettingsView & { error?: string; unread?: boolean };
+				if (!res.ok) {
+					// A connection may be gone or new all the same, with something its provider did not confirm.
+					if ("backend" in body) await read().catch(() => undefined);
+					return { error: j.error || t("saveFailed", { status: res.status }) };
+				}
+				if (j.unread) setView((before) => (before?.paid ? { ...before, paidUnread: true } : before));
+				else show(j);
+				return { unread: j.unread || (j.paidUnread && "paid" in body) };
 			} catch (e) {
-				return e instanceof Error ? e.message : String(e);
+				return { error: e instanceof Error ? e.message : String(e) };
 			}
 		},
-		[apiUrl, headers, t],
+		[apiUrl, headers, read, show, t],
 	);
+
+	const save = useCallback(async () => {
+		setSaving(true);
+		setNotice(null);
+		setError(null);
+		const { error: err, unread } = await send({ scope, userEmail: email.trim() || null, monthlyRuns: runs.trim() === "" ? null : Number(runs) });
+		setSaving(false);
+		if (err) setError(err);
+		else setNotice(t(unread ? "savedReload" : "saved"));
+	}, [email, runs, scope, send, t]);
 
 	if (!view) {
 		return (
@@ -140,14 +147,31 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 
 			<WorkflowBackendsCard
 				backends={view.backends ?? []}
+				machinesMissing={view.machinesMissing}
 				hasAgency={view.hasAgency}
 				payer={view.payer ?? null}
+				payable={view.paid?.on ? view.paid.offers.kinds : []}
 				canEditLocation={view.canEditLocation}
 				canEditCompany={view.canEditCompany}
-				send={sendBackend}
+				send={send}
 			/>
 
-			{view.hasAgency && view.payer && <WorkflowPayerCard payer={view.payer} canEditCompany={view.canEditCompany} send={sendBackend} />}
+			{view.hasAgency && view.payer && (
+				<WorkflowPayerCard payer={view.payer} paidOffered={!!view.paid || !!view.paidUnread} canEditCompany={view.canEditCompany} send={send} />
+			)}
+
+			<WorkflowPaidCard
+				paid={view.paid}
+				unread={view.paidUnread}
+				canEditCompany={view.canEditCompany}
+				send={send}
+				reread={() =>
+					read().then(
+						(now) => now.paid ?? null,
+						() => null,
+					)
+				}
+			/>
 
 			<div style={box}>
 				<h3 style={{ fontSize: 14, margin: 0 }}>{t("triggersHeading")}</h3>
@@ -231,7 +255,7 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 				{view.recentRuns.length === 0 ? (
 					<p style={muted}>{t("noRuns")}</p>
 				) : (
-					<table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse" }}>
+					<table style={{ width: "100%", fontSize: 13, borderCollapse: "collapse", overflowWrap: "anywhere" }}>
 						<thead>
 							<tr style={{ textAlign: "left", color: "#6b7280" }}>
 								<th scope="col">{t("when")}</th>
@@ -245,6 +269,7 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 									<td>{new Date(r.createdAt).toLocaleString()}</td>
 									<td>
 										{r.kind === "trigger" ? t("kindTrigger") : t("kindAction")}: {r.key}
+										{r.paid ? ` · ${t("paidRun")}` : ""}
 									</td>
 									<td title={r.error ?? undefined}>
 										{t(`status_${r.status}` as "status_done")}

@@ -25,6 +25,7 @@ import {
 	isFleetArtifactPath,
 	parseSupabaseObjectUrl,
 } from "@/lib/mcp/hosted-import";
+import { LIVE_JOB_STATUSES } from "@/lib/mcp/job-queue";
 import { stampDerived } from "@/lib/media/provenance";
 import { isOwnFolderFileUrl, keepGeneratedModel } from "@/lib/storage/models";
 import { outputFileOwner } from "@/lib/storage/output-destination";
@@ -149,6 +150,20 @@ function dropModelAddresses(raw: Record<string, unknown>): void {
 }
 
 /**
+ * A machine's staged file that is kept elsewhere by now, or that nothing keeps. With `staged` it goes once the job's
+ * row is written ({@link dropStagedFiles}): a finish that could not be written is sent again, and copies it again.
+ */
+async function dropStaged(opts: { supabase: SupabaseService; userId: string; staged?: string[] }, url: string): Promise<void> {
+	if (opts.staged) opts.staged.push(url);
+	else await dropFleetStagingObject({ supabase: opts.supabase, url, userId: opts.userId });
+}
+
+/** Removes what {@link finalizeGeneratedMediaResult} left in `staged`. */
+export async function dropStagedFiles(supabase: SupabaseService, userId: string, staged: readonly string[]): Promise<void> {
+	await Promise.all([...new Set(staged)].map((url) => dropFleetStagingObject({ supabase, url, userId })));
+}
+
+/**
  * A room's filled-in wall photos, out of the box's staging into My Files like
  * any generated still. A photo that cannot be copied is left out.
  */
@@ -158,6 +173,7 @@ async function keepRoomPhotos(opts: {
 	photos: unknown;
 	ledgerKind: string;
 	stagingOnly?: boolean;
+	staged?: string[];
 }): Promise<unknown> {
 	if (!Array.isArray(opts.photos)) return opts.photos;
 	const out: unknown[] = [];
@@ -179,7 +195,7 @@ async function keepRoomPhotos(opts: {
 				stagingOnly: opts.stagingOnly,
 			});
 			out.push({ ...row, url: copied.url });
-			if (copied.url !== url) void dropFleetStagingObject({ supabase: opts.supabase, url, userId: opts.userId });
+			if (copied.url !== url) void dropStaged(opts, url);
 		} catch (e) {
 			console.warn("[sets] room photo not kept", e instanceof Error ? e.message : e);
 		}
@@ -475,6 +491,8 @@ export async function persistKeeperUrls(opts: {
 	jobId?: string;
 	/** The URLs came from a worker machine: our own storage only in the user's fleet staging. */
 	stagingOnly?: boolean;
+	/** See {@link finalizeGeneratedMediaResult}. */
+	staged?: string[];
 }): Promise<{
 	projectId: string | null;
 	folderId: string | null;
@@ -541,7 +559,7 @@ export async function persistKeeperUrls(opts: {
 						where: `generated ${opts.tool}`,
 					})
 				).url;
-				void dropFleetStagingObject({ supabase: opts.supabase, url: k.url, userId: opts.userId });
+				void dropStaged(opts, k.url);
 			}
 			kept.push({
 				mediaId: null,
@@ -566,13 +584,7 @@ export async function persistKeeperUrls(opts: {
 		// Never refused here: the GPU work is done and the copy already made. It
 		// counts toward the owner's usage like any other file, and the next upload
 		// is the one a full account cannot make.
-		if (copied.url !== k.url) {
-			void dropFleetStagingObject({
-				supabase: opts.supabase,
-				url: k.url,
-				userId: opts.userId,
-			});
-		}
+		if (copied.url !== k.url) void dropStaged(opts, k.url);
 
 		// The copy above is the safety net; the folder copy replaces it only
 		// once HighLevel lists it in the folder (lib/storage/generated-save-to.ts).
@@ -750,7 +762,7 @@ function stagedExtras(raw: Record<string, unknown>, userId: string): Array<[stri
 }
 
 /** A workflow job's other staged files, each moved to the stamp's place and renamed in the result. Throws {@link WorkflowSaveError}. */
-async function moveWorkflowExtras(opts: { supabase: SupabaseService; userId: string; save: WorkflowSave; raw: Record<string, unknown>; ledgerKind: string }): Promise<void> {
+async function moveWorkflowExtras(opts: { supabase: SupabaseService; userId: string; save: WorkflowSave; raw: Record<string, unknown>; ledgerKind: string; staged?: string[] }): Promise<void> {
 	for (const [key, url] of stagedExtras(opts.raw, opts.userId)) {
 		const ext = (url.split(/[?#]/)[0].match(/\.([A-Za-z0-9]{2,5})$/)?.[1] ?? "bin").toLowerCase();
 		const moved = await copyToWorkflowSave({
@@ -762,14 +774,14 @@ async function moveWorkflowExtras(opts: { supabase: SupabaseService; userId: str
 			ledgerKind: opts.ledgerKind,
 		});
 		opts.raw[key] = moved.url;
-		await dropFleetStagingObject({ supabase: opts.supabase, url, userId: opts.userId });
+		await dropStaged(opts, url);
 	}
 }
 
 /** A workflow job whose save failed: every staged file of the result is removed, so none stays in our storage. */
-async function dropWorkflowStaging(supabase: SupabaseService, userId: string, raw: Record<string, unknown>, keepers: ReadonlyArray<{ url: string }>): Promise<void> {
-	const urls = new Set<string>([...keepers.map((k) => k.url), ...stagedExtras(raw, userId).map(([, url]) => url)]);
-	for (const url of urls) await dropFleetStagingObject({ supabase, url, userId }).catch(() => false);
+async function dropWorkflowStaging(opts: { supabase: SupabaseService; userId: string; staged?: string[] }, raw: Record<string, unknown>, keepers: ReadonlyArray<{ url: string }>): Promise<void> {
+	const urls = new Set<string>([...keepers.map((k) => k.url), ...stagedExtras(raw, opts.userId).map(([, url]) => url)]);
+	for (const url of urls) await dropStaged(opts, url).catch(() => undefined);
 }
 
 /** The failed step on the job's row: status error with the cause, so the workflow resumes on its Failed branch. */
@@ -793,6 +805,8 @@ export async function finalizeGeneratedMediaResult(opts: {
 	jobId?: string;
 	/** A worker machine reported the result (PATCH /api/worker/jobs): see {@link generatedFileRead}. */
 	stagingOnly?: boolean;
+	/** For a caller that writes the job's row after this: the staged files it drops then ({@link dropStagedFiles}). Left out, they go at once. */
+	staged?: string[];
 }): Promise<Record<string, unknown>> {
 	const raw: Record<string, unknown> =
 		opts.result &&
@@ -879,29 +893,30 @@ export async function finalizeGeneratedMediaResult(opts: {
 					tool: opts.tool,
 					result: raw,
 					stagingOnly: opts.stagingOnly,
+					staged: opts.staged,
 				});
 			} catch (e) {
 				// A workflow's file that could not be kept: nothing of it stays in our staging either.
-				if (e instanceof WorkflowSaveError) await dropWorkflowStaging(opts.supabase, opts.userId, raw, keepers);
+				if (e instanceof WorkflowSaveError) await dropWorkflowStaging(opts, raw, keepers);
 				if (!isModelTool(opts.tool)) throw e;
 				// Nowhere of the person's own took the model: the result names no
 				// address, so nothing attaches our staging copy (and a room unlocks).
 				dropModelAddresses(raw);
-				for (const k of keepers) void dropFleetStagingObject({ supabase: opts.supabase, url: k.url, userId: opts.userId });
+				for (const k of keepers) void dropStaged(opts, k.url);
 				raw.ok = false;
 				raw.error = e instanceof Error ? e.message : String(e);
 				persisted = { projectId: null, folderId: null, kept: [], savedTo: null };
 			}
 			if (opts.tool === "set_generate_room" && raw.ok !== false) {
-				raw.photos = await keepRoomPhotos({ userId: opts.userId, photos: raw.photos, ledgerKind: await ledgerKindFor(opts.supabase, opts.jobId), stagingOnly: opts.stagingOnly, supabase: opts.supabase });
+				raw.photos = await keepRoomPhotos({ userId: opts.userId, photos: raw.photos, ledgerKind: await ledgerKindFor(opts.supabase, opts.jobId), stagingOnly: opts.stagingOnly, staged: opts.staged, supabase: opts.supabase });
 			}
 			// A workflow's job: the other files a machine staged with the result (a clip's last frame) go to the stamp's place too.
 			const wf = workflowSaveOfJob(opts.args, opts.userId);
 			if (wf) {
 				try {
-					await moveWorkflowExtras({ supabase: opts.supabase, userId: opts.userId, save: wf, raw, ledgerKind: await ledgerKindFor(opts.supabase, opts.jobId) });
+					await moveWorkflowExtras({ supabase: opts.supabase, userId: opts.userId, save: wf, raw, ledgerKind: await ledgerKindFor(opts.supabase, opts.jobId), staged: opts.staged });
 				} catch (e) {
-					await dropWorkflowStaging(opts.supabase, opts.userId, raw, keepers);
+					await dropWorkflowStaging(opts, raw, keepers);
 					throw e;
 				}
 			}
@@ -977,11 +992,10 @@ export async function finalizeGeneratedMediaResult(opts: {
 	}
 	const enriched = enrichToolResult(opts.tool, raw, opts.args);
 	if (opts.jobId) {
-		await opts.supabase
-			.from("mcp_jobs")
-			.update({ result: enriched })
-			.eq("id", opts.jobId)
-			.eq("user_id", opts.userId);
+		const row = opts.supabase.from("mcp_jobs").update({ result: enriched }).eq("id", opts.jobId).eq("user_id", opts.userId);
+		// A caller that ends the job after this may be the second one, for a finish that was sent again: a job that the
+		// first has ended by now keeps its result.
+		await (opts.staged ? row.in("status", LIVE_JOB_STATUSES) : row);
 	}
 	await syncAiContentSegmentFromJob({
 		supabase: opts.supabase,

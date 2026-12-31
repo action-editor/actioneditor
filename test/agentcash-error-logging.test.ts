@@ -156,19 +156,15 @@ describe("what must still be loud", () => {
 
 describe("discovery GETs are memoized and CDN-cached", () => {
 	it("sets Cache-Control on openapi / llms / health / x402 only", async () => {
-		const { readFileSync } = await import("node:fs");
-		const { join } = await import("node:path");
-		const src = readFileSync(
-			join(process.cwd(), "integrations/agentcash/routes/agent.ts"),
-			"utf8",
-		);
-		assert.match(src, /discoveryMemo/);
-		assert.match(src, /s-maxage=300/);
-		assert.match(src, /stale-while-revalidate=3600/);
-		assert.match(src, /isDiscoveryPath/);
-		assert.doesNotMatch(
-			src.slice(src.indexOf("export async function POST")),
-			/discoveryMemo/,
-		);
+		const { GET } = await import("../integrations/agentcash/routes/agent");
+		const at = (path: string) => GET(new Request(`https://app.test/api/agent/${path}`));
+		for (const path of ["openapi.json", "llms.txt", "health", ".well-known/x402"]) {
+			const [first, again] = [await at(path), await at(path)];
+			assert.deepEqual([first.status, again.status], [200, 200], path);
+			assert.equal(first.headers.get("cache-control"), "public, s-maxage=300, stale-while-revalidate=3600", path);
+			// The one that was kept is whole each time it is given out.
+			assert.equal(await again.text(), await first.text(), path);
+		}
+		assert.doesNotMatch((await at("shotstack/render/some-id")).headers.get("cache-control") ?? "", /s-maxage/);
 	});
 });

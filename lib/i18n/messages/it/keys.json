@@ -65,8 +65,8 @@
 	},
 	"whichAnswers": "Quale chiave viene usata",
 	"whichOwn": "Il tuo lavoro: la chiave in questo browser finché questa scheda è aperta, altrimenti la tua chiave su questo sito.",
-	"whichWorkflows": "Workflow HighLevel: partono senza nessuno connesso, quindi un amministratore sceglie la chiave: una aggiunta per questa sede o per l'agenzia, oppure la propria («Esegui … con la mia chiave»). La scelta di questa sede prevale su quella dell'agenzia. Rimuovere la tua chiave ferma i workflow che la usano.",
-	"workflowsElsewhere": "I workflow di HighLevel usano le chiavi della sede o dell'agenzia, aggiunte nella pagina Impostazioni di Action Editor dentro HighLevel.",
+	"whichWorkflows": "Workflow HighLevel: partono senza nessuno connesso, quindi un amministratore sceglie la chiave: una aggiunta per questa sede o per l'agenzia, oppure la propria («Esegui … con la mia chiave»). La scelta di questa sede prevale su quella dell'agenzia. Rimuovere la tua chiave ferma i workflow che la usano. Un passaggio usa l'IA di {site} solo quando sceglie un'esecuzione a pagamento attivata dall'agenzia.",
+	"workflowsElsewhere": "I workflow di HighLevel usano le chiavi della sede o dell'agenzia, aggiunte nella pagina Impostazioni di {site} dentro HighLevel. Un passaggio usa l'IA di {site} solo quando sceglie un'esecuzione a pagamento attivata dall'agenzia.",
 	"machines": "Le chiavi di Hugging Face, SaladCloud e delle altre macchine servono solo ad avviare e pagare le macchine. Quando il lavoro su una macchina ha bisogno di una chiave IA, la macchina la chiede a questo sito e questo sito chiama il fornitore, così la chiave non lascia mai il posto dove è conservata.",
 	"fieldApiKey": "Chiave API",
 	"checkField": "Controlla il campo {field}.",
@@ -129,7 +129,8 @@
 	},
 	"usage": {
 		"none": "Workflow, ultimi 30 giorni: ancora nessuna chiamata.",
-		"line": "Workflow, ultimi 30 giorni: {calls, plural, one {# chiamata} other {# chiamate}} · {input} token in ingresso · {output} token in uscita"
+		"line": "Workflow, ultimi 30 giorni: {calls, plural, one {# chiamata} other {# chiamate}} · {input} token in ingresso · {output} token in uscita",
+		"lineAtLeast": "Workflow, ultimi 30 giorni: almeno {calls, plural, one {# chiamata} other {# chiamate}} · {input} token in ingresso · {output} token in uscita"
 	},
 	"signedIn": "Accesso a {name} effettuato.",
 	"bucketFailed": "Non è stato possibile creare il bucket per salvare i lavori: {reason}",

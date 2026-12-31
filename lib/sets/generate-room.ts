@@ -1,6 +1,7 @@
 import { fleetHasComfyFeature } from "@/lib/fleet/features";
 import { isUserOwnedMachine } from "@/lib/fleet/machine-owner";
 import { loadMachines, loadMachinesFor } from "@/lib/fleet/registry";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { dispatchBrowserJob } from "@/lib/mcp/relay";
 import { McpToolError } from "@/lib/mcp/types";
 import { SetAccessError } from "@/lib/sets/access";
@@ -33,9 +34,10 @@ export {
 export async function cuboidFeatureReady(): Promise<boolean> {
 	try {
 		const machines = await loadMachines(getServiceSupabase());
-		// This install's boxes: a person's own Space with Blender is theirs alone (ownCloudRunsBlender).
+		// This install's boxes: a person's own Space with Blender is theirs alone (ownCloudRunsBlender),
+		// and a HighLevel workflow machine takes no room or bake.
 		return fleetHasComfyFeature(
-			machines.filter((m) => !isUserOwnedMachine(m)),
+			machines.filter((m) => !isUserOwnedMachine(m) && !isWorkflowMachineId(m.instanceId)),
 			"comfy_set_cuboid",
 		);
 	} catch {
@@ -47,9 +49,10 @@ export async function cuboidFeatureReady(): Promise<boolean> {
 export async function blenderBoxReady(_userId: string): Promise<boolean> {
 	try {
 		const machines = await loadMachines(getServiceSupabase());
-		// This install's boxes: a person's own Space with Blender is theirs alone (ownCloudRunsBlender).
+		// This install's boxes: a person's own Space with Blender is theirs alone (ownCloudRunsBlender),
+		// and a HighLevel workflow machine takes no room or bake.
 		return fleetHasComfyFeature(
-			machines.filter((m) => !isUserOwnedMachine(m)),
+			machines.filter((m) => !isUserOwnedMachine(m) && !isWorkflowMachineId(m.instanceId)),
 			"comfy_set_cuboid",
 		);
 	} catch {

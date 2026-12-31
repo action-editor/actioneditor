@@ -1,4 +1,5 @@
 import { studioJobCanRunAgain } from "@/lib/fleet/own-machine-studio";
+import { hasWorkflowMachineArg, isHouseMachineId, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
 import { hasExternalStamp } from "@/lib/generators/external-marker";
 import { isPinnedToRealm } from "@/lib/mcp/editor-session";
 import { CONTAINER_MAX_RETRIES } from "@/lib/mcp/fallback-policy";
@@ -28,6 +29,8 @@ export interface FailedJobRow {
 	args?: unknown;
 	error?: unknown;
 	attempts?: unknown;
+	/** Null when no machine and no tab ever began it. */
+	started_at?: unknown;
 }
 
 /** Whether the queue may run a failed job once more, under a new id (app/api/worker/pending/route.ts). */
@@ -40,10 +43,12 @@ export function mayRunAgain(row: FailedJobRow): boolean {
 	if (isPinnedToRealm(args) && !studioJobCanRunAgain(tool, args)) return false;
 	// A job on a person's own AI account (lib/generators/external-job.ts) is never a box's to retry.
 	if (hasExternalStamp(args)) return false;
+	// A HighLevel workflow's step that nobody began was ended by its own pool or Space, which had waited long enough for a machine.
+	if (row.started_at === null && hasWorkflowMachineArg(args)) return false;
 	return isRetryableBrowserError(typeof row.error === "string" ? row.error : null);
 }
 
-/** A machine asks for work at least once a minute (workers/ai-image-video/src/drain-policy.mjs). */
+/** A machine asks for work at least once a minute, or the site calls it for this job (lib/fleet/quiet-wake.ts wakeQuietMachines). */
 const RUNS_AGAIN_WITHIN_MS = 3 * 60_000;
 /** Between the queue taking a failed job and the new job's id being on it. */
 const NEW_ID_WITHIN_MS = 30_000;
@@ -56,9 +61,23 @@ const NEW_ID_WITHIN_MS = 30_000;
 export function runsAgainSoon(row: FailedJobRow & { instance_id?: unknown; updated_at?: unknown }, now = Date.now()): boolean {
 	if (!row.instance_id || retryJobIdOf(row)) return false;
 	const { __retried, ...args } = (row.args ?? {}) as Record<string, unknown>;
-	if (!mayRunAgain({ ...row, args })) return false;
+	// The queue marks the job and counts its try in one write, before the new job's id is on it.
+	if (!mayRunAgain({ ...row, args, ...(__retried === true ? { attempts: 0 } : {}) })) return false;
 	const since = now - Date.parse(String(row.updated_at ?? ""));
 	return since < (__retried === true ? NEW_ID_WITHIN_MS : RUNS_AGAIN_WITHIN_MS);
+}
+
+/** The clocks of two servers differ, and the new job takes a moment to be written. */
+const CLOCK_ROOM_MS = 30_000;
+
+/**
+ * True once a failed job of a paid workflow run may not be run again. The run waits for its second try
+ * only as long as runsAgainSoon says; then its price is let go (integrations/highlevel-workflows/settle.ts),
+ * and this site's machine would do the work for nothing. Never true of any other job.
+ */
+export function paidRunIsOver(row: FailedJobRow & { user_id?: unknown; instance_id?: unknown; updated_at?: unknown }, now = Date.now()): boolean {
+	const userId = typeof row.user_id === "string" ? row.user_id : null;
+	return isHouseMachineId(workflowMachineOf(row.args, userId, now)) && !runsAgainSoon({ ...row, status: "error" }, now + CLOCK_ROOM_MS);
 }
 
 /**

@@ -76,6 +76,7 @@ import {
 } from "./mcp-relay-availability";
 import {
 	columnsAllowJob,
+	finishAgainMs,
 	type JobLease,
 	leaseRef,
 	leaseRenewIntervalMs,
@@ -84,6 +85,7 @@ import {
 	parsePageClaimV2,
 	relayJobsUrl,
 	renewVerdict,
+	siteDidNotAnswer,
 	withLeaseFence,
 } from "./mcp-relay-lease";
 
@@ -276,8 +278,8 @@ export function getMcpRelayHandler(name: string): McpRelayHandler | undefined {
 }
 
 // How often a page asks for work. The server holds a job meant for a tab
-// for 15 s before a machine may take it (app/api/worker/pending/route.ts
-// GRACE_MS) and gives a page 15 s to pick up a save before a render
+// for 15 s before a machine may take it (lib/mcp/job-lanes.ts
+// BOX_GRACE_MS) and gives a page 15 s to pick up a save before a render
 // (lib/mcp/save-first.ts SAVE_FIRST_CLAIM_MS), so the poll stays inside those.
 // A drain also runs on start.
 const POLL_INTERVAL_MS = 10_000;
@@ -595,10 +597,8 @@ const heldLeases = new Map<string, HeldLease>();
 /** The abort reason when the row went to another holder, finished or vanished under this page. */
 const LEASE_LOST = "This page no longer holds the job";
 
-async function patchJob(
-	jobId: string,
-	body: Record<string, unknown>,
-): Promise<PatchJobReply | null> {
+/** One write to a job's row. `status` is 0 when no answer came. */
+async function sendPatch(jobId: string, body: Record<string, unknown>): Promise<{ status: number; reply: PatchJobReply | null }> {
 	try {
 		const res = await fetch("/api/mcp/jobs", {
 			method: "PATCH",
@@ -606,10 +606,26 @@ async function patchJob(
 			credentials: "include",
 			body: JSON.stringify({ jobId, ...withLeaseFence(body, heldLeases.get(jobId)?.lease) }),
 		});
-		return (await res.json().catch(() => null)) as PatchJobReply | null;
+		return { status: res.status, reply: (await res.json().catch(() => null)) as PatchJobReply | null };
 	} catch {
-		// Best-effort; the server's dispatch will time out if updates are lost.
-		return null;
+		return { status: 0, reply: null };
+	}
+}
+
+/** A write that may be lost: another progress line or renew follows it. */
+async function patchJob(jobId: string, body: Record<string, unknown>): Promise<PatchJobReply | null> {
+	return (await sendPatch(jobId, body)).reply;
+}
+
+/**
+ * The write that ends a job, sent again while the site does not answer. Lost, the work was done for nothing and the job
+ * runs again or fails. One that landed without its answer finds the row already over, and changes nothing.
+ */
+async function finishJob(jobId: string, body: Record<string, unknown>, tookMs: number): Promise<void> {
+	for (const wait of [...finishAgainMs(tookMs), null]) {
+		const { status } = await sendPatch(jobId, body);
+		if (wait === null || !siteDidNotAnswer(status)) return;
+		await new Promise((resolve) => setTimeout(resolve, wait));
 	}
 }
 
@@ -908,11 +924,14 @@ async function runJob(
 		return;
 	}
 	if (!claimed) return; // Another tab took it.
+	const claimedAt = Date.now();
+	const finish = (body: Record<string, unknown>) => finishJob(job.id, body, Date.now() - claimedAt);
 
 	// Keep the tab exempt from background throttling for the whole job: heavy
 	// renders / LLM work otherwise stall (and the server marks the job stale)
 	// when the tab isn't foregrounded. Released in `finally`.
 	const releaseKeepAlive = acquireKeepAlive();
+	noteEditorCall(job);
 	setActiveJobCount(activeJobCount + 1);
 	// The job shown and the session edits are checked against are the line's. A
 	// job beside it has no session and changes no project.
@@ -1076,7 +1095,7 @@ async function runJob(
 		// Before the result, so the caller's next call is placed on what this
 		// page is now: a session just saved takes a render of its own template.
 		await flushPageState();
-		await patchJob(job.id, { result: result ?? { ok: true }, status: "done" });
+		await finish({ result: result ?? { ok: true }, status: "done" });
 	} catch (err) {
 		flushProgress();
 		if (leaseLost) return;
@@ -1084,12 +1103,12 @@ async function runJob(
 			// Stopped by a person, not a failure of this device. The row is
 			// already cancelled when the X was on its row; this marks it when
 			// the X was on the local list.
-			await patchJob(job.id, { error: MCP_JOB_CANCELLED, status: "error" });
+			await finish({ error: MCP_JOB_CANCELLED, status: "error" });
 			return;
 		}
 		if (isStaleBundleError(err)) markBundleStale(err);
 		noteJobFailure(job.tool, err);
-		await patchJob(job.id, {
+		await finish({
 			error: err instanceof Error ? err.message : String(err),
 			status: "error",
 		});
@@ -1103,6 +1122,7 @@ async function runJob(
 			flushTimer = null;
 		}
 		releaseKeepAlive();
+		noteEditorCall(job);
 		setActiveJobCount(activeJobCount - 1);
 		if (!beside) {
 			setCurrentJob(null);
@@ -1975,12 +1995,40 @@ export function startMcpRelay(userId: string): void {
 	// so a tab in the background keeps the pace.
 	idlePollMs = boxSessionPage ? BOX_SESSION_POLL_MS : listensOnly ? SESSION_REALM_POLL_MS : POLL_INTERVAL_MS;
 	pollTimer = startBackgroundTimer(() => {
+		if (resting) return;
 		if (pollTimer && Date.now() - lastJobSeenAt > ACTIVE_WINDOW_MS) pollTimer.setIntervalMs(idlePollMs);
 		void drain();
 	}, idlePollMs);
 }
 
+/** A machine's page asks for no work while the site leaves its machine alone (lib/fleet/quiet.ts). */
+let resting = false;
+
+/** When an AI app's editor call last ran here. */
+let lastEditorCallAt = 0;
+
+/**
+ * Notes an editor call that ran here. An edit that was never begun as a session is in this page's memory alone,
+ * and for this long the site sends the next call to the page that took the last one, or refuses it when that page
+ * is not online (lib/mcp/editor-session.ts resolveEditorSessionDevice). A HighLevel workflow's job is no part of one.
+ */
+function noteEditorCall(job: { tool: string; args: Record<string, unknown> }): void {
+	if (job.tool.startsWith("editor") && !hasWorkflowMachineArg(job.args)) lastEditorCallAt = Date.now();
+}
+
+/**
+ * Has this page rest, or go on and look for work at once. Returns whether it rests: a page with a job does not,
+ * nor one that an AI app is editing in. Its machine's program says when (app/(embeds)/worker/worker-boot.tsx).
+ */
+export function setMcpRelayResting(on: boolean): boolean {
+	const was = resting;
+	resting = on && activeJobCount === 0 && Date.now() - lastEditorCallAt >= EDITOR_SESSION_WINDOW_MS;
+	if (was && !resting) void drain();
+	return resting;
+}
+
 export function stopMcpRelay(): void {
+	resting = false;
 	if (pollTimer) {
 		pollTimer.stop();
 		pollTimer = null;

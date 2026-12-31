@@ -1,4 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { callForNewJobs } from "@/lib/fleet/job-offer";
+import { isHouseMachineId, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
 import { hasExternalStamp } from "@/lib/generators/external-marker";
 
 export type OwnedJobResult = { ok: true; jobId: string; status: string };
@@ -10,7 +12,7 @@ function nowIso(): string {
 async function loadOwned(
 	supabase: SupabaseClient,
 	opts: { userId: string; jobId: string },
-): Promise<{ id: string; status: string; external: boolean } | null> {
+): Promise<{ id: string; status: string; external: boolean; paidRun: boolean } | null> {
 	const { data, error } = await supabase
 		.from("mcp_jobs")
 		.select("id, status, args")
@@ -19,7 +21,12 @@ async function loadOwned(
 		.maybeSingle();
 	if (error) throw new Error(error.message);
 	if (!data) return null;
-	return { id: data.id as string, status: data.status as string, external: hasExternalStamp(data.args) };
+	return {
+		id: data.id as string,
+		status: data.status as string,
+		external: hasExternalStamp(data.args),
+		paidRun: isHouseMachineId(workflowMachineOf(data.args, opts.userId)),
+	};
 }
 
 /**
@@ -41,6 +48,8 @@ export async function pauseOwnedMcpJob(
 	// A job on a person's own AI account runs at the vendor: there is nothing here to hold,
 	// and a resume would put the row in the queue for a box or a tab to claim.
 	if (existing.external) return null;
+	// A paid workflow run (integrations/highlevel-workflows/paid.ts) has one price: started over, its work is done twice for it.
+	if (existing.paidRun) return null;
 	const { data, error } = await supabase
 		.from("mcp_jobs")
 		.update({
@@ -105,6 +114,8 @@ export async function resumeOwnedMcpJob(
 		}
 		return null;
 	}
+	// It waits again, and a machine that was told to be quiet knows nothing of it.
+	callForNewJobs();
 	return { ok: true, jobId: data.id as string, status: data.status as string };
 }
 

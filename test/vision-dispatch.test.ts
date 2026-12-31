@@ -2,19 +2,19 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { cancelJob, runWithJobCancel } from "../workers/ai-image-video/src/job-cancel.mjs";
 import { resumeWindowList, runSegmentIndex } from "../workers/ai-image-video/src/segment-embed.mjs";
 import {
 	SEGMENT_SAVE_EVERY,
 	VISION_DISPATCH_TOOLS,
 	fileKey,
-	isUnansweredPatch,
 	isVisionDispatchTool,
 	makeVisionProgressReporter,
-	patchUntilAnswered,
 	resumeFileKeys,
 	runVisionTool,
 	splitResumedFiles,
 } from "../workers/ai-image-video/src/vision-dispatch.mjs";
+import { isUnansweredPatch, patchUntilAnswered } from "../workers/ai-image-video/src/wake-cadence.mjs";
 import { VISION_PENDING_TOOLS } from "../lib/fleet/pending-scan";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -241,7 +241,7 @@ test("an index pass notes its reach after each saved chunk, keeps finished files
 });
 
 test("a save the app did not answer is sent again; a refusal is not", async () => {
-	// No answer: the thin server's transport failure and 5xx, the controller's {}.
+	// No answer: a transport failure, a 5xx, a body that is not the app's.
 	for (const reply of [{ ok: false, status: 0, error: "UND_ERR_SOCKET" }, { ok: false, status: 502 }, { ok: false, status: 429 }, {}, null]) {
 		assert.equal(isUnansweredPatch(reply), true, JSON.stringify(reply));
 	}
@@ -293,8 +293,27 @@ test("a segment pass survives a dropped save and a dropped done; a done that nev
 			patchJob: async (body: Record<string, unknown>) =>
 				body.status === "done" ? { ok: false, status: 0, error: "fetch failed" } : { ok: true, saved: true },
 		}),
-		/the finished result did not reach the app: fetch failed/,
+		// `unanswered`: the machine then reports no error (salad-job-loop.mjs shouldReportError), so the job is run again.
+		(e: Error & { unanswered?: boolean }) => /the finished result did not reach the app: fetch failed/.test(e.message) && e.unanswered === true,
 	);
+
+	// Cancelled while the last write waits for its answer: it is not sent again.
+	let finishes = 0;
+	await assert.rejects(
+		runWithJobCancel("j5", () =>
+			runVisionTool(job, {
+				...base,
+				saveRetry: { ...retry, sleep: async () => void cancelJob("j5") },
+				patchJob: async (body: Record<string, unknown>) => {
+					if (body.status !== "done") return { ok: true, saved: true };
+					finishes += 1;
+					return { ok: false, status: 503 };
+				},
+			}),
+		),
+		/Cancelled by caller/,
+	);
+	assert.equal(finishes, 1);
 });
 
 test("the progress reporter sends one patch per distinct blob with the claim", async () => {
@@ -319,6 +338,8 @@ test("the controller and the Salad vision server call the same dispatcher", () =
 	const controller = read("workers/ai-image-video/src/controller.mjs");
 	assert.match(controller, /import \{ isVisionDispatchTool, runVisionTool \} from "\.\/vision-dispatch\.mjs"/);
 	assert.match(controller, /if \(isVisionDispatchTool\(job\.tool\)\) \{[\s\S]*?await runVisionTool\(job, \{[\s\S]*?withGpu: \(fn\) => withSegmentGpu\(pool, fn\)/);
+	// Both hand it the write that goes out once: it sends its own saves again.
+	assert.match(controller, /await runVisionTool\(job, \{[^}]*?patchJob: patchOnce,/);
 	for (const gone of [
 		'import { runQcOnVideo } from "./qc-job.mjs"',
 		'import { runVisionUnderstand } from "./vision-job.mjs"',
@@ -332,7 +353,7 @@ test("the controller and the Salad vision server call the same dispatcher", () =
 	assert.match(controller, /params\.set\("faceCompare", faceCompareReady\(\) \? "1" : "0"\)/);
 	const server = read("workers/vision/src/server.mjs");
 	assert.match(server, /from "\.\.\/\.\.\/ai-image-video\/src\/vision-dispatch\.mjs"/);
-	assert.match(server, /runVisionTool\(job, \{[\s\S]*?patchJob: ctx\.patchJob/);
+	assert.match(server, /runVisionTool\(job, \{[\s\S]*?patchJob: ctx\.patchOnce/);
 	assert.match(server, /accept: \(job\) => isVisionDispatchTool\(job\.tool\)/);
 	assert.doesNotMatch(server, /[Tt]ranscribe\w*\(|cpu-transcribe|stt:/);
 	assert.match(server, /pendingKeys: \["comfyJobs"\]/);

@@ -7,6 +7,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { insertJob } from "@/lib/fleet/job-offer";
 import {
 	type AvatarMediaRef,
 	mergeAvatarSourceImages,
@@ -273,30 +274,26 @@ export async function enqueueAvatarLooksInspect(opts: {
 	for (let i = 0; i < picks.length; i++) {
 		const still = picks[i];
 		const last = i === picks.length - 1;
-		const { data: job, error } = await opts.supabase
-			.from("mcp_jobs")
-			.insert({
-				user_id: opts.userId,
-				tool: "media_understand",
-				args: {
-					mode: "ask",
-					question: AVATAR_LOOKS_QUESTION,
-					images: [still.url],
-					__workerOnly: true,
-					__sidecarJob: true,
-					[OMIT_MINOR_ARG]: true,
-					[AVATAR_LOOKS_JOB_ARG]: {
-						avatarId: opts.avatarId,
-						stillUrl: still.url,
-						...(opts.pipelineId ? { pipelineId: opts.pipelineId } : {}),
-					},
-					...(last && opts.after ? opts.after : {}),
+		const { data: job, error } = await insertJob(opts.supabase, {
+			user_id: opts.userId,
+			tool: "media_understand",
+			args: {
+				mode: "ask",
+				question: AVATAR_LOOKS_QUESTION,
+				images: [still.url],
+				__workerOnly: true,
+				__sidecarJob: true,
+				[OMIT_MINOR_ARG]: true,
+				[AVATAR_LOOKS_JOB_ARG]: {
+					avatarId: opts.avatarId,
+					stillUrl: still.url,
+					...(opts.pipelineId ? { pipelineId: opts.pipelineId } : {}),
 				},
-				status: "pending",
-				attempts: 0,
-			})
-			.select("id")
-			.maybeSingle();
+				...(last && opts.after ? opts.after : {}),
+			},
+			status: "pending",
+			attempts: 0,
+		});
 		if (error || !job?.id) continue;
 		jobIds.push(job.id as string);
 	}

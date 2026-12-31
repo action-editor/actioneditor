@@ -35,7 +35,8 @@ export default defineIntegration({
 	],
 	crons: [],
 	tables: ["ghl_workflow_subscriptions", "ghl_workflow_runs", "ghl_workflow_limits", "ghl_workflow_sweeps", "ghl_workflow_backends"],
-	// ghl_workflow_payers too (who pays, policy.ts): add it here once supabase/schema.sql is rebuilt with its migration.
+	// ghl_workflow_payers (who pays, policy.ts), ghl_workflow_paid and paid_runs (paid runs, paid-store.ts)
+	// too: add them here once supabase/schema.sql is rebuilt with their migrations.
 	mcpTools: [],
 	dependsOn: [
 		"lib/ghl (location tokens, SSO payload, installs)",
@@ -47,6 +48,6 @@ export default defineIntegration({
 		url: "https://marketplace.gohighlevel.com",
 		label: "HighLevel developer portal",
 		steps:
-			"Set GHL_WORKFLOW_ACTION_SECRET. Run `pnpm exec tsx scripts/highlevel-workflow-modules.ts` and create each trigger and action it prints under Modules → Workflow in the marketplace app, with the X-AE-Workflow-Secret header. Submit them for review. Locations installed before the workflows.readonly and workflows.write scopes were added must reinstall the app.",
+			"Set GHL_WORKFLOW_ACTION_SECRET. Run `pnpm exec tsx scripts/highlevel-workflow-modules.ts` and create each trigger and action it prints under Modules → Workflow in the marketplace app, with the X-AE-Workflow-Secret header. Submit them for review. Locations installed before the workflows.readonly and workflows.write scopes were added must reinstall the app. Paid runs on this site's own machines and AI are set up in /admin → Paid workflow runs; they also need the charges.readonly and charges.write scopes on the app, and every location to be installed again after a meter was saved there.",
 	},
 });

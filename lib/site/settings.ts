@@ -9,7 +9,8 @@
  * instance loads when it starts and refreshes at most every
  * {@link REFRESH_MS} ({@link refreshSiteSettings}), so code deep in a request
  * reads them like a constant. Until the first load, and on a database that
- * cannot be reached, every setting has its default.
+ * cannot be reached, every setting has its default ({@link siteSettingsLoaded}
+ * tells). The requests a new instance gets meanwhile wait for that first load.
  *
  * An environment variable still wins where one exists for a setting
  * (`GHL_SHARED_LOCATION_ID`), as stored keys do.
@@ -35,11 +36,17 @@ import { plansOnSale } from "@/lib/plan/tiers";
 import { type CloudRenderPlugin, type CloudRenderRule, parseCloudRenderPlugins } from "@/lib/site/plugin-cloud-render";
 import { designIsEmpty, type SiteDesign, sanitizeSiteDesign } from "@/lib/site/design";
 import { type SiteLinks, sanitizeSiteLinks } from "@/lib/site/links";
+import { parseWayPrices, type WayPrices } from "@/lib/site/paid-ways";
+import { parseWorkflowMeter, parseWorkflowPrices, type WorkflowMeter, type WorkflowPrices } from "@/lib/site/workflow-paid";
 import { standaloneSiteColors } from "@/lib/site/standalone-design";
 import { setStandaloneSiteColors } from "@/lib/theme/standalone-page";
 
 export const SITE_SETTINGS_TABLE = "site_settings";
 const REFRESH_MS = 30_000;
+/** How soon an instance that has read nothing yet tries again after a failed read. */
+const FIRST_AGAIN_MS = 2_000;
+/** How long a request waits at most for the first read of an instance, begun by another: a page opens without a database too. */
+const FIRST_WAIT_MS = 3_000;
 
 export type SignupMode = "open" | "closed";
 export type OtherSitesMode = "none" | "listed" | "any";
@@ -277,6 +284,28 @@ export interface SiteSettings {
 	 */
 	planUpdates: boolean;
 	/**
+	 * A machine with nothing to do sends nothing for minutes at a time and is called when there is work for it
+	 * (lib/fleet/quiet.ts). Off: every machine asks for work every 15 seconds. On by default; set in /admin → Machines.
+	 */
+	quietMachines: boolean;
+	/**
+	 * Steps of HighLevel workflows may run on this site's own machines and AI, for a price HighLevel charges
+	 * (integrations/highlevel-workflows/paid.ts), once an agency allows it. Off by default: a step runs only
+	 * on what its agency or location connected. Set in /admin → Paid workflow runs, like the four below.
+	 */
+	workflowPaid: boolean;
+	/** The meter those runs are charged on, made for them in this site's HighLevel app. Null: nothing is offered. */
+	workflowPaidMeter: WorkflowMeter | null;
+	/** What each part of a run costs (./workflow-paid.ts). A part with no price is not offered. Null: none is. */
+	workflowPaidPrices: WorkflowPrices | null;
+	/** The most one agency may have started and not yet paid, in millionths of a dollar; a new run past it is refused. */
+	workflowPaidUnpaidMicros: number;
+	/**
+	 * Which of the same runs are sold in another way than HighLevel's workflows (over x402), and for how much
+	 * (./paid-ways.ts). Null: none is. It does not depend on `workflowPaid`, which is HighLevel's.
+	 */
+	workflowPaidWays: WayPrices | null;
+	/**
 	 * Whether Training and Community also show Action Editor's own courses and boards
 	 * (actioneditor.com), which members open by linking their account there.
 	 * On by default; never on actioneditor.com itself.
@@ -450,6 +479,12 @@ export const SITE_SETTING_DEFAULTS: Readonly<SiteSettings> = Object.freeze({
 	communityApproveFirstPost: true,
 	communityReplyEmails: true,
 	planUpdates: false,
+	quietMachines: true,
+	workflowPaid: false,
+	workflowPaidMeter: null,
+	workflowPaidPrices: null,
+	workflowPaidUnpaidMicros: 50_000_000,
+	workflowPaidWays: null,
 	actionEditorSource: true,
 	learnRemotes: [],
 	affiliatePercent: 0,
@@ -507,6 +542,8 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 		case "communityApproveFirstPost":
 		case "communityReplyEmails":
 		case "planUpdates":
+		case "quietMachines":
+		case "workflowPaid":
 		case "actionEditorSource":
 		case "memberPages":
 		case "sharePageKinds":
@@ -515,6 +552,14 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 			return raw === "site" || raw === "users" ? ok(raw) : undefined;
 		case "storeCreditMicros":
 			return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw <= 1e9 ? ok(Math.round(raw)) : undefined;
+		case "workflowPaidMeter":
+			return ok(parseWorkflowMeter(raw));
+		case "workflowPaidPrices":
+			return ok(parseWorkflowPrices(raw));
+		case "workflowPaidUnpaidMicros":
+			return typeof raw === "number" && Number.isInteger(raw) && raw > 0 && raw <= 1e11 ? ok(raw) : undefined;
+		case "workflowPaidWays":
+			return ok(parseWayPrices(raw));
 		case "storeUserRates":
 		case "storeHostingRates": {
 			if (raw === null) return ok(null);
@@ -681,6 +726,8 @@ setStandaloneSiteColors(() => standaloneSiteColors(snapshot.design));
 let loadedAt = 0;
 let triedAt = 0;
 let loading: Promise<void> | null = null;
+/** How many reads are going on. More than one only where each request makes its own ({@link ON_WORKERS}). */
+let reading = 0;
 
 /**
  * On Cloudflare Workers a request cannot wait on I/O another request began,
@@ -741,20 +788,36 @@ export function devSiteSettingsOverride(base: SiteSettings, env: Record<string, 
 	return out as unknown as SiteSettings;
 }
 
+/** `work`, which never rejects, or the time given, whichever ends first. */
+function atMost(work: Promise<void>, ms: number): Promise<void> {
+	return new Promise((resolve) => {
+		const timer = setTimeout(resolve, ms);
+		void work.then(() => {
+			clearTimeout(timer);
+			resolve();
+		});
+	});
+}
+
 /**
  * Read the table when the snapshot is older than {@link REFRESH_MS} (or
  * always, with `force`). Never throws: a failure keeps the last snapshot and
- * logs.
+ * logs. While nothing was read yet the snapshot is not this site's but the
+ * defaults, so a request that comes during the first read waits for it too.
  */
 export async function refreshSiteSettings(opts: { force?: boolean; supabase?: SupabaseClient } = {}): Promise<void> {
-	if (!opts.force && Date.now() - Math.max(loadedAt, triedAt) < REFRESH_MS) return;
-	if (loading && !ON_WORKERS) return loading;
+	const none = loadedAt === 0 && canReadDatabase();
+	const firstIsOn = none && reading > 0;
+	if (!opts.force && !firstIsOn && Date.now() - Math.max(loadedAt, triedAt) < (none ? FIRST_AGAIN_MS : REFRESH_MS)) return;
+	if (loading && !ON_WORKERS) return firstIsOn ? atMost(loading, FIRST_WAIT_MS) : loading;
 	triedAt = Date.now();
+	reading += 1;
 	const read = readSiteSettings(opts.supabase).finally(() => {
+		reading -= 1;
 		if (loading === read) loading = null;
 	});
 	if (!ON_WORKERS) loading = read;
-	return read;
+	return firstIsOn ? atMost(read, FIRST_WAIT_MS) : read;
 }
 
 let sharedLocationSynced = false;

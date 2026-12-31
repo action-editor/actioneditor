@@ -135,6 +135,27 @@ test("a length range no attempt reaches still leaves the closest text, and never
 	assert.equal(long.description, "Your coffee is bitter!\nGround too early ☕");
 });
 
+test("copy is written for the platforms that are named, Threads and Bluesky among them, else for the usual eight", async () => {
+	const { platformsToWrite } = await import("../lib/social/copy-platforms");
+	const usual = ["facebook", "instagram", "youtube", "tiktok", "linkedin", "pinterest", "google_business", "x"];
+	for (const none of [undefined, null, []]) assert.deepEqual(platformsToWrite(none), usual);
+	assert.deepEqual(platformsToWrite(["Threads", "bluesky", "google", "tiktok"]), ["tiktok", "google_business", "threads", "bluesky"]);
+	assert.deepEqual(platformsToWrite(["myspace"]), [], "never all of them for a name nothing is written for");
+
+	const prompts: string[] = [];
+	const answer = async (prompt: string) => {
+		prompts.push(prompt);
+		return "Grind it later.";
+	};
+	const made = await runWithLlmComplete(answer, 8192, () =>
+		generateSocialMeta({ transcript: "Your coffee tastes bitter because it is ground too early.", durationSec: 12, targetPlatforms: ["threads", "bluesky"] }),
+	);
+	assert.deepEqual(made.platforms.map((p) => [p.platform, p.description]), [["threads", "Grind it later."], ["bluesky", "Grind it later."]]);
+	// Each has a style of its own.
+	assert.ok(prompts.some((prompt) => /talking to friends/.test(prompt)));
+	assert.ok(prompts.some((prompt) => /Under 180 chars/.test(prompt)));
+});
+
 test("text that could not be written is left empty, not made of the required text alone", async () => {
 	const rule = { id: "r1", scopeMode: "platform" as const, platform: "facebook", position: "append" as const };
 	const write = (description: string, mode?: "replace") =>

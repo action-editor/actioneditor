@@ -9,6 +9,11 @@
  * (workers/gpu-panel/gpu-panel.mjs). Busy, off, or nothing ready: it stops
  * polling, and the row lapses so jobs go to the cloud again.
  *
+ * It polls every 15 s. The poll says that it has nothing to run, and the site
+ * may then leave this computer alone for a time (createQuiet in
+ * workers/ai-image-video/src/wake-cadence.mjs). When the kinds of work it can
+ * take change meanwhile, it polls at once, also when none is left.
+ *
  * The worker token is kept encrypted with the system keychain (safeStorage).
  */
 import fs from "node:fs";
@@ -36,6 +41,7 @@ import {
 } from "../../lib/desktop/comfy/fleet-job";
 import { STILL_FRAMES } from "../../workers/gpu-panel/panel-host.mjs";
 import { uploadJobArtifact } from "../../workers/ai-image-video/src/artifact-upload.mjs";
+import { answerWithinMs, createQuiet, createQuietLoop, isLastWrite, isUnansweredPatch, patchUntilAnswered } from "../../workers/ai-image-video/src/wake-cadence.mjs";
 import { WAN_5B_KIND } from "../../lib/desktop/comfy/wan-5b";
 import { inLocalQueue, localReadyKinds, runFleetProductMesh, runFleetStill, runFleetUpscale } from "./comfy";
 import { ensureFaceVenv, hostReady, interviewToolsInstalled, runHostedInterview, runHostedScene, runHostedStill, visionInstalled } from "./comfy-jobs-host";
@@ -77,8 +83,20 @@ export const CHECK_IN_MS = 10_000;
 const linkFile = () => path.join(app.getPath("userData"), "local-ai-account.json");
 
 const state: FleetState = { linked: false, available: false, instanceId: null, readyKinds: [], current: null, lastDone: null, lastError: null };
-let timer: NodeJS.Timeout | null = null;
 let busy = false;
+
+/** Whether the site left this computer alone. */
+const quiet = createQuiet();
+const poll = createQuietLoop({
+	quiet,
+	run: tick,
+	delay: () => POLL_MS,
+	look,
+	lookMs: POLL_MS,
+	onError: (err) => {
+		state.lastError = err instanceof Error ? err.message : String(err);
+	},
+});
 
 function readRawLink(): Link | null {
 	try {
@@ -111,8 +129,7 @@ function readLink(): Link | null {
 export function forgetLink(): string | null {
 	const instanceId = readRawLink()?.instanceId ?? null;
 	writeLink(null);
-	if (timer) clearTimeout(timer);
-	timer = null;
+	poll.stop();
 	return instanceId;
 }
 
@@ -148,14 +165,49 @@ function query(link: Link, kinds: string[]): URLSearchParams {
 	});
 }
 
-async function patchJob(link: Link, body: Record<string, unknown>): Promise<void> {
-	const res = await fetch(`${link.appBaseUrl}/api/worker/jobs?instanceId=${encodeURIComponent(link.instanceId)}`, {
-		method: "PATCH",
-		headers: { "content-type": "application/json", authorization: `Bearer ${tokenOf(link)}` },
-		body: JSON.stringify({ ...body, instance_id: link.instanceId, claimed_by: link.instanceId }),
-		signal: AbortSignal.timeout(30_000),
-	});
-	if (!res.ok) throw new Error(`The job update was refused (${res.status}).`);
+/**
+ * A write of the job's row. The one that ends the job is sent again while the site does not answer, and so
+ * is the one that starts it (`again`). `skipped`: the site left it out, the job is not this computer's.
+ */
+async function patchJob(link: Link, body: Record<string, unknown>, again = isLastWrite(body)): Promise<{ skipped?: boolean }> {
+	const send = async (): Promise<{ ok: boolean; status: number; error?: string; skipped?: boolean }> => {
+		try {
+			const res = await fetch(`${link.appBaseUrl}/api/worker/jobs?instanceId=${encodeURIComponent(link.instanceId)}`, {
+				method: "PATCH",
+				headers: { "content-type": "application/json", authorization: `Bearer ${tokenOf(link)}` },
+				body: JSON.stringify({ ...body, instance_id: link.instanceId, claimed_by: link.instanceId }),
+				signal: AbortSignal.timeout(answerWithinMs(body)),
+			});
+			const { skipped } = (await res.json().catch(() => ({}))) as { skipped?: boolean };
+			return { ok: res.ok, status: res.status, skipped };
+		} catch (err) {
+			return { ok: false, status: 0, error: err instanceof Error ? err.message : String(err) };
+		}
+	};
+	const reply = again ? await patchUntilAnswered(send, body, { log: (line) => log("local-ai", line) }) : await send();
+	if (reply.ok) return reply;
+	throw Object.assign(new Error(reply.error ?? `The job update was refused (${reply.status}).`), { unanswered: isUnansweredPatch(reply) });
+}
+
+/**
+ * Writes that the job runs here, and says whether it does: not when another machine has it by now. Sent until
+ * it is answered: a start may have landed without its answer, and the site gives a running job to nobody.
+ */
+async function startJob(link: Link, jobId: string, progress: number): Promise<boolean> {
+	const reply = await patchJob(link, { jobId, status: "running", progress, progressMessage: "Starting on your computer" }, true);
+	return reply.skipped !== true;
+}
+
+/**
+ * Reports a failed job. Not one that is finished, when the site never answered the write that says so: most
+ * errors are final, while a job nobody checks in on is run again.
+ */
+async function jobFailed(link: Link, jobId: string, err: unknown): Promise<void> {
+	const message = err instanceof Error ? err.message : String(err);
+	state.lastError = message;
+	log("local-ai", `account job ${jobId} failed: ${message}`);
+	if ((err as { unanswered?: boolean } | null)?.unanswered === true) return;
+	await patchJob(link, { jobId, status: "error", error: message }).catch(() => {});
 }
 
 interface PendingJob {
@@ -210,12 +262,12 @@ async function runOne(link: Link, job: PendingJob): Promise<void> {
 		await patchJob(link, { jobId, status: "error", error: form.error });
 		return;
 	}
+	if (!(await startJob(link, jobId, 6))) return;
 	busy = true;
 	state.current = { jobId, tool, percent: 0 };
 	log("local-ai", `account job ${jobId} (${tool}) started`);
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "action-editor-account-job-"));
 	try {
-		await patchJob(link, { jobId, status: "running", progress: 6, progressMessage: "Starting on your computer" });
 		const images: string[] = [];
 		for (const [index, url] of form.imageUrls.entries()) {
 			const file = path.join(dir, `ref${index + 1}`);
@@ -260,10 +312,7 @@ async function runOne(link: Link, job: PendingJob): Promise<void> {
 		state.lastError = null;
 		log("local-ai", `account job ${jobId} done (${urls.filter(Boolean).length} picture(s))`);
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
-		state.lastError = message;
-		log("local-ai", `account job ${jobId} failed: ${message}`);
-		await patchJob(link, { jobId, status: "error", error: message }).catch(() => {});
+		await jobFailed(link, jobId, err);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 		state.current = null;
@@ -278,11 +327,11 @@ async function runOne(link: Link, job: PendingJob): Promise<void> {
 async function runHosted(link: Link, job: PendingJob): Promise<void> {
 	const jobId = String(job.jobId);
 	const tool = String(job.tool);
+	if (!(await startJob(link, jobId, 6))) return;
 	busy = true;
 	state.current = { jobId, tool, percent: 0 };
 	log("local-ai", `account job ${jobId} (${tool}, box still job) started`);
 	try {
-		await patchJob(link, { jobId, status: "running", progress: 6, progressMessage: "Starting on your computer" });
 		let last = 0;
 		const still = await inLocalQueue((origin) =>
 			runHostedStill({ jobId, tool, args: job.args ?? {} }, origin, (percent, message) => {
@@ -329,10 +378,7 @@ async function runHosted(link: Link, job: PendingJob): Promise<void> {
 		state.lastError = null;
 		log("local-ai", `account job ${jobId} done (${kept.length} picture(s), box still job)`);
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
-		state.lastError = message;
-		log("local-ai", `account job ${jobId} failed: ${message}`);
-		await patchJob(link, { jobId, status: "error", error: message }).catch(() => {});
+		await jobFailed(link, jobId, err);
 	} finally {
 		state.current = null;
 		busy = false;
@@ -371,6 +417,7 @@ async function runBoxJob(
 ): Promise<void> {
 	const jobId = String(job.jobId);
 	const tool = String(job.tool);
+	if (!(await startJob(link, jobId, 3))) return;
 	busy = true;
 	state.current = { jobId, tool, percent: 0 };
 	log("local-ai", `account job ${jobId} (${what}) started`);
@@ -381,7 +428,6 @@ async function runBoxJob(
 		return u.toString();
 	};
 	try {
-		await patchJob(link, { jobId, status: "running", progress: 3, progressMessage: "Starting on your computer" });
 		let lastSent = 0;
 		let lastParts = 0;
 		let lastKey = "";
@@ -417,10 +463,7 @@ async function runBoxJob(
 		state.lastError = null;
 		log("local-ai", `account job ${jobId} done (${what})`);
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
-		state.lastError = message;
-		log("local-ai", `account job ${jobId} failed: ${message}`);
-		await patchJob(link, { jobId, status: "error", error: message }).catch(() => {});
+		await jobFailed(link, jobId, err);
 	} finally {
 		state.current = null;
 		busy = false;
@@ -431,12 +474,12 @@ async function runBoxJob(
 async function runProductMesh(link: Link, job: PendingJob): Promise<void> {
 	const jobId = String(job.jobId);
 	const tool = String(job.tool);
+	if (!(await startJob(link, jobId, 6))) return;
 	busy = true;
 	state.current = { jobId, tool, percent: 0 };
 	log("local-ai", `account job ${jobId} (product 3D) started`);
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), "action-editor-account-job-"));
 	try {
-		await patchJob(link, { jobId, status: "running", progress: 6, progressMessage: "Starting on your computer" });
 		const photo = path.join(dir, "photo");
 		await download(String(productMeshImage(job.args ?? {})), photo);
 		const bytes = new Uint8Array(fs.readFileSync(photo));
@@ -461,10 +504,7 @@ async function runProductMesh(link: Link, job: PendingJob): Promise<void> {
 		state.lastError = null;
 		log("local-ai", `account job ${jobId} done (product 3D)`);
 	} catch (err) {
-		const message = err instanceof Error ? err.message : String(err);
-		state.lastError = message;
-		log("local-ai", `account job ${jobId} failed: ${message}`);
-		await patchJob(link, { jobId, status: "error", error: message }).catch(() => {});
+		await jobFailed(link, jobId, err);
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 		state.current = null;
@@ -501,15 +541,9 @@ async function runUpscale(link: Link, jobId: string, job: PendingJob, form: Desk
 const BOX_JOB_TOOLS: ReadonlySet<string> = new Set(["editor_animate_image", "editor_animate_scene", "editor_generate_product_mesh", "editor_interview"]);
 export const takesTool = (tool: string): boolean => Boolean(DESKTOP_TOOL_KIND[tool]) || BOX_JOB_TOOLS.has(tool);
 
-async function tick(): Promise<void> {
-	const link = readLink();
-	if (!link?.available || busy) return;
+/** The kinds of the account's work this computer can take now. */
+async function readyKinds(): Promise<string[]> {
 	let kinds = await localReadyKinds();
-	// The job host takes the still variants once its face venv is made (stage 7); made once, in the background.
-	if (kinds.includes("image_edit") && !hostReady() && !venvTried) {
-		venvTried = true;
-		void ensureFaceVenv().catch((err) => log("local-ai", `face tools' Python not made: ${err instanceof Error ? err.message : err}`));
-	}
 	if (kinds.length && hostReady() && kinds.includes("image_edit")) {
 		kinds.push(STILL_HOST_KIND);
 		if (visionInstalled()) kinds.push(STILL_VISION_KIND);
@@ -517,10 +551,32 @@ async function tick(): Promise<void> {
 	// A small Mac's 5B: the account's Animate image (stand-ups and shot changes need the 14B's end
 	// frame) goes to the cloud or the account's own GPU machine; the editor's own button still runs here.
 	if (kinds.includes(WAN_5B_KIND)) kinds = kinds.filter((kind) => kind !== "i2v" && kind !== WAN_5B_KIND);
+	return kinds;
+}
+
+/** What this computer would report: the site is not asked. A job runs inside a turn of the loop, so a look never meets one. */
+async function look(): Promise<{ idle: boolean; report: string }> {
+	const link = readLink();
+	return { idle: true, report: link?.available ? String(query(link, await readyKinds())) : "" };
+}
+
+async function tick(): Promise<void> {
+	const link = readLink();
+	if (!link?.available || busy) return;
+	const kinds = await readyKinds();
+	// The job host takes the still variants once its face venv is made (stage 7); made once, in the background.
+	if (kinds.includes("image_edit") && !hostReady() && !venvTried) {
+		venvTried = true;
+		void ensureFaceVenv().catch((err) => log("local-ai", `face tools' Python not made: ${err instanceof Error ? err.message : err}`));
+	}
 	state.readyKinds = kinds;
-	// Nothing ready: no poll, so the row lapses and the account's jobs run in the cloud.
-	if (!kinds.length) return;
-	const res = await fetch(`${link.appBaseUrl}/api/worker/pending?${query(link, kinds)}`, {
+	// Nothing ready: no poll, so the row lapses and the account's jobs run in the cloud. One poll
+	// first when the site left this computer alone, or it would count on it until that time is over.
+	if (!kinds.length && !quiet.silent) return;
+	const params = query(link, kinds);
+	const wish = quiet.ask({ idle: kinds.length > 0, report: String(params) });
+	for (const [key, value] of Object.entries(wish ?? {})) params.set(key, String(value));
+	const res = await fetch(`${link.appBaseUrl}/api/worker/pending?${params}`, {
 		headers: { authorization: `Bearer ${tokenOf(link)}` },
 		signal: AbortSignal.timeout(30_000),
 	});
@@ -530,7 +586,8 @@ async function tick(): Promise<void> {
 	}
 	if (!res.ok) return;
 	const body = (await res.json().catch(() => ({}))) as { comfyJobs?: PendingJob[] };
-	const next = (body.comfyJobs ?? []).find((job) => job?.jobId && job.tool && takesTool(job.tool));
+	const next = kinds.length ? (body.comfyJobs ?? []).find((job) => job?.jobId && job.tool && takesTool(job.tool)) : undefined;
+	quiet.answer(body, Boolean(next));
 	if (next) await runOne(link, next);
 }
 
@@ -559,25 +616,16 @@ function ensureCheckIns(): void {
 	checkInTimer.unref?.();
 }
 
-function loop(): void {
+function startPolling(firstMs: number): void {
 	ensureCheckIns();
-	if (timer) clearTimeout(timer);
-	timer = setTimeout(async () => {
-		try {
-			await tick();
-		} catch (err) {
-			state.lastError = err instanceof Error ? err.message : String(err);
-		}
-		if (readLink()?.available) loop();
-		else timer = null;
-	}, POLL_MS);
+	poll.start(firstMs);
 }
 
 /** Start polling if the person left it Available when the app last ran. */
 export function startAccountJobs(): void {
 	const link = readLink();
 	writeLink(link);
-	if (link?.available) loop();
+	if (link?.available) startPolling(POLL_MS);
 }
 
 type Trusted = (event: IpcMainEvent | IpcMainInvokeEvent) => boolean;
@@ -616,7 +664,7 @@ export function registerAccountJobsIpc(trustedSender: Trusted): void {
 			if (why) return { ok: false as const, error: why };
 			writeLink({ instanceId, appBaseUrl, token: safeStorage.encryptString(token).toString("base64"), available: true });
 			state.lastError = null;
-			loop();
+			startPolling(0);
 			return { ok: true as const };
 		}),
 	);
@@ -626,8 +674,7 @@ export function registerAccountJobsIpc(trustedSender: Trusted): void {
 		guard(() => {
 			const link = readLink();
 			if (link) writeLink({ ...link, available: false });
-			if (timer) clearTimeout(timer);
-			timer = null;
+			poll.stop();
 			return { ok: true as const, instanceId: link?.instanceId ?? null };
 		}),
 	);

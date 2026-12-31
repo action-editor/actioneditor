@@ -92,7 +92,7 @@ RUN set -eux; \
 # from ../../ai-image-video/src the same way it does in the checkout. Only the
 # files the server imports are copied; the Clore worker's controller is not.
 WORKDIR /opt/transcribe/transcribe/src
-COPY workers/ai-image-video/src/box-guards.mjs workers/ai-image-video/src/claim-v2-client.mjs workers/ai-image-video/src/salad-job-loop.mjs workers/ai-image-video/src/job-cancel.mjs workers/ai-image-video/src/drain-policy.mjs /opt/transcribe/ai-image-video/src/
+COPY workers/ai-image-video/src/box-guards.mjs workers/ai-image-video/src/claim-v2-client.mjs workers/ai-image-video/src/wake-cadence.mjs workers/ai-image-video/src/salad-job-loop.mjs workers/ai-image-video/src/job-cancel.mjs workers/ai-image-video/src/drain-policy.mjs /opt/transcribe/ai-image-video/src/
 COPY workers/transcribe/src/server.mjs workers/transcribe/src/ready.mjs workers/transcribe/src/merge.mjs workers/transcribe/src/transcribe.py ./
 
 # The family marker is what the box reads (src/image-family.mjs). The sha tag

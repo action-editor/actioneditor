@@ -91,7 +91,8 @@ test("the relay sends a card job to a tab of the person's own and nowhere else",
 	assert.deepEqual(runnerKindsFor("source_embed_cards", { __browserIndex: true, __tabOnly: true }), ["tab"]);
 	// The scheduler hands none to a machine, and no editor box's Chrome is stamped for one.
 	assert.match(read("lib/fleet/scheduler.ts"), /if \(!isVisionBoxTool\(tool\)\) return false;[^}]*?if \(isEmbedCardsTool\(tool\)\) return false;/);
-	assert.match(read("app/api/worker/pending/route.ts"), /if \(args\.__tabOnly === true\) return false;/);
+	const { tabsTurnIsOver } = await import("../lib/fleet/quiet");
+	assert.equal(tabsTurnIsOver({ tool: "source_embed_cards", args: { __browserIndex: true, __tabOnly: true }, created_at: "2026-01-01T00:00:00Z" }, Date.now()), false);
 	const { EDITOR_VISION_TOOLS } = await import("../lib/fleet/editor-vision-fallback");
 	assert.ok(!EDITOR_VISION_TOOLS.includes("source_embed_cards"));
 	const { SIDECAR_FEATURES } = await import("../lib/fleet/features");

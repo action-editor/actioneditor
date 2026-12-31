@@ -49,8 +49,13 @@ test("the transcribe handlers share one pipeline", () => {
 	);
 	assert.match(
 		patcher,
-		/chain = chain\.then/,
+		/const sent = chain\.then\([\s\S]*chain = sent\.catch\(/,
 		"a late partial write must not land after the final done write",
+	);
+	assert.match(
+		patcher,
+		/patch\.status !== "done"[\s\S]*throw new Error\(/,
+		"a finished transcript that was not kept has to fail the job",
 	);
 	assert.equal(
 		handlers.match(/onChunkComplete: \(cp\)/g)?.length,

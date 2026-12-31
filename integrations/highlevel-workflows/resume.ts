@@ -6,16 +6,32 @@
  * API details: `success`, a message, `executionResponse` (the step's answer,
  * which the action's custom variables read) and the call's own `extras` with
  * `branchId` added (HighLevel's id of the branch to take).
+ *
+ * How a job ended is read where a paid run's charge reads it (job-outcome.ts), so a contact that goes on
+ * as failed is never charged for. One whose job ended with nothing useful goes on as done, uncharged.
  */
 
+import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isWorkflowKeyLimitNote } from "@/lib/llm/own-keys/job-tools";
+import { cancelOwnedMcpJob } from "@/lib/mcp/job-cancel";
+import { isMcpJobCancelled } from "@/lib/mcp/job-cancelled";
 import { type PostAs, type PostOutcome, postToHighLevel, resumeUrl } from "./fire";
+import { type JobOutcome, jobOutcomes } from "./job-outcome";
 import { type ActionAnswer, actionOutput, answer, highLevelBranchId } from "./logic";
+import { unpaidReason } from "./paid-run";
+import { readCharge } from "./paid-store";
+import { RUN_LIMIT_MS, stopPaidRun } from "./settle";
 import { loadLocationAccounts } from "./store";
 
-/** A paused step whose job never ends is resumed on its Failed branch after this long. */
-const PAUSE_LIMIT_MS = 24 * 60 * 60_000;
+/** Paused steps read at once. */
+const PAGE = 100;
+/**
+ * No step is sent on once the upkeep it is part of has run for this long; the next one goes on where this
+ * one stopped. The host ends upkeep after 30 seconds, and a contact whose call it cut off would stay where
+ * it is: its row says already that it went on.
+ */
+const PASS_MS = 18_000;
 
 /** A resume call HighLevel did not take is sent again this many times in all, a little later each time. */
 export const RESUME_TRIES = 8;
@@ -48,78 +64,127 @@ interface PausedRun {
 	location_id: string;
 	job_id: string;
 	extras: Record<string, unknown> | null;
-	result: { data?: Record<string, unknown>; fields?: Record<string, unknown> } | null;
+	/** `charge`: the run's row in paid_runs when it is a paid one. */
+	result: { data?: Record<string, unknown>; fields?: Record<string, unknown>; charge?: string } | null;
 	created_at: string;
 	updated_at: string;
 	attempts: number | null;
 }
 
-/** Resume the paused steps whose jobs ended. Returns how many it resumed. */
-export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.now(), post: Post = postToHighLevel): Promise<number> {
+/** The last step a pass that ran out of time looked at. */
+let stoppedAt: string | null = null;
+
+/** Resume the paused steps whose jobs ended. `began`: when the upkeep it is part of did. Returns how many it resumed. */
+export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.now(), post: Post = postToHighLevel, began = Date.now()): Promise<number> {
 	const url = resumeUrl();
 	if (!url) return 0;
-	const { data } = await supabase
-		.from("ghl_workflow_runs")
-		.select("id, key, location_id, job_id, extras, result, created_at, updated_at, attempts")
-		.eq("kind", "action")
-		.eq("status", "paused")
-		.not("job_id", "is", null)
-		.order("updated_at", { ascending: true })
-		.limit(50);
-	const runs = (data ?? []) as PausedRun[];
-	if (runs.length === 0) return 0;
-	const { data: jobs } = await supabase
-		.from("mcp_jobs")
-		.select("id, status, result, error")
-		.in(
-			"id",
-			runs.map((r) => r.job_id),
-		);
-	const byId = new Map(((jobs ?? []) as Array<{ id: string; status: string; result: unknown; error: string | null }>).map((j) => [j.id, j]));
-	const locations = await loadLocationAccounts(
-		supabase,
-		runs.map((r) => r.location_id),
-	);
 	let resumed = 0;
-	for (const run of runs) {
-		const tries = run.attempts ?? 0;
-		if (tries > 0 && now - Date.parse(run.updated_at) < tries * RESUME_WAIT_MS) continue;
-		const job = byId.get(run.job_id);
-		const expired = now - Date.parse(run.created_at) > PAUSE_LIMIT_MS;
-		const ended = !job || job.status === "done" || job.status === "error";
-		if (!ended && !expired) continue;
-		const data = run.result?.data ?? {};
-		const step =
-			job?.status === "done"
-				? answer("done", { ...(run.result?.fields ?? {}), ...actionOutput(run.key, job.result, data), jobId: run.job_id })
-				: answer(
-						// The scope's own AI key was rate limited: Limit reached, as the same failure in a direct step.
-						job && ended && isWorkflowKeyLimitNote(job.error) ? "limit_reached" : "failed",
-						{ ...(run.result?.fields ?? {}), jobId: run.job_id },
-						!job ? "The job is gone." : expired && !ended ? "The job did not finish within a day." : (job.error ?? "The job failed."),
-					);
-		// Claim the row first, so a second server resumes nothing.
-		const { data: claimed } = await supabase
+	for (let after = stoppedAt; ; ) {
+		let q = supabase
 			.from("ghl_workflow_runs")
-			.update({ status: step.ok ? "done" : step.branchId === "limit_reached" ? "limit" : "failed", error: step.ok ? null : step.reason, updated_at: new Date().toISOString() })
-			.eq("id", run.id)
+			.select("id, key, location_id, job_id, extras, result, created_at, updated_at, attempts")
+			.eq("kind", "action")
 			.eq("status", "paused")
-			.select("id");
-		if (!claimed || claimed.length === 0) continue;
-		const outcome = await sendResume(url, resumeBody(step, run.extras ?? {}, data), locations.get(run.location_id)?.locationRowId ?? null, post);
-		if (outcome.ok) {
-			resumed += 1;
-			await supabase.from("ghl_workflow_runs").update({ attempts: tries + 1, result: { ...(run.result ?? {}), resumedAs: outcome.as } }).eq("id", run.id);
-			continue;
+			.not("job_id", "is", null);
+		if (after) q = q.gt("id", after);
+		const { data } = await q.order("id", { ascending: true }).limit(PAGE);
+		const runs = (data ?? []) as PausedRun[];
+		// A step HighLevel did not take waits before it is sent again.
+		const due = runs.filter((r) => !r.attempts || now - Date.parse(r.updated_at) >= r.attempts * RESUME_WAIT_MS);
+		const jobs = await jobOutcomes(
+			supabase,
+			due.map((r) => r.job_id),
+			now,
+		);
+		const ended = due.filter((r) => jobs.get(r.job_id)?.state !== "waiting" || now - Date.parse(r.created_at) > RUN_LIMIT_MS);
+		const locations = ended.length ? await loadLocationAccounts(supabase, [...new Set(ended.map((r) => r.location_id))]) : null;
+		for (const run of ended) {
+			if (Date.now() - began > PASS_MS) return resumed;
+			stoppedAt = run.id;
+			try {
+				const step = await stepAnswer(supabase, run, jobs.get(run.job_id) as JobOutcome, now);
+				if (step && (await resumeRun(supabase, url, run, step, locations?.get(run.location_id)?.locationRowId ?? null, post))) resumed += 1;
+			} catch (e) {
+				console.warn("[highlevel-workflows] step", run.id, "not sent on:", e instanceof Error ? e.message : e);
+			}
 		}
-		// The contact is still held at the step: back to paused, for a later sweep to send it again.
-		const again = resumeAgain(outcome) && tries + 1 < RESUME_TRIES;
-		await supabase
-			.from("ghl_workflow_runs")
-			.update({ error: `Resume failed: ${outcome.error}`, attempts: tries + 1, ...(again ? { status: "paused" } : {}) })
-			.eq("id", run.id);
+		if (runs.length < PAGE || Date.now() - began > PASS_MS) {
+			stoppedAt = runs.length < PAGE ? null : runs[runs.length - 1].id;
+			return resumed;
+		}
+		after = runs[runs.length - 1].id;
 	}
-	return resumed;
+}
+
+const TOO_LATE = "The job did not finish within a day.";
+
+/** What a paused step answers now that its job ended, or was waited for long enough. Null: not yet. */
+async function stepAnswer(supabase: SupabaseClient, run: PausedRun, job: JobOutcome, now: number): Promise<ActionAnswer | null> {
+	const fields = run.result?.fields ?? {};
+	const charge = run.result?.charge;
+	if (job.state === "unread") return null;
+	if (job.state === "done") return answer("done", { ...fields, ...actionOutput(run.key, job.result, run.result?.data ?? {}), jobId: run.job_id });
+	const late = now - Date.parse(run.created_at) > RUN_LIMIT_MS;
+	let why = job.state === "gone" ? "The job is gone." : job.state === "waiting" ? TOO_LATE : job.error;
+	if (charge) {
+		// A paid run goes on as failed only once nothing can be charged for it any more.
+		if (!(await stopPaidRun(supabase, charge, why, now))) return null;
+		// Stopped by us (settle.ts): its own row says why.
+		if (isMcpJobCancelled(why)) why = (await readCharge(supabase, charge))?.error || why;
+		why = unpaidReason(why);
+	} else if (job.state === "waiting") {
+		// Nobody waits for it any more, and as long as it waits its machines are kept for it. Not cancelled: it has just ended.
+		if (!(await cancelOwnedMcpJob(supabase, { userId: job.userId, jobId: job.jobId }))) return null;
+	} else if (late && isMcpJobCancelled(why)) {
+		// Ended here on an earlier pass, whose answer HighLevel did not take.
+		why = TOO_LATE;
+	}
+	// The AI key the step ran on was rate limited: Limit reached, as the same failure in a direct step.
+	return answer(job.state === "failed" && isWorkflowKeyLimitNote(job.error) ? "limit_reached" : "failed", { ...fields, jobId: run.job_id }, why);
+}
+
+/** How long a write is waited with before it is sent again, when the database gave no answer. */
+const WRITE_AGAIN_MS = [200, 500, 1_000, 2_000];
+
+/** Asks until the database has answered, a few times at most. */
+async function untilAnswered<T>(ask: () => PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
+	for (let n = 0; ; n++) {
+		const { data, error } = await ask();
+		if (!error) return data;
+		if (n === WRITE_AGAIN_MS.length) throw new Error(error.message);
+		await new Promise((done) => setTimeout(done, WRITE_AGAIN_MS[n]));
+	}
+}
+
+/**
+ * Whether this pass is the one that sends the step on. Its row is written as ended first, so that a second server sends
+ * nothing. That write may be done although its answer was lost, and then nobody would ever tell HighLevel: no pass looks at
+ * a row that has ended. So it carries a mark of its own, by which the row says whose it is.
+ */
+async function claimRun(supabase: SupabaseClient, run: PausedRun, step: ActionAnswer): Promise<boolean> {
+	const mark = randomUUID();
+	const status = step.ok ? "done" : step.branchId === "limit_reached" ? "limit" : "failed";
+	const ended = { status, error: step.ok ? null : step.reason, updated_at: new Date().toISOString(), result: { ...(run.result ?? {}), resuming: mark } };
+	const written = await untilAnswered(() => supabase.from("ghl_workflow_runs").update(ended).eq("id", run.id).eq("status", "paused").select("id"));
+	if (written?.length) return true;
+	const row = await untilAnswered(() => supabase.from("ghl_workflow_runs").select("result").eq("id", run.id).maybeSingle());
+	return (row?.result as { resuming?: string } | null)?.resuming === mark;
+}
+
+/** Send one paused step on. Whether HighLevel took it. */
+async function resumeRun(supabase: SupabaseClient, url: string, run: PausedRun, step: ActionAnswer, locationRowId: string | null, post: Post): Promise<boolean> {
+	const tries = run.attempts ?? 0;
+	if (!(await claimRun(supabase, run, step))) return false;
+	const outcome = await sendResume(url, resumeBody(step, run.extras ?? {}, run.result?.data ?? {}), locationRowId, post);
+	if (outcome.ok) {
+		await supabase.from("ghl_workflow_runs").update({ attempts: tries + 1, result: { ...(run.result ?? {}), resumedAs: outcome.as } }).eq("id", run.id);
+		return true;
+	}
+	// The contact is still held at the step: back to paused, for a later sweep to send it again.
+	const again = resumeAgain(outcome) && tries + 1 < RESUME_TRIES;
+	const refused = { error: `Resume failed: ${outcome.error}`, attempts: tries + 1, result: run.result, ...(again ? { status: "paused" } : {}) };
+	await untilAnswered(() => supabase.from("ghl_workflow_runs").update(refused).eq("id", run.id));
+	return false;
 }
 
 /**

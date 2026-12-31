@@ -1,5 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { BOX_PAGE_COOKIE, boxSessionRenewalDue, renewedBoxSessionCookie } from "@/lib/auth/box-session";
+import { workflowMachineOfCookies } from "@/lib/auth/workflow-machine-session";
 import { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
 import { machineMayHoldSession } from "@/lib/fleet/box-page-machine";
 import { SESSION_COOKIE, readSessionCookie } from "@/lib/ghl/sso";
@@ -241,6 +242,14 @@ async function writePresence(request: AppRequest, seen: { action?: unknown }): P
 	const supabase = getServiceSupabase();
 	const activity = normalizeActivity(body.activity);
 	const capabilities = normalizeCapabilities(body.capabilities);
+	// The HighLevel workflow machine this page is open on, from its session and never from what the
+	// page says: it takes only the jobs stamped for that machine, so routing does not count it as a
+	// page for the account's other work (lib/mcp/page-runner.ts livePageRows). No other machine is named.
+	const workflowMachine = workflowMachineOfCookies(
+		request.cookies.get(SESSION_COOKIE)?.value,
+		request.cookies.get(BOX_PAGE_COOKIE)?.value,
+	);
+	if (capabilities && workflowMachine) capabilities.instanceId = workflowMachine;
 
 	const now = new Date().toISOString();
 

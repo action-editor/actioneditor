@@ -21,17 +21,19 @@
  * by itself after {@link OWN_MACHINE_HOLD_MS}. Its owner never sees Admin →
  * Machines and no other machine does their work, so a hold that waited for the
  * site owner left their jobs waiting for good. The failure count stays, so one
- * more failure holds the lane again.
+ * more failure holds the lane again. A hold on a HighLevel workflow machine
+ * ends the same way: only that scope's own machines may run its steps.
  *
  * Stored on worker_instances (held_lanes, lane_failures). Pure helpers first.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isStaleDeployError } from "@/lib/util/stale-deploy-reload";
 import { isUserOwnedMachine } from "./machine-owner";
+import { isWorkflowMachineId } from "./workflow-stamp";
 
 export const LANE_FAILS_TO_HOLD = 3;
 
-/** How long a kind of work is kept from a person's own machine that got stuck on it. */
+/** How long a kind of work is kept from a person's own machine, or a HighLevel workflow machine, that got stuck on it. */
 export const OWN_MACHINE_HOLD_MS = 30 * 60_000;
 
 /**
@@ -88,10 +90,10 @@ export interface HeldMachine {
 	now?: number;
 }
 
-/** Pure: the holds in force. One on a person's own machine ends after {@link OWN_MACHINE_HOLD_MS}. */
+/** Pure: the holds in force. One on a person's own machine or a HighLevel workflow machine ends after {@link OWN_MACHINE_HOLD_MS}. */
 export function holdsInForce(raw: unknown, machine: HeldMachine): LaneHold[] {
 	const holds = parseLaneHolds(raw);
-	if (!isUserOwnedMachine(machine)) return holds;
+	if (!isUserOwnedMachine(machine) && !isWorkflowMachineId(machine.instanceId)) return holds;
 	const now = machine.now ?? Date.now();
 	return holds.filter((h) => now - h.at < OWN_MACHINE_HOLD_MS);
 }

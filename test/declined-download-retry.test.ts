@@ -7,6 +7,8 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { DownloadConsentError } from "../lib/browser-ai/download-consent";
 import { declinedDownloadEndsJob, isDeclinedDownloadError, isRetryableBrowserError } from "../lib/mcp/retryable";
+import { fakeTables } from "./helpers/fake-tables";
+import { restDatabase, TEST_SUPABASE_URL } from "./helpers/route-call";
 
 const declined = new DownloadConsentError({ label: "SD-Turbo image model", downloadBytes: 2.3 * 1024 ** 3 }, true).message;
 
@@ -34,8 +36,22 @@ test("a no ends the job on a plan without cloud processing and is resent on one 
 });
 
 test("every place that resends a failed tab job asks the rule first", () => {
-	for (const file of ["lib/mcp/relay.ts", "lib/mcp/job-staleness.ts", "app/api/worker/pending/route.ts"]) {
+	for (const file of ["lib/mcp/relay.ts", "lib/mcp/job-staleness.ts"]) {
 		assert.match(readFileSync(file, "utf8"), /declinedDownloadEndsJob\(/, file);
 	}
 	assert.match(readFileSync("app/api/worker/jobs/route.ts", "utf8"), /isDeclinedDownloadError\(msg\)\) return;/);
+});
+
+test("the queue's second try asks it too: a no is not sent to the cloud on a plan without cloud processing", async () => {
+	process.env.PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
+	process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
+	restDatabase({ users: [{ id: "ana", has_upgraded: false }] });
+	const { runFailedJobsAgain } = await import("../lib/mcp/job-staleness");
+	const at = new Date().toISOString();
+	const failed = (id: string, error: string) => ({ id, user_id: "ana", tool: "editor_generate_image", args: { prompt: "a red door" }, error, attempts: 0, instance_id: null, status: "error", started_at: at, created_at: at, updated_at: at });
+	const rows = [failed("said-no", declined), failed("lost-the-network", "Failed to fetch")];
+	const db = fakeTables({ mcp_jobs: rows });
+	assert.equal((await runFailedJobsAgain(db.client, rows, Date.now())).queued, 1);
+	const ofJobs = db.tables.mcp_jobs as Array<{ id: string; args: Record<string, unknown> }>;
+	assert.deepEqual(ofJobs.filter((r) => r.args.__retried).map((r) => r.id), ["lost-the-network"]);
 });

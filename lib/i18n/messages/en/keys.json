@@ -65,8 +65,8 @@
 	},
 	"whichAnswers": "Which key is used",
 	"whichOwn": "Your own work: the key in this browser while this tab is open, else your key on this site.",
-	"whichWorkflows": "HighLevel workflows: they start with nobody signed in, so an admin chooses the key: one added for this location or the agency, or their own key (“Run … workflows on my key”). This location's choice wins over the agency's. Removing your key stops workflows running on it.",
-	"workflowsElsewhere": "HighLevel workflows use the keys of the location or agency, added on Action Editor's Settings page inside HighLevel.",
+	"whichWorkflows": "HighLevel workflows: they start with nobody signed in, so an admin chooses the key: one added for this location or the agency, or their own key (“Run … workflows on my key”). This location's choice wins over the agency's. Removing your key stops workflows running on it. A step uses {site}'s own AI only when it chooses a paid run that the agency turned on.",
+	"workflowsElsewhere": "HighLevel workflows use the keys of the location or agency, added on {site}'s Settings page inside HighLevel. A step uses {site}'s own AI only when it chooses a paid run that the agency turned on.",
 	"machines": "Hugging Face, SaladCloud and other machine keys only start and pay for machines. When work on a machine needs an AI key, the machine asks this site and this site calls the provider, so the key never leaves where it is kept.",
 	"fieldApiKey": "API key",
 	"checkField": "Check the {field} field.",
@@ -129,7 +129,8 @@
 	},
 	"usage": {
 		"none": "Workflows, last 30 days: no calls yet.",
-		"line": "Workflows, last 30 days: {calls, plural, one {# call} other {# calls}} · {input} tokens in · {output} tokens out"
+		"line": "Workflows, last 30 days: {calls, plural, one {# call} other {# calls}} · {input} tokens in · {output} tokens out",
+		"lineAtLeast": "Workflows, last 30 days: at least {calls, plural, one {# call} other {# calls}} · {input} tokens in · {output} tokens out"
 	},
 	"signedIn": "Signed in to {name}.",
 	"bucketFailed": "Its bucket for saving jobs could not be made: {reason}",

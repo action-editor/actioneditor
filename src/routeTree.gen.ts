@@ -68,6 +68,7 @@ import { Route as WorkspaceFollowingRouteImport } from './routes/workspace/follo
 import { Route as WorkspaceIntegrationsRouteImport } from './routes/workspace/integrations'
 import { Route as WorkspaceSocialRouteImport } from './routes/workspace/social'
 import { Route as WorkspaceUploadsRouteImport } from './routes/workspace/uploads'
+import { Route as publicExtWorkflowPricesRouteImport } from './routes/(public)/ext/workflow-prices'
 import { Route as DotwellKnownActionEditorIndexRouteImport } from './routes/[.]well-known/action-editor/index'
 import { Route as DotwellKnownOauthAuthorizationServerIndexRouteImport } from './routes/[.]well-known/oauth-authorization-server/index'
 import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known/oauth-protected-resource/$'
@@ -261,6 +262,7 @@ import { Route as ApiHighlevelPaymentsNotifyIndexRouteImport } from './routes/ap
 import { Route as ApiHighlevelWorkflowsActionsIndexRouteImport } from './routes/api/highlevel-workflows/actions/index'
 import { Route as ApiHighlevelWorkflowsKeysIndexRouteImport } from './routes/api/highlevel-workflows/keys/index'
 import { Route as ApiHighlevelWorkflowsOptionsIndexRouteImport } from './routes/api/highlevel-workflows/options/index'
+import { Route as ApiHighlevelWorkflowsPaidAdminIndexRouteImport } from './routes/api/highlevel-workflows/paid-admin/index'
 import { Route as ApiHighlevelWorkflowsSettingsIndexRouteImport } from './routes/api/highlevel-workflows/settings/index'
 import { Route as ApiHighlevelWorkflowsSubscriptionsIndexRouteImport } from './routes/api/highlevel-workflows/subscriptions/index'
 import { Route as ApiHostsConnectionsIndexRouteImport } from './routes/api/hosts/connections/index'
@@ -893,6 +895,11 @@ const WorkspaceUploadsRoute = WorkspaceUploadsRouteImport.update({
   id: '/uploads',
   path: '/uploads',
   getParentRoute: () => WorkspaceRouteRoute,
+} as any)
+const publicExtWorkflowPricesRoute = publicExtWorkflowPricesRouteImport.update({
+  id: '/(public)/ext/workflow-prices',
+  path: '/ext/workflow-prices',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const DotwellKnownActionEditorIndexRoute =
   DotwellKnownActionEditorIndexRouteImport.update({
@@ -1944,6 +1951,12 @@ const ApiHighlevelWorkflowsOptionsIndexRoute =
   ApiHighlevelWorkflowsOptionsIndexRouteImport.update({
     id: '/api/highlevel-workflows/options/',
     path: '/api/highlevel-workflows/options/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiHighlevelWorkflowsPaidAdminIndexRoute =
+  ApiHighlevelWorkflowsPaidAdminIndexRouteImport.update({
+    id: '/api/highlevel-workflows/paid-admin/',
+    path: '/api/highlevel-workflows/paid-admin/',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiHighlevelWorkflowsSettingsIndexRoute =
@@ -3905,6 +3918,7 @@ export interface FileRoutesByFullPath {
   '/upload/': typeof UploadIndexRoute
   '/worker/': typeof WorkerIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
+  '/ext/workflow-prices': typeof publicExtWorkflowPricesRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/api/admin/session': typeof ApiAdminSessionRoute
   '/api/ae/$': typeof ApiAeSplatRoute
@@ -4100,6 +4114,7 @@ export interface FileRoutesByFullPath {
   '/api/highlevel-workflows/actions/': typeof ApiHighlevelWorkflowsActionsIndexRoute
   '/api/highlevel-workflows/keys/': typeof ApiHighlevelWorkflowsKeysIndexRoute
   '/api/highlevel-workflows/options/': typeof ApiHighlevelWorkflowsOptionsIndexRoute
+  '/api/highlevel-workflows/paid-admin/': typeof ApiHighlevelWorkflowsPaidAdminIndexRoute
   '/api/highlevel-workflows/settings/': typeof ApiHighlevelWorkflowsSettingsIndexRoute
   '/api/highlevel-workflows/subscriptions/': typeof ApiHighlevelWorkflowsSubscriptionsIndexRoute
   '/api/hosts/connections/': typeof ApiHostsConnectionsIndexRoute
@@ -4491,6 +4506,7 @@ export interface FileRoutesByTo {
   '/upload': typeof UploadIndexRoute
   '/worker': typeof WorkerIndexRoute
   '/workspace': typeof WorkspaceIndexRoute
+  '/ext/workflow-prices': typeof publicExtWorkflowPricesRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/api/admin/session': typeof ApiAdminSessionRoute
   '/api/ae/$': typeof ApiAeSplatRoute
@@ -4686,6 +4702,7 @@ export interface FileRoutesByTo {
   '/api/highlevel-workflows/actions': typeof ApiHighlevelWorkflowsActionsIndexRoute
   '/api/highlevel-workflows/keys': typeof ApiHighlevelWorkflowsKeysIndexRoute
   '/api/highlevel-workflows/options': typeof ApiHighlevelWorkflowsOptionsIndexRoute
+  '/api/highlevel-workflows/paid-admin': typeof ApiHighlevelWorkflowsPaidAdminIndexRoute
   '/api/highlevel-workflows/settings': typeof ApiHighlevelWorkflowsSettingsIndexRoute
   '/api/highlevel-workflows/subscriptions': typeof ApiHighlevelWorkflowsSubscriptionsIndexRoute
   '/api/hosts/connections': typeof ApiHostsConnectionsIndexRoute
@@ -5081,6 +5098,7 @@ export interface FileRoutesById {
   '/upload/': typeof UploadIndexRoute
   '/worker/': typeof WorkerIndexRoute
   '/workspace/': typeof WorkspaceIndexRoute
+  '/(public)/ext/workflow-prices': typeof publicExtWorkflowPricesRoute
   '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/api/admin/session': typeof ApiAdminSessionRoute
   '/api/ae/$': typeof ApiAeSplatRoute
@@ -5276,6 +5294,7 @@ export interface FileRoutesById {
   '/api/highlevel-workflows/actions/': typeof ApiHighlevelWorkflowsActionsIndexRoute
   '/api/highlevel-workflows/keys/': typeof ApiHighlevelWorkflowsKeysIndexRoute
   '/api/highlevel-workflows/options/': typeof ApiHighlevelWorkflowsOptionsIndexRoute
+  '/api/highlevel-workflows/paid-admin/': typeof ApiHighlevelWorkflowsPaidAdminIndexRoute
   '/api/highlevel-workflows/settings/': typeof ApiHighlevelWorkflowsSettingsIndexRoute
   '/api/highlevel-workflows/subscriptions/': typeof ApiHighlevelWorkflowsSubscriptionsIndexRoute
   '/api/hosts/connections/': typeof ApiHostsConnectionsIndexRoute
@@ -5672,6 +5691,7 @@ export interface FileRouteTypes {
     | '/upload/'
     | '/worker/'
     | '/workspace/'
+    | '/ext/workflow-prices'
     | '/.well-known/oauth-protected-resource/$'
     | '/api/admin/session'
     | '/api/ae/$'
@@ -5867,6 +5887,7 @@ export interface FileRouteTypes {
     | '/api/highlevel-workflows/actions/'
     | '/api/highlevel-workflows/keys/'
     | '/api/highlevel-workflows/options/'
+    | '/api/highlevel-workflows/paid-admin/'
     | '/api/highlevel-workflows/settings/'
     | '/api/highlevel-workflows/subscriptions/'
     | '/api/hosts/connections/'
@@ -6258,6 +6279,7 @@ export interface FileRouteTypes {
     | '/upload'
     | '/worker'
     | '/workspace'
+    | '/ext/workflow-prices'
     | '/.well-known/oauth-protected-resource/$'
     | '/api/admin/session'
     | '/api/ae/$'
@@ -6453,6 +6475,7 @@ export interface FileRouteTypes {
     | '/api/highlevel-workflows/actions'
     | '/api/highlevel-workflows/keys'
     | '/api/highlevel-workflows/options'
+    | '/api/highlevel-workflows/paid-admin'
     | '/api/highlevel-workflows/settings'
     | '/api/highlevel-workflows/subscriptions'
     | '/api/hosts/connections'
@@ -6847,6 +6870,7 @@ export interface FileRouteTypes {
     | '/upload/'
     | '/worker/'
     | '/workspace/'
+    | '/(public)/ext/workflow-prices'
     | '/.well-known/oauth-protected-resource/$'
     | '/api/admin/session'
     | '/api/ae/$'
@@ -7042,6 +7066,7 @@ export interface FileRouteTypes {
     | '/api/highlevel-workflows/actions/'
     | '/api/highlevel-workflows/keys/'
     | '/api/highlevel-workflows/options/'
+    | '/api/highlevel-workflows/paid-admin/'
     | '/api/highlevel-workflows/settings/'
     | '/api/highlevel-workflows/subscriptions/'
     | '/api/hosts/connections/'
@@ -7429,6 +7454,7 @@ export interface RootRouteChildren {
   RecorderIndexRoute: typeof RecorderIndexRoute
   UgcIndexRoute: typeof UgcIndexRoute
   UploadIndexRoute: typeof UploadIndexRoute
+  publicExtWorkflowPricesRoute: typeof publicExtWorkflowPricesRoute
   DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiAdminSessionRoute: typeof ApiAdminSessionRoute
   ApiAeSplatRoute: typeof ApiAeSplatRoute
@@ -7609,6 +7635,7 @@ export interface RootRouteChildren {
   ApiHighlevelWorkflowsActionsIndexRoute: typeof ApiHighlevelWorkflowsActionsIndexRoute
   ApiHighlevelWorkflowsKeysIndexRoute: typeof ApiHighlevelWorkflowsKeysIndexRoute
   ApiHighlevelWorkflowsOptionsIndexRoute: typeof ApiHighlevelWorkflowsOptionsIndexRoute
+  ApiHighlevelWorkflowsPaidAdminIndexRoute: typeof ApiHighlevelWorkflowsPaidAdminIndexRoute
   ApiHighlevelWorkflowsSettingsIndexRoute: typeof ApiHighlevelWorkflowsSettingsIndexRoute
   ApiHighlevelWorkflowsSubscriptionsIndexRoute: typeof ApiHighlevelWorkflowsSubscriptionsIndexRoute
   ApiHostsConnectionsIndexRoute: typeof ApiHostsConnectionsIndexRoute
@@ -8357,6 +8384,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/workspace/uploads'
       preLoaderRoute: typeof WorkspaceUploadsRouteImport
       parentRoute: typeof WorkspaceRouteRoute
+    }
+    '/(public)/ext/workflow-prices': {
+      id: '/(public)/ext/workflow-prices'
+      path: '/ext/workflow-prices'
+      fullPath: '/ext/workflow-prices'
+      preLoaderRoute: typeof publicExtWorkflowPricesRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/.well-known/action-editor/': {
       id: '/.well-known/action-editor/'
@@ -9707,6 +9741,13 @@ declare module '@tanstack/react-router' {
       path: '/api/highlevel-workflows/options'
       fullPath: '/api/highlevel-workflows/options/'
       preLoaderRoute: typeof ApiHighlevelWorkflowsOptionsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/highlevel-workflows/paid-admin/': {
+      id: '/api/highlevel-workflows/paid-admin/'
+      path: '/api/highlevel-workflows/paid-admin'
+      fullPath: '/api/highlevel-workflows/paid-admin/'
+      preLoaderRoute: typeof ApiHighlevelWorkflowsPaidAdminIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/highlevel-workflows/settings/': {
@@ -12207,6 +12248,7 @@ const rootRouteChildren: RootRouteChildren = {
   RecorderIndexRoute: RecorderIndexRoute,
   UgcIndexRoute: UgcIndexRoute,
   UploadIndexRoute: UploadIndexRoute,
+  publicExtWorkflowPricesRoute: publicExtWorkflowPricesRoute,
   DotwellKnownOauthProtectedResourceSplatRoute:
     DotwellKnownOauthProtectedResourceSplatRoute,
   ApiAdminSessionRoute: ApiAdminSessionRoute,
@@ -12396,6 +12438,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiHighlevelWorkflowsKeysIndexRoute: ApiHighlevelWorkflowsKeysIndexRoute,
   ApiHighlevelWorkflowsOptionsIndexRoute:
     ApiHighlevelWorkflowsOptionsIndexRoute,
+  ApiHighlevelWorkflowsPaidAdminIndexRoute:
+    ApiHighlevelWorkflowsPaidAdminIndexRoute,
   ApiHighlevelWorkflowsSettingsIndexRoute:
     ApiHighlevelWorkflowsSettingsIndexRoute,
   ApiHighlevelWorkflowsSubscriptionsIndexRoute:

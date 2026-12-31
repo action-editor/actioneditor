@@ -8,6 +8,10 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DEFAULT_TALKING_VOICE_ID } from "@/lib/avatar/voice";
+import { type CopyLayer, readCopy, resolveCopy, toTagList } from "@/lib/posting/copy";
+import { normalizePlatform } from "@/lib/posting/types";
+import { siteName } from "@/lib/site/name";
+import { platformsToWrite } from "@/lib/social/copy-platforms";
 import { ACTION_BRANCHES, type ActionBranch, UPCOMING_MINUTES } from "./catalog";
 
 // ── Secrets ─────────────────────────────────────────────────────────────────
@@ -115,9 +119,11 @@ function asList(v: unknown): string[] {
  */
 export function matchesFilters(filters: readonly SubscriptionFilter[], payload: Record<string, unknown>): boolean {
 	for (const f of filters) {
-		const wanted = asList(f.value);
+		// Under any of its names: the filter says "google" and an account is stored as "google_business".
+		const spelled = f.field === "platform" ? normalizePlatform : (value: string) => value;
+		const wanted = asList(f.value).map(spelled);
 		if (wanted.length === 0) continue;
-		const have = String(payload[f.field] ?? "");
+		const have = spelled(String(payload[f.field] ?? ""));
 		const op = f.operator.toLowerCase();
 		const hit = wanted.includes(have);
 		if (op === "!=" || op === "not_in" || op === "is_not") {
@@ -635,7 +641,9 @@ export function planToolSteps(key: string, data: Record<string, unknown>): ToolS
 		}
 		case "write_social_copy": {
 			const queueItemId = need("videoId", "Video id");
-			const platforms = list(data.platforms);
+			const named = list(data.platforms);
+			const platforms = named.length ? platformsToWrite(named) : [];
+			if (named.length && platforms.length === 0) throw new ActionInputError(`${siteName()} writes no captions for ${named.join(", ")}. Pick platforms from the list.`);
 			return [{ tool: "generate_social_meta", args: { queueItemId, ...(platforms.length ? { platforms } : {}) } }];
 		}
 		case "narrate": {
@@ -646,7 +654,7 @@ export function planToolSteps(key: string, data: Record<string, unknown>): ToolS
 			return [
 				{
 					tool: "ai_preview_voice",
-					args: { text: t.slice(0, 400), voiceId, ...(speed !== null ? { speed } : {}) },
+					args: { text: t.slice(0, NARRATION_CHARACTERS), voiceId, ...(speed !== null ? { speed } : {}) },
 				},
 			];
 		}
@@ -664,10 +672,38 @@ export function planToolSteps(key: string, data: Record<string, unknown>): ToolS
 	}
 }
 
+/** Characters of a text that Narrate speaks. */
+export const NARRATION_CHARACTERS = 400;
+
 /** Whether add_source should transcribe what it added. */
 export function wantsTranscript(data: Record<string, unknown>): boolean {
 	const kind = text(data.mediaType) || "video";
 	return toggle(data.transcribe) && (kind === "video" || kind === "audio");
+}
+
+/**
+ * The text of generate_social_meta's answer that a step passes on: with platforms named, that of the first
+ * one the run wrote a caption for (General then still holds the video's earlier text), else General's.
+ * Empty when the run wrote none: the text is then all the video's earlier one. Null when the answer has
+ * no copy.
+ */
+function writtenCopy(result: Record<string, unknown>, named: readonly string[]): CopyLayer | null {
+	const meta = result.socialMeta;
+	if (!meta || typeof meta !== "object") return null;
+	const copy = readCopy(meta as Record<string, unknown>);
+	const written = list(result.written);
+	// A job from before `written` was answered does not say.
+	if (Array.isArray(result.written) && written.length === 0) return {};
+	const platforms = named.map((name) => normalizePlatform(name));
+	const platform = platforms.find((p) => written.includes(p)) ?? platforms[0];
+	return platform ? resolveCopy(copy, platform) : copy.general;
+}
+
+/** The audio file of ai_preview_voice's answer: { samples: [{ previewUrl }] }, one voice, one sample. */
+export function spokenUrl(result: Record<string, unknown>): string {
+	const samples = Array.isArray(result.samples) ? (result.samples as unknown[]) : [];
+	const sample = samples.find((x): x is { previewUrl: string } => !!x && typeof x === "object" && !!text((x as { previewUrl?: unknown }).previewUrl));
+	return sample ? text(sample.previewUrl) : readFileUrl(result);
 }
 
 /** What a tool's result answers on a step, by action. */
@@ -683,6 +719,11 @@ export function actionOutput(key: string, result: unknown, data: Record<string, 
 		case "review_video":
 			return { videoId: text(data.videoId), status: text(data.decision).toLowerCase().startsWith("rej") ? "rejected" : "approved" };
 		case "write_social_copy": {
+			const copy = writtenCopy(r, list(data.platforms));
+			if (copy) {
+				const hashtags = toTagList(copy.hashtags).map((tag) => `#${tag}`).join(" ");
+				return { videoId: text(data.videoId), title: text(copy.title), caption: text(copy.caption), hashtags };
+			}
 			const meta = (r.social_meta ?? r.meta ?? r.copy ?? r) as Record<string, unknown>;
 			const general = (meta.general && typeof meta.general === "object" ? meta.general : meta) as Record<string, unknown>;
 			const tags = general.hashtags;
@@ -697,12 +738,8 @@ export function actionOutput(key: string, result: unknown, data: Record<string, 
 			const ideas = readClipIdeas(r);
 			return { count: ideas.length, ideas };
 		}
-		case "narrate": {
-			// ai_preview_voice answers { samples: [{ previewUrl }] }: the one voice's sample is the audio.
-			const samples = Array.isArray(r.samples) ? (r.samples as unknown[]) : [];
-			const sample = samples.find((x): x is { previewUrl: string } => !!x && typeof x === "object" && !!text((x as { previewUrl?: unknown }).previewUrl));
-			return { audioUrl: sample ? text(sample.previewUrl) : readFileUrl(r) };
-		}
+		case "narrate":
+			return { audioUrl: spokenUrl(r) };
 		case "run_saved_call":
 			return { result: r };
 		default:

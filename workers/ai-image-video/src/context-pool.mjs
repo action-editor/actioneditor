@@ -30,7 +30,7 @@ import { exitRestartsBox } from "./own-cloud.mjs";
 import { withTimeout } from "./with-timeout.mjs";
 import { chromeIgnoreHttpsErrors } from "./box-guards.mjs";
 import { killProfileBrowsers } from "./chrome-orphans.mjs";
-import { config, chromeArgs, chromeLaunchEnv } from "./config.mjs";
+import { config, chromeArgs, chromeLaunchEnv, keepsIdlePages } from "./config.mjs";
 import { getGpuMode } from "./gpu-mode-state.mjs";
 import { completeLlm, llmOrigin, llmWeightsPresent } from "./llm-runtime.mjs";
 import { askMachineLlm, machineLlmHere } from "./machine-llm.mjs";
@@ -153,6 +153,8 @@ export class ContextPool {
 	async _activeJobs(entry) {
 		try {
 			const { count, timedOut } = await readActiveJobs(entry.page);
+			// A page at work is in use, whoever gave it the job: idle ones are closed by their last use.
+			if (count > 0) entry.lastUsed = Date.now();
 			if (timedOut) {
 				if (entry.activeReadError !== "timeout") {
 					entry.activeReadError = "timeout";
@@ -217,21 +219,27 @@ export class ContextPool {
 		}
 	}
 
-	/** Try to evict an idle (non-mid-render) LRU context. Returns true if one was closed. */
-	async _tryEvictIdleLru() {
-		let victim = null;
-		let oldest = Infinity;
-		for (const [uid, e] of this.entries) {
-			if (e.pinned) continue;
+	/**
+	 * Close one idle context, the one unused longest. One that will not close (a page that did
+	 * not save) keeps its slot, and the next is asked. `keep` holds the people whose context
+	 * stays. Returns true only if one was closed.
+	 */
+	async _tryEvictIdleLru(keep = new Set()) {
+		const oldestFirst = [...this.entries].sort(([, a], [, b]) => a.lastUsed - b.lastUsed);
+		for (const [uid, e] of oldestFirst) {
+			if (e.pinned || e.calls > 0 || keep.has(uid)) continue;
 			if ((await this._activeJobs(e)) > 0) continue; // never evict mid-render
-			if (e.lastUsed < oldest) {
-				oldest = e.lastUsed;
-				victim = uid;
-			}
+			if (await this.close(uid)) return true;
 		}
-		if (victim == null) return false;
-		await this.close(victim);
-		return true;
+		return false;
+	}
+
+	/**
+	 * Whether there is a slot for one more person, closing an idle context for it when every slot
+	 * is taken. Does not wait: false when nobody outside `keep` is idle, or no idle one would close.
+	 */
+	async makeRoom(keep = new Set()) {
+		return this.entries.size < config.maxContexts || this._tryEvictIdleLru(keep);
 	}
 
 	/**
@@ -623,28 +631,6 @@ export class ContextPool {
 		});
 	}
 
-	/**
-	 * Signs open pages in again whose sign-in has run out. `people`: whom the site just named, each with the address
-	 * that signs their page in. A page is signed in for a day at most (lib/auth/box-session.ts), and an editor machine
-	 * keeps it open for longer. Until 2026-12-30 such a page claimed nothing any more, and its person's jobs waited
-	 * here until the machine started again. The page itself is not loaded again: the model in it stays.
-	 */
-	async signInAgain(people) {
-		for (const { userId, authorizeUrl } of people) {
-			const e = this.entries.get(userId);
-			if (!e || !authorizeUrl || e.page.isClosed()) continue;
-			if (!(await askPage(e.page, () => window.__workerSignedOut === true, null, false))) continue;
-			try {
-				this._assertAuthorizeUser(userId, authorizeUrl);
-				// It answers with the sign-in, which every page of the context has at once.
-				const res = await e.context.request.get(authorizeUrl, { maxRedirects: 0, timeout: 15_000 });
-				console.log(`[ctx:${userId}] signed in again (${res.status()})`);
-			} catch (err) {
-				console.warn(`[ctx:${userId}] sign-in failed:`, err?.message ?? err);
-			}
-		}
-	}
-
 	/** The pipeline this user's ordinary page was opened for, or null. */
 	pipelineOf(userId) {
 		return this.entries.get(userId)?.pipelineId ?? null;
@@ -834,6 +820,10 @@ export class ContextPool {
 	 * Close session pages that parked themselves. The page saves the template and
 	 * marks the session hibernated before raising this flag, so the state is
 	 * already durable — all that is left here is the memory.
+	 *
+	 * A job in one of these pages is use of the person's context too: without
+	 * that, somebody who only edits looks unused, and is closed as idle or for
+	 * the next person.
 	 */
 	async reapHibernatedSessionPages() {
 		for (const [userId, entry] of this.entries) {
@@ -842,17 +832,17 @@ export class ContextPool {
 					entry.sessionPages.delete(sid);
 					continue;
 				}
-				let done = false;
+				let state = null;
 				try {
-					done = await page.evaluate(
-						() =>
-							window.__sessionHibernated === true &&
-							!(window.__workerActiveJobs > 0),
-					);
+					state = await page.evaluate(() => ({
+						hibernated: window.__sessionHibernated === true,
+						working: window.__workerActiveJobs > 0,
+					}));
 				} catch {
-					done = false;
+					// The page does not answer: nothing is known, nothing is closed.
 				}
-				if (!done) continue;
+				if (state?.working) entry.lastUsed = Date.now();
+				if (!state?.hibernated || state.working) continue;
 				entry.sessionPages.delete(sid);
 				try {
 					await page.close();
@@ -872,6 +862,41 @@ export class ContextPool {
 			}
 		}
 		return ids;
+	}
+
+	/**
+	 * Tells the open pages that the site leaves this box alone, or that this is over. A page that rests asks for no
+	 * work and is not online (app/(embeds)/worker/worker-boot.tsx); told to go on, it looks for work at once.
+	 *
+	 * `people`: whom the site just named, each with the address that signs their page in. A page is signed in for an
+	 * hour after it last said that it is here, and for a day at most (lib/auth/box-session.ts), so one that rested,
+	 * or that the site no longer knows, is signed in again before it looks. Until 2026-12-30 a page that was open
+	 * for longer than a day claimed nothing any more, and its person's jobs waited here until the box started again.
+	 */
+	async rest(on, people = []) {
+		for (const [userId, e] of [...this.entries]) {
+			if (e.page.isClosed()) continue;
+			if (!on) {
+				const link = people.find((u) => u?.userId === userId)?.authorizeUrl;
+				if (link && (e.resting || (await askPage(e.page, () => window.__workerSignedOut === true, null, false)))) {
+					await this._signInAgain(userId, e, link);
+				}
+				if (!e.resting) continue;
+			}
+			// A page with a job answers that it does not rest, and so does one that an AI app is editing in.
+			e.resting = (await askPage(e.page, (value) => window.__workerRest?.(value) ?? false, on, e.resting)) === true;
+		}
+	}
+
+	/** The address answers with the sign-in, which every page of the context has at once. The page itself is not loaded again: the model in it stays. */
+	async _signInAgain(userId, entry, authorizeUrl) {
+		try {
+			this._assertAuthorizeUser(userId, authorizeUrl);
+			const res = await entry.context.request.get(authorizeUrl, { maxRedirects: 0, timeout: 15_000 });
+			console.log(`[ctx:${userId}] signed in again (${res.status()})`);
+		} catch (e) {
+			console.warn(`[ctx:${userId}] sign-in failed:`, e?.message ?? e);
+		}
 	}
 
 	pin(userId) {
@@ -898,14 +923,23 @@ export class ContextPool {
 		return e.page.evaluate(fn, arg);
 	}
 
-	/** Run `fn(...args)` in the user's page context, ensuring the bridge is ready. */
+	/**
+	 * Run `fn(...args)` in the user's page context, ensuring the bridge is ready. The context is
+	 * not given to somebody else meanwhile: the page counts a job only once its tools have loaded.
+	 */
 	async evaluate({ userId, authorizeUrl, pipelineId = null }, fn, arg) {
 		const entry = await this.ensure({ userId, authorizeUrl, pipelineId });
 		entry.lastUsed = Date.now();
-		await entry.page.waitForFunction(() => window.__workerBridgeReady === true, null, {
-			timeout: config.bridgeTimeoutMs,
-		});
-		return entry.page.evaluate(fn, arg);
+		entry.calls = (entry.calls ?? 0) + 1;
+		try {
+			await entry.page.waitForFunction(() => window.__workerBridgeReady === true, null, {
+				timeout: config.bridgeTimeoutMs,
+			});
+			return await entry.page.evaluate(fn, arg);
+		} finally {
+			entry.calls--;
+			entry.lastUsed = Date.now();
+		}
 	}
 
 	async closeIdle({ force = false } = {}) {
@@ -989,17 +1023,20 @@ export class ContextPool {
 		for (const page of entry.sessionPages?.values() ?? []) {
 			if (page && page !== entry.page && !page.isClosed()) pages.push(page);
 		}
-		for (const page of pages) {
-			// Timed: a page that does not answer counts as busy and keeps its
-			// slot, so a hung page never holds the caller (the drain tick, the
-			// idle sweep). The watchdog closes that one by force.
-			let active = 0;
+		// Timed: a page that does not answer counts as busy and keeps its
+		// slot, so a hung page never holds the caller (the drain tick, the
+		// idle sweep). The watchdog closes that one by force.
+		const busy = async (page) => {
 			try {
-				active = (await readActiveJobs(page)).count;
+				return (await readActiveJobs(page)).count > 0;
 			} catch {
-				active = 0;
+				return false;
 			}
-			if (active > 0) return false;
+		};
+		// Every page is asked before the first is put away: a job in one keeps the others open too.
+		for (const page of pages) if (await busy(page)) return false;
+		for (const page of pages) {
+			if (await busy(page)) return false;
 			let parked = true;
 			try {
 				parked = await withTimeout(
@@ -1079,11 +1116,10 @@ export class ContextPool {
 	}
 
 	async sweepIdle() {
-		// Qwen 3.5 9B lives in these pages. Closing an idle one unloads it.
-		if (config.keepChrome) return;
+		if (keepsIdlePages()) return;
 		const now = Date.now();
 		for (const [uid, e] of [...this.entries]) {
-			if (e.pinned) continue;
+			if (e.pinned || e.calls > 0) continue;
 			if (now - e.lastUsed <= config.idleMs) continue;
 			// Never idle-kill a context that's still draining a render — the relay
 			// works autonomously in the page, so bump its clock and keep it alive.

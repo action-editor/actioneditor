@@ -4,7 +4,9 @@
  *
  * Background editor realms are excluded: five hidden iframes are one machine's
  * capabilities counted five times, which would make a box or a phone look like a
- * fleet and send work somewhere it does not fit.
+ * fleet and send work somewhere it does not fit. A page on a HighLevel workflow
+ * machine is excluded too: it takes only jobs stamped for that machine
+ * (lib/fleet/workflow-stamp.ts), which none of those routes decide on.
  *
  * Failures return an empty list, which reads as "nothing known" and leaves routing
  * exactly as it was before this existed: a telemetry query must never be the reason
@@ -12,6 +14,7 @@
  */
 
 import { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import { type DeviceCapabilities, parseCapabilities } from "./device-capability-routing";
 import { degradedClasses, parseBreakerState } from "./device-circuit-breaker";
@@ -33,7 +36,7 @@ export async function onlineDeviceCapabilities(
 			.gte("last_seen_at", since);
 		if (error || !data) return [];
 		const now = Date.now();
-		return data.map((row) => {
+		const devices = data.map((row): DeviceCapabilities | null => {
 			const caps = parseCapabilities(row.capabilities);
 			// The per-device circuit breaker: a class this tab failed twice lately
 			// is routed around it (lib/mcp/device-circuit-breaker.ts).
@@ -41,6 +44,7 @@ export async function onlineDeviceCapabilities(
 			if (degraded.length === 0) return caps;
 			return { ...(caps ?? {}), degraded };
 		});
+		return devices.filter((caps) => !isWorkflowMachineId(caps?.instanceId));
 	} catch {
 		return [];
 	}

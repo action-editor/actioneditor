@@ -7,6 +7,7 @@ import {
 	filterAgentTools,
 } from "@/lib/fleet/agent-allowlist";
 import { isScheduleDue } from "@/lib/fleet/cron-schedule";
+import { machinesStillThere } from "@/lib/fleet/job-offer";
 import { pickQwen9ChromeBox } from "@/lib/fleet/qwen9-chat";
 import { completeChromeQwen9, FleetOpError } from "@/lib/fleet/ops";
 import {
@@ -161,12 +162,8 @@ async function runOneSchedule(
 	const occupancy = await loadOccupancy(supabase, now);
 	const machines = await loadMachines(supabase);
 	const userId = row.created_by?.trim() || "fleet-agent";
-	const box = pickQwen9ChromeBox({
-		machines,
-		occupancy,
-		now,
-		userId,
-	});
+	const pick = (up: typeof machines) => pickQwen9ChromeBox({ machines: up, occupancy, now, userId });
+	const box = pick(await machinesStillThere(supabase, machines, pick));
 	if (!box) {
 		return {
 			id: row.id,

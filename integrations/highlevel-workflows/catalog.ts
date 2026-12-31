@@ -18,7 +18,7 @@ export type OptionsSource =
 	| "voices"
 	| "folders"
 	| "saved_calls"
-	// What the location may run on and save to: its own connections and, when its agency pays, the agency's.
+	// What the location may run on and save to: its own connections, the agency's when its agency pays, and a paid run where those are on.
 	| "ai_keys"
 	| "run_on"
 	| "save_to";
@@ -102,23 +102,28 @@ export const LANGUAGE_CHOICES: Choice[] = [
 
 /**
  * The three fields a step uses to say whose resources it runs on. Their choices are the location's
- * own connections and, when its agency absorbs the cost, the agency's (options.ts). Left empty, a
- * step runs on the location's own connection when it has one, else the agency's, and saves to the
- * location's HighLevel media library. Never this site's machines, keys or storage.
+ * own connections, the agency's when its agency absorbs the cost, and this site's own machines and AI
+ * where paid runs are on (options.ts, paid.ts). Left empty, a step runs on the location's own
+ * connection when it has one, else the agency's, never as a paid run, and saves to the location's
+ * HighLevel media library. No choice saves to this site's storage.
+ *
+ * These texts and the actions' descriptions are typed into HighLevel's portal once, for every
+ * location: they have to be true where paid runs are on and where they are not. The portal refuses
+ * a description that names HighLevel.
  */
 const AI_KEY_FIELD: ActionField = {
 	key: "aiKey",
 	label: "AI key",
 	type: "dynamic",
 	dynamic: "ai_keys",
-	help: "Whose Claude, OpenAI or Gemini key writes this. Empty = automatic: this location's own key, else the agency's.",
+	help: "Whose Claude, OpenAI or Gemini key writes this, or, where offered, Action Editor's AI for a price for each finished run (translation: for each language). Empty = automatic: this location's own key, else the agency's, never a paid run.",
 };
 const RUN_ON_FIELD: ActionField = {
 	key: "runOn",
 	label: "Where it runs",
 	type: "dynamic",
 	dynamic: "run_on",
-	help: "Whose Hugging Face Space, Clore or SaladCloud machines do the work. Empty = automatic: this location's own, else the agency's.",
+	help: "Whose Hugging Face Space, Clore or SaladCloud machines do the work, or, where offered, Action Editor's machines for a price for each finished run. Empty = automatic: this location's own, else the agency's, never a paid run. When many contacts reach a paid step at once, put a Drip step before it.",
 };
 const SAVE_TO_FIELD: ActionField = {
 	key: "saveTo",
@@ -371,7 +376,7 @@ export const ACTIONS: readonly ActionDef[] = [
 		key: "render_template",
 		name: "Render a template",
 		description:
-			"Render one saved template to a video, GIF or image. Runs on the Hugging Face, Clore or SaladCloud machines connected in the app's settings, under Where the work runs; with none connected it takes Limit reached.",
+			"Render one saved template to a video, GIF or image. Runs on the Hugging Face, Clore or SaladCloud machines you or your agency connected in the app's settings (Where the work runs), or, where offered, on Action Editor's machines for a price for each finished run. With neither it takes Limit reached.",
 		fields: [
 			{ key: "templateId", label: "Template", type: "dynamic", dynamic: "templates", required: true },
 			{
@@ -411,7 +416,7 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "add_source",
 		name: "Add a source from a link",
-		description: "Add a video, audio, image or document from a public link to the library, and optionally transcribe it. Transcribing runs on the Hugging Face, Clore or SaladCloud machines connected in the app's settings, under Where the work runs. A link to another site is downloaded by your own computer, so keep Action Editor open in a tab or the desktop app; a HighLevel media link needs neither.",
+		description: "Add a video, audio, image or document from a public link to the library, and optionally transcribe it. Transcribing runs on the Hugging Face, Clore or SaladCloud machines you or your agency connected in the app's settings (Where the work runs), or, where offered, on Action Editor's machines for a price for each finished run. A link to another site is downloaded by your own computer, so keep Action Editor open in a tab or the desktop app; a link to a file in your media library needs neither.",
 		fields: [
 			{ key: "url", label: "Link", type: "string", required: true },
 			{ key: "name", label: "Name", type: "string" },
@@ -475,7 +480,7 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "write_social_copy",
 		name: "Write a caption",
-		description: "Write platform-specific social copy (title, description, hashtags) for a queued video and save it on the video. Written by the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs, on a machine connected there too (a Hugging Face Space on CPU Basic is enough); without both it takes Limit reached.",
+		description: "Write platform-specific social copy (title, description, hashtags) for a queued video and save it on the video. Needs an AI key (Claude, OpenAI or Gemini) and a machine (a Hugging Face Space on CPU Basic is enough) that you or your agency connected in the app's settings (Where the work runs), or, where offered, Action Editor's for a price for each finished run. Without both it takes Limit reached.",
 		fields: [
 			{ key: "videoId", label: "Video id", type: "string", required: true },
 			{ key: "platforms", label: "Platforms", type: "multiselect", options: PLATFORM_CHOICES },
@@ -488,7 +493,7 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "generate_clip_ideas",
 		name: "Generate clip ideas",
-		description: "Find clip ideas in a transcribed source. Transcribe it first (Add a source → Transcribe it). Written by the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs, on a machine connected there too (a Hugging Face Space on CPU Basic is enough); without both it takes Limit reached.",
+		description: "Find clip ideas in a transcribed source. Transcribe it first (Add a source → Transcribe it). Needs an AI key (Claude, OpenAI or Gemini) and a machine (a Hugging Face Space on CPU Basic is enough) that you or your agency connected in the app's settings (Where the work runs), or, where offered, Action Editor's for a price for each finished run. Without both it takes Limit reached.",
 		fields: [
 			{ key: "sourceId", label: "Source id", type: "string", required: true },
 			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
@@ -502,7 +507,7 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "narrate",
 		name: "Narrate text",
-		description: "Turn up to 400 characters of text into speech with one of the account's voices and return the audio file's link. Runs on the Hugging Face, Clore or SaladCloud machines connected in the app's settings, under Where the work runs.",
+		description: "Turn up to 400 characters of text into speech with one of the account's voices and return the audio file's link. Runs on the Hugging Face, Clore or SaladCloud machines you or your agency connected in the app's settings (Where the work runs), or, where offered, on Action Editor's machines for a price for each finished run.",
 		fields: [
 			{ key: "text", label: "Text", type: "textarea", required: true },
 			{ key: "voiceId", label: "Voice", type: "dynamic", dynamic: "voices" },
@@ -516,20 +521,20 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "translate",
 		name: "Translate text",
-		description: "Translate text into one or more languages. Runs on the AI key (Claude, OpenAI or Gemini) connected in the app's settings, under Where the work runs.",
+		description: "Translate text into one or more languages. Written with the AI key (Claude, OpenAI or Gemini) you or your agency connected in the app's settings (Where the work runs), or, where offered, by Action Editor's AI for a price for each language.",
 		fields: [
 			{ key: "text", label: "Text", type: "textarea", required: true },
 			{ key: "languages", label: "Languages", type: "multiselect", required: true, options: LANGUAGE_CHOICES },
 			{ key: "source", label: "From (empty = detect)", type: "select", options: LANGUAGE_CHOICES },
 			AI_KEY_FIELD,
 		],
-		long: true,
+		long: false,
 		sample: { results: [{ language: "es", text: "Hola" }], text: "Hola" },
 	},
 	{
 		key: "run_saved_call",
 		name: "Run a saved call",
-		description: "Run one of the account's saved Run later calls now, on whatever that call needs (an AI key, Hugging Face, Clore or SaladCloud) as connected in the app's settings, under Where the work runs.",
+		description: "Run one of the account's saved Run later calls now, on whatever that call needs (an AI key, Hugging Face, Clore or SaladCloud) as you or your agency connected it in the app's settings (Where the work runs). It never uses Action Editor's machines or AI.",
 		fields: [
 			{ key: "scheduledId", label: "Saved call", type: "dynamic", dynamic: "saved_calls", required: true },
 			AI_KEY_FIELD,

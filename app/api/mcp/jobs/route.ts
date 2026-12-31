@@ -11,7 +11,7 @@ import {
 	touchEditorSession,
 } from "@/lib/mcp/editor-session";
 import { type JobQueueItem, pendingClaimable } from "@/lib/mcp/job-queue";
-import { loadLiveJobQueue } from "@/lib/mcp/job-queue-server";
+import { loadLiveJobQueue, waitingForTranscript } from "@/lib/mcp/job-queue-server";
 import { onlineDeviceCapabilities } from "@/lib/mcp/online-devices";
 import {
 	claimPageJob,
@@ -45,8 +45,10 @@ import {
 } from "@/lib/mcp/box-transcribe-cap";
 import { visionBatchOf } from "@/lib/source/vision/batch";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { machineIsOff } from "@/lib/fleet/registry";
 import { runUpkeepSoon } from "@/lib/fleet/upkeep";
-import { hasWorkflowSaveArg, workflowJobAllowed } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowMachineArg, hasWorkflowSaveArg, isWorkflowMachineId, WORKFLOW_MACHINE_ARG, workflowJobAllowed } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowKeyArg, WORKFLOW_KEY_ARG } from "@/lib/llm/own-keys/job-tools";
 
 /**
  * MCP relay jobs API (browser side of the relay bus).
@@ -73,9 +75,20 @@ async function getInternalUser() {
 	return readSessionCookie(raw);
 }
 
-/** The machine this page runs on, "" for a person's own tab. A workflow machine's session names it, whatever the page says. */
-function machineOfPage(request: AppRequest, said: unknown): string {
-	return workflowMachineOfRequest(request) ?? (typeof said === "string" ? said.trim() : "");
+/**
+ * The machine this page runs on, "" for a person's own tab. A workflow machine's session names it, whatever the page
+ * says. Null for a page that says it is on a workflow machine its session does not name: it is shown and given nothing.
+ */
+function machineOfPage(request: AppRequest, said: unknown): string | null {
+	const proven = workflowMachineOfRequest(request);
+	const id = typeof said === "string" ? said.trim() : "";
+	if (isWorkflowMachineId(id) && id !== proven) return null;
+	return proven ?? id;
+}
+
+/** A workflow machine that is turned off, or that nothing could be read about: it finishes the job it runs and takes no other. */
+async function takesNothing(supabase: ReturnType<typeof getServiceSupabase>, onMachine: string): Promise<boolean> {
+	return isWorkflowMachineId(onMachine) && (await machineIsOff(supabase, onMachine)) !== false;
 }
 
 /** Index jobs per list poll that get their saved files read (each is one or two indexed reads). */
@@ -92,6 +105,8 @@ export async function GET(request: AppRequest) {
 		// Only what the claim below would give this page. The rest holds nothing back here either: a person's own
 		// render waiting its turn is no reason for a workflow's machine to wait with its step.
 		const onMachine = machineOfPage(request, request.nextUrl.searchParams.get("instanceId"));
+		if (onMachine === null || (await takesNothing(supabase, onMachine))) return Response.json({ jobs: [] });
+		// The reads below go by a stamp as it is written. This checks its signature.
 		const forThisPage = (items: JobQueueItem[]) => items.filter((j) => workflowJobAllowed({ instanceId: onMachine }, j.args, userId));
 		// A page the v2 claim takes (lib/mcp/page-claim-v2.ts): the list reads
 		// the lane columns, and each row says who may take it. Anyone else,
@@ -100,19 +115,22 @@ export async function GET(request: AppRequest) {
 		let claimable: JobQueueItem[];
 		let columns: Map<string, PageJobColumns> | null = null;
 		if (page) {
-			const queue = await loadPageJobQueue(supabase, userId);
+			const queue = await loadPageJobQueue(supabase, userId, onMachine);
 			columns = queue.columns;
 			claimable = pageClaimable(forThisPage(queue.items), queue.columns, Date.now());
 		} else {
-			const items = forThisPage((await loadLiveJobQueue(supabase, userId)).items);
+			const items = forThisPage((await loadLiveJobQueue(supabase, userId, onMachine)).items);
 			claimable = pendingClaimable(items, items);
 		}
+		const now = Date.now();
+		// The rows above are only those this page may take, and a transcript is waited for whoever writes it.
+		const waits = await waitingForTranscript(supabase, claimable.map((j) => ({ ...j, userId })), now);
+		claimable = claimable.filter((j) => !waits.has(j.id));
 		// A box-routed vision job nobody claimed in two minutes is offered to
 		// this user's tab in place (lib/mcp/vision-fallback.ts): the box is
 		// down or unreachable, and a connected desktop can hold the models.
 		// Not a per-file row (__batchId): it waits behind its siblings on a
 		// working box, and a dead box is the pending expiry's to find.
-		const now = Date.now();
 		const stranded = claimable.filter(
 			(j) => tabVisionFallbackEligible(j) && unclaimedPastFallback(j.createdAt, now) && !visionBatchOf(j.args),
 		);
@@ -223,8 +241,13 @@ export async function POST(request: AppRequest) {
 		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
 	if (!body.jobId) return Response.json({ error: "jobId required" }, { status: 400 });
+	const onMachine = machineOfPage(request, body.instanceId);
+	if (onMachine === null) return Response.json({ claimed: false, reason: "workflow-machine" }, { status: 200 });
+	// Everything below, the row's instance_id too, takes the machine the session names, never another one the page says.
+	body.instanceId = onMachine || undefined;
 
 	const supabase = getServiceSupabase();
+	if (await takesNothing(supabase, onMachine)) return Response.json({ claimed: false, reason: "workflow-machine" }, { status: 200 });
 	// Null (the v1 claim) unless JOB_CLAIM_V2_FAMILIES has this page on v2 and
 	// the page can hold a lease: it reads nothing while the flag is empty.
 	const pageClaimer =
@@ -239,19 +262,26 @@ export async function POST(request: AppRequest) {
 	// tab silently edits that tab's project. See lib/mcp/editor-session.ts.
 	// A v2 claimer reads the row's lane too: a row the lanes trigger never
 	// filled takes the v1 claim below.
-	const { data: existing } = leaseOwner
-		? await supabase
-				.from("mcp_jobs")
-				.select("tool, args, lane")
-				.eq("id", body.jobId)
-				.eq("user_id", userId)
-				.maybeSingle()
-		: await supabase
-				.from("mcp_jobs")
-				.select("tool, args")
-				.eq("id", body.jobId)
-				.eq("user_id", userId)
-				.maybeSingle();
+	const jobId = body.jobId;
+	const rowToClaim = async () =>
+		leaseOwner
+			? await supabase
+					.from("mcp_jobs")
+					.select("tool, args, lane")
+					.eq("id", jobId)
+					.eq("user_id", userId)
+					.maybeSingle()
+			: await supabase
+					.from("mcp_jobs")
+					.select("tool, args")
+					.eq("id", jobId)
+					.eq("user_id", userId)
+					.maybeSingle();
+	const first = await rowToClaim();
+	const { data: existing, error: unread } = first.error ? await rowToClaim() : first;
+	// Who may take a job stands in its arguments (its pins, a workflow's stamps), so one that cannot be read is not
+	// given away. The page meets it again in its next list.
+	if (unread) return Response.json({ claimed: false, reason: "unread" }, { status: 200 });
 	const args = (existing?.args as Record<string, unknown> | null) ?? {};
 	// The session pin outlives the device one: a hibernated session carries no
 	// device, so only the realm that holds that session may take the job.
@@ -339,7 +369,7 @@ export async function POST(request: AppRequest) {
 	// A HighLevel workflow's job goes to a page on its scope's own machine only, and a page on such a
 	// machine gets nothing else: it is signed in as the person the step runs for, whose own jobs are not
 	// the agency's to run (lib/fleet/workflow-stamp.ts).
-	if (!workflowJobAllowed({ instanceId: machineOfPage(request, body.instanceId) }, args, userId)) {
+	if (!workflowJobAllowed({ instanceId: onMachine }, args, userId)) {
 		return Response.json({ claimed: false, reason: "workflow-machine" }, { status: 200 });
 	}
 	// One transcription at a time per box Chrome (lib/mcp/box-transcribe-cap.ts).
@@ -482,6 +512,17 @@ export async function PATCH(request: AppRequest) {
 	}
 
 	const supabase = getServiceSupabase();
+	const { data: row, error: unread } = await rowToWrite(supabase, userId, body.jobId);
+	// Over already: a finish sent again because its answer was lost (finishJob in mcp-relay-client.ts), or a late line.
+	if (typeof row?.status === "string" && !WRITABLE.includes(row.status)) return notWritten(supabase, userId, body.jobId);
+	// A HighLevel workflow's job is written by the machine that holds it, and by nobody else: the row is the
+	// location's account's, so a tab or a computer of that account's could name it here too. A save stamp alone
+	// is not such a job: the account's own tab downloads that file (lib/mcp/source-pull-local.ts).
+	const workflowJob = hasWorkflowMachineArg(row?.args) || hasWorkflowKeyArg(row?.args);
+	const holder = workflowJob ? workflowMachineOfRequest(request) : null;
+	if (workflowJob && (!holder || row?.instance_id !== holder)) return notWritten(supabase, userId, body.jobId);
+	/** The files a machine staged for a workflow's job. They go once the row is written, or once it says that nobody waits for this finish. */
+	const staged: string[] = [];
 	const terminal =
 		update.status === "done" ||
 		update.status === "error" ||
@@ -490,12 +531,6 @@ export async function PATCH(request: AppRequest) {
 	if (terminal) {
 		const nowIso = new Date().toISOString();
 		update.finished_at = nowIso;
-		const { data: row } = await supabase
-			.from("mcp_jobs")
-			.select("started_at, created_at, tool, args")
-			.eq("id", body.jobId)
-			.eq("user_id", userId)
-			.maybeSingle();
 		const startRaw =
 			(typeof row?.started_at === "string" && row.started_at) ||
 			(typeof row?.created_at === "string" && row.created_at) ||
@@ -541,6 +576,7 @@ export async function PATCH(request: AppRequest) {
 						tool: row.tool,
 						args: (row.args ?? {}) as Record<string, unknown>,
 						result: body.result ?? { ok: true },
+						staged,
 					});
 				} catch (e) {
 					const { WorkflowSaveError } = await import("@/lib/storage/workflow-save");
@@ -561,28 +597,22 @@ export async function PATCH(request: AppRequest) {
 	// it (another holder, a re-claim after a pause) writes nothing over the
 	// new holder, and hears why below.
 	if (fence?.owner) write = write.eq("lease_owner", fence.owner).eq("lease_epoch", fence.epoch);
+	if (holder) write = write.eq("instance_id", holder);
+	// The row could not be read. The write goes on, or the finish would be lost, but changes no workflow's job.
+	if (unread) write = write.is(`args->>${WORKFLOW_MACHINE_ARG}`, null).is(`args->>${WORKFLOW_KEY_ARG}`, null);
 	const { data: written, error } = await write
-		.in("status", ["pending", "running"])
+		.in("status", WRITABLE)
 		.select("id")
 		.maybeSingle();
 	if (error) return Response.json({ error: error.message }, { status: 500 });
+	if (staged.length > 0) {
+		const { dropStagedFiles } = await import("@/lib/mcp/persist-generated");
+		await dropStagedFiles(supabase, userId, staged);
+	}
 	if (!written) {
-		// The row left pending/running under the tab: the X on its row
-		// (lib/mcp/job-cancel.ts), a pause, or a retry that moved on. Say which,
-		// so a cancelled job stops its work instead of running to the end
-		// (packages/actioneditor-editor/services/mcp-relay-client.ts).
-		const { data: now } = await supabase
-			.from("mcp_jobs")
-			.select("status, error")
-			.eq("id", body.jobId)
-			.eq("user_id", userId)
-			.maybeSingle();
-		return Response.json({
-			ok: true,
-			written: false,
-			status: typeof now?.status === "string" ? now.status : null,
-			cancelled: isMcpJobCancelled(typeof now?.error === "string" ? now.error : null),
-		});
+		// Whose job it is could not be read either time, so the page has to send this again.
+		if (unread) return Response.json({ error: "The job could not be read." }, { status: 503 });
+		return notWritten(supabase, userId, body.jobId);
 	}
 	if (update.status === "done") {
 		const { data: job } = await supabase
@@ -905,6 +935,44 @@ export async function PATCH(request: AppRequest) {
 		}
 	}
 	return Response.json({ ok: true });
+}
+
+/** The states in which a page may write to a job's row. */
+const WRITABLE = ["pending", "running"];
+
+/** The row a page writes to. Read again when that fails: an editor page opened some time ago sends its finish only once. */
+async function rowToWrite(supabase: ReturnType<typeof getServiceSupabase>, userId: string, jobId: string) {
+	const read = () =>
+		supabase
+			.from("mcp_jobs")
+			.select("status, started_at, created_at, tool, args, instance_id")
+			.eq("id", jobId)
+			.eq("user_id", userId)
+			.maybeSingle();
+	const first = await read();
+	return first.error ? await read() : first;
+}
+
+/**
+ * The answer to a write that changed nothing. The row left pending/running
+ * under the tab: the X on its row (lib/mcp/job-cancel.ts), a pause, or a retry
+ * that moved on. Or it is another holder's. Says which, so a cancelled job
+ * stops its work instead of running to the end
+ * (packages/actioneditor-editor/services/mcp-relay-client.ts).
+ */
+async function notWritten(supabase: ReturnType<typeof getServiceSupabase>, userId: string, jobId: string): Promise<Response> {
+	const { data: now } = await supabase
+		.from("mcp_jobs")
+		.select("status, error")
+		.eq("id", jobId)
+		.eq("user_id", userId)
+		.maybeSingle();
+	return Response.json({
+		ok: true,
+		written: false,
+		status: typeof now?.status === "string" ? now.status : null,
+		cancelled: isMcpJobCancelled(typeof now?.error === "string" ? now.error : null),
+	});
 }
 
 /** Never throws: the job itself is over, whatever becomes of the take it was made for. */

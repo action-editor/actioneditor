@@ -415,6 +415,39 @@ test("done after a light resume: the stored transcript is whole, then the chunk 
 	);
 });
 
+test("a finish that comes again, its first answer lost, keeps the words in front that the first one put there", async () => {
+	const half = () => fakeDb({ external_media_transcripts: [transcriptRow({ transcript_chunks_done: 30 })], transcribe_chunks: rowsFor(0, 30) });
+	const db = half();
+	for (const time of ["first", "second", "third"]) {
+		assert.deepEqual(await persistTranscribeJob(db.client, job("done", doneResult(30))), FULL, time);
+		assert.deepEqual([stored(db).transcript_json, stored(db).transcript_text, stored(db).transcript_status], [FULL, FULL.text, "done"], time);
+		assert.equal(db.tables.transcribe_chunks.length, 0);
+	}
+	// The first one ends while the second reads: before it looks for the saved pieces, before it reads their words, and
+	// after it read the words that the file has of an older save, which reach up to the pieces.
+	const older = () => fakeDb({ external_media_transcripts: [transcriptRow({ transcript_chunks_done: 20, transcript_json: saladBody(20) })], transcribe_chunks: rowsFor(20, 30) });
+	for (const [start, looks] of [[half, 1], [half, 2], [older, 1]] as const) {
+		const both = start();
+		let left: number = looks;
+		const client = {
+			from: (table: string) => {
+				if (table === "transcribe_chunks" && --left === 0) {
+					both.tables.transcribe_chunks.length = 0;
+					Object.assign(stored(both), { transcript_status: "done", transcript_json: structuredClone(FULL) });
+				}
+				return (both.client as unknown as { from: (t: string) => unknown }).from(table);
+			},
+		} as unknown as Client;
+		assert.deepEqual(await persistTranscribeJob(client, job("done", doneResult(30))), FULL);
+		assert.deepEqual(stored(both).transcript_json, FULL);
+		assert.ok(left <= 0);
+	}
+	// The whole file made again by another machine: what it sent, not the older words.
+	const again = fakeDb({ external_media_transcripts: [transcriptRow({ transcript_status: "done", transcript_json: { ...FULL, words: [{ text: "um", start: 0.9, end: 1 }, ...FULL.words] } })], transcribe_chunks: [] });
+	await persistTranscribeJob(again.client, job("done", doneResult(0)));
+	assert.deepEqual(stored(again).transcript_json, FULL);
+});
+
 test("a failed transcript write keeps the chunk rows", async () => {
 	const db = fakeDb(
 		{

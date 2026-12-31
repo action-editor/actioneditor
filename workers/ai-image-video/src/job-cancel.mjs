@@ -2,7 +2,7 @@
  * A box job's cancel. The X on a job's row marks mcp_jobs error "Cancelled by
  * caller" (lib/mcp-job-cancel.ts); every later write from the box answers
  * `{ skipped: true, cancelled: true }` (app/api/worker/jobs/route.ts), and
- * controller.mjs's patchJob calls cancelJob. The job runs inside
+ * controller.mjs's patchOnce calls cancelJob. The job runs inside
  * runWithJobCancel, so any module under it reaches its signal without being
  * told the job id: spawns registered with trackChild are killed, hooks from
  * onJobCancel run (Comfy's /interrupt, the llama request's destroy), and

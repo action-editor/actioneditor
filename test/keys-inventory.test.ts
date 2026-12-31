@@ -208,7 +208,7 @@ test("a link keeps no copy: the store reads the person's key at each run and mar
 	assert.match(store, /\[LINKED_USER\]: setBy/, "the link names the person who chose it");
 	assert.match(store, /openOwnKeyForShare\(supabase, userId, provider\)/, "an AI link reads the person's key now");
 	assert.match(store, /was removed by its owner/, "a removed key ends the link with a reason");
-	assert.match(store, /k !== LINKED_USER/, "the person's id never reaches a page in details");
+	assert.doesNotMatch(/const SHOWN_DETAILS[^;]+;/.exec(store)?.[0] ?? "LINKED_USER", /LINKED_USER|linkedUser/, "the person's id never reaches a page in details");
 	// The Space and the Clore/Salad pools open keys through the same reader, so links work there too.
 	for (const f of ["space.ts", "pool.ts"]) {
 		const src = read(`integrations/highlevel-workflows/${f}`);
@@ -347,4 +347,51 @@ test("the HighLevel card removes the key on its own row, not the default one", (
 	const card = readFileSync(new URL("../app/(embeds)/ext/settings/workflow-backends-card.tsx", import.meta.url), "utf8");
 	assert.match(card, /values: null, keyId: b\.keyId/);
 	assert.match(card, /const defaults = usable\.filter\(\(b\) => !b\.keyId\)/);
+});
+
+test("what workflows used of a key: a count that stopped short says so, in every language", async () => {
+	const { usageLine } = await import("../lib/keys/inventory");
+	const { LOCALES } = await import("../lib/i18n/locales");
+	const used = { calls: 20_000, inputTokens: 1, outputTokens: 1 };
+	assert.deepEqual([usageLine({ ...used, calls: 0 }), usageLine(used), usageLine({ ...used, atLeast: true })], ["usage.none", "usage.line", "usage.lineAtLeast"]);
+	for (const locale of LOCALES) {
+		const { usage } = JSON.parse(read(`lib/i18n/messages/${locale}/keys.json`)) as { usage: Record<string, string> };
+		const placeholders = (text: string) => [...text.matchAll(/\{(\w+)[,}]/g)].map((m) => m[1]).sort();
+		assert.deepEqual(placeholders(usage.lineAtLeast), ["calls", "input", "output"], locale);
+		assert.notEqual(usage.lineAtLeast, usage.line, locale);
+	}
+	assert.match(read("packages/actioneditor-editor/editor/settings/KeysPanel.tsx"), /t\(usageLine\(row\.usage\), \{/);
+});
+
+test("a field left empty is not sent, so a key that is replaced keeps its machines' sizes and cap", async () => {
+	const { typedFields } = await import("../lib/keys/workflow-fields");
+	assert.deepEqual(typedFields({ apiKey: "k", keep: "0", max: "", cap: " " }), { apiKey: "k", keep: "0" });
+	assert.match(read("packages/actioneditor-editor/editor/settings/KeysPanel.tsx"), /putWorkflow\(owner, provider, typedFields\(values\)/);
+});
+
+test("a workflow's key that is gone is not listed any more, also when its removal ends with a message", async (t) => {
+	const React = await import("react");
+	(globalThis as Record<string, unknown>).React = React;
+	const { IntlProvider } = await import("use-intl");
+	const { mount } = await import("./helpers/dom");
+	const { default: messages } = await import("../lib/i18n/messages/en");
+	const { KeysPanel } = await import("../packages/actioneditor-editor/editor/settings/KeysPanel");
+	const message = "Hugging Face is disconnected, but it did not confirm that the Space is paused.";
+	let backends = [{ scope: "location", provider: "huggingface", keyId: null, keyName: null, accountName: "acme", hint: "…ab12", status: "ok", message: null, details: {} }];
+	const asked: string[] = [];
+	globalThis.fetch = (async (input: string, init?: RequestInit) => {
+		asked.push(`${init?.method ?? "GET"} ${input.split("?")[0]}`);
+		if (init?.method === "PUT") {
+			backends = [];
+			return Response.json({ error: message }, { status: 400 });
+		}
+		return Response.json({ accountAi: null, accountCompute: [], highLevel: { backends, canEditLocation: true, canEditCompany: false, hasAgency: true, remote: null } });
+	}) as typeof fetch;
+	const page = await mount(t, React.createElement(IntlProvider, { locale: "en", timeZone: "UTC", messages, children: React.createElement(KeysPanel, { highLevel: { locationId: "loc1", companyId: "co1", ssoPayload: "x" } } as never) } as never));
+	const rows = () => [...page.root.querySelectorAll("button")].filter((b) => b.textContent === "Remove").length;
+	assert.equal(rows(), 1);
+	await page.press(page.button("Remove Hugging Face (This location)"));
+	await page.press(page.button("Yes, remove"));
+	assert.deepEqual([rows(), page.root.textContent?.includes(message)], [0, true]);
+	assert.deepEqual(asked.filter((a) => a !== "GET /api/user/compute-connections"), ["GET /api/keys", "PUT /api/highlevel-workflows/settings", "GET /api/keys"]);
 });

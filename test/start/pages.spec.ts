@@ -24,6 +24,8 @@ const PAGES: Array<{ address: string; title: RegExp; shows: string | RegExp }> =
 	{ address: "/licenses", title: /Open source licenses/, shows: "MIT" },
 	{ address: "/mcp/docs", title: /MCP Documentation/, shows: /MCP/ },
 	{ address: "/developers", title: /Developer documentation/, shows: /seam/i },
+	// HighLevel's meter names this page: it opens for anyone, also on a site that offers no paid runs.
+	{ address: "/ext/workflow-prices", title: /prices of paid workflow runs/i, shows: /does not offer/i },
 ];
 
 for (const { address, title, shows } of PAGES) {

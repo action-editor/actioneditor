@@ -40,6 +40,11 @@ export function transcribeReplicaReady(
 	);
 }
 
+/** One of them was told to be silent for a while (lib/fleet/quiet.ts): it is free, and asks for work when that is over. */
+export function transcribeReplicaQuiet(machines: readonly MachineView[], now: number): boolean {
+	return machines.some((m) => isTranscribeReplica(m) && (m.quietUntil ?? 0) > now);
+}
+
 /** No heartbeat this long means that box is gone. Longer than one 60s chunk
  * so a live machine is not stolen mid-slice. */
 export const TRANSCRIBE_ORPHAN_AFTER_MS = 3 * 60_000;

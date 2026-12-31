@@ -31,7 +31,11 @@ function uiSource(request: string): string {
 	const sub = /^@actioneditor\/ui\/(components|hooks|lib)\/(.+)$/.exec(request);
 	return sub ? uiSrc(`${sub[1]}/${sub[2]}${UI_SUBPATH_EXT[sub[1]]}`) : request;
 }
-const loader = Module as unknown as { _resolveFilename: (request: string, ...rest: unknown[]) => string };
+const loader = Module as unknown as {
+	_resolveFilename: (request: string, ...rest: unknown[]) => string;
+	/** Node 22.15 and later: the installed types do not know it yet. */
+	registerHooks: (hooks: { resolve: (name: string, from: unknown, next: (name: string, from: unknown) => unknown) => unknown }) => { deregister: () => void };
+};
 const resolveFilename = loader._resolveFilename;
 loader._resolveFilename = function (this: unknown, request: string, ...rest: unknown[]) {
 	return resolveFilename.call(this, uiSource(request), ...rest);
@@ -206,6 +210,67 @@ test("Research: a guest keeps Following and Saved in this browser, and nothing i
 	assert.ok(trending > 0 && trending < panel.indexOf('t("panel.tabs.following")'));
 	assert.match(panel, /t\(`panel\.platforms\.\$\{site\.slug\}`\)/);
 	assert.match(research, /"platforms": \{[\s\S]*"tiktok": "TikTok"/);
+});
+
+test("Settings → Keys says whose AI and which settings page a HighLevel workflow uses by this site's own name, in every language", async () => {
+	const { KeysPanel } = await import("../packages/actioneditor-editor/editor/settings/KeysPanel");
+	const { LOCALES } = await import("../lib/i18n/locales");
+	const { publicSite, setPublicSite } = await import("../lib/site/public-site");
+	const product = publicSite();
+	const highLevel = { locationId: "loc1", companyId: "co1" };
+	const page = async (locale: string, name: string) => {
+		setPublicSite({ ...product, name });
+		const { default: messages } = await import(`../lib/i18n/messages/${locale}/index.ts`);
+		const html = [null, highLevel].map((hl) => renderToStaticMarkup(createElement(intlModule.IntlProvider, { locale, messages, children: createElement(KeysPanel, { guest: true, highLevel: hl } as never) } as never)));
+		return html.join("\n").replaceAll("&#x27;", "'");
+	};
+	try {
+		for (const locale of LOCALES) {
+			const [before, own] = [await page(locale, "Action Editor"), await page(locale, "Acme Video")];
+			assert.ok(own.split("Acme Video").length > 3, locale);
+			assert.equal(own.replaceAll("Acme Video", "Action Editor"), before, locale);
+		}
+		assert.match(await page("fr", "Studio Nord"), /l'IA de Studio Nord/);
+	} finally {
+		setPublicSite(product);
+	}
+});
+
+test("a guest's avatar whose pictures cannot be inspected: a site says so, and only the Claude artifact names another place for it", async (t) => {
+	const { mount } = await import("./helpers/dom");
+	const { LocalAvatarDialog } = await import("../packages/actioneditor-editor/editor/LocalAvatarDialog");
+	const { default: messages } = await import("../lib/i18n/messages/en");
+	const avatar = { id: "a1", name: "Ann", subjectKind: "human", bio: null, interests: null, sourceImages: [{ url: "https://files.test/1.jpg" }, { url: "https://files.test/2.jpg" }], clips: [] };
+	const dialog = createElement(LocalAvatarDialog, { avatar: avatar as never, onClose: () => {}, onSaved: () => {} });
+	const elsewhere = "Inspect could not run here: its models do not load in this copy. Tags you type by hand still work, and Inspect works on actioneditor.com and in the desktop app.";
+	for (const [where, loads, says] of [
+		// The part of the page that inspects does not load, as after an update of the site.
+		["site", false, "Inspect failed"],
+		["artifact", false, elsewhere],
+		// There is no Image here, so no picture can be read.
+		["site", true, "2 files could not be inspected."],
+		["artifact", true, elsewhere],
+	] as const)
+		await t.test(`${where}, ${loads ? "no picture can be read" : "Inspect does not load"}`, async (t) => {
+			const page = await mount(t, createElement(intlModule.IntlProvider, { locale: "en", messages, children: dialog } as never));
+			const { body, defaultView } = page.root.ownerDocument;
+			Object.assign(globalThis, { Element: defaultView?.Element });
+			const loading = loader.registerHooks({
+				resolve(name, from, next) {
+					if (!loads && name === "./look-inspect-client") throw new Error("not there");
+					return next(name, from);
+				},
+			});
+			t.after(() => {
+				loading.deregister();
+				Reflect.deleteProperty(globalThis, "Element");
+			});
+			if (where === "artifact") body.appendChild(Object.assign(page.root.ownerDocument.createElement("script"), { id: "claude-artifacts-manifest" }));
+			await page.press(page.button("Inspect 50", body));
+			// That part of the page is fetched only now, which can take longer than a press waits.
+			for (let tries = 0; tries < 400 && !body.querySelector("p.text-red-11"); tries++) await ReactModule.act(async () => void (await new Promise((later) => setTimeout(later, 25))));
+			assert.equal(body.querySelector("p.text-red-11")?.textContent, says);
+		});
 });
 
 console.log("guest-account-panels: all assertions passed");

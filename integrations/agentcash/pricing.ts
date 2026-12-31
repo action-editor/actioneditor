@@ -24,6 +24,12 @@ export function usd3(amount: number): string {
 	return amount.toFixed(3);
 }
 
+/** An amount in micros (millionths of a dollar, USDC's smallest step) as the decimal text a price is given in: "0.02". */
+export function usdcFromMicros(micros: number): string {
+	const text = (micros / 1_000_000).toFixed(6);
+	return text.replace(/\.?0+$/, "");
+}
+
 /**
  * USDC price string for a production ShotStack render from duration_seconds.
  * Uses the same rounding as `creditsFromSeconds` (minutes to 2 decimals),

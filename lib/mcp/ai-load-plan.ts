@@ -13,6 +13,7 @@ import {
 	isFullEditor,
 	isLightEditor,
 } from "@/lib/fleet/browser-editor-replica";
+import { machinesStillThere } from "@/lib/fleet/job-offer";
 import { loadMachinesFor } from "@/lib/fleet/registry";
 import { PRESENCE_WINDOW_MS, type MachineView } from "@/lib/fleet/types";
 import { parseCapabilities } from "@/lib/mcp/device-capability-routing";
@@ -186,26 +187,29 @@ export async function routeAiLoadModel(
 	const browserUp = devices.length > 0;
 	const browserWebgpu = devices.some((d) => d?.webgpu === true);
 
-	const full = machines.find(
-		(m) => editorReplicaUp(m, now) && isFullEditor(m),
-	);
-	const light = machines.find(
-		(m) => editorReplicaUp(m, now) && isLightEditor(m),
-	);
-	const clore = machines.filter((m) => m.provider === "clore" && machineUp(m, now));
-
-	const decision = decideAiLoad({
-		category,
-		browserUp,
-		browserWebgpu,
-		fullUp: Boolean(full),
-		fullId: full?.instanceId ?? null,
-		lightUp: Boolean(light),
-		lightId: light?.instanceId ?? null,
-		comfyUp: clore.length > 0,
-		comfyTxt2img: clore.some((m) => featurePasses(m, "comfy_txt2img")),
-		comfyI2v: clore.some((m) => featurePasses(m, "comfy_i2v")),
-	});
+	const decide = (machines: MachineView[]) => {
+		const full = machines.find(
+			(m) => editorReplicaUp(m, now) && isFullEditor(m),
+		);
+		const light = machines.find(
+			(m) => editorReplicaUp(m, now) && isLightEditor(m),
+		);
+		const clore = machines.filter((m) => m.provider === "clore" && machineUp(m, now));
+		return decideAiLoad({
+			category,
+			browserUp,
+			browserWebgpu,
+			fullUp: Boolean(full),
+			fullId: full?.instanceId ?? null,
+			lightUp: Boolean(light),
+			lightId: light?.instanceId ?? null,
+			comfyUp: clore.length > 0,
+			comfyTxt2img: clore.some((m) => featurePasses(m, "comfy_txt2img")),
+			comfyI2v: clore.some((m) => featurePasses(m, "comfy_i2v")),
+		});
+	};
+	// The model is loaded on the machine named here, so one that only rests is made sure of.
+	const decision = decide(await machinesStillThere(supabase, machines, (up) => up.find((m) => m.instanceId === decide(up).warm?.instanceId)));
 
 	const placement = {
 		category: decision.category,

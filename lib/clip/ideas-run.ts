@@ -25,7 +25,7 @@ import {
 } from "@/lib/clip/segment-detection-llm";
 import { titleLanguage } from "@/lib/clip/title-language";
 import { isLlmPause } from "@/lib/llm/complete-slot";
-import { workflowKeyFailed } from "@/lib/llm/own-keys/job-key";
+import { asExtra, jobKeyFor, workflowKeyFailed } from "@/lib/llm/own-keys/job-key";
 import {
 	coarseSampleTimes,
 	ideasFromSceneLines,
@@ -234,9 +234,10 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 	stopOnWorkflowKeyFailure();
 	await port.saveAnalysis(kept, sceneFrames.length > 0 ? sceneFrames : undefined);
 	const links = await port.rebuildLinks(kept);
-	// The ideas are saved; the next request finds the cards labelled.
-	if (!cardsRead && !input.slowModel) {
-		await port.labelCards(words).catch((err) => {
+	// The ideas are saved; the next request finds the cards labelled. A paid run asks this site's own key
+	// nothing more once they are.
+	if (!cardsRead && !input.slowModel && !jobKeyFor("clipping")?.house) {
+		await asExtra("clipping", () => port.labelCards(words)).catch((err) => {
 			if (isLlmPause(err)) throw err;
 			console.warn("[clip ideas] card labels skipped", err);
 		});
@@ -311,6 +312,7 @@ export async function runSpeechlessClipIdeas(
 	await port.saveAnalysis(kept, frames);
 	return {
 		count: planned.length,
+		...clipIdeasProvenance(planned, "scene-fallback"),
 		ideas: planned.map((segment, index) => ({
 			index,
 			title: segment.title,

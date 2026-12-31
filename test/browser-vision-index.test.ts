@@ -50,6 +50,7 @@ import {
 	visionModelsFor,
 } from "../lib/source/vision/shared/models";
 import { clampBox, imagenetNchw, letterboxRgb, ocrBgrNchw, sampleRgb, shiftedNchw } from "../lib/source/vision/shared/pixels";
+import { tabsTurnIsOver } from "../lib/fleet/quiet";
 import { parseIndexPreference, routeIndexToBrowser, tabCanIndex } from "../lib/mcp/index-route";
 import {
 	type DeviceCapabilities,
@@ -457,22 +458,25 @@ test("routeIndexToBrowser: who is talking takes the index's rule and the index's
 	assert.match(relay, /speakersJob\s*\? fleetHasComfyFeature\(machines, "speakers"\)/, "boxLive asks for a replica with the voice models");
 });
 
+const NOW = Date.now();
+/** An index written this long ago, as the pending route's time rule reads it. */
+const waiting = (seconds: number, args: Record<string, unknown>) => ({ tool: "source_index_vision", args, created_at: new Date(NOW - seconds * 1000).toISOString() });
+
 test("the pending route never lists a tab-only job for a box", () => {
-	const pending = read("app/api/worker/pending/route.ts");
-	assert.match(pending, /if \(args\.__tabOnly === true\) return false;/);
+	assert.equal(tabsTurnIsOver(waiting(3600, { __tabOnly: true, __workerOnly: true }), NOW), false);
+	assert.match(read("app/api/worker/pending/route.ts"), /const jobs = ownRows\(rawJobs \?\? \[\]\)\.filter\(\(j\) => tabsTurnIsOver\(j, now\)\);/);
 	const gate = read("lib/fleet/entitlement-gate.ts");
 	assert.match(gate, /if \(args\.__browserIndex === true\) return true;/, "a job offered to the tab is tab-runnable whatever the plan");
 });
 
 test("the pending route's grace window lets a tab claim a browser-routed index", () => {
-	const pending = read("app/api/worker/pending/route.ts");
-	assert.match(pending, /isSidecarTool\(String\(j\.tool \?\? ""\), args\) && args\.__browserIndex !== true/);
+	assert.equal(tabsTurnIsOver(waiting(1, {}), NOW), true, "an index no tab was offered is a box's at once");
 	// The tab polls every 30 s; a tab-first index must outlive a missed nudge before a box may take it.
-	assert.match(pending, /const BROWSER_INDEX_GRACE_MS = 45_000/);
+	assert.deepEqual([44, 46].map((s) => tabsTurnIsOver(waiting(s, { __browserIndex: true }), NOW)), [false, true]);
+	const pending = read("app/api/worker/pending/route.ts");
 	// And the tab must stay inside the 90 s presence window, or routing never sees it.
 	assert.match(read("app/(workspace)/workspace/media/components/use-page-presence.ts"), /const HEARTBEAT_MS = 60_000/);
 	assert.match(pending, /const PRESENCE_WINDOW_MS = 90_000/);
-	assert.match(pending, /if \(args\.__browserIndex === true\) return !Number\.isFinite\(created\) \|\| created < now - BROWSER_INDEX_GRACE_MS/);
 });
 
 test("the tab claims a vision index only when the relay routed it there or stamped this box", () => {

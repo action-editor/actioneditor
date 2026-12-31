@@ -181,7 +181,8 @@
 			"payments": "भुगतान और ईमेल",
 			"tutorials": "ट्यूटोरियल",
 			"ai": "साइट AI",
-			"emails": "प्लान ईमेल"
+			"emails": "प्लान ईमेल",
+			"paidRuns": "पेड रन"
 		},
 		"signInButton": "साइन इन करें",
 		"saved": {

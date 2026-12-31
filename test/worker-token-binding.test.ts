@@ -44,6 +44,9 @@ function matches(row: Row, params: URLSearchParams): boolean {
 	return true;
 }
 
+/** Reads of the machines that fail: how many of the next ones, and how. */
+let failing: { left: number; body: Row; status: number } | null = null;
+
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 	const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
 	const method = (init?.method ?? "GET").toUpperCase();
@@ -54,6 +57,9 @@ globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 	if (method !== "GET" && method !== "HEAD") {
 		writes.push({ method, table, url: url.toString() });
 		return new Response("[]", { status: 200, headers: { "content-type": "application/json" } });
+	}
+	if (table === "worker_instances" && failing && failing.left-- > 0) {
+		return new Response(JSON.stringify(failing.body), { status: failing.status, headers: { "content-type": "application/json" } });
 	}
 	const rows = (tables[table] ?? []).filter((row) => matches(row, url.searchParams));
 	// Only what was asked for: a check of a column that nobody read would pass for the wrong reason.
@@ -130,6 +136,37 @@ test("authenticateWorker: a machine's token acts only as that machine", async ()
 	// Looked up by its token where a route allows it (the fleet agent route).
 	const byToken = await authenticateWorker(request("https://app.test/x", { token: "bob-token" }), sb, { lookupByToken: true });
 	assert.equal(byToken?.instanceId, "gpu-aws-bob");
+});
+
+test("a database that does not answer is not a wrong token: a machine sends its finished work again after a server error, never after 401", async () => {
+	seed();
+	const { authenticateWorker } = await import("../lib/fleet/worker-auth");
+	const { getServiceSupabase } = await import("../lib/supabase/service");
+	const { PATCH } = await import("../app/api/worker/jobs/route");
+	const sb = getServiceSupabase();
+	const down = { code: "53300", message: "sorry, too many clients already" };
+	const asks: Array<() => Promise<unknown>> = [
+		() => authenticateWorker(request("https://app.test/x?instanceId=clore-1", { token: "clore-token" }), sb),
+		() => authenticateWorker(request("https://app.test/x?instanceId=salad-new", { token: "shared-operator-token" }), sb),
+		() => authenticateWorker(request("https://app.test/x", { token: "bob-token" }), sb, { lookupByToken: true }),
+	];
+	try {
+		for (const ask of asks) {
+			failing = { left: 1, status: 500, body: down };
+			assert.ok(await ask(), "one lost read is read again");
+			failing = { left: 9, status: 500, body: down };
+			await assert.rejects(ask, /could not be read: sorry, too many clients/);
+		}
+		failing = { left: 9, status: 500, body: down };
+		const finish = { jobId: "job-alice", status: "done", instance_id: "clore-1", result: {} };
+		await assert.rejects(PATCH(request("https://app.test/api/worker/jobs?instanceId=clore-1", { method: "PATCH", token: "clore-token", body: finish })), /could not be read/);
+		assert.equal(patched("mcp_jobs"), false);
+		// Several machines with one token: an answer, and it names none of them.
+		failing = { left: 9, status: 406, body: { code: "PGRST116", message: "JSON object requested, multiple (or no) rows returned" } };
+		assert.equal(await asks[2](), null);
+	} finally {
+		failing = null;
+	}
 });
 
 test("a machine that was given back is somebody else's computer: the token and the sign-in links it kept are worth nothing", async () => {

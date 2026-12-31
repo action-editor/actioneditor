@@ -72,9 +72,9 @@ Pluggable seams (publishers, storage providers and account stores among them) ar
    `export const maxDuration` (seconds) in a route file records the route's time budget. Tests and
    callers' timeouts are checked against it; the host does not read it.
 
-3. List every env var in the manifest and in `.env.example`. `enabledWhen` names the ones that
-   must all be set for the integration to be on; check `isIntegrationEnabled("<id>")` where core
-   offers it.
+3. List every env var in the manifest and in `.env.example`, with an example of its shape in
+   `KEY_EXAMPLES` (`lib/setup/keys.ts`). `enabledWhen` names the ones that must all be set for the
+   integration to be on; check `isIntegrationEnabled("<id>")` where core offers it.
 4. A table change is a migration in `supabase/migrations/` as usual (the Supabase CLI reads one
    folder). List the tables the integration owns in the manifest's `tables`.
 5. Run `pnpm exec tsx --test test/integrations-manifest.test.ts test/import-boundaries.test.ts`.

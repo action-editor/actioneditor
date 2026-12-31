@@ -125,6 +125,10 @@ test("a later pass over a file with no speech skips the scenes its ideas use", a
 	);
 	assert.equal(out.count, 0, "every scene is inside a saved idea");
 	assert.deepEqual(calls, ["save:one+two"]);
+	// Cut where the picture changes, because the model gave no plan: they do not pass for the model's.
+	const first = await runWithLlmComplete(async () => "no plan", 8192, () => runSpeechlessClipIdeas({ ...input, args: {}, source: silent, port: port([]) }));
+	assert.ok(Number(first.count) > 0);
+	assert.equal(first.source, "scene-fallback");
 });
 
 test("the run and the follow-up ask clipped files again, with the pass on the job", () => {

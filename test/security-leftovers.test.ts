@@ -24,7 +24,7 @@ test("1. the AWS GPU link hands a machine this install's own origin, never a bui
 	assert.doesNotMatch(src, /contentrewardsai\.com/);
 	assert.match(src, /appOrigin\(\{ worker: true, httpsOnly: true, request: req \}\)/);
 	// The other two links already used the install's origin.
-	assert.match(read("app/api/worker/own-cloud-link/route.ts"), /ownCloudAppBaseUrl\(\)/);
+	assert.match(read("app/api/worker/own-cloud-link/route.ts"), /machineAppBaseUrl\(\)/);
 	assert.doesNotMatch(read("app/api/worker/desktop-gpu-link/route.ts"), /contentrewardsai\.com/);
 });
 

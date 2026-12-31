@@ -96,7 +96,7 @@ function clip(item: Row = {}, groups: Row[] = [], templates: Row[] = []) {
 		scheduleAt: async () => void placed.push("at"),
 	};
 	const autoPost = () => autoPostAfterJob(db.client, { tool: "generate_social_meta", userId: "u1", args: { queueItemId: "q1" } }, actions);
-	return { row, write, prompts, autoPost, placed, meta: () => row.social_meta as Row };
+	return { db, row, write, prompts, autoPost, placed, meta: () => row.social_meta as Row };
 }
 
 test("a video with nothing to write about gets no made-up text, and waits for a person", async () => {
@@ -285,6 +285,31 @@ test("the buttons in To review write from the same words, and a guest's page ask
 		setEditorHost(ACCOUNT_EDITOR_HOST);
 		globalThis.fetch = fetchBefore;
 	}
+});
+
+test("text that was not saved is not answered as written: the video is gone, or the database did not take it", async () => {
+	const title = { clip_title: "Three coffee mistakes to stop making" };
+	const kept = clip(title);
+	assert.deepEqual((await kept.write()).written, ["youtube"]);
+	const gone = clip(title);
+	const job = await prepareSocialMetaJob(gone.db.client, "u1", { queueItemId: "q1", platforms: ["youtube"] });
+	const text = { platforms: [{ platform: "youtube", title: "T", description: "D", tags: [] }], generated_by: "m" };
+	gone.db.tables.pipeline_queue.length = 0;
+	await assert.rejects(saveSocialMetaJob(gone.db.client, "u1", job, text), /^Error: The video was deleted before its copy was saved\.$/);
+	const busy = clip(title);
+	const from = busy.db.client.from;
+	busy.db.client.from = (table: string) => {
+		const q = from(table);
+		q.update = () => {
+			const failed: Row = {};
+			for (const m of ["eq", "select"]) failed[m] = () => failed;
+			// biome-ignore lint/suspicious/noThenProperty: a query is awaited
+			failed.then = (done: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "statement timeout" } }).then(done);
+			return failed;
+		};
+		return q;
+	};
+	await assert.rejects(busy.write(), /^Error: The copy could not be saved: statement timeout$/);
 });
 
 test("a later try that finds nothing keeps the text that was there; one with speech behind it clears the mark", async () => {

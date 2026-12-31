@@ -168,6 +168,7 @@ import {
 	type PageQuery,
 	type PageRow,
 	type PageWait,
+	pagesSharingWorkWith,
 	pageRuleApplies,
 	pageWait,
 	pageWaitSentence,
@@ -195,7 +196,8 @@ import { ensureSaladWorker } from "./salad-trigger";
 import { refuseExcludedToolInputs } from "./training-inputs";
 import { McpToolError } from "./types";
 import { enrichToolResult, type McpNextStep, nextStepPollJob } from "./workflow";
-import { offerJob } from "@/lib/fleet/job-offer";
+import { machinesStillThere, offerJob } from "@/lib/fleet/job-offer";
+import { isUserOwnedMachine, machineOwnedOrShared } from "@/lib/fleet/machine-owner";
 
 /** A session seen within this window is considered online. */
 const PRESENCE_WINDOW_MS = 90_000;
@@ -267,18 +269,19 @@ export interface RunningJobHandle {
 	nextStep?: McpNextStep;
 }
 
+/** Whether a page of this user's is open. One on a HighLevel workflow machine is not theirs to use (page-runner.ts). */
 async function hasOnlineSession(
 	supabase: ReturnType<typeof getServiceSupabase>,
 	userId: string,
 ): Promise<boolean> {
 	const since = new Date(Date.now() - PRESENCE_WINDOW_MS).toISOString();
-	const { count } = await supabase
+	const { data } = await supabase
 		.from("device_sessions")
-		.select("id", { count: "exact", head: true })
+		.select("capabilities")
 		.eq("user_id", userId)
 		.is("disconnected_at", null)
 		.gte("last_seen_at", since);
-	return (count ?? 0) > 0;
+	return pagesSharingWorkWith(null, data ?? []).length > 0;
 }
 
 /**
@@ -536,6 +539,9 @@ async function templateSessionOnWorker(
  * Per-device AI model preferences are keyed on it, and a remote agent has no way
  * to learn an opaque local id, so without this default those tools could only be
  * called by someone reading it out of their own browser storage.
+ *
+ * Never a page on a HighLevel workflow machine: it is newer than their own tab
+ * while a step runs, and it takes only that step's work (page-runner.ts).
  */
 export async function getActiveDeviceForUser(
 	userId: string,
@@ -544,9 +550,11 @@ export async function getActiveDeviceForUser(
 	try {
 		const supabase = getServiceSupabase();
 		const since = new Date(Date.now() - PRESENCE_WINDOW_MS).toISOString();
+		const newest = (rows: Array<{ device_id: string | null; capabilities: unknown }> | null) =>
+			pagesSharingWorkWith(null, rows ?? [])[0]?.device_id ?? null;
 		const online = await supabase
 			.from("device_sessions")
-			.select("device_id, last_seen_at")
+			.select("device_id, last_seen_at, capabilities")
 			.eq("user_id", userId)
 			.is("disconnected_at", null)
 			// Never a background realm: its device id is per-realm and ephemeral, so
@@ -554,19 +562,18 @@ export async function getActiveDeviceForUser(
 			.or(`topic.is.null,topic.neq.${EDITOR_REALM_PRESENCE_TOPIC}`)
 			.gte("last_seen_at", since)
 			.order("last_seen_at", { ascending: false })
-			.limit(1)
-			.maybeSingle();
-		if (online.data?.device_id) return online.data.device_id as string;
+			.limit(20);
+		const open = newest(online.data);
+		if (open) return open;
 		// No tab open right now — the newest known device is still the right guess,
 		// and the preference applies whenever that device next loads the editor.
 		const recent = await supabase
 			.from("device_sessions")
-			.select("device_id, last_seen_at")
+			.select("device_id, last_seen_at, capabilities")
 			.eq("user_id", userId)
 			.order("last_seen_at", { ascending: false })
-			.limit(1)
-			.maybeSingle();
-		return (recent.data?.device_id as string | undefined) ?? null;
+			.limit(20);
+		return newest(recent.data);
 	} catch {
 		return null;
 	}
@@ -838,7 +845,7 @@ async function enqueueJob(
 	}
 	const jobId = job.id as string;
 	// Machines that run this kind of job hear of it now, not at their next poll.
-	offerJob({ id: jobId, tool: opts.tool, args });
+	offerJob({ id: jobId, tool: opts.tool, userId: opts.userId, args });
 	return { jobId, args };
 }
 
@@ -1151,21 +1158,28 @@ async function enqueueOnBrowserEditor(
 ): Promise<unknown | null> {
 	if (!isBrowserEditorTool(opts.tool, opts.args)) return null;
 	const now = Date.now();
-	const machines = await loadMachinesFor(supabase, opts.userId);
 	// What the job needs beyond the image itself: a narrated render wants a
 	// box that proved Kokoro. A box that has not is not a candidate, and when
 	// none has, the caller keeps the job for the user's own tab.
 	const extras = extraRequiredMachineFeatures(opts.tool, opts.args ?? {});
 	const proven = (m: MachineView) => extras.every((f) => featurePasses(m, f));
-	const editor = isFullEditorOnlyTool(opts.tool, opts.args)
-		? (machines.find(
-				(m) => editorReplicaUp(m, now) && isFullEditor(m) && proven(m),
-			) ?? null)
-		: readyBrowserEditor(machines.filter(proven), now);
+	const pick = (machines: MachineView[]) =>
+		isFullEditorOnlyTool(opts.tool, opts.args)
+			? (machines.find(
+					(m) => editorReplicaUp(m, now) && isFullEditor(m) && proven(m),
+				) ?? null)
+			: readyBrowserEditor(machines.filter(proven), now);
+	const machines = await loadMachinesFor(supabase, opts.userId);
+	// Held for the person's own cloud machine, which is woken (lib/fleet/own-cloud.ts), as a transcript or an index is.
+	const holdForOwn = (on?: string) => holdForOwnCloud(supabase, { userId: opts.userId, tool: opts.tool, args: opts.args ?? {}, on }).catch(() => null);
+	// Without cloud processing on their plan that machine comes first, if it can: ours would refuse the job, or take a credit for it.
+	const theirs = machines.find((m) => isUserOwnedMachine(m) && machineOwnedOrShared(m, opts.userId) && proven(m));
+	const ownCan = extras.length === 0 || theirs !== undefined;
+	const ownFirst = ownCan && (await lacksCloudCompute(opts.userId, opts.args)) ? await holdForOwn(extras.length > 0 ? theirs?.instanceId : undefined) : null;
+	// The job is given to it by name, so one that only rests is made sure of.
+	const editor = ownFirst ? null : pick(await machinesStillThere(supabase, machines, pick));
 	if (!editor) {
-		// No editor is up, but the person's own cloud machine can run it: held for that machine,
-		// which is woken (lib/fleet/own-cloud.ts), as a transcript or an index is.
-		const own = await holdForOwnCloud(supabase, { userId: opts.userId, tool: opts.tool, args: opts.args ?? {} }).catch(() => null);
+		const own = ownFirst ?? (await holdForOwn());
 		if (!own || typeof own.args.__instanceId !== "string") return null;
 		const whose = own.borrowed ? "the Space shared with you" : "your own cloud machine";
 		const where = own.up ? whose : `${whose}, which is waking up`;
@@ -1294,7 +1308,8 @@ async function sessionStartHost(
 	if (own && typeof own.args.__instanceId === "string") {
 		return { host: own.args.__instanceId, args: own.args };
 	}
-	const editor = readyBrowserEditor(await loadMachinesFor(supabase, opts.userId), Date.now());
+	const pick = (machines: MachineView[]) => readyBrowserEditor(machines, Date.now());
+	const editor = pick(await machinesStillThere(supabase, await loadMachinesFor(supabase, opts.userId), pick));
 	if (editor) return { host: editor.instanceId };
 	throw new McpToolError(
 		"No cloud editor is online to open this session. Try again in a few minutes.",
@@ -1717,13 +1732,17 @@ async function browserLanguageRoute(
 		hasWorkflowKeyArg(opts.args ?? {}) ? Promise.resolve(false) : ownKeyAnswersTool(supabase, opts.userId, opts.tool).catch(() => false),
 	]);
 	const now = Date.now();
-	const route = routeLanguageToBrowser({
-		tool: opts.tool,
-		devices,
-		preference,
-		boxLive: readyBrowserEditor(machines, now) !== null,
-		ownKey,
-	});
+	const routeWith = (machines: MachineView[]) =>
+		routeLanguageToBrowser({
+			tool: opts.tool,
+			devices,
+			preference,
+			boxLive: readyBrowserEditor(machines, now) !== null,
+			ownKey,
+		});
+	// Only an editor that is up keeps it from the tab: one that rests is made sure of.
+	const tabCould = routeWith([]).browser;
+	const route = routeWith(await machinesStillThere(supabase, machines, (up) => (tabCould && !routeWith(up).browser ? readyBrowserEditor(up, now) : null)));
 	if (!route.browser && tabPick) throw new McpToolError(RUN_ON_TAB_MISSING, 503);
 	if (!route.browser) return null;
 	console.log(`[mcp] ${opts.tool} runs in the user's tab: ${route.reason}`);
@@ -2039,6 +2058,20 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	if (!opts.fileChecked) await assertFileJob(supabase, opts.userId, opts.tool, opts.args);
 	// A cloned voice or a mesh is never built from a third-party provider's output (lib/media/provenance.ts).
 	await refuseExcludedToolInputs(supabase, opts.userId, opts.tool, opts.args);
+	// What a picture or a talking scene may not be asked to show, and how strictly a picture is checked
+	// for nudity: before anything is queued, wherever it runs, a HighLevel workflow's too. A call on the
+	// person's own AI account was answered above and has its own check (lib/generators/external-job.ts).
+	if (opts.tool === "editor_animate_scene") {
+		if (isChildRelatedScenePrompt(opts.args)) {
+			throw new McpToolError("Child-related prompts are not allowed for video generation.", 400);
+		}
+	}
+	if (opts.tool === "editor_generate_image" || opts.tool === "editor_compose_image") {
+		if (isChildRelatedPrompt(String(opts.args?.prompt ?? ""))) {
+			throw new McpToolError("Child-related prompts are not allowed for image generation.", 400);
+		}
+		opts = await stampNudenetStrict(supabase, opts);
+	}
 	// A HighLevel workflow's voice, render, transcription or AI media: its scope's own Hugging Face Space,
 	// or a machine of its Clore or SaladCloud pool, by a stamp signed for this user
 	// (lib/fleet/workflow-stamp.ts). Never a tab or our boxes. A pool is not one machine: not pinned.
@@ -2049,8 +2082,6 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		if (isWorkflowPoolId(target)) delete args.__instanceId;
 		else args.__instanceId = target;
 		delete args.instanceId;
-		const { wakeWorkflowSpace } = await import("@/integrations/highlevel-workflows");
-		void wakeWorkflowSpace(supabase, target).catch(() => undefined);
 		return enqueueForWorker(supabase, { ...opts, args }, "workflow-space");
 	}
 	// A workflow's writing that names its scope's key but no machine of that scope's own: refused
@@ -2131,7 +2162,7 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	// runners (lib/mcp/run-on-arg.ts): those take it from a tab or their machine, or nothing does.
 	const interviewPick = opts.args?.[RUN_ON_ARG];
 	if (opts.tool === "editor_interview" && (interviewPick === undefined || interviewPick === "cloud")) {
-		const machines = await loadMachinesFor(supabase, opts.userId);
+		const machines = await machinesStillThere(supabase, await loadMachinesFor(supabase, opts.userId), (up) => liveInterviewComfyBox(up));
 		const comfy = liveInterviewComfyBox(machines);
 		if (!comfy) {
 			throw new McpToolError(
@@ -2238,11 +2269,6 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		return callerWritesLanguage(opts.tool);
 	}
 	if (opts.tool === "editor_animate_scene") {
-		// The same check editor_generate_image runs, before a box spends anything. A call on the
-		// person's own AI account was answered above and has its own check (lib/generators/external-job.ts).
-		if (isChildRelatedScenePrompt(opts.args)) {
-			throw new McpToolError("Child-related prompts are not allowed for video generation.", 400);
-		}
 		// Written on the job, so routing and the box's bundle check read the same
 		// backend: s2v for every speaking scene (the box's runner has no other).
 		const backend = defaultSceneBackend(opts.args ?? {});
@@ -2252,12 +2278,6 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 	}
 	if (opts.tool === "editor_generate_image") {
 		const prompt = String(opts.args?.prompt ?? "");
-		if (isChildRelatedPrompt(prompt)) {
-			throw new McpToolError(
-				"Child-related prompts are not allowed for image generation.",
-				400,
-			);
-		}
 		try {
 			parseImageProvider(opts.args?.provider);
 		} catch (e) {
@@ -2297,7 +2317,6 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 		const ruled = await applyImageProviderRule(supabase, opts);
 		opts = ruled.opts;
 		if (ruled.toWorker) {
-			opts = await stampNudenetStrict(supabase, opts);
 			await nudgeWorkerOnline(opts);
 			return enqueueForWorker(supabase, opts, ruled.toWorker);
 		}
@@ -2409,7 +2428,6 @@ export async function dispatchBrowserJob(opts: DispatchOptions): Promise<unknown
 			},
 		};
 		await nudgeWorkerOnline(opts);
-		opts = await stampNudenetStrict(supabase, opts);
 		return enqueueForWorker(supabase, opts, "compose");
 	}
 	if (opts.tool === "set_generate_room") {

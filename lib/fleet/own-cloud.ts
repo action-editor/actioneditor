@@ -26,6 +26,7 @@ import { open as openSealed, seal } from "@/lib/credentials/seal";
 import { decryptMachineKey } from "@/lib/gpu/machine-connection";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
 import { laneForTool, runnerKindForMachine, runnerKindsFor, type RunnerKind } from "@/lib/mcp/job-lanes";
+import { isBuiltInVoiceJob } from "./browser-editor-replica";
 import { EDITOR_VISION_STAMP, EDITOR_VISION_STAMP_AT } from "./editor-vision-fallback";
 import { isOwnMachineJob } from "./own-machine-index";
 import { isOwnMachineLanguageJob } from "./own-machine-language";
@@ -174,9 +175,9 @@ export async function holdForOwnCloud(
 	opts: { userId: string; tool: string; args: Record<string, unknown>; on?: string | null },
 	now = Date.now(),
 ): Promise<{ args: Record<string, unknown>; host: OwnCloudHost; up: boolean; kind: RunnerKind; borrowed: boolean } | null> {
-	// A HighLevel workflow's job runs on its agency's or location's own machines only, never the
-	// linked person's: its stamp refuses this machine, and a pin here would keep the job from the
-	// scope's pool. Not held on a first try, a retry or a put-back.
+	// A HighLevel workflow's job runs on the machines its stamp names only, never the linked
+	// person's: the stamp refuses this machine, and a pin here would keep the job from the pool it
+	// names. Not held on a first try, a retry or a put-back.
 	if (hasWorkflowMachineArg(opts.args) || hasWorkflowKeyArg(opts.args)) return null;
 	const picked = await pickConnection(supabase, opts.userId, now, opts.on);
 	if (!picked) return null;
@@ -193,6 +194,8 @@ export async function holdForOwnCloud(
 	// A transcript on a person's own light Space: its page loads Whisper as a tab does, so the
 	// CPU tier runs it (scheduler.ts ownLightTakesTranscript), for its owner only.
 	const ownTranscript = kind === "box_chrome_light" && isSaladTranscribeTool(opts.tool);
+	// A built-in voice, which such a Space makes for its owner as for a HighLevel workflow.
+	const ownVoice = kind === "box_chrome_light" && isBuiltInVoiceJob(opts.tool, opts.args);
 	// A room or bake only for a Space that reported Blender (studio-space-blender.md stage 4); one
 	// without it would hold work for minutes that it can never run.
 	// The index, who-is-talking or one of the four asks sent here by name (own-machine-index.ts): any tier's page.
@@ -202,6 +205,7 @@ export async function holdForOwnCloud(
 	const servesJob =
 		keyedPage ||
 		ownTranscript ||
+		ownVoice ||
 		ownIndex ||
 		ownStudio ||
 		(runnerKindsFor(opts.tool, opts.args).includes(kind) &&
@@ -231,11 +235,12 @@ export async function wakeOwnCloudOf(supabase: ServiceClient, userId: string, no
 /** Passes to private Spaces, kept by person and address while they last. */
 const passes = new Map<string, { pass: string; until: number }>();
 
-async function spacePassFor(userId: string, url: string, now: number, hfSignIn: (userId: string) => Promise<string | null>): Promise<string | null> {
-	const key = `${userId} ${url}`;
+/** What gets a call past Hugging Face to a private Space. `who`: whose sign-in it is made with, a person or a HighLevel workflow's machine. */
+export async function spacePassFor(who: string, url: string, now: number, hfSignIn: (who: string) => Promise<string | null>): Promise<string | null> {
+	const key = `${who} ${url}`;
 	const kept = passes.get(key);
 	if (kept && kept.until > now) return kept.pass;
-	const token = await hfSignIn(userId).catch(() => null);
+	const token = await hfSignIn(who).catch(() => null);
 	const pass = token ? await spacePass(token, url).catch(() => null) : null;
 	for (const [k, old] of passes) if (old.until <= now) passes.delete(k);
 	// Asked again a few minutes early: a call may run for two.
@@ -246,6 +251,7 @@ async function spacePassFor(userId: string, url: string, now: number, hfSignIn: 
 /**
  * The user's own machines the app can call directly (a Space's /control
  * routes), up now, with what a call to them has to carry. Empty for everyone else.
+ * `only`: this one machine, whether it is up or not.
  */
 export async function ownCloudControlTargets(
 	supabase: ServiceClient,
@@ -253,14 +259,15 @@ export async function ownCloudControlTargets(
 	now = Date.now(),
 	/** The owner's Hugging Face sign-in kept on the account (default: hfStudioConnection). */
 	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
+	only?: string,
 ): Promise<OwnCloudTarget[]> {
 	const out: OwnCloudTarget[] = [];
 	for (const conn of await usableCloudConnections(supabase, userId)) {
 		const url = ownCloudControlBase(conn);
-		if (!url) continue;
+		if (!url || (only && conn.instanceId !== only)) continue;
 		const machine = await loadOwnCloudMachine(supabase, conn.instanceId);
 		if (!machine?.controlToken || !machineMayServeUser(machine, userId, { pinnedHere: true })) continue;
-		if (!ownCloudMachineUp(machine, now)) continue;
+		if (!only && !ownCloudMachineUp(machine, now)) continue;
 		out.push({ instanceId: conn.instanceId, url, token: machine.controlToken, pass: await spacePassFor(conn.userId, url, now, hfSignIn) });
 	}
 	return out;
@@ -531,8 +538,8 @@ export type MachineSetting = "PUBLIC_APP_URL" | "WORKER_TOKEN_SECRET";
 
 /**
  * Which of them this site does not have. Without them a machine would be paid for and do nothing, so until
- * they are set none is made for a person (ownCloudAppBaseUrl). `env`: only these variables count; without it
- * also the address saved in /admin → Site.
+ * they are set none is rented, no key that is only for one is saved, and a step that needs one is answered
+ * at once. `env`: only these variables count; without it also the address saved in /admin → Site.
  */
 export function missingForMachines(env?: Record<string, string | undefined>): MachineSetting[] {
 	const missing: MachineSetting[] = [];

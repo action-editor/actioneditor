@@ -1,7 +1,8 @@
 import type { AppRequest } from "@/src/web/http";
 import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
-import { chooseDirectorQuestionBox, directorAskTarget } from "@/lib/fleet/scheduler";
+import { machinesStillThere, offerJob } from "@/lib/fleet/job-offer";
+import { chooseDirectorQuestionBox, directorAskTarget, qwen9bQuestionBox } from "@/lib/fleet/scheduler";
 import { loadMachinesFor, loadOccupancy } from "@/lib/fleet/registry";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { featureAllowed } from "@/lib/plan/entitlements-read";
@@ -22,7 +23,7 @@ import { formatTrialNote, TRIAL_NOTE_HEADER, type TrialNote } from "@/lib/plan/u
  *
  * POST enqueues `director_ask` on the always-on box that is free: Qwen 3.8
  * 27B, or the Qwen 3.5 9B editor when someone else already has the 27B box.
- * That box picks the question up on its own pending poll. GET waits for the
+ * That box is called, and picks the question up on its pending poll. GET waits for the
  * answer. `{ fallback: "qwen9b" }` means neither box is up, or the plan does
  * not cover the cloud director, and the tab should load Qwen 3.5 9B itself.
  */
@@ -119,7 +120,13 @@ export async function POST(request: AppRequest) {
 	}
 	const supabase = getServiceSupabase();
 	const now = Date.now();
-	const machines = await loadMachinesFor(supabase, id);
+	let machines = await loadMachinesFor(supabase, id);
+	if (directorAskTarget(machines, now) === "none") return Response.json({ fallback: "qwen9b" });
+	const covered = await featureAllowed(id, "cloud_compute", "ai-director/ask");
+	// The question is given to it by name, so for somebody it would answer, one that only rests is made sure of.
+	if (covered || (await cloudCreditsUsable(id).catch(() => false))) {
+		machines = await machinesStillThere(supabase, machines, (up) => qwen9bQuestionBox(up, now));
+	}
 	const target = directorAskTarget(machines, now);
 	if (target === "none") return Response.json({ fallback: "qwen9b" });
 	// The cloud director is paid; the tab's own Qwen 3.5 9B is free. A Free
@@ -131,7 +138,7 @@ export async function POST(request: AppRequest) {
 	const jobId = crypto.randomUUID();
 	let trialNote: TrialNote | null = null;
 	let tookCredit = false;
-	if (!(await featureAllowed(id, "cloud_compute", "ai-director/ask"))) {
+	if (!covered) {
 		const trial = await directorTrialGranted(id, directorTrial, body.trial?.first === true, jobId);
 		if (!trial.granted) {
 			return Response.json({
@@ -168,26 +175,21 @@ export async function POST(request: AppRequest) {
 		now,
 		others,
 	);
+	const args = {
+		prompt,
+		systemPrompt: systemPrompt || null,
+		maxTokens: clampTokens(body.maxTokens),
+		temperature: clampTemp(body.temperature),
+		thinking: body.thinking === true,
+		...(schema ? { schema } : {}),
+		__workerOnly: true,
+		// The fleet gate checks this against the credits taken above.
+		...(directorTrial ? { __directorTrial: directorTrial } : {}),
+		...(instanceId ? { __instanceId: instanceId } : {}),
+	};
 	const { data, error } = await supabase
 		.from("mcp_jobs")
-		.insert({
-			id: jobId,
-			user_id: id,
-			tool: "director_ask",
-			args: {
-				prompt,
-				systemPrompt: systemPrompt || null,
-				maxTokens: clampTokens(body.maxTokens),
-				temperature: clampTemp(body.temperature),
-				thinking: body.thinking === true,
-				...(schema ? { schema } : {}),
-				__workerOnly: true,
-				// The fleet gate checks this against the credits taken above.
-				...(directorTrial ? { __directorTrial: directorTrial } : {}),
-				...(instanceId ? { __instanceId: instanceId } : {}),
-			},
-			status: "pending",
-		})
+		.insert({ id: jobId, user_id: id, tool: "director_ask", args, status: "pending" })
 		.select("id")
 		.single();
 	if (error || !data) {
@@ -203,6 +205,7 @@ export async function POST(request: AppRequest) {
 		}
 		return Response.json({ error: error?.message ?? "Could not queue the question" }, { status: 500 });
 	}
+	offerJob({ id: jobId, tool: "director_ask", userId: id, args });
 	return Response.json(
 		{ jobId: data.id as string, engine: target },
 		trialNote ? { headers: { [TRIAL_NOTE_HEADER]: formatTrialNote(trialNote) } } : undefined,

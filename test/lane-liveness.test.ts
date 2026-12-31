@@ -350,7 +350,7 @@ test("with JOB_EXPIRY_V2 off the pending rule is today's hour", async () => {
 	assert.deepEqual(out, { scanned: 0, failed: 0, redispatched: 0, pendingExpired: 1, pendingRedispatched: 1 });
 	const scan = db.statements.find((s) => s.table === "mcp_jobs" && s.filters.some(([n, a]) => n === "eq" && a[1] === "pending"));
 	assert.ok(scan?.filters.some(([name]) => name === "limit"), "the old oldest-50 read");
-	assert.ok(!scan?.filters.some(([name]) => name === "range" || name === "not"));
+	assert.ok(!scan?.filters.some(([name]) => name === "range"));
 	// The resubmit's tab-fallback device read is today's; the liveness read asks by user list.
 	const presenceByUsers = db.statements.filter(
 		(s) => s.table === "device_sessions" && s.filters.some(([name, args]) => name === "in" && args[0] === "user_id"),

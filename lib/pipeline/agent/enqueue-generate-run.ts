@@ -4,6 +4,7 @@
 
 import type { GenerateSlot } from "@/lib/bulk-generate/generate-selection";
 import type { BulkGenerateConfig } from "@/lib/bulk-generate/types";
+import { insertJob } from "@/lib/fleet/job-offer";
 import type { SupabaseService } from "@/lib/mcp/types";
 import { generateSlotsForReadyGroups } from "./ready-to-generate";
 
@@ -42,17 +43,7 @@ export async function enqueueGenerateRun(opts: {
 	};
 	if (opts.narrateSlides === true) args.narrateSlides = true;
 	if (opts.voiceId) args.voiceId = opts.voiceId;
-	const { data } = await opts.supabase
-		.from("mcp_jobs")
-		.insert({
-			user_id: opts.userId,
-			tool: "generate_run",
-			args,
-			status: "pending",
-			attempts: 0,
-		})
-		.select("id")
-		.maybeSingle();
+	const { data } = await insertJob(opts.supabase, { user_id: opts.userId, tool: "generate_run", args, status: "pending", attempts: 0 });
 	return data?.id ? (data.id as string) : undefined;
 }
 

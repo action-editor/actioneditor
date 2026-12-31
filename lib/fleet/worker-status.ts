@@ -25,6 +25,7 @@ import {
 	machineActivity,
 	recommendInstanceId,
 } from "./worker-select";
+import { isWorkflowMachineId } from "./workflow-stamp";
 
 export type { FeatureEnablement, PrefetchSnapshot };
 export { featureEnablement, parsePrefetchDetail };
@@ -206,10 +207,13 @@ export async function loadPublicWorkerStatus(opts?: {
 	const supabase = getServiceSupabase();
 	const now = opts?.now ?? Date.now();
 	const userId = opts?.userId ?? null;
-	const [machines, occupancy] = await Promise.all([
+	const [loaded, occupancy] = await Promise.all([
 		loadMachines(supabase),
 		loadOccupancy(supabase, now),
 	]);
+	// Every account reads this list. Nobody may occupy a HighLevel workflow machine, and its id
+	// holds the agency's or the location's own id.
+	const machines = loaded.filter((m) => !isWorkflowMachineId(m.instanceId));
 	const ids = machines.map((m) => m.instanceId);
 	const prefetchById = new Map<string, PrefetchSnapshot>();
 	const chromeErrorById = new Map<string, string>();

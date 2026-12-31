@@ -13,8 +13,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { jobIsOver } from "../lib/job/poll";
 import { MCP_JOB_CANCELLED } from "../lib/mcp/job-cancelled";
-import { redispatchFailedJob, type StaleJobRow } from "../lib/mcp/job-staleness";
-import { mayRunAgain, runsAgainSoon } from "../lib/mcp/retry-chain";
+import { WORKFLOW_HOUSE, WORKFLOW_STAMP_TTL_MS, workflowMachineArgs, workflowPoolId } from "../lib/fleet/workflow-stamp";
+import { failedJobsToRunAgain, redispatchFailedJob, runFailedJobsAgain, type StaleJobRow } from "../lib/mcp/job-staleness";
+import { mayRunAgain, paidRunIsOver, runsAgainSoon } from "../lib/mcp/retry-chain";
 import { studioRetryArgs } from "../lib/mcp/studio-session";
 import { fakeTables } from "./helpers/fake-tables";
 import { callRoute, type DbRow, restDatabase, TEST_SUPABASE_URL } from "./helpers/route-call";
@@ -22,6 +23,7 @@ import { callRoute, type DbRow, restDatabase, TEST_SUPABASE_URL } from "./helper
 process.env.PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
 process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
 process.env.GHL_SHARED_SECRET = "job-second-try-test-secret";
+process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
 
 const ANA = "user-ana";
 const SPACE = "hfspace-user-ana";
@@ -73,11 +75,56 @@ test("its poller is told for as long as a machine is due to take it", () => {
 	// Taken, with the new job's id not on it yet.
 	assert.equal(runsAgainSoon(failed({ args: { ...STUDIO, __retried: true } })), true);
 	assert.equal(runsAgainSoon(failed({ args: { ...STUDIO, __retried: true }, updated_at: ago(60) })), false);
+	// The queue counts the try in the same write.
+	assert.equal(runsAgainSoon(failed({ args: { ...STUDIO, __retried: true }, attempts: 1 })), true);
+	assert.equal(runsAgainSoon(failed({ attempts: 1 })), false, "it had its second try");
 
 	assert.equal(jobIsOver({ status: "error", failed: true, retrying: true }), false);
 	assert.equal(jobIsOver({ status: "error", failed: true, retrying: false }), true);
 	assert.equal(jobIsOver({ status: "done", done: true }), true);
 	assert.equal(jobIsOver({ status: "running" }), false);
+});
+
+test("a paid run's job has its second try only while its price is still put aside", async () => {
+	const pool = (company: string) => workflowPoolId("clore", "editor", "company", company);
+	const step = (company: string, over: DbRow = {}) =>
+		failed({ tool: "template_render_video", args: { templateId: "t1", ...workflowMachineArgs(pool(company), ANA) }, instance_id: `${pool(company)}-ab12cd34`, error: "Failed to fetch", ...over });
+	const ours = (over?: DbRow) => step(WORKFLOW_HOUSE, over);
+	// Settling lets the price go three minutes after the failure: the queue stops half a minute before.
+	for (const [seconds, over] of [[5, false], [140, false], [155, true], [200, true]] as const) assert.equal(paidRunIsOver(ours({ updated_at: ago(seconds) })), over, `${seconds} s`);
+	assert.equal(paidRunIsOver(ours({ attempts: 1 })), true, "it had its second try");
+	assert.equal(paidRunIsOver(ours({ error: "The template is gone" })), true);
+	assert.equal(paidRunIsOver(ours({ instance_id: null })), true, "no machine had it");
+	// An agency's own machines, and every other job, are not held to that.
+	for (const other of [step("co1"), failed()]) assert.equal(paidRunIsOver({ ...other, updated_at: ago(900), attempts: 1 }), false);
+
+	// The same where a poll of the job, not a machine, makes the second one.
+	for (const [row, again] of [
+		[ours({ claimed_by: `box:${pool(WORKFLOW_HOUSE)}-ab12cd34` }), true],
+		[ours({ claimed_by: `box:${pool(WORKFLOW_HOUSE)}-ab12cd34`, updated_at: ago(200) }), false],
+		[step("co1", { claimed_by: `box:${pool("co1")}-ab12cd34`, updated_at: ago(200) }), true],
+		// A day after the step's stamp was made no machine may take its job: a second one would only wait.
+		[step("co1", { claimed_by: `box:${pool("co1")}-ab12cd34`, args: { templateId: "t1", ...workflowMachineArgs(pool("co1"), ANA, Date.now() - WORKFLOW_STAMP_TTL_MS - 1000) } }), false],
+	] as const) {
+		const db = fakeTables({ mcp_jobs: [{ ...row }] });
+		assert.equal((await redispatchFailedJob(db.client as never, row as unknown as StaleJobRow)) !== null, again);
+		assert.equal(db.tables.mcp_jobs.length, again ? 2 : 1);
+	}
+});
+
+test("two machines that find the same failed job at the same moment queue one second try", async () => {
+	const db = fakeTables({ mcp_jobs: [failed({ tool: "source_index_segments", error: "Failed to fetch", args: { fileId: "f1" } })] });
+	const now = Date.now();
+	const look = async () => structuredClone(await failedJobsToRunAgain(db.client, now));
+	const found = [await look(), await look()];
+	assert.deepEqual(found.map((rows) => rows.length), [1, 1]);
+	const [first, second] = [await runFailedJobsAgain(db.client, found[0], now), await runFailedJobsAgain(db.client, found[1], now)];
+	assert.deepEqual([first.queued, first.jobs.length, second.queued, second.jobs.length], [1, 1, 0, 0]);
+	const [old, next, ...more] = db.tables.mcp_jobs;
+	assert.equal(more.length, 0);
+	assert.deepEqual([next.status, next.attempts, (next.args as DbRow).fileId], ["pending", 1, "f1"]);
+	assert.deepEqual([(old.args as DbRow).__retried, (old.args as DbRow).__retryJobId], [true, next.id], "whoever asks for the first is sent to the second");
+	assert.deepEqual(await look(), []);
 });
 
 test("the job page says a failed job is about to run again, then answers for the new one", async () => {

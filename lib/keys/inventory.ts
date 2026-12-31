@@ -288,6 +288,12 @@ function serviceRows(input: readonly ServiceInput[], store: "device-service" | "
 	});
 }
 
+/** The line under a key about what workflows used of it, in the `keys` messages. */
+export function usageLine(usage: WorkflowKeyUsage): "usage.none" | "usage.line" | "usage.lineAtLeast" {
+	if (usage.calls === 0) return "usage.none";
+	return usage.atLeast ? "usage.lineAtLeast" : "usage.line";
+}
+
 function workflowUses(provider: string): KeyUse[] {
 	if (provider === "site") return ["workflowAll"];
 	if (isAi(provider)) return ["workflowWriting"];

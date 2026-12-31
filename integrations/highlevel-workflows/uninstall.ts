@@ -16,8 +16,9 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { keyedScopeId } from "@/lib/fleet/workflow-stamp";
+import { keyedScopeId, WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
 import { listNamedKeys } from "./backend-store";
+import { endPaidRule } from "./paid-store";
 import { closeScopePoolsForUninstall, type PoolDeps } from "./pool";
 import { pauseWorkflowSpace } from "./space";
 import { forgetLocation } from "./store";
@@ -39,8 +40,12 @@ export async function forgetWorkflowScope(
 	deps: { pool?: PoolDeps; fetch?: typeof fetch } = {},
 ): Promise<{ kept: string[] }> {
 	const kept: string[] = [];
+	// This site's own connections are not an agency's.
+	if (scope.scope === "company" && scope.id === WORKFLOW_HOUSE) return { kept };
 	if (scope.scope === "location") {
 		await forgetLocation(supabase, scope.id).catch((e) => warn("triggers not forgotten", scope, e));
+	} else {
+		await endPaidRule(supabase, scope.id).catch((e) => warn("paid runs not turned off", scope, e));
 	}
 	try {
 		const { closing } = await closeScopePoolsForUninstall(supabase, scope, deps.pool);

@@ -178,9 +178,19 @@ export async function saveLocation(
 		if (keep && off) write = write.or(`is_active.eq.false,access_token.in.(${[...PLACEHOLDER_TOKENS].join(",")})`);
 		const written = await write.select("id");
 		if (written.error) throw new Error(written.error.message);
-		if (written.data?.length) return true;
+		if (written.data?.length) {
+			if (before.connection_id !== row.connection_id) await leaveKeysBehind(supabase, row.location_id);
+			return true;
+		}
 	}
 	throw new Error("It changed while it was being connected. Try again.");
+}
+
+/** People's own keys do not go along to another agency. Best effort: the location is connected whatever happens here. */
+async function leaveKeysBehind(supabase: SupabaseClient, locationId: string): Promise<void> {
+	await import("@/integrations/highlevel-workflows")
+		.then((m) => m.unlinkLostKeys({ locationId }, supabase))
+		.catch((err) => console.warn(`[ghl-installed-locations] the keys for the workflows of location ${locationId} were not looked at:`, err instanceof Error ? err.message : err));
 }
 
 /**

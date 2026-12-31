@@ -7,6 +7,7 @@
  * (app/api/pipeline-queue/route.ts); elsewhere they wait for the person, who writes the text there.
  */
 
+import { insertJob } from "@/lib/fleet/job-offer";
 import { writingJobRow } from "@/lib/mcp/own-machine-writing";
 import type { SupabaseService } from "@/lib/mcp/types";
 import { tabRoutedArgs } from "@/lib/mcp/vision-tab-route";
@@ -81,22 +82,18 @@ export async function enqueueSocialCopyForRendered(opts: {
 				queueItemId,
 			))
 		) {
-			const { data } = await opts.supabase
-				.from("mcp_jobs")
-				.insert({
-					user_id: userId,
-					tool: "generate_social_meta",
-					// On a site with no cloud worker: held for the person's own machine, key or no key.
-					...(await writingJobRow(opts.supabase, userId, "generate_social_meta", {
-						pipelineId,
-						queueItemId,
-						__background: true,
-						__workerOnly: true,
-					})),
-					attempts: 0,
-				})
-				.select("id")
-				.maybeSingle();
+			const { data } = await insertJob(opts.supabase, {
+				user_id: userId,
+				tool: "generate_social_meta",
+				// On a site with no cloud worker: held for the person's own machine, key or no key.
+				...(await writingJobRow(opts.supabase, userId, "generate_social_meta", {
+					pipelineId,
+					queueItemId,
+					__background: true,
+					__workerOnly: true,
+				})),
+				attempts: 0,
+			});
 			if (data?.id) inserted += 1;
 		}
 		// The worker downloads the render itself. A row without one is QC'd by the daily harvest.
@@ -115,23 +112,19 @@ export async function enqueueSocialCopyForRendered(opts: {
 		// The same "Describe, ask and compare" rule as a QC called through the
 		// relay: the user's own desktop when the setting or an idle fleet says
 		// so, else the box as before (lib/mcp/vision-tab-route.ts).
-		const { data: qc } = await opts.supabase
-			.from("mcp_jobs")
-			.insert({
-				user_id: userId,
-				tool: "queue_qc_render",
-				args: await tabRoutedArgs(opts.supabase, userId, "queue_qc_render", {
-					queueItemId,
-					pipelineId,
-					videoUrl,
-					trimmed_video_url: videoUrl,
-					__background: true,
-				}, { full: goesOut }),
-				status: "pending",
-				attempts: 0,
-			})
-			.select("id")
-			.maybeSingle();
+		const { data: qc } = await insertJob(opts.supabase, {
+			user_id: userId,
+			tool: "queue_qc_render",
+			args: await tabRoutedArgs(opts.supabase, userId, "queue_qc_render", {
+				queueItemId,
+				pipelineId,
+				videoUrl,
+				trimmed_video_url: videoUrl,
+				__background: true,
+			}, { full: goesOut }),
+			status: "pending",
+			attempts: 0,
+		});
 		if (qc?.id) inserted += 1;
 	}
 	return inserted;

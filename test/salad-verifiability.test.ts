@@ -132,6 +132,8 @@ function fakeJobsTable(opts: {
 		"select",
 		"is",
 		"in",
+		"not",
+		"or",
 	]) {
 		builder[name] = filter(name);
 	}
@@ -272,9 +274,9 @@ test("a job whose worker Chrome went away retries; a content error does not", ()
 		assert.equal(isRetryableBrowserError(message), false, `a content error stays failed: ${message}`);
 	}
 	// The pending sweep is the retry, bounded by attempts and __retried.
-	const pending = read("app/api/worker/pending/route.ts");
+	const staleness = read("lib/mcp/job-staleness.ts");
 	assert.ok(
-		/\.lt\("attempts", CONTAINER_MAX_RETRIES\)[\s\S]{0,600}\.filter\(\(j\) => mayRunAgain\(/.test(pending),
+		/\.lt\("attempts", CONTAINER_MAX_RETRIES\)[\s\S]{0,600}\.filter\(\(j\) => mayRunAgain\(/.test(staleness),
 		"errored jobs are re-enqueued once, only for retryable errors",
 	);
 	const social = { tool: "generate_social_meta", status: "error", error: "Target page, context or browser has been closed", args: {}, attempts: 0 };
@@ -1199,15 +1201,9 @@ test("an online worker no longer means a failed job is nobody's problem", () => 
 	// meant it was never re-enqueued at all — which is exactly the state a
 	// preferContainer editor session leaves the user in.
 	const route = read("app/api/worker/pending/route.ts");
-	const errorStart = route.indexOf("for (const j of errored)");
-	const errorEnd = route.indexOf("const backgroundJobs");
-	const errorLoop = route.slice(
-		errorStart,
-		errorEnd > errorStart ? errorEnd : undefined,
-	);
-	assert.doesNotMatch(
-		errorLoop,
-		/if \(onlineWorker\.has\(userId\)\) continue;/,
+	assert.match(
+		route,
+		/const errored = ownRows\(await failedJobsToRunAgain\(supabase, now\)\);[\s\S]*?const again = await runFailedJobsAgain\(supabase, errored, now\);/,
 		"a retryable failure must be re-enqueued whether or not a worker is up",
 	);
 	assert.match(

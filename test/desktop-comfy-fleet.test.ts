@@ -106,7 +106,7 @@ test("the link route, the heartbeat and the app keep to the plan", () => {
 	assert.match(beat, /isDesktopGpuInstanceId\(instanceId\) \? p\.get\("localKinds"\) : null/, "only a desktop row reports local kinds");
 	const app = read("desktop/src/comfy-fleet.ts");
 	assert.match(app, /safeStorage\.encryptString\(token\)/, "the worker token is kept encrypted");
-	assert.match(app, /if \(!kinds\.length\) return;/, "nothing ready: no poll, so the row lapses");
+	assert.match(app, /if \(!kinds\.length && !quiet\.silent\) return;/, "nothing ready: no poll, so the row lapses");
 	assert.match(app, /localKinds: kinds\.join\(","\)/);
 	assert.match(read("desktop/src/comfy.ts"), /const done = queue\.then\(\(\) => runJob\(job, runs, origin\)\);/, "fleet jobs share the editor's queue");
 });

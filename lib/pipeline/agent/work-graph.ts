@@ -4,6 +4,7 @@
  * a picture in Chrome).
  */
 
+import { insertJob } from "@/lib/fleet/job-offer";
 import type { SupabaseService } from "@/lib/mcp/types";
 import type { PipelineAgentJobKind, PipelinePlan, PipelinePlanJob } from "./types";
 
@@ -107,17 +108,7 @@ export async function enqueuePlanJobs(opts: {
 		if (COMFY_KINDS.has(job.kind) || job.kind === "ocr") {
 			delete args.__instanceId;
 		}
-		const { data, error } = await opts.supabase
-			.from("mcp_jobs")
-			.insert({
-				user_id: opts.userId,
-				tool,
-				args,
-				status: "pending",
-				attempts: 0,
-			})
-			.select("id")
-			.maybeSingle();
+		const { data, error } = await insertJob(opts.supabase, { user_id: opts.userId, tool, args, status: "pending", attempts: 0 });
 		if (error) throw new Error(error.message);
 		if (data?.id) ids.push(data.id as string);
 	}

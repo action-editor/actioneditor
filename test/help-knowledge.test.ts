@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { matchHelpFacts } from "../lib/help/knowledge";
+import { publicSite, setPublicSite } from "../lib/site/public-site";
 
 const ROOT = process.cwd();
 
@@ -18,6 +19,20 @@ test("ripple-delete questions match the product fact", () => {
 		assert.equal(hits.length, 1, query);
 		assert.equal(hits[0].id, "delete-vs-ripple");
 		assert.match(hits[0].answer, /same track/i);
+	}
+});
+
+test("the fact about HighLevel workflows names this site, whose own price a paid run has", () => {
+	const answer = () => matchHelpFacts("how do HighLevel workflows work here")[0].answer;
+	const product = publicSite();
+	const before = answer();
+	assert.match(before, /HighLevel then charges Action Editor's price for each finished run/);
+	setPublicSite({ ...product, name: "Example Video" });
+	try {
+		assert.equal(answer().replaceAll("Example Video", "Action Editor"), before);
+		assert.doesNotMatch(answer(), /Action Editor/);
+	} finally {
+		setPublicSite(product);
 	}
 });
 

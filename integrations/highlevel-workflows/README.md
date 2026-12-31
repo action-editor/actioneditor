@@ -32,15 +32,23 @@ pnpm exec tsx scripts/highlevel-workflow-modules.ts https://<your site's address
 - The site's shared location uses them only with `GHL_WORKFLOWS_ON_SHARED_LOCATION=1`. There an
   action runs as the contact's account (`users.ghl_contact_id`) and triggers fire for every
   account, so its workflows should filter on the contact.
-- Every plan may run actions. Their work runs only on what the location or its agency connected:
+- Every plan may run actions. Their work runs on what the location or its agency connected:
   an AI key, a Hugging Face account, Clore or SaladCloud machines (or the scope's own site). A step
-  with nothing connected for its work takes the **Limit reached** branch. A run never uses this
-  site's machines, keys or storage, and spends no credits or trial.
+  with nothing connected for its work takes the **Limit reached** branch. Only a step that names a
+  paid run ("Paid runs", below) uses this site's machines or AI key. No run saves to this site's
+  storage or spends credits or trial.
+- A machine, theirs or this site's, calls this site at its public https address and signs in with a
+  token made with `WORKER_TOKEN_SECRET`. While a site lacks one of the two (`missingForMachines` in
+  `lib/fleet/own-cloud.ts`), no Clore or SaladCloud key is saved, the Workflows card says what its owner
+  still has to set, and a step that needs a machine takes **Limit reached** at once. A Hugging Face
+  account needs only the address: it also keeps files, without a machine ("Where files are saved").
 - Translation needs only an AI key. Captions (write social copy) and clip ideas need an AI key
   **and** a machine; a Hugging Face Space on CPU Basic is enough (Hugging Face runs it on PRO or team accounts). With only a key the step takes
   **Limit reached**.
 
 ### What keeps a run off this site's bill
+
+For every run that is not a paid one:
 
 - A stamped job goes to the stamp's machine only. A page open on another machine (one of this
   site's boxes, the person's own tab) may not claim it (`POST /api/mcp/jobs`), and a stamp that no
@@ -54,18 +62,54 @@ pnpm exec tsx scripts/highlevel-workflow-modules.ts https://<your site's address
 - A stamped job waits for its own machines (a pool brings one up for up to three hours), so the
   queue's plain one-hour expiry and its retry-in-a-tab do not apply to it; its retry is not held for
   the person's own machine either.
+- A step whose machine is lost while it works, or fails for a reason of the moment, is run once more
+  (`mayRunAgain`, `lib/mcp/retry-chain.ts`). Upkeep queues it whether or not a machine is up
+  (`wakeQuietMachines`, `lib/fleet/quiet-wake.ts`), and the pool or the Space starts one for it. A paid
+  run is charged once for both tries. A step that no machine began, and that its pool or Space ended,
+  is not run again.
 
 ### Their machines are theirs to be billed for, so nothing is written off unconfirmed
 
 - A Clore rental is marked gone only when Clore took the cancel or no longer lists the order. A
-  SaladCloud group's machines are marked gone only when the group's delete was taken. Otherwise the
-  machine stays, turned off and marked `cancel not confirmed`; upkeep asks again every 5 minutes
-  (`CANCEL_RETRY_MS`) and the Workflows card says so (`cancelError`).
+  SaladCloud group's machines are marked gone only when the group was told to have no replicas or its
+  delete was taken. Otherwise the machine stays, turned off and marked `cancel not confirmed`; upkeep asks
+  again every 5 minutes (`CANCEL_RETRY_MS`) and the Workflows card says so (`cancelError`).
 - A machine that is marked gone is somebody else's computer: its token, its sign-in links and its page's
-  session are refused (`rentalIsOver` in `lib/fleet/worker-auth.ts`).
+  session are refused (`rentalIsOver` in `lib/fleet/worker-auth.ts`). Nothing it sends shows any more
+  whether it still runs, so upkeep looks for its order in Clore's list once, ten minutes after the end
+  (`findStillListed`), and cancels it again if it is there. A SaladCloud group's link code lies on every
+  computer it ever ran on: it links none while the group is to have no replicas or is being closed.
+- A machine that runs a job is never cancelled, at the monthly cap neither: waiting jobs fail at once and
+  the machine goes when its job has ended. One that reported before and is silent is expected back for 15
+  minutes (`QUIET_GRACE_MS`), counted from the first upkeep pass that finds it silent, because after this
+  site was away every machine is silent. One that never reported in is given up after 3 hours.
+- Clore lists dollars a day. A row keeps the price by the hour (`cloreUsdPerHour`), which the cap counts
+  with, and no machine is rented above `POOL_MAX_USD_PER_DAY` unless `FLEET_MAX_OFFER_USD_PER_HOUR` is
+  higher (that setting is compared with the price a day too).
+- A Clore or SaladCloud machine runs the images of the registry owner that `CLORE_IMAGE` names, or the
+  ones the Action Editor project publishes where a site names none (`poolFleet`). The site's own fleet
+  still rents nothing without `CLORE_IMAGE`.
 - A rental Clore refused is not asked for again for 10 minutes (`RENT_RETRY_MS`); the card keeps the
   reason (`rentError`), and no machine row is left for it.
+- One server at a time rents a machine or makes a group for a connection (`claimedAt`, for at most
+  2 minutes). What a pass writes is written only while nobody else changed the connection
+  (`changePoolDetails`), so an admin's new sizes or cap are never undone by a pass that began before.
 - A pool whose key can no longer be opened fails its waiting steps with the reason and shows a note.
+- A key that is replaced (`connectPool`) keeps the sizes, the cap and a job's model unless they are typed
+  anew. Machines rented in a Clore account that the new key does not reach, and SaladCloud groups in
+  another organization or project, are ended with the earlier key first. What could not be ended there is
+  named on the settings page for a month (`otherAccountNote`). A SaladCloud group is made before the
+  earlier one goes, so a wrong name costs nobody the machines they have.
+- A Hugging Face account that is replaced or removed keeps nothing of the scope: its Space is paused with
+  its own token, and the machine's control token and the link code it knows are worth nothing from then on
+  (`disableWorkflowMachine`). The next Space to link gets a new token. A Space that Hugging Face did not
+  confirm as paused is named on the settings page, or in the log when another account took its place.
+  A Space works for one scope: a second agency that connects the same account gets one of its own
+  (`spaceRepoFor`).
+- All of one account's editor work (voice, renders, transcripts) runs on one machine of a pool, one job
+  after the other, so another machine is rented only while a second account's step waits.
+- A machine that is turned off takes no other job: its page is offered none (`/api/mcp/jobs`), and it is
+  cancelled once the job it runs is over.
 - Uninstall (`forgetWorkflowInstall`, `uninstall.ts`; a location, or the whole agency when the
   webhook names no location): the scope's pools are closed and its Space paused with its own keys,
   then its connections are removed. A Clore or SaladCloud connection whose close was not confirmed is
@@ -87,20 +131,128 @@ the rule: it drops the agency's rows before anything picks a backend. Only an ag
 change it (`PUT /api/highlevel-workflows/settings` with `{ scope: "company" | "location", payer:
 "agency" | "location" | null }`; null removes the rule). A failed read refuses the run; it never guesses.
 
+This is about connections. A paid run is charged to the wallet HighLevel bills for the location,
+whatever is chosen here.
+
 ## A step's own choices
 
 Three optional fields on a step in HighLevel's builder say whose connection it uses:
 
 | Field | Key | Options source (`options.ts`) | Values |
 |---|---|---|---|
-| AI key | `aiKey` | `ai_keys` | `auto`, `location:<provider>`, `company:<provider>`, or a named key as `<scope>:<provider>:<key id>` |
-| Where it runs | `runOn` | `run_on` | `auto`, `location:<provider>`, `company:<provider>`, or a named key as `<scope>:<provider>:<key id>` |
+| AI key | `aiKey` | `ai_keys` | `auto`, `location:<provider>`, `company:<provider>`, a named key as `<scope>:<provider>:<key id>`, or `paid` |
+| Where it runs | `runOn` | `run_on` | `auto`, `location:<provider>`, `company:<provider>`, a named key as `<scope>:<provider>:<key id>`, or `paid` |
 | Where to save | `saveTo` | `save_to` | `highlevel`, `location:huggingface`, `company:huggingface` |
 
 Left empty (or `auto`), a step uses the location's own connection when it has one, else the
-agency's when the agency pays. The lists offer only what the location may use, so a location whose
-agency bills sub-accounts never sees the agency's. A connection a step names is used, or the step
-is refused; it is never replaced with another.
+agency's when the agency pays, and is never a paid run. The lists offer only what the location may
+use, so a location whose agency bills sub-accounts never sees the agency's, and `paid` is listed only
+at a location that may choose a paid run now. Its label, like every text a step answers with, calls
+this site by its own name (`siteName()`: `/admin` → Site). A list is not told which action it is for:
+Run a saved call shows `paid` too, and takes Limit reached with it when the call needs a machine or an
+AI. A connection a step names is used, or the step is refused; it is never replaced with another.
+
+## Paid runs
+
+A step can also run on this site's own machines, with its own AI, or both, at one price for each
+finished run: the same for a short and a long one, within the limits below. HighLevel charges it to the wallet it bills for the location: the
+agency's or the location's, as the agency's rebilling setting in HighLevel says. Off by default. The
+step itself has to say `paid` in Where it runs or AI key; Automatic and a missing connection never
+become paid, and this site charges nothing for a run on the location's or its agency's connections.
+A paid run needs its payment and nothing else: no plan, and no account at the location. Where nobody
+has opened the app yet, the step runs as the agency admin who turned paid runs on
+(`paidRunsAccount`).
+
+| Action | This site's machine | This site's AI |
+|---|---|---|
+| `render_template` | `render` | |
+| `add_source` with a transcript | `transcribe` | |
+| `narrate` | `voice` | |
+| `write_social_copy` | `copyMachine` | `copyAi` |
+| `generate_clip_ideas` | `clipsMachine` | `clipsAi` |
+| `translate` | | `translateAi`, for each language |
+
+The table names the prices (`lib/site/workflow-paid.ts`); a part without one is not offered. This
+site's AI writes captions and clip ideas only on this site's machine; with an AI key of the location
+or its agency there, only the machine is paid for. Not as a paid run: every other action, a cloned
+voice on a Hugging Face Space, a call another site sent on, and a location without an agency.
+
+- **One call is at most one job and one charge** (`paid-run.ts`). The price is put aside before
+  anything starts (`hold_workflow_charge`, which checks the agency's switch, its monthly limit and
+  the limits below), and charged once the job ended with something useful. A run that failed, was
+  cancelled or found nothing (no words, no ideas, no copy, no file) costs nothing. The same call
+  again within ten minutes, or while its run goes on, waits for the first one's job. A translation has
+  no job: the second call waits up to 20 seconds for the first one's answer and gives the same, and
+  writes the translation itself only when the first left none. Either way it is charged once at most.
+- **A paid step that cannot run** takes Limit reached, or Failed when the database or HighLevel did
+  not answer, with the reason and "Nothing was run or charged." (`PAID_REFUSALS`, `PAID_FAILURES` in
+  `paid.ts`). A reason names no amount: the location reads it.
+- **Limits** (`PAID_LIMITS`, `PAID_AI_LIMITS`). One run: a translation of 5,000 characters, a
+  narration of 400, 10 clip ideas (5 when the step says no number), a transcript of two hours, a job
+  of 8 hours. A location: 100 waiting runs (a Drip step before the action spreads a large list), and
+  20 runs in 24 hours that used this site's machine or AI and ended with nothing, unless more were
+  finished. An agency: its monthly limit, and `workflowPaidUnpaidMicros` for all it started and has
+  not paid.
+- **Its stamps are the same kind** (`lib/fleet/workflow-stamp.ts`), for this site's own connections:
+  rows of `ghl_workflow_backends` under the company id `house` (`WORKFLOW_HOUSE`), Clore before
+  Hugging Face, never SaladCloud. At Clore's monthly cap new runs go to Hugging Face, or take Limit
+  reached without it. This site's AI key answers only for a paid run that was not let go,
+  up to what one run may ask. Files are saved where the step says, as in any run.
+
+**Settling** (`settle.ts`) is a part of upkeep of its own (`lib/fleet/upkeep.ts`, at the same time as
+the triggers and resumes). It also runs while paid runs are switched off, so work that was done is
+still charged.
+
+1. Each run that is still held is compared with its job (`job-outcome.ts`, which the resume reads
+   too, so a run whose contact went on as failed is never charged). Useful: `due`. Failed or empty:
+   `released`. So is one whose job no step waits for (none in the list of runs names it): that step had
+   answered that nothing was run. Not ended within a day: its job is cancelled, and it is released.
+2. The charges that are due are sent one after another (`billing.ts`). HighLevel does not say that it
+   refuses a second charge with the same event id, so one that was sent before is looked up first,
+   and one whose answer is not known is not sent again within an hour.
+3. A charge HighLevel refused is `owed`: tried again after 10 minutes, an hour, 6 hours, then every
+   day. So is one that cannot be sent because the app is gone from the location, or that HighLevel
+   never answered for: looked at again every 6 hours. No new paid run starts at that location until it
+   went through or the site's owner cancelled it; asking for one brings the next try forward.
+
+**Tables**, for the service role only: `ghl_workflow_paid` (the agency's switch with its monthly
+limit, and a location's own on or off) and `paid_runs` (one row a run: `held`, `due`,
+`sending`, `charged`, `owed`, `released`, `refunded`).
+
+A run that is sold in another way, such as x402, is a row of `paid_runs` too, written by
+`lib/site/paid-runs.ts`. Whether one can be sold right now is asked of `sale.ts` (`waySale`), and this
+site's AI makes it with `translateOnHouse`. `docs/developers/selling-runs.md` describes both.
+
+**The site's owner** sets them up in `/admin` → Paid workflow runs (`paid-admin.ts`; the
+`workflowPaid…` site settings), in this order:
+
+1. The prices, and the switch. The public page `/ext/workflow-prices` shows the prices only while the
+   switch is on, and HighLevel asks for that page when the meter is made. Without a meter nothing can
+   run or be charged yet.
+2. In the HighLevel developer portal: the scopes `charges.readonly` and `charges.write` on the app,
+   and one usage meter for custom events with a dynamic price, that page as its price page and no
+   daily limit. A live version's scopes cannot be changed: make a new version with both, and when it is
+   live put its id in `GHL_APP_VERSION_ID` (Keys tab) before you save a meter.
+3. The meter's id with its lowest and highest price. A run priced outside them is refused, and
+   HighLevel does not let a live meter's prices be changed (a new range is a new meter with a new id),
+   so leave room for later prices. From then on the install link asks for the two scopes, and
+   HighLevel refuses a link that names a scope the app does not have: step 2 comes first. A location
+   that was installed before must uninstall and install again, which removes its workflow keys and
+   triggers. Uninstalling for the whole agency also turns paid runs off and removes the agency's own
+   keys and machines; the monthly limit is kept.
+4. This site's machines (a Clore key or a Hugging Face token), and an AI key with the model it writes
+   with: until one is picked, this site's AI is not offered. Machines need two settings first: the
+   site's public https address (Site tab, Address, or `PUBLIC_APP_URL`) and `WORKER_TOKEN_SECRET`, any
+   long random string. Until both are set the tab lists them as missing, a machine's key is not saved,
+   and no step offers this site's machines. `CLORE_IMAGE` can stay empty.
+5. A test at a location of the owner's own: turn paid runs on there (below), run one step, and cancel
+   its charge in the tab's list. A charge HighLevel refused can be sent again there too.
+
+**An agency's admins** then see a card for paid runs under Workflows in the HighLevel settings page:
+the switch, with a monthly limit in dollars that paid runs need (a calendar month in UTC, all its
+locations together; a run counts in the month it started), a switch for this location alone, the
+prices, this month's amount and the charges that have not gone through. Everyone else sees whether
+paid runs are on, and no amounts.
 
 ## Where files are saved
 
@@ -114,7 +266,7 @@ with the workflow secret; one that does not verify counts as no stamp.
 
 The keys workflows run on (an AI key, Hugging Face, Clore, SaladCloud, or the scope's own site) are added, shared
 and removed in the **Keys** card at the top of the HighLevel settings page (`KeysPanel`). An admin can run the location's or the agency's workflows on their own key on
-the account there (`keys.ts`, `linkKeyToWorkflow`): a link, not a copy, read at each run (`openRowSecret`). When a scope forwards to its own site, that site's
+the account there (`keys.ts`, `linkKeyToWorkflow`): a link, not a copy, read at each run (`openRowSecret`). It ends when that person is disconnected there, or the location goes over to an agency that they are not linked to (`unlinkLostKeys`). When a scope forwards to its own site, that site's
 `POST /api/highlevel-workflows/keys` (`routes/keys.ts`, workflow secret only) reports the keys it keeps, which the
 card lists read-only. The **Workflows** card shows what each kind of work runs on and sizes Clore and SaladCloud pools.
 
@@ -126,8 +278,9 @@ listed model (`lib/llm/own-keys/default-model.ts`); any model the key lists can 
 ## Billing and limits (D3–D6)
 
 HighLevel charges each run to the sub-account through **LC Premium Triggers & Actions**, which the
-location must turn on. Agencies can rebill it with HighLevel's own rebilling. On top of that,
-the HighLevel settings page's **Workflows** card sets monthly limits on action runs:
+location must turn on. Agencies can rebill it with HighLevel's own rebilling. The price of a paid
+run is separate and comes on top of it. The HighLevel settings page's **Workflows** card also sets
+monthly limits on action runs:
 
 - for the location in total, or for one account (by email) at the location: an admin of the location;
 - for the whole agency, which wins over the location's total: an agency admin.
@@ -138,14 +291,18 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
 
 1. Set `GHL_WORKFLOW_ACTION_SECRET` (any long random string). It is also the on switch: unset,
    every call is refused (401) and the sweep does nothing.
-2. The database needs its six tables (`ghl_workflow_subscriptions`, `ghl_workflow_runs`,
-   `ghl_workflow_limits`, `ghl_workflow_sweeps`, `ghl_workflow_backends`, `ghl_workflow_payers`):
-   part of `supabase/schema.sql`, or a change in `supabase/migrations/` when made since.
+2. The database needs its eight tables (`ghl_workflow_subscriptions`, `ghl_workflow_runs`,
+   `ghl_workflow_limits`, `ghl_workflow_sweeps`, `ghl_workflow_backends`, `ghl_workflow_payers`,
+   `ghl_workflow_paid`, `paid_runs`): part of `supabase/schema.sql`, or a change in
+   `supabase/migrations/` when made since. Without the last two, paid runs are not offered.
 3. In the HighLevel developer portal, open the app → Modules → Workflows and add each trigger and
    action. **Admin → Webhooks** (`/admin?tab=webhooks`, `src/screens/admin-webhooks.tsx`) lists
    every entry for this site's own address with copy buttons, makes a secret value in the browser,
    and shows refused calls; `scripts/highlevel-workflow-modules.ts` prints the same list
-   (`integrations/highlevel-workflows/modules.ts`). Each entry carries the header
+   (`integrations/highlevel-workflows/modules.ts`). The texts of the entries call the site by its name
+   in **Admin → Site** (in the script `PUBLIC_APP_NAME`), so set that first. HighLevel's portal refuses
+   a description with "HighLevel" or "GHL" in it: a site whose name has one of them is called Action
+   Editor there. Each entry carries the header
    `X-AE-Workflow-Secret` with the secret as its value: the subscription URL, every action URL
    and every dynamic field's options URL. The header is the only proof the routes take
    (`auth.ts`). HighLevel does not sign workflow module calls (its docs describe only the headers
@@ -180,9 +337,11 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
    - This is once per site, not per user: each sub-account installs the app and turns on
      HighLevel's "Workflow LC Premium Triggers & Actions". A separate install (its own AI Studio
      project) has its own marketplace app and registers its own entries for its own address.
-4. The install scopes include `workflows.readonly` and `workflows.write` (`app/api/ghl/auth/start`). HighLevel cannot
+4. The install scopes include `workflows.readonly` and `workflows.write` (`app/api/ghl/auth/start`), and
+   `charges.readonly` and `charges.write` once a meter for paid runs is saved. HighLevel cannot
    add scopes to an existing install: a location must uninstall the app and install it again.
-5. Long actions (renders, generation, posting) have **Pause execution** on: the workflow waits at the
+5. Long actions (`long` in `catalog.ts`: renders, transcripts, voice, captions, clip ideas, saved
+   calls; not posting or a translation) have **Pause execution** on: the workflow waits at the
    step until the job ends, and the site then calls HighLevel's resume address
    (`https://services.leadconnectorhq.com/workflows-marketplace/actions/resume-action`, shown in the
    portal under Pause execution → Show API details) with `success`, `executionResponse` and the call's
@@ -198,7 +357,8 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
 There is no hook in each code path. `runWorkflowUpkeep` (called from `lib/fleet/upkeep.ts`, which
 runs on traffic at most every 15 s) sweeps what changed since the last sweep, per source
 (`ghl_workflow_sweeps`): review queue rows, finished jobs, new feed items, plan changes, upcoming
-posts and storage (every 30 min). Only accounts linked to a location with a subscription are read.
+posts and storage (every 30 min). Only the accounts that a location with a subscription fires for
+("Who runs what") are read.
 Each event goes to the matching subscriptions once (`ghl_workflow_runs` unique on subscription and
 event), with up to 3 tries. A rejected video is deleted from the queue, so rejection fires straight
 from the two delete paths (`app/api/pipeline-queue` DELETE and the `queue_reject`/`queue_delete`
@@ -211,3 +371,7 @@ Uninstalling the app forgets the location's subscriptions.
 How HighLevel authenticates a trigger fire (we send the location's OAuth token), the resume
 address, the dynamic options format, timeouts, request signing and the per-run price. Check them
 with one test trigger and one test action on the shared location before submitting the app.
+
+Also not checked: whether a contact at a step with Pause execution on goes on when the answer comes
+in the call itself, as Limit reached and most Failed answers do; and for paid runs HighLevel's four
+calls (has funds, charge, the list of charges, giving a charge back).

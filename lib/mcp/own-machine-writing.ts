@@ -12,6 +12,7 @@
  */
 
 import { readyBrowserEditor } from "@/lib/fleet/browser-editor-replica";
+import { machinesStillThere } from "@/lib/fleet/job-offer";
 import { hasOwnCloud, holdForOwnCloud } from "@/lib/fleet/own-cloud";
 import { NOTHING_CAN_WRITE, OWN_MACHINE_LANGUAGE_ARG, OWN_MACHINE_LANGUAGE_TOOLS } from "@/lib/fleet/own-machine-language";
 import { loadMachinesFor } from "@/lib/fleet/registry";
@@ -75,7 +76,9 @@ export async function nothingCanWrite(
 	if (hasWorkflowKeyArg(args) || hasWorkflowMachineArg(args)) return false;
 	try {
 		const [own, machines] = await Promise.all([hasOwnCloud(supabase, userId), loadMachinesFor(supabase, userId)]);
-		return !own && readyBrowserEditor(machines, Date.now()) === null;
+		if (own) return false;
+		const pick = (up: typeof machines) => readyBrowserEditor(up, Date.now());
+		return pick(await machinesStillThere(supabase, machines, pick)) === null;
 	} catch {
 		return false;
 	}

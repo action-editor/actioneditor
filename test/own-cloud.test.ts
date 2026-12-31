@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
-import { test } from "node:test";
+import { type TestContext, test } from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import ReactModule, { createElement, type ReactElement } from "react";
@@ -27,14 +27,17 @@ import {
 	spaceAddress,
 	spaceTurnedAway,
 } from "../lib/fleet/own-cloud-hosts";
-import { OWN_MACHINE_STARTING, ownCloudControlTargets, ownCloudRunnerKind, ownCloudRunpodEnv, startOwnCloudControl } from "../lib/fleet/own-cloud";
+import { holdForOwnCloud, OWN_MACHINE_STARTING, ownCloudControlTargets, ownCloudRunnerKind, ownCloudRunpodEnv, sealOwnCloudSecret, startOwnCloudControl } from "../lib/fleet/own-cloud";
 import { RunpodClient, runpodNeedsStart } from "../lib/fleet/providers/runpod";
 import type { MachineView } from "../lib/fleet/types";
 import { LOCALES } from "../lib/i18n/locales";
 import { publicSite, setPublicSite } from "../lib/site/public-site";
 import { ACCOUNT_EDITOR_HOST, setEditorHost } from "../packages/editor-host";
 import { mount } from "./helpers/dom";
+import { fakeRest } from "./helpers/fake-rest";
+import { fakeTables } from "./helpers/fake-tables";
 import { installMemoryIndexedDb } from "./helpers/memory-indexeddb";
+import { callRoute } from "./helpers/route-call";
 
 // tsx compiles packages/actioneditor-editor with the classic JSX transform, which calls the global React.
 (globalThis as Record<string, unknown>).React = ReactModule;
@@ -156,6 +159,61 @@ test("RunPod pod env is the editor box env plus stop-when-idle, with no RunPod k
 	assert.equal(env.WORKER_IDLE_EXIT_MS, String(20 * 60_000));
 	assert.match(env.WORKER_IDLE_EXIT_CMD, /\/api\/worker\/own-cloud-idle/);
 	assert.ok(!Object.keys(env).some((k) => /RUNPOD/i.test(k)));
+});
+
+/** A site with its address but no WORKER_TOKEN_SECRET, with its database in memory. `asked`: what RunPod, answered here, was asked. */
+function siteWithoutSecret(t: TestContext) {
+	const env = { PUBLIC_SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "service-role", GHL_SHARED_SECRET: "example-secret", PUBLIC_APP_URL: "https://video.example.com", WORKER_APP_BASE_URL: undefined, WORKER_TOKEN_SECRET: undefined };
+	const before = Object.keys(env).map((name) => [name, process.env[name]] as const);
+	const set = ([name, value]: readonly [string, string | undefined]) => {
+		if (value === undefined) delete process.env[name];
+		else process.env[name] = value;
+	};
+	const realFetch = globalThis.fetch;
+	t.after(() => {
+		globalThis.fetch = realFetch;
+		before.forEach(set);
+	});
+	Object.entries(env).forEach(set);
+	const db = fakeTables({});
+	const asked: string[] = [];
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const request = new Request(input, init);
+		const { host, pathname } = new URL(request.url);
+		if (host === "sb.test") return fakeRest(db, request);
+		asked.push(`${request.method} ${host}${pathname}`);
+		return Response.json({ id: "new-pod", status: "PROVISIONING" });
+	}) as typeof fetch;
+	return { tables: db.tables, asked };
+}
+
+test("while no machine could work for this site, a person's RunPod machine is not deleted for one that cannot be made, and they read why", async (t) => {
+	const { tables, asked } = siteWithoutSecret(t);
+	const machineNow = () => [tables.own_cloud_connections[0].pod_id, tables.own_cloud_connections[0].gpu];
+	Object.assign(tables, {
+		own_cloud_connections: [{ user_id: "u1", host: "runpod", instance_id: "runpod-u1", pod_id: "old-pod", gpu: "NVIDIA L4", secret_ciphertext: sealOwnCloudSecret("u1", "runpod", "rp_a_key_of_twenty_characters"), idle_minutes: 15, enabled: true }],
+		worker_instances: [{ instance_id: "runpod-u1", provider: "runpod", dedicated_user_id: "u1", control_token: "t", status: "ready", enabled: true }],
+	});
+	const { PUT } = await import("../app/api/user/own-cloud/route");
+	const change = () => callRoute(PUT, "/api/user/own-cloud", { userId: "u1", method: "PUT", body: { host: "runpod", gpu: "NVIDIA GeForce RTX 4090" } });
+	const { json } = await change();
+	assert.deepEqual([json.error, asked, machineNow()], ["No machine can work for this site until its owner sets WORKER_TOKEN_SECRET (a long random string).", [], ["old-pod", "NVIDIA L4"]]);
+	process.env.WORKER_TOKEN_SECRET = "example-worker-secret";
+	assert.equal((await change()).status, 200);
+	assert.deepEqual([asked, machineNow()], [["POST api.runpod.io/v2/pods/old-pod/action", "POST api.runpod.io/v2/pods"], ["new-pod", "NVIDIA GeForce RTX 4090"]]);
+});
+
+test("a person's Space that starts again links on a site without WORKER_TOKEN_SECRET too: its key is good, and no new one would help", async (t) => {
+	const { hashKey } = await import("../lib/mcp/api-key");
+	Object.assign(siteWithoutSecret(t).tables, {
+		api_keys: [{ id: "k1", user_id: "u1", key_hash: hashKey("ec_example"), revoked_at: null }],
+		own_cloud_connections: [{ user_id: "u1", host: "hf_space", instance_id: "hfspace-u1", enabled: true }],
+		worker_instances: [{ instance_id: "hfspace-u1", provider: "hf_space", dedicated_user_id: "u1", control_token: "machine-key", status: "ready", enabled: true }],
+	});
+	const { POST } = await import("../app/api/worker/own-cloud-link/route");
+	const link = (key: string) => callRoute(POST, "/api/worker/own-cloud-link", { method: "POST", headers: { authorization: `Bearer ${key}` }, body: { host: "hf_space" } });
+	assert.deepEqual(await link("ec_example"), { status: 200, json: { instanceId: "hfspace-u1", controlToken: "machine-key", appBaseUrl: "https://video.example.com" } });
+	assert.equal((await link("ec_another")).status, 401);
 });
 
 test("RunPod client sends the user's key and the v2 action body", async () => {
@@ -347,7 +405,7 @@ test("with no editor up, an edit, a render or a session start is held for the pe
 	// An edit or render with no tab open: the ready-editor pin first, then the own machine's hold (first with no plan for ours).
 	assert.match(
 		relay,
-		/readyBrowserEditor\(machines\.filter\(proven\), now\);\n\tif \(!editor\) \{[\s\S]{0,400}?const own = await holdForOwnCloud\(supabase, \{ userId: opts\.userId, tool: opts\.tool, args: opts\.args \?\? \{\} \}\)\.catch\(\(\) => null\);\n\t\tif \(!own \|\| typeof own\.args\.__instanceId !== "string"\) return null;[\s\S]{0,260}?return enqueueForWorker\(supabase, \{ \.\.\.opts, args: own\.args \}/,
+		/const holdForOwn = \(on\?: string\) => holdForOwnCloud\(supabase, \{ userId: opts\.userId, tool: opts\.tool, args: opts\.args \?\? \{\}, on \}\)\.catch\(\(\) => null\);[\s\S]{0,1100}?\n\tif \(!editor\) \{\n\t\tconst own = ownFirst \?\? \(await holdForOwn\(\)\);\n\t\tif \(!own \|\| typeof own\.args\.__instanceId !== "string"\) return null;[\s\S]{0,260}?return enqueueForWorker\(supabase, \{ \.\.\.opts, args: own\.args \}/,
 	);
 	// A session start no page could open: the own machine before the "no cloud editor" refusal.
 	const start = relay.slice(relay.indexOf("async function sessionStartWithoutPage"), relay.indexOf("async function cloudEditorRefusesUser"));
@@ -436,6 +494,18 @@ test("a job sent right after another on the person's own cloud machine is held f
 	const [gone] = await sendAfterWorkOn(SPACE, [], [TRANSCRIPT]);
 	assert.equal(gone.instanceId, null);
 	assert.equal(gone.args.__instanceId, undefined);
+});
+
+test("a voice sample that no tab makes is held for the person's own light Space, but not one of a cloned voice", async () => {
+	const [sample] = await sendAfterWorkOn(SPACE, [SPACE], [["ai_preview_voice", { text: "Hello", voiceId: "af_heart", __workerOnly: true }]]);
+	assert.deepEqual([sample.args.__instanceId, typeof sample.args[OWN_CLOUD_WAIT_ARG]], [SPACE, "number"]);
+
+	const { client } = fakeTables({
+		own_cloud_connections: [{ user_id: "u1", host: "hf_space", instance_id: SPACE, enabled: true }],
+		worker_instances: [{ instance_id: SPACE, provider: "hf_space", dedicated_user_id: "u1", status: "ready", enabled: true, last_seen_at: new Date().toISOString(), llm_tier: "gemma270m", image_family: "browser-editor" }],
+	});
+	const held = async (voiceId: string) => (await holdForOwnCloud(client, { userId: "u1", tool: "ai_preview_voice", args: { text: "Hello", voiceId } }))?.args.__instanceId ?? null;
+	assert.deepEqual([await held("af_heart"), await held("clone:0b9b1a2e-0000-4000-8000-000000000000")], [SPACE, null]);
 });
 
 test("a job sent to the person's own cloud machine goes there, whatever box their last job ran on", async () => {

@@ -7,6 +7,7 @@ import {
 } from "@/lib/mcp/scheduled-calls";
 import Ajv2020, { type ValidateFunction } from "ajv/dist/2020";
 import { after, type AppRequest } from "@/src/web/http";
+import { runUpkeepSoon } from "@/lib/fleet/upkeep";
 import { isLivestreamAdminUser } from "@/lib/livestream/admin";
 import { scheduledRunOnFor, takeRunOn, withRunOnPick } from "@/lib/mcp/run-on-arg";
 import { siteGpuOfferNow } from "@/lib/site/settings";
@@ -53,6 +54,7 @@ import {
 	describeCorrections,
 	validateToolArgs,
 } from "@/lib/mcp/validate-args";
+import { withoutWorkflowStamps } from "@/lib/mcp/workflow-args";
 import { withStoreAccount } from "@/lib/source/store/account";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { withAgentTrial } from "@/lib/job/requirements";
@@ -483,8 +485,10 @@ async function handleMessage(
 					`${name} is not in the guided catalog. Call capabilities_find to see which tool does this, or connect without ?catalog=guided for the full tool list.`,
 				);
 			}
-			const rawArgs =
-				(msg.params?.arguments as Record<string, unknown>) ?? {};
+			// Without a HighLevel workflow's stamps: never a client's to send (lib/mcp/workflow-args.ts).
+			const rawArgs = withoutWorkflowStamps(
+				(msg.params?.arguments as Record<string, unknown>) ?? {},
+			);
 			const tool = getTool(name);
 			if (!tool) {
 				return rpcError(id, -32602, `Unknown tool: ${name}`);
@@ -799,6 +803,8 @@ export async function POST(request: AppRequest): Promise<Response> {
 				sessionHeaders,
 			);
 		}
+		// Work goes on while only an AI app is there: no tab is open and no machine asks (lib/fleet/upkeep.ts).
+		runUpkeepSoon();
 	}
 
 	const conn = {

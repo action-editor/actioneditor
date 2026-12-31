@@ -581,6 +581,12 @@ export function settleCopy<T extends Record<string, unknown> | null | undefined>
 	return writeCopy(meta, readCopy(meta, clipTitle)) as T;
 }
 
+/** The platforms an AI answer has a caption for, by platform id. */
+export function captionedPlatforms(generated: Record<string, unknown>): string[] {
+	const entries = (Array.isArray(generated.platforms) ? generated.platforms : []) as LegacyPlatformCopy[];
+	return entries.filter((e) => legacyBlock(e).caption).map((e) => normalizePlatform(e.platform));
+}
+
 /**
  * What AI wrote, without the platforms and accounts whose caption failed: each
  * shows the caption above it, so the tags left over must not stand in its
@@ -701,8 +707,8 @@ export function withAiCopy(
 	opts: { platforms?: readonly string[] | null; clipTitle?: string | null } = {},
 ): Record<string, unknown> {
 	const had = (Array.isArray(previous?.platforms) ? previous.platforms : []) as Array<{ platform?: string }>;
-	const asked = opts.platforms ?? [];
-	const onlyPlatforms = asked.length > 0 && had.some((p) => p?.platform && p.platform !== "all" && !asked.includes(p.platform));
+	const asked = (opts.platforms ?? []).map((p) => normalizePlatform(p));
+	const onlyPlatforms = asked.length > 0 && had.some((p) => p?.platform && p.platform !== "all" && !asked.includes(normalizePlatform(p.platform)));
 	const clipTitle = opts.clipTitle || null;
 	return settleCopy(adoptAiCopy(previous, generated, { onlyPlatforms, clipTitle }), clipTitle);
 }

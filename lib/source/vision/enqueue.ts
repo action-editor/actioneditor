@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { othersFiles } from "@/lib/media/access";
 import { parseManifest } from "@/lib/bulk-generate/source-parts";
 import { clearFilePeople } from "@/lib/source/store/people";
+import { callForNewJobs } from "@/lib/fleet/job-offer";
 import { queueMachineWait } from "@/lib/fleet/lane-liveness";
 import { hasOwnCloud } from "@/lib/fleet/own-cloud";
 import { OWN_MACHINE_INDEX_ARG } from "@/lib/fleet/own-machine-index";
@@ -542,6 +543,7 @@ async function insertCopies(
 	try {
 		const { data, error } = await supabase.from("mcp_jobs").insert(rows).select("id");
 		if (error) return null;
+		callForNewJobs();
 		return ((data ?? []) as Array<{ id?: unknown }>).map((r) => String(r.id ?? "")).filter(Boolean);
 	} catch {
 		return null;

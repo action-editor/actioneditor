@@ -25,6 +25,7 @@ import { promisify } from "node:util";
 import { safeTokenEqual } from "../../ai-image-video/src/box-guards.mjs";
 import { trackChild } from "../../ai-image-video/src/job-cancel.mjs";
 import { argsWithResume, createSaladJobLoop } from "../../ai-image-video/src/salad-job-loop.mjs";
+import { isUnansweredPatch } from "../../ai-image-video/src/wake-cadence.mjs";
 import {
 	BODY_SAVE_EVERY_MS,
 	chunkPlan,
@@ -273,7 +274,9 @@ async function finishSession(session, patchJob) {
 		duration_ms: Date.now() - session.started,
 		result: { ...previewResult(doc), transcript: doc },
 	});
-	if (reply?.ok === false) throw new Error(`final save failed: ${reply.error ?? reply.status}`);
+	if (reply?.ok === false) {
+		throw Object.assign(new Error(`final save failed: ${reply.error ?? reply.status}`), { unanswered: isUnansweredPatch(reply) });
+	}
 }
 
 async function closeSession(session) {

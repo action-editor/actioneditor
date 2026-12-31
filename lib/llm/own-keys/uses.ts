@@ -32,9 +32,10 @@ export type OwnKeyPlace = "account" | "device" | "job";
 
 /**
  * The key that answers a kind of work on this page, and where it is kept. `workflow`: a
- * HighLevel workflow's key (place "job"): when it fails, the job fails.
+ * HighLevel workflow's key (place "job"): when it fails, the job fails. `house`: beside it,
+ * this site's own key, for a paid run.
  */
-export type OwnKeyAnswer = OwnKeyChoice & { place: OwnKeyPlace; workflow?: true };
+export type OwnKeyAnswer = OwnKeyChoice & { place: OwnKeyPlace; workflow?: true; house?: true };
 
 /** Every use, with null where no key is used. */
 export type OwnKeyUses = Record<OwnKeyUse, OwnKeyChoice | null>;

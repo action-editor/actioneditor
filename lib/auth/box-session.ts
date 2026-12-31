@@ -18,14 +18,15 @@ import {
  *   - The page that holds it says it is alive once a minute (`POST /api/presence`,
  *     app/(embeds)/worker/worker-boot.tsx). That call writes the cookie again once it is
  *     {@link BOX_SESSION_RENEW_AFTER_MS} old, for another hour, so a page that works all
- *     day never loses its session in the middle of a job. A page that is closed (the box
- *     closes an idle one after 10 minutes) stops asking, and its cookie runs out.
+ *     day never loses its session in the middle of a job. A page that is closed, or that
+ *     rests while the site leaves its box alone, stops asking, and its cookie runs out.
  *   - Only a cookie `/worker/authorize` made is written again: that route also sets the
  *     {@link BOX_PAGE_COOKIE} note (who, which machine, when), and the renewal needs it.
  *   - The note ends {@link BOX_PAGE_MAX_AGE_MS} (24 hours) after the worker token was
  *     checked, and no renewal reaches past it. A page older than that needs a fresh worker
  *     token, which the app mints for a machine only while it has that person's work
- *     (`mintAuthorizeUrl`): opening it sets both cookies again.
+ *     (`mintAuthorizeUrl`): opening it sets both cookies again. The box does that for a
+ *     page it has open (`ContextPool.rest` in workers/ai-image-video/src/context-pool.mjs).
  *   - The machine the token named must still be one that may serve the person when the
  *     cookie is written again (lib/fleet/box-page-machine.ts): a machine that left the
  *     fleet, or was given to someone else, keeps nothing.

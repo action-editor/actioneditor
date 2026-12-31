@@ -37,3 +37,27 @@ export function nextPollMs({ active, capacity, baseMs, busyMs = BUSY_POLL_MS }) 
 	if (n >= Math.max(1, Number(capacity) || 1)) return busy;
 	return Math.min(busy, base * 3);
 }
+
+/**
+ * Whether a box has nothing to do, so its ask may carry the wish to be left
+ * alone (wake-cadence.mjs). An open page with no job does not count: it rests
+ * with the box (context-pool.mjs rest), or asks for itself while an AI app is
+ * editing in it. A page that was opened for an edit that was begun does count.
+ */
+export function boxIdle({ sessionPages, activeJobs, claimsHeld, writing, comfyBusy, livestreamMode, installing, downloading }) {
+	if (sessionPages > 0 || activeJobs > 0 || claimsHeld > 0) return false;
+	return !writing && !comfyBusy && livestreamMode === "off" && !installing && !downloading;
+}
+
+/** Whether a pending reply gives the box something to do: a page to open or to give up, a job, a download. */
+export function handsOverWork(pending) {
+	const lists = [pending?.users, pending?.backgroundUsers, pending?.comfyJobs, pending?.editorSessions, pending?.prefetchRequests];
+	return pending?.yield === true || lists.some((list) => Array.isArray(list) && list.length > 0);
+}
+
+/** What a box's query tells the site, without the timing of its last tick (drain-timing.mjs), which every poll changes. */
+export function boxReport(params) {
+	const report = new URLSearchParams(params);
+	for (const key of ["drainMs", "drainStep", "drainStepMs"]) report.delete(key);
+	return report.toString();
+}

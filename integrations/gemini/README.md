@@ -67,7 +67,7 @@ answer has the same shape either way. The server's adapter still sends it.
 | The provider answers | The person sees | What happens |
 |---|---|---|
 | 401, 403, or 400 with `API_KEY_INVALID` | "did not accept this key" with the provider's line | the stored key is marked refused and work falls back until it is replaced |
-| 429 | the provider's line about the limit | nothing is retried here |
+| 429, 402 | the provider's line about the limit | nothing is retried here |
 | 400 naming the schema, the temperature or the reasoning setting | nothing | that part is left out and the request sent again |
 | other 400 | the provider's line | |
 | 5xx, no answer, or no answer in 120 s | "not answering right now" | |

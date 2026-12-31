@@ -136,14 +136,15 @@ async function complete(key: string, model: string, request: OwnKeyRequest, sign
 			else if (part.type === "refusal" && typeof part.refusal === "string") refusal = part.refusal;
 		}
 	}
+	const wrote = count(body.usage?.output_tokens);
 	if (!text.trim()) {
-		if (refusal) throw new OwnKeyProviderError("bad_request", `${LABEL} declined this request.`, 200);
+		if (refusal) throw new OwnKeyProviderError("bad_request", `${LABEL} declined this request.`, 200, null, wrote);
 		if (body.status === "incomplete" && body.incomplete_details?.reason === "max_output_tokens") {
-			throw new OwnKeyProviderError("bad_request", `${LABEL} ran out of room before answering. Try a shorter request.`, 200);
+			throw new OwnKeyProviderError("bad_request", `${LABEL} ran out of room before answering. Try a shorter request.`, 200, null, wrote);
 		}
-		throw new OwnKeyProviderError("unavailable", `${LABEL} sent an empty answer.`, 200);
+		throw new OwnKeyProviderError("unavailable", `${LABEL} sent an empty answer.`, 200, null, wrote);
 	}
-	return { text, inputTokens: count(body.usage?.input_tokens), outputTokens: count(body.usage?.output_tokens) };
+	return { text, inputTokens: count(body.usage?.input_tokens), outputTokens: wrote, ...(body.status === "incomplete" ? { cut: true } : {}) };
 }
 
 export const openaiProvider: OwnKeyProvider = {

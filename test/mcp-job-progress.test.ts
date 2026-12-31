@@ -5,6 +5,7 @@ import {
 	isMcpJobCancelled,
 	MCP_JOB_CANCELLED,
 } from "../lib/mcp/job-cancel";
+import { workerJobWriteGate } from "../lib/fleet/job-claim";
 import { jobIsOver } from "../lib/job/poll";
 import { mayRunAgain } from "../lib/mcp/retry-chain";
 import {
@@ -223,11 +224,8 @@ test("the owner can cancel a pending job before a box claims it", () => {
 	assert.match(http, /deleteOwnedMcpJobs/);
 
 	const userPatch = readFileSync("app/api/mcp/jobs/route.ts", "utf8");
-	assert.match(
-		userPatch,
-		/\.in\("status", \["pending", "running"\]\)/,
-		"a cancelled row must not be marked done by a later PATCH",
-	);
+	assert.match(userPatch, /\.in\("status", WRITABLE\)/, "a cancelled row must not be marked done by a later PATCH");
+	assert.match(userPatch, /const WRITABLE = \["pending", "running"\];/);
 
 	const worker = readFileSync("app/api/worker/jobs/route.ts", "utf8");
 	assert.match(worker, /skipped: true/);
@@ -236,9 +234,15 @@ test("the owner can cancel a pending job before a box claims it", () => {
 		/\.in\("status", finishedWhilePaused \? \["paused"\] : gate\.statuses\)/,
 		"a worker must not overwrite a cancelled job",
 	);
-	const gate = readFileSync("lib/fleet/job-claim.ts", "utf8");
-	assert.match(gate, /statuses: \["pending", "running"\]/);
-	assert.doesNotMatch(gate, /"error"|"done"|"paused"/);
+	for (const nextStatus of [undefined, "running", "done", "error"]) {
+		for (const rowStatus of ["pending", "running", "paused", "done", "error"]) {
+			for (const heldBy of [null, "this-box", "another"]) {
+				const gate = workerJobWriteGate({ nextStatus, rowStatus, heldBy, caller: "this-box" });
+				const written: string[] = gate.action === "write" ? gate.statuses : [];
+				assert.deepEqual(written.filter((status) => status !== "pending" && status !== "running"), []);
+			}
+		}
+	}
 
 	const mcp = readFileSync("lib/mcp/tools/jobs.ts", "utf8");
 	assert.match(mcp, /cancelOwnedMcpJob/);

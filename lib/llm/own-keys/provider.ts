@@ -25,16 +25,25 @@ export class OwnKeyProviderError extends Error {
 	readonly status: number;
 	/** For a `bad_request`: the part of the request the provider named, when it named one. */
 	readonly blames: OwnKeyRequestPart | null;
-	constructor(kind: OwnKeyProviderErrorKind, message: string, status = 0, blames: OwnKeyRequestPart | null = null) {
+	/** For an answer of no use, such as a refusal: the tokens the provider counts for it all the same. Null when it named none. */
+	readonly wrote: number | null;
+	constructor(kind: OwnKeyProviderErrorKind, message: string, status = 0, blames: OwnKeyRequestPart | null = null, wrote: number | null = null) {
 		super(message);
 		this.name = "OwnKeyProviderError";
 		this.kind = kind;
 		this.status = status;
 		this.blames = blames;
+		this.wrote = wrote;
 	}
 }
 
-export type OwnKeyCompletion = { text: string; inputTokens: number; outputTokens: number };
+export type OwnKeyCompletion = {
+	text: string;
+	inputTokens: number;
+	outputTokens: number;
+	/** The model stopped at the most it may write, so the text ends too early. Only a caller that needs all of it has to look. */
+	cut?: true;
+};
 
 export interface OwnKeyProvider {
 	id: OwnKeyProviderId;
@@ -109,7 +118,8 @@ export type ProviderRequestOptions = {
 
 function kindForStatus(status: number): OwnKeyProviderErrorKind {
 	if (status === 401 || status === 403) return "key_refused";
-	if (status === 429) return "rate_limited";
+	// 402: the key is good, but its account has no credit left or a bill to pay.
+	if (status === 429 || status === 402) return "rate_limited";
 	if (status >= 500) return "unavailable";
 	return "bad_request";
 }

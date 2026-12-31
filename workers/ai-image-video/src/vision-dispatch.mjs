@@ -16,54 +16,10 @@
 
 import { throwIfJobCancelled } from "./job-cancel.mjs";
 import { existingMomentFrames, momentChunk, momentFile } from "./moments.mjs";
+import { isUnansweredPatch, patchUntilAnswered } from "./wake-cadence.mjs";
 
 /** Sentence windows embedded between two saves (about 48 s of video; seconds on a card, a minute on the CPU). */
 export const SEGMENT_SAVE_EVERY = 12;
-
-/**
- * Waits between tries of a save the app never answered. On 2026-11-11 three
- * segment jobs ended on one such request (two 20 s timeouts, one socket
- * reset): no answer was read as "the app refused the save", which stops the
- * pass. The claim beat runs on its own timer, so the job stays this box's
- * while a save waits.
- */
-export const SAVE_RETRY_WAITS_MS = Object.freeze([2_000, 5_000, 15_000, 30_000, 60_000]);
-
-/**
- * True when a PATCH got no answer from the app: nothing came back (the thin
- * server's `{ ok: false, status: 0 }`, the controller's `{}`), or the app
- * could not serve it (5xx, 408, 429). A reply that says no (not the holder,
- * cancelled, lost, a 4xx) is an answer.
- */
-export function isUnansweredPatch(reply) {
-	if (!reply || typeof reply !== "object") return true;
-	if (Object.keys(reply).length === 0) return true;
-	if (reply.ok !== false || typeof reply.status !== "number") return false;
-	return reply.status === 0 || reply.status >= 500 || reply.status === 408 || reply.status === 429;
-}
-
-/**
- * Send a save, and again after each of `waitsMs` while the app does not
- * answer. Resolves the first answer, or the last non-answer. Every save sent
- * through here replaces rows by key on the app, so one that landed without
- * its reply is safe to send again. A cancelled or lost job stops the waits.
- *
- * deps: { waitsMs, sleep, log }
- */
-export async function patchUntilAnswered(patchJob, body, deps = {}) {
-	const waits = deps.waitsMs ?? SAVE_RETRY_WAITS_MS;
-	const sleep = deps.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
-	const log = deps.log ?? ((...a) => console.warn("[vision]", ...a));
-	let reply = await patchJob(body);
-	for (let i = 0; i < waits.length && isUnansweredPatch(reply); i++) {
-		const why = reply?.error ? String(reply.error) : reply?.status ? `http ${reply.status}` : "no answer";
-		log(`${body?.jobId ?? "?"} save not answered (${why}): try ${i + 2} of ${waits.length + 1} in ${Math.round(waits[i] / 1000)}s`);
-		await sleep(waits[i]);
-		throwIfJobCancelled();
-		reply = await patchJob(body);
-	}
-	return reply;
-}
 
 export const VISION_DISPATCH_TOOLS = Object.freeze([
 	"queue_qc_render",
@@ -156,6 +112,7 @@ export function makeVisionProgressReporter(jobId, deps) {
  *         withGpu?(fn) — the controller stops Chrome, Comfy and llama around
  *         a segment embed; the thin server runs it as is,
  *         saveRetry? — patchUntilAnswered's deps (tests) }
+ * `patchJob` sends a write once: the ones that have to arrive are repeated here.
  */
 export async function runVisionTool(job, deps) {
 	const tool = String(job?.tool ?? "");
@@ -165,15 +122,19 @@ export async function runVisionTool(job, deps) {
 	const patchJob = deps.patchJob;
 	const instanceId = deps.instanceId;
 	const withGpu = typeof deps.withGpu === "function" ? deps.withGpu : (fn) => fn();
-	/** A save or the last write: sent again while the app does not answer. Progress lines go out once. */
-	const save = (body) => patchUntilAnswered(patchJob, body, deps.saveRetry);
+	/** A save or the last write: sent again while the app does not answer, until the job is cancelled. Progress lines go out once. */
+	const save = (body) =>
+		patchUntilAnswered(patchJob, body, {
+			over: throwIfJobCancelled,
+			log: (line) => console.warn("[vision]", line),
+			...deps.saveRetry,
+		});
 	const done = async (result) => {
 		const reply = await save({ jobId, status: "done", result });
-		// Unwritten, the row would sit at "running" with no beat until the app
-		// called it stalled. Thrown, the job is offered again and ends from
-		// what is saved.
+		// No error is written for it (salad-job-loop.mjs shouldReportError): the
+		// app runs the job again, and it ends from what is saved.
 		if (isUnansweredPatch(reply)) {
-			throw new Error(`the finished result did not reach the app${reply?.error ? `: ${reply.error}` : ""}`);
+			throw Object.assign(new Error(`the finished result did not reach the app${reply?.error ? `: ${reply.error}` : ""}`), { unanswered: true });
 		}
 		return { handled: true, result };
 	};

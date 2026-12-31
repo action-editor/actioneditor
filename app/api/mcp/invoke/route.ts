@@ -3,6 +3,7 @@ import { cookies } from "@/src/web/request";
 import { BOX_SESSION_REFUSAL, isBoxSession, PERSON_ONLY_TOOLS } from "@/lib/auth/person-session";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { invokeToolForUser } from "@/lib/mcp/invoke-core";
+import { withoutWorkflowStamps } from "@/lib/mcp/workflow-args";
 
 /**
  * Cookie-authed bridge that lets the in-app AI chat run SERVER-runtime MCP
@@ -41,6 +42,8 @@ export async function POST(request: AppRequest) {
 		return Response.json(BOX_SESSION_REFUSAL, { status: 403 });
 	}
 
-	const outcome = await invokeToolForUser(userId, body);
+	// A HighLevel workflow's stamps are never a caller's to send (lib/mcp/workflow-args.ts). A workflow step
+	// calls invokeToolForUser itself, with real ones.
+	const outcome = await invokeToolForUser(userId, { ...body, args: withoutWorkflowStamps(body?.args) });
 	return Response.json(outcome.body, { status: outcome.status });
 }

@@ -5,7 +5,6 @@
  * follow-up (lib/fleet/lane-liveness.ts toolHasLiveRunner).
  */
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import test from "node:test";
 import { schemaFunction } from "./helpers/schema-sql";
 import { editorChromeSees, EDITOR_VISION_GRACE_MS } from "../lib/fleet/editor-vision-fallback";
@@ -23,6 +22,7 @@ import {
 	COMFY_PENDING_TOOLS,
 	VISION_PENDING_TOOLS,
 } from "../lib/fleet/pending-scan";
+import { tabsTurnIsOver } from "../lib/fleet/quiet";
 import { type SoftPinEnv, softPinReleased } from "../lib/fleet/retry-pin";
 import { EDITOR_TRANSCRIBE_GRACE_MS } from "../lib/fleet/scheduler";
 import { SALAD_TRANSCRIBE_TOOLS } from "../lib/fleet/transcribe-replica";
@@ -783,14 +783,11 @@ test("consistency: the editor boxes keep everything their scans offer", () => {
 // ─── Grace and leases ───────────────────────────────────────────────────────
 
 test("grace: the constants are the pending route's and the scheduler's", () => {
-	const route = readFileSync("app/api/worker/pending/route.ts", "utf8");
-	const constant = (name: string) => {
-		const m = route.match(new RegExp(`const ${name} = ([0-9_]+);`));
-		assert.ok(m, name);
-		return Number(m[1].replace(/_/g, ""));
-	};
-	assert.equal(BOX_GRACE_MS, constant("GRACE_MS"));
-	assert.equal(TAB_OFFER_GRACE_MS, constant("BROWSER_INDEX_GRACE_MS"));
+	const now = Date.now();
+	// The rule the pending route gives jobs out by.
+	const over = (args: Args, ms: number) => tabsTurnIsOver({ tool: "narrate", args, created_at: new Date(now - ms).toISOString() }, now);
+	assert.deepEqual([over({}, BOX_GRACE_MS), over({}, BOX_GRACE_MS + 1)], [false, true]);
+	assert.deepEqual([over({ __browserIndex: true }, TAB_OFFER_GRACE_MS), over({ __browserIndex: true }, TAB_OFFER_GRACE_MS + 1)], [false, true]);
 	assert.equal(BOX_CHROME_TRANSCRIBE_GRACE_MS, EDITOR_TRANSCRIBE_GRACE_MS);
 	assert.equal(BOX_GRACE_MS, 15 * SEC);
 	assert.equal(TAB_OFFER_GRACE_MS, 45 * SEC);

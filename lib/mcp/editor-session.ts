@@ -27,6 +27,7 @@
  * still exists — see the note on that constant.
  */
 
+import { WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
 import { McpToolError } from "@/lib/mcp/types";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 import { EDITOR_SESSION_WINDOW_MS } from "./editor-session-lifecycle";
@@ -208,6 +209,8 @@ const SESSION_FOLLOWING_TOOLS = new Set([
 /**
  * The device running this user's current authoring session, or null when there
  * isn't one (first call of a session, or the last one aged out of the window).
+ * A HighLevel workflow's job is no part of one: it runs as this user, on a
+ * machine whose page takes none of their own jobs (lib/fleet/workflow-stamp.ts).
  */
 export async function resolveEditorSessionDevice(
 	supabase: Supabase,
@@ -221,6 +224,7 @@ export async function resolveEditorSessionDevice(
 			.select("claimed_by, created_at")
 			.eq("user_id", userId)
 			.like("tool", "editor%")
+			.is(`args->>${WORKFLOW_MACHINE_ARG}`, null)
 			.not("claimed_by", "is", null)
 			.gte("created_at", since)
 			.order("created_at", { ascending: false })

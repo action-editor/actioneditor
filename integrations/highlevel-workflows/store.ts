@@ -4,6 +4,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
 import { sharedGhlLocationId } from "@/lib/ghl/shared-location";
 import { peopleOfLocations } from "@/lib/ghl/location-access";
 import { workflowAccount } from "@/lib/ghl/subaccount-links";
@@ -70,7 +71,7 @@ export async function loadLocationAccounts(
 			shared: isSharedLocation(r.location_id),
 		};
 		const conn = connById.get(r.connection_id);
-		if (!entry.companyId && conn?.company_id && !conn.company_id.startsWith("loc:")) entry.companyId = conn.company_id;
+		if (!entry.companyId && conn?.company_id && !conn.company_id.startsWith("loc:") && conn.company_id !== WORKFLOW_HOUSE) entry.companyId = conn.company_id;
 		const account = await workflowAccount(supabase, conn, r);
 		entry.primaryUserId = entry.primaryUserId ?? account;
 		if (account) entry.userIds.add(account);

@@ -2,7 +2,8 @@
  * A few tables in memory behind the parts of the Supabase client core posting
  * uses: select / insert / upsert / update / delete with eq, neq, in, is, not (null), lt, lte, gt, gte, like, or,
  * contains, order, limit, range, single and maybeSingle, and a head count. Unique columns are
- * enforced, since a receipt's idempotency key is what stops a double post.
+ * enforced, since a receipt's idempotency key is what stops a double post. A database function is
+ * whatever the test puts in `rpc` under its name.
  */
 import { randomUUID } from "node:crypto";
 
@@ -14,14 +15,16 @@ export interface FakeTables {
 	unique: Record<string, string[]>;
 	/** Table names whose next insert fails (once), to play a write that does not land. */
 	failInsert: Set<string>;
+	/** Database functions by name; one that throws answers with its error, and one that is not here answers as an older database does. */
+	rpc: Record<string, (args: Row) => unknown>;
 	// biome-ignore lint/suspicious/noExplicitAny: stands in for SupabaseClient
 	client: any;
 }
 
-/** A column's value, or one key of a json column as text (`kind_def->>slug`). */
+/** A column's value, or one inside a json column (`kind_def->>slug`, `args->stamp->>instance`). */
 function cell(row: Row, col: string): unknown {
-	const [name, key] = col.split("->>");
-	return key === undefined ? row[name] : ((row[name] as Row | null)?.[key] ?? null);
+	const [name, ...keys] = col.split(/->>?/);
+	return keys.reduce<unknown>((value, key) => (value as Row | null | undefined)?.[key] ?? null, row[name]);
 }
 
 /** The columns a select names anew, "name:col->key->>key", as the text they answer with. */
@@ -114,16 +117,19 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	update(payload: Row) { this.op = "update"; this.payload = payload; return this; }
 	delete() { this.op = "delete"; return this; }
 	eq(col: string, value: unknown) { this.filters.push((r) => cell(r, col) === value); return this; }
-	/** With % for anything, at any place in the pattern. */
-	like(col: string, pattern: string) { const re = new RegExp(`^${pattern.split("%").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")).join(".*")}$`, "s"); this.filters.push((r) => r[col] != null && re.test(String(r[col]))); return this; }
 	/** Case-insensitive, with the pattern's own % and _ escapes taken as written: whole-value matches only. */
 	ilike(col: string, value: string) { this.filters.push((r) => r[col] != null && String(r[col]).toLowerCase() === value.replace(/\\([%_\\])/g, "$1").toLowerCase()); return this; }
+	like(col: string, pattern: string) {
+		const whole = new RegExp(`^${pattern.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replaceAll("%", ".*").replaceAll("_", ".")}$`, "s");
+		this.filters.push((r) => cell(r, col) != null && whole.test(String(cell(r, col))));
+		return this;
+	}
 	neq(col: string, value: unknown) { this.filters.push((r) => r[col] !== value); return this; }
-	in(col: string, values: unknown[]) { this.filters.push((r) => values.includes(r[col])); return this; }
+	in(col: string, values: unknown[]) { this.filters.push((r) => values.includes(cell(r, col))); return this; }
 	lt(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) < 0); return this; }
 	lte(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) <= 0); return this; }
 	gte(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) >= 0); return this; }
-	is(col: string, value: null) { this.filters.push((r) => (r[col] ?? null) === value); return this; }
+	is(col: string, value: null) { this.filters.push((r) => (cell(r, col) ?? null) === value); return this; }
 	not(col: string, op: string, value: null) {
 		if (op !== "is" || value !== null) throw new Error(`fake-tables: unsupported not("${col}", "${op}")`);
 		this.filters.push((r) => cell(r, col) != null);
@@ -214,8 +220,20 @@ export function fakeTables(seed: Record<string, Row[]> = {}, unique: Record<stri
 		tables: Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, v.map((r) => ({ ...r }))])),
 		unique,
 		failInsert: new Set(),
+		rpc: {},
 		client: null,
 	};
-	db.client = { from: (table: string) => new Query(db, table) };
+	db.client = {
+		from: (table: string) => new Query(db, table),
+		rpc: async (name: string, args: Row = {}) => {
+			const run = db.rpc[name];
+			if (!run) return { data: null, error: { message: `Could not find the function public.${name}`, code: "PGRST202" } };
+			try {
+				return { data: (await run(args)) ?? null, error: null };
+			} catch (e) {
+				return { data: null, error: { message: e instanceof Error ? e.message : String(e) } };
+			}
+		},
+	};
 	return db;
 }

@@ -226,6 +226,8 @@ test("a job the owner's own GPU machine takes is left for it: not handed on, not
 
 test("both claim paths pass the owner's-machine rule to the gate", () => {
 	const read = (p: string) => require("node:fs").readFileSync(p, "utf8") as string;
-	assert.match(read("app/api/worker/pending/route.ts"), /splitFleetJobs\(interactiveJobs, machine, undefined, undefined, \(job\) => ownMachineTakes\(fleet, job, machine\.instanceId, now\)\)/);
+	const pending = read("app/api/worker/pending/route.ts");
+	assert.match(pending, /const gate = \(jobs: PendingJob\[\]\) =>\s*splitFleetJobs\(jobsForInstance\(jobs, instanceId, \{ now \}\), machine, undefined, undefined, \(job\) => ownMachineTakes\(fleet, job, machine\.instanceId, now\)\);/);
+	assert.match(pending, /Promise\.all\(\[gate\(interactiveJobs\), gate\(backgroundJobs\)\]\)/);
 	assert.match(read("lib/fleet/claim-v2.ts"), /\(job\) => ownMachineTakes\(ctx\.machines, job, ctx\.machine\.instanceId, now\)/);
 });

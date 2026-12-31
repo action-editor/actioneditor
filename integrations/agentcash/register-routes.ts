@@ -6,6 +6,9 @@ import "./shotstack-routes";
 import "./checkout-routes";
 
 import { router } from "./router";
+import { registerRunRoutes } from "./run-routes";
+
+registerRunRoutes(router);
 
 /** Lightweight health check (no payment / SIWX). */
 router

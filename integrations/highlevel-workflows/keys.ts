@@ -6,6 +6,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { mayUseSubaccount } from "@/lib/ghl/location-access";
 import type { GhlSsoContext } from "@/lib/ghl/sso";
 import { getComputeSecrets } from "@/lib/compute/store";
 import { isComputeProviderId } from "@/lib/compute/providers";
@@ -13,10 +14,11 @@ import { OwnKeyAccountError, openOwnKeyForShare } from "@/lib/llm/own-keys";
 import { isOwnKeyProviderId } from "@/lib/llm/own-keys/uses";
 import { type PublicRequestDeps, requestPublicUrl } from "@/lib/rss/public-url";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { type BackendView, backendSecret, loadBackendViews } from "./backend-store";
-import { FORWARDED_HEADER } from "./backends";
+import { type BackendView, backendSecret, LINKED_USER, loadBackendViews, rowScope } from "./backend-store";
+import { type BackendProvider, FORWARDED_HEADER } from "./backends";
 import { WORKFLOW_SECRET_HEADER_NAME } from "./modules";
-import { editRights, saveWorkflowBackend } from "./settings";
+import { isClosing } from "./pool";
+import { editRights, saveScopeBackend, saveWorkflowBackend } from "./settings";
 import { loadLocationAccounts } from "./store";
 
 /** What the other site said, or why it said nothing. */
@@ -167,4 +169,35 @@ export async function linkKeyToWorkflow(
 	const name = person?.name?.trim() || person?.email || null;
 	// Checked with the provider exactly as a pasted key is; only the link is kept.
 	return saveWorkflowBackend(locationId, sso, { scope, provider, values }, userId, supabase, fetchImpl, { name });
+}
+
+/**
+ * Take people's own keys out of the workflows of the places that they may not use any more: they cannot see it in
+ * Settings and would go on paying for it. Either the keys of a person who was disconnected, from a location or from a
+ * whole agency (`agency`), whose own connections end as well: somebody of one location does not end those. Or those of
+ * a location that went over to another agency. A connection goes as when an admin removes it, the machines rented with
+ * it first. Throws when one stays that is not turned off.
+ */
+export async function unlinkLostKeys(of: { userId: string; agency: boolean } | { locationId: string }, supabase: SupabaseClient = getServiceSupabase()): Promise<void> {
+	const all = supabase.from("ghl_workflow_backends").select("id, company_id, location_id, key_id, provider, details");
+	const { data, error } = await ("userId" in of ? all.eq(`details->>${LINKED_USER}`, of.userId) : all.eq("location_id", of.locationId));
+	if (error) throw new Error(error.message);
+	for (const row of (data ?? []) as Array<{ id: string; company_id: string | null; location_id: string | null; key_id: string; provider: BackendProvider; details: Record<string, string> | null }>) {
+		const person = row.details?.[LINKED_USER];
+		if (!person || (!row.location_id && "userId" in of && !of.agency)) continue;
+		if (await mayUseSubaccount(supabase, person, row.company_id, row.location_id)) continue;
+		const problem = await saveScopeBackend(supabase, { scope: rowScope(row), name: null }, row.provider, null, person);
+		if (problem && (await staysOn(supabase, row))) throw new Error(problem);
+	}
+}
+
+/**
+ * Whether a connection goes on after its removal had something to say. That can be of one that is gone: its Space may not
+ * be paused. Machines whose provider has not confirmed the end yet keep theirs, turned off: upkeep goes on closing them.
+ */
+async function staysOn(supabase: SupabaseClient, row: { id: string; provider: BackendProvider }): Promise<boolean> {
+	const { data, error } = await supabase.from("ghl_workflow_backends").select("status, details").eq("id", row.id).maybeSingle();
+	if (error) throw new Error(error.message);
+	const left = data as { status: string; details: Record<string, string> | null } | null;
+	return !!left && !((row.provider === "clore" || row.provider === "salad") && isClosing(left));
 }

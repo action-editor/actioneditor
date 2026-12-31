@@ -150,6 +150,7 @@ export const PERSON_ONLY_ROUTES: readonly Rule[] = [
 	all("/api/access/admin"),
 	all("/api/affiliates/admin"),
 	all("/api/pages/admin"),
+	all("/api/highlevel-workflows/paid-admin"),
 ];
 
 /**

@@ -8,6 +8,7 @@ import { parseMediaRefs } from "@/lib/avatar/types";
 import { enqueueAvatarLooksInspect } from "@/lib/avatar/looks";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { cloneTemplateForUser } from "@/lib/editor/template-routes";
+import { insertJob } from "@/lib/fleet/job-offer";
 import { upsertGroup } from "@/lib/bulk-generate/template-groups";
 import { normalizeBulkGenerate, type BulkGenerateConfig } from "@/lib/bulk-generate/types";
 import { loadPipelineSourceKit } from "@/lib/source/project-kit-db";
@@ -75,7 +76,7 @@ async function enqueueAppearanceThenCompose(
 	then: LooksThen,
 	stillUrl: string,
 ): Promise<void> {
-	await supabase.from("mcp_jobs").insert({
+	await insertJob(supabase, {
 		user_id: then.userId,
 		tool: "media_understand",
 		args: {
@@ -180,7 +181,7 @@ export async function enqueueLookComposeJobs(opts: {
 	};
 	for (const job of opts.jobs) {
 		if (job.backgroundUrl) {
-			const { data } = await opts.supabase.from("mcp_jobs").insert({
+			const { data } = await insertJob(opts.supabase, {
 				user_id: opts.userId,
 				tool: "editor_compose_image",
 				args: {
@@ -215,13 +216,13 @@ export async function enqueueLookComposeJobs(opts: {
 				},
 				status: "pending",
 				attempts: 0,
-			}).select("id").maybeSingle();
+			});
 			remember(data);
 			continue;
 		}
 		const plate = "platePrompt" in job && job.platePrompt;
 		if (plate) {
-			const { data } = await opts.supabase.from("mcp_jobs").insert({
+			const { data } = await insertJob(opts.supabase, {
 				user_id: opts.userId,
 				tool: "editor_generate_image",
 				args: {
@@ -254,11 +255,11 @@ export async function enqueueLookComposeJobs(opts: {
 				},
 				status: "pending",
 				attempts: 0,
-			}).select("id").maybeSingle();
+			});
 			remember(data);
 			continue;
 		}
-		const { data } = await opts.supabase.from("mcp_jobs").insert({
+		const { data } = await insertJob(opts.supabase, {
 			user_id: opts.userId,
 			tool: "editor_compose_image",
 			args: {
@@ -284,7 +285,7 @@ export async function enqueueLookComposeJobs(opts: {
 			},
 			status: "pending",
 			attempts: 0,
-		}).select("id").maybeSingle();
+		});
 		remember(data);
 	}
 	return ids;

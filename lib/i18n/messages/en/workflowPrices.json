@@ -1,0 +1,27 @@
+{
+	"title": "Prices of paid workflow runs",
+	"tabTitle": "{site}: prices of paid workflow runs",
+	"description": "What HighLevel workflow steps cost when they run on {site}'s own machines and AI.",
+	"notOffered": "This site does not offer paid runs. Workflow steps run on the machines and AI keys you connect yourself, and {site} does not charge for them.",
+	"intro": "A HighLevel workflow step can run on {site}'s own machines and AI. Each finished run has one price, short or long, up to the limits named below. HighLevel charges it to the wallet it bills for the location.",
+	"caption": "What one finished run costs, in US dollars",
+	"step": "Step",
+	"price": "Price",
+	"withOwnKey": "{price} with your own AI key",
+	"withSiteAi": "{price} with {site}'s AI",
+	"upTo": {
+		"transcribe": "A recording of up to 2 hours",
+		"voice": "Up to 400 characters",
+		"clips": "Up to 10 ideas",
+		"translate": "Up to 5,000 characters"
+	},
+	"neverTitle": "What is never charged",
+	"never": "A run that fails or finds nothing is not charged.",
+	"extraTitle": "What can come on top",
+	"markup": "An agency can add its own markup in HighLevel, so its clients may pay more than the prices here.",
+	"premiumFee": "HighLevel's own fee for premium workflow steps is separate.",
+	"ownTitle": "Without paying {site}",
+	"own": "{site} charges nothing for a step that runs on your own Hugging Face, Clore or SaladCloud account, with your own AI key. Those companies may bill you for what it uses.",
+	"turnOnTitle": "How to turn it on",
+	"turnOn": "An admin of the agency opens {site}'s settings in HighLevel. There, under “{section}”, “{card}” turns paid runs on for all locations or for one, and sets the most they may cost in a month."
+}

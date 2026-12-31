@@ -6,10 +6,13 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invokeToolForUser } from "@/lib/mcp/invoke-core";
+import { siteName } from "@/lib/site/name";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadBackendRows } from "./backend-store";
 import { type BackendRow, choiceLabel, choicesFor, choiceValue, payerRows } from "./backends";
 import type { Choice, OptionsSource } from "./catalog";
+import { PAID_CHOICE, type PaidParts } from "./paid";
+import { paidChoicesAt } from "./paid-run";
 import { loadPayer } from "./policy";
 import { accountForAction, loadLocationAccounts, sharedLocationAllowed } from "./store";
 
@@ -22,13 +25,18 @@ const BACKEND_SOURCES: readonly string[] = ["ai_keys", "run_on", "save_to"];
 /** What a step's field offers when it is left alone. */
 export const AUTO_CHOICE: Choice = { label: "Automatic (this location's own, else the agency's)", value: "auto" };
 export const HIGHLEVEL_SAVE_CHOICE: Choice = { label: "This location's HighLevel media library", value: "highlevel" };
+/** This site's own machines and AI (paid.ts). Without the price: anyone who edits a workflow reads this list. */
+const paidChoice = (source: Exclude<BackendSource, "save_to">, site = siteName()): Choice => ({
+	label: source === "run_on" ? `${site}'s machines (paid)` : `${site}'s AI (paid; captions and clip ideas also need ${site}'s machines under Where it runs)`,
+	value: PAID_CHOICE,
+});
 
 /**
  * The choices of a backend field, from the rows the location may use (after payerRows): Automatic
- * first, then each connection by whose it is. A location whose agency bills the sub-account never
- * sees the agency's. Pure.
+ * first, then each connection by whose it is, then a paid run when this location may choose one. A
+ * location whose agency bills the sub-account never sees the agency's. Pure.
  */
-export function backendChoices(source: BackendSource, rows: readonly BackendRow[]): Choice[] {
+export function backendChoices(source: BackendSource, rows: readonly BackendRow[], paid: PaidParts | null = null): Choice[] {
 	if (source === "save_to") {
 		const buckets = choicesFor("machine", rows)
 			.filter((c) => c.provider === "huggingface")
@@ -36,7 +44,8 @@ export function backendChoices(source: BackendSource, rows: readonly BackendRow[
 		return [HIGHLEVEL_SAVE_CHOICE, ...buckets];
 	}
 	const what = source === "ai_keys" ? "key" : "machine";
-	return [AUTO_CHOICE, ...choicesFor(what, rows).map((c) => ({ label: choiceLabel(c, what), value: choiceValue(c) }))];
+	const own = choicesFor(what, rows).map((c) => ({ label: choiceLabel(c, what), value: choiceValue(c) }));
+	return [AUTO_CHOICE, ...own, ...(paid?.[what === "key" ? "ai" : "machine"] ? [paidChoice(source)] : [])];
 }
 
 export function isOptionsSource(v: string): v is OptionsSource {
@@ -114,8 +123,10 @@ export async function handleOptionsRequest(
 		// The location's connections, whoever its account is. Unread, only the safe default is offered.
 		const fallback = source === "save_to" ? [HIGHLEVEL_SAVE_CHOICE] : [AUTO_CHOICE];
 		try {
-			const [rows, payer] = await Promise.all([loadBackendRows(supabase, location.companyId, locationId), loadPayer(supabase, location.companyId, locationId)]);
-			return { status: 200, body: { options: backendChoices(source as BackendSource, payerRows(rows, payer.effective)) } };
+			const [all, payer] = await Promise.all([loadBackendRows(supabase, location.companyId, locationId), loadPayer(supabase, location.companyId, locationId)]);
+			const rows = payerRows(all, payer.effective);
+			const paid = source === "save_to" ? null : await paidChoicesAt(supabase, location.companyId, locationId, rows).catch(() => null);
+			return { status: 200, body: { options: backendChoices(source as BackendSource, rows, paid) } };
 		} catch {
 			return { status: 200, body: { options: fallback } };
 		}

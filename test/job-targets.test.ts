@@ -6,6 +6,7 @@
 import "./helpers/shared-location";
 import assert from "node:assert/strict";
 import { beforeEach, test } from "node:test";
+import { LOOK } from "../lib/fleet/job-offer";
 import { ASK_AGAIN } from "../lib/supabase/ask-again";
 import { callRoute, type DbRow, restDatabase, TEST_SUPABASE_URL } from "./helpers/route-call";
 
@@ -26,6 +27,7 @@ type Tables = Record<string, DbRow[]>;
 let tables: Tables;
 beforeEach(() => {
 	ASK_AGAIN.afterMs = [0, 0];
+	LOOK.afterMs = 0;
 	tables = {
 		// Ana's own machine.
 		worker_instances: [{ instance_id: "gpu-ana", provider: "own_gpu", dedicated_user_id: ANA, control_token: "tok-ana" }],

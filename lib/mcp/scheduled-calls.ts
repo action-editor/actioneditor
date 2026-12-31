@@ -15,6 +15,7 @@
  */
 
 import type { SupabaseService } from "./types";
+import { withoutWorkflowStamps } from "./workflow-args";
 
 /** Tools a caller may send with `scheduledFor`. */
 export const SCHEDULABLE_TOOLS: ReadonlySet<string> = new Set([
@@ -154,7 +155,8 @@ export async function scheduleToolCall(
 		.insert({
 			user_id: opts.userId,
 			tool: opts.tool,
-			args: opts.args,
+			// A HighLevel workflow's stamps are never kept: a step that runs the saved call brings its own (runScheduledCall).
+			args: withoutWorkflowStamps(opts.args),
 			scheduled_for: opts.at.toISOString(),
 			status: "scheduled",
 			pipeline_id: pipelineIdOfArgs(opts.args),
@@ -239,13 +241,13 @@ export async function runScheduledCall(
 	row: Pick<ScheduledCallRow, "id" | "user_id" | "tool" | "args">,
 	run: ScheduledRunner,
 	now = new Date(),
-	/** extraArgs: added to this run only, never stored (a HighLevel workflow step's signed stamps). */
+	/** extraArgs: added to this run only, never stored (a HighLevel workflow step's signed stamps). One found in the row counts for nothing. */
 	opts: { includePaused?: boolean; extraArgs?: Record<string, unknown> } = {},
 ): Promise<{ id: string; status: string; error?: string | null }> {
 	if (!(await claim(supabase, row.id, now, opts.includePaused === true))) return { id: row.id, status: "skipped" };
 	let outcome: ReturnType<typeof outcomeOfInvoke>;
 	try {
-		outcome = outcomeOfInvoke(await run(row.user_id, row.tool, { ...(row.args ?? {}), ...(opts.extraArgs ?? {}) }));
+		outcome = outcomeOfInvoke(await run(row.user_id, row.tool, { ...withoutWorkflowStamps(row.args ?? {}), ...(opts.extraArgs ?? {}) }));
 	} catch (e) {
 		outcome = { status: "error", jobId: null, result: null, error: e instanceof Error ? e.message : String(e) };
 	}

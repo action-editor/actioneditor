@@ -181,7 +181,8 @@
 			"payments": "支払いとメール",
 			"tutorials": "チュートリアル",
 			"ai": "サイトの AI",
-			"emails": "プランのメール"
+			"emails": "プランのメール",
+			"paidRuns": "有料実行"
 		},
 		"signInButton": "サインイン",
 		"saved": {

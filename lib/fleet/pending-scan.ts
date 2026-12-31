@@ -183,12 +183,15 @@ export function pendingScansForMachine(machine: FamilyMachine, opts: { userOwned
 		}
 		return [
 			{ kind: "tools", tools: SALAD_TRANSCRIBE_TOOLS },
+			// A person's own machine also sees what its page sends to their Hugging Face studio
+			// (own-machine-studio.ts): held for this machine whatever its size (holdForOwnCloud).
 			{
 				kind: "tools",
 				tools: [
 					"generate_social_meta",
 					"director_ask",
 					"clip_generate_ideas",
+					...(opts.userOwned ? OWN_MACHINE_STUDIO_TOOLS : []),
 				],
 			},
 			// Every vision job nobody claimed in 45 s runs in this Chrome while
@@ -223,6 +226,21 @@ export function pendingScansForMachine(machine: FamilyMachine, opts: { userOwned
 		return [{ kind: "tools", tools: COMFY_PENDING_TOOLS.filter((tool) => !cloreOnly.has(tool)) }];
 	}
 	return [{ kind: "all" }];
+}
+
+/** Whether one of these scans reads this tool. */
+export function toolInScans(scans: readonly PendingScan[], tool: string): boolean {
+	const named: readonly string[] = [...BROWSER_EDITOR_NAMED_EDIT_TOOLS, ...BROWSER_EDITOR_SESSION_TOOLS];
+	return scans.some((scan) => {
+		if (scan.kind === "all") return true;
+		if (scan.kind === "tools") return scan.tools.includes(tool);
+		return named.includes(tool) || (tool.startsWith("editor_") && !editorToolsHeldByComfy().includes(tool));
+	});
+}
+
+/** Whether these scans bring this waiting row, however many others wait. */
+export function rowInScans(scans: readonly PendingScan[], row: { tool?: unknown; args?: unknown }): boolean {
+	return scans.some((scan) => toolInScans([scan], String(row.tool ?? "")) && (scan.kind !== "editor" || editorScanKeepsRow(row)));
 }
 
 /** Tag-only form for callers and tests from before the family column. */

@@ -1628,6 +1628,30 @@ test("a Generate run: a page that did not answer is said after the page that sav
 	});
 });
 
+test("a page on a HighLevel workflow machine is not asked to save: it takes only a workflow's own jobs", async () => {
+	const onWorkflowMachine = (caps: Record<string, unknown>) => ({
+		device_id: "dev_workflow",
+		capabilities: { ...caps, instanceId: "wf-clore-editor-c-co1-ab12cd34" },
+	});
+	const time = clock();
+	const deps = { userId: "user-1", now: time.now, sleep: time.sleep };
+	const holding = fakeDb({ presence: [onWorkflowMachine({ heldTemplateId: "tpl-a" })], sessions: [{ ...tabRow, device_id: "dev_workflow" }] });
+	assert.equal(await saveSessionHoldersFirst({ ...deps, supabase: holding.client, templateId: "tpl-a" }), null);
+	const showing = fakeDb({ presence: [onWorkflowMachine({ editorOpen: true, heldTemplateId: "tpl-b" })] });
+	await saveOnScreenOthers({ ...deps, supabase: showing.client, templateId: "tpl-a" });
+	const run = fakeDb({ presence: [onWorkflowMachine({ heldTemplateId: "tpl-m916" })], pipeline: generateSettings });
+	assert.equal(
+		await saveRunTemplatesFirst({ ...deps, supabase: run.client, tool: "generate_run", args: { pipelineId: "pipe-1", groupId: "g-1" } }),
+		null,
+	);
+	assert.deepEqual([holding.jobs, showing.jobs, run.jobs], [[], [], []]);
+	assert.equal(time.elapsed(), 0);
+	// The same page on any other box is asked.
+	const box = fakeDb({ presence: [{ device_id: "dev_box", capabilities: { heldTemplateId: "tpl-a", instanceId: "clore-1" } }] });
+	await saveSessionHoldersFirst({ ...deps, supabase: box.client, templateId: "tpl-a" });
+	assert.equal(box.jobs.length, 1);
+});
+
 test("a Generate run saves at most MAX_RUN_SAVE_HOLDERS pages, across its templates", async () => {
 	const time = clock();
 	const templates = ["tpl-m916", "tpl-m169", "tpl-fork"];

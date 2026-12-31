@@ -1,0 +1,27 @@
+{
+	"title": "Prix des exécutions payantes de workflows",
+	"tabTitle": "{site} : prix des exécutions payantes de workflows",
+	"description": "Ce que coûtent les étapes de workflow HighLevel quand elles s'exécutent sur les machines et l'IA de {site}.",
+	"notOffered": "Ce site ne propose pas d'exécutions payantes. Les étapes de workflow s'exécutent sur les machines et avec les clés d'IA que vous connectez vous-même, et {site} ne les facture pas.",
+	"intro": "Une étape de workflow HighLevel peut s'exécuter sur les machines et l'IA de {site}. Chaque exécution terminée a un prix unique, qu'elle soit courte ou longue, dans les limites indiquées ci-dessous. HighLevel le débite du portefeuille qui paie pour l'emplacement.",
+	"caption": "Ce que coûte une exécution terminée, en dollars US",
+	"step": "Étape",
+	"price": "Prix",
+	"withOwnKey": "{price} avec votre propre clé d'IA",
+	"withSiteAi": "{price} avec l'IA de {site}",
+	"upTo": {
+		"transcribe": "Un enregistrement de 2 heures au plus",
+		"voice": "400 caractères au plus",
+		"clips": "10 idées au plus",
+		"translate": "5 000 caractères au plus"
+	},
+	"neverTitle": "Ce qui n'est jamais facturé",
+	"never": "Une exécution qui échoue ou ne trouve rien n'est pas facturée.",
+	"extraTitle": "Ce qui peut s'ajouter",
+	"markup": "Une agence peut ajouter sa propre marge dans HighLevel : ses clients peuvent donc payer plus que les prix indiqués ici.",
+	"premiumFee": "Les frais propres de HighLevel pour les étapes de workflow premium sont à part.",
+	"ownTitle": "Sans rien payer à {site}",
+	"own": "Une étape qui s'exécute sur votre propre compte Hugging Face, Clore ou SaladCloud, avec votre propre clé d'IA, n'est pas facturée par {site}. Ces entreprises peuvent vous facturer ce qu'elle utilise.",
+	"turnOnTitle": "Comment les activer",
+	"turnOn": "Un administrateur de l'agence ouvre les paramètres de {site} dans HighLevel. Là, sous « {section} », « {card} » active les exécutions payantes pour tous les emplacements ou pour un seul, et fixe ce qu'elles peuvent coûter au plus par mois."
+}

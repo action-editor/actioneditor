@@ -243,7 +243,7 @@ test("a workflow's writing goes to the scope's editor machine, and is never held
 	assert.match(backends, /if \(WRITING_IN_A_PAGE\.has\(tool\)\) return \["writing", "render"\];/);
 	const ownCloud = read("lib/fleet/own-cloud.ts");
 	assert.match(ownCloud, /if \(hasWorkflowMachineArg\(opts\.args\) \|\| hasWorkflowKeyArg\(opts\.args\)\) return null;\s*const picked = await pickConnection\(/);
-	assert.match(ownCloud, /const servesJob =\s*keyedPage \|\|\s*ownTranscript \|\|\s*ownIndex \|\|\s*ownStudio \|\|\s*\(runnerKindsFor\(opts\.tool, opts\.args\)\.includes\(kind\) &&/);
+	assert.match(ownCloud, /const servesJob =\s*keyedPage \|\|\s*ownTranscript \|\|\s*ownVoice \|\|\s*ownIndex \|\|\s*ownStudio \|\|\s*\(runnerKindsFor\(opts\.tool, opts\.args\)\.includes\(kind\) &&/);
 	const relay = read("lib/mcp/relay.ts");
 	assert.doesNotMatch(relay, /if \(!hasWorkflowKeyArg\(args\)\) \{\n\t+const held/);
 	assert.match(relay, /\t\t\tconst held = await holdForOwnCloud\(supabase, \{/);

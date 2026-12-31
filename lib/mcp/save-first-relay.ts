@@ -26,7 +26,7 @@ import { composeMergeData, composeMergeDataForIds, ensureGroupMergeImports } fro
 import { type BulkGenerateConfig, normalizeBulkGenerate, selectedGroup } from "@/lib/bulk-generate/types";
 import { PRESENCE_WINDOW_MS } from "@/lib/fleet/types";
 import type { getServiceSupabase } from "@/lib/supabase/service";
-import { PAGE_RUNNER_COLUMNS, type PageRow, parkCandidates } from "./page-runner";
+import { PAGE_RUNNER_COLUMNS, type PageRow, pagesSharingWorkWith, parkCandidates } from "./page-runner";
 import {
 	MAX_PARK_ATTEMPTS,
 	MAX_RUN_SAVE_HOLDERS,
@@ -64,6 +64,14 @@ interface SaveFirstDeps extends JobDeps {
 
 function text(value: unknown): string | null {
 	return typeof value === "string" && value.trim() ? value.trim() : null;
+}
+
+/**
+ * The user's open pages that can be asked to save. The save carries no workflow stamp, so a page on
+ * a HighLevel workflow machine never takes it (page-runner.ts): asking one would only spend the wait.
+ */
+function pagesToAsk<T extends { device_id?: unknown; capabilities?: unknown }>(rows: readonly T[] | null, skipDeviceId?: string | null): T[] {
+	return pagesSharingWorkWith(null, rows ?? []).filter((row) => !skipDeviceId || row.device_id !== skipDeviceId);
 }
 
 /** The save job's row, as the wait reads it. */
@@ -122,7 +130,7 @@ export async function saveSessionHoldersFirst(deps: SaveFirstDeps): Promise<Save
 		if (presence.error || sessions.error) return null;
 		holders = sessionHolders({
 			templateId: deps.templateId,
-			presence: (presence.data ?? []).filter((row) => !deps.skipDeviceId || row.device_id !== deps.skipDeviceId),
+			presence: pagesToAsk(presence.data, deps.skipDeviceId),
 			sessions: sessions.data ?? [],
 			now: asked,
 		});
@@ -294,7 +302,7 @@ export async function saveOnScreenOthers(deps: JobDeps & { templateId: string })
 			.is("disconnected_at", null)
 			.gte("last_seen_at", since);
 		if (presence.error) return;
-		const others = onScreenOtherHolders({ templateId: deps.templateId, presence: presence.data ?? [] });
+		const others = onScreenOtherHolders({ templateId: deps.templateId, presence: pagesToAsk(presence.data) });
 		await Promise.all(others.map(({ templateId, holder }) => runOnHolder(deps, holder, saveForRenderArgs(templateId, holder))));
 	} catch {
 		// Best-effort: the render does not depend on it.
@@ -396,7 +404,7 @@ export async function saveRunTemplatesFirst(
 				.neq("status", "closed"),
 		]);
 		if (presence.error || sessions.error) return null;
-		const pages = (presence.data ?? []).filter((row) => !deps.skipDeviceId || row.device_id !== deps.skipDeviceId);
+		const pages = pagesToAsk(presence.data, deps.skipDeviceId);
 		for (const templateId of ids) {
 			const holders = sessionHolders({
 				templateId,

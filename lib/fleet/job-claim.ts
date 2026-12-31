@@ -1,6 +1,8 @@
 /**
  * A 3090 runs one Comfy prompt. A second pending video must be claimable by
- * another free box, and must not be started twice.
+ * another free box, and must not be started twice. A box that lost a job to
+ * another one neither goes on with it nor fails it there; what it finished all
+ * the same is taken.
  */
 export function workerJobWriteGate(opts: {
 	nextStatus: string | undefined;
@@ -16,7 +18,7 @@ export function workerJobWriteGate(opts: {
 }): { action: "skip" } | { action: "write"; statuses: Array<"pending" | "running"> } {
 	const adopting = Boolean(opts.adoptFrom) && opts.adoptFrom === opts.heldBy;
 	if (
-		opts.nextStatus === "running" &&
+		(opts.nextStatus === "running" || opts.nextStatus === "error") &&
 		opts.rowStatus === "running" &&
 		Boolean(opts.heldBy) &&
 		Boolean(opts.caller) &&

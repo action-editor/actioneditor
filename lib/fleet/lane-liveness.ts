@@ -45,7 +45,7 @@ import { familyFromTag, machineFamily, parseImageFamily } from "./image-family";
 import { OWN_GPU_PROVIDER, ownGpuTakesComfy, ownGpuTakesCompare } from "./own-gpu";
 import { isUserOwnedMachine, machineOwnedOrShared } from "./machine-owner";
 import { withSpaceBorrowers } from "./shared-space";
-import { isWorkflowMachineId } from "./workflow-stamp";
+import { hasWorkflowMachineArg, isWorkflowMachineId } from "./workflow-stamp";
 import { isOwnCloudProvider } from "./own-cloud-hosts";
 import {
 	BROWSER_EDITOR_NAMED_EDIT_TOOLS,
@@ -56,6 +56,7 @@ import {
 	VISION_PENDING_TOOLS,
 } from "./pending-scan";
 import { type PrefetchSnapshot, parsePrefetchDetail, reconcileWeightFeatures } from "./prefetch-status";
+import { lastHeardAt } from "./quiet";
 import { type SoftPinEnv, softPinReleased } from "./retry-pin";
 import {
 	type FeatureStatus,
@@ -407,8 +408,8 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 				return isOwnCloudProvider(machine.provider) && isOwnMachineJob(tool, args);
 			}
 			if (args.__comfyJob === true) return false;
-			// A HighLevel workflow's built-in voice on its scope's own Space (scheduler.ts).
-			if (isWorkflowMachineId(machine.instanceId) && isBuiltInVoiceJob(tool, args)) return true;
+			// A built-in voice, for a HighLevel workflow on its scope's own Space or for a person on theirs (scheduler.ts).
+			if ((isWorkflowMachineId(machine.instanceId) || isOwnCloudProvider(machine.provider)) && isBuiltInVoiceJob(tool, args)) return true;
 			return (lane === "editor" || lane === "render") && !isFullEditorOnlyTool(tool, args);
 		case "clore_comfy":
 			if (lane === "comfy") return comfyCouldRun(machine, job, live.machines);
@@ -499,7 +500,14 @@ export function toolHasLiveRunner(
 	const a = args ?? {};
 	const withinMs = query.withinMs ?? PRESENCE_WINDOW_MS;
 	const userId = typeof query.userId === "string" && query.userId ? query.userId : null;
-	const fresh = live.runners.filter((runner) => live.now - runner.seenAt <= withinMs);
+	// A HighLevel workflow machine, and a page open on one, runs only jobs stamped for it
+	// (workflow-stamp.ts): any other job, pinned to it or not, has no runner there.
+	const stamped = hasWorkflowMachineArg(a);
+	const fresh = live.runners.filter(
+		(runner) =>
+			live.now - runner.seenAt <= withinMs &&
+			(stamped || !isWorkflowMachineId(runner.machine?.instanceId ?? runner.caps?.instanceId)),
+	);
 	const pin = pinnedInstance(a);
 	const pinLapsed =
 		pin != null &&
@@ -567,14 +575,13 @@ type Supabase = ReturnType<typeof getServiceSupabase>;
 const PRESENCE_USER_CHUNK = 50;
 
 /** worker_instances → the fields liveness reads; the same defaults as the registry's asMachine. */
-function laneMachineFromRow(row: Record<string, unknown>, features: Record<string, FeatureStatus>): LaneMachine {
-	const seen = row.last_seen_at ? Date.parse(String(row.last_seen_at)) : 0;
+function laneMachineFromRow(row: Record<string, unknown>, features: Record<string, FeatureStatus>, now: number): LaneMachine {
 	return {
 		instanceId: String(row.instance_id),
 		provider: (row.provider as Provider) || "salad",
 		status: (row.status as MachineStatus) || "ready",
 		enabled: row.enabled !== false,
-		lastSeenAt: Number.isFinite(seen) ? seen : 0,
+		lastSeenAt: lastHeardAt(row, now),
 		imageTag: (row.image_tag as string | null) ?? null,
 		imageFamily: parseImageFamily(row.image_family) ?? familyFromTag(row.image_tag as string | null),
 		llmTier: (row.llm_tier as string | null) ?? null,
@@ -624,6 +631,7 @@ export async function loadLaneLiveness(
 			return laneMachineFromRow(
 				row,
 				reconcileWeightFeatures(featuresById.get(id) ?? {}, prefetchById.get(id) ?? null),
+				now,
 			);
 		});
 		await withSpaceBorrowers(supabase, machines);

@@ -1,4 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
+import { WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
 import { reportSiteKeys } from "../keys";
 import { proveCall } from "../auth";
 
@@ -21,7 +22,7 @@ export async function POST(request: AppRequest) {
 		return Response.json({ error: "Invalid JSON" }, { status: 400 });
 	}
 	const locationId = typeof body.locationId === "string" && /^[A-Za-z0-9]{1,64}$/.test(body.locationId) ? body.locationId : null;
-	const companyId = typeof body.companyId === "string" && /^[A-Za-z0-9]{1,64}$/.test(body.companyId) ? body.companyId : null;
+	const companyId = typeof body.companyId === "string" && /^[A-Za-z0-9]{1,64}$/.test(body.companyId) && body.companyId !== WORKFLOW_HOUSE ? body.companyId : null;
 	if (!locationId) return Response.json({ error: "locationId is required" }, { status: 400 });
 	try {
 		return Response.json({ backends: await reportSiteKeys(locationId, companyId) }, { headers: { "Cache-Control": "no-store" } });

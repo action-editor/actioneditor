@@ -438,7 +438,7 @@ test("the tab's claim and the in-app Director read the same session rule, and ha
 		client,
 		/export function heldSessionSavedHere\(\): boolean \{\s*if \(visibleEditorOpen\(\)\) return false;\s*return heldSessionSaved\(heldEditorSession\(\), \(\) => autoSaveManager\.hasUnsavedProjectChanges\(\)\);/,
 	);
-	assert.match(client, /await flushPageState\(\);\s*await patchJob\(job\.id, \{ result: result \?\? \{ ok: true \}, status: "done" \}\);/);
+	assert.match(client, /await flushPageState\(\);\s*await finish\(\{ result: result \?\? \{ ok: true \}, status: "done" \}\);/);
 	const hook = readFileSync(
 		join(process.cwd(), "app/(workspace)/workspace/media/components/use-page-presence.ts"),
 		"utf8",

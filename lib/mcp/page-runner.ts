@@ -28,7 +28,9 @@
  */
 
 import { EDITOR_REALM_PRESENCE_TOPIC } from "@/lib/editor/realm-presence";
+import { sharesWorkWith } from "@/lib/fleet/machine-owner";
 import { PRESENCE_WINDOW_MS } from "@/lib/fleet/types";
+import { workflowJobAllowed } from "@/lib/fleet/workflow-stamp";
 import {
 	busyTabHoldsJob,
 	type DeviceCapabilities,
@@ -126,16 +128,31 @@ export function leftToWorkerPage(tool: string | null | undefined, ageMs: number,
 	return !(ageMs > (needsPipelinePage(tool) ? PIPELINE_PAGE_HEAD_START_MS : stalledMs));
 }
 
+/**
+ * The rows of pages that could take the work the machine `instanceId` is offered, and so may be
+ * waited for before it is handed over. For a HighLevel workflow machine they are the pages on that
+ * machine or on another of its pool; for any other machine, all but those on workflow machines.
+ */
+export function pagesSharingWorkWith<T extends { capabilities?: unknown }>(instanceId: string | null, rows: readonly T[]): T[] {
+	return rows.filter((row) => sharesWorkWith(instanceId, parseCapabilities(row.capabilities)?.instanceId));
+}
+
 function isBrowserWideRow(row: PageRow): boolean {
 	return typeof row.device_id === "string" && row.device_id.startsWith("pdev_");
 }
 
-/** This user's rows that could take unpinned work, as defined above. */
-export function livePageRows(rows: readonly PageRow[], userId: string, now: number): PageRow[] {
+/**
+ * This user's rows that could take unpinned work, as defined above. A page on a HighLevel workflow
+ * machine takes only a job stamped for that machine, and no other page takes such a job
+ * (workflowJobAllowed, as when the page asks for work in app/api/mcp/jobs/route.ts). `args`: the
+ * job's; without them, the pages for work that carries no stamp.
+ */
+export function livePageRows(rows: readonly PageRow[], userId: string, now: number, args?: PageQuery["args"]): PageRow[] {
 	const own = rows.filter((row) => {
 		if (row.user_id !== userId) return false;
 		if (row.disconnected_at) return false;
 		if (row.topic === EDITOR_REALM_PRESENCE_TOPIC) return false;
+		if (!workflowJobAllowed({ instanceId: parseCapabilities(row.capabilities)?.instanceId ?? "" }, args, userId, now)) return false;
 		const seen = Date.parse(String(row.last_seen_at ?? ""));
 		return Number.isFinite(seen) && now - seen <= PRESENCE_WINDOW_MS;
 	});
@@ -180,7 +197,7 @@ export function pageRuleApplies(tool: string | null | undefined, args: Record<st
 }
 
 export function pageWait(input: PageQuery): PageWait {
-	const rows = livePageRows(input.rows, input.userId, input.now);
+	const rows = livePageRows(input.rows, input.userId, input.now, input.args);
 	if (rows.length === 0) return "no-tab";
 	const tool = typeof input.tool === "string" ? input.tool : "";
 	if (!pageRuleApplies(tool, input.args)) return "page";
@@ -278,7 +295,7 @@ export function parkCandidates(input: PageQuery): ParkCandidate[] {
 	const templateId = input.args?.templateId;
 	const held = input.held ?? [];
 	const out: ParkCandidate[] = [];
-	for (const row of livePageRows(input.rows, input.userId, input.now)) {
+	for (const row of livePageRows(input.rows, input.userId, input.now, input.args)) {
 		const caps = parseCapabilities(row.capabilities);
 		if (isWorkerRow(row, caps) || caps?.editorOpen === true || caps?.busy === true) continue;
 		const own = held.filter((s) => !!s.deviceId && s.deviceId === row.device_id);
@@ -303,7 +320,7 @@ export function coveredByUserPage(input: PageQuery): boolean {
 	if (args.__workerOnly === true) {
 		if (machineOpensAnotherPage(input.tool)) return false;
 		const pin = typeof args.__instanceId === "string" ? args.__instanceId.trim() : "";
-		return livePageRows(input.rows, input.userId, input.now).some((row) => {
+		return livePageRows(input.rows, input.userId, input.now, input.args).some((row) => {
 			const caps = parseCapabilities(row.capabilities);
 			if (!isWorkerRow(row, caps)) return false;
 			return !pin || !caps?.instanceId || caps.instanceId === pin;

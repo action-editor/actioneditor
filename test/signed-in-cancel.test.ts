@@ -20,7 +20,7 @@ test("a signed-in job running in the tab stops on its row's X: the relay learns 
 	assert.match(relay, /if \(event\.data\?\.event === "cancelled"\) onCancelled\(\);/);
 	assert.match(relay, /watchInterval: heartbeat \|\| watch \? CANCEL_WATCH_INTERVAL_MS : 0,/);
 	// A stop is not a device failure, and the row ends cancelled either way.
-	assert.match(relay, /if \(jobSignal\.aborted \|\| cancel\.signal\.aborted \|\| isGateStop\(err\)\) \{[\s\S]{0,300}await patchJob\(job\.id, \{ error: MCP_JOB_CANCELLED, status: "error" \}\);\s*return;/);
+	assert.match(relay, /if \(jobSignal\.aborted \|\| cancel\.signal\.aborted \|\| isGateStop\(err\)\) \{[\s\S]{0,300}await finish\(\{ error: MCP_JOB_CANCELLED, status: "error" \}\);\s*return;/);
 	assert.doesNotMatch(relay.slice(relay.indexOf("if (jobSignal.aborted"), relay.indexOf("if (isStaleBundleError(err)) markBundleStale(err);")), /noteJobFailure/);
 
 	const worker = src("public/mcp/job-heartbeat-worker.js");
@@ -31,7 +31,8 @@ test("a signed-in job running in the tab stops on its row's X: the relay learns 
 
 	// The progress PATCH says when the row left the tab's hands and why.
 	const route = src("app/api/mcp/jobs/route.ts");
-	assert.match(route, /\.in\("status", \["pending", "running"\]\)\s*\.select\("id"\)\s*\.maybeSingle\(\);/);
+	assert.match(route, /const WRITABLE = \["pending", "running"\];/);
+	assert.match(route, /\.in\("status", WRITABLE\)\s*\.select\("id"\)\s*\.maybeSingle\(\);/);
 	assert.match(route, /cancelled: isMcpJobCancelled\(typeof now\?\.error === "string" \? now\.error : null\),/);
 
 	// The handlers that run long in the tab take the signal.

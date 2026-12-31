@@ -14,25 +14,34 @@ import { base64url, equalInConstantTime, hmacSha256, sha256 } from "../lib/fleet
 import { filterForMachine, filterRowsForMachine, machineMayServeUser } from "../lib/fleet/machine-owner";
 import { liveRunnerKinds, toolHasLiveRunner } from "../lib/fleet/lane-liveness";
 import { assignForInstance, jobsForInstance } from "../lib/fleet/scheduler";
+import { holdArgs } from "../lib/fleet/own-cloud-hosts";
 import { runnerKindsFor } from "../lib/mcp/job-lanes";
 import { workerJobAccess } from "../lib/fleet/worker-job-access";
 import {
 	isWorkflowMachineId,
 	signWorkflowStamp,
 	verifyWorkflowStamp,
+	WORKFLOW_HOUSE,
 	WORKFLOW_MACHINE_ARG,
 	WORKFLOW_STAMP_TTL_MS,
 	workflowJobAllowed,
 	workflowMachineArgs,
 	workflowMachineId,
+	workflowPoolId,
 	workflowMachineOf,
 } from "../lib/fleet/workflow-stamp";
+import { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot, siteSettingsLoaded } from "../lib/site/settings";
+import { fakeTables } from "./helpers/fake-tables";
 import { readSource } from "./helpers/read-source";
+import { type DbHooks, type Row, sealedConnection, type Tables, workflowDb } from "./helpers/workflow-db";
 
 const ENV = { GHL_WORKFLOW_ACTION_SECRET: "workflow-secret-for-tests" };
 process.env.GHL_WORKFLOW_ACTION_SECRET = ENV.GHL_WORKFLOW_ACTION_SECRET;
 process.env.WORKER_APP_BASE_URL ??= "https://www.actioneditor.com";
 process.env.WORKER_TOKEN_SECRET ??= "worker-secret-for-tests";
+process.env.CREDENTIALS_KEY ??= "credentials-key-for-tests";
+// Nothing here may reach a provider: a test that forgets its stand-in fails instead.
+globalThis.fetch = (async (url: unknown) => assert.fail(`a test asked ${String(url)}`)) as never;
 
 const BOB = "22222222-2222-4222-8222-222222222222";
 const ALICE = "11111111-1111-4111-8111-111111111111";
@@ -175,8 +184,13 @@ function hf(answers: Record<string, number>): { calls: Call[]; fetch: typeof fet
 test("connecting Hugging Face makes a private copy of our worker Space in their account, with a link code", async () => {
 	const { prepareWorkflowSpace, HF_WORKER_SPACE, spaceUrlFor, isWorkflowLinkCode } = await import("../integrations/highlevel-workflows/space");
 	const env = { WORKER_APP_BASE_URL: "https://www.actioneditor.com", WORKER_TOKEN_SECRET: "worker-secret-for-tests" };
+	const none = hf({});
+	const refused = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, none.fetch, { ...env, WORKER_APP_BASE_URL: undefined });
+	assert.match("error" in refused ? refused.error : "", /^A Space could not link to this site\. Set PUBLIC_APP_URL/);
+	assert.deepEqual(none.calls, [], "nothing is made in their account");
+	// Without the secret the connection is made all the same: steps keep files in it, and its Space works once the secret is set.
 	const made = hf({});
-	const out = await prepareWorkflowSpace({ token: "hf_secret_token", account: "acme", scope: "company", id: "co1" }, made.fetch, env);
+	const out = await prepareWorkflowSpace({ token: "hf_secret_token", account: "acme", scope: "company", id: "co1" }, made.fetch, { ...env, WORKER_TOKEN_SECRET: undefined });
 	assert.ok("details" in out);
 	assert.equal(made.calls[0].url, `https://huggingface.co/api/spaces/${HF_WORKER_SPACE}/duplicate`);
 	assert.equal(made.calls[0].auth, "Bearer hf_secret_token");
@@ -199,20 +213,35 @@ test("connecting Hugging Face makes a private copy of our worker Space in their 
 	const loc = hf({});
 	await prepareWorkflowSpace({ token: "t", account: "acme", scope: "location", id: "LOC-123" }, loc.fetch, env);
 	assert.equal((loc.calls[0].body as { repository: string }).repository, "acme/action-editor-workflows-loc123");
+	// So has this site's own, for paid runs: its owner's agency may be connected with the same account.
+	const house = hf({});
+	const ours = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: WORKFLOW_HOUSE }, house.fetch, env);
+	assert.equal((house.calls[0].body as { repository: string }).repository, "acme/action-editor-workflows-house");
+	assert.ok("details" in ours);
+	assert.deepEqual([ours.details.space, ours.details.machine], ["acme/action-editor-workflows-house", "wf-hfspace-c-house"]);
 
-	// Theirs from an earlier connection: a new code, then a restart.
+	// Theirs from an earlier connection, maybe with another site: this site's address before the new code, then a restart.
 	const again = hf({ "/duplicate": 409 });
-	const refreshed = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, again.fetch, env);
+	const refreshed = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, again.fetch, { ...env, WORKER_APP_BASE_URL: "https://video.example.com" });
 	assert.ok("details" in refreshed);
-	assert.deepEqual(
-		again.calls.map((c) => `${c.method} ${c.url.replace("https://huggingface.co/api", "")}`),
-		[
-			`POST /spaces/${HF_WORKER_SPACE}/duplicate`,
-			"POST /spaces/acme/action-editor-workflows/secrets",
-			"POST /spaces/acme/action-editor-workflows/variables",
-			"POST /spaces/acme/action-editor-workflows/restart",
-		],
-	);
+	const said = (calls: Call[]) => calls.map((c) => `${c.method} ${c.url.replace("https://huggingface.co/api/spaces/", "")}${c.body?.key ? ` ${c.body.key}` : ""}`);
+	const steps = [
+		`POST ${HF_WORKER_SPACE}/duplicate`,
+		"POST acme/action-editor-workflows/variables AE_APP_URL",
+		"POST acme/action-editor-workflows/secrets AE_API_KEY",
+		"POST acme/action-editor-workflows/variables HF_MIRROR_BASE",
+		"POST acme/action-editor-workflows/restart",
+	];
+	assert.deepEqual(said(again.calls), steps);
+	assert.equal(again.calls[1].body?.value, "https://video.example.com");
+	// Neither is kept half done: the person reads that the connection was not made. Without the address no code is sent.
+	for (const [refuses, asked] of [["/variables", 2], ["/secrets", 3]] as const) {
+		const stuck = hf({ "/duplicate": 409, [refuses]: 500 });
+		assert.deepEqual(await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, stuck.fetch, env), {
+			error: "Hugging Face answered 500 while making your Space. Try again in a minute.",
+		});
+		assert.deepEqual(said(stuck.calls), steps.slice(0, asked));
+	}
 
 	const readOnly = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, hf({ "/duplicate": 403 }).fetch, env);
 	assert.match((readOnly as { error: string }).error, /write access/);
@@ -221,39 +250,40 @@ test("connecting Hugging Face makes a private copy of our worker Space in their 
 });
 
 // A database with the two tables the link and the sweep use.
-function fakeDb(tables: Record<string, Record<string, unknown>[]>, refuses: (table: string) => boolean = () => false) {
+function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
 	const get = (row: Record<string, unknown>, col: string): unknown => {
-		const m = /^(\w+)->>(\w+)$/.exec(col);
+		const path = col.split(/->>?/);
 		// A row from before named keys is the scope's default connection.
-		if (!m) return col === "key_id" ? (row[col] ?? "") : row[col];
-		const obj = row[m[1]] as Record<string, unknown> | null;
-		return obj?.[m[2]] ?? null;
+		if (path.length === 1) return col === "key_id" ? (row[col] ?? "") : row[col];
+		return path.reduce<unknown>((at, name) => (at as Record<string, unknown> | null | undefined)?.[name], row) ?? null;
 	};
 	const from = (name: string) => {
 		const filters: Array<(r: Record<string, unknown>) => boolean> = [];
 		let patch: Record<string, unknown> | null = null;
 		let insert: Record<string, unknown> | null = null;
-		let gone = false;
-		const rows = () => (tables[name] ??= []).filter((r) => filters.every((f) => f(r)));
+		let sortBy = "";
+		let most: number | undefined;
+		const rows = () => {
+			const found = (tables[name] ??= []).filter((r) => filters.every((f) => f(r)));
+			if (sortBy) found.sort((a, b) => String(get(a, sortBy)).localeCompare(String(get(b, sortBy))));
+			return found.slice(0, most);
+		};
 		const q = {
 			select: () => q,
+			like: (c: string, pattern: string) => (filters.push((r) => String(get(r, c) ?? "").startsWith(pattern.replace(/%$/, ""))), q),
+			order: (c: string) => ((sortBy = c), q),
 			eq: (c: string, v: unknown) => (filters.push((r) => get(r, c) === v), q),
 			neq: (c: string, v: unknown) => (filters.push((r) => get(r, c) !== v), q),
 			is: (c: string, v: unknown) => (filters.push((r) => (get(r, c) ?? null) === v), q),
 			not: (c: string, _op: string, _v: unknown) => (filters.push((r) => get(r, c) != null), q),
-			in: (c: string, vs: unknown[]) => (filters.push((r) => vs.includes(get(r, c))), q),
-			order: () => q,
-			limit: () => q,
+			limit: (n: number) => ((most = n), q),
 			update: (p: Record<string, unknown>) => ((patch = p), q),
 			insert: (p: Record<string, unknown>) => ((insert = p), q),
-			delete: () => ((gone = true), q),
 			maybeSingle: async () => ({ data: rows()[0] ?? null, error: null }),
 			then: (ok: (v: { data: unknown; error: null }) => unknown, no?: (e: unknown) => unknown) => {
 				try {
-					if (refuses(name)) return Promise.resolve(ok({ data: null, error: { message: "database away" } as never }));
 					if (insert) tables[name].push({ ...insert });
 					else if (patch) for (const r of rows()) Object.assign(r, patch);
-					else if (gone) tables[name] = rows().length ? tables[name].filter((r) => !rows().includes(r)) : tables[name];
 					return Promise.resolve(ok({ data: insert || patch ? null : rows(), error: null }));
 				} catch (e) {
 					return no ? Promise.resolve(no(e)) : Promise.reject(e);
@@ -268,7 +298,7 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>, refuses: (tab
 test("the Space links with its code as the scope's workflow machine, with no owner; a wrong code links nothing", async () => {
 	const { prepareWorkflowSpace, linkWorkflowSpace } = await import("../integrations/highlevel-workflows/space");
 	const made = hf({});
-	const out = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, made.fetch, { WORKER_APP_BASE_URL: "https://www.actioneditor.com", WORKER_TOKEN_SECRET: "worker-secret-for-tests" });
+	const out = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, made.fetch);
 	assert.ok("details" in out);
 	const code = (made.calls[0].body as { secrets: { value: string }[] }).secrets[0].value;
 	const tables: Record<string, Record<string, unknown>[]> = {
@@ -290,32 +320,203 @@ test("the Space links with its code as the scope's workflow machine, with no own
 	assert.equal(row.control_token, linked.controlToken);
 	assert.equal((tables.ghl_workflow_backends[0].details as Record<string, string>).spaceUrl, "https://acme-renamed.hf.space", "its own address, for waking it");
 
-	// A restart links again with the same token.
-	const again = await linkWorkflowSpace(db, code, null);
+	// A restart links again with the same token, also on a site without WORKER_TOKEN_SECRET: no new code would help it.
+	const secret = process.env.WORKER_TOKEN_SECRET;
+	delete process.env.WORKER_TOKEN_SECRET;
+	const again = await linkWorkflowSpace(db, code, null).finally(() => {
+		process.env.WORKER_TOKEN_SECRET = secret;
+	});
 	assert.equal(again?.controlToken, linked.controlToken);
 	assert.equal(tables.worker_instances.length, 1);
 });
 
+const MIN = 60_000;
+const iso = (ms: number) => new Date(ms).toISOString();
+const HOUSE_SPACE = workflowMachineId("company", WORKFLOW_HOUSE);
+/** A step's job that waits for a Space. */
+const waits = (id: string, waitedMs: number, machine = SPACE, over: { stampedAt?: number; args?: Row } = {}): Row => ({
+	id,
+	status: "pending",
+	created_at: iso(NOW - waitedMs),
+	args: { templateId: "t1", ...workflowMachineArgs(machine, BOB, over.stampedAt ?? NOW), ...over.args },
+});
+/** A scope's connected Space. `quietSince`: when upkeep found it silent. */
+const connected = (machine = SPACE, quietSince?: number) => {
+	const company = machine === HOUSE_SPACE ? WORKFLOW_HOUSE : machine.replace(/^wf-hfspace-c-/, "");
+	return sealedConnection("huggingface", { machine, space: "acme/action-editor-workflows", ...(quietSince === undefined ? {} : { quietSince: String(quietSince) }) }, { company });
+};
+const spaceMachine = (over: Row = {}): Row => ({ instance_id: SPACE, provider: "hf_space", status: "ready", enabled: true, last_seen_at: iso(NOW - 5_000), ...over });
+const byId = (tables: Tables) => Object.fromEntries(tables.mcp_jobs.map((j) => [j.id, j]));
+
 test("a stamped job waits for its sleeping Space and wakes it; after 20 minutes it fails, never handed to our boxes", async () => {
 	const { sweepWorkflowSpaceJobs, SPACE_START_WAIT_MS } = await import("../integrations/highlevel-workflows/space");
-	const tables: Record<string, Record<string, unknown>[]> = {
+	const tables: Tables = {
 		mcp_jobs: [
-			{ id: "young", status: "pending", created_at: new Date(NOW - 60_000).toISOString(), args: stamped() },
-			{ id: "old", status: "pending", created_at: new Date(NOW - SPACE_START_WAIT_MS - 1).toISOString(), args: stamped() },
-			{ id: "plain", status: "pending", created_at: new Date(NOW - SPACE_START_WAIT_MS - 1).toISOString(), args: {} },
+			waits("young", MIN),
+			waits("old", SPACE_START_WAIT_MS + 1),
+			waits("paid", SPACE_START_WAIT_MS + 1, HOUSE_SPACE),
+			{ id: "plain", status: "pending", created_at: iso(NOW - SPACE_START_WAIT_MS - 1), args: {} },
 		],
 		worker_instances: [],
+		ghl_workflow_backends: [await connected(SPACE, NOW - 5 * MIN), await connected(HOUSE_SPACE, NOW - 5 * MIN)],
 	};
 	const woken: string[] = [];
-	const out = await sweepWorkflowSpaceJobs(fakeDb(tables), NOW, async (id) => woken.push(id));
-	assert.deepEqual(out, { waiting: 2, failed: 1 });
-	const byId = Object.fromEntries(tables.mcp_jobs.map((j) => [j.id, j]));
-	assert.equal(byId.old.status, "error");
-	assert.match(String(byId.old.error), /Hugging Face Space for HighLevel workflows did not start within 20 minutes/);
-	assert.equal(byId.young.status, "pending");
-	assert.equal(byId.plain.status, "pending", "other jobs are not this sweep's");
+	const out = await sweepWorkflowSpaceJobs(workflowDb(tables), NOW, async (id) => woken.push(id));
+	assert.deepEqual(out, { waiting: 3, failed: 2 });
+	const { old, paid, young, plain } = byId(tables);
+	assert.equal(old.status, "error");
+	assert.match(String(old.error), /^Your Hugging Face Space for HighLevel workflows did not start within 20 minutes\. Open it on huggingface\.co/);
+	// A paid run's reader has no Space to open.
+	assert.deepEqual([paid.status, paid.error], ["error", "Action Editor's machines are not available right now. Nothing was charged."]);
+	assert.equal(young.status, "pending");
+	assert.equal(plain.status, "pending", "other jobs are not this sweep's");
 	assert.deepEqual(woken, [SPACE]);
-	assert.equal((byId.old.args as Record<string, unknown>).__instanceId, SPACE, "the pin was never removed");
+	assert.equal((old.args as Row).__instanceId, SPACE, "the pin was never removed");
+});
+
+test("a Space that was told to be quiet is up: nobody restarts it for a step that waits", async () => {
+	const { sweepWorkflowSpaceJobs } = await import("../integrations/highlevel-workflows/space");
+	for (const [quietUntil, restarted] of [
+		[NOW + MIN, []],
+		[NOW - 2 * MIN, [SPACE]],
+	] as const) {
+		const tables: Tables = {
+			mcp_jobs: [waits("s", MIN)],
+			worker_instances: [spaceMachine({ last_seen_at: iso(NOW - 4 * MIN), quiet_until: iso(quietUntil) })],
+			ghl_workflow_backends: [await connected()],
+		};
+		const woken: string[] = [];
+		await sweepWorkflowSpaceJobs(workflowDb(tables), NOW, async (id) => woken.push(id));
+		assert.deepEqual([woken, tables.mcp_jobs[0].status], [restarted, "pending"]);
+	}
+});
+
+test("no scope's long line hides the waiting steps of another scope's Space", async () => {
+	const { sweepWorkflowSpaceJobs, SPACE_START_WAIT_MS } = await import("../integrations/highlevel-workflows/space");
+	const other = workflowMachineId("company", "co2");
+	const tables: Tables = {
+		mcp_jobs: [
+			...Array.from({ length: 1_100 }, (_, i) => waits(`line${i}`, 15 * MIN)),
+			...Array.from({ length: 250 }, (_, i) => waits(`pool${i}`, 60 * MIN, workflowPoolId("clore", "editor", "company", "co1"))),
+			waits("new", MIN, other),
+			waits("late", SPACE_START_WAIT_MS, HOUSE_SPACE),
+		],
+		worker_instances: [spaceMachine()],
+		ghl_workflow_backends: [await connected(), await connected(other), await connected(HOUSE_SPACE, NOW - 5 * MIN)],
+	};
+	const woken: string[] = [];
+	// The late one is the oldest, so its line is read first; the other scope's comes after a full read.
+	assert.deepEqual(await sweepWorkflowSpaceJobs(workflowDb(tables), NOW, async (id) => woken.push(id)), { waiting: 1_001, failed: 1 });
+	assert.deepEqual(woken, [other]);
+	assert.ok(tables.mcp_jobs.every((j) => j.id === "late" || j.status === "pending"));
+});
+
+test("the 20 minutes count from the second try, and from when the Space was last heard from", async () => {
+	const { sweepWorkflowSpaceJobs } = await import("../integrations/highlevel-workflows/space");
+	/** What becomes of a step that has waited for 35 minutes. */
+	const after = async (over: { machine?: Row; requeuedAt?: number; quietSince?: number; at?: number }) => {
+		const tables: Tables = {
+			mcp_jobs: [waits("s", 35 * MIN, SPACE, { args: over.requeuedAt === undefined ? {} : { __requeuedAt: over.requeuedAt } })],
+			worker_instances: over.machine ? [spaceMachine(over.machine)] : [],
+			ghl_workflow_backends: [await connected(SPACE, over.quietSince)],
+		};
+		await sweepWorkflowSpaceJobs(workflowDb(tables), over.at ?? NOW, async () => undefined);
+		return tables.mcp_jobs[0].status;
+	};
+	const quiet = { quietSince: NOW - 5 * MIN };
+	assert.equal(await after(quiet), "error");
+	assert.equal(await after({ ...quiet, requeuedAt: NOW - 2 * MIN }), "pending", "its Space was lost, and it was put back");
+	assert.equal(await after({ ...quiet, machine: { last_seen_at: iso(NOW - 6 * MIN) } }), "pending", "it restarts");
+	assert.equal(await after({ ...quiet, machine: { last_seen_at: iso(NOW - 25 * MIN) } }), "error");
+	assert.equal(await after({ ...quiet, machine: { last_seen_at: iso(NOW - 25 * MIN), quiet_until: iso(NOW - 22 * MIN) } }), "error");
+	assert.equal(await after({ ...quiet, machine: { last_seen_at: iso(NOW - 25 * MIN), quiet_until: iso(NOW - 6 * MIN) } }), "pending", "it was told to be quiet until then");
+	// A Space that was turned off goes on reporting, and takes nothing.
+	assert.equal(await after({ ...quiet, machine: { enabled: false } }), "error");
+});
+
+test("a Space silent while this site was away gets three minutes to report before a step fails", async () => {
+	const { sweepWorkflowSpaceJobs, SPACE_QUIET_MS } = await import("../integrations/highlevel-workflows/space");
+	const tables: Tables = {
+		mcp_jobs: [waits("s", 50 * MIN)],
+		// The last thing found silent was weeks ago, and it has reported since.
+		worker_instances: [spaceMachine({ last_seen_at: iso(NOW - 40 * MIN) })],
+		ghl_workflow_backends: [await connected(SPACE, NOW - 30 * 24 * 60 * MIN)],
+	};
+	const pass = (now: number) => sweepWorkflowSpaceJobs(workflowDb(tables), now, async () => undefined);
+	await pass(NOW);
+	assert.equal(tables.mcp_jobs[0].status, "pending");
+	assert.equal((tables.ghl_workflow_backends[0].details as Row).quietSince, String(NOW));
+	await pass(NOW + SPACE_QUIET_MS - 1_000);
+	assert.equal(tables.mcp_jobs[0].status, "pending");
+	const back = structuredClone(tables);
+	await pass(NOW + SPACE_QUIET_MS);
+	assert.equal(tables.mcp_jobs[0].status, "error");
+	// It reports in time: nothing fails, then or when it is silent once more.
+	back.worker_instances[0].last_seen_at = iso(NOW + SPACE_QUIET_MS - 1_000);
+	await sweepWorkflowSpaceJobs(workflowDb(back), NOW + SPACE_QUIET_MS, async () => undefined);
+	await sweepWorkflowSpaceJobs(workflowDb(back), NOW + SPACE_QUIET_MS + 5 * MIN, async () => undefined);
+	assert.equal(back.mcp_jobs[0].status, "pending");
+	// What an admin saves meanwhile is not written over.
+	const saved = structuredClone(back);
+	(saved.ghl_workflow_backends[0].details as Row).quietSince = "0";
+	await sweepWorkflowSpaceJobs(
+		workflowDb(saved, {
+			before: (q) => {
+				if (q.op === "update" && q.table === "ghl_workflow_backends") saved.ghl_workflow_backends[0].updated_at = iso(NOW + 1);
+			},
+		}),
+		NOW + 60 * MIN,
+		async () => undefined,
+	);
+	assert.equal((saved.ghl_workflow_backends[0].details as Row).quietSince, "0");
+});
+
+test("a step ends when its day is over though the Space is up, and when Hugging Face was disconnected", async () => {
+	const { sweepWorkflowSpaceJobs } = await import("../integrations/highlevel-workflows/space");
+	const DAY = WORKFLOW_STAMP_TTL_MS;
+	const up: Tables = { mcp_jobs: [waits("turn", DAY - MIN, SPACE, { stampedAt: NOW - DAY + MIN }), waits("over", DAY + 1, SPACE, { stampedAt: NOW - DAY - 1 })], worker_instances: [spaceMachine()], ghl_workflow_backends: [await connected()] };
+	assert.deepEqual(await sweepWorkflowSpaceJobs(workflowDb(up), NOW, async () => assert.fail("it is up")), { waiting: 2, failed: 1 });
+	assert.equal(byId(up).turn.status, "pending");
+	assert.match(String(byId(up).over.error), /waited a day for your Hugging Face Space/);
+	const gone: Tables = { mcp_jobs: [waits("young", 19 * MIN), waits("old", 20 * MIN)], worker_instances: [spaceMachine({ enabled: false })], ghl_workflow_backends: [] };
+	assert.equal((await sweepWorkflowSpaceJobs(workflowDb(gone), NOW, async () => assert.fail("nothing to wake"))).failed, 1);
+	assert.equal(byId(gone).young.status, "pending", "a key that is being replaced is gone for a moment too");
+	assert.match(String(byId(gone).old.error), /^Hugging Face was disconnected before its Space took this step/);
+});
+
+test("Spaces are woken side by side, and one that cannot be woken is no trouble for the rest", async () => {
+	const { sweepWorkflowSpaceJobs } = await import("../integrations/highlevel-workflows/space");
+	const other = workflowMachineId("company", "co2");
+	const tables: Tables = { mcp_jobs: [waits("a", MIN), waits("b", MIN, other)], worker_instances: [], ghl_workflow_backends: [await connected(), await connected(other)] };
+	let both: (() => void) | undefined;
+	const second = new Promise<void>((done) => (both = done));
+	const woken: string[] = [];
+	const out = await sweepWorkflowSpaceJobs(workflowDb(tables), NOW, async (id) => {
+		woken.push(id);
+		if (woken.length === 2) both?.();
+		await second;
+		throw new Error("no answer");
+	});
+	assert.deepEqual([out, woken.sort()], [{ waiting: 2, failed: 0 }, [SPACE, other]]);
+	await assert.rejects(sweepWorkflowSpaceJobs(workflowDb(tables, { fail: (q) => q.table === "ghl_workflow_backends" && "away" }), NOW + 60 * MIN, async () => undefined), /not read/, "nothing fails on what could not be read");
+	assert.deepEqual(tables.mcp_jobs.map((j) => j.status), ["pending", "pending"]);
+});
+
+test("a database that does not answer is no refusal: the Space's pause is not taken as done, and its link is tried again", async () => {
+	const { linkWorkflowSpace, pauseWorkflowSpace } = await import("../integrations/highlevel-workflows/space");
+	const { linkPoolReplica } = await import("../integrations/highlevel-workflows/pool");
+	const away = (table: string) => workflowDb({ ghl_workflow_backends: [], worker_instances: [] }, { fail: (q) => q.table === table && "away" });
+	assert.equal(await pauseWorkflowSpace(away("ghl_workflow_backends"), "company", "co1", (async () => assert.fail("asked")) as never), false, "its connection is kept, and pausing is tried again");
+	assert.equal(await pauseWorkflowSpace(away("none"), "company", "co1"), true, "no Space to pause");
+	const code = `aewf_${"x".repeat(30)}`;
+	await assert.rejects(linkWorkflowSpace(away("ghl_workflow_backends"), code, null), /away/);
+	await assert.rejects(linkPoolReplica(away("ghl_workflow_backends"), code, "3f2a1b9c00004000"), /away/);
+	const known: Tables = { ghl_workflow_backends: [{ ...(await connected()), details: { machine: SPACE, linkHash: createHash("sha256").update(code).digest("hex") } }], worker_instances: [] };
+	await assert.rejects(linkWorkflowSpace(workflowDb(known, { fail: (q) => q.table === "worker_instances" && "away" }), code, null), /away/);
+	assert.equal(known.worker_instances.length, 0, "no second control token for a machine that may have one");
+	// The route says so, and the Space's start asks again after anything but a refusal.
+	assert.match(readSource("app/api/worker/own-cloud-link/route.ts"), /status: 503/);
+	assert.match(readSource("workers/browser-editor-space/entry.sh"), /curl -fsS --retry 8 /);
 });
 
 test("AI images and video: the studio route opens the scope's Hugging Face sign-in for its own Space's machine only", async () => {
@@ -402,6 +603,26 @@ test("a scope's CPU Space is handed its own workflow's voice, transcripts and re
 	}
 });
 
+test("a person's own CPU Space makes built-in voices for its owner, when the job is held for it", () => {
+	const OWN = `hfspace-${BOB}`;
+	const own = (over: Record<string, unknown> = {}) => cpuMachine({ instanceId: OWN, dedicatedUserId: BOB, ...over });
+	const plain = { text: "Hello", voiceId: "af_heart" };
+	const held = holdArgs(plain, OWN, NOW);
+	const full = cpuMachine({ instanceId: "clore-1", provider: "clore", llmTier: "qwen9b", features: { llm_qwen9b: "pass", tts_kokoro: "pass", stt_whisper: "pass" } });
+	assert.equal(offered(own(), "ai_preview_voice", held), true);
+	assert.equal(offered(own(), "ai_preview_voice", plain), false, "not held for it");
+	assert.equal(offered(own({ dedicatedUserId: "someone-else" }), "ai_preview_voice", held), false);
+	assert.equal(offered(own(), "ai_preview_voice", { ...held, voiceId: "clone:0b9b1a2e-0000-4000-8000-000000000000" }), false, "a cloned voice needs a graphics card");
+	assert.equal(offered(full, "ai_preview_voice", held), false, "held for the Space");
+	// The lane tables say the same.
+	assert.ok(runnerKindsFor("ai_preview_voice", held).includes("box_chrome_light"));
+	assert.ok(!runnerKindsFor("ai_preview_voice", { ...held, voiceId: "clone:x" }).includes("box_chrome_light"));
+	const live = liveRunnerKinds([own()], [], NOW);
+	const servedFor = (userId: string, args: Record<string, unknown>) => toolHasLiveRunner("ai_preview_voice", args, live, { userId, createdAt: NOW });
+	assert.deepEqual([servedFor(BOB, held), servedFor(BOB, plain)], [true, true]);
+	assert.deepEqual([servedFor(BOB, { ...plain, voiceId: "clone:x" }), servedFor("someone-else", plain)], [false, false]);
+});
+
 test("nothing widens for other light machines, or for a cloned voice", () => {
 	const plain = { text: "Hello", voiceId: "af_heart" };
 	const clone = { ...stamped(), text: "Hello", voiceId: "clone:0b9b1a2e-0000-4000-8000-000000000000" };
@@ -428,6 +649,7 @@ test("named keys: each has its own Space, machine, sealed token and saved-files 
 	assert.equal(workflowMachineId("company", id), `wf-hfspace-c-co1-k${KEY}`);
 	assert.equal(workflowSpaceRepo("acme", "company", id), `acme/action-editor-workflows-k${KEY}`);
 	assert.notEqual(workflowSpaceRepo("acme", "company", id), workflowSpaceRepo("acme", "company", "co1"));
+	assert.equal(workflowSpaceRepo("acme", "company", keyedScopeId(WORKFLOW_HOUSE, KEY)), `acme/action-editor-workflows-house-k${KEY}`);
 
 	const row = (keyId: string, token: string) => ({
 		company_id: "co1",
@@ -459,52 +681,156 @@ test("named keys: each has its own Space, machine, sealed token and saved-files 
 	assert.ok(paused.some((u) => u.includes(`-k${KEY}/pause`)));
 });
 
-test("a Hugging Face account that is replaced or removed keeps no key to the scope's machine", async () => {
-	process.env.CREDENTIALS_KEY ??= "credentials-key-for-tests";
-	const { linkWorkflowSpace } = await import("../integrations/highlevel-workflows/space");
-	const { saveWorkflowBackend } = await import("../integrations/highlevel-workflows/settings");
-	const tables: Record<string, Record<string, unknown>[]> = {
-		ghl_locations: [{ id: "l1", location_id: "loc1", connection_id: "c1", user_id: BOB, is_active: true }],
-		ghl_connections: [{ id: "c1", user_id: BOB, company_id: "co1" }],
-		ghl_connection_users: [],
-		ghl_workflow_backends: [],
-		worker_instances: [],
-	};
-	let away = false;
-	const db = fakeDb(tables, (table) => away && table === "worker_instances");
-	const names: Record<string, string> = { hf_acmeacmeacmeacmeacmeacmeacmeac: "acme", hf_otherotherotherotherotherother: "other" };
-	let code = "";
-	const fetchImpl = (async (url: string, init?: RequestInit) => {
-		if (String(url).endsWith("/duplicate")) code = (JSON.parse(String(init?.body)) as { secrets: { value: string }[] }).secrets[0].value;
+// The last one in this file: the settings, once read, stay so.
+test("a step is not refused for want of an address while this server could not read its settings: the address may be one of them", async () => {
+	const { loadBackendRows } = await import("../integrations/highlevel-workflows/backend-store");
+	const db = fakeTables({ ghl_workflow_backends: [await sealedConnection("huggingface", {})] }).client;
+	const wait = async () => (await loadBackendRows(db, "co1", "loc1"))[0].wait;
+	const address = process.env.WORKER_APP_BASE_URL;
+	delete process.env.WORKER_APP_BASE_URL;
+	try {
+		assert.deepEqual([siteSettingsLoaded(), await wait()], [false, undefined]);
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
+		assert.match(String(await wait()), /until its owner sets PUBLIC_APP_URL/);
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, address: "https://video.example.com" });
+		assert.equal(await wait(), undefined);
+	} finally {
+		process.env.WORKER_APP_BASE_URL = address;
+	}
+});
+
+/** Hugging Face with an account for each token; `pause` is what it answers to a pause. */
+function hfAccounts(accounts: Record<string, string>, pause = 200) {
+	const calls: Call[] = [];
+	const f = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = String(input).replace("https://huggingface.co/api/", "");
 		const token = (new Headers(init?.headers).get("authorization") ?? "").replace("Bearer ", "");
-		return Response.json({ name: names[token], isPro: true, auth: { accessToken: { role: "write" } } });
+		calls.push({ url, method: init?.method ?? "GET", body: init?.body ? (JSON.parse(String(init.body)) as Record<string, unknown>) : null, auth: token });
+		if (url.endsWith("/pause")) return new Response("{}", { status: pause });
+		return Response.json({ name: accounts[token], isPro: true, auth: { accessToken: { role: "write" } } });
 	}) as typeof fetch;
-	const agencyAdmin = { role: "admin", type: "agency", companyId: "co1", activeLocation: "loc1" };
-	const save = (token: string | null) => saveWorkflowBackend("loc1", agencyAdmin, { scope: "company", provider: "huggingface", values: token ? { token } : null } as never, BOB, db, fetchImpl);
-	const [ACME, OTHER] = Object.keys(names);
+	return {
+		fetch: f,
+		/** The link code of the Space that was made last. */
+		code: () => String((calls.findLast((c) => c.url.endsWith("/duplicate"))?.body?.secrets as { value: string }[])[0].value),
+		paused: () => calls.filter((c) => c.url.endsWith("/pause")).map((c) => `${c.url} ${c.auth}`),
+	};
+}
+const [ACME_TOKEN, OTHER_TOKEN] = ["hf_acmeacmeacmeacmeacmeacmeacmeac", "hf_otherotherotherotherotherother"];
+
+/** A scope whose Space in the account "acme" is linked. */
+async function linkedSpace(id = "co1", over: { pause?: number; hooks?: DbHooks } = {}) {
+	const { saveScopeBackend } = await import("../integrations/highlevel-workflows/settings");
+	const { linkWorkflowSpace } = await import("../integrations/highlevel-workflows/space");
+	const tables: Tables = { ghl_workflow_backends: [], worker_instances: [] };
+	const db = workflowDb(tables, over.hooks);
+	const site = hfAccounts({ [ACME_TOKEN]: "acme", [OTHER_TOKEN]: "other" }, over.pause);
+	const save = (values: Row | null) => saveScopeBackend(db, { scope: { scope: "company", id }, name: null }, "huggingface", values, BOB, site.fetch, null);
+	const link = (code: string, url: string | null = null) => linkWorkflowSpace(db, code, url);
+	assert.equal(await save({ token: ACME_TOKEN }), null);
+	const code = site.code();
+	const linked = await link(code, "https://acme-one.hf.space");
+	assert.ok(linked);
 	const machine = () => tables.worker_instances[0];
+	assert.deepEqual([tables.worker_instances.length, machine().enabled, machine().control_token], [1, true, linked.controlToken]);
+	return { tables, site, save, link, machine, code, token: linked.controlToken };
+}
 
-	assert.equal(await save(ACME), null);
-	const first = await linkWorkflowSpace(db, code, null);
-	assert.ok(first);
-	assert.equal((await linkWorkflowSpace(db, code, null))?.controlToken, first.controlToken, "a restart keeps its key");
+for (const [whose, id, repo] of [
+	["an agency's", "co1", "acme/action-editor-workflows"],
+	["this site's own", WORKFLOW_HOUSE, "acme/action-editor-workflows-house"],
+]) {
+	test(`another Hugging Face account: ${whose} earlier Space loses its key and its code and is paused; the new one starts with a key of its own`, async () => {
+		const { site, save, link, machine, code, token } = await linkedSpace(id);
+		assert.equal(await save({ token: OTHER_TOKEN }), null);
+		assert.deepEqual([machine().enabled, machine().status], [false, "terminated"], "off until the new account's Space links");
+		assert.notEqual(machine().control_token, token, "what the first account's Space knows is refused from now on");
+		assert.ok(String(machine().control_token).length >= 24, "and never empty: then the site's shared key would count");
+		assert.equal(await link(code, "https://acme-one.hf.space"), null, "its code links nothing any more");
+		assert.equal(machine().enabled, false);
+		assert.deepEqual(site.paused(), [`spaces/${repo}/pause ${ACME_TOKEN}`], "in the first account, with that account's token");
 
-	// Another account: the first one's Space is told nothing, and what it knows is refused from now on.
-	const firstCode = code;
-	assert.equal(await save(OTHER), null);
-	assert.deepEqual([machine().enabled, machine().status, machine().control_token === first.controlToken], [false, "terminated", false]);
-	assert.ok(String(machine().control_token).length >= 24, "never empty: then the site's shared key would count");
-	assert.equal(await linkWorkflowSpace(db, firstCode, null), null);
-	const second = await linkWorkflowSpace(db, code, null);
-	assert.ok(second);
-	assert.deepEqual([machine().enabled, machine().status, machine().control_token, second.controlToken === first.controlToken], [true, "provisioning", second.controlToken, false]);
+		const fresh = await link(site.code(), "https://other-two.hf.space");
+		assert.ok(fresh);
+		assert.notEqual(fresh.controlToken, token);
+		assert.deepEqual([machine().enabled, machine().status, machine().control_token], [true, "provisioning", fresh.controlToken]);
+		assert.equal((await link(site.code()))?.controlToken, fresh.controlToken, "a restart keeps its key");
+	});
+}
 
-	// Removed; and never said to be done while the key still counts.
+test("the same Hugging Face account connected again: a new key for its Space, and nothing is paused", async () => {
+	const { site, save, link, machine, code, token } = await linkedSpace();
+	assert.equal(await save({ token: ACME_TOKEN }), null);
+	assert.deepEqual([site.paused(), machine().enabled], [[], false]);
+	assert.equal(await link(code), null);
+	const again = await link(site.code());
+	assert.ok(again);
+	assert.deepEqual([again.controlToken !== token, machine().enabled, machine().control_token], [true, true, again.controlToken]);
+});
+
+test("Remove pauses the Space in their account; when Hugging Face does not confirm it, the connection is gone all the same and the Space is named", async () => {
+	const ok = await linkedSpace();
+	assert.equal(await ok.save(null), null);
+	assert.deepEqual([ok.site.paused(), ok.tables.ghl_workflow_backends, ok.machine().enabled], [[`spaces/acme/action-editor-workflows/pause ${ACME_TOKEN}`], [], false]);
+	assert.notEqual(ok.machine().control_token, ok.token);
+	assert.equal(await ok.link(ok.code), null);
+
+	const unsure = await linkedSpace("co1", { pause: 500 });
+	assert.equal(
+		await unsure.save(null),
+		"Hugging Face is disconnected and its Space gets no more work, but Hugging Face did not confirm that the Space is paused. If it runs on paid hardware, pause it there: huggingface.co/spaces/acme/action-editor-workflows",
+	);
+	assert.deepEqual([unsure.tables.ghl_workflow_backends, unsure.machine().enabled], [[], false]);
+});
+
+test("a Space that could not be turned off here: Remove leaves the connection, a new account is told to connect again", async () => {
+	let away = false;
+	const hooks: DbHooks = { fail: (q) => away && q.table === "worker_instances" && q.op === "update" && "database away" };
+	const kept = await linkedSpace("co1", { hooks });
 	away = true;
-	assert.match(String(await save(null)), /^Hugging Face is still connected/);
-	assert.equal(tables.ghl_workflow_backends.length, 1);
-	assert.match(String(await save(ACME)), /^The account is saved, but .* Connect the same account again/);
+	assert.match(String(await kept.save(null)), /^Hugging Face is still connected: /);
+	assert.deepEqual([kept.tables.ghl_workflow_backends.length, kept.site.paused(), kept.machine().enabled], [1, [], true]);
+
+	assert.match(String(await kept.save({ token: OTHER_TOKEN })), /^Hugging Face is connected, but .*Connect the same account again in a minute\.$/);
+	assert.deepEqual([(kept.tables.ghl_workflow_backends[0].details as Row).space, kept.machine().control_token], ["other/action-editor-workflows", kept.token]);
+	assert.deepEqual(kept.site.paused(), [`spaces/acme/action-editor-workflows/pause ${ACME_TOKEN}`], "paused now: its token is replaced, so nothing can do it later");
 	away = false;
-	assert.equal(await save(null), null);
-	assert.deepEqual([tables.ghl_workflow_backends, machine().enabled, machine().control_token === second.controlToken], [[], false, false]);
+	assert.equal(await kept.save({ token: OTHER_TOKEN }), null);
+	assert.notEqual(kept.machine().control_token, kept.token, "connecting it again shuts the first Space out");
+});
+
+test("two agencies on this site with one Hugging Face account: each gets a Space of its own", async () => {
+	const { saveScopeBackend } = await import("../integrations/highlevel-workflows/settings");
+	const { linkWorkflowSpace } = await import("../integrations/highlevel-workflows/space");
+	const tables: Tables = { ghl_workflow_backends: [], worker_instances: [] };
+	/** The next read of the connections that fails: the first one is of the agency's own. */
+	let fails = 0;
+	const db = workflowDb(tables, { fail: (q) => fails > 0 && q.table === "ghl_workflow_backends" && q.op === "select" && --fails === 0 && "database away" });
+	const site = hfAccounts({ [ACME_TOKEN]: "acme" });
+	const save = (id: string, token: string | null) => saveScopeBackend(db, { scope: { scope: "company", id }, name: null }, "huggingface", token ? { token } : null, BOB, site.fetch, null);
+	const spaceOf = (id: string) => (tables.ghl_workflow_backends.find((r) => r.company_id === id)?.details as Row | undefined)?.space;
+
+	assert.equal(await save("co1", ACME_TOKEN), null);
+	const first = site.code();
+	assert.equal(await save("Co-2xyz", ACME_TOKEN), null);
+	const second = site.code();
+	assert.deepEqual([spaceOf("co1"), spaceOf("Co-2xyz")], ["acme/action-editor-workflows", "acme/action-editor-workflows-co2xyz"]);
+	assert.equal((await linkWorkflowSpace(db, first, null))?.instanceId, workflowMachineId("company", "co1"));
+	assert.equal((await linkWorkflowSpace(db, second, null))?.instanceId, workflowMachineId("company", "Co-2xyz"));
+	// Each keeps its own, also when the other one is gone.
+	assert.equal(await save("co1", null), null);
+	assert.deepEqual(site.paused(), [`spaces/acme/action-editor-workflows/pause ${ACME_TOKEN}`]);
+	assert.equal(await save("Co-2xyz", ACME_TOKEN), null);
+	assert.deepEqual([spaceOf("Co-2xyz"), site.paused().length], ["acme/action-editor-workflows-co2xyz", 1]);
+
+	// As two connections from before may be: one Space in both, which works for one of them.
+	assert.equal(await save("co1", ACME_TOKEN), null);
+	(tables.ghl_workflow_backends.find((r) => r.company_id === "Co-2xyz")?.details as Row).space = "acme/action-editor-workflows";
+	assert.equal(await save("Co-2xyz", ACME_TOKEN), null);
+	assert.deepEqual([spaceOf("Co-2xyz"), site.paused().length], ["acme/action-editor-workflows-co2xyz", 1], "it moves to one of its own, and the other's goes on");
+
+	for (const at of [1, 2]) {
+		fails = at;
+		assert.match(String(await save("co3", ACME_TOKEN)), /^The key was not saved: .*database did not answer\. Try again in a minute\.$/, `read ${at}`);
+	}
 });

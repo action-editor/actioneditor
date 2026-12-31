@@ -5,7 +5,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ACTIONS, TRIGGERS } from "../integrations/highlevel-workflows/catalog";
+import { ACTIONS, PLATFORM_CHOICES, TRIGGERS } from "../integrations/highlevel-workflows/catalog";
 import {
 
 	ActionInputError,
@@ -30,6 +30,9 @@ import {
 	storageEvent,
 	upcomingEvent,
 } from "../integrations/highlevel-workflows/logic";
+import { normalizePlatform } from "../lib/posting/types";
+import { fakeRest } from "./helpers/fake-rest";
+import { fakeTables } from "./helpers/fake-tables";
 
 // Workflow actions sign their job stamps with this (lib/fleet/workflow-stamp.ts).
 process.env.GHL_WORKFLOW_ACTION_SECRET ??= "workflow-secret-for-tests";
@@ -129,6 +132,12 @@ test("filters: empty passes, lists match any, != excludes", () => {
 		),
 		false,
 	);
+	// An account is stored under one name for its platform, which need not be the choice's.
+	for (const { label, value } of PLATFORM_CHOICES) {
+		assert.equal(matchesFilters([{ field: "platform", operator: "==", value: [value] }], { platform: normalizePlatform(value) }), true, label);
+	}
+	assert.equal(matchesFilters([{ field: "platform", operator: "!=", value: "google" }], { platform: "google_business" }), false);
+	assert.equal(matchesFilters([{ field: "platform", operator: "==", value: "google" }], { platform: "tiktok" }), false);
 });
 
 const queueRow = (over: Partial<QueueRow>): QueueRow => ({
@@ -305,6 +314,12 @@ test("action forms become tool calls", () => {
 		planToolSteps("translate", { text: "Hi", languages: [{ value: "es" }, { value: "fr" }] }).map((s) => s.args.target),
 		["es", "fr"],
 	);
+	// Captions are asked for under the names the writer knows; one it never writes for is refused, not left out in silence.
+	const platforms = (named: unknown) => planToolSteps("write_social_copy", { videoId: "v", platforms: named })[0].args.platforms;
+	assert.deepEqual(platforms(["google", "threads", "Bluesky"]), ["google_business", "threads", "bluesky"]);
+	assert.deepEqual(platforms([{ value: "tiktok" }, { value: "myspace" }]), ["tiktok"]);
+	assert.equal(platforms([]), undefined);
+	assert.throws(() => platforms(["myspace"]), (e: Error) => e instanceof ActionInputError && /myspace/.test(e.message));
 	assert.throws(() => planToolSteps("render_template", {}), ActionInputError);
 	assert.throws(() => planToolSteps("review_video", { videoId: "v", decision: "maybe" }), ActionInputError);
 	assert.throws(() => planToolSteps("translate", { text: "Hi" }), ActionInputError);
@@ -341,6 +356,11 @@ test("tool outcomes read as done, running, limit or failed", () => {
 		caption: "D",
 		hashtags: "#a #b",
 	});
+	// The text of the platform the step named, not the General text the video had before.
+	const socialMeta = { general: { title: "Old", description: "Old text" }, platforms: [{ platform: "threads", title: "", description: "New text", tags: ["n"] }] };
+	assert.deepEqual(actionOutput("write_social_copy", { socialMeta, written: ["threads"] }, { videoId: "q", platforms: ["Threads", "x"] }), { videoId: "q", title: "", caption: "New text", hashtags: "#n" });
+	// It wrote none: the step passes on nothing, not the text the video had before.
+	assert.deepEqual(actionOutput("write_social_copy", { socialMeta, written: [] }, { videoId: "q" }), { videoId: "q", title: "", caption: "", hashtags: "" });
 	assert.equal(parseActionCall({ data: {}, extras: {} }), null);
 	assert.equal(parseActionCall({ data: { a: 1 }, extras: { locationId: "l", contactId: "c" } })?.contactId, "c");
 });
@@ -448,6 +468,11 @@ test("backends: which kinds an action needs, and which backend takes each", asyn
 	// Connected, but this build cannot run it there yet: refused, nothing sent elsewhere.
 	assert.match((pickBackends(["render"], [rows[0]], new Set()) as { refusal: string }).refusal, /not available yet/);
 	assert.match((pickBackends(["writing", "media"], [], runnable) as { refusal: string }).refusal, /writing \(an AI key\) and AI images and video/);
+	// A machine that cannot work for this site yet: the step is told why, whether it names the machine or not.
+	const waiting = [{ ...rows[0], wait: "No machine can work for this site yet." }];
+	for (const choice of [{}, { machine: { scope: "company" as const, provider: "clore" as const } }]) {
+		assert.deepEqual(pickBackends(["render"], waiting, runnable, choice), { refusal: "No machine can work for this site yet. Nothing was run." });
+	}
 	assert.deepEqual(pickBackends([], [], runnable), { picks: [] });
 
 	assert.equal(forwardingSite(rows), null);
@@ -522,6 +547,39 @@ test("actions: unknown key, unknown location, free plan", async () => {
 	const own = await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: fakeSupabase({}).supabase, locations: freeLoc, invoke, ...OWN });
 	assert.equal((own.body as { branchId: string }).branchId, "done");
 	assert.equal(ran, true);
+});
+
+test("actions: on a site with a name of its own a step's answers say that name", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { OwnKeyAccountError } = await import("../lib/llm/own-keys");
+	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } = await import("../lib/site/settings");
+	const reason = async (key: string, data: Record<string, unknown>, deps: Record<string, unknown> = {}, extras: Record<string, unknown> = {}) => {
+		const { data: typed, extras: from } = call(data);
+		const out = await handleActionCall(key, { data: typed, extras: { ...from, ...extras } }, { supabase: fakeSupabase(PAID).supabase, locations, ...deps } as never);
+		return String((out.body as Record<string, unknown>).reason);
+	};
+	const refusedKey = async () => {
+		throw new OwnKeyAccountError("key_refused", "no");
+	};
+	const answers = async () => [
+		await reason("render_template", { templateId: "t1" }),
+		await reason("render_template", { templateId: "t1", runOn: "company:huggingface" }),
+		await reason("render_template", { templateId: "t1", runOn: "company:huggingface" }, { backends: async () => [{ scope: "company", provider: "huggingface", status: "needs_reconnect" }] }),
+		await reason("render_template", { templateId: "t1", saveTo: "company:huggingface" }, OWN),
+		await reason("translate", { text: "Hi", languages: ["es"] }, { ...OWN, translate: refusedKey }),
+		await reason("write_social_copy", { videoId: "v1", platforms: ["myspace"] }, OWN),
+		await reason("render_template", { templateId: "t1" }, {}, { locationId: "other" }),
+		await reason("review_video", { videoId: "v1" }, { locations: async () => new Map([["loc1", { ...LOCATION, primaryUserId: null, userIds: new Set() }]]) }),
+	];
+	try {
+		const product = await answers();
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, name: "Example Video" });
+		const own = await answers();
+		assert.deepEqual(own.map((text) => text.replace("Example Video", "Action Editor")), product);
+		for (const [n, text] of own.entries()) assert.ok(text.includes("Example Video"), `${n}: ${text}`);
+	} finally {
+		setSiteSettingsSnapshot(SITE_SETTING_DEFAULTS);
+	}
 });
 
 test("actions: a monthly limit refuses the run on its Limit reached branch", async () => {
@@ -856,6 +914,98 @@ test("subscriptions get the events of their location's accounts, through their f
 	);
 });
 
+/**
+ * One agency with two clients. The app was installed for it by "boss", and "staff" was signed in in its own view.
+ * loc1's workflows run as "ana", and "bob" was signed in there too; loc2 has no account of its own, and "carl" was
+ * signed in there.
+ */
+const agencyWorld = (more: Record<string, Array<Record<string, unknown>>> = {}) => {
+	const signedIn = { bob: "loc1", carl: "loc2", staff: "" };
+	return fakeTables({
+		ghl_connections: [{ id: "c1", company_id: "co1", user_id: "boss", user_type: "Company", access_token: "at" }],
+		ghl_connection_users: ["boss", "ana", ...Object.keys(signedIn)].map((user_id) => ({ connection_id: "c1", user_id })),
+		ghl_subaccount_users: Object.entries(signedIn).map(([user_id, location_id]) => ({ company_id: location_id ? "" : "co1", location_id, user_id, created_at: "2026-01-01" })),
+		ghl_locations: [
+			{ id: "row1", location_id: "loc1", connection_id: "c1", user_id: "ana", is_active: true },
+			{ id: "row2", location_id: "loc2", connection_id: "c1", user_id: null, is_active: true },
+		],
+		users: ["boss", "staff", "ana", "bob", "carl", "gone"].map((id) => ({ id, email: `${id}@x.test` })),
+		...more,
+	});
+};
+
+test("a location's triggers fire for its own account and for those signed in there, not for another client of its agency", async (t) => {
+	const { fireEventNow, sweepWorkflowTriggers } = await import("../integrations/highlevel-workflows/sweep");
+	const target = "https://services.leadconnectorhq.com/workflows-marketplace/triggers/execute/";
+	const starts = (trigger_key: string) => ["loc1", "loc2"].map((location_id) => ({ subscription_id: `${trigger_key}@${location_id}`, location_id, company_id: "co1", workflow_id: "wf", trigger_key, target_url: `${target}${location_id}`, filters: [] }));
+	const queued = ["boss", "staff", "ana", "bob", "carl"].map((user_id) => ({ id: `video-of-${user_id}`, user_id, status: "reviewing", clip_title: `by ${user_id}`, preview_link: `https://f/${user_id}.mp4`, updated_at: new Date().toISOString() }));
+	const db = agencyWorld({ ghl_workflow_subscriptions: [...starts("video_ready_for_review"), ...starts("video_reviewed")], pipeline_queue: queued });
+	const [fetched, warn] = [globalThis.fetch, console.warn];
+	t.after(() => {
+		[globalThis.fetch, console.warn] = [fetched, warn];
+	});
+	console.warn = () => undefined;
+	let got: Array<[string, string, string]> = [];
+	globalThis.fetch = (async (url: string, init: RequestInit) => {
+		if (!url.startsWith(target)) throw new Error("no token in this test");
+		const { title, accountEmail } = JSON.parse(String(init.body)) as { title: string; accountEmail: string };
+		got.push([url.slice(target.length), title, accountEmail]);
+		return new Response("{}", { status: 200 });
+	}) as typeof fetch;
+	const theirs = [
+		["loc1", "by ana", "ana@x.test"],
+		["loc1", "by bob", "bob@x.test"],
+		// Its steps run as the agency's own account.
+		["loc2", "by boss", "boss@x.test"],
+		["loc2", "by carl", "carl@x.test"],
+	];
+	assert.equal(await sweepWorkflowTriggers(db.client), 4);
+	assert.deepEqual(got.sort(), theirs);
+	// A rejection is sent at once, outside the sweep.
+	got = [];
+	for (const row of queued) await fireEventNow(db.client, rejectionEvent(row as never, "", new Date()) as never);
+	assert.deepEqual(got.sort(), theirs);
+	// Taken off the agency since: her videos start nothing, and the location's steps run as her until it has another account.
+	db.tables.ghl_connection_users = db.tables.ghl_connection_users.filter((l) => l.user_id !== "bob");
+	got = [];
+	for (const row of queued) await fireEventNow(db.client, { ...rejectionEvent(row as never, "", new Date()), dedupe: `again ${row.id}` } as never);
+	assert.deepEqual(got.sort(), theirs.filter(([, title]) => title !== "by bob"));
+});
+
+test("settings: a limit for one account is for one of the location, or for one of any of the agency's locations", async (t) => {
+	const { loadWorkflowSettings, saveWorkflowLimit } = await import("../integrations/highlevel-workflows/settings");
+	const db = agencyWorld();
+	// Whether an account is linked to the agency is read with the server's own client.
+	const before = { fetch: globalThis.fetch, url: process.env.PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+	t.after(() => {
+		globalThis.fetch = before.fetch;
+		for (const [name, value] of [["PUBLIC_SUPABASE_URL", before.url], ["SUPABASE_SERVICE_ROLE_KEY", before.key]] as const) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+	});
+	Object.assign(process.env, { PUBLIC_SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "service-role" });
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => fakeRest(db, new Request(input, init))) as typeof fetch;
+	const [location, agency] = [{ role: "admin", type: "account", activeLocation: "loc1", companyId: "co1" }, { role: "admin", type: "agency", companyId: "co1" }];
+	const save = (scope: "location" | "company", who: string, monthlyRuns: number | null) =>
+		saveWorkflowLimit("loc1", scope === "location" ? location : agency, { scope, userEmail: `${who}@x.test`, monthlyRuns }, "ana", db.client);
+	for (const who of ["ana", "bob", "staff", "boss"]) assert.equal(await save("location", who, 5), null, who);
+	for (const who of ["carl", "gone", "nobody"]) assert.equal(await save("location", who, 5), "No account with that email is linked to this location.", who);
+	for (const who of ["ana", "carl", "staff"]) assert.equal(await save("company", who, 9), null, who);
+	for (const who of ["gone", "nobody"]) assert.equal(await save("company", who, 9), "No account with that email is linked to this agency.", who);
+	const limits = async (sso: typeof agency | typeof location | null) =>
+		(await loadWorkflowSettings("loc1", sso, db.client))?.limits.map((l) => `${l.scope} ${l.userEmail}`).sort();
+	const ofLocation = ["location ana@x.test", "location bob@x.test", "location boss@x.test", "location staff@x.test"];
+	// The agency's limit for carl of the other client is not shown at this one.
+	for (const sso of [location, null]) assert.deepEqual(await limits(sso), ["company ana@x.test", "company staff@x.test", ...ofLocation]);
+	assert.deepEqual(await limits(agency), ["company ana@x.test", "company carl@x.test", "company staff@x.test", ...ofLocation]);
+	// Somebody who has left can still have theirs taken away, once.
+	db.tables.ghl_connection_users = db.tables.ghl_connection_users.filter((l) => l.user_id !== "bob");
+	assert.equal(await save("location", "bob", 7), "No account with that email is linked to this location.");
+	assert.deepEqual([await save("location", "bob", null), await save("location", "bob", null)], [null, "No account with that email is linked to this location."]);
+	assert.ok(!(await limits(agency))?.includes("location bob@x.test"));
+});
+
 test("settings: who may change limits comes from HighLevel's SSO payload", async () => {
 	const { editRights } = await import("../integrations/highlevel-workflows/settings");
 	assert.deepEqual(editRights(null, "loc1", "co1"), { location: false, company: false });
@@ -864,6 +1014,7 @@ test("settings: who may change limits comes from HighLevel's SSO payload", async
 	assert.deepEqual(editRights({ role: "admin", type: "account", activeLocation: "loc9", companyId: "co1" }, "loc1", "co1"), { location: false, company: false });
 	assert.deepEqual(editRights({ role: "admin", type: "agency", companyId: "co1" }, "loc1", "co1"), { location: true, company: true });
 	assert.deepEqual(editRights({ role: "admin", type: "agency", companyId: "co2" }, "loc1", "co1"), { location: false, company: false });
+	assert.deepEqual(editRights({ role: "user", type: "agency", activeLocation: "loc1", companyId: "co1" }, "loc1", "co1"), { location: false, company: false }, "of the agency, and no admin");
 });
 
 test("calls prove themselves with the secret header only; off without the secret", async () => {
@@ -1016,36 +1167,33 @@ test("resume: a refused location token is followed by the agency's, and other an
 	assert.equal(resumeAgain({ ok: false, status: 422, error: "" }), false);
 });
 
+/** A paused step and its job, in a database in memory. */
+function pausedWorld(now: number, runs: Array<Record<string, unknown>>, jobs: Array<Record<string, unknown>>) {
+	const at = new Date(now - 60_000).toISOString();
+	return fakeTables({
+		ghl_workflow_runs: runs.map((r) => ({
+			key: "narrate", kind: "action", status: "paused", location_id: "loc1", extras: { stepId: "s1" }, result: { data: {}, fields: {} },
+			created_at: at, updated_at: at, attempts: 0, error: null, ...r,
+		})),
+		mcp_jobs: jobs.map((j) => ({ user_id: "u-paid", tool: "ai_preview_voice", args: {}, progress: null, result: null, error: null, attempts: 0, instance_id: null, started_at: null, updated_at: at, ...j })),
+		ghl_locations: [{ id: "row1", location_id: "loc1", connection_id: "conn1", user_id: "u-paid", is_active: true, updated_at: at }],
+		ghl_connections: [{ id: "conn1", user_id: "u-paid", company_id: "co1" }],
+		ghl_connection_users: [],
+	});
+}
+
 test("resume: a call that did not get through leaves the step paused and is sent again later", async () => {
 	const { resumeFinishedRuns, RESUME_TRIES } = await import("../integrations/highlevel-workflows/resume");
 	const now = Date.now();
-	const row: Record<string, unknown> = {
-		id: "r1", key: "narrate", kind: "action", status: "paused", location_id: "loc1", job_id: "j1", extras: { stepId: "s1" }, result: { data: {}, fields: {} },
-		created_at: new Date(now - 60_000).toISOString(), updated_at: new Date(now).toISOString(), attempts: 0, error: null,
-	};
-	const db = {
-		from(table: string) {
-			let patch: Record<string, unknown> | null = null;
-			const eqs: Array<[string, unknown]> = [];
-			const settle = () => {
-				if (table === "mcp_jobs") return { data: [{ id: "j1", status: "done", result: { samples: [{ previewUrl: "https://f/a.wav" }] }, error: null }] };
-				if (table !== "ghl_workflow_runs") return { data: [] };
-				const hit = eqs.every(([k, v]) => row[k] === v);
-				if (hit && patch) Object.assign(row, patch);
-				return { data: hit ? [{ ...row }] : [] };
-			};
-			const q: Record<string, unknown> = {};
-			for (const m of ["select", "in", "not", "order", "limit"]) q[m] = () => q;
-			q.update = (p: Record<string, unknown>) => ((patch = p), q);
-			q.eq = (k: string, v: unknown) => (eqs.push([k, v]), q);
-			// biome-ignore lint/suspicious/noThenProperty: a query is awaited
-			q.then = (done: (v: unknown) => unknown) => Promise.resolve(settle()).then(done);
-			return q;
-		},
-	} as never;
+	const world = pausedWorld(now, [{ id: "r1", job_id: "j1" }], [{ id: "j1", status: "done", result: { samples: [{ previewUrl: "https://f/a.wav" }] } }]);
+	const db = world.client as never;
+	const row = world.tables.ghl_workflow_runs[0];
 	let ok = false;
 	let calls = 0;
-	const post = (async () => ((calls += 1), ok ? { ok: true, status: 200, error: "" } : { ok: false, status: 503, error: "HighLevel answered 503" })) as never;
+	const post = (async () => {
+		calls += 1;
+		return ok ? { ok: true, status: 200, error: "" } : { ok: false, status: 503, error: "HighLevel answered 503" };
+	}) as never;
 	assert.equal(await resumeFinishedRuns(db, now, post), 0);
 	assert.equal(row.status, "paused");
 	assert.equal(row.attempts, 1);
@@ -1065,6 +1213,263 @@ test("resume: a call that did not get through leaves the step paused and is sent
 	await resumeFinishedRuns(db, now, post);
 	assert.equal(row.status, "done");
 	assert.match(String(row.error), /Resume failed/);
+});
+
+test("resume: whichever answers of the database are lost, HighLevel is told once that the step has ended", async (t) => {
+	const { resumeFinishedRuns } = await import("../integrations/highlevel-workflows/resume");
+	t.mock.method(console, "warn", () => {});
+	// The waits before a write is sent again.
+	t.mock.method(globalThis, "setTimeout", ((then: () => void) => setImmediate(then)) as never);
+	const now = Date.now();
+	const fine = { ok: true, status: 200, error: "" };
+	const down = { ok: false, status: 503, error: "HighLevel answered 503" };
+	/** What HighLevel answered, pass after pass, while `many` calls to the database from number `from` on get no answer. `did`: they are done all the same. */
+	const passes = async (answers: Array<typeof fine>, from: number, many: number, did: boolean) => {
+		const world = pausedWorld(now, [{ id: "r1", job_id: "j1" }], [{ id: "j1", status: "done", result: { samples: [{ previewUrl: "https://f/a.wav" }] } }]);
+		const query = Object.getPrototypeOf(world.client.from("ghl_workflow_runs")) as { run: () => unknown };
+		const { run } = query;
+		let calls = 0;
+		const lossy = t.mock.method(query, "run", function (this: unknown) {
+			const lost = calls >= from && calls < from + many;
+			calls += 1;
+			const answer = lost && !did ? null : run.call(this);
+			return lost ? { data: null, error: { message: "TypeError: fetch failed" } } : answer;
+		});
+		const told: number[] = [];
+		const post = (async () => {
+			const answer = answers[told.length] ?? fine;
+			told.push(answer.status);
+			return answer;
+		}) as never;
+		// A pass that broke off is only logged (upkeep.ts), and the next one tries again.
+		for (const min of [0, 5, 20, 60, 120, 300, 600]) await resumeFinishedRuns(world.client as never, now + min * 60_000, post).catch(() => 0);
+		lossy.mock.restore();
+		const [row] = world.tables.ghl_workflow_runs;
+		return { told, status: row.status, calls };
+	};
+	for (const answers of [[fine], [down, fine]]) {
+		const expected = answers.map((a) => a.status);
+		const plain = await passes(answers, 0, 0, true);
+		assert.deepEqual([plain.told, plain.status], [expected, "done"]);
+		for (let from = 0; from < plain.calls; from++) {
+			for (const many of [1, 4]) for (const did of [true, false]) {
+				const { told, status } = await passes(answers, from, many, did);
+				assert.deepEqual([told, status], [expected, "done"], `${many} from call ${from} on, ${did ? "done" : "not done"}`);
+			}
+		}
+	}
+});
+
+test("resume: two servers at once send a step on once, also when one of them gets no answer to its claim", async (t) => {
+	const { resumeFinishedRuns } = await import("../integrations/highlevel-workflows/resume");
+	t.mock.method(globalThis, "setTimeout", ((then: () => void) => setImmediate(then)) as never);
+	const now = Date.now();
+	for (const lost of [0, 1, 2]) {
+		const world = pausedWorld(now, [{ id: "r1", job_id: "j1" }], [{ id: "j1", status: "done", result: { samples: [{ previewUrl: "https://f/a.wav" }] } }]);
+		const query = Object.getPrototypeOf(world.client.from("ghl_workflow_runs")) as { run: () => unknown };
+		const { run } = query;
+		let claims = 0;
+		const lossy = t.mock.method(query, "run", function (this: { op: string; table: string }) {
+			const answer = run.call(this);
+			if (this.op !== "update" || this.table !== "ghl_workflow_runs") return answer;
+			claims += 1;
+			return claims === lost ? { data: null, error: { message: "TypeError: fetch failed" } } : answer;
+		});
+		let told = 0;
+		const post = (async () => (told++, { ok: true, status: 200, error: "" })) as never;
+		await Promise.all([1, 2].map(() => resumeFinishedRuns(world.client as never, now, post)));
+		lossy.mock.restore();
+		assert.deepEqual([told, world.tables.ghl_workflow_runs[0].status], [1, "done"], `the answer to claim ${lost} is lost`);
+	}
+});
+
+test("resume: more waiting steps than one read takes do not keep a finished one from going on", async () => {
+	const { resumeFinishedRuns } = await import("../integrations/highlevel-workflows/resume");
+	const now = Date.now();
+	const id = (n: number) => String(n).padStart(4, "0");
+	const many = Array.from({ length: 230 }, (_, n) => n);
+	const world = pausedWorld(
+		now,
+		many.map((n) => ({ id: `r${id(n)}`, job_id: `j${id(n)}` })),
+		many.map((n) => ({ id: `j${id(n)}`, status: n === 229 ? "done" : "running", result: n === 229 ? { samples: [{ previewUrl: "https://f/a.wav" }] } : null })),
+	);
+	const sent: Array<Record<string, unknown>> = [];
+	const post = (async (_url: string, body: Record<string, unknown>) => {
+		sent.push(body);
+		return { ok: true, status: 200, error: "" };
+	}) as never;
+	assert.equal(await resumeFinishedRuns(world.client as never, now, post), 1);
+	assert.equal((sent[0].executionResponse as { audioUrl: string }).audioUrl, "https://f/a.wav");
+	assert.equal(world.tables.ghl_workflow_runs.filter((r) => r.status === "paused").length, 229);
+});
+
+test("upkeep: steps that ended go on also when the triggers could not be read", async () => {
+	const { runWorkflowUpkeep } = await import("../integrations/highlevel-workflows");
+	const world = pausedWorld(Date.now(), [{ id: "r1", job_id: "j1" }], [{ id: "j1", status: "running" }]);
+	const read: string[] = [];
+	const db = {
+		...world.client,
+		from: (table: string) => {
+			read.push(table);
+			if (table === "ghl_workflow_subscriptions") throw new Error("the read broke off");
+			return world.client.from(table);
+		},
+	};
+	const [warn, said] = [console.warn, [] as string[]];
+	console.warn = (...parts: unknown[]) => void said.push(parts.join(" "));
+	try {
+		await runWorkflowUpkeep(db as never);
+	} finally {
+		console.warn = warn;
+	}
+	assert.match(said.join("\n"), /triggers not read: the read broke off/);
+	assert.ok(read.indexOf("ghl_workflow_runs") > read.indexOf("ghl_workflow_subscriptions"), read.join(", "));
+});
+
+test("resume: a pass that ran out of time sends nobody else on, and the next one goes on from there", async () => {
+	const { resumeFinishedRuns } = await import("../integrations/highlevel-workflows/resume");
+	const ids = ["r1", "r2", "r3"];
+	const world = pausedWorld(
+		Date.now(),
+		ids.map((id) => ({ id, job_id: `j-${id}`, extras: { stepId: id } })),
+		ids.map((id) => ({ id: `j-${id}`, status: "done", result: { samples: [{ previewUrl: "https://f/a.wav" }] } })),
+	);
+	const real = Date.now;
+	let clock = real();
+	const sent: string[] = [];
+	const post = (async (_url: string, body: { extras: { stepId: string } }) => {
+		sent.push(body.extras.stepId);
+		clock += 10_000;
+		return { ok: true, status: 200, error: "" };
+	}) as never;
+	const pass = (began: number) => resumeFinishedRuns(world.client as never, clock, post, began);
+	Date.now = () => clock;
+	try {
+		// The upkeep it is part of has had its time already: nobody's row says that they went on.
+		assert.equal(await pass(clock - 18_001), 0);
+		assert.ok(world.tables.ghl_workflow_runs.every((r) => r.status === "paused"));
+		assert.equal(await pass(clock), 2);
+		assert.deepEqual(world.tables.ghl_workflow_runs.map((r) => r.status), ["done", "done", "paused"]);
+		assert.equal(await pass(clock), 1);
+		assert.deepEqual(sent, ids);
+	} finally {
+		Date.now = real;
+	}
+});
+
+test("upkeep: a contact goes on while machines are still looked after, and a failure of one part ends no other", async () => {
+	const { runWorkflowUpkeep } = await import("../integrations/highlevel-workflows");
+	const [warn, fetched, said] = [console.warn, globalThis.fetch, [] as string[]];
+	console.warn = (...parts: unknown[]) => void said.push(parts.join(" "));
+	let wentOn: () => void = () => undefined;
+	const contactWentOn = new Promise<void>((done) => {
+		wentOn = done;
+	});
+	globalThis.fetch = (async (url: string) => {
+		if (url.includes("resume-action")) wentOn();
+		return new Response("{}", { status: 200 });
+	}) as never;
+	/** The database, where the machines' rows come only after `wait`. */
+	const slowMachines = (wait: () => Promise<unknown>, broken = "") => {
+		const world = pausedWorld(Date.now(), [{ id: "r1", job_id: "j1" }], [{ id: "j1", status: "done", result: { samples: [{ previewUrl: "https://f/a.wav" }] } }]);
+		const seen = { machines: false };
+		const from = (table: string) => {
+			if (table === broken) throw new Error("the read broke off");
+			if (table !== "ghl_workflow_backends") return world.client.from(table);
+			const q: Record<string, unknown> = {};
+			for (const m of ["select", "eq", "in", "is", "not", "order", "limit", "gt", "neq", "or"]) q[m] = () => q;
+			// biome-ignore lint/suspicious/noThenProperty: a query is awaited
+			q.then = (done: (v: unknown) => unknown) =>
+				wait().then(() => {
+					seen.machines = true;
+					return done({ data: [], error: null });
+				});
+			return q;
+		};
+		return { world, seen, db: { ...world.client, from } as never };
+	};
+	try {
+		const slow = slowMachines(() => contactWentOn);
+		await runWorkflowUpkeep(slow.db);
+		assert.deepEqual([slow.world.tables.ghl_workflow_runs[0].status, slow.seen.machines], ["done", true]);
+		const broken = slowMachines(() => new Promise((r) => setTimeout(r, 20)), "ghl_workflow_runs");
+		await runWorkflowUpkeep(broken.db);
+		assert.ok(broken.seen.machines, "the pass lasts until every part is over");
+		assert.match(said.join("\n"), /paused steps not read: the read broke off/);
+	} finally {
+		console.warn = warn;
+		globalThis.fetch = fetched;
+	}
+});
+
+test("resume: a job that is run again is waited for, one that is gone or a day old is not, and an unread one changes nothing", async () => {
+	const { resumeFinishedRuns } = await import("../integrations/highlevel-workflows/resume");
+	const now = Date.now();
+	const ago = (ms: number) => new Date(now - ms).toISOString();
+	const world = pausedWorld(
+		now,
+		[
+			// Failed on a machine a moment ago: the queue runs it once more.
+			{ id: "r1", job_id: "j1" },
+			// Failed and run again under another id, which finished.
+			{ id: "r2", job_id: "j2" },
+			{ id: "r3", job_id: "gone" },
+			{ id: "r4", job_id: "j4", created_at: ago(25 * 60 * 60_000) },
+			// A day old and finished: done, not late.
+			{ id: "r5", job_id: "j5", created_at: ago(25 * 60 * 60_000) },
+		],
+		[
+			{ id: "j1", status: "error", error: "Failed to fetch", instance_id: "box1", updated_at: ago(5_000) },
+			{ id: "j2", status: "error", error: "Failed to fetch", args: { __retryJobId: "j2b" }, updated_at: ago(60 * 60_000) },
+			{ id: "j2b", status: "done", result: { samples: [{ previewUrl: "https://f/second.wav" }] } },
+			{ id: "j4", status: "pending" },
+			{ id: "j5", status: "done", result: { samples: [{ previewUrl: "https://f/late.wav" }] } },
+		],
+	);
+	const post = (async () => ({ ok: true, status: 200, error: "" })) as never;
+	const byId = (id: string) => world.tables.ghl_workflow_runs.find((r) => r.id === id) as Record<string, unknown>;
+	const { isRetryableBrowserError } = await import("../lib/mcp/retryable");
+	assert.ok(isRetryableBrowserError("Failed to fetch"), "an error the queue runs again after");
+	// First with a database that does not answer for the jobs: nothing may change.
+	const from = world.client.from;
+	world.client.from = (table: string) => {
+		const q = from(table);
+		if (table !== "mcp_jobs") return q;
+		const down: Record<string, unknown> = {};
+		for (const m of ["select", "in", "eq"]) down[m] = () => down;
+		// biome-ignore lint/suspicious/noThenProperty: a query is awaited
+		down.then = (done: (v: unknown) => unknown) => Promise.resolve({ data: null, error: { message: "timeout" } }).then(done);
+		return down;
+	};
+	assert.equal(await resumeFinishedRuns(world.client as never, now, post), 0);
+	assert.ok(world.tables.ghl_workflow_runs.every((r) => r.status === "paused"));
+	world.client.from = from;
+	assert.equal(await resumeFinishedRuns(world.client as never, now, post), 4);
+	assert.equal(byId("r1").status, "paused");
+	assert.equal(byId("r2").status, "done");
+	assert.deepEqual([byId("r3").status, byId("r3").error], ["failed", "The job is gone."]);
+	assert.deepEqual([byId("r4").status, byId("r4").error], ["failed", "The job did not finish within a day."]);
+	assert.equal(world.tables.mcp_jobs.find((j) => j.id === "j4")?.status, "error", "its machines are not kept for it any longer");
+	assert.equal(byId("r5").status, "done");
+
+	// The answer HighLevel did not take the first time says the same the second time, when the job is already ended.
+	const late = pausedWorld(now, [{ id: "r6", job_id: "j6", created_at: ago(25 * 60 * 60_000) }], [{ id: "j6", status: "pending" }]);
+	const sent: Array<{ status: number; reason: unknown }> = [];
+	const answers = [503, 200];
+	const twice = (async (_url: string, body: { executionResponse?: { reason?: unknown } }) => {
+		const status = answers.shift() ?? 200;
+		sent.push({ status, reason: body.executionResponse?.reason });
+		return { ok: status === 200, status, error: status === 200 ? "" : "busy" };
+	}) as never;
+	await resumeFinishedRuns(late.client as never, now, twice);
+	assert.equal(late.tables.ghl_workflow_runs[0].status, "paused", "HighLevel did not take it");
+	late.tables.ghl_workflow_runs[0].updated_at = ago(0);
+	await resumeFinishedRuns(late.client as never, now + 10 * 60_000, twice);
+	assert.deepEqual(sent, [
+		{ status: 503, reason: "The job did not finish within a day." },
+		{ status: 200, reason: "The job did not finish within a day." },
+	]);
+	assert.equal(late.tables.ghl_workflow_runs[0].status, "failed");
 });
 
 test("named keys: a step chooses one by name; Automatic never does, and a removed one is refused, not replaced", async () => {
@@ -1113,4 +1518,27 @@ test("named keys: a step chooses one by name; Automatic never does, and a remove
 	seen.length = 0;
 	await handleActionCall("render_template", call({ templateId: "t1", runOn: choiceValue(named), saveTo: choiceValue(named) }), base);
 	assert.deepEqual(workflowSaveOf(seen[0].args, "u-paid"), { target: "huggingface", scope: "location", id: `loc1~${A}`, location: "loc1" });
+});
+
+test("connections: a replaced key is written over the row that is there, which stays when the new one cannot be kept", async () => {
+	const { openRowSecret, saveBackend } = await import("../integrations/highlevel-workflows/backend-store");
+	process.env.GHL_SHARED_SECRET ??= "shared-secret-for-tests";
+	const world = fakeTables({ ghl_workflow_backends: [] });
+	const save = (scope: "company" | "location", id: string, secret: string) =>
+		saveBackend(world.client, { scope, id }, "clore", { secret, details: { keep: "1" }, accountName: null, hint: "", status: "ok" }, "u1");
+	const rows = () => world.tables.ghl_workflow_backends as Array<Parameters<typeof openRowSecret>[1] & { id: string; status: string; message: string | null }>;
+	const secrets = () => Promise.all(rows().map((r) => openRowSecret(world.client, r)));
+	assert.equal(await save("company", "co1", "the-agency-key"), null);
+	assert.equal(await save("company", "co1~a1b2c3d4e5", "its-named-key"), null);
+	assert.equal(await save("location", "loc1", "the-location-key"), null);
+	assert.deepEqual(await secrets(), ["the-agency-key", "its-named-key", "the-location-key"]);
+	const [{ id }] = rows();
+	Object.assign(rows()[0], { status: "needs_reconnect", message: "Clore did not accept the key." });
+	// No new row can be made now: without the old one, nobody could cancel the machines rented with that key.
+	world.failInsert.add("ghl_workflow_backends");
+	assert.equal(await save("company", "co1", "a-newer-key"), null);
+	assert.deepEqual(await secrets(), ["a-newer-key", "its-named-key", "the-location-key"]);
+	assert.deepEqual([rows()[0].id, rows()[0].status, rows()[0].message], [id, "ok", null]);
+	assert.equal(await save("location", "loc2", "another-location"), "insert failed");
+	assert.equal(rows().length, 3);
 });

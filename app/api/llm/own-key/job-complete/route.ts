@@ -1,6 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { completeForUser, ownKeyFailure, parseOwnKeyCompleteBody } from "@/lib/llm/own-keys";
-import { jobPassAnswers, verifyOwnKeyJobPass, workflowJobForUse } from "@/lib/llm/own-keys/job-pass";
+import { jobPassAnswers, verifyOwnKeyJobPass, workflowJobForUse, workflowKeyAnswersOn } from "@/lib/llm/own-keys/job-pass";
 import { hasWorkflowKeyArg, workflowKeyRef } from "@/lib/llm/own-keys/job-tools";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -15,7 +15,8 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * provider call. The account comes from the job row, the kind of work from the
  * row's tool; a `use` in the body is ignored. A job a HighLevel workflow queued
  * on an agency's or a location's key (the row's signed `__workflowKey`) is
- * answered through that key, recorded against its scope. Failures are the same
+ * answered through that key, recorded against its scope. This site's own key,
+ * for a paid run, answers only its own machines. Failures are the same
  * { error, code } as /api/llm/own-key/complete, plus 401 for a missing or
  * expired pass and 403/409 when the job no longer matches it.
  */
@@ -51,6 +52,12 @@ export async function POST(request: AppRequest) {
 			if (!ref) {
 				return Response.json(
 					{ error: "This HighLevel workflow step's AI key could not be confirmed. Run the step again.", code: "invalid" },
+					{ status: 403, headers: NO_STORE },
+				);
+			}
+			if (!workflowKeyAnswersOn(ref, claims.instanceId)) {
+				return Response.json(
+					{ error: "This HighLevel workflow step's AI answers only the machine the step runs on.", code: "invalid" },
 					{ status: 403, headers: NO_STORE },
 				);
 			}

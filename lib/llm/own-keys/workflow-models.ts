@@ -41,11 +41,12 @@ export function cleanModelId(raw: unknown): string | null {
 	return id && id.length <= 200 && /^[A-Za-z0-9._:/@-]+$/.test(id) ? id : null;
 }
 
-/** What a scope's key spent on workflows over the last 30 days, as provider_usage recorded it. */
+/** What a scope's key spent on workflows over the last 30 days, as provider_usage recorded it. `atLeast`: there were more calls than were summed. */
 export interface WorkflowKeyUsage {
 	calls: number;
 	inputTokens: number;
 	outputTokens: number;
+	atLeast?: true;
 }
 
 /** provider_usage.billed_to for a call a workflow made on a scope's key. */

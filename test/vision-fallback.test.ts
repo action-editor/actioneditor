@@ -11,6 +11,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { tabsTurnIsOver } from "../lib/fleet/quiet";
 import type { DeviceCapabilities } from "../lib/mcp/device-capability-routing";
 import { TAB_UNDERSTAND_MODES, TAB_VISION_TOOLS } from "../lib/mcp/understand-route";
 import {
@@ -109,11 +110,10 @@ test("the retries and the tab's job list are wired to the fallback", () => {
 	assert.match(staleness, /if \(row\.tool === "queue_qc_render" && !tabFallback\) return false;/);
 	assert.match(staleness, /const resubmit = canResubmitPending\(row, tabFallback\);/);
 
-	const pending = read("app/api/worker/pending/route.ts");
-	assert.match(pending, /const tabArgs = await tabVisionFallback\(supabase, userId, \{ tool: String\(j\.tool \?\? ""\), args: unpinned \}\);/);
-	assert.match(pending, /tabArgs \?\? workerRetryArgs\(retrySource, unpinned, now\)/);
-	assert.match(pending, /if \(!tabArgs && isSidecarTool\(/);
-	assert.match(pending, /if \(!tabArgs && shouldStampComfyJob\(/);
+	assert.match(staleness, /const tabArgs = await tabVisionFallback\(supabase, userId, \{ tool: String\(j\.tool \?\? ""\), args: unpinned \}\);/);
+	assert.match(staleness, /tabArgs \?\? workerRetryArgs\(retrySource, unpinned, now\)/);
+	assert.match(staleness, /if \(!tabArgs && isSidecarTool\(/);
+	assert.match(staleness, /if \(!tabArgs && shouldStampComfyJob\(/);
 
 	const jobs = read("app/api/mcp/jobs/route.ts");
 	assert.match(jobs, /tabVisionFallbackEligible\(j\) && unclaimedPastFallback\(j\.createdAt, now\)/);
@@ -123,8 +123,9 @@ test("the retries and the tab's job list are wired to the fallback", () => {
 	// The tab claims a QC or compare only with the offer; a box takes an offered job after its grace.
 	const client = read("packages/actioneditor-editor/services/mcp-relay-client.ts");
 	assert.match(client, /\(job\.tool === "queue_qc_render" \|\| job\.tool === "editor_compare_media"\) &&\s*job\.args\?\.__browserIndex !== true &&\s*!editorVisionHere/);
-	const scan = read("app/api/worker/pending/route.ts");
-	assert.match(scan, /if \(args\.__browserIndex === true\) return !Number\.isFinite\(created\) \|\| created < now - BROWSER_INDEX_GRACE_MS;/);
+	const now = Date.now();
+	const offered = (seconds: number) => ({ tool: "queue_qc_render", args: { __browserIndex: true }, created_at: new Date(now - seconds * 1000).toISOString() });
+	assert.deepEqual([44, 46].map((s) => tabsTurnIsOver(offered(s), now)), [false, true]);
 
 	// One device loader for the relay and the fallback.
 	assert.match(read("lib/mcp/relay.ts"), /import \{ onlineDeviceCapabilities \} from "\.\/online-devices";/);

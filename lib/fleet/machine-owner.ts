@@ -33,7 +33,7 @@
 import { familyFromTag, type ImageFamily } from "./image-family";
 import { isOwnCloudProvider } from "./own-cloud-hosts";
 import { isOwnGpuInstanceId, OWN_GPU_IMAGE_TAG, OWN_GPU_PROVIDER } from "./own-gpu";
-import { isWorkflowMachineId, machineInWorkflowTarget, workflowJobAllowed, workflowMachineOf } from "./workflow-stamp";
+import { isWorkflowMachineId, isWorkflowPoolId, machineInWorkflowTarget, workflowJobAllowed, workflowMachineOf } from "./workflow-stamp";
 
 export interface OwnerMachine {
 	instanceId: string;
@@ -95,6 +95,22 @@ export function machineServesOwnerOnly(machine: OwnerMachine): boolean {
 /** A job a workflow queued for this very machine, by its verified stamp. */
 export function workflowHereFor(machine: Pick<OwnerMachine, "instanceId">, args: unknown, userId: string | null | undefined): boolean {
 	return isWorkflowMachineId(machine.instanceId) && machineInWorkflowTarget(machine.instanceId, workflowMachineOf(args, userId));
+}
+
+/** What a job's stamp names when this workflow machine may take it: the machine, or the pool it is in (`<pool>-<suffix>`). */
+export function workflowTargetsOf(instanceId: string): string[] {
+	const pool = instanceId.replace(/-[^-]+$/, "");
+	return isWorkflowPoolId(pool) ? [instanceId, pool] : [instanceId];
+}
+
+/**
+ * Whether the machine `other` may take jobs the machine `instanceId` is offered, going by workflow
+ * stamps alone. A workflow machine's jobs: only that machine and the rest of its pool. Any other
+ * machine's: every machine but the workflow ones.
+ */
+export function sharesWorkWith(instanceId: string | null | undefined, other: string | null | undefined): boolean {
+	if (!instanceId || !isWorkflowMachineId(instanceId)) return !isWorkflowMachineId(other);
+	return workflowTargetsOf(instanceId).some((target) => machineInWorkflowTarget(other ?? "", target));
 }
 
 function pinOf(args: unknown): string | null {

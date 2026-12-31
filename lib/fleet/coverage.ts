@@ -4,6 +4,7 @@
  * tier; the Salad vision and transcribe groups add speed and capacity. This
  * reads the live machines and names the classes nobody covers, so
  * worker_fleet can say "no box can take language" before a user finds out.
+ * A HighLevel workflow machine covers nothing: it runs only jobs stamped for it.
  */
 
 import {
@@ -14,6 +15,7 @@ import {
 import { machineFamily } from "@/lib/fleet/image-family";
 import { isTranscribeReplica } from "@/lib/fleet/transcribe-replica";
 import { PRESENCE_WINDOW_MS, type MachineView } from "@/lib/fleet/types";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 
 export type CoverageMachine = Pick<
 	MachineView,
@@ -31,6 +33,7 @@ export interface CoverageRow {
 
 function live(m: CoverageMachine, now: number): boolean {
 	return (
+		!isWorkflowMachineId(m.instanceId) &&
 		m.enabled &&
 		(m.status === "ready" || m.status === "degraded") &&
 		now - m.lastSeenAt <= PRESENCE_WINDOW_MS
