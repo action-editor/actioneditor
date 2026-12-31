@@ -8,7 +8,10 @@
  *   A Hugging Face sign-in may be shared (lib/keys/shares.ts): only `workingHuggingFace` reads it.
  * - Secrets never leave the server: not to a tab, a box, a log or mcp_jobs.args. A page sees
  *   the provider, the method, the non-secret fields, a hint and what the provider said.
- * - Sealed with lib/credentials/seal.ts, bound to "<userId>:<provider>".
+ * - Sealed with lib/credentials/seal.ts, bound to "<userId>:<provider>" (and the key's connection).
+ * - An account may keep several keys at a provider, each with a name; one is in use
+ *   (lib/keys/named.ts). `listComputeConnections` gives that one for each provider, and everything
+ *   here acts on it unless a connection is named.
  *
  * Until the migration is applied, reads answer "not connected" and a save throws
  * `ComputeConnectionsUnavailable`.
@@ -17,7 +20,8 @@
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { canSeal, open, seal } from "@/lib/credentials/seal";
-import { keyOwnerFor, stopUsingSharedKey } from "@/lib/keys/shares";
+import { inUse, keyAad, type KeyRef, type NamedColumns, onlyKey, pickKey, readKeyRow, readKeyRows, removeKeyRow, type SaveAs, saveKeyRow, chooseKey } from "@/lib/keys/named";
+import { keyRefFor, stopUsingSharedKey } from "@/lib/keys/shares";
 import { type HfTokens, refreshHfToken } from "./hf-oauth";
 import { ensureHfKeepBucket } from "./hf-bucket";
 import { HF_KEEP_SCOPE, hfCanKeepCopy, hfKeepBucketName } from "./hf-studio";
@@ -53,6 +57,10 @@ export interface ComputeConnectionInfo {
 	lastVerifiedAt: string | null;
 	monthlyCapUsd: number | null;
 	createdAt: string;
+	/** Which of the account's keys at this provider it is, what it is called, and whether it is the one in use. */
+	connection: string;
+	name: string | null;
+	inUse: boolean;
 }
 
 /** What a job runs with. */
@@ -65,11 +73,9 @@ export interface ComputeSecrets {
 
 export class ComputeConnectionsUnavailable extends Error {}
 
-type Row = Record<string, unknown>;
+type Row = Record<string, unknown> & NamedColumns;
 type DbError = { code?: string; message?: string } | null | undefined;
 type FetchLike = typeof fetch;
-
-const aadFor = (userId: string, provider: string) => `${userId}:${provider}`;
 
 function tableMissing(error: DbError): boolean {
 	return !!error && (error.code === "42P01" || error.code === "PGRST205" || error.code === "42703" || error.code === "PGRST204");
@@ -96,6 +102,9 @@ function toInfo(r: Row): ComputeConnectionInfo {
 		lastVerifiedAt: typeof r.last_verified_at === "string" ? r.last_verified_at : null,
 		monthlyCapUsd: r.monthly_cap_usd == null ? null : Number(r.monthly_cap_usd),
 		createdAt: typeof r.created_at === "string" ? r.created_at : "",
+		connection: r.connection ?? "",
+		name: r.name ?? null,
+		inUse: r.parked !== true,
 	};
 }
 
@@ -104,29 +113,40 @@ export function computeConnectionsAvailable(env: Record<string, string | undefin
 	return canSeal(env);
 }
 
-export async function listComputeConnections(supabase: SupabaseClient, userId: string): Promise<ComputeConnectionInfo[]> {
-	const { data, error } = await supabase.from(TABLE).select(INFO_COLUMNS).eq("user_id", userId).order("provider");
+/** Every key the account keeps, in use or not. */
+export async function listAllComputeConnections(supabase: SupabaseClient, userId: string): Promise<ComputeConnectionInfo[]> {
+	const { rows, error } = await readKeyRows<Row>(supabase, TABLE, [userId], null, INFO_COLUMNS);
 	if (error) {
 		if (tableMissing(error)) return [];
 		throw new Error(`Could not list compute connections: ${error.message ?? "database error"}`);
 	}
-	return ((data ?? []) as unknown as Row[]).filter((r) => isComputeProviderId(r.provider)).map(toInfo);
+	const known = rows.filter((r) => isComputeProviderId(r.provider)).sort((a, b) => (String(a.provider) < String(b.provider) ? -1 : 1));
+	return known.map((r) => ({ ...toInfo(r), inUse: inUse(known.filter((k) => k.provider === r.provider)) === r }));
 }
 
-async function upsert(supabase: SupabaseClient, userId: string, provider: ComputeProviderId, row: Row): Promise<ComputeConnectionInfo> {
+/** The key in use at each provider. */
+export async function listComputeConnections(supabase: SupabaseClient, userId: string): Promise<ComputeConnectionInfo[]> {
+	return (await listAllComputeConnections(supabase, userId)).filter((c) => c.inUse);
+}
+
+async function keep(supabase: SupabaseClient, userId: string, provider: ComputeProviderId, as: SaveAs, secrets: Record<string, string>, row: Row): Promise<ComputeConnectionInfo> {
 	if (!canSeal()) throw new ComputeConnectionsUnavailable("This site cannot keep keys: CREDENTIALS_KEY is not set.");
-	const { data, error } = await supabase
-		.from(TABLE)
-		.upsert({ user_id: userId, provider, ...row, updated_at: new Date().toISOString() }, { onConflict: "user_id,provider" })
-		.select(INFO_COLUMNS)
-		.single();
-	if (error) {
-		if (tableMissing(error)) throw new ComputeConnectionsUnavailable("Compute connections are not set up on this site yet.");
-		throw new Error(`Could not keep the connection: ${error.message ?? "database error"}`);
+	let saved: { connection: string; inUse: boolean };
+	try {
+		saved = await saveKeyRow(supabase, TABLE, userId, provider, as, (connection) => ({
+			...row,
+			ciphertext: seal(PURPOSE, keyAad(userId, provider, connection), JSON.stringify(secrets)),
+			updated_at: new Date().toISOString(),
+		}));
+	} catch (e) {
+		if (tableMissing(e as DbError)) throw new ComputeConnectionsUnavailable("Compute connections are not set up on this site yet.");
+		throw e;
 	}
-	// A key of one's own is saved to be used: work stops running on a shared one.
-	await stopUsingSharedKey(supabase, userId, provider);
-	return toInfo(data as unknown as Row);
+	// A key of one's own is saved to be used, unless the person said not to: work stops running on a shared one.
+	if (saved.inUse && as.connection === undefined && as.use !== false) await stopUsingSharedKey(supabase, userId, provider);
+	const made = (await listAllComputeConnections(supabase, userId)).find((c) => c.provider === provider && c.connection === saved.connection);
+	if (!made) throw new Error("Could not read the connection that was just kept");
+	return made;
 }
 
 /**
@@ -134,8 +154,8 @@ async function upsert(supabase: SupabaseClient, userId: string, provider: Comput
  * own. `ownerId` differs from `userId` for a shared one; nothing else of the owner's is read.
  */
 export async function workingHuggingFace(supabase: SupabaseClient, userId: string): Promise<{ ownerId: string; status: ComputeConnectionInfo["status"] } | null> {
-	const ownerId = await keyOwnerFor(supabase, userId, "huggingface");
-	const found = (await listComputeConnections(supabase, ownerId)).find((c) => c.provider === "huggingface");
+	const { ownerId, connection } = await keyRefFor(supabase, userId, "huggingface");
+	const found = (await listAllComputeConnections(supabase, ownerId)).find((c) => c.provider === "huggingface" && (connection === null ? c.inUse : c.connection === connection));
 	return found ? { ownerId, status: found.status } : null;
 }
 
@@ -148,6 +168,7 @@ export async function saveComputeKey(
 	provider: ComputeProviderId,
 	input: unknown,
 	fetchImpl: FetchLike = fetch,
+	as: SaveAs = {},
 ): Promise<SaveResult> {
 	const info = COMPUTE_PROVIDER_INFO[provider];
 	const read = readKeyFields(provider, input);
@@ -165,9 +186,8 @@ export async function saveComputeKey(
 		(f.secret ? secrets : fields)[f.name] = v;
 	}
 	const now = new Date().toISOString();
-	const connection = await upsert(supabase, userId, provider, {
+	const connection = await keep(supabase, userId, provider, as, secrets, {
 		method: "key",
-		ciphertext: seal(PURPOSE, aadFor(userId, provider), JSON.stringify(secrets)),
 		fields,
 		hint: keyHint(provider, read.values),
 		account: check.account,
@@ -183,12 +203,16 @@ export async function saveComputeKey(
 /**
  * Hugging Face tokens from the tab's OAuth sign-in, kept on the account. The access token is
  * asked of Hugging Face first, so a token from somewhere else is not kept under this person.
+ *
+ * Signing in to an account that is kept here already renews that key; to another one, it is added
+ * beside it, named after the account unless the person gave a name.
  */
 export async function saveHuggingFaceOAuth(
 	supabase: SupabaseClient,
 	userId: string,
 	tokens: HfTokens,
 	fetchImpl: FetchLike = fetch,
+	as: SaveAs = {},
 ): Promise<SaveResult> {
 	const check = await checkHuggingFaceToken(tokens.accessToken, fetchImpl);
 	if (!check.ok) return { status: check.reason === "refused" ? 422 : 502, body: { error: check.message, code: check.reason } };
@@ -196,16 +220,20 @@ export async function saveHuggingFaceOAuth(
 	if (tokens.refreshToken) secrets.refreshToken = tokens.refreshToken;
 	// "Keep a copy in my bucket" and its bucket survive signing in again as the same person; a sign-in
 	// that no longer grants creating repositories turns keeping off (the bucket name stays for later).
-	const before = await supabase.from(TABLE).select("fields, account").eq("user_id", userId).eq("provider", "huggingface").maybeSingle();
-	const beforeRow = before.data as Row | null;
-	const samePerson = (beforeRow?.account as { name?: unknown } | null)?.name === check.account?.name;
-	const kept = samePerson ? stringRecord(beforeRow?.fields) : {};
+	const { rows: before } = await readKeyRows<Row>(supabase, TABLE, [userId], "huggingface", "method, fields, account");
+	const samePerson = before.filter((r) => check.account?.name && (r.account as { name?: unknown } | null)?.name === check.account.name);
+	const renewed = pickKey(before, as.connection ?? null);
+	const same = as.connection !== undefined ? samePerson.find((r) => r === renewed) : (samePerson.find((r) => r === renewed) ?? samePerson[0]);
+	const kept = stringRecord(same?.fields);
+	// Before the migration there is one: a sign-in to another account takes its place, as it always did.
+	const several = before.every((r) => typeof r.connection === "string");
+	const place: SaveAs =
+		as.connection !== undefined ? as : same ? { connection: same.connection ?? "" } : before.length && several ? { name: as.name || check.account?.name || "", use: as.use } : as.name ? as : {};
 	const fields: Record<string, string> = {};
 	if (kept.bucket) fields.bucket = kept.bucket;
 	if (kept.keepCopy === "1" && tokens.scopes.includes(HF_KEEP_SCOPE)) fields.keepCopy = "1";
-	const connection = await upsert(supabase, userId, "huggingface", {
+	const connection = await keep(supabase, userId, "huggingface", place, secrets, {
 		method: "oauth",
-		ciphertext: seal(PURPOSE, aadFor(userId, "huggingface"), JSON.stringify(secrets)),
 		fields,
 		hint: "",
 		account: check.account,
@@ -215,6 +243,12 @@ export async function saveHuggingFaceOAuth(
 		last_error: null,
 		last_verified_at: new Date().toISOString(),
 	});
+	// Signed in again from the form that adds a key: it is meant to be used, whichever was until now.
+	if (same && as.connection === undefined && as.use !== false) {
+		if (!connection.inUse) await chooseKey(supabase, userId, "huggingface", connection.connection);
+		await stopUsingSharedKey(supabase, userId, "huggingface");
+		return { status: 200, body: { connection: { ...connection, inUse: true } } };
+	}
 	return { status: 200, body: { connection } };
 }
 
@@ -231,23 +265,19 @@ export async function getComputeSecrets(
 	supabase: SupabaseClient,
 	userId: string,
 	provider: ComputeProviderId,
-	opts: { hfClientId?: string | null; fetchImpl?: FetchLike; now?: number } = {},
+	/** `connection`: which of the account's keys; left out, the one in use. */
+	opts: { hfClientId?: string | null; fetchImpl?: FetchLike; now?: number; connection?: string | null } = {},
 ): Promise<ComputeSecrets | null> {
-	const { data, error } = await supabase
-		.from(TABLE)
-		.select("method, ciphertext, fields, expires_at, status")
-		.eq("user_id", userId)
-		.eq("provider", provider)
-		.maybeSingle();
+	const ref: KeyRef = { ownerId: userId, connection: opts.connection ?? null };
+	const { row, error } = await readKeyRow<Row>(supabase, TABLE, ref, provider, "method, ciphertext, fields, expires_at, status");
 	if (error) {
 		if (tableMissing(error)) return null;
 		throw new Error(`Could not read the connection: ${error.message ?? "database error"}`);
 	}
-	const row = data as Row | null;
 	if (!row || row.status === "needs_reconnect" || typeof row.ciphertext !== "string") return null;
 	let secrets: Record<string, string>;
 	try {
-		secrets = stringRecord(JSON.parse(open(PURPOSE, aadFor(userId, provider), row.ciphertext)));
+		secrets = stringRecord(JSON.parse(open(PURPOSE, keyAad(userId, provider, row.connection ?? ""), row.ciphertext)));
 	} catch {
 		return null;
 	}
@@ -257,24 +287,25 @@ export async function getComputeSecrets(
 	if (provider === "huggingface" && method === "oauth" && Number.isFinite(expiresAt) && expiresAt - REFRESH_EARLY_MS < now) {
 		if (!secrets.refreshToken || !opts.hfClientId) {
 			if (expiresAt < now) {
-				await markNeedsReconnect(supabase, userId, provider, "The Hugging Face sign-in ran out. Connect again.");
+				await markNeedsReconnect(supabase, userId, provider, row, "The Hugging Face sign-in ran out. Connect again.");
 				return null;
 			}
 		} else {
 			try {
 				const fresh = await refreshHfToken({ clientId: opts.hfClientId, refreshToken: secrets.refreshToken }, opts.fetchImpl);
 				secrets = { accessToken: fresh.accessToken, refreshToken: fresh.refreshToken ?? secrets.refreshToken };
-				await supabase
-					.from(TABLE)
-					.update({
-						ciphertext: seal(PURPOSE, aadFor(userId, provider), JSON.stringify(secrets)),
+				await onlyKey(
+					supabase.from(TABLE).update({
+						ciphertext: seal(PURPOSE, keyAad(userId, provider, row.connection ?? ""), JSON.stringify(secrets)),
 						expires_at: fresh.expiresAt ? new Date(fresh.expiresAt).toISOString() : null,
 						updated_at: new Date(now).toISOString(),
-					})
-					.eq("user_id", userId)
-					.eq("provider", provider);
+					}),
+					userId,
+					provider,
+					row,
+				);
 			} catch (e) {
-				await markNeedsReconnect(supabase, userId, provider, e instanceof Error ? e.message : "Hugging Face refused to renew the sign-in.");
+				await markNeedsReconnect(supabase, userId, provider, row, e instanceof Error ? e.message : "Hugging Face refused to renew the sign-in.");
 				return null;
 			}
 		}
@@ -282,23 +313,17 @@ export async function getComputeSecrets(
 	return { provider, method, fields: stringRecord(row.fields), secrets };
 }
 
-export async function markNeedsReconnect(supabase: SupabaseClient, userId: string, provider: ComputeProviderId, message: string): Promise<void> {
-	await supabase
-		.from(TABLE)
-		.update({ status: "needs_reconnect", last_error: message.slice(0, 300), updated_at: new Date().toISOString() })
-		.eq("user_id", userId)
-		.eq("provider", provider);
+export async function markNeedsReconnect(supabase: SupabaseClient, userId: string, provider: ComputeProviderId, row: NamedColumns, message: string): Promise<void> {
+	await onlyKey(supabase.from(TABLE).update({ status: "needs_reconnect", last_error: message.slice(0, 300), updated_at: new Date().toISOString() }), userId, provider, row);
 }
 
 /** D6: the person's own monthly cap for a cloud, or null to take it off. */
 export async function setComputeCap(supabase: SupabaseClient, userId: string, provider: ComputeProviderId, capUsd: number | null): Promise<void> {
 	const value = capUsd == null ? null : Math.round(capUsd * 100) / 100;
 	if (value !== null && !(value > 0 && value < 1e8)) throw new Error("A monthly cap is a positive amount in US dollars.");
-	const { error } = await supabase
-		.from(TABLE)
-		.update({ monthly_cap_usd: value, updated_at: new Date().toISOString() })
-		.eq("user_id", userId)
-		.eq("provider", provider);
+	const { row } = await readKeyRow<Row>(supabase, TABLE, { ownerId: userId, connection: null }, provider, "provider");
+	if (!row) return;
+	const { error } = await onlyKey(supabase.from(TABLE).update({ monthly_cap_usd: value, updated_at: new Date().toISOString() }), userId, provider, row);
 	if (error) throw new Error(`Could not set the cap: ${error.message ?? "database error"}`);
 }
 
@@ -311,16 +336,10 @@ export async function setHfKeepCopy(
 	supabase: SupabaseClient,
 	userId: string,
 	on: boolean,
-	opts: { hfClientId?: string | null; fetchImpl?: FetchLike } = {},
+	opts: { hfClientId?: string | null; fetchImpl?: FetchLike; connection?: string | null } = {},
 ): Promise<{ ok: true; bucket: string | null } | { ok: false; code: "needs_scope" | "not_connected" | "bucket"; message: string }> {
-	const { data, error } = await supabase
-		.from(TABLE)
-		.select("method, fields, scopes, account")
-		.eq("user_id", userId)
-		.eq("provider", "huggingface")
-		.maybeSingle();
+	const { row, error } = await readKeyRow<Row>(supabase, TABLE, { ownerId: userId, connection: opts.connection ?? null }, "huggingface", "method, fields, scopes, account");
 	if (error) throw new Error(`Could not read the connection: ${error.message ?? "database error"}`);
-	const row = data as Row | null;
 	if (!row) return { ok: false, code: "not_connected", message: "Connect Hugging Face first." };
 	const info = toInfo({ ...row, provider: "huggingface" });
 	const fields = { ...info.fields };
@@ -330,7 +349,7 @@ export async function setHfKeepCopy(
 		if (!hfCanKeepCopy(info) || !info.account?.name) {
 			return { ok: false, code: "needs_scope", message: "Sign in to Hugging Face again and allow creating repositories, so we can make your bucket." };
 		}
-		const secrets = await getComputeSecrets(supabase, userId, "huggingface", { hfClientId: opts.hfClientId, fetchImpl: opts.fetchImpl });
+		const secrets = await getComputeSecrets(supabase, userId, "huggingface", { hfClientId: opts.hfClientId, fetchImpl: opts.fetchImpl, connection: opts.connection });
 		const token = secrets?.secrets.accessToken ?? secrets?.secrets.token;
 		if (!token) return { ok: false, code: "not_connected", message: "The Hugging Face sign-in ran out. Connect again." };
 		const made = await ensureHfKeepBucket(
@@ -347,31 +366,28 @@ export async function setHfKeepCopy(
 		fields.bucket = made.bucket;
 		fields.keepCopy = "1";
 	}
-	await writeFields(supabase, userId, fields);
+	await writeFields(supabase, userId, row, fields);
 	return { ok: true, bucket: on ? (fields.bucket ?? null) : null };
 }
 
 /** The Space could not save a job's copy: keeping turns off, with the reason for the card. */
 export async function failHfKeepCopy(supabase: SupabaseClient, userId: string, message: string): Promise<void> {
-	const { data } = await supabase.from(TABLE).select("fields").eq("user_id", userId).eq("provider", "huggingface").maybeSingle();
-	if (!data) return;
-	const fields = stringRecord((data as Row).fields);
+	const { row } = await readKeyRow<Row>(supabase, TABLE, { ownerId: userId, connection: null }, "huggingface", "fields");
+	if (!row) return;
+	const fields = stringRecord(row.fields);
 	if (fields.keepCopy !== "1") return;
 	delete fields.keepCopy;
 	fields.keepCopyError = message.slice(0, 300);
-	await writeFields(supabase, userId, fields);
+	await writeFields(supabase, userId, row, fields);
 }
 
-async function writeFields(supabase: SupabaseClient, userId: string, fields: Record<string, string>): Promise<void> {
-	const { error } = await supabase
-		.from(TABLE)
-		.update({ fields, updated_at: new Date().toISOString() })
-		.eq("user_id", userId)
-		.eq("provider", "huggingface");
+async function writeFields(supabase: SupabaseClient, userId: string, row: NamedColumns, fields: Record<string, string>): Promise<void> {
+	const { error } = await onlyKey(supabase.from(TABLE).update({ fields, updated_at: new Date().toISOString() }), userId, "huggingface", row);
 	if (error) throw new Error(`Could not save the choice: ${error.message ?? "database error"}`);
 }
 
-export async function deleteComputeConnection(supabase: SupabaseClient, userId: string, provider: ComputeProviderId): Promise<void> {
-	const { error } = await supabase.from(TABLE).delete().eq("user_id", userId).eq("provider", provider);
+/** Removes one key (`connection` null: the one in use). */
+export async function deleteComputeConnection(supabase: SupabaseClient, userId: string, provider: ComputeProviderId, connection: string | null = null): Promise<void> {
+	const { error } = await removeKeyRow(supabase, TABLE, userId, provider, connection);
 	if (error && !tableMissing(error)) throw new Error(`Could not remove the connection: ${error.message ?? "database error"}`);
 }

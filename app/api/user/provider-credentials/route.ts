@@ -1,3 +1,4 @@
+import { readSaveAs } from "@/lib/keys/named";
 import { cookies } from "@/src/web/request";
 import { generatorProvider, listedProviders } from "@/lib/generators/registry";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
@@ -50,13 +51,13 @@ export async function GET() {
 export async function PUT(request: Request) {
 	const userId = await sessionUser();
 	if (!userId) return refuse(401, "Unauthorized");
-	const body = (await request.json().catch(() => null)) as { provider?: unknown; secrets?: unknown } | null;
+	const body = (await request.json().catch(() => null)) as { provider?: unknown; secrets?: unknown; connection?: unknown; name?: unknown; use?: unknown } | null;
 	const id = typeof body?.provider === "string" ? body.provider : "";
 	const adapter = id ? generatorProvider(id) : null;
 	const listed = listedProviders().find((p) => p.id === id);
 	if (!adapter || !listed) return refuse(404, "That account cannot be connected here", "unknown_provider");
 	try {
-		const result = await connectProvider(getServiceSupabase(), userId, { descriptor: listed.descriptor, adapter }, body?.secrets);
+		const result = await connectProvider(getServiceSupabase(), userId, { descriptor: listed.descriptor, adapter }, body?.secrets, undefined, readSaveAs(body));
 		return Response.json(result.body, { status: result.status, headers: NO_STORE });
 	} catch (e) {
 		// The message only: the request body holds the key and is never logged.
@@ -68,11 +69,12 @@ export async function PUT(request: Request) {
 export async function DELETE(request: Request) {
 	const userId = await sessionUser();
 	if (!userId) return refuse(401, "Unauthorized");
-	const id = new URL(request.url).searchParams.get("provider") ?? "";
+	const query = new URL(request.url).searchParams;
+	const id = query.get("provider") ?? "";
 	// Any listed id, whether or not the install still offers it: a key can always be taken off.
 	if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id)) return refuse(400, "Say which account to disconnect", "invalid_request");
 	try {
-		await deleteProviderConnection(getServiceSupabase(), userId, id);
+		await deleteProviderConnection(getServiceSupabase(), userId, id, query.get("connection"));
 		return Response.json({ ok: true }, { headers: NO_STORE });
 	} catch (e) {
 		console.error("[provider-credentials] remove failed:", e instanceof Error ? e.message : e);

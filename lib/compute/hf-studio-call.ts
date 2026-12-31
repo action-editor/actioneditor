@@ -12,8 +12,8 @@
 
 import { HF_STUDIO_ORIGIN, type HfStudioFn, hfKeepBucketFrom, studioFnsCache, studioJoinBody, studioQueueUrl, studioSessionHash } from "@/lib/compute/hf-studio";
 import { savedJobsBucket } from "@/lib/compute/hf-saved-jobs";
-import { getComputeSecrets, setHfKeepCopy } from "@/lib/compute/store";
-import { keyOwnerFor, sharedBucketAllowed } from "@/lib/keys/shares";
+import { getComputeSecrets, listAllComputeConnections, setHfKeepCopy } from "@/lib/compute/store";
+import { keyRefFor, sharedBucketAllowed } from "@/lib/keys/shares";
 import { huggingFaceClientId } from "@/lib/site/manifest";
 import { refreshSiteSettings } from "@/lib/site/settings";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -29,12 +29,32 @@ export interface HfStudioConnection {
 	shared?: true;
 }
 
-/** The account's own working Hugging Face sign-in, or null: for its Space, its bucket and its saved jobs. */
-export async function hfStudioConnection(userId: string): Promise<HfStudioConnection | null> {
+/** The account's own working Hugging Face sign-in (`connection`: which one, else the one in use), or null: for its bucket and its saved jobs. */
+export async function hfStudioConnection(userId: string, connection: string | null = null): Promise<HfStudioConnection | null> {
 	await refreshSiteSettings();
-	const found = await getComputeSecrets(getServiceSupabase(), userId, "huggingface", { hfClientId: huggingFaceClientId() });
+	const found = await getComputeSecrets(getServiceSupabase(), userId, "huggingface", { hfClientId: huggingFaceClientId(), connection });
 	const token = found?.secrets.accessToken ?? found?.secrets.token;
 	return typeof token === "string" && token ? { token, bucket: hfKeepBucketFrom(found?.fields), savedBucket: savedJobsBucket(found?.fields) } : null;
+}
+
+/** The Hugging Face account a Space's address belongs to, among these names: "ann" for https://ann-editor.hf.space. */
+export function spaceAccountOf(url: string, names: readonly string[]): string | null {
+	const at = /^https:\/\/huggingface\.co\/spaces\/([^/]+)\//i.exec(url)?.[1]?.toLowerCase();
+	const host = /^https:\/\/([^./]+)\.hf\.space/i.exec(url)?.[1]?.toLowerCase();
+	const slug = (n: string) => n.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+	// The longest name that fits: "ann-b" before "ann" for ann-b-editor.hf.space.
+	return [...names].sort((a, b) => b.length - a.length).find((n) => (at ? n.toLowerCase() === at : !!host && host.startsWith(`${slug(n)}-`))) ?? null;
+}
+
+/**
+ * The sign-in that opens a person's own Space: the one of the account the Space is in, whichever
+ * Hugging Face key their jobs run on now; else the one in use.
+ */
+export async function hfSpaceSignIn(userId: string, spaceUrl: string | null): Promise<string | null> {
+	const mine = (await listAllComputeConnections(getServiceSupabase(), userId)).filter((c) => c.provider === "huggingface" && c.status !== "needs_reconnect");
+	const account = spaceUrl ? spaceAccountOf(spaceUrl, mine.flatMap((c) => (c.account?.name ? [c.account.name] : []))) : null;
+	const its = account ? (mine.find((c) => c.inUse && c.account?.name === account) ?? mine.find((c) => c.account?.name === account)) : null;
+	return (await hfStudioConnection(userId, its?.connection ?? null))?.token ?? null;
 }
 
 /**
@@ -44,8 +64,8 @@ export async function hfStudioConnection(userId: string): Promise<HfStudioConnec
  */
 export async function hfWorkConnection(userId: string): Promise<HfStudioConnection | null> {
 	const db = getServiceSupabase();
-	const ownerId = await keyOwnerFor(db, userId, "huggingface");
-	const connection = await hfStudioConnection(ownerId);
+	const { ownerId, connection: which } = await keyRefFor(db, userId, "huggingface");
+	const connection = await hfStudioConnection(ownerId, which);
 	if (!connection || ownerId === userId) return connection;
 	return (await sharedBucketAllowed(db, userId, ownerId)) ? { ...connection, shared: true } : { token: connection.token, bucket: null, savedBucket: null, shared: true };
 }

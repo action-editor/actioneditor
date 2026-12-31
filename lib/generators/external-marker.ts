@@ -14,6 +14,8 @@ export interface ExternalStamp {
 	model: string;
 	/** The vendor's id for the request; null until the submit has answered. */
 	requestId: string | null;
+	/** Which key it was sent with (lib/keys/named.ts): the vendor knows the request under that one only. Never the key. */
+	key?: { ownerId: string; connection: string };
 	/** The webhook token, only while mcp_jobs.external_token does not exist yet. */
 	token?: string;
 	/**
@@ -35,10 +37,12 @@ export function externalStampOf(args: unknown): ExternalStamp | null {
 	const s = raw as Record<string, unknown>;
 	const provider = typeof s.provider === "string" ? s.provider : "";
 	if (!provider) return null;
+	const key = s.key as { ownerId?: unknown; connection?: unknown } | null | undefined;
 	return {
 		provider,
 		model: typeof s.model === "string" ? s.model : "",
 		requestId: typeof s.requestId === "string" && s.requestId ? s.requestId : null,
+		...(key && typeof key.ownerId === "string" && typeof key.connection === "string" ? { key: { ownerId: key.ownerId, connection: key.connection } } : {}),
 		...(typeof s.token === "string" && s.token ? { token: s.token } : {}),
 		...(typeof s.holdUntil === "number" && Number.isFinite(s.holdUntil) ? { holdUntil: s.holdUntil } : {}),
 		...(typeof s.copyTries === "number" && Number.isFinite(s.copyTries) ? { copyTries: s.copyTries } : {}),

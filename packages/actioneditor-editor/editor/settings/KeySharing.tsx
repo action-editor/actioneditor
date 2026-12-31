@@ -33,22 +33,22 @@ async function call(url: string, init: RequestInit | undefined, fallback: string
 const send = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
 
 /** "Share" on a key the person owns, and under it who can use the key. */
-export function KeyShareControl({ provider, name, library = false }: { provider: string; name: string; /** The account holds files the other person can then browse. */ library?: boolean }) {
+export function KeyShareControl({ provider, connection, name, keyName, library = false }: { provider: string; /** Which of the person's keys (lib/keys/named.ts). */ connection: string; name: string; /** What they call that key. */ keyName?: string | null; /** The account holds files the other person can then browse. */ library?: boolean }) {
 	const t = useTranslations("keys.sharing");
 	const [open, setOpen] = useState(false);
 	const id = useId();
 	return (
 		<div className="space-y-2" data-key-share={provider}>
-			<button type="button" className={button} aria-expanded={open} aria-controls={open ? id : undefined} aria-label={t("shareLabel", { name })} onClick={() => setOpen((o) => !o)}>
+			<button type="button" className={button} aria-expanded={open} aria-controls={open ? id : undefined} aria-label={t("shareLabel", { name: keyName || name })} onClick={() => setOpen((o) => !o)}>
 				<Users size={12} aria-hidden="true" />
 				{t("share")}
 			</button>
-			{open ? <SharePeople id={id} provider={provider} name={name} library={library} /> : null}
+			{open ? <SharePeople id={id} provider={provider} connection={connection} name={name} library={library} /> : null}
 		</div>
 	);
 }
 
-function SharePeople({ id, provider, name, library }: { id: string; provider: string; name: string; library: boolean }) {
+function SharePeople({ id, provider, connection, name, library }: { id: string; provider: string; connection: string; name: string; library: boolean }) {
 	const t = useTranslations("keys.sharing");
 	const tKeys = useTranslations("keys");
 	const [shares, setShares] = useState<KeyShare[] | null>(null);
@@ -61,13 +61,13 @@ function SharePeople({ id, provider, name, library }: { id: string; provider: st
 
 	const load = useCallback(async () => {
 		try {
-			const body = await call(`${PATH}?provider=${encodeURIComponent(provider)}`, undefined, failed);
+			const body = await call(`${PATH}?provider=${encodeURIComponent(provider)}&connection=${encodeURIComponent(connection)}`, undefined, failed);
 			setShares((body.shares as KeyShare[]) ?? []);
 		} catch (e) {
 			setError((e as Error).message);
 			setShares((prev) => prev ?? []);
 		}
-	}, [provider, failed]);
+	}, [provider, connection, failed]);
 
 	useEffect(() => {
 		void load();
@@ -88,7 +88,7 @@ function SharePeople({ id, provider, name, library }: { id: string; provider: st
 		setError(null);
 		setAdded(false);
 		try {
-			const body = await call(PATH, send("POST", { provider, userIdentifier: person.trim() }), failed);
+			const body = await call(PATH, send("POST", { provider, connection, userIdentifier: person.trim() }), failed);
 			setShares((body.shares as KeyShare[]) ?? []);
 			setPerson("");
 			setAdded(true);
@@ -222,13 +222,14 @@ export function SharedWithMe({ keys, busy, run }: { keys: readonly KeySharedWith
 			<ul className="space-y-2">
 				{keys.map((k) => {
 					const provider = keyLabel(k.provider);
-					const words = { provider, name: k.sharedBy };
+					const words = { provider: k.name ? `${provider} (${k.name})` : provider, name: k.sharedBy };
 					const choose = (use: boolean) =>
 						void run(`shared:${k.id}`, async () => void (await call(PATH, send("PATCH", { id: k.id, use, ...(use && k.space ? { acceptSpace: true } : {}) }), failed)), use ? t("nowUsing", words) : t("stopped", words));
 					return (
 						<li key={k.id} className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-gray-a6 p-3" data-shared-key={k.provider}>
 							<span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-2 text-gray-12">
-								<strong className="font-medium">{provider}</strong>
+								<strong className="font-medium">{k.name ?? provider}</strong>
+								{k.name ? <span className={muted}>{provider}</span> : null}
 								<span className={muted}>{t("by", { name: k.sharedBy })}</span>
 								{k.bucket ? <span className={muted}>{t("withBucket", { name: k.sharedBy })}</span> : null}
 								{k.space && warned !== k.id ? (

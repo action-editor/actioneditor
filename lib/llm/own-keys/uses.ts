@@ -42,6 +42,16 @@ export type OwnKeyUses = Record<OwnKeyUse, OwnKeyChoice | null>;
 
 export type OwnKeyModel = { id: string; label: string };
 
+/** One of several keys at a provider, in one place (lib/keys/named.ts, ./device.ts): which it is, what it is called, and whether work runs on it. */
+export type NamedKeyInfo = {
+	connection: string;
+	name: string | null;
+	hint: string | null;
+	status: "ok" | "refused";
+	lastError: string | null;
+	inUse: boolean;
+};
+
 /** A provider as a page may see it: never the key, only its last four characters. */
 export type OwnKeyProviderInfo = {
 	id: OwnKeyProviderId;
@@ -58,6 +68,8 @@ export type OwnKeyProviderInfo = {
 	sharedBy?: string;
 	/** Beside `sharedBy`: whether the account also keeps a key of its own (`hint` is that one's). */
 	ownKey?: boolean;
+	/** Every key of the account's own here; the fields above are those of the one in use. */
+	keys?: NamedKeyInfo[];
 };
 
 /** GET /api/user/ai-keys */
@@ -78,6 +90,8 @@ export type DeviceKeyInfo = {
 	hint: string | null;
 	status: "ok" | "refused";
 	lastError: string | null;
+	/** Every key kept here; the fields above are those of the one in use. */
+	keys?: NamedKeyInfo[];
 };
 
 /** The device's keys and choices. Nothing in it is secret, and none of it is sent to our server. */

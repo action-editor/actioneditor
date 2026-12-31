@@ -142,7 +142,7 @@ test("in this browser: asked of Apify only, kept in the vault, unreadable while 
 	assert.deepEqual(asked.map((a) => new URL(a.url).host), ["api.apify.com"]);
 	assert.equal(await getDeviceServiceKey(vault, "apify"), KEY);
 	open = false;
-	assert.deepEqual(await listDeviceServiceKeys(vault), [{ provider: "apify", hint: "1234" }]);
+	assert.deepEqual(await listDeviceServiceKeys(vault), [{ provider: "apify", hint: "1234", connection: "", name: null, inUse: true }]);
 	assert.equal(await getDeviceServiceKey(vault, "apify"), null);
 	open = true;
 	await deleteDeviceServiceKey(vault, "apify");

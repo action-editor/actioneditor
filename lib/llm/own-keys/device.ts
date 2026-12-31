@@ -19,6 +19,8 @@
  * Never on a worker box's page or in the AI window (`./page.ts`). Browser only.
  */
 
+import { DEVICE_NAMES_STORAGE, deviceKeyId, deviceKeysAt, forgetDeviceKeyAt, placeDeviceKey, renameDeviceKeyAt, chooseDeviceKeyAt } from "@/lib/keys/device-names";
+import type { SaveAs } from "@/lib/keys/key-names";
 import { OwnKeyError } from "./client";
 import { ownKeyAllowedHere } from "./page";
 import { OwnKeyProviderError, vendorLine } from "./provider";
@@ -60,9 +62,12 @@ const SECRET_PREFIX = "ai-key:";
 const OWNED_ELSEWHERE = ["compute:", "admin-env:", "service-key:"];
 const MAX_KEY_CHARS = 400;
 
-const secretId = (provider: OwnKeyProviderId): string => `${SECRET_PREFIX}${provider}`;
+/** The first key's vault record; the others of a provider beside it are lib/keys/device-names.ts. */
+const secretBase = (provider: OwnKeyProviderId): string => `${SECRET_PREFIX}${provider}`;
+/** How a key's refusal is remembered: "anthropic", or "anthropic#<connection>" for one added beside the first. */
+const refusedId = (provider: OwnKeyProviderId, connection: string): string => deviceKeyId(provider, connection);
 
-type Stored = { uses: OwnKeyUses; refused: Partial<Record<OwnKeyProviderId, string>> };
+type Stored = { uses: OwnKeyUses; refused: Record<string, string> };
 
 let vaultOverride: DeviceVault | null = null;
 let vaultLoaded: DeviceVault | null = null;
@@ -106,7 +111,7 @@ function readStored(): Stored {
 		const refused: Stored["refused"] = {};
 		if (body.refused && typeof body.refused === "object") {
 			for (const [id, line] of Object.entries(body.refused as Record<string, unknown>)) {
-				if (isOwnKeyProviderId(id) && typeof line === "string") refused[id] = vendorLine(line);
+				if (isOwnKeyProviderId(id.split("#")[0]) && typeof line === "string") refused[id] = vendorLine(line);
 			}
 		}
 		return { uses: normalizeOwnKeyUses(body.uses), refused };
@@ -137,7 +142,7 @@ async function vault(): Promise<DeviceVault> {
 		if (typeof window !== "undefined" && typeof window.addEventListener === "function") {
 			// Another tab of this browser changed a choice.
 			window.addEventListener("storage", (event) => {
-				if (event.key === DEVICE_KEYS_STORAGE || event.key === null) void loadDeviceKeys(true);
+				if (event.key === DEVICE_KEYS_STORAGE || event.key === DEVICE_NAMES_STORAGE || event.key === null) void loadDeviceKeys(true);
 			});
 		}
 	}
@@ -170,16 +175,27 @@ async function read(): Promise<DeviceKeysState> {
 		const secrets = passwordSet ? await v.listSecrets() : [];
 		others = secrets.filter((s) => !s.id.startsWith(SECRET_PREFIX) && !OWNED_ELSEWHERE.some((p) => s.id.startsWith(p))).map((s) => ({ id: s.id, label: s.label }));
 		const providers: DeviceKeyInfo[] = OWN_KEY_PROVIDERS.map((p) => {
-			const secret = secrets.find((s) => s.id === secretId(p.id));
-			const line = secret ? (stored.refused[p.id] ?? null) : null;
+			const keys = deviceKeysAt(secretBase(p.id), secrets).map((k) => {
+				const line = stored.refused[refusedId(p.id, k.connection)] ?? null;
+				return {
+					connection: k.connection,
+					name: k.name,
+					hint: /^[\x21-\x7e]{4}$/.test(k.label) ? k.label : null,
+					status: line !== null ? ("refused" as const) : ("ok" as const),
+					lastError: line,
+					inUse: k.inUse,
+				};
+			});
+			const used = keys.find((k) => k.inUse);
 			return {
 				id: p.id,
 				label: p.label,
 				keyUrl: p.keyUrl,
-				connected: Boolean(secret),
-				hint: secret && /^[\x21-\x7e]{4}$/.test(secret.label) ? secret.label : null,
-				status: line !== null ? "refused" : "ok",
-				lastError: line,
+				connected: Boolean(used),
+				hint: used?.hint ?? null,
+				status: used?.status ?? "ok",
+				lastError: used?.lastError ?? null,
+				keys,
 			};
 		});
 		return { passwordSet, unlocked: v.isSessionUnlocked(), providers, uses: stored.uses };
@@ -296,11 +312,16 @@ function failure(err: unknown, provider: OwnKeyProviderId, key: string): OwnKeyE
 	return new OwnKeyError(`${LABELS[provider]} could not be reached. Check your connection and try again.`, "unavailable", 0);
 }
 
-async function openKey(v: DeviceVault, provider: OwnKeyProviderId): Promise<string> {
+const keysOf = async (v: DeviceVault, provider: OwnKeyProviderId) => deviceKeysAt(secretBase(provider), await v.listSecrets());
+
+async function openKey(v: DeviceVault, provider: OwnKeyProviderId): Promise<{ key: string; connection: string }> {
 	if (!v.isSessionUnlocked()) throw lockedError(provider);
 	let key: string | null;
+	let connection = "";
 	try {
-		key = await v.getSecret(secretId(provider));
+		const used = (await keysOf(v, provider)).find((k) => k.inUse);
+		connection = used?.connection ?? "";
+		key = used ? await v.getSecret(used.id) : null;
 	} catch {
 		// Locked between the check and the read (the timer, or Lock in another panel).
 		throw lockedError(provider);
@@ -309,14 +330,15 @@ async function openKey(v: DeviceVault, provider: OwnKeyProviderId): Promise<stri
 		void loadDeviceKeys(true);
 		throw new OwnKeyError(`There is no ${LABELS[provider]} key on this device any more.`, "no_key", 409);
 	}
-	return key;
+	return { key, connection };
 }
 
-function markRefused(provider: OwnKeyProviderId, line: string | null): void {
+function markRefused(provider: OwnKeyProviderId, connection: string, line: string | null): void {
 	const stored = readStored();
 	const refused = { ...stored.refused };
-	if (line === null) delete refused[provider];
-	else refused[provider] = vendorLine(line) || "The provider did not accept this key.";
+	const id = refusedId(provider, connection);
+	if (line === null) delete refused[id];
+	else refused[id] = vendorLine(line) || "The provider did not accept this key.";
 	writeStored({ ...stored, refused });
 }
 
@@ -334,7 +356,7 @@ export async function completeOnDevice(use: OwnKeyUse, request: OwnKeyRequest, s
 	if (!choice) throw new OwnKeyError("No key on this device is chosen for this work.", "no_key", 409);
 	const v = await vault();
 	// The key is read for this one request and dropped with it.
-	const key = await openKey(v, choice.provider);
+	const { key, connection } = await openKey(v, choice.provider);
 	try {
 		const answer = await ownKeyProviderInBrowser(choice.provider).complete(key, choice.model, request, signal);
 		return answer.text;
@@ -342,7 +364,7 @@ export async function completeOnDevice(use: OwnKeyUse, request: OwnKeyRequest, s
 		if (signal?.aborted) throw new Error("Stopped");
 		const failed = failure(err, choice.provider, key);
 		if (failed.code === "key_refused") {
-			markRefused(choice.provider, failed.message);
+			markRefused(choice.provider, connection, failed.message);
 			void loadDeviceKeys(true);
 		}
 		throw failed;
@@ -352,7 +374,7 @@ export async function completeOnDevice(use: OwnKeyUse, request: OwnKeyRequest, s
 /** The models the device's key can use at one provider, read from the provider by this tab. The vault must be open. */
 export async function listDeviceKeyModels(provider: OwnKeyProviderId, signal?: AbortSignal): Promise<OwnKeyModel[]> {
 	const v = await vault();
-	const key = await openKey(v, provider);
+	const { key } = await openKey(v, provider);
 	try {
 		return await ownKeyProviderInBrowser(provider).listModels(key, signal);
 	} catch (err) {
@@ -363,9 +385,10 @@ export async function listDeviceKeyModels(provider: OwnKeyProviderId, signal?: A
 /**
  * Keep a key on this device. The vault must be open (the panel sets a master password or
  * unlocks first). The key is checked with the provider from this tab before it is stored, so a
- * refused key is never kept. Returns the new state.
+ * refused key is never kept. `as`: which key it replaces, or the name it is added with; left out, it
+ * replaces the one in use. Returns the new state.
  */
-export async function saveDeviceKey(provider: OwnKeyProviderId, typed: string): Promise<DeviceKeysState> {
+export async function saveDeviceKey(provider: OwnKeyProviderId, typed: string, as: SaveAs = {}): Promise<DeviceKeysState> {
 	if (!ownKeyAllowedHere()) throw new OwnKeyError("A key cannot be kept on this page.", "invalid", 400);
 	const key = typed.trim();
 	const adapter = ownKeyProviderInBrowser(provider);
@@ -374,30 +397,50 @@ export async function saveDeviceKey(provider: OwnKeyProviderId, typed: string): 
 	}
 	const v = await vault();
 	if (!v.isSessionUnlocked()) throw lockedError(provider);
+	const place = placeDeviceKey(secretBase(provider), await keysOf(v, provider), as);
 	try {
 		await adapter.listModels(key);
 	} catch (err) {
 		throw failure(err, provider, key);
 	}
 	try {
-		await v.saveSecret(secretId(provider), key.slice(-4), key);
+		await v.saveSecret(place.id, key.slice(-4), key);
 	} catch {
 		throw lockedError(provider);
 	}
-	markRefused(provider, null);
+	place.done();
+	markRefused(provider, place.connection, null);
 	return loadDeviceKeys(true);
 }
 
-/** Remove a device key. Uses on this device that pointed at it go back to the default. The vault must be open. */
-export async function removeDeviceKey(provider: OwnKeyProviderId): Promise<DeviceKeysState> {
+/** Run this device's work at a provider on another of its keys here. Needs no password. */
+export async function chooseDeviceKey(provider: OwnKeyProviderId, connection: string): Promise<DeviceKeysState> {
+	chooseDeviceKeyAt(secretBase(provider), await keysOf(await vault(), provider), connection);
+	return loadDeviceKeys(true);
+}
+
+export async function renameDeviceKey(provider: OwnKeyProviderId, connection: string, name: string): Promise<DeviceKeysState> {
+	renameDeviceKeyAt(secretBase(provider), await keysOf(await vault(), provider), connection, name);
+	return loadDeviceKeys(true);
+}
+
+/**
+ * Remove a device key (left out: the one in use). With a provider's last one, uses on this device
+ * that pointed at it go back to the default. The vault must be open.
+ */
+export async function removeDeviceKey(provider: OwnKeyProviderId, connection?: string): Promise<DeviceKeysState> {
 	const v = await vault();
 	if (!v.isSessionUnlocked()) throw lockedError(provider);
-	await v.deleteSecret(secretId(provider));
+	const keys = await keysOf(v, provider);
+	const gone = keys.find((k) => (connection === undefined ? k.inUse : k.connection === connection));
+	if (!gone) return loadDeviceKeys(true);
+	await v.deleteSecret(gone.id);
+	forgetDeviceKeyAt(secretBase(provider), keys, gone.connection);
 	const stored = readStored();
 	const uses = { ...stored.uses };
-	for (const use of OWN_KEY_USES) if (uses[use]?.provider === provider) uses[use] = null;
+	if (keys.length === 1) for (const use of OWN_KEY_USES) if (uses[use]?.provider === provider) uses[use] = null;
 	const refused = { ...stored.refused };
-	delete refused[provider];
+	delete refused[refusedId(provider, gone.connection)];
 	writeStored({ uses, refused });
 	return loadDeviceKeys(true);
 }

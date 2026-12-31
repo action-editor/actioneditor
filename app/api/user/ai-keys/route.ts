@@ -1,5 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { ownKeyFailure, readOwnKeysState, removeOwnKey, saveOwnKey, setOwnKeyUses } from "@/lib/llm/own-keys";
+import { readSaveAs } from "@/lib/keys/named";
 import { ownKeyRouteUser } from "@/lib/llm/own-keys/session";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -7,8 +8,9 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * The account's own AI keys (Settings → Keys), lib/llm/own-keys.
  *
  * GET                     → OwnKeysState (never a key: its last four characters only)
- * PUT    { provider, key } → { state }   the key is checked with the provider before it is kept
- * DELETE { provider }      → { state }   uses that pointed at the key are unset
+ * PUT    { provider, key, connection? | name?, use? } → { state }   the key is checked with the provider before it is kept;
+ *                            connection replaces that key, name adds one beside the others (lib/keys/named.ts), neither replaces the one in use
+ * DELETE { provider, connection? } → { state }   the one in use when none is named; with the last one, uses that pointed at it are unset
  * PATCH  { uses }          → { state }   uses left out are unchanged, null unsets one
  *
  * Errors are { error, code } with a status. 503 when this site cannot keep keys (no
@@ -46,9 +48,10 @@ export async function GET(request: AppRequest) {
 export async function PUT(request: AppRequest) {
 	const who = await ownKeyRouteUser(request);
 	if (!who.ok) return who.response;
-	const { provider, key } = await body(request);
+	const sent = await body(request);
+	const { provider, key } = sent;
 	try {
-		const state = await saveOwnKey(getServiceSupabase(), who.userId, provider, key, request.signal);
+		const state = await saveOwnKey(getServiceSupabase(), who.userId, provider, key, request.signal, readSaveAs(sent));
 		return Response.json({ state }, { headers: NO_STORE });
 	} catch (err) {
 		return failed(err, "save");
@@ -58,9 +61,9 @@ export async function PUT(request: AppRequest) {
 export async function DELETE(request: AppRequest) {
 	const who = await ownKeyRouteUser(request);
 	if (!who.ok) return who.response;
-	const { provider } = await body(request);
+	const { provider, connection } = await body(request);
 	try {
-		const state = await removeOwnKey(getServiceSupabase(), who.userId, provider);
+		const state = await removeOwnKey(getServiceSupabase(), who.userId, provider, typeof connection === "string" ? connection : null);
 		return Response.json({ state }, { headers: NO_STORE });
 	} catch (err) {
 		return failed(err, "remove");

@@ -1,5 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { connectProvider, deleteProviderConnection } from "@/lib/credentials/provider-credentials";
+import { readSaveAs } from "@/lib/keys/named";
 import { serviceKey } from "@/lib/keys/service-keys";
 import { ownKeyRouteUser } from "@/lib/llm/own-keys/session";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -8,8 +9,9 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * A person's own key for a service such as Apify (lib/keys/service-keys.ts), kept on their account.
  * GET /api/keys lists it and /api/keys/shares shares it.
  *
- * PUT    { provider, key } → { ok }   the service is asked first; a refused key is not kept
- * DELETE ?provider=…       → { ok }   its shares end with it
+ * PUT    { provider, key, connection? | name?, use? } → { ok }   the service is asked first; a refused key is not kept
+ *                                      (which key it is saved as: lib/keys/named.ts)
+ * DELETE ?provider=…&connection=… → { ok }   its shares end with it
  *
  * Never a key in an answer or a log. The person's own session cookie only.
  */
@@ -28,7 +30,7 @@ function failed(e: unknown, step: string): Response {
 export async function PUT(request: AppRequest) {
 	const who = await ownKeyRouteUser(request);
 	if (!who.ok) return who.response;
-	const body = (await request.json().catch(() => null)) as { provider?: unknown; key?: unknown } | null;
+	const body = (await request.json().catch(() => null)) as { provider?: unknown; key?: unknown; connection?: unknown; name?: unknown; use?: unknown } | null;
 	const service = typeof body?.provider === "string" ? serviceKey(body.provider) : null;
 	if (!service) return json({ error: "That key cannot be kept here." }, 404);
 	try {
@@ -40,6 +42,8 @@ export async function PUT(request: AppRequest) {
 				adapter: { id: service.id, verify: (secrets, fetchImpl) => service.check(secrets.apiKey, fetchImpl) },
 			},
 			{ apiKey: body?.key },
+			undefined,
+			readSaveAs(body),
 		);
 		return "error" in result.body ? json(result.body, result.status) : json({ ok: true });
 	} catch (e) {
@@ -53,7 +57,7 @@ export async function DELETE(request: AppRequest) {
 	const service = serviceKey(request.nextUrl.searchParams.get("provider") ?? "");
 	if (!service) return json({ error: "Say which key to remove." }, 400);
 	try {
-		await deleteProviderConnection(getServiceSupabase(), who.userId, service.id);
+		await deleteProviderConnection(getServiceSupabase(), who.userId, service.id, request.nextUrl.searchParams.get("connection"));
 		return json({ ok: true });
 	} catch (e) {
 		return failed(e, "remove");

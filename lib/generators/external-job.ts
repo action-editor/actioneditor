@@ -43,7 +43,7 @@ import {
 import { isChildRelatedPrompt } from "@/lib/image/gen";
 import { MCP_JOB_CANCELLED } from "@/lib/mcp/job-cancelled";
 import { recordSharedKeyUse } from "@/lib/keys/shares";
-import { getProviderSecrets, markProviderNeedsReconnect } from "@/lib/credentials/provider-credentials";
+import { getProviderSecrets, markProviderNeedsReconnect, workingKeyRef } from "@/lib/credentials/provider-credentials";
 
 /** The tool name external rows carry when no editor tool started them (the generate panel, provider_generate). */
 export const PROVIDER_GENERATE_TOOL = "provider_generate";
@@ -300,9 +300,9 @@ function startFailure(err: unknown, label: string, secrets: ProviderSecrets): Ex
 	}
 }
 
-async function markBadKey(supabase: SupabaseClient, userId: string, provider: string, message: string, deps: ExternalJobDeps): Promise<void> {
+async function markBadKey(supabase: SupabaseClient, userId: string, provider: string, message: string, deps: ExternalJobDeps, key?: ExternalStamp["key"]): Promise<void> {
 	try {
-		await (deps.markProviderNeedsReconnect ?? markProviderNeedsReconnect)(supabase, userId, provider, message);
+		await (deps.markProviderNeedsReconnect ?? markProviderNeedsReconnect)(supabase, userId, provider, message, "", key);
 	} catch (e) {
 		console.error("[external-job] could not mark the connection:", e instanceof Error ? e.message : e);
 	}
@@ -348,8 +348,12 @@ export async function startExternalJob(input: StartExternalJobInput, deps: Exter
 	}
 
 	let secrets: ProviderSecrets | null;
+	let key: ExternalStamp["key"];
 	try {
-		secrets = await (deps.getProviderSecrets ?? getProviderSecrets)(supabase, userId, provider);
+		// Which of the person's keys, first: the job is then sent, asked after and cancelled with that one.
+		const ref = deps.getProviderSecrets ? null : await workingKeyRef(supabase, userId, provider);
+		if (ref) key = { ownerId: ref.ownerId, connection: ref.connection ?? "" };
+		secrets = await (deps.getProviderSecrets ?? getProviderSecrets)(supabase, userId, provider, "", key);
 	} catch (err) {
 		console.error("[external-job] key read failed:", err instanceof Error ? err.message : err);
 		return { ok: false, code: "provider_error", message: `Could not read your ${label} connection. Try again.` };
@@ -381,7 +385,7 @@ export async function startExternalJob(input: StartExternalJobInput, deps: Exter
 
 	const jobId = randomUUID();
 	const token = randomBytes(24).toString("base64url");
-	const stamp: ExternalStamp = { provider, model: model.id, requestId: null };
+	const stamp: ExternalStamp = { provider, model: model.id, requestId: null, ...(key ? { key } : {}) };
 	const baseArgs = scrubbed(
 		{
 			...(input.args ?? { provider, model: model.id, input: request.input }),
@@ -695,7 +699,7 @@ export async function settleExternalJob(supabase: SupabaseClient, jobId: string,
 	// The starter's key and no other: read by the row's own user id.
 	let secrets: ProviderSecrets | null;
 	try {
-		secrets = await (deps.getProviderSecrets ?? getProviderSecrets)(supabase, row.user_id, stamp.provider);
+		secrets = await (deps.getProviderSecrets ?? getProviderSecrets)(supabase, row.user_id, stamp.provider, "", stamp.key);
 	} catch (err) {
 		console.error("[external-job] key read failed:", err instanceof Error ? err.message : err);
 		if (opts.touch) await writeIfUnchanged(supabase, row, {}, now);
@@ -708,7 +712,7 @@ export async function settleExternalJob(supabase: SupabaseClient, jobId: string,
 		status = await adapter.poll(stamp.requestId, secrets, { model: stamp.model }, deps.fetchImpl);
 	} catch (err) {
 		if (err instanceof ProviderError && err.code === "bad_key") {
-			await markBadKey(supabase, row.user_id, stamp.provider, externalJobError("bad_key", label), deps);
+			await markBadKey(supabase, row.user_id, stamp.provider, externalJobError("bad_key", label), deps, stamp.key);
 			return (await failRow(supabase, row, stamp, "bad_key", label, deps)) ? "failed" : "already_settled";
 		}
 		if (err instanceof ProviderError && err.code === "not_found") {
@@ -872,7 +876,7 @@ async function askVendorToCancel(supabase: SupabaseClient, row: JobRow, stamp: E
 	const adapter = (deps.generatorProvider ?? generatorProvider)(stamp.provider);
 	if (!adapter?.cancel) return;
 	try {
-		const secrets = await (deps.getProviderSecrets ?? getProviderSecrets)(supabase, row.user_id, stamp.provider);
+		const secrets = await (deps.getProviderSecrets ?? getProviderSecrets)(supabase, row.user_id, stamp.provider, "", stamp.key);
 		if (!secrets) return;
 		await adapter.cancel(stamp.requestId, secrets, { model: stamp.model }, deps.fetchImpl);
 	} catch (err) {

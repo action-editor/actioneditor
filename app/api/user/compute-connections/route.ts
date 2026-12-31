@@ -5,6 +5,7 @@ import {
 	ComputeConnectionsUnavailable,
 	computeConnectionsAvailable,
 	deleteComputeConnection,
+	listAllComputeConnections,
 	listComputeConnections,
 	saveComputeKey,
 	saveHuggingFaceOAuth,
@@ -12,6 +13,7 @@ import {
 	setHfKeepCopy,
 	workingHuggingFace,
 } from "@/lib/compute/store";
+import { NamedKeyError, readSaveAs } from "@/lib/keys/named";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { huggingFaceClientId } from "@/lib/site/manifest";
 import { refreshSiteSettings } from "@/lib/site/settings";
@@ -27,10 +29,12 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * PUT    { provider: "huggingface", oauth: { access_token, … }, keepCopy? } → { connection }  (tokens from the tab's PKCE sign-in;
  *        keepCopy: true then turns on "Keep a copy in my bucket"; its failure comes back as
  *        keepCopyError, with the connection kept)
+ *        Both take connection? | name?, use?: which key it is saved as (lib/keys/named.ts). A sign-in to a Hugging Face
+ *        account that is kept already renews that one.
  * PATCH  { provider, monthlyCapUsd: number | null }                  → { ok: true }    (D6)
- * PATCH  { provider: "huggingface", keepCopy: boolean }              → { ok: true, bucket }  (makes the bucket first;
+ * PATCH  { provider: "huggingface", keepCopy: boolean, connection? }              → { ok: true, bucket }  (makes the bucket first;
  *        409 needs_scope: sign in again with contribute-repos; 409 bucket: it could not be made)
- * DELETE ?provider=<id>                                              → { ok: true }
+ * DELETE ?provider=<id>&connection=<which>                                              → { ok: true }
  *
  * The first-party session cookie only. No answer carries a secret. A guest gets 401 and keeps
  * connections in the device vault instead (lib/compute/device.ts).
@@ -78,7 +82,7 @@ export async function GET() {
 export async function PUT(request: Request) {
 	const userId = await sessionUser();
 	if (!userId) return refuse(401, "Unauthorized");
-	const body = (await request.json().catch(() => null)) as { provider?: unknown; secrets?: unknown; oauth?: unknown; keepCopy?: unknown } | null;
+	const body = (await request.json().catch(() => null)) as { provider?: unknown; secrets?: unknown; oauth?: unknown; keepCopy?: unknown; connection?: unknown; name?: unknown; use?: unknown } | null;
 	const provider = body?.provider;
 	if (!isComputeProviderId(provider)) return refuse(404, "That cloud cannot be connected here", "unknown_provider");
 	try {
@@ -87,16 +91,18 @@ export async function PUT(request: Request) {
 			if (provider !== "huggingface") return refuse(400, "Only Hugging Face signs in with OAuth here", "invalid_request");
 			const tokens = readHfTokenAnswer(body.oauth);
 			if (!tokens) return refuse(400, "The sign-in sent no token", "invalid_request");
-			const result = await saveHuggingFaceOAuth(supabase, userId, tokens);
-			if (result.status !== 200 || body.keepCopy !== true) return Response.json(result.body, { status: result.status, headers: NO_STORE });
+			const result = await saveHuggingFaceOAuth(supabase, userId, tokens, fetch, readSaveAs(body));
+			if (!("connection" in result.body) || body.keepCopy !== true) return Response.json(result.body, { status: result.status, headers: NO_STORE });
+			const which = result.body.connection.connection;
 			await refreshSiteSettings();
-			const keep = await setHfKeepCopy(supabase, userId, true, { hfClientId: huggingFaceClientId() });
-			const connection = (await listComputeConnections(supabase, userId)).find((c) => c.provider === "huggingface") ?? null;
+			const keep = await setHfKeepCopy(supabase, userId, true, { hfClientId: huggingFaceClientId(), connection: which });
+			const connection = (await listAllComputeConnections(supabase, userId)).find((c) => c.provider === "huggingface" && c.connection === which) ?? null;
 			return Response.json(keep.ok ? { connection } : { connection, keepCopyError: keep.message }, { headers: NO_STORE });
 		}
-		const result = await saveComputeKey(supabase, userId, provider, body?.secrets);
+		const result = await saveComputeKey(supabase, userId, provider, body?.secrets, fetch, readSaveAs(body));
 		return Response.json(result.body, { status: result.status, headers: NO_STORE });
 	} catch (e) {
+		if (e instanceof NamedKeyError) return refuse(e.status, e.message, "invalid_request");
 		if (e instanceof ComputeConnectionsUnavailable) return refuse(503, e.message, "unavailable");
 		// The message only: the body holds the key and is never logged.
 		console.error("[compute-connections] save failed:", e instanceof Error ? e.message : "error");
@@ -107,12 +113,12 @@ export async function PUT(request: Request) {
 export async function PATCH(request: Request) {
 	const userId = await sessionUser();
 	if (!userId) return refuse(401, "Unauthorized");
-	const body = (await request.json().catch(() => null)) as { provider?: unknown; monthlyCapUsd?: unknown; keepCopy?: unknown } | null;
+	const body = (await request.json().catch(() => null)) as { provider?: unknown; monthlyCapUsd?: unknown; keepCopy?: unknown; connection?: unknown } | null;
 	if (!isComputeProviderId(body?.provider)) return refuse(404, "That cloud cannot be connected here", "unknown_provider");
 	if (body.provider === "huggingface" && typeof body.keepCopy === "boolean") {
 		try {
 			await refreshSiteSettings();
-			const done = await setHfKeepCopy(getServiceSupabase(), userId, body.keepCopy, { hfClientId: huggingFaceClientId() });
+			const done = await setHfKeepCopy(getServiceSupabase(), userId, body.keepCopy, { hfClientId: huggingFaceClientId(), connection: typeof body.connection === "string" ? body.connection : null });
 			if (!done.ok) return refuse(409, done.message, done.code);
 			return Response.json({ ok: true, bucket: done.bucket }, { headers: NO_STORE });
 		} catch (e) {
@@ -134,10 +140,11 @@ export async function PATCH(request: Request) {
 export async function DELETE(request: Request) {
 	const userId = await sessionUser();
 	if (!userId) return refuse(401, "Unauthorized");
-	const provider = new URL(request.url).searchParams.get("provider");
+	const query = new URL(request.url).searchParams;
+	const provider = query.get("provider");
 	if (!isComputeProviderId(provider)) return refuse(400, "Say which cloud to disconnect", "invalid_request");
 	try {
-		await deleteComputeConnection(getServiceSupabase(), userId, provider);
+		await deleteComputeConnection(getServiceSupabase(), userId, provider, query.get("connection"));
 		return Response.json({ ok: true }, { headers: NO_STORE });
 	} catch (e) {
 		console.error("[compute-connections] remove failed:", e instanceof Error ? e.message : e);

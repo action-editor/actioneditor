@@ -9,6 +9,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { checkComputeKey, readKeyFields } from "@/lib/compute/providers";
 import { getComputeSecrets } from "@/lib/compute/store";
 import { open as openSealed, seal } from "@/lib/credentials/seal";
+import { readKeyRows } from "@/lib/keys/named";
 import { OwnKeyAccountError, openOwnKeyForShare, ownKeyFailure } from "@/lib/llm/own-keys";
 import { isHouseKeyRef, type WorkflowKeyRef } from "@/lib/llm/own-keys/job-tools";
 import { clampMaxTokens, type OwnKeyCompletion, OwnKeyProviderError, REASONING_HEADROOM_TOKENS } from "@/lib/llm/own-keys/provider";
@@ -79,11 +80,15 @@ function aad(scope: BackendScope, provider: BackendProvider): string {
  * removing or replacing it there changes the workflows at once, and the cost is on their key.
  */
 export const LINKED_USER = "linkedUser";
+/** Beside it: which of that person's keys (lib/keys/named.ts); absent for their first one. */
+export const LINKED_KEY = "linkedKey";
 
 /** Who a linked connection runs on, as a page shows it: their name and whether it is the viewer. */
 export interface LinkedKey {
 	name: string | null;
 	you: boolean;
+	/** Which of the viewer's own keys it is; absent for somebody else's. */
+	connection?: string;
 }
 
 function linkedUserOf(details: Record<string, string> | null | undefined): string | null {
@@ -94,18 +99,18 @@ function linkedUserOf(details: Record<string, string> | null | undefined): strin
 const LINK_LABEL: Record<string, string> = { anthropic: "Claude", openai: "OpenAI", gemini: "Gemini", huggingface: "Hugging Face", clore: "Clore", salad: "SaladCloud" };
 
 /** The linked person's key as it is now; OwnKeyAccountError "no_key" when they removed it. */
-async function openLinkedKey(supabase: SupabaseClient, userId: string, provider: BackendProvider): Promise<string> {
+async function openLinkedKey(supabase: SupabaseClient, userId: string, provider: BackendProvider, connection: string): Promise<string> {
 	const gone = () => new OwnKeyAccountError("no_key", `The ${LINK_LABEL[provider] ?? provider} key these workflows ran on was removed by its owner.`);
 	if (isOwnKeyProviderId(provider)) {
 		try {
-			return await openOwnKeyForShare(supabase, userId, provider);
+			return await openOwnKeyForShare(supabase, userId, provider, connection);
 		} catch (e) {
 			if (e instanceof OwnKeyAccountError && e.code === "no_key") throw gone();
 			throw e;
 		}
 	}
 	if (provider === "huggingface" || provider === "clore" || provider === "salad") {
-		const conn = await getComputeSecrets(supabase, userId, provider).catch(() => null);
+		const conn = await getComputeSecrets(supabase, userId, provider, { connection }).catch(() => null);
 		const secret = conn?.method === "key" ? conn.secrets[provider === "huggingface" ? "token" : "apiKey"] : undefined;
 		if (!secret) throw gone();
 		return secret;
@@ -120,7 +125,7 @@ export async function openRowSecret(
 ): Promise<string> {
 	const provider = row.provider as BackendProvider;
 	const linked = linkedUserOf(row.details);
-	if (linked) return openLinkedKey(supabase, linked, provider);
+	if (linked) return openLinkedKey(supabase, linked, provider, row.details?.[LINKED_KEY] ?? "");
 	return openSealed(PURPOSE, aad(rowScope(row), provider), row.secret_sealed);
 }
 
@@ -181,23 +186,25 @@ async function loadStored(supabase: SupabaseClient, companyId: string | null, lo
 async function markLinkedRows(supabase: SupabaseClient, rows: StoredRow[]): Promise<StoredRow[]> {
 	const users = [...new Set(rows.map((r) => linkedUserOf(r.details)).filter((u): u is string => !!u))];
 	if (users.length === 0) return rows;
+	type AiRow = { user_id: string; provider: string; hint: string | null; status: string; last_error: string | null };
+	type ComputeRow = { user_id: string; provider: string; method: string; hint: string | null; status: string };
 	const [ai, compute] = await Promise.all([
-		supabase.from("user_llm_keys").select("user_id, provider, hint, status, last_error").in("user_id", users),
-		supabase.from("compute_connections").select("user_id, provider, method, hint, status").in("user_id", users),
+		readKeyRows<AiRow>(supabase, "user_llm_keys", users, null, "user_id, provider, hint, status, last_error"),
+		readKeyRows<ComputeRow>(supabase, "compute_connections", users, null, "user_id, provider, method, hint, status"),
 	]);
 	const live = new Map<string, { hint: string | null; ok: boolean; message: string | null }>();
-	for (const k of (ai.data ?? []) as Array<{ user_id: string; provider: string; hint: string | null; status: string; last_error: string | null }>) {
-		live.set(`${k.user_id}:${k.provider}`, { hint: k.hint, ok: k.status !== "refused", message: k.status === "refused" ? k.last_error : null });
+	for (const k of ai.rows) {
+		live.set(`${k.user_id}:${k.provider}:${k.connection ?? ""}`, { hint: k.hint, ok: k.status !== "refused", message: k.status === "refused" ? k.last_error : null });
 	}
-	for (const c of (compute.data ?? []) as Array<{ user_id: string; provider: string; method: string; hint: string | null; status: string }>) {
-		if (c.method === "key") live.set(`${c.user_id}:${c.provider}`, { hint: c.hint, ok: c.status !== "needs_reconnect", message: null });
+	for (const c of compute.rows) {
+		if (c.method === "key") live.set(`${c.user_id}:${c.provider}:${c.connection ?? ""}`, { hint: c.hint, ok: c.status !== "needs_reconnect", message: null });
 	}
 	// A failed read leaves the rows as they are rather than calling every link broken.
 	if (ai.error || compute.error) return rows;
 	return rows.map((r) => {
 		const user = linkedUserOf(r.details);
 		if (!user) return r;
-		const key = live.get(`${user}:${r.provider}`);
+		const key = live.get(`${user}:${r.provider}:${r.details?.[LINKED_KEY] ?? ""}`);
 		const label = LINK_LABEL[r.provider] ?? r.provider;
 		if (!key) return { ...r, status: "needs_reconnect", message: `The ${label} key these workflows ran on was removed by its owner.` };
 		const hint = key.hint ? (key.hint.startsWith("…") ? key.hint : `…${key.hint.slice(-4)}`) : r.hint;
@@ -329,9 +336,16 @@ async function asViews(supabase: SupabaseClient, stored: StoredRow[], viewerId: 
 		message: r.message,
 		details: shownDetails(r.details),
 		updatedAt: r.updated_at,
-		linked: linkedUserOf(r.details) ? { name: r.account_name, you: !!viewerId && linkedUserOf(r.details) === viewerId } : null,
+		linked: linkedView(r, viewerId),
 		usage: isOwnKeyProviderId(r.provider) && usage ? (usage.get(`${workflowBilledTo(rowScope(r).scope, rowScope(r).id)}|${r.provider}`) ?? ZERO_USAGE) : null,
 	}));
+}
+
+function linkedView(r: StoredRow, viewerId: string | null): LinkedKey | null {
+	const user = linkedUserOf(r.details);
+	if (!user) return null;
+	const you = !!viewerId && user === viewerId;
+	return { name: r.account_name, you, ...(you ? { connection: r.details?.[LINKED_KEY] ?? "" } : {}) };
 }
 
 const ZERO_USAGE: WorkflowKeyUsage = { calls: 0, inputTokens: 0, outputTokens: 0 };
@@ -458,8 +472,8 @@ export async function saveBackend(
 	provider: BackendProvider,
 	checked: Checked,
 	setBy: string,
-	/** Run on setBy's own key instead of keeping a copy: `name` is shown with the connection. */
-	link: { name: string | null } | null = null,
+	/** Run on setBy's own key instead of keeping a copy: `name` is shown with the connection, `connection` is which key. */
+	link: { name: string | null; connection?: string } | null = null,
 	/** A named key's name, when the scope's id carries one. */
 	keyName: string | null = null,
 ): Promise<string | null> {
@@ -467,7 +481,7 @@ export async function saveBackend(
 	const values = {
 		key_name: keyId ? keyName : null,
 		secret_sealed: link ? "" : seal(PURPOSE, aad(scope, provider), checked.secret),
-		details: link ? { ...checked.details, [LINKED_USER]: setBy } : checked.details,
+		details: link ? { ...checked.details, [LINKED_USER]: setBy, ...(link.connection ? { [LINKED_KEY]: link.connection } : {}) } : checked.details,
 		// A link shows whose key it is; the provider account's name is that person's to know.
 		account_name: link ? link.name : checked.accountName,
 		hint: checked.hint,

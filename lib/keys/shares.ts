@@ -4,6 +4,9 @@
  *
  *  - The key is never copied or shown. A share says who may have work done with it; the owner's row
  *    is read again for every call, so ending a share stops the next one.
+ *  - A share is of one key (`connection`, ./named.ts), not of whatever its owner has at that provider.
+ *    Which key the owner uses, and what they rename or add, changes nothing for the other person.
+ *    They see its name, and may be shared several keys, by one person or more; they use one.
  *  - Nothing runs on a shared key until the person it was shared with chooses it (`in_use`): their
  *    prompts and files go through the owner's account from then on. It then comes before a key of
  *    their own at the same provider, until they stop using it or save a key of their own.
@@ -27,11 +30,10 @@
  * Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isOwnKeyProviderId } from "@/lib/llm/own-keys/uses";
 import { memberEmailShown, resolveUserIdentifier } from "@/lib/share/members";
 import { shareDbError } from "@/lib/share/revoke";
-import { serviceKey } from "./service-keys";
-import { isGeneratorKeyProvider } from "./shareable";
+import { columnMissing, type KeyRef, keyTableOf, pickKey, readKeyRow, readKeyRows } from "./named";
+import { isShareableKey } from "./shareable";
 
 const TABLE = "user_key_shares";
 const USAGE = "provider_usage";
@@ -46,21 +48,42 @@ function tableMissing(error: DbError): boolean {
 }
 
 /** The table a provider's key is kept in, or null for one that cannot be shared. */
-function storeOf(provider: string): "user_llm_keys" | "compute_connections" | "user_provider_credentials" | null {
-	if (isOwnKeyProviderId(provider)) return "user_llm_keys";
-	if (provider === "huggingface") return "compute_connections";
-	return isGeneratorKeyProvider(provider) || serviceKey(provider) ? "user_provider_credentials" : null;
+const storeOf = (provider: string) => (isShareableKey(provider) ? keyTableOf(provider) : null);
+
+/** The key that answers this person's work at one provider: the shared one they chose, else whichever of their own is in use. */
+export async function keyRefFor(db: SupabaseClient, userId: string, provider: string): Promise<KeyRef> {
+	// Every column: `connection` arrives with a migration of its own.
+	const { data, error } = await db.from(TABLE).select("*").eq("user_id", userId).eq("provider", provider).eq("in_use", true).maybeSingle();
+	if (error) {
+		if (tableMissing(error)) return { ownerId: userId, connection: null };
+		throw new Error(`Could not read shared keys: ${error.message ?? "database error"}`);
+	}
+	const row = data as { owner_id?: string; connection?: string } | null;
+	return row?.owner_id ? { ownerId: row.owner_id, connection: row.connection ?? "" } : { ownerId: userId, connection: null };
 }
 
 /** Whose key answers this person's work at one provider: the owner of the shared key they chose, else their own id. */
 export async function keyOwnerFor(db: SupabaseClient, userId: string, provider: string): Promise<string> {
-	const { data, error } = await db.from(TABLE).select("owner_id").eq("user_id", userId).eq("provider", provider).eq("in_use", true).maybeSingle();
-	if (error) {
-		if (tableMissing(error)) return userId;
-		throw new Error(`Could not read shared keys: ${error.message ?? "database error"}`);
-	}
-	return ((data as { owner_id?: string } | null)?.owner_id as string | undefined) ?? userId;
+	return (await keyRefFor(db, userId, provider)).ownerId;
 }
+
+/**
+ * The key a job was started with, while the person may still use it: their own, or one still shared
+ * with them. Null when it is gone or no longer shared; the job then has only what they use now.
+ */
+export async function keyStillTheirs(db: SupabaseClient, userId: string, provider: string, ref: KeyRef): Promise<KeyRef | null> {
+	const table = keyTableOf(provider);
+	if (!table || ref.connection === null) return null;
+	if (ref.ownerId !== userId) {
+		const { data, error } = await db.from(TABLE).select("*").eq("user_id", userId).eq("owner_id", ref.ownerId).eq("provider", provider);
+		if (error || !((data ?? []) as { connection?: string }[]).some((s) => (s.connection ?? "") === ref.connection)) return null;
+	}
+	return (await readKeyRow(db, table, ref, provider, "user_id, provider")).row ? ref : null;
+}
+
+/** What a usage row says of a key that is somebody else's; nothing for one's own. */
+export const sharedKeyUsage = (userId: string, ref: KeyRef): { key_owner_id?: string; key_connection?: string } =>
+	ref.ownerId === userId ? {} : { key_owner_id: ref.ownerId, ...(ref.connection ? { key_connection: ref.connection } : {}) };
 
 /** Whether the shared Hugging Face sign-in this person uses comes with its owner's bucket. */
 export async function sharedBucketAllowed(db: SupabaseClient, userId: string, ownerId: string): Promise<boolean> {
@@ -72,17 +95,18 @@ export interface SharedKeyInUse {
 	userId: string;
 	ownerId: string;
 	provider: string;
+	connection: string;
 }
 
 /** The shared keys these people chose to use. */
 export async function sharedKeysInUse(db: SupabaseClient, userIds: readonly string[]): Promise<SharedKeyInUse[]> {
 	if (userIds.length === 0) return [];
-	const { data, error } = await db.from(TABLE).select("user_id, owner_id, provider").in("user_id", [...userIds]).eq("in_use", true);
+	const { data, error } = await db.from(TABLE).select("*").in("user_id", [...userIds]).eq("in_use", true);
 	if (error) {
 		if (tableMissing(error)) return [];
 		throw new Error(`Could not read shared keys: ${error.message ?? "database error"}`);
 	}
-	return ((data ?? []) as { user_id: string; owner_id: string; provider: string }[]).map((r) => ({ userId: r.user_id, ownerId: r.owner_id, provider: r.provider }));
+	return ((data ?? []) as { user_id: string; owner_id: string; provider: string; connection?: string }[]).map((r) => ({ userId: r.user_id, ownerId: r.owner_id, provider: r.provider, connection: r.connection ?? "" }));
 }
 
 /** What a person is called to someone they share a key with. */
@@ -107,9 +131,9 @@ export async function stopUsingSharedKey(db: SupabaseClient, userId: string, pro
  */
 export async function recordSharedKeyUse(db: SupabaseClient, userId: string, provider: string, capability: string, model: string): Promise<void> {
 	try {
-		const ownerId = await keyOwnerFor(db, userId, provider);
-		if (ownerId === userId) return;
-		const { error } = await db.from(USAGE).insert({ user_id: userId, provider, capability, model, cost_cents: 0, billed_to: "user_key", key_owner_id: ownerId });
+		const ref = await keyRefFor(db, userId, provider);
+		if (ref.ownerId === userId) return;
+		const { error } = await db.from(USAGE).insert({ user_id: userId, provider, capability, model, cost_cents: 0, billed_to: "user_key", ...sharedKeyUsage(userId, ref) });
 		if (error) console.warn("[key-shares] recording a use failed:", error.message);
 	} catch (err) {
 		console.warn("[key-shares] recording a use failed:", err instanceof Error ? err.message : "unknown error");
@@ -138,28 +162,30 @@ const no = (status: number, error: string) => ({ ok: false as const, status, err
 const dbNo = (error: DbError) => ({ ok: false as const, ...shareDbError(error, { entity: "key" }) });
 const NOT_READY = "Sharing keys is not set up on this site yet.";
 
-async function usesOf(db: SupabaseClient, ownerId: string, provider: string, userId: string, now: number): Promise<number | null> {
-	const { count, error } = await db
-		.from(USAGE)
-		.select("id", { count: "exact", head: true })
-		.eq("key_owner_id", ownerId)
-		.eq("provider", provider)
-		.eq("user_id", userId)
-		.gte("created_at", new Date(now - USAGE_DAYS * 86_400_000).toISOString());
+async function usesOf(db: SupabaseClient, ownerId: string, provider: string, connection: string, userId: string, now: number): Promise<number | null> {
+	const uses = () =>
+		db
+			.from(USAGE)
+			.select("id", { count: "exact", head: true })
+			.eq("key_owner_id", ownerId)
+			.eq("provider", provider)
+			.eq("user_id", userId)
+			.gte("created_at", new Date(now - USAGE_DAYS * 86_400_000).toISOString());
+	const { count, error } = connection ? await uses().eq("key_connection", connection) : await uses().or('key_connection.is.null,key_connection.eq.""');
 	return error ? null : (count ?? 0);
 }
 
-/** The people the caller shares one of their keys with. */
-export async function listKeyShares(db: SupabaseClient, ownerId: string, provider: string, now = Date.now()): Promise<ShareAnswer<KeyShare[]>> {
+/** The people the caller shares one of their keys with (`connection`: which key, ./named.ts). */
+export async function listKeyShares(db: SupabaseClient, ownerId: string, provider: string, connection = "", now = Date.now()): Promise<ShareAnswer<KeyShare[]>> {
 	if (!storeOf(provider)) return no(400, "That key cannot be shared.");
-	const { data, error } = await db.from(TABLE).select("id, user_id, in_use, share_bucket, share_space, created_at").eq("owner_id", ownerId).eq("provider", provider).order("created_at", { ascending: true });
+	const { data, error } = await db.from(TABLE).select("*").eq("owner_id", ownerId).eq("provider", provider).order("created_at", { ascending: true });
 	if (error) return tableMissing(error) ? { ok: true, value: [] } : dbNo(error);
-	const rows = (data ?? []) as { id: string; user_id: string; in_use: boolean; share_bucket: boolean; share_space: boolean; created_at: string }[];
+	const rows = ((data ?? []) as { id: string; user_id: string; connection?: string; in_use: boolean; share_bucket: boolean; share_space: boolean; created_at: string }[]).filter((r) => (r.connection ?? "") === connection);
 	if (rows.length === 0) return { ok: true, value: [] };
 	const [{ data: users }, emailOf, uses] = await Promise.all([
 		db.from("users").select("id, name, email").in("id", rows.map((r) => r.user_id)),
 		memberEmailShown(db, ownerId),
-		Promise.all(rows.map((r) => usesOf(db, ownerId, provider, r.user_id, now))),
+		Promise.all(rows.map((r) => usesOf(db, ownerId, provider, connection, r.user_id, now))),
 	]);
 	const byId = new Map(((users ?? []) as { id: string; name: string | null; email: string | null }[]).map((u) => [u.id, u]));
 	return {
@@ -172,36 +198,35 @@ export async function listKeyShares(db: SupabaseClient, ownerId: string, provide
 	};
 }
 
-/** Share the caller's own key with one person, found as for social accounts (email, account id or name). */
-export async function addKeyShare(db: SupabaseClient, ownerId: string, provider: string, identifier: string): Promise<ShareAnswer<{ id: string; userId: string }>> {
+/** Share one of the caller's own keys with one person, found as for social accounts (email, account id or name). */
+export async function addKeyShare(db: SupabaseClient, ownerId: string, provider: string, identifier: string, connection = ""): Promise<ShareAnswer<{ id: string; userId: string }>> {
 	const store = storeOf(provider);
 	if (!store) return no(400, "That key cannot be shared.");
 	// The caller's own row: a key shared with them is not theirs to pass on.
-	let owned = db.from(store).select("provider").eq("user_id", ownerId).eq("provider", provider);
-	if (store === "user_provider_credentials") owned = owned.eq("connection", "");
-	const { data: key, error: keyError } = await owned.maybeSingle();
+	const { row: key, error: keyError } = await readKeyRow(db, store, { ownerId, connection }, provider, "provider");
 	if (keyError) return dbNo(keyError);
 	if (!key) return no(404, "Add this key to your account first. Only its owner can share it.");
 	const who = await resolveUserIdentifier(db, identifier);
 	if (!who.ok) return no(who.status, who.error);
 	if (who.userId === ownerId) return no(400, "You cannot share a key with yourself.");
-	const { data, error } = await db.from(TABLE).insert({ owner_id: ownerId, provider, user_id: who.userId, in_use: false, share_bucket: false, share_space: false }).select("id").single();
-	if (error) return tableMissing(error) ? no(503, NOT_READY) : dbNo(error);
+	const { data, error } = await db.from(TABLE).insert({ owner_id: ownerId, provider, ...(connection ? { connection } : {}), user_id: who.userId, in_use: false, share_bucket: false, share_space: false }).select("id").single();
+	if (error) return tableMissing(error) || columnMissing(error) ? no(503, NOT_READY) : dbNo(error);
 	return { ok: true, value: { id: (data as { id: string }).id, userId: who.userId } };
 }
 
 /**
  * The owner adds their Hugging Face bucket or Space to a share, or takes it out. Added, the person
- * chooses the key again before anything runs on it: their files would be somewhere new.
+ * chooses the key again before anything runs on it: their files would be somewhere new. Answers which
+ * of the owner's keys the share is of.
  */
-export async function setShareExtra(db: SupabaseClient, ownerId: string, shareId: string, extra: "bucket" | "space", on: boolean): Promise<ShareAnswer<null>> {
+export async function setShareExtra(db: SupabaseClient, ownerId: string, shareId: string, extra: "bucket" | "space", on: boolean): Promise<ShareAnswer<string>> {
 	if (!UUID.test(shareId)) return no(400, "Say which share to change.");
 	const column = extra === "bucket" ? "share_bucket" : "share_space";
-	const { data, error } = await db.from(TABLE).select("id, share_bucket, share_space").eq("id", shareId).eq("owner_id", ownerId).eq("provider", "huggingface").maybeSingle();
+	const { data, error } = await db.from(TABLE).select("*").eq("id", shareId).eq("owner_id", ownerId).eq("provider", "huggingface").maybeSingle();
 	if (error) return dbNo(error);
-	const row = data as { share_bucket?: boolean; share_space?: boolean } | null;
+	const row = data as { connection?: string; share_bucket?: boolean; share_space?: boolean } | null;
 	if (!row) return no(404, "That share is not there any more.");
-	if ((row[column] === true) === on) return { ok: true, value: null };
+	if ((row[column] === true) === on) return { ok: true, value: row.connection ?? "" };
 	if (extra === "space" && on) {
 		const { data: spaces, error: spaceError } = await db.from("own_cloud_connections").select("instance_id").eq("user_id", ownerId).eq("host", "hf_space").eq("enabled", true).limit(1);
 		if (spaceError) return dbNo(spaceError);
@@ -212,7 +237,7 @@ export async function setShareExtra(db: SupabaseClient, ownerId: string, shareId
 		.update({ [column]: on, ...(on ? { in_use: false } : {}), updated_at: new Date().toISOString() })
 		.eq("id", shareId)
 		.eq("owner_id", ownerId);
-	return set.error ? dbNo(set.error) : { ok: true, value: null };
+	return set.error ? dbNo(set.error) : { ok: true, value: row.connection ?? "" };
 }
 
 /** End a share: the owner takes a person off, or the person leaves it. */
@@ -232,6 +257,8 @@ export async function removeKeyShare(db: SupabaseClient, callerId: string, share
 export interface KeySharedWithMe {
 	id: string;
 	provider: string;
+	/** What its owner calls it; null for a key without a name. */
+	name: string | null;
 	sharedBy: string;
 	inUse: boolean;
 	/** Hugging Face: jobs are saved in the owner's bucket, which the person can open. */
@@ -240,15 +267,22 @@ export interface KeySharedWithMe {
 	space: boolean;
 }
 
+async function keyNameOf(db: SupabaseClient, share: { owner_id: string; provider: string; connection?: string }): Promise<string | null> {
+	const table = keyTableOf(share.provider);
+	if (!table) return null;
+	const { rows } = await readKeyRows(db, table, [share.owner_id], share.provider, "provider");
+	return pickKey(rows, share.connection ?? "")?.name ?? null;
+}
+
 export async function keysSharedWith(db: SupabaseClient, userId: string): Promise<KeySharedWithMe[]> {
-	const { data, error } = await db.from(TABLE).select("id, provider, owner_id, in_use, share_bucket, share_space").eq("user_id", userId).order("created_at", { ascending: true });
+	const { data, error } = await db.from(TABLE).select("*").eq("user_id", userId).order("created_at", { ascending: true });
 	if (error) {
 		if (tableMissing(error)) return [];
 		throw new Error(`Could not read shared keys: ${error.message ?? "database error"}`);
 	}
-	const rows = (data ?? []) as { id: string; provider: string; owner_id: string; in_use: boolean; share_bucket: boolean; share_space: boolean }[];
-	const names = await peopleNames(db, rows.map((r) => r.owner_id));
-	return rows.map((r) => ({ id: r.id, provider: r.provider, sharedBy: names.get(r.owner_id) ?? "", inUse: r.in_use, bucket: r.share_bucket === true, space: r.share_space === true }));
+	const rows = (data ?? []) as { id: string; provider: string; owner_id: string; connection?: string; in_use: boolean; share_bucket: boolean; share_space: boolean }[];
+	const [names, keyNames] = await Promise.all([peopleNames(db, rows.map((r) => r.owner_id)), Promise.all(rows.map((r) => keyNameOf(db, r)))]);
+	return rows.map((r, i) => ({ id: r.id, provider: r.provider, name: keyNames[i], sharedBy: names.get(r.owner_id) ?? "", inUse: r.in_use, bucket: r.share_bucket === true, space: r.share_space === true }));
 }
 
 /**

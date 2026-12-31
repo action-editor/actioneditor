@@ -28,6 +28,7 @@
 		"myMachines": "Seus próprios trabalhos nestas máquinas (Configurações → Minha GPU escolhe onde cada tipo de trabalho roda)",
 		"webData": "Publicações e seus números para Ideias de conteúdo em Pesquisa e para as páginas de planos, quando você aperta o botão",
 		"webDataBrowser": "Nada enquanto estiver só aqui: Ideias de conteúdo em Pesquisa e as páginas de planos usam uma chave guardada na sua conta",
+		"aiMedia": "Imagens e vídeos criados com sua própria conta lá (Gerar)",
 		"workflowWriting": "Fluxos de trabalho do HighLevel: legendas, ideias de clipes, tradução",
 		"workflowVoice": "Fluxos de trabalho do HighLevel: voz e narração",
 		"workflowRender": "renderização e transcrição",
@@ -141,9 +142,7 @@
 		"note": "Usada só pelas etapas do fluxo de trabalho que a escolhem em Chave de IA, Onde é executado ou Onde salvar.",
 		"removeAsk": "Remover esta chave? As etapas que a escolheram vão parar em Limite atingido até você escolher outra.",
 		"replace": "Substituir chave",
-		"replaceLabel": "Substituir a chave chamada {name}",
 		"rename": "Renomear",
-		"renameLabel": "Renomear {name}",
 		"newName": "Novo nome",
 		"newKey": "Nova chave",
 		"save": "Salvar",
@@ -193,5 +192,19 @@
 		"spaceAccept": "Confio em {name}, usar",
 		"spaceCancel": "Agora não",
 		"withSpace": "Seus trabalhos podem rodar no Space de {name}, que fica conectado como você enquanto trabalha. {name} poderia abrir qualquer projeto da sua conta."
+	},
+	"mine": {
+		"notInUse": "Fora de uso",
+		"parked": "Guardada aqui, mas o seu próprio trabalho não a usa. As pessoas com quem você a compartilha e os fluxos de trabalho que a usam continuam.",
+		"nowUsing": "Seu trabalho agora usa {name}.",
+		"renamed": "Renomeada para {name}.",
+		"replaced": "{name} tem a nova chave. O que a usa passa a usá-la a partir de agora.",
+		"removeAsk": "Remover esta chave? É a que está em uso: seu trabalho para até você escolher outra.",
+		"useNow": "Usá-la no meu trabalho a partir de agora",
+		"nameNote": "Um nome diferencia suas chaves quando você adiciona outras do mesmo tipo.",
+		"addNote": "Adicionada ao lado da chave que você já tem, que permanece. Para trocar uma chave, toque em Substituir chave na linha dela.",
+		"name": "Nome",
+		"giveName": "Dar um nome",
+		"addAnother": "Adicionar outra chave"
 	}
 }

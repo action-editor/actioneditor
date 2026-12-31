@@ -1,8 +1,8 @@
 /**
  * Keys for services that are neither an AI model, a machine nor an account that makes media: Apify.
- * One key each, added in Settings → Keys, kept on the account (`user_provider_credentials`, under
- * its single connection), in this browser (./device-service-keys.ts) or both, and shareable from
- * the account (./shares.ts). Browser-safe.
+ * Added in Settings → Keys, any number each with a name (./named.ts), kept on the account
+ * (`user_provider_credentials`), in this browser (./device-service-keys.ts) or both, and shareable
+ * one by one from the account (./shares.ts). Browser-safe.
  *
  * To add one: its integration with a check, an entry here, its name in KEY_LABELS (./inventory.ts).
  */

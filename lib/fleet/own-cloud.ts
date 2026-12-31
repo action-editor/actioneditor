@@ -236,11 +236,11 @@ export async function wakeOwnCloudOf(supabase: ServiceClient, userId: string, no
 const passes = new Map<string, { pass: string; until: number }>();
 
 /** What gets a call past Hugging Face to a private Space. `who`: whose sign-in it is made with, a person or a HighLevel workflow's machine. */
-export async function spacePassFor(who: string, url: string, now: number, hfSignIn: (who: string) => Promise<string | null>): Promise<string | null> {
+export async function spacePassFor(who: string, url: string, now: number, hfSignIn: (who: string, spaceUrl?: string | null) => Promise<string | null>): Promise<string | null> {
 	const key = `${who} ${url}`;
 	const kept = passes.get(key);
 	if (kept && kept.until > now) return kept.pass;
-	const token = await hfSignIn(who).catch(() => null);
+	const token = await hfSignIn(who, url).catch(() => null);
 	const pass = token ? await spacePass(token, url).catch(() => null) : null;
 	for (const [k, old] of passes) if (old.until <= now) passes.delete(k);
 	// Asked again a few minutes early: a call may run for two.
@@ -257,8 +257,8 @@ export async function ownCloudControlTargets(
 	supabase: ServiceClient,
 	userId: string,
 	now = Date.now(),
-	/** The owner's Hugging Face sign-in kept on the account (default: hfStudioConnection). */
-	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
+	/** The owner's Hugging Face sign-in kept on the account (default: hfSpaceSignIn). */
+	hfSignIn: (userId: string, spaceUrl?: string | null) => Promise<string | null> = accountHfSignIn,
 	only?: string,
 ): Promise<OwnCloudTarget[]> {
 	const out: OwnCloudTarget[] = [];
@@ -285,7 +285,7 @@ export async function startOwnCloudControl(
 	supabase: ServiceClient,
 	userId: string,
 	now = Date.now(),
-	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
+	hfSignIn: (userId: string, spaceUrl?: string | null) => Promise<string | null> = accountHfSignIn,
 ): Promise<string | null> {
 	for (const conn of await usableCloudConnections(supabase, userId)) {
 		if (!ownCloudControlBase(conn)) continue;
@@ -405,8 +405,8 @@ export async function wakeOwnCloud(
 	conn: OwnCloudConnection,
 	now = Date.now(),
 	fetchImpl: typeof fetch = fetch,
-	/** The owner's Hugging Face sign-in kept on the account, for a private Space (default: hfStudioConnection). */
-	hfSignIn: (userId: string) => Promise<string | null> = accountHfSignIn,
+	/** The owner's Hugging Face sign-in kept on the account, for a private Space (default: hfSpaceSignIn). */
+	hfSignIn: (userId: string, spaceUrl?: string | null) => Promise<string | null> = accountHfSignIn,
 ): Promise<{ woke: boolean; error?: string }> {
 	if (conn.lastWakeAt && now - conn.lastWakeAt < OWN_CLOUD_WAKE_EVERY_MS) return { woke: false };
 	let error: string | null = null;
@@ -423,7 +423,7 @@ export async function wakeOwnCloud(
 			// A visit wakes a public Space. A private one answers a visitor with no sign-in 404 and
 			// sleeps on, so with the owner's Hugging Face sign-in the visit carries it (only to the
 			// Space's own *.hf.space address) and a Space still asleep is restarted through the Hub.
-			const token = spaceAddress(conn.wakeUrl) ? await hfSignIn(conn.userId).catch(() => null) : null;
+			const token = spaceAddress(conn.wakeUrl) ? await hfSignIn(conn.userId, conn.wakeUrl).catch(() => null) : null;
 			const visit = await wakeRequest(
 				conn.wakeUrl,
 				{ method: "GET", timeoutMs: 15_000, ...(token ? { headers: { authorization: `Bearer ${token}` } } : {}) },
@@ -472,10 +472,10 @@ export async function wakeOwnCloud(
 	return error ? { woke: false, error } : { woke: true };
 }
 
-/** The owner's Hugging Face sign-in kept on the account (Settings → My GPU), or null. */
-async function accountHfSignIn(userId: string): Promise<string | null> {
-	const { hfStudioConnection } = await import("@/lib/compute/hf-studio-call");
-	return (await hfStudioConnection(userId))?.token ?? null;
+/** The owner's Hugging Face sign-in for this Space (they may keep several: the one of the account it is in), or null. */
+async function accountHfSignIn(userId: string, spaceUrl?: string | null): Promise<string | null> {
+	const { hfSpaceSignIn } = await import("@/lib/compute/hf-studio-call");
+	return hfSpaceSignIn(userId, spaceUrl ?? null);
 }
 
 /** Stop a RunPod pod (the box asks when idle; Disconnect asks too). Others stop themselves. */

@@ -8,6 +8,9 @@
  * - `connection` is '' for a provider's ordinary, single connection (HeyGen, Higgsfield). A
  *   provider that takes several (fRedirect: one per copy of fRedirect) names each one; at most one
  *   per provider is the account's default (`is_default`).
+ * - HeyGen, Higgsfield, Apify: an account may keep several keys, each with a name, and one is in use
+ *   (lib/keys/named.ts). `connection` left out, everything here reads and writes the one in use, and
+ *   a listing leaves out the others unless it is asked for them.
  * - The job's starter is the only user whose key runs it, or whose choice of a shared one does
  *   (lib/keys/shares.ts: the owner's row is then read, for the ordinary connection only). Callers pass the id from the signed
  *   session or from mcp_jobs.user_id, never from a request body.
@@ -25,7 +28,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { ProviderDescriptor } from "@/integrations/define";
 import { CredentialsKeyMissing, CredentialsUnreadable, canSeal, open, seal, sealedWithCurrentKey } from "@/lib/credentials/seal";
-import { keyOwnerFor, peopleNames, stopUsingSharedKey } from "@/lib/keys/shares";
+import { inUse, type KeyRef, keyAad, keyTableOf, type NamedColumns, NamedKeyError, onlyKey, readKeyRow, readKeyRows, removeKeyRow, type SaveAs, saveKeyRow } from "@/lib/keys/named";
+import { keyRefFor, keyStillTheirs, peopleNames, stopUsingSharedKey } from "@/lib/keys/shares";
 import { type FetchLike, type GeneratorProvider, type ProviderAccount, ProviderError, type ProviderErrorCode, type ProviderSecrets } from "@/lib/generators/types";
 
 /** A connection as a page may see it: never its key. */
@@ -43,6 +47,10 @@ export interface ProviderConnectionInfo {
 	lastError: string | null;
 	lastVerifiedAt: string | null;
 	createdAt: string;
+	/** What the person calls it, one of several (lib/keys/named.ts); null without a name. */
+	name: string | null;
+	/** The account's work runs on it. */
+	inUse: boolean;
 	/** Set on a key another person shared with the account and it uses: their name. */
 	sharedBy?: string;
 }
@@ -58,10 +66,11 @@ const MAX_ERROR_CHARS = 300;
 /** The longest value one credential field may hold. Vendor keys are well under it. */
 export const MAX_SECRET_CHARS = 2000;
 
-type Row = Record<string, unknown>;
+type Row = Record<string, unknown> & NamedColumns;
 type DbError = { code?: string; message?: string } | null | undefined;
 
-const aadFor = (userId: string, provider: string, connection = "") => (connection ? `${userId}:${provider}:${connection}` : `${userId}:${provider}`);
+/** Providers whose several keys have names (lib/keys/named.ts). fRedirect keeps its connections its own way. */
+const hasNames = (provider: string) => keyTableOf(provider) === TABLE;
 
 /** The table (or one of its columns) is not there yet: the migration has not been applied. */
 function tableMissing(error: DbError): boolean {
@@ -102,6 +111,8 @@ function toInfo(r: Row): ProviderConnectionInfo {
 		lastError: typeof r.last_error === "string" ? r.last_error : null,
 		lastVerifiedAt: typeof r.last_verified_at === "string" ? r.last_verified_at : null,
 		createdAt: typeof r.created_at === "string" ? r.created_at : "",
+		name: r.name ?? null,
+		inUse: r.parked !== true,
 	};
 }
 
@@ -116,18 +127,33 @@ export function providerCredentialsAvailable(env: Record<string, string | undefi
 	return canSeal(env);
 }
 
-export async function listProviderConnections(supabase: SupabaseClient, userId: string): Promise<ProviderConnectionInfo[]> {
-	const { data, error } = await supabase.from(TABLE).select(INFO_COLUMNS).eq("user_id", userId).order("provider").order("connection");
+/** The account's connections. `all`: with the keys it keeps and does not use. */
+export async function listProviderConnections(supabase: SupabaseClient, userId: string, opts: { all?: boolean } = {}): Promise<ProviderConnectionInfo[]> {
+	const { rows, error } = await readKeyRows<Row>(supabase, TABLE, [userId], null, INFO_COLUMNS);
 	if (error) {
 		if (tableMissing(error)) return [];
 		fail("Could not list provider connections", error);
 	}
-	return ((data ?? []) as unknown as Row[]).map(toInfo);
+	const at = (r: Row) => `${r.provider}\n${r.connection ?? ""}`;
+	return rows
+		.map((r) => ({ at: at(r), info: { ...toInfo(r), inUse: !hasNames(String(r.provider)) || inUse(rows.filter((o) => o.provider === r.provider)) === r } }))
+		.sort((a, b) => (a.at < b.at ? -1 : 1))
+		.map((r) => r.info)
+		.filter((c) => opts.all === true || c.inUse);
 }
 
-/** Whose row answers: the owner of a shared key the person uses, else their own. A named connection is never shared. */
-const ownerOf = async (supabase: SupabaseClient, userId: string, provider: string, connection: string) =>
-	connection ? userId : keyOwnerFor(supabase, userId, provider);
+/** The key that answers: the shared one the person uses, else their own in use. fRedirect's connection is the one named. */
+const refFor = async (supabase: SupabaseClient, userId: string, provider: string, connection: string): Promise<KeyRef> => {
+	if (!hasNames(provider)) return { ownerId: userId, connection };
+	return connection ? { ownerId: userId, connection } : keyRefFor(supabase, userId, provider);
+};
+
+/** The key that answers this account's work now, for a job to keep to (`getProviderSecrets` `started`). Null when there is none. */
+export async function workingKeyRef(supabase: SupabaseClient, userId: string, provider: string): Promise<KeyRef | null> {
+	const ref = await refFor(supabase, userId, provider, "");
+	const { row } = await readKeyRow<Row>(supabase, TABLE, ref, provider, "provider, connection");
+	return row ? { ownerId: ref.ownerId, connection: row.connection ?? "" } : null;
+}
 
 /**
  * The connection that answers this account's work at one provider: a shared one it uses, shown
@@ -139,11 +165,11 @@ export async function workingProviderConnection(
 	provider: string,
 	own: ProviderConnectionInfo | null,
 ): Promise<ProviderConnectionInfo | null> {
-	const ownerId = await keyOwnerFor(supabase, userId, provider);
+	const { ownerId, connection } = await keyRefFor(supabase, userId, provider);
 	if (ownerId === userId) return own;
-	const theirs = (await listProviderConnections(supabase, ownerId)).find((c) => c.provider === provider && c.connection === "");
+	const theirs = (await listProviderConnections(supabase, ownerId, { all: true })).find((c) => c.provider === provider && c.connection === connection);
 	if (!theirs) return own;
-	return { ...theirs, hint: "", account: null, isDefault: false, sharedBy: (await peopleNames(supabase, [ownerId])).get(ownerId) ?? "" };
+	return { ...theirs, inUse: true, hint: "", account: null, isDefault: false, sharedBy: (await peopleNames(supabase, [ownerId])).get(ownerId) ?? "" };
 }
 
 /**
@@ -153,26 +179,24 @@ export async function workingProviderConnection(
  * Also null when the row cannot be opened here (no encryption secret on this install, or a row
  * sealed with a key it does not hold): the caller says "connect your key", and the row is left
  * as it is, since another install sharing the database may still read it.
+ *
+ * `started`: the key a job under way was sent with. The vendor knows the job under that key only, so
+ * it is used while the person may still use it, whichever key they have chosen since.
  */
-export async function getProviderSecrets(supabase: SupabaseClient, actingUserId: string, provider: string, connection = ""): Promise<ProviderSecrets | null> {
+export async function getProviderSecrets(supabase: SupabaseClient, actingUserId: string, provider: string, connection = "", started?: KeyRef | null): Promise<ProviderSecrets | null> {
 	if (!actingUserId || !provider) return null;
-	const userId = await ownerOf(supabase, actingUserId, provider, connection);
-	const { data, error } = await supabase
-		.from(TABLE)
-		.select("ciphertext, status")
-		.eq("user_id", userId)
-		.eq("provider", provider)
-		.eq("connection", connection)
-		.maybeSingle();
+	const ref = (started && (await keyStillTheirs(supabase, actingUserId, provider, started))) || (await refFor(supabase, actingUserId, provider, connection));
+	const userId = ref.ownerId;
+	const { row, error } = await readKeyRow<Row>(supabase, TABLE, ref, provider, "ciphertext, status");
 	if (error) {
 		if (tableMissing(error)) return null;
 		fail("Could not read the provider connection", error);
 	}
-	const row = data as Row | null;
+	const aad = keyAad(userId, provider, row?.connection ?? connection);
 	if (!row || row.status !== "ok" || typeof row.ciphertext !== "string") return null;
 	let plain: string;
 	try {
-		plain = open(PURPOSE, aadFor(userId, provider, connection), row.ciphertext);
+		plain = open(PURPOSE, aad, row.ciphertext);
 	} catch (e) {
 		if (e instanceof CredentialsKeyMissing || e instanceof CredentialsUnreadable) {
 			console.warn(`[provider-credentials] the ${provider} key on an account could not be opened: ${e.name}`);
@@ -193,13 +217,7 @@ export async function getProviderSecrets(supabase: SupabaseClient, actingUserId:
 	// ciphertext just read, so a key replaced in the meantime is not put back.
 	if (!sealedWithCurrentKey(row.ciphertext)) {
 		try {
-			await supabase
-				.from(TABLE)
-				.update({ ciphertext: seal(PURPOSE, aadFor(userId, provider, connection), plain) })
-				.eq("user_id", userId)
-				.eq("provider", provider)
-				.eq("connection", connection)
-				.eq("ciphertext", row.ciphertext);
+			await onlyKey(supabase.from(TABLE).update({ ciphertext: seal(PURPOSE, aad, plain) }), userId, provider, row).eq("ciphertext", row.ciphertext);
 		} catch {
 			// The old key still opens it; the next read tries again.
 		}
@@ -209,7 +227,8 @@ export async function getProviderSecrets(supabase: SupabaseClient, actingUserId:
 
 /**
  * Store a key the adapter has just verified. Replaces the account's earlier key for that provider
- * and connection; whether it is the default is left as it was.
+ * and connection; whether it is the default is left as it was. `as`: for a provider whose keys have
+ * names, which one it replaces, or the name it is added with (lib/keys/named.ts).
  */
 export async function saveProviderConnection(
 	supabase: SupabaseClient,
@@ -218,58 +237,69 @@ export async function saveProviderConnection(
 	secrets: ProviderSecrets,
 	account: ProviderAccount,
 	connection = "",
+	as: SaveAs = {},
 ): Promise<ProviderConnectionInfo> {
 	if (!userId || !provider) throw new Error("A provider connection needs an account and a provider");
-	let ciphertext: string;
-	try {
-		ciphertext = seal(PURPOSE, aadFor(userId, provider, connection), JSON.stringify(secrets));
-	} catch (e) {
-		if (e instanceof CredentialsKeyMissing) throw new ProviderCredentialsUnavailable(e.message);
-		throw e;
-	}
 	const now = new Date().toISOString();
-	const { data, error } = await supabase
-		.from(TABLE)
-		.upsert(
-			{
-				user_id: userId,
-				provider,
-				connection,
-				ciphertext,
+	const columns = (which: string) => {
+		try {
+			return {
+				ciphertext: seal(PURPOSE, keyAad(userId, provider, which), JSON.stringify(secrets)),
 				hint: hintOf(secrets),
 				account: cleanAccount(account),
 				status: "ok",
 				last_error: null,
 				last_verified_at: now,
 				updated_at: now,
-			},
-			{ onConflict: "user_id,provider,connection" },
-		)
+			};
+		} catch (e) {
+			if (e instanceof CredentialsKeyMissing) throw new ProviderCredentialsUnavailable(e.message);
+			throw e;
+		}
+	};
+	if (hasNames(provider)) {
+		let saved: { connection: string; inUse: boolean };
+		try {
+			saved = await saveKeyRow(supabase, TABLE, userId, provider, as, columns);
+		} catch (e) {
+			if (tableMissing(e as DbError)) throw new ProviderCredentialsUnavailable("The provider credentials table has not been created yet");
+			throw e;
+		}
+		// A key of one's own is saved to be used, unless the person said not to: work stops running on a shared one.
+		if (saved.inUse && as.connection === undefined && as.use !== false) await stopUsingSharedKey(supabase, userId, provider);
+		const made = (await listProviderConnections(supabase, userId, { all: true })).find((c) => c.provider === provider && c.connection === saved.connection);
+		if (!made) throw new Error("Could not read the provider connection that was just saved");
+		return made;
+	}
+	const { data, error } = await supabase
+		.from(TABLE)
+		.upsert({ user_id: userId, provider, connection, ...columns(connection) }, { onConflict: "user_id,provider,connection" })
 		.select(INFO_COLUMNS)
 		.single();
 	if (error) {
 		if (tableMissing(error)) throw new ProviderCredentialsUnavailable("The provider credentials table has not been created yet");
 		fail("Could not save the provider connection", error);
 	}
-	// A key of one's own is saved to be used: work stops running on a shared one.
-	if (!connection) await stopUsingSharedKey(supabase, userId, provider);
 	return toInfo(data as unknown as Row);
 }
 
-export async function deleteProviderConnection(supabase: SupabaseClient, userId: string, provider: string, connection = ""): Promise<void> {
-	const { error } = await supabase.from(TABLE).delete().eq("user_id", userId).eq("provider", provider).eq("connection", connection);
+/** `connection` left out: the key in use (for fRedirect, its ordinary connection). */
+export async function deleteProviderConnection(supabase: SupabaseClient, userId: string, provider: string, connection: string | null = null): Promise<void> {
+	const { error } = await removeKeyRow(supabase, TABLE, userId, provider, hasNames(provider) ? connection : (connection ?? ""));
 	if (error && !tableMissing(error)) fail("Could not remove the provider connection", error);
 }
 
 /** The vendor refused the key during real work: say so on the card until the person reconnects. */
-export async function markProviderNeedsReconnect(supabase: SupabaseClient, actingUserId: string, provider: string, error: string, connection = ""): Promise<void> {
-	const userId = await ownerOf(supabase, actingUserId, provider, connection);
-	const { error: dbError } = await supabase
-		.from(TABLE)
-		.update({ status: "needs_reconnect", last_error: String(error ?? "").slice(0, MAX_ERROR_CHARS), updated_at: new Date().toISOString() })
-		.eq("user_id", userId)
-		.eq("provider", provider)
-		.eq("connection", connection);
+export async function markProviderNeedsReconnect(supabase: SupabaseClient, actingUserId: string, provider: string, error: string, connection = "", started?: KeyRef | null): Promise<void> {
+	const ref = (started && (await keyStillTheirs(supabase, actingUserId, provider, started))) || (await refFor(supabase, actingUserId, provider, connection));
+	const { row } = await readKeyRow<Row>(supabase, TABLE, ref, provider, "provider, connection");
+	if (!row) return;
+	const { error: dbError } = await onlyKey(
+		supabase.from(TABLE).update({ status: "needs_reconnect", last_error: String(error ?? "").slice(0, MAX_ERROR_CHARS), updated_at: new Date().toISOString() }),
+		ref.ownerId,
+		provider,
+		row,
+	);
 	if (dbError && !tableMissing(dbError)) fail("Could not mark the provider connection", dbError);
 }
 
@@ -371,6 +401,7 @@ export async function connectProvider(
 	provider: { descriptor: Pick<ProviderDescriptor, "credentialFields">; adapter: Pick<GeneratorProvider, "id" | "verify"> },
 	rawSecrets: unknown,
 	fetchImpl?: FetchLike,
+	as: SaveAs = {},
 ): Promise<ConnectProviderResult> {
 	const secrets = parseProviderSecrets(provider.descriptor, rawSecrets);
 	if (typeof secrets === "string") return { status: 400, body: { error: secrets, code: "invalid_request" } };
@@ -390,9 +421,10 @@ export async function connectProvider(
 		return { status: 502, body: { error: "The key could not be checked just now. Try again.", code: "unavailable" } };
 	}
 	try {
-		const connection = await saveProviderConnection(supabase, userId, provider.adapter.id, secrets, account);
+		const connection = await saveProviderConnection(supabase, userId, provider.adapter.id, secrets, account, "", as);
 		return { status: 200, body: { connection } };
 	} catch (e) {
+		if (e instanceof NamedKeyError) return { status: e.status, body: { error: e.message, code: "invalid_request" } };
 		if (e instanceof ProviderCredentialsUnavailable) {
 			return { status: 503, body: { error: "Keys cannot be kept on this install yet.", code: "unavailable" } };
 		}

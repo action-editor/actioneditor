@@ -28,6 +28,7 @@
 		"myMachines": "Tus propios trabajos en estas máquinas (Ajustes → Mi GPU elige dónde se ejecuta cada tipo de trabajo)",
 		"webData": "Publicaciones y sus cifras para Ideas de contenido en Investigación y para las páginas de planes, cuando pulsas el botón",
 		"webDataBrowser": "Nada mientras esté solo aquí: Ideas de contenido en Investigación y las páginas de planes usan una clave guardada en tu cuenta",
+		"aiMedia": "Imágenes y vídeo creados con tu propia cuenta allí (Generar)",
 		"workflowWriting": "Flujos de trabajo de HighLevel: subtítulos, ideas de clips, traducción",
 		"workflowVoice": "Flujos de trabajo de HighLevel: voz y narración",
 		"workflowRender": "renderizado y transcripción",
@@ -141,9 +142,7 @@
 		"note": "Solo la usan los pasos del flujo de trabajo que la eligen en Clave de IA, Dónde se ejecuta o Dónde guardar.",
 		"removeAsk": "¿Quitar esta clave? Los pasos que la eligieron se detendrán en Límite alcanzado hasta que elijas otra.",
 		"replace": "Reemplazar clave",
-		"replaceLabel": "Reemplazar la clave llamada {name}",
 		"rename": "Cambiar nombre",
-		"renameLabel": "Cambiar el nombre de {name}",
 		"newName": "Nombre nuevo",
 		"newKey": "Clave nueva",
 		"save": "Guardar",
@@ -193,5 +192,19 @@
 		"spaceAccept": "Confío en {name}, usarla",
 		"spaceCancel": "Ahora no",
 		"withSpace": "Tus trabajos pueden ejecutarse en el Space de {name}, que tiene tu sesión iniciada mientras trabaja. {name} podría abrir cualquier proyecto de tu cuenta."
+	},
+	"mine": {
+		"notInUse": "Sin usar",
+		"parked": "Se guarda aquí, pero tu propio trabajo no la usa. Las personas con quienes la compartes y los flujos de trabajo que la usan siguen igual.",
+		"nowUsing": "Tu trabajo ahora usa {name}.",
+		"renamed": "Ahora se llama {name}.",
+		"replaced": "{name} tiene su nueva clave. Lo que la usa funciona con ella desde ahora.",
+		"removeAsk": "¿Quitar esta clave? Es la que está en uso: tu trabajo se detiene hasta que elijas otra.",
+		"useNow": "Usarla para mi trabajo desde ahora",
+		"nameNote": "Un nombre distingue tus claves cuando añades más del mismo tipo.",
+		"addNote": "Se añade junto a la clave que ya tienes, que se conserva. Para cambiar una clave, pulsa Reemplazar clave en su propia fila.",
+		"name": "Nombre",
+		"giveName": "Ponerle un nombre",
+		"addAnother": "Añadir otra clave"
 	}
 }

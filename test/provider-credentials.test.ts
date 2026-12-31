@@ -69,7 +69,7 @@ function fakeSupabase(opts: { missing?: boolean } = {}) {
 		if (table === "user_key_shares") return noShares();
 		assert.equal(table, TABLE);
 		const filters: Array<(r: Row) => boolean> = [];
-		let op: { kind: "select" | "upsert" | "update" | "delete"; row?: Row } = { kind: "select" };
+		let op: { kind: "select" | "insert" | "upsert" | "update" | "delete"; row?: Row } = { kind: "select" };
 		let columns: string | null = null;
 		const pick = (r: Row): Row => {
 			if (!columns || columns === "*") return { ...r };
@@ -79,6 +79,10 @@ function fakeSupabase(opts: { missing?: boolean } = {}) {
 		};
 		const run = (): { data: Row[] | null; error: { code: string; message: string } | null } => {
 			if (opts.missing) return { data: null, error: { code: "PGRST205", message: `Could not find the table 'public.${TABLE}' in the schema cache` } };
+			if (op.kind === "insert") {
+				rows.push({ created_at: "2026-12-01T00:00:00.000Z", is_default: false, ...(op.row as Row) });
+				return { data: null, error: null };
+			}
 			if (op.kind === "upsert") {
 				const r = op.row as Row;
 				let hit = rows.find((x) => x.user_id === r.user_id && x.provider === r.provider && x.connection === r.connection);
@@ -107,6 +111,10 @@ function fakeSupabase(opts: { missing?: boolean } = {}) {
 			order: () => q,
 			eq: (c: string, v: unknown) => {
 				filters.push((r) => r[c] === v);
+				return q;
+			},
+			insert: (row: Row) => {
+				op = { kind: "insert", row };
 				return q;
 			},
 			upsert: (row: Row, o?: { onConflict?: string }) => {
@@ -170,6 +178,8 @@ test("a saved key is stored encrypted and reads back for its owner", async () =>
 		lastError: null,
 		lastVerifiedAt: info.lastVerifiedAt,
 		createdAt: "2026-12-01T00:00:00.000Z",
+		name: null,
+		inUse: true,
 	});
 	assert.ok(info.lastVerifiedAt);
 	assert.equal(db.rows.length, 1);
@@ -250,7 +260,7 @@ test("no listing ever contains the key or its ciphertext", async () => {
 	const text = JSON.stringify(list);
 	for (const row of db.rows) assert.ok(!text.includes(String(row.ciphertext)));
 	for (const secret of [KEY_A, "hf-key-id-000000001234", "hf-secret-zzzzzzzzzzzz9999", "9999", "ciphertext", "v2."]) assert.ok(!text.includes(secret), secret);
-	for (const c of list) assert.deepEqual(Object.keys(c).sort(), ["account", "connection", "createdAt", "hint", "isDefault", "lastError", "lastVerifiedAt", "provider", "status"]);
+	for (const c of list) assert.deepEqual(Object.keys(c).sort(), ["account", "connection", "createdAt", "hint", "inUse", "isDefault", "lastError", "lastVerifiedAt", "name", "provider", "status"]);
 	// The listing and the save's answer never ask the database for the column at all.
 	const listing = db.selects.filter((s) => s !== "ciphertext, status");
 	assert.ok(listing.length >= 4);

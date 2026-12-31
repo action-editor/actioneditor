@@ -4,6 +4,8 @@
  *
  * The rules, all kept here and not by convention:
  *
+ *  - An account may keep several keys at a provider, each with a name; one is in use
+ *    (lib/keys/named.ts), and every answer runs on that one.
  *  - One owner. Every read and write is by `(user_id, provider)`. There is no team, pipeline or
  *    pool lookup, and `storage_pool_owner_id` is never consulted. The one other key that answers
  *    a person's work is one its owner shared with them and they chose to use (lib/keys/shares.ts):
@@ -22,7 +24,8 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { askTheWeb, type WebAnswer, type WebQuestion } from "@/integrations/anthropic";
 import { CredentialsUnreadable, canSeal, open, seal, sealedWithCurrentKey } from "@/lib/credentials/seal";
-import { keyOwnerFor, peopleNames, sharedKeysInUse, stopUsingSharedKey } from "@/lib/keys/shares";
+import { inUse, keyAad, type KeyRef, NamedKeyError, type NamedColumns, onlyKey, readKeyRow, readKeyRows, removeKeyRow, type SaveAs, saveKeyRow, pickKey } from "@/lib/keys/named";
+import { keyOwnerFor, keyRefFor, peopleNames, sharedKeysInUse, sharedKeyUsage, stopUsingSharedKey } from "@/lib/keys/shares";
 import { CLAUDE_DEFAULT_MODEL, defaultModelOf } from "./default-model";
 import { type OwnKeyProvider, OwnKeyProviderError, vendorLine } from "./provider";
 import { OWN_KEY_PROVIDERS, ownKeyProvider } from "./providers";
@@ -91,6 +94,7 @@ export class OwnKeyAccountError extends Error {
 /** What a route sends for anything thrown here: a status, one line and a code. Unknown errors say nothing of their cause. */
 export function ownKeyFailure(err: unknown): { status: number; error: string; code: string } {
 	if (err instanceof OwnKeyAccountError) return { status: err.status, error: err.message, code: err.code };
+	if (err instanceof NamedKeyError) return { status: err.status, error: err.message, code: "invalid" };
 	if (err instanceof OwnKeyProviderError) {
 		const mapped = fromProvider(err);
 		return { status: mapped.status, error: mapped.message, code: mapped.code };
@@ -108,11 +112,7 @@ function requireConfigured(): void {
 	}
 }
 
-function aad(userId: string, provider: OwnKeyProviderId): string {
-	return `${userId}:${provider}`;
-}
-
-type DbResult = { error: { message?: string } | null };
+type DbResult = { error: { message?: string } | null | undefined };
 
 /** A database answer, or a thrown line that names the step and nothing that was stored. */
 function checked<T extends DbResult>(result: T, step: string): T {
@@ -120,7 +120,7 @@ function checked<T extends DbResult>(result: T, step: string): T {
 	return result;
 }
 
-type CredentialRow = {
+type CredentialRow = NamedColumns & {
 	provider: string;
 	ciphertext: string;
 	hint: string | null;
@@ -132,8 +132,7 @@ type CredentialRow = {
 const PUBLIC_COLUMNS = "provider, hint, status, last_error";
 
 async function publicRows(db: SupabaseClient, userId: string): Promise<Omit<CredentialRow, "ciphertext">[]> {
-	const { data } = checked(await db.from(CREDENTIALS).select(PUBLIC_COLUMNS).eq("user_id", userId), "reading keys");
-	return (data ?? []) as unknown as Omit<CredentialRow, "ciphertext">[];
+	return checked(await readKeyRows<Omit<CredentialRow, "ciphertext">>(db, CREDENTIALS, [userId], null, PUBLIC_COLUMNS), "reading keys").rows;
 }
 
 async function storedUses(db: SupabaseClient, userId: string): Promise<OwnKeyUses> {
@@ -148,17 +147,8 @@ async function writeUses(db: SupabaseClient, userId: string, uses: OwnKeyUses): 
 	);
 }
 
-async function credentialRow(db: SupabaseClient, userId: string, provider: OwnKeyProviderId): Promise<CredentialRow | null> {
-	const { data } = checked(
-		await db
-			.from(CREDENTIALS)
-			.select("provider, ciphertext, hint, status, last_error")
-			.eq("user_id", userId)
-			.eq("provider", provider)
-			.maybeSingle(),
-		"reading the key",
-	);
-	return (data as CredentialRow | null) ?? null;
+async function credentialRow(db: SupabaseClient, ref: KeyRef, provider: OwnKeyProviderId): Promise<CredentialRow | null> {
+	return checked(await readKeyRow<CredentialRow>(db, CREDENTIALS, ref, provider, "provider, ciphertext, hint, status, last_error"), "reading the key").row;
 }
 
 type SharedRow = { row: Omit<CredentialRow, "ciphertext">; name: string };
@@ -166,11 +156,11 @@ type SharedRow = { row: Omit<CredentialRow, "ciphertext">; name: string };
 /** The shared AI keys this account chose to use, by provider, with their owner's name and state. */
 async function sharedRows(db: SupabaseClient, userId: string): Promise<Map<string, SharedRow>> {
 	const out = new Map<string, SharedRow>();
-	const inUse = (await sharedKeysInUse(db, [userId])).filter((s) => isOwnKeyProviderId(s.provider));
-	if (inUse.length === 0) return out;
-	const names = await peopleNames(db, inUse.map((s) => s.ownerId));
-	for (const s of inUse) {
-		const row = (await publicRows(db, s.ownerId)).find((r) => r.provider === s.provider);
+	const chosen = (await sharedKeysInUse(db, [userId])).filter((s) => isOwnKeyProviderId(s.provider));
+	if (chosen.length === 0) return out;
+	const names = await peopleNames(db, chosen.map((s) => s.ownerId));
+	for (const s of chosen) {
+		const row = pickKey((await publicRows(db, s.ownerId)).filter((r) => r.provider === s.provider), s.connection);
 		if (row) out.set(s.provider, { row, name: names.get(s.ownerId) ?? "" });
 	}
 	return out;
@@ -183,10 +173,10 @@ async function sharedRows(db: SupabaseClient, userId: string): Promise<Map<strin
 export async function readOwnKeysState(db: SupabaseClient, userId: string): Promise<OwnKeysState> {
 	const configured = canSeal();
 	const rows = configured ? await publicRows(db, userId) : [];
-	const own = new Map(rows.map((row) => [row.provider, row]));
 	const shared = configured ? await sharedRows(db, userId) : new Map<string, SharedRow>();
 	const providers = OWN_KEY_PROVIDERS.map((provider) => {
-		const mine = own.get(provider.id);
+		const all = rows.filter((row) => row.provider === provider.id);
+		const mine = inUse(all);
 		const theirs = shared.get(provider.id);
 		const row = theirs?.row ?? mine;
 		return {
@@ -198,10 +188,18 @@ export async function readOwnKeysState(db: SupabaseClient, userId: string): Prom
 			hint: mine?.hint ?? null,
 			status: row?.status === "refused" ? ("refused" as const) : ("ok" as const),
 			lastError: row?.status === "refused" ? (row.last_error ?? null) : null,
+			keys: all.map((k) => ({
+				connection: k.connection ?? "",
+				name: k.name ?? null,
+				hint: k.hint ?? null,
+				status: k.status === "refused" ? ("refused" as const) : ("ok" as const),
+				lastError: k.status === "refused" ? (k.last_error ?? null) : null,
+				inUse: k === mine,
+			})),
 			...(theirs ? { sharedBy: theirs.name, ownKey: Boolean(mine) } : {}),
 		};
 	});
-	const byProvider = new Set([...own.keys(), ...shared.keys()]);
+	const byProvider = new Set<string>(providers.filter((p) => p.connected).map((p) => p.id));
 	const uses = configured ? await storedUses(db, userId) : emptyOwnKeyUses();
 	for (const use of OWN_KEY_USES) {
 		const choice = uses[use];
@@ -233,17 +231,16 @@ export async function ownKeyChoicesFor(
 	}
 	if (chosen.size === 0) return out;
 	// Whose row holds each account's key: its own, or the owner of a shared one it uses.
-	const owners = new Map([...chosen.keys()].map((id) => [id, id]));
-	for (const s of await sharedKeysInUse(db, [...chosen.keys()])) if (chosen.get(s.userId)?.provider === s.provider) owners.set(s.userId, s.ownerId);
-	const { data: keyRows } = checked(
-		await db.from(CREDENTIALS).select("user_id, provider, status").in("user_id", [...new Set(owners.values())]),
+	const refs = new Map<string, KeyRef>([...chosen.keys()].map((id) => [id, { ownerId: id, connection: null }]));
+	for (const s of await sharedKeysInUse(db, [...chosen.keys()])) if (chosen.get(s.userId)?.provider === s.provider) refs.set(s.userId, s);
+	const { rows } = checked(
+		await readKeyRows<{ status?: unknown }>(db, CREDENTIALS, [...new Set([...refs.values()].map((r) => r.ownerId))], null, "user_id, provider, status"),
 		"reading keys",
 	);
-	const working = new Set(
-		((keyRows ?? []) as { user_id?: unknown; provider?: unknown; status?: unknown }[]).filter((r) => r.status !== "refused").map((r) => `${r.user_id}:${r.provider}`),
-	);
 	for (const [id, choice] of chosen) {
-		if (working.has(`${owners.get(id)}:${choice.provider}`)) out.set(id, { ...choice, label: ownKeyProvider(choice.provider).label });
+		const ref = refs.get(id) as KeyRef;
+		const key = pickKey(rows.filter((r) => r.user_id === ref.ownerId && r.provider === choice.provider), ref.connection);
+		if (key && key.status !== "refused") out.set(id, { ...choice, label: ownKeyProvider(choice.provider).label });
 	}
 	return out;
 }
@@ -255,7 +252,8 @@ function providerFor(id: unknown): OwnKeyProvider {
 
 /**
  * Keep a key on the account. It is checked with the provider first (its models are listed);
- * a key the provider refuses is not stored. Saving again replaces the key and clears "refused".
+ * a key the provider refuses is not stored. `as` says whether it replaces one or is added beside
+ * the others with a name (lib/keys/named.ts); left out, it replaces the one in use.
  */
 export async function saveOwnKey(
 	db: SupabaseClient,
@@ -263,6 +261,7 @@ export async function saveOwnKey(
 	providerId: unknown,
 	rawKey: unknown,
 	signal?: AbortSignal,
+	as: SaveAs = {},
 ): Promise<OwnKeysState> {
 	requireConfigured();
 	const provider = providerFor(providerId);
@@ -278,31 +277,28 @@ export async function saveOwnKey(
 		throw err;
 	}
 	const now = new Date().toISOString();
-	checked(
-		await db.from(CREDENTIALS).upsert(
-			{
-				user_id: userId,
-				provider: provider.id,
-				ciphertext: seal(PURPOSE, aad(userId, provider.id), key),
-				hint: key.slice(-4),
-				status: "ok",
-				last_error: null,
-				last_verified_at: now,
-				updated_at: now,
-			},
-			{ onConflict: "user_id,provider" },
-		),
-		"saving the key",
-	);
-	// A key of one's own is saved to be used: work stops running on a shared one.
-	await stopUsingSharedKey(db, userId, provider.id);
+	const saved = await saveKeyRow(db, CREDENTIALS, userId, provider.id, as, (connection) => ({
+		ciphertext: seal(PURPOSE, keyAad(userId, provider.id, connection), key),
+		hint: key.slice(-4),
+		status: "ok",
+		last_error: null,
+		last_verified_at: now,
+		updated_at: now,
+	}));
+	// A key of one's own is saved to be used, unless the person said not to: work stops running on a shared one.
+	if (saved.inUse && as.connection === undefined && as.use !== false) await stopUsingSharedKey(db, userId, provider.id);
 	return readOwnKeysState(db, userId);
 }
 
-/** Remove the account's key for a provider, and unset every use that pointed at it. Other accounts are untouched. */
-export async function removeOwnKey(db: SupabaseClient, userId: string, providerId: unknown): Promise<OwnKeysState> {
+/**
+ * Remove one of the account's keys for a provider (null: the one in use). With the last one, every
+ * use that pointed at the provider is unset. Other accounts are untouched.
+ */
+export async function removeOwnKey(db: SupabaseClient, userId: string, providerId: unknown, connection: string | null = null): Promise<OwnKeysState> {
 	const provider = providerFor(providerId);
-	checked(await db.from(CREDENTIALS).delete().eq("user_id", userId).eq("provider", provider.id), "removing the key");
+	checked(await removeKeyRow(db, CREDENTIALS, userId, provider.id, connection), "removing the key");
+	// The uses wait for the person to choose another of their keys.
+	if ((await publicRows(db, userId)).some((row) => row.provider === provider.id)) return readOwnKeysState(db, userId);
 	// Work on a shared key at this provider goes on: only the account's own key went.
 	if ((await keyOwnerFor(db, userId, provider.id)) !== userId) return readOwnKeysState(db, userId);
 	const uses = await storedUses(db, userId);
@@ -349,14 +345,10 @@ export async function setOwnKeyUses(db: SupabaseClient, userId: string, raw: unk
 	return readOwnKeysState(db, userId);
 }
 
-async function markRefused(db: SupabaseClient, userId: string, provider: OwnKeyProviderId, line: string): Promise<void> {
+async function markRefused(db: SupabaseClient, ownerId: string, provider: OwnKeyProviderId, row: CredentialRow, line: string): Promise<void> {
 	try {
 		checked(
-			await db
-				.from(CREDENTIALS)
-				.update({ status: "refused", last_error: line, updated_at: new Date().toISOString() })
-				.eq("user_id", userId)
-				.eq("provider", provider),
+			await onlyKey(db.from(CREDENTIALS).update({ status: "refused", last_error: line, updated_at: new Date().toISOString() }), ownerId, provider, row),
 			"marking the key refused",
 		);
 	} catch (err) {
@@ -364,21 +356,21 @@ async function markRefused(db: SupabaseClient, userId: string, provider: OwnKeyP
 	}
 }
 
-/** Open the account's key for one provider, or throw the error a route answers with. */
+/** Open one key for one provider, or throw the error a route answers with. */
 async function openKey(
 	db: SupabaseClient,
-	userId: string,
+	ref: KeyRef,
 	provider: OwnKeyProvider,
 ): Promise<{ key: string; row: CredentialRow }> {
-	const row = await credentialRow(db, userId, provider.id);
+	const row = await credentialRow(db, ref, provider.id);
 	if (!row) throw new OwnKeyAccountError("no_key", `Add your ${provider.label} key in Settings first.`);
 	try {
-		return { key: open(PURPOSE, aad(userId, provider.id), row.ciphertext), row };
+		return { key: open(PURPOSE, keyAad(ref.ownerId, provider.id, row.connection ?? ""), row.ciphertext), row };
 	} catch (err) {
 		if (!(err instanceof CredentialsUnreadable)) throw err;
 		// The sealing secret changed or the row is damaged. Only pasting the key again fixes it.
 		const line = `Your ${provider.label} key can no longer be read. Add it again in Settings.`;
-		await markRefused(db, userId, provider.id, line);
+		await markRefused(db, ref.ownerId, provider.id, row, line);
 		throw new OwnKeyAccountError("key_refused", line);
 	}
 }
@@ -387,10 +379,10 @@ async function openKey(
  * The account's key for one provider, opened for one purpose only: handing it, server-side, to
  * the HighLevel location or agency the same person shares it with, where it is checked and sealed again under that scope. Never returned to a route's answer.
  */
-export async function openOwnKeyForShare(db: SupabaseClient, userId: string, providerId: unknown): Promise<string> {
+export async function openOwnKeyForShare(db: SupabaseClient, userId: string, providerId: unknown, connection: string | null = null): Promise<string> {
 	requireConfigured();
 	const provider = providerFor(providerId);
-	const { key, row } = await openKey(db, userId, provider);
+	const { key, row } = await openKey(db, { ownerId: userId, connection }, provider);
 	if (row.status === "refused") throw new OwnKeyAccountError("key_refused", row.last_error || `${provider.label} did not accept this key.`);
 	return key;
 }
@@ -400,12 +392,12 @@ async function resealIfNeeded(db: SupabaseClient, userId: string, provider: OwnK
 	try {
 		if (sealedWithCurrentKey(row.ciphertext)) return;
 		checked(
-			await db
-				.from(CREDENTIALS)
-				.update({ ciphertext: seal(PURPOSE, aad(userId, provider), key), updated_at: new Date().toISOString() })
-				.eq("user_id", userId)
-				.eq("provider", provider)
-				.eq("ciphertext", row.ciphertext),
+			await onlyKey(
+				db.from(CREDENTIALS).update({ ciphertext: seal(PURPOSE, keyAad(userId, provider, row.connection ?? ""), key), updated_at: new Date().toISOString() }),
+				userId,
+				provider,
+				row,
+			).eq("ciphertext", row.ciphertext),
 			"sealing the key again",
 		);
 	} catch (err) {
@@ -427,14 +419,15 @@ export async function listOwnKeyModels(
 ): Promise<OwnKeyModel[]> {
 	requireConfigured();
 	const provider = providerFor(providerId);
-	const ownerId = await keyOwnerFor(db, userId, provider.id);
-	const { key, row } = await openKey(db, ownerId, provider);
+	const ref = await keyRefFor(db, userId, provider.id);
+	const { ownerId } = ref;
+	const { key, row } = await openKey(db, ref, provider);
 	let models: OwnKeyModel[];
 	try {
 		models = await provider.listModels(key, signal);
 	} catch (err) {
 		if (!(err instanceof OwnKeyProviderError)) throw err;
-		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, refusedLine(err, key, provider));
+		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, row, refusedLine(err, key, provider));
 		throw fromProvider(err);
 	}
 	await resealIfNeeded(db, ownerId, provider.id, row, key);
@@ -466,8 +459,9 @@ export async function completeForUser(
 	const choice: OwnKeyChoice | null = (await storedUses(db, userId))[use];
 	if (!choice) throw new OwnKeyAccountError("no_key", "No AI key is chosen for this kind of work.");
 	const provider = ownKeyProvider(choice.provider);
-	const ownerId = await keyOwnerFor(db, userId, provider.id);
-	const { key, row } = await openKey(db, ownerId, provider);
+	const ref = await keyRefFor(db, userId, provider.id);
+	const { ownerId } = ref;
+	const { key, row } = await openKey(db, ref, provider);
 	if (row.status === "refused") {
 		throw new OwnKeyAccountError("key_refused", row.last_error || `${provider.label} did not accept this key.`);
 	}
@@ -476,7 +470,7 @@ export async function completeForUser(
 		answer = await provider.complete(key, choice.model, request, signal);
 	} catch (err) {
 		if (!(err instanceof OwnKeyProviderError)) throw err;
-		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, refusedLine(err, key, provider));
+		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, row, refusedLine(err, key, provider));
 		throw fromProvider(err);
 	}
 	// The record of the call. The answer is already paid for by the person, so a failed insert never loses it.
@@ -491,7 +485,7 @@ export async function completeForUser(
 				output_units: answer.outputTokens,
 				cost_cents: 0,
 				billed_to: "user_key",
-				...(ownerId !== userId ? { key_owner_id: ownerId } : {}),
+				...sharedKeyUsage(userId, ref),
 			}),
 			"recording the call",
 		);
@@ -510,15 +504,16 @@ export async function completeForUser(
 export async function askWebForUser(db: SupabaseClient, userId: string, capability: string, question: WebQuestion): Promise<WebAnswer> {
 	requireConfigured();
 	const provider = ownKeyProvider("anthropic");
-	const ownerId = await keyOwnerFor(db, userId, provider.id);
-	const { key, row } = await openKey(db, ownerId, provider);
+	const ref = await keyRefFor(db, userId, provider.id);
+	const { ownerId } = ref;
+	const { key, row } = await openKey(db, ref, provider);
 	if (row.status === "refused") throw new OwnKeyAccountError("key_refused", row.last_error || `${provider.label} did not accept this key.`);
 	try {
 		const model = defaultModelOf(provider.id, await provider.listModels(key)) ?? CLAUDE_DEFAULT_MODEL;
 		const used = checked(
 			await db
 				.from(USAGE)
-				.insert({ user_id: userId, provider: provider.id, capability, model, billed_to: "user_key", created_at: new Date().toISOString(), ...(ownerId !== userId ? { key_owner_id: ownerId } : {}) })
+				.insert({ user_id: userId, provider: provider.id, capability, model, billed_to: "user_key", created_at: new Date().toISOString(), ...sharedKeyUsage(userId, ref) })
 				.select("id")
 				.single<{ id: string }>(),
 			"recording the question",
@@ -539,7 +534,7 @@ export async function askWebForUser(db: SupabaseClient, userId: string, capabili
 		}
 	} catch (err) {
 		if (!(err instanceof OwnKeyProviderError)) throw err;
-		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, refusedLine(err, key, provider));
+		if (err.kind === "key_refused") await markRefused(db, ownerId, provider.id, row, refusedLine(err, key, provider));
 		throw fromProvider(err);
 	}
 }

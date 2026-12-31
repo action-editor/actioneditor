@@ -28,6 +28,7 @@
 		"myMachines": "你自己在这些机器上的任务（在 设置 → 我的 GPU 中选择每类工作在哪里运行）",
 		"webData": "调研中的“内容创意”和方案页面所用的帖子及其数据，仅在你按下按钮时读取",
 		"webDataBrowser": "只保存在这里时没有用途：调研中的“内容创意”和方案页面使用保存在你账号中的密钥",
+		"aiMedia": "用你在该服务的账户制作的图片和视频（生成）",
 		"workflowWriting": "HighLevel 工作流：字幕、剪辑创意、翻译",
 		"workflowVoice": "HighLevel 工作流：配音和旁白",
 		"workflowRender": "渲染和转录",
@@ -141,9 +142,7 @@
 		"note": "仅供在“AI 密钥”“运行位置”或“保存位置”中选择了它的工作流步骤使用。",
 		"removeAsk": "移除此密钥？选择了它的步骤会停在“已达上限”，直到你另选一个。",
 		"replace": "更换密钥",
-		"replaceLabel": "更换名为 {name} 的密钥",
 		"rename": "重命名",
-		"renameLabel": "重命名 {name}",
 		"newName": "新名称",
 		"newKey": "新密钥",
 		"save": "保存",
@@ -193,5 +192,19 @@
 		"spaceAccept": "我信任 {name}，使用",
 		"spaceCancel": "暂不",
 		"withSpace": "您的任务可能在 {name} 的 Space 上运行，运行期间该 Space 以您的身份登录。{name} 可以打开您账户中的任何项目。"
+	},
+	"mine": {
+		"notInUse": "未使用",
+		"parked": "保存在这里，但你自己的工作不使用它。你共享给的人以及使用它的工作流照常运行。",
+		"nowUsing": "你的工作现在使用 {name}。",
+		"renamed": "已重命名为 {name}。",
+		"replaced": "{name} 已换上新密钥。使用它的工作从现在起使用新密钥。",
+		"removeAsk": "移除此密钥？它正在使用中：在你选择另一个之前，你的工作会停止。",
+		"useNow": "从现在起用于我的工作",
+		"nameNote": "添加更多同类密钥时，名称便于区分它们。",
+		"addNote": "添加在你现有的密钥旁边，原密钥会保留。要更换某个密钥，请在它自己的那一行按“更换密钥”。",
+		"name": "名称",
+		"giveName": "为它命名",
+		"addAnother": "再添加一个密钥"
 	}
 }

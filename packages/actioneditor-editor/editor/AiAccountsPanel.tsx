@@ -1,6 +1,7 @@
 "use client";
 
 import { KEYS_CHANGED_EVENT } from "@/lib/keys/inventory";
+import { KEY_NAME_MAX } from "@/lib/keys/key-names";
 import { KeyShareControl } from "./settings/KeySharing";
 import { AlertTriangle, CheckCircle2, ExternalLink, Eye, EyeOff, FolderOpen, Loader2, Sparkles } from "lucide-react";
 import { askConfirm } from "@/lib/editor/web-confirm";
@@ -62,7 +63,7 @@ function translated(t: Translate, keys: Array<string | null>, fallback: string):
 	return fallback;
 }
 
-function fieldLabel(t: Translate, providerId: string, field: ProviderCredentialField): string {
+export function fieldLabel(t: Translate, providerId: string, field: ProviderCredentialField): string {
 	const provider = messageKeySegment(providerId);
 	const key = messageKeySegment(field.key);
 	return translated(t, [provider && key ? `providers.${provider}.fields.${key}` : null, key ? `fieldLabels.${key}` : null], field.label || field.key);
@@ -184,6 +185,7 @@ function ProviderCard({
 }) {
 	const t = useTranslations("aiAccounts");
 	const tShare = useTranslations("keys.sharing");
+	const tKeys = useTranslations("keys");
 	const locale = useLocale();
 	const ids = useId();
 	const headingRef = useRef<HTMLHeadingElement>(null);
@@ -194,6 +196,9 @@ function ProviderCard({
 	const [values, setValues] = useState<Record<string, string>>({});
 	const [shown, setShown] = useState<Record<string, boolean>>({});
 	const [replacing, setReplacing] = useState(false);
+	// The open form adds a key beside the one in use, which is kept, instead of replacing it.
+	const [adding, setAdding] = useState(false);
+	const [name, setName] = useState("");
 	const [busy, setBusy] = useState<"connect" | "remove" | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	// After the form or the details leave the page, the card's heading takes focus so it is not lost.
@@ -234,7 +239,8 @@ function ProviderCard({
 				method: "PUT",
 				credentials: "include",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ provider: provider.id, secrets }),
+				// Over the key shown here, or beside whatever the account keeps already.
+				body: JSON.stringify({ provider: provider.id, secrets, ...(connection && sharedBy === undefined && !adding ? { connection: connection.connection } : { name: name.trim() }) }),
 			});
 			const body: unknown = await res.json().catch(() => null);
 			const made = res.ok ? readConnectionAnswer(body, provider.id) : null;
@@ -247,8 +253,10 @@ function ProviderCard({
 			setValues({});
 			setShown({});
 			setReplacing(false);
+			setAdding(false);
+			setName("");
 			onConnection(provider.id, made);
-			announce(t(connection ? "notice.replaced" : "notice.connected", { provider: label }));
+			announce(t(connection && !adding ? "notice.replaced" : "notice.connected", { provider: label }));
 			setFocusHeading((n) => n + 1);
 		} catch {
 			setError(t("errors.connect", { provider: label }));
@@ -263,7 +271,7 @@ function ProviderCard({
 		setError(null);
 		announce("");
 		try {
-			const res = await fetch(`${PROVIDER_CREDENTIALS_PATH}?provider=${encodeURIComponent(provider.id)}`, { method: "DELETE", credentials: "include" });
+			const res = await fetch(`${PROVIDER_CREDENTIALS_PATH}?provider=${encodeURIComponent(provider.id)}&connection=${encodeURIComponent(connection?.connection ?? "")}`, { method: "DELETE", credentials: "include" });
 			if (!res.ok) {
 				const body: unknown = await res.json().catch(() => null);
 				setError(res.status === 401 ? t("errors.signedOut") : (apiErrorMessage(body) ?? t("errors.remove", { provider: label })));
@@ -362,6 +370,12 @@ function ProviderCard({
 						</p>
 					) : null}
 					<dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 text-2">
+						{connection.name && sharedBy === undefined ? (
+							<>
+								<dt className="text-gray-11">{tKeys("mine.name")}</dt>
+								<dd className="text-gray-12 break-words">{connection.name}</dd>
+							</>
+						) : null}
 						{hint ? (
 							<>
 								<dt className="text-gray-11">{t("details.key")}</dt>
@@ -405,6 +419,7 @@ function ProviderCard({
 								type="button"
 								onClick={() => {
 									setError(null);
+									setAdding(false);
 									setReplacing(true);
 								}}
 								disabled={busy !== null}
@@ -413,6 +428,21 @@ function ProviderCard({
 								{sharedBy !== undefined ? tShare("ownKey") : t("replaceKey")}
 							</button>
 							{sharedBy === undefined ? (
+								<button
+									type="button"
+									onClick={() => {
+										setError(null);
+										setAdding(true);
+										setReplacing(true);
+									}}
+									disabled={busy !== null}
+									className={plainButton}
+									data-ai-account-add
+								>
+									{tKeys("mine.addAnother")}
+								</button>
+							) : null}
+							{sharedBy === undefined ? (
 								<button type="button" onClick={() => void remove()} disabled={busy !== null} className={plainButton}>
 									{busy === "remove" ? <Loader2 size={14} aria-hidden="true" className="animate-spin" /> : null}
 									{t("removeKey")}
@@ -420,12 +450,31 @@ function ProviderCard({
 							) : null}
 						</div>
 					)}
-					{sharedBy === undefined && !replacing ? <KeyShareControl provider={provider.id} name={label} library={descriptor.capabilities.includes("account.browse")} /> : null}
+					{sharedBy === undefined && !replacing ? <KeyShareControl provider={provider.id} connection={connection.connection} keyName={connection.name} name={label} library={descriptor.capabilities.includes("account.browse")} /> : null}
 				</>
 			) : null}
 
 			{formOpen ? (
 				<form ref={formRef} onSubmit={connect} noValidate aria-describedby={notesId} className="flex flex-col gap-2">
+					{adding ? (
+						<div className="flex flex-col gap-1">
+							<label htmlFor={`${ids}-name`} className="text-2 text-gray-11">
+								{tKeys("named.field")}
+							</label>
+							<input
+								id={`${ids}-name`}
+								className={inputClass}
+								type="text"
+								value={name}
+								onChange={(e) => setName(e.target.value)}
+								placeholder={tKeys("named.placeholder")}
+								maxLength={KEY_NAME_MAX}
+								autoComplete="off"
+								disabled={busy !== null}
+							/>
+							<p className="text-1 text-gray-11">{tKeys("mine.addNote")}</p>
+						</div>
+					) : null}
 					{fields.map((field) => {
 						const name = fieldLabel(t, provider.id, field);
 						const inputId = `${ids}-field-${field.key}`;
@@ -505,6 +554,8 @@ function ProviderCard({
 									setValues({});
 									setShown({});
 									setError(null);
+									setAdding(false);
+									setName("");
 									setReplacing(false);
 									setFocusHeading((n) => n + 1);
 								}}

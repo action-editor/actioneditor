@@ -100,7 +100,7 @@ test("connected AI accounts are in an export without the key or its last charact
 	const section = accountSection("user_provider_credentials");
 	assert.ok(section);
 	assert.equal(section.owner, "user_id");
-	assert.deepEqual(section.order, ["provider"], "the table has no id column");
+	assert.deepEqual(section.order, ["provider", "connection"], "the table has no id column, and a provider can have several keys");
 	assert.deepEqual(
 		exportableRow(
 			{ user_id: "me", provider: "heygen", ciphertext: "v2.k.abc", hint: "…a91f", account: { label: "ana@example.com", api_key: "sk-1" }, status: "ok" },

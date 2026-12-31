@@ -143,7 +143,7 @@ export const ACCOUNT_SECTIONS: AccountSection[] = [
 	own("connections", "storage_connections"),
 	// Which AI accounts are connected and what the vendor said of each. The key is `ciphertext`,
 	// left out by its name; `hint` is its last characters, left out here.
-	own("connections", "user_provider_credentials", "user_id", ["provider"], ["hint"]),
+	own("connections", "user_provider_credentials", "user_id", ["provider", "connection"], ["hint"]),
 	// AI Director
 	own("director", "ai_director_chats", "owner_user_id"),
 ];

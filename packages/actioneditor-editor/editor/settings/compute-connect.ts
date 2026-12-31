@@ -9,6 +9,7 @@
  * Account side: app/api/user/compute-connections. Device side: lib/compute/device.ts.
  */
 import { listDeviceComputeConnections, saveDeviceComputeKey, saveDeviceHuggingFaceOAuth } from "@/lib/compute/device";
+import type { SaveAs } from "@/lib/keys/key-names";
 import { type HfTokens, hfSignInScopes, signInWithHuggingFace } from "@/lib/compute/hf-oauth";
 import { checkComputeKey, COMPUTE_PROVIDER_INFO, type ComputeProviderId } from "@/lib/compute/providers";
 
@@ -63,26 +64,29 @@ export async function makeDeviceBucketNow(v: Vault, hfClientId: string | null): 
 /**
  * Sign in to Hugging Face in a popup and keep it. Call it straight from the click (the popup must
  * open on it), with the vault already open for `device`. `had`: the scopes of the sign-in it
- * replaces, which the new one keeps (wake access for a private Space).
+ * replaces, which the new one keeps (wake access for a private Space). `as`: the name and use of a key
+ * that is added; signing in to an account kept there already renews that one.
  */
 export async function connectHuggingFaceSignIn(opts: {
   clientId: string;
   keep: ComputeKeep;
   had?: readonly string[];
+  as?: SaveAs;
   failed: string;
 }): Promise<{ bucketError: string | null }> {
   const had = opts.had ?? (opts.keep === "device" ? listDeviceComputeConnections().find((r) => r.provider === "huggingface")?.scopes : undefined);
   const tokens = await signInWithHuggingFace({ clientId: opts.clientId, scopes: hfSignInScopes(had) });
   let bucketError: string | null = null;
   if (opts.keep === "account") {
-    const { ok, data } = await callCompute("PUT", { provider: "huggingface", oauth: oauthBody(tokens), keepCopy: true });
+    const { ok, data } = await callCompute("PUT", { provider: "huggingface", oauth: oauthBody(tokens), keepCopy: true, ...opts.as });
     if (!ok) throw new Error(String(data.error ?? opts.failed));
     if (typeof data.keepCopyError === "string") bucketError = data.keepCopyError;
   } else {
     const v = await vault();
     const check = await checkComputeKey("huggingface", { token: tokens.accessToken });
-    await saveDeviceHuggingFaceOAuth(v, tokens, check.ok ? check.account : null);
-    bucketError = await makeDeviceBucketNow(v, opts.clientId);
+    const made = await saveDeviceHuggingFaceOAuth(v, tokens, check.ok ? check.account : null, undefined, undefined, opts.as);
+    // One that is only kept gets its bucket when it is first used.
+    if (!made.parked) bucketError = await makeDeviceBucketNow(v, opts.clientId);
   }
   return { bucketError };
 }
@@ -93,21 +97,27 @@ export async function connectComputeKey(opts: {
   values: Record<string, string>;
   keep: ComputeKeep;
   hfClientId?: string | null;
+  as?: SaveAs;
   failed: string;
 }): Promise<{ bucketError: string | null }> {
   const { provider, values, keep, failed } = opts;
+  let connection: string | undefined;
+  let parked = false;
   if (keep === "account") {
-    const { ok, data } = await callCompute("PUT", { provider, secrets: values });
+    const { ok, data } = await callCompute("PUT", { provider, secrets: values, ...opts.as });
     if (!ok) throw new Error(String(data.error ?? failed));
+    connection = (data.connection as { connection?: string } | undefined)?.connection;
   } else {
     // The tab asks the provider itself where it can (CORS); otherwise the key is checked on its first job.
     const check = COMPUTE_PROVIDER_INFO[provider].browserReachable ? await checkComputeKey(provider, values) : null;
     if (check && !check.ok) throw new Error(check.message);
-    await saveDeviceComputeKey(await vault(), provider, values, check?.ok ? check.account : null);
+    parked = !!(await saveDeviceComputeKey(await vault(), provider, values, check?.ok ? check.account : null, undefined, undefined, opts.as)).parked;
   }
   if (provider !== "huggingface") return { bucketError: null };
   // A pasted Hugging Face token gets its bucket too.
+  // One that is only kept in this browser gets it when it is first used.
+  if (parked) return { bucketError: null };
   if (keep === "device") return { bucketError: await makeDeviceBucketNow(await vault(), opts.hfClientId ?? null) };
-  const { data } = await callCompute("PATCH", { provider: "huggingface", keepCopy: true });
+  const { data } = await callCompute("PATCH", { provider: "huggingface", keepCopy: true, connection });
   return { bucketError: data.ok === true ? null : String(data.error ?? failed) };
 }

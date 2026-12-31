@@ -205,7 +205,7 @@ test("a key is refused in the vendor's words, then connects, is replaced and rem
 	await expect(heygen.getByLabel("API key", { exact: true }), "the form closes").toHaveCount(0);
 	await expect(page.locator("body")).not.toContainText("sk-live-0123456789a91f");
 	await expect(heygen.getByRole("heading", { name: "HeyGen" }), "focus is not lost with the form").toBeFocused();
-	expect(api.calls.filter((c) => c.method === "PUT")[1].body).toEqual({ provider: "heygen", secrets: { apiKey: "sk-live-0123456789a91f" } });
+	expect(api.calls.filter((c) => c.method === "PUT")[1].body).toEqual({ provider: "heygen", secrets: { apiKey: "sk-live-0123456789a91f" }, name: "" });
 
 	// The host's browser is offered once connected.
 	await heygen.getByRole("button", { name: "Browse account" }).click();
@@ -222,6 +222,15 @@ test("a key is refused in the vendor's words, then connects, is replaced and rem
 	await heygen.getByRole("button", { name: "Save new key" }).click();
 	await expect(page.getByRole("status")).toHaveText("Your HeyGen key was replaced.");
 	await expect(heygen.getByText("…b222")).toBeVisible();
+	expect(api.calls.filter((c) => c.method === "PUT")[2].body, "over the key it shows").toMatchObject({ connection: "" });
+
+	// Another key goes beside it, with a name.
+	await heygen.getByRole("button", { name: "Add another key" }).click();
+	await heygen.getByLabel("Name (optional)").fill("Client A");
+	await heygen.getByLabel("API key", { exact: true }).fill("sk-live-0123456789c333");
+	await heygen.getByRole("button", { name: "Save new key" }).click();
+	await expect(heygen.getByText("…c333")).toBeVisible();
+	expect(api.calls.filter((c) => c.method === "PUT")[3].body).toEqual({ provider: "heygen", secrets: { apiKey: "sk-live-0123456789c333" }, name: "Client A" });
 
 	// Remove asks first: declined keeps it, accepted removes it.
 	const question = page.getByRole("alertdialog");
@@ -254,7 +263,7 @@ test("a provider with two fields sends both, and names the one still empty", asy
 	await higgsfield.getByLabel("Key secret", { exact: true }).fill("s3cret-value-9z9z");
 	await higgsfield.getByRole("button", { name: "Connect Higgsfield" }).click();
 	await expect(page.getByRole("status")).toHaveText("Higgsfield connected.");
-	expect(api.calls.at(-1)?.body).toEqual({ provider: "higgsfield", secrets: { keyId: "id-1", keySecret: "s3cret-value-9z9z" } });
+	expect(api.calls.at(-1)?.body).toEqual({ provider: "higgsfield", secrets: { keyId: "id-1", keySecret: "s3cret-value-9z9z" }, name: "" });
 });
 
 const BROKEN: Connection = {

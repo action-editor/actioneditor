@@ -206,8 +206,9 @@ test("a link keeps no copy: the store reads the person's key at each run and mar
 	const store = read("integrations/highlevel-workflows/backend-store.ts");
 	assert.match(store, /secret_sealed: link \? "" :/, "a linked row seals nothing");
 	assert.match(store, /\[LINKED_USER\]: setBy/, "the link names the person who chose it");
-	assert.match(store, /openOwnKeyForShare\(supabase, userId, provider\)/, "an AI link reads the person's key now");
+	assert.match(store, /openOwnKeyForShare\(supabase, userId, provider, connection\)/, "an AI link reads the person's key now");
 	assert.match(store, /was removed by its owner/, "a removed key ends the link with a reason");
+	assert.match(store, /openLinkedKey\(supabase, linked, provider, row\.details\?\.\[LINKED_KEY\] \?\? ""\)/, "of the key it was made with, whichever the person uses");
 	assert.doesNotMatch(/const SHOWN_DETAILS[^;]+;/.exec(store)?.[0] ?? "LINKED_USER", /LINKED_USER|linkedUser/, "the person's id never reaches a page in details");
 	// The Space and the Clore/Salad pools open keys through the same reader, so links work there too.
 	for (const f of ["space.ts", "pool.ts"]) {
@@ -216,7 +217,7 @@ test("a link keeps no copy: the store reads the person's key at each run and mar
 		assert.ok(!/openSealed\(/.test(src), `${f} opens no sealed copy itself`);
 	}
 	const keys = read("integrations/highlevel-workflows/keys.ts");
-	assert.match(keys, /saveWorkflowBackend\([^)]*\{ name \}\)/, "linking saves a link, not a copy");
+	assert.match(keys, /saveWorkflowBackend\([^)]*\{ name, connection \}\)/, "linking saves a link, not a copy");
 });
 
 test("each AI key shows its model for every job; a workflow key adds its default and its spend", async () => {

@@ -35,7 +35,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_REGISTRY_OWNER, resolveCloreCreateImage } from "@/lib/fleet/clore-image";
-import { type BackendScope, LINKED_USER, onlyScope, openRowSecret, rowScope } from "./backend-store";
+import { type BackendScope, LINKED_KEY, LINKED_USER, onlyScope, openRowSecret, rowScope } from "./backend-store";
 import { familyRentProfile, type FleetEnv, parseFleetEnv } from "@/lib/fleet/env";
 import { familyImageRef } from "@/lib/fleet/image-family";
 import { machineAppBaseUrl, ownCloudAppBaseUrl } from "@/lib/fleet/own-cloud";
@@ -1087,7 +1087,7 @@ export async function changePoolDetails(
 /** Whether a connection still has the key it was read with. What was found out with an earlier one is not about it. */
 function sameKey(read: BackendRowFull, current: BackendRowFull): boolean {
 	const same = (name: string) => read.details?.[name] === current.details?.[name];
-	return read.secret_sealed === current.secret_sealed && same(LINKED_USER) && same("linkHash");
+	return read.secret_sealed === current.secret_sealed && same(LINKED_USER) && same(LINKED_KEY) && same("linkHash");
 }
 
 /**

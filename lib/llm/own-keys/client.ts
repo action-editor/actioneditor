@@ -6,6 +6,7 @@
  * Browser-safe: fetch only. A guest has no account, so nothing is fetched for them.
  */
 
+import type { SaveAs } from "@/lib/keys/key-names";
 import { getEditorHost } from "@/packages/editor-host";
 import {
 	emptyOwnKeyUses,
@@ -141,14 +142,14 @@ export async function listOwnKeyModels(provider: OwnKeyProviderId): Promise<OwnK
 	return Array.isArray(body?.models) ? (body.models as OwnKeyModel[]) : [];
 }
 
-/** Keep a key after the server has checked it with the provider. Returns the new state. */
-export async function saveOwnKey(provider: OwnKeyProviderId, key: string): Promise<OwnKeysState> {
-	return write("PUT", { provider, key });
+/** Keep a key after the server has checked it with the provider (`as`: which one it replaces, or the name it is added with). Returns the new state. */
+export async function saveOwnKey(provider: OwnKeyProviderId, key: string, as: SaveAs = {}): Promise<OwnKeysState> {
+	return write("PUT", { provider, key, ...as });
 }
 
-/** Remove a key. Uses that pointed at it go back to the default. */
-export async function removeOwnKey(provider: OwnKeyProviderId): Promise<OwnKeysState> {
-	return write("DELETE", { provider });
+/** Remove a key (left out: the one in use). With a provider's last one, uses that pointed at it go back to the default. */
+export async function removeOwnKey(provider: OwnKeyProviderId, connection?: string): Promise<OwnKeysState> {
+	return write("DELETE", { provider, connection });
 }
 
 /** Change which kinds of work use a key. Uses left out are unchanged; null clears one. */

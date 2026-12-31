@@ -159,7 +159,7 @@ test("route: the token stays on the server; uploads are the person's own", () =>
 	assert.doesNotMatch(accountWay, /accessToken|Bearer|authorization/i, "the account's token stays on the server");
 	// A connection kept in this browser: its token comes from the vault and goes only to the Space.
 	assert.match(runner, /deviceHuggingFaceToken\(vault,/);
-	assert.match(read("lib/compute/device.ts"), /getDeviceComputeSecrets\(vault, "huggingface"\)/);
+	assert.match(read("lib/compute/device.ts"), /getDeviceComputeSecrets\(vault, "huggingface", connection\)/);
 	assert.equal((runner.match(/Bearer \$\{token\}/g) ?? []).length, 1);
 	assert.match(runner, /fetchImpl\(`\$\{HF_STUDIO_ORIGIN\}\/gradio_api\/queue\/join`, \{\s*method: "POST",\s*headers: \{ authorization: `Bearer \$\{token\}`/);
 });
@@ -475,9 +475,9 @@ test("the bucket is not optional: made at connect, and no Hugging Face job start
 	// Connecting is one piece of code, used by Settings → Keys and by "Sign in again" on My GPU.
 	const connect = read("packages/actioneditor-editor/editor/settings/compute-connect.ts");
 	assert.match(connect, /signInWithHuggingFace\(\{ clientId: opts\.clientId, scopes: hfSignInScopes\(had\) \}\);\s*let bucketError/, "connect asks for the bucket permission (hfSignInScopes always holds it)");
-	assert.match(connect, /callCompute\("PUT", \{ provider: "huggingface", oauth: oauthBody\(tokens\), keepCopy: true \}\)/);
+	assert.match(connect, /callCompute\("PUT", \{ provider: "huggingface", oauth: oauthBody\(tokens\), keepCopy: true, \.\.\.opts\.as \}\)/);
 	assert.match(connect, /bucketError = await makeDeviceBucketNow\(v, opts\.clientId\);/, "a guest's bucket is made at connect too");
-	assert.match(connect, /callCompute\("PATCH", \{ provider: "huggingface", keepCopy: true \}\)/, "a pasted token gets its bucket too");
+	assert.match(connect, /callCompute\("PATCH", \{ provider: "huggingface", keepCopy: true, connection \}\)/, "a pasted token gets its bucket too");
 	const keys = read("packages/actioneditor-editor/editor/settings/KeysPanel.tsx");
 	for (const src of [keys, panel]) assert.match(src, /connectHuggingFaceSignIn\(/);
 	assert.match(keys, /connectComputeKey\(/);

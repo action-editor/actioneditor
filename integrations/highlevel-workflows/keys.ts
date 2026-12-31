@@ -136,7 +136,7 @@ export async function reportSiteKeys(
 /**
  * Run a location's or the whole agency's HighLevel workflows on a person's own key on the account.
  * Workflows start with nobody signed in, so someone has to choose whose key they run on. This keeps
- * a link, not a copy: each run reads the person's key as it is then, the cost is on their key, and
+ * a link, not a copy: each run reads that key (`connection`: which of the person's, lib/keys/named.ts) as it is then, the cost is on it, and
  * removing or replacing it there changes the workflows at once. Only an admin of that location or
  * agency may choose it (editRights). The key never reaches the page. Returns an error message, or null.
  */
@@ -148,16 +148,17 @@ export async function linkKeyToWorkflow(
 	scope: "location" | "company",
 	supabase: SupabaseClient = getServiceSupabase(),
 	fetchImpl: typeof fetch = fetch,
+	connection = "",
 ): Promise<string | null> {
 	let values: Record<string, unknown>;
 	if (isOwnKeyProviderId(provider)) {
 		try {
-			values = { apiKey: await openOwnKeyForShare(supabase, userId, provider) };
+			values = { apiKey: await openOwnKeyForShare(supabase, userId, provider, connection) };
 		} catch (e) {
 			return e instanceof OwnKeyAccountError ? e.message : "Your key could not be read.";
 		}
 	} else if (isComputeProviderId(provider) && (provider === "huggingface" || provider === "clore" || provider === "salad")) {
-		const conn = await getComputeSecrets(supabase, userId, provider).catch(() => null);
+		const conn = await getComputeSecrets(supabase, userId, provider, { connection }).catch(() => null);
 		if (!conn) return "That connection is gone or needs connecting again.";
 		if (conn.method !== "key") return "A sign-in runs out: connect this with a pasted token to run workflows on it.";
 		values = { ...conn.fields, ...conn.secrets };
@@ -168,7 +169,7 @@ export async function linkKeyToWorkflow(
 	const person = me as { name: string | null; email: string | null } | null;
 	const name = person?.name?.trim() || person?.email || null;
 	// Checked with the provider exactly as a pasted key is; only the link is kept.
-	return saveWorkflowBackend(locationId, sso, { scope, provider, values }, userId, supabase, fetchImpl, { name });
+	return saveWorkflowBackend(locationId, sso, { scope, provider, values }, userId, supabase, fetchImpl, { name, connection });
 }
 
 /**

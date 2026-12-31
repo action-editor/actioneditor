@@ -28,6 +28,7 @@
 		"myMachines": "Vos propres tâches sur ces machines (Paramètres → Mon GPU choisit où chaque type de travail s'exécute)",
 		"webData": "Publications et leurs chiffres pour Idées de contenu dans Recherche et pour les pages de plan, quand vous appuyez sur le bouton",
 		"webDataBrowser": "Rien tant qu'elle n'est qu'ici : Idées de contenu dans Recherche et les pages de plan utilisent une clé gardée sur votre compte",
+		"aiMedia": "Images et vidéos créées avec votre propre compte là-bas (Générer)",
 		"workflowWriting": "Workflows HighLevel : sous-titres, idées de clips, traduction",
 		"workflowVoice": "Workflows HighLevel : voix et narration",
 		"workflowRender": "rendu et transcription",
@@ -141,9 +142,7 @@
 		"note": "Utilisée seulement par les étapes de workflow qui la choisissent dans Clé d’IA, Où l’exécuter ou Où enregistrer.",
 		"removeAsk": "Supprimer cette clé ? Les étapes qui l’ont choisie s’arrêteront à Limite atteinte jusqu’à ce que vous en choisissiez une autre.",
 		"replace": "Remplacer la clé",
-		"replaceLabel": "Remplacer la clé nommée {name}",
 		"rename": "Renommer",
-		"renameLabel": "Renommer {name}",
 		"newName": "Nouveau nom",
 		"newKey": "Nouvelle clé",
 		"save": "Enregistrer",
@@ -193,5 +192,19 @@
 		"spaceAccept": "Je fais confiance à {name}, l’utiliser",
 		"spaceCancel": "Pas maintenant",
 		"withSpace": "Vos travaux peuvent s’exécuter sur le Space de {name}, connecté à votre compte pendant qu’il travaille. {name} pourrait ouvrir n’importe quel projet de votre compte."
+	},
+	"mine": {
+		"notInUse": "Non utilisée",
+		"parked": "Conservée ici, mais votre propre travail ne l'utilise pas. Les personnes avec qui vous la partagez et les workflows qui l'utilisent continuent.",
+		"nowUsing": "Votre travail utilise maintenant {name}.",
+		"renamed": "Renommée {name}.",
+		"replaced": "{name} a sa nouvelle clé. Ce qui l'utilise s'en sert dès maintenant.",
+		"removeAsk": "Retirer cette clé ? C'est celle qui est utilisée : votre travail s'arrête jusqu'à ce que vous en choisissiez une autre.",
+		"useNow": "L'utiliser dès maintenant pour mon travail",
+		"nameNote": "Un nom distingue vos clés quand vous en ajoutez d'autres du même type.",
+		"addNote": "Ajoutée à côté de la clé que vous avez, qui reste. Pour changer une clé, appuyez sur Remplacer la clé sur sa propre ligne.",
+		"name": "Nom",
+		"giveName": "Lui donner un nom",
+		"addAnother": "Ajouter une autre clé"
 	}
 }

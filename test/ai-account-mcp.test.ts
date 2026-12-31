@@ -285,6 +285,8 @@ function world(over: Partial<GeneratorProvider> = {}): World {
 				status: "ok",
 				lastError: null,
 				lastVerifiedAt: "2026-12-01T09:00:00.000Z",
+				name: null,
+				inUse: true,
 				createdAt: "2026-12-01T09:00:00.000Z",
 			},
 		],

@@ -13,6 +13,8 @@ type Filter = (row: Row) => boolean;
 export interface FakeTables {
 	tables: Record<string, Row[]>;
 	unique: Record<string, string[]>;
+	/** What a column holds when an insert leaves it out, by table. */
+	defaults: Record<string, Row>;
 	/** Table names whose next insert fails (once), to play a write that does not land. */
 	failInsert: Set<string>;
 	/** Database functions by name; one that throws answers with its error, and one that is not here answers as an older database does. */
@@ -175,6 +177,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 				id: randomUUID(),
 				created_at: new Date().toISOString(),
 				updated_at: new Date().toISOString(),
+				...this.db.defaults[this.table],
 				...r,
 			}));
 			for (const row of incoming) {
@@ -236,10 +239,11 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	}
 }
 
-export function fakeTables(seed: Record<string, Row[]> = {}, unique: Record<string, string[]> = {}): FakeTables {
+export function fakeTables(seed: Record<string, Row[]> = {}, unique: Record<string, string[]> = {}, defaults: Record<string, Row> = {}): FakeTables {
 	const db: FakeTables = {
 		tables: Object.fromEntries(Object.entries(seed).map(([k, v]) => [k, v.map((r) => ({ ...r }))])),
 		unique,
+		defaults,
 		failInsert: new Set(),
 		rpc: {},
 		client: null,

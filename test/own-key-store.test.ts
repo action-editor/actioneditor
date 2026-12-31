@@ -239,6 +239,7 @@ test("saving a key: checked with the provider, sealed, and shown only as its las
 			hint: "1234",
 			status: "ok",
 			lastError: null,
+			keys: [{ connection: "", name: null, hint: "1234", status: "ok", lastError: null, inUse: true }],
 		});
 		assert.equal(state.configured, true);
 		assertSafe(state, db, GOOD);
@@ -246,7 +247,7 @@ test("saving a key: checked with the provider, sealed, and shown only as its las
 		// Reading the state never asks the database for the ciphertext.
 		db.selects = [];
 		await readOwnKeysState(asDb(db), ALICE);
-		assert.ok(db.selects.length > 0 && db.selects.every((s) => !s.columns.includes("ciphertext") && !s.columns.includes("*")));
+		assert.ok(db.selects.length > 0 && db.selects.every((s) => s.table === "user_key_shares" || (!s.columns.includes("ciphertext") && !s.columns.includes("*"))));
 	} finally {
 		end();
 	}

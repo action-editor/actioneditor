@@ -77,7 +77,8 @@ test("the panel reaches the vault only through lib/llm/own-keys/device, and neve
 		assert.ok(panel.includes(`${call}(`) || panel.includes(`${call},`), `the panel does not use ${call}`);
 	}
 	// A device key is saved by the one call that checks it with the provider first.
-	assert.match(keysPanel, /if \(keep !== "site"\) await ensureVaultOpen\(\);[\s\S]*?if \(place === "browser"\) await saveDeviceKey\(provider, key\)/);
+	assert.match(keysPanel, /if \(keep !== "site"\) await ensureVaultOpen\(\);[\s\S]*?keepOwnKey\(provider, place, values, \{ name, use \}\)/);
+	assert.match(keysPanel, /if \(place === "browser"\) await saveDeviceKey\(provider, key, as\)/);
 	// "In both places": the vault opens before either copy is kept, and a missing half is said.
 	assert.match(keysPanel, /await ensureVaultOpen\(\);[\s\S]*?await keepIn\("site"\);\s*try \{\s*return \(await keepIn\("browser"\)\)[\s\S]*?add\.bothHalf/);
 	// The password goes from the dialog to the vault. Neither file keeps or sends it.

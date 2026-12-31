@@ -28,6 +28,7 @@
 		"myMachines": "I tuoi lavori su queste macchine (Impostazioni → La mia GPU sceglie dove gira ogni tipo di lavoro)",
 		"webData": "Post e relativi numeri per Idee per contenuti in Ricerca e per le pagine dei piani, quando premi il pulsante",
 		"webDataBrowser": "Niente finché è solo qui: Idee per contenuti in Ricerca e le pagine dei piani usano una chiave conservata nel tuo account",
+		"aiMedia": "Immagini e video creati con il tuo account lì (Genera)",
 		"workflowWriting": "Workflow di HighLevel: sottotitoli, idee per clip, traduzione",
 		"workflowVoice": "Workflow di HighLevel: voce e narrazione",
 		"workflowRender": "rendering e trascrizione",
@@ -141,9 +142,7 @@
 		"note": "Usata solo dai passaggi del workflow che la scelgono in Chiave IA, Dove viene eseguito o Dove salvare.",
 		"removeAsk": "Rimuovere questa chiave? I passaggi che l’hanno scelta si fermeranno a Limite raggiunto finché non ne scegli un’altra.",
 		"replace": "Sostituisci chiave",
-		"replaceLabel": "Sostituisci la chiave chiamata {name}",
 		"rename": "Rinomina",
-		"renameLabel": "Rinomina {name}",
 		"newName": "Nuovo nome",
 		"newKey": "Nuova chiave",
 		"save": "Salva",
@@ -193,5 +192,19 @@
 		"spaceAccept": "Mi fido di {name}, usala",
 		"spaceCancel": "Non ora",
 		"withSpace": "I tuoi lavori possono essere eseguiti sullo Space di {name}, che mentre lavora ha effettuato l’accesso come te. {name} potrebbe aprire qualsiasi progetto del tuo account."
+	},
+	"mine": {
+		"notInUse": "Non in uso",
+		"parked": "Conservata qui, ma il tuo lavoro non la usa. Le persone con cui la condividi e i workflow che la usano continuano.",
+		"nowUsing": "Il tuo lavoro ora usa {name}.",
+		"renamed": "Rinominata in {name}.",
+		"replaced": "{name} ha la sua nuova chiave. Ciò che la usa la userà da adesso.",
+		"removeAsk": "Rimuovere questa chiave? È quella in uso: il tuo lavoro si ferma finché non ne scegli un'altra.",
+		"useNow": "Usala per il mio lavoro da adesso",
+		"nameNote": "Un nome distingue le tue chiavi quando ne aggiungi altre dello stesso tipo.",
+		"addNote": "Aggiunta accanto alla chiave che hai già, che resta. Per cambiare una chiave, premi Sostituisci chiave nella sua riga.",
+		"name": "Nome",
+		"giveName": "Dalle un nome",
+		"addAnother": "Aggiungi un'altra chiave"
 	}
 }

@@ -331,7 +331,7 @@ export async function saveWorkflowBackend(
 	supabase: SupabaseClient = getServiceSupabase(),
 	fetchImpl: typeof fetch = fetch,
 	/** Run on setBy's own key, read at each run, instead of keeping a copy (keys.ts linkKeyToWorkflow). */
-	link: { name: string | null } | null = null,
+	link: { name: string | null; connection?: string } | null = null,
 ): Promise<string | null> {
 	const location = (await loadLocationAccounts(supabase, [locationId])).get(locationId);
 	if (!location) return "This location is not connected.";
