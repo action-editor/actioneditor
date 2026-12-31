@@ -12,7 +12,6 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 import { POSTING_KEYS_PATH } from "@/lib/posting/hosted";
 import { postingAbility } from "@/lib/posting/accounts";
 import { knownPublisher } from "@/lib/posting/publishers";
-import { publisherTrialReels } from "@/lib/posting/trial-reels";
 import { publisherIdOf } from "@/lib/posting/types";
 import { socialAccountsChanged } from "@/lib/social/accounts-changed";
 import { TYPED_LOCATION } from "@/lib/social/typed-accounts-store";
@@ -76,8 +75,6 @@ function describe(rows: readonly ConnectionRow[], isOwner: (row: ConnectionRow) 
 			// From the publisher's `scheduling.supported` (lib/posting/types.ts). False: the review card
 			// turns its schedule controls off, and a later time is refused (lib/posting/schedule-check.ts).
 			can_schedule: ability.canSchedule,
-			// Whether its service can post a trial reel here (Instagram): the pages offer the switch only then.
-			trial_reels: publisherTrialReels(knownPublisher(publisher), row.platform),
 		});
 	}
 	return out;

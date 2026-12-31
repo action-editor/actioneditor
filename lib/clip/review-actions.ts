@@ -478,8 +478,6 @@ export interface SocialAccount {
 	avatarUrl?: string;
 	/** False: its service only posts now (`can_schedule` from /api/social-connections); the schedule controls turn off. */
 	canSchedule?: boolean;
-	/** Its service can post Instagram trial reels (`trial_reels` from /api/social-connections). */
-	trialReels?: boolean;
 }
 
 /** Fetch the pipeline owner's connected social accounts, mapped for ReviewCard. */
@@ -491,7 +489,7 @@ export async function fetchSocialAccounts(pipelineId?: string | null): Promise<S
 		const res = await fetch(url, { credentials: "include" });
 		if (!res.ok) return [];
 		const data = (await res.json()) as {
-			connections?: Array<{ id: string; platform: string; display_name: string | null; avatar_url: string | null; can_schedule?: boolean; trial_reels?: boolean }>;
+			connections?: Array<{ id: string; platform: string; display_name: string | null; avatar_url: string | null; can_schedule?: boolean }>;
 		};
 		return (data.connections ?? []).map((a) => ({
 			id: a.id,
@@ -499,7 +497,6 @@ export async function fetchSocialAccounts(pipelineId?: string | null): Promise<S
 			platform: a.platform,
 			avatarUrl: a.avatar_url ?? undefined,
 			canSchedule: canScheduleFlag(a),
-			trialReels: a.trial_reels === true,
 		}));
 	} catch (err) {
 		console.warn("[review-actions] Failed to load social accounts:", err);

@@ -7,10 +7,11 @@
  * - `trialReelShare`: "auto", Instagram shares it with the followers if it does
  *   well; "manual", the person does so in the Instagram app. Unsaid is "auto".
  *
- * Only a reel can be one. A service that can post them says so on its Instagram
- * entry (`PlatformSupport.trialReels`, ./types.ts). Whether Instagram allows the
- * account (public, enough followers, may be recommended) nobody can ask
- * beforehand: it refuses the post, which is never sent again as an ordinary reel.
+ * Only a reel can be one. The switch is always shown. A service that can post
+ * them says so on its Instagram entry (`PlatformSupport.trialReels`, ./types.ts);
+ * through any other the reel goes out as an ordinary one. Whether Instagram allows
+ * the account (public, enough followers, may be recommended) nobody can ask
+ * beforehand: it refuses the post, which is not sent again as an ordinary reel.
  *
  * Pure and browser-safe.
  */
@@ -59,9 +60,9 @@ export function publisherTrialReels(publisher: Pick<Publisher, "platforms"> | nu
 	return publisher?.platforms.some((p) => p.platform === name && p.trialReels === true) ?? false;
 }
 
-/** Why this post cannot go through this publisher as the trial reel it is meant to be, or null. */
-export function trialReelRefusal(publisher: Pick<Publisher, "platforms" | "label">, post: Pick<ResolvedPost, "platform" | "options">): string | null {
-	if (normalizePlatform(post.platform) !== "instagram" || !trialReelShare(post.options)) return null;
-	if (publisherTrialReels(publisher, post.platform)) return null;
-	return `${publisher.label} cannot post trial reels. Turn "Publish as trial reel" off for this account to post an ordinary reel.`;
+/** The post as this publisher can send it: one that cannot post trial reels posts it as an ordinary reel. */
+export function withSupportedTrialReel<T extends Pick<ResolvedPost, "platform" | "options">>(publisher: Pick<Publisher, "platforms">, post: T): T {
+	if (normalizePlatform(post.platform) !== "instagram" || !trialReelShare(post.options) || publisherTrialReels(publisher, post.platform)) return post;
+	const { trialReel: _trial, trialReelShare: _share, ...options } = post.options;
+	return { ...post, options };
 }

@@ -14,7 +14,7 @@
  * Server only.
  */
 
-import { trialReelRefusal } from "@/lib/posting/trial-reels";
+import { withSupportedTrialReel } from "@/lib/posting/trial-reels";
 import { postKindOf } from "./post-kind";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { pipelineRulesFromSettings } from "@/lib/clip/copy-context";
@@ -524,22 +524,17 @@ export async function scheduleQueueItem(item: PipelineQueueItem, deps: PostingDe
 			const fail = (error: string) =>
 				allResults.push({ accountId: account.connectionId, platform: account.platform, publisher: publisher.id, ok: false, error });
 
-			const post = resolvePost(item, account.platform, platformSettings, perAccountOverrides[account.connectionId], account.connectionId, {
+			const post = withSupportedTrialReel(publisher, resolvePost(item, account.platform, platformSettings, perAccountOverrides[account.connectionId], account.connectionId, {
 				requiredTextRules,
 				publishSettings,
 				onReadded: (texts) =>
 					console.log(`[posting] Required text put back for ${account.platform} account ${account.connectionId}:`, texts),
-			});
+			}));
 			const isImmediate = insideLeadTime(item.scheduled_for, publisher.scheduling.minLeadMs);
 			const scheduledFor = isImmediate ? null : item.scheduled_for;
 			// A publisher that only posts now (PublisherScheduling.supported) is not handed a later time, nor sent it early.
 			if (scheduledFor && !publisherSchedules(publisher)) {
 				fail(`${publisher.label} cannot schedule a post. Post to this account now instead.`);
-				continue;
-			}
-			const noTrial = trialReelRefusal(publisher, post);
-			if (noTrial) {
-				fail(noTrial);
 				continue;
 			}
 

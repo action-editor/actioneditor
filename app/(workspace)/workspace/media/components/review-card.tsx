@@ -717,13 +717,13 @@ function FacebookFields({ settings, onChange, isVideo }: { settings: Record<stri
 	);
 }
 
-function InstagramFields({ settings, onChange, isVideo, trialReels }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void; isVideo: boolean; trialReels: boolean }) {
+function InstagramFields({ settings, onChange, isVideo }: { settings: Record<string, unknown>; onChange: (key: string, value: unknown) => void; isVideo: boolean }) {
 	const t = useTranslations("pipelinePublish.reviewCard");
 	const trial = trialReelShare(settings);
 	return (
 		<div className="space-y-3">
 			<PostTypeField value={settings.type as string} onChange={(v) => onChange("type", v)} isVideo={isVideo} />
-			{(settings.type as string) === "reel" && (trialReels || trial) && (
+			{(settings.type as string) === "reel" && (
 				<div className="space-y-2">
 					<ToggleField label={t("fields.trialReel")} value={!!trial} onChange={(v) => onChange("trialReel", v)} />
 					{trial && (
@@ -956,12 +956,10 @@ function GoogleBizFields({ settings, onChange, onTitleBlur }: { settings: Record
 	);
 }
 
-function PlatformFieldsRouter({ platform, settings, isVideo, trialReels, onChange, onTitleBlur, onRegenerateField, regeneratingField }: {
+function PlatformFieldsRouter({ platform, settings, isVideo, onChange, onTitleBlur, onRegenerateField, regeneratingField }: {
 	platform: Platform;
 	settings: Record<string, unknown>;
 	isVideo: boolean;
-	/** The account's service can post Instagram trial reels. */
-	trialReels: boolean;
 	onChange: (key: string, value: unknown) => void;
 	onTitleBlur?: () => void;
 	onRegenerateField?: (field: string) => void;
@@ -969,7 +967,7 @@ function PlatformFieldsRouter({ platform, settings, isVideo, trialReels, onChang
 }) {
 	switch (platform) {
 		case "facebook": return <FacebookFields settings={settings} onChange={onChange} isVideo={isVideo} />;
-		case "instagram": return <InstagramFields settings={settings} onChange={onChange} isVideo={isVideo} trialReels={trialReels} />;
+		case "instagram": return <InstagramFields settings={settings} onChange={onChange} isVideo={isVideo} />;
 		case "youtube": return <YouTubeFields settings={settings} onChange={onChange} onTitleBlur={onTitleBlur} onRegenerateField={onRegenerateField} regeneratingField={regeneratingField} />;
 		case "tiktok": return <TikTokFields settings={settings} onChange={onChange} />;
 		case "linkedin": return <LinkedInFields settings={settings} onChange={onChange} />;
@@ -2168,7 +2166,6 @@ export default function ReviewCard({
 						<PlatformFieldsRouter
 							platform={activePlatform}
 							isVideo={postKind === "video"}
-							trialReels={activeAccount.trialReels === true}
 							settings={{
 								...activeContent.settings,
 								title: titleDraft?.text ?? (scope === "general" ? activeContent.settings.title : (scopeText.title ?? activeContent.settings.title)),

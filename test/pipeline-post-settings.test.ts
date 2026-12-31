@@ -29,7 +29,7 @@ import {
 import { accountPublishSettings, type PublishSettings } from "../lib/posting/pipeline-settings";
 import { allPlatforms, platformInfo, privacyProblem } from "../lib/posting/platforms";
 import { type PostSourceItem, resolvePost } from "../lib/posting/resolve-post";
-import { publisherTrialReels, trialReelRefusal } from "../lib/posting/trial-reels";
+import { publisherTrialReels, withSupportedTrialReel } from "../lib/posting/trial-reels";
 import { buildPlatformSettingsFromMeta, type PlatformMeta } from "../lib/social/meta-llm";
 import { fakeTables } from "./helpers/fake-tables";
 
@@ -320,15 +320,19 @@ test("only a reel is a trial reel: everything else goes out as before", () => {
 	assert.equal(posts(clip, onInstagram({ type: "reel", trialReel: true }), "a1", "instagram").trialReel, undefined, "a clip can be taken out of it in review");
 });
 
-test("a service that cannot post trial reels refuses one instead of posting it to the followers", () => {
+test("a service that cannot post trial reels posts an ordinary reel", () => {
 	assert.ok(publisherTrialReels(highLevelPublisher, "instagram") && publisherTrialReels(uploadPostPublisher, "instagram"));
 	assert.equal(publisherTrialReels(highLevelPublisher, "facebook"), false);
 	assert.equal(publisherTrialReels(null, "instagram"), false);
 	const other = { label: "Other", platforms: [{ platform: "instagram", kinds: ["video" as const] }] };
 	const trial = posted({}, onInstagram({ type: "reel", trialReel: true }), "a1", "instagram");
-	assert.match(trialReelRefusal(other, trial) ?? "", /Other cannot post trial reels/);
-	assert.equal(trialReelRefusal(uploadPostPublisher, trial), null);
-	assert.equal(trialReelRefusal(other, posted({}, onInstagram({ type: "reel" }), "a1", "instagram")), null);
+	const { trialReel: _trial, trialReelShare: _share, ...ordinary } = trial.options;
+	assert.equal(trial.options.trialReel, true);
+	assert.deepEqual(withSupportedTrialReel(other, trial), { ...trial, options: ordinary });
+	assert.equal(ordinary.type, "reel");
+	for (const publisher of [highLevelPublisher, uploadPostPublisher]) assert.equal(withSupportedTrialReel(publisher, trial), trial);
+	const plain = posted({}, onInstagram({ type: "reel" }), "a1", "instagram");
+	assert.equal(withSupportedTrialReel(other, plain), plain);
 });
 
 test("an AI app that asks for a trial reel gets a reel, and one that contradicts itself is refused", async () => {
