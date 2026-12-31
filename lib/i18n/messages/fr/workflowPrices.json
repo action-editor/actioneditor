@@ -4,11 +4,13 @@
 	"description": "Ce que coûtent les étapes de workflow HighLevel quand elles s'exécutent sur les machines et l'IA de {site}.",
 	"notOffered": "Ce site ne propose pas d'exécutions payantes. Les étapes de workflow s'exécutent sur les machines et avec les clés d'IA que vous connectez vous-même, et {site} ne les facture pas.",
 	"intro": "Une étape de workflow HighLevel peut s'exécuter sur les machines et l'IA de {site}. Chaque exécution terminée a un prix unique, qu'elle soit courte ou longue, dans les limites indiquées ci-dessous. HighLevel le débite du portefeuille qui paie pour l'emplacement.",
+	"introMinute": "Une étape de workflow HighLevel peut s'exécuter sur les machines et l'IA de {site}. Une exécution terminée a un prix unique, ou un prix pour chaque minute de vidéo ou d'audio, dans les limites indiquées ci-dessous. HighLevel le débite du portefeuille qui paie pour l'emplacement.",
 	"caption": "Ce que coûte une exécution terminée, en dollars US",
 	"step": "Étape",
 	"price": "Prix",
 	"withOwnKey": "{price} avec votre propre clé d'IA",
 	"withSiteAi": "{price} avec l'IA de {site}",
+	"minuteNote": "Un prix à la minute compte chaque seconde de la vidéo ou de l'audio produit, ou de l'enregistrement transcrit, arrondi au centime supérieur. Une exécution sans durée, comme une image, coûte le prix le plus bas indiqué.",
 	"upTo": {
 		"transcribe": "Un enregistrement de 2 heures au plus",
 		"voice": "400 caractères au plus",

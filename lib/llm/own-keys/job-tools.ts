@@ -11,7 +11,7 @@
  * and nothing made from one, so they are safe on a row a box reads.
  */
 
-import { signWorkflowStamp, splitKeyedScopeId, verifyWorkflowStamp, WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
+import { isHouseScope, signWorkflowStamp, verifyWorkflowStamp } from "@/lib/fleet/workflow-stamp";
 import { publicSite } from "@/lib/site/public-site";
 import type { OwnKeyUse } from "./uses";
 
@@ -54,11 +54,13 @@ export type WorkflowKeyRef = {
 	provider: "anthropic" | "openai" | "gemini";
 	/** This site's own key (isHouseKeyRef), and only it: the paid run's row in paid_runs, where every question is counted. */
 	charge?: string;
+	/** The same: how that run is sold (lib/site/paid-ways.ts), when it is no HighLevel step. A job's stamp never says so. */
+	way?: string;
 };
 
 /** Whether a reference is to this site's own AI key, for a paid run, and not to an agency's or a location's. */
 export function isHouseKeyRef(ref: Pick<WorkflowKeyRef, "scope" | "id">): boolean {
-	return ref.scope === "company" && splitKeyedScopeId(ref.id).id === WORKFLOW_HOUSE;
+	return isHouseScope(ref);
 }
 
 /**

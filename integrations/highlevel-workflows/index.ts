@@ -7,7 +7,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
-import { isWorkflowPoolId } from "@/lib/fleet/workflow-stamp";
+import { isHouseMachineId, isWorkflowPoolId } from "@/lib/fleet/workflow-stamp";
 import { aiServiceFailed } from "./backend-store";
 import { rejectionEvent } from "./logic";
 import { resumeFinishedRuns } from "./resume";
@@ -49,7 +49,7 @@ export async function translateWithKey(
  */
 export async function translateOnHouse(
 	supabase: SupabaseClient,
-	run: { id: string; text: string; languages: readonly string[]; source?: string },
+	run: { id: string; way: string; text: string; languages: readonly string[]; source?: string },
 ): Promise<{ results: Array<{ language: string; text: string }> } | { refusal: string; aiDown?: true }> {
 	const actions = await import("./actions");
 	/** For each language that gave no text. */
@@ -95,6 +95,7 @@ const START_EVERY_MS = 10_000;
 /**
  * A step's job waits for `target` and no machine of it is up to be called: wakes that Space, or rents or
  * starts a machine of that pool, within its sizes and cap. Upkeep does both too, but only at its next pass.
+ * When a rental for one of this site's own accounts is refused, the steps there go on to another (house.ts).
  */
 export async function startWorkflowMachine(supabase: SupabaseClient, target: string, now = Date.now()): Promise<void> {
 	if (!isWorkflowPoolId(target)) return void (await wakeWorkflowSpace(supabase, target, now));
@@ -102,6 +103,7 @@ export async function startWorkflowMachine(supabase: SupabaseClient, target: str
 	lastStart.set(target, now);
 	const { runWorkflowPools } = await import("./pool");
 	await runWorkflowPools(supabase, now, {}, target);
+	if (isHouseMachineId(target)) await (await import("./house")).moveHouseJobs(supabase, now, { target });
 }
 
 /** One upkeep pass: fire new events, then resume steps whose jobs ended and look after the machines. `began`: when the upkeep it is part of did. */
@@ -113,6 +115,16 @@ export async function runWorkflowUpkeep(supabase: SupabaseClient, began = Date.n
 	// Side by side: the host ends a pass after 30 seconds, and a contact does not wait for a machine to be rented.
 	await Promise.all([
 		resumeFinishedRuns(supabase, Date.now(), undefined, began).catch((e) => console.warn("[highlevel-workflows] paused steps not read:", e instanceof Error ? e.message : e)),
+		keepMachines(supabase),
+	]);
+}
+
+async function keepMachines(supabase: SupabaseClient): Promise<void> {
+	// First: a step of this site's own that goes on to another account needs no machine at the one it leaves.
+	await import("./house")
+		.then((m) => m.moveHouseJobs(supabase))
+		.catch((e) => console.warn("[highlevel-workflows] steps at this site's own machines not looked at:", e instanceof Error ? e.message : e));
+	await Promise.all([
 		// Wake scope Spaces with waiting workflow jobs; fail the jobs whose Space never came up.
 		sweepWorkflowSpaceJobs(supabase).catch((e) => console.warn("[highlevel-workflows] Space upkeep failed:", e instanceof Error ? e.message : e)),
 		// Keep each scope's Clore and SaladCloud pool at its size, within its cap (stage 4).

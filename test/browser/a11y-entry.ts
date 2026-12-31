@@ -244,6 +244,8 @@ const PAID_CHARGE: PaidChargeView = {
 	ai: false,
 	micros: 100_000,
 	units: 1,
+	minuteMicros: null,
+	seconds: null,
 	status: "charged",
 	ran: true,
 	error: null,
@@ -253,14 +255,16 @@ const PAID_CHARGE: PaidChargeView = {
 };
 
 /**
- * /admin → Paid workflow runs: something missing, one of each connection, translations sold over x402 for another
- * price with no payment set up yet (and, which a site has at another time, too many runs that brought nothing in),
- * a charge that can be cancelled, one that can be tried again, an x402 run, and one whose payment is not known.
+ * /admin → Paid workflow runs: something missing, two machine accounts at one provider and two AI keys, put in an
+ * order with limits and one switched off, translations sold over x402 for another price with no payment set up yet
+ * (and, which a site has at another time, too many runs that brought nothing in), a charge that can be cancelled, one
+ * that can be tried again, an x402 run, and one whose payment is not known.
  */
 const PAID_ADMIN: PaidAdminView = {
 	on: true,
 	meter: { id: "meter-1234567", minMicros: 10_000, maxMicros: 100_000 },
-	prices: { render: 100_000, copyMachine: 60_000, copyAi: 140_000, translateAi: 20_000 },
+	meters: { render: { id: "meter-7654321", minMicros: 10_000, maxMicros: 1_000_000 } },
+	prices: { render: { minute: 100_000, least: 50_000, most: 2_000_000 }, copyMachine: 60_000, copyAi: 140_000, translateAi: 20_000 },
 	ways: { x402: { translate: 35_000 } },
 	shops: [
 		{
@@ -279,14 +283,19 @@ const PAID_ADMIN: PaidAdminView = {
 	house: [
 		{ scope: "company", provider: "clore", keyId: null, keyName: null, accountName: null, hint: "…cccc", status: "ok", message: null, details: { keep: "1", max: "2", cap: "40", spendUsd: "3.1", rentError: "No Clore machine fits right now." }, updatedAt: "", linked: null, usage: null },
 		{ scope: "company", provider: "huggingface", keyId: null, keyName: null, accountName: "acme", hint: "…dddd", status: "needs_reconnect", message: "Test refusal", details: { space: "acme/worker" }, updatedAt: "", linked: null, usage: null },
+		{ scope: "company", provider: "huggingface", keyId: "bbbbbbbbbb", keyName: "Second account", accountName: "zenith", hint: "…eeee", status: "ok", message: null, details: { space: "zenith/worker" }, updatedAt: "", linked: null, usage: null },
 		{ scope: "company", provider: "anthropic", keyId: null, keyName: null, accountName: null, hint: "…aaaa", status: "ok", message: null, details: { model: "claude-test-model" }, updatedAt: "", linked: null, usage: null },
+		{ scope: "company", provider: "openai", keyId: null, keyName: null, accountName: null, hint: "…ffff", status: "ok", message: null, details: {}, updatedAt: "", linked: null, usage: null },
 	],
+	accounts: { order: ["huggingface:bbbbbbbbbb", "clore"], jobs: { voice: ["huggingface"] }, rules: { huggingface: { off: true }, anthropic: { ways: ["x402"], runs: 500 } } },
+	load: { clore: { open: 2, runs: 14 }, anthropic: { open: 0, runs: 9 } },
 	cloreUsdPerDay: 3,
 	machinesCapped: false,
 	dearestMicros: 200_000,
 	missing: ["secret"],
 	charges: [
 		PAID_CHARGE,
+		{ ...PAID_CHARGE, id: "55555555-5555-4555-8555-555555555555", micros: 160_000, minuteMicros: 100_000, seconds: 92.4 },
 		{ ...PAID_CHARGE, id: "22222222-2222-4222-8222-222222222222", locationName: null, status: "owed", error: "The wallet is empty.", chargeId: null, nextTryAt: "2026-12-30T10:00:00.000Z" },
 		{ ...PAID_CHARGE, id: "33333333-3333-4333-8333-333333333333", way: "x402", payer: "0x3333333333333333333333333333333333333333", companyId: null, locationId: null, locationName: null, action: "translate", actionName: "Translate text", machine: false, ai: true, micros: 70_000, units: 2, chargeId: "0xabc", jobId: null },
 		{ ...PAID_CHARGE, id: "44444444-4444-4444-8444-444444444444", way: "x402", payer: "0x4444444444444444444444444444444444444444", companyId: null, locationId: null, locationName: null, action: "translate", actionName: "Translate text", machine: false, ai: true, micros: 35_000, status: "sending", error: "The payment service did not say whether the payment was made.", chargeId: null, jobId: null },

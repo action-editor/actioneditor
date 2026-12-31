@@ -122,6 +122,8 @@
 	"paidPrice_clips": "Generate clip ideas",
 	"paidPrice_translate": "Translate text, for each language",
 	"paidPricePlusAi": "{machine}, plus {ai} for {site}'s AI",
+	"paidPriceMinute": "{price} a minute, from {least} to {most} for a run",
+	"paidMinuteNote": "A price a minute is for each minute of the finished video or audio, or of the recording that is transcribed. While such a run works, its highest price counts toward the limit.",
 	"paidBeforeMarkup": "The limit and the amounts are {site}'s prices, before any markup the agency adds in HighLevel. HighLevel's own fee for a premium workflow step comes on top.",
 	"paidWaiting": "At most 100 paid runs of a location can wait at a time. For a big list, put a Drip step before the paid step.",
 	"paidReinstall": "A location that installed {site} before paid runs were offered must reinstall it once, so that HighLevel allows the charges. That removes the location's workflow keys and triggers: note them first. Uninstalling for the whole agency also turns paid runs off and removes the agency's own keys and machines; the monthly limit is kept.",

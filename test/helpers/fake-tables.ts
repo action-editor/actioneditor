@@ -1,6 +1,6 @@
 /**
  * A few tables in memory behind the parts of the Supabase client core posting
- * uses: select / insert / upsert / update / delete with eq, neq, in, is, not (null), lt, lte, gt, gte, like, or,
+ * uses: select / insert / upsert / update / delete with eq, neq, in, is, not (null, in), lt, lte, gt, gte, like, or,
  * contains, order, limit, range, single and maybeSingle, and a head count. Unique columns are
  * enforced, since a receipt's idempotency key is what stops a double post. A database function is
  * whatever the test puts in `rpc` under its name.
@@ -27,17 +27,6 @@ function cell(row: Row, col: string): unknown {
 	return keys.reduce<unknown>((value, key) => (value as Row | null | undefined)?.[key] ?? null, row[name]);
 }
 
-/** The columns a select names anew, "name:col->key->>key", as the text they answer with. */
-function renamed(columns: string): Array<[string, (row: Row) => unknown]> {
-	return [...columns.matchAll(/(\w+):(\w+(?:->>?\w+)+)/g)].map(([, name, path]) => {
-		const [col, ...keys] = path.split(/->>?/);
-		return [name, (row) => {
-			const value = keys.reduce<unknown>((v, key) => (v as Row | null | undefined)?.[key], row[col]);
-			return value == null ? null : String(value);
-		}];
-	});
-}
-
 /** Negative, zero or positive, as the database orders the two: numbers by size, anything else as text. */
 function compare(a: unknown, b: unknown): number {
 	if (typeof a === "number" && typeof b === "number") return a - b;
@@ -54,6 +43,30 @@ function partsOf(expr: string): string[] {
 		else parts[parts.length - 1] += c;
 	}
 	return parts;
+}
+
+/**
+ * What a select answers of a row: the columns it names ("col", "col->key->>key", either with a name of its own before
+ * it), as the database does, so that code which reads a column it never asked for is found out. The whole row for "*",
+ * and for a select that reaches into another table, which these do not join.
+ */
+function answering(columns = "*"): (row: Row) => Row {
+	const parts = partsOf(columns.replace(/\s/g, "")).filter(Boolean);
+	const named = parts.filter((p) => p !== "*" && !p.includes("(")).map((part) => {
+		const [, own, path] = part.match(/^(?:(\w+):)?([^:]+)/) as RegExpMatchArray;
+		const keys = path.split(/->>?/);
+		return { name: own ?? (keys.at(-1) as string), path, column: keys.length === 1, text: /->>\w+$/.test(path) };
+	});
+	const whole = named.length < parts.length;
+	return (row) => {
+		const out: Row = whole ? { ...row } : {};
+		for (const { name, path, column, text } of named) {
+			const value = cell(row, path);
+			if (column && value === undefined) continue;
+			out[name] = text && value != null ? (typeof value === "object" ? JSON.stringify(value) : String(value)) : value;
+		}
+		return out;
+	};
 }
 
 function orFilter(expr: string): Filter {
@@ -90,10 +103,10 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	private one: "single" | "maybe" | null = null;
 	private head = false;
 	private wantCount = false;
-	private orderBy: { col: string; asc: boolean } | null = null;
+	private orderBy: Array<{ col: string; asc: boolean }> = [];
 	private max: number | null = null;
 	private from: number | null = null;
-	private renames: Array<[string, (row: Row) => unknown]> = [];
+	private answer = answering();
 
 	constructor(
 		private db: FakeTables,
@@ -101,7 +114,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	) {}
 
 	select(cols?: string, opts?: { count?: string; head?: boolean }) {
-		this.renames = renamed(cols ?? "");
+		this.answer = answering(cols);
 		if (this.op !== "select") this.returning = true;
 		if (opts?.head) this.head = true;
 		if (opts?.count) this.wantCount = true;
@@ -130,7 +143,12 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	lte(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) <= 0); return this; }
 	gte(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) >= 0); return this; }
 	is(col: string, value: null) { this.filters.push((r) => (cell(r, col) ?? null) === value); return this; }
-	not(col: string, op: string, value: null) {
+	not(col: string, op: string, value: string | null) {
+		if (op === "in" && value !== null) {
+			const values = value.slice(1, -1).split(",");
+			this.filters.push((r) => cell(r, col) != null && !values.includes(String(cell(r, col))));
+			return this;
+		}
 		if (op !== "is" || value !== null) throw new Error(`fake-tables: unsupported not("${col}", "${op}")`);
 		this.filters.push((r) => cell(r, col) != null);
 		return this;
@@ -141,7 +159,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	}
 	gt(col: string, value: string | number) { this.filters.push((r) => r[col] != null && compare(r[col], value) > 0); return this; }
 	or(expr: string) { this.filters.push(orFilter(expr)); return this; }
-	order(col: string, opts?: { ascending?: boolean }) { this.orderBy = { col, asc: opts?.ascending !== false }; return this; }
+	order(col: string, opts?: { ascending?: boolean }) { this.orderBy.push({ col, asc: opts?.ascending !== false }); return this; }
 	limit(n: number) { this.max = n; return this; }
 	range(first: number, last: number) { this.from = first; this.max = last - first + 1; return this; }
 	single() { this.one = "single"; return this; }
@@ -189,16 +207,19 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 			if (this.op === "delete") this.db.tables[this.table] = rows.filter((r) => !matched.includes(r));
 			out = matched;
 		}
-		if (this.orderBy) {
-			const { col, asc } = this.orderBy;
-			out = [...out].sort((a, b) => (String(a[col]) < String(b[col]) ? -1 : 1) * (asc ? 1 : -1));
+		if (this.orderBy.length > 0) {
+			const text = (row: Row, col: string) => String(row[col]);
+			out = [...out].sort((a, b) => {
+				const by = this.orderBy.find(({ col }) => text(a, col) !== text(b, col));
+				return by ? (text(a, by.col) < text(b, by.col) ? -1 : 1) * (by.asc ? 1 : -1) : 0;
+			});
 		}
 		const count = this.wantCount ? (this.from != null ? out.length : Math.min(out.length, this.max ?? out.length)) : undefined;
 		if (this.from != null) out = out.slice(this.from);
 		if (this.max != null) out = out.slice(0, this.max);
 		if (this.head) return { data: null, error: null, count };
 		if (this.op !== "select" && !this.returning) return { data: null, error: null, count };
-		const copies = out.map((r) => ({ ...r, ...Object.fromEntries(this.renames.map(([name, of]) => [name, of(r)])) }));
+		const copies = out.map(this.answer);
 		if (this.one) {
 			if (copies.length === 0) return this.one === "single" ? { data: null, error: { message: "no rows" } } : { data: null, error: null };
 			return { data: copies[0], error: null };

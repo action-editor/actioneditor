@@ -19,6 +19,11 @@ import { base64url, equalInConstantTime, hmacSha256 } from "./hmac-sha256";
 /** Set on a job a workflow queued for the scope's own Space: which machine may take it. */
 export const WORKFLOW_MACHINE_ARG = "__workflowMachine";
 
+/** On the job of a paid run: the run's row (paid_runs). Not signed: no call from outside can bring it (lib/mcp/workflow-args.ts), and it lets nobody do anything. */
+export const WORKFLOW_RUN_ARG = "__workflowRun";
+/** On such a job: this site's accounts that could not run it (lib/site/paid-accounts.ts accountRef), so that it is not sent back to one. */
+export const WORKFLOW_TRIED_ARG = "__workflowTried";
+
 /** A stamp is good this long after the action queued the job. */
 export const WORKFLOW_STAMP_TTL_MS = 24 * 60 * 60_000;
 
@@ -103,7 +108,12 @@ export function splitKeyedScopeId(id: string): { id: string; keyId: string } {
  */
 export const WORKFLOW_HOUSE = "house";
 
-const HOUSE_MACHINE_RE = new RegExp(`^${WORKFLOW_MACHINE_PREFIX}(?:hfspace-c-${WORKFLOW_HOUSE}(?:-k[a-z0-9]+)?|(?:clore|salad)-c-${WORKFLOW_HOUSE}-(?:editor|media)(?:-[A-Za-z0-9]+)?)$`);
+/** Whether these are this site's own connections: all of them, or the one of a further account (lib/site/paid-accounts.ts) in the id. */
+export function isHouseScope(scope: { scope: string; id: string }): boolean {
+	return scope.scope === "company" && splitKeyedScopeId(scope.id).id === WORKFLOW_HOUSE;
+}
+
+const HOUSE_MACHINE_RE = new RegExp(`^${WORKFLOW_MACHINE_PREFIX}(?:hfspace-c-${WORKFLOW_HOUSE}(?:-k[a-z0-9]+)?|(?:clore|salad)-c-${WORKFLOW_HOUSE}(?:_[a-z0-9]+)?-(?:editor|media)(?:-[A-Za-z0-9]+)?)$`);
 
 /** Whether a machine, or the pool a stamp names, is one of this site's own for paid workflow runs. */
 export function isHouseMachineId(id: string | null | undefined): boolean {
@@ -125,12 +135,14 @@ export type WorkflowPoolProvider = "clore" | "salad";
 export type WorkflowPoolFamily = "editor" | "media";
 
 /**
- * A scope's pool of rented machines on Clore or SaladCloud (`wf-clore-c-<company>-editor`). A stamp names
- * the pool; each of its machines is `<pool>-<suffix>`, and any of them may take the job.
+ * A scope's pool of rented machines on Clore or SaladCloud (`wf-clore-c-<company>-editor`, a further account's with
+ * `_<key id>` after the company). A stamp names the pool; each of its machines is `<pool>-<suffix>`, and any of them
+ * may take the job.
  */
 export function workflowPoolId(provider: WorkflowPoolProvider, family: WorkflowPoolFamily, scope: "company" | "location", id: string): string {
-	const safe = id.replace(/[^A-Za-z0-9_]/g, "");
-	return `${WORKFLOW_MACHINE_PREFIX}${provider}-${scope === "company" ? "c" : "l"}-${safe}-${family}`;
+	const own = splitKeyedScopeId(id);
+	const safe = own.id.replace(/[^A-Za-z0-9_]/g, "");
+	return `${WORKFLOW_MACHINE_PREFIX}${provider}-${scope === "company" ? "c" : "l"}-${safe}${own.keyId ? `_${own.keyId}` : ""}-${family}`;
 }
 
 const POOL_RE = /^wf-(clore|salad)-[cl]-[A-Za-z0-9_]+-(editor|media)$/;

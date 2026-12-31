@@ -36,8 +36,10 @@ import { plansOnSale } from "@/lib/plan/tiers";
 import { type CloudRenderPlugin, type CloudRenderRule, parseCloudRenderPlugins } from "@/lib/site/plugin-cloud-render";
 import { designIsEmpty, type SiteDesign, sanitizeSiteDesign } from "@/lib/site/design";
 import { type SiteLinks, sanitizeSiteLinks } from "@/lib/site/links";
+import { type PaidAccounts, parsePaidAccounts } from "@/lib/site/paid-accounts";
 import { parseWayPrices, type WayPrices } from "@/lib/site/paid-ways";
 import { parseWorkflowMeter, parseWorkflowPrices, type WorkflowMeter, type WorkflowPrices } from "@/lib/site/workflow-paid";
+import { parseWorkflowMeters, type WorkflowMeters } from "@/lib/site/workflow-price-table";
 import { standaloneSiteColors } from "@/lib/site/standalone-design";
 import { setStandaloneSiteColors } from "@/lib/theme/standalone-page";
 
@@ -291,11 +293,13 @@ export interface SiteSettings {
 	/**
 	 * Steps of HighLevel workflows may run on this site's own machines and AI, for a price HighLevel charges
 	 * (integrations/highlevel-workflows/paid.ts), once an agency allows it. Off by default: a step runs only
-	 * on what its agency or location connected. Set in /admin → Paid workflow runs, like the four below.
+	 * on what its agency or location connected. Set in /admin → Paid workflow runs, like the others below.
 	 */
 	workflowPaid: boolean;
-	/** The meter those runs are charged on, made for them in this site's HighLevel app. Null: nothing is offered. */
+	/** The meter those runs are charged on, made for them in this site's HighLevel app. Null: only steps with a meter of their own are offered. */
 	workflowPaidMeter: WorkflowMeter | null;
+	/** Meters that are one step's alone, so that an agency can add a markup of its own to it. Null: none is. */
+	workflowPaidMeters: WorkflowMeters | null;
 	/** What each part of a run costs (./workflow-paid.ts). A part with no price is not offered. Null: none is. */
 	workflowPaidPrices: WorkflowPrices | null;
 	/** The most one agency may have started and not yet paid, in millionths of a dollar; a new run past it is refused. */
@@ -305,6 +309,11 @@ export interface SiteSettings {
 	 * (./paid-ways.ts). Null: none is. It does not depend on `workflowPaid`, which is HighLevel's.
 	 */
 	workflowPaidWays: WayPrices | null;
+	/**
+	 * This site's own accounts for those runs, when it has more than one: in which order they are tried, which jobs keep to
+	 * some of them, and what each is for (./paid-accounts.ts). Null: nothing is set, and the first that can is used.
+	 */
+	workflowPaidAccounts: PaidAccounts | null;
 	/**
 	 * Whether Training and Community also show Action Editor's own courses and boards
 	 * (actioneditor.com), which members open by linking their account there.
@@ -482,9 +491,11 @@ export const SITE_SETTING_DEFAULTS: Readonly<SiteSettings> = Object.freeze({
 	quietMachines: true,
 	workflowPaid: false,
 	workflowPaidMeter: null,
+	workflowPaidMeters: null,
 	workflowPaidPrices: null,
 	workflowPaidUnpaidMicros: 50_000_000,
 	workflowPaidWays: null,
+	workflowPaidAccounts: null,
 	actionEditorSource: true,
 	learnRemotes: [],
 	affiliatePercent: 0,
@@ -554,12 +565,16 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 			return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw <= 1e9 ? ok(Math.round(raw)) : undefined;
 		case "workflowPaidMeter":
 			return ok(parseWorkflowMeter(raw));
+		case "workflowPaidMeters":
+			return ok(parseWorkflowMeters(raw));
 		case "workflowPaidPrices":
 			return ok(parseWorkflowPrices(raw));
 		case "workflowPaidUnpaidMicros":
 			return typeof raw === "number" && Number.isInteger(raw) && raw > 0 && raw <= 1e11 ? ok(raw) : undefined;
 		case "workflowPaidWays":
 			return ok(parseWayPrices(raw));
+		case "workflowPaidAccounts":
+			return ok(parsePaidAccounts(raw));
 		case "storeUserRates":
 		case "storeHostingRates": {
 			if (raw === null) return ok(null);
@@ -812,7 +827,7 @@ export async function refreshSiteSettings(opts: { force?: boolean; supabase?: Su
 	if (loading && !ON_WORKERS) return firstIsOn ? atMost(loading, FIRST_WAIT_MS) : loading;
 	triedAt = Date.now();
 	reading += 1;
-	const read = readSiteSettings(opts.supabase).finally(() => {
+	const read = readSiteSettings(opts.supabase).then(() => {
 		reading -= 1;
 		if (loading === read) loading = null;
 	});
@@ -888,7 +903,8 @@ export function cloudSoldNow(): boolean {
 	return plansOnSale() || creditPacksOnSale();
 }
 
-async function readSiteSettings(given?: SupabaseClient): Promise<void> {
+/** Whether they could be read. */
+async function readSiteSettings(given?: SupabaseClient): Promise<boolean> {
 	try {
 		const supabase = given ?? (await import("@/lib/supabase/service")).getServiceSupabase();
 		// Uploaded font files (lib/site/design-font-files.ts) have rows of their own, read only when served: skipped below.
@@ -897,10 +913,18 @@ async function readSiteSettings(given?: SupabaseClient): Promise<void> {
 		if (error) throw new Error(error.message);
 		setSiteSettingsSnapshot(siteSettingsFromRows((data ?? []) as { key: string; value: unknown }[]));
 		packsOnSale = await readCreditPacksOnSale(supabase);
+		return true;
 	} catch (err) {
 		// The last snapshot stays; tried again after REFRESH_MS.
 		console.warn("[site-settings] could not read site_settings:", err instanceof Error ? err.message : err);
+		return false;
 	}
+}
+
+/** The settings as the database holds them now, for a change that is laid over them. Throws when they cannot be read: an older copy would undo what was saved since. */
+export async function currentSiteSettings(supabase?: SupabaseClient): Promise<Readonly<SiteSettings>> {
+	if (!(await readSiteSettings(supabase))) throw new Error("The site's settings could not be read. Try again.");
+	return snapshot;
 }
 
 export class SiteSettingError extends Error {

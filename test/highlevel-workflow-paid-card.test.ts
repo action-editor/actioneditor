@@ -50,12 +50,7 @@ const MONEY: PaidView["money"] = {
 	capMicros: 50_000_000,
 	spentMicros: 12_340_000,
 	owedMicros: 0,
-	prices: [
-		{ key: "copyAi", micros: 12_500 },
-		{ key: "copyMachine", micros: 50_000 },
-		{ key: "translateAi", micros: 20_000 },
-		{ key: "render", micros: 100_000 },
-	],
+	prices: { copyAi: 12_500, copyMachine: 50_000, translateAi: 20_000, render: 100_000 },
 };
 const card = (paid: PaidView | null | undefined, canEditCompany = false, locale = "en") => render(createElement(WorkflowPaidCard, { paid, canEditCompany, send, reread }), locale);
 
@@ -91,6 +86,19 @@ test("the agency's admin sees both switches, the monthly limit, this month's amo
 	]);
 	assert.doesNotMatch(html, /have not gone through/);
 	assert.doesNotMatch(html, /Only an agency admin/);
+});
+
+test("a price by the minute is shown with what a run costs at least and at most, in every language", () => {
+	const timed = { ...MONEY, prices: { ...MONEY?.prices, render: { minute: 100_000, least: 50_000, most: 2_000_000 } } } as PaidView["money"];
+	const html = card({ ...PAID, on: true, agencyOn: true, money: timed }, true);
+	assert.match(html, /<span>Render a template<\/span><span>\$0\.10 a minute, from \$0\.05 to \$2\.00 for a run<\/span>/);
+	assert.match(html, /A price a minute is for each minute of the finished video or audio, or of the recording that is transcribed\. While such a run works, its highest price counts toward the limit\./);
+	assert.doesNotMatch(card({ ...PAID, on: true, agencyOn: true, money: MONEY }, true), /a minute/i);
+	for (const locale of LOCALES) {
+		const text = card({ ...PAID, on: true, agencyOn: true, money: timed }, true, locale);
+		const cell = text.match(new RegExp(`<span>${messagesOf(locale).highLevelWorkflows.paidPrice_render}</span><span>([^<]*)</span>`))?.[1] ?? "";
+		assert.deepEqual((cell.match(/\d+[.,]\d+/g) ?? []).map((n) => n.replace(",", ".")).sort(), ["0.05", "0.10", "2.00"], `${locale}: ${cell}`);
+	}
 });
 
 test("a limit is needed only to turn paid runs on, and this location's own choice is shown", () => {

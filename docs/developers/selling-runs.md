@@ -38,6 +38,12 @@ export function wayPrice(way: string, run: PricedStep, site: { ways: WayPrices |
 
 `wayPrice` answers what a run costs in a way, in millionths of a US dollar (a translation: for each language), or null when it has no price there. The prices are two site settings: `workflowPaidPrices` has HighLevel's, one for the machine and one for the AI of a run, and `workflowPaidWays` has the runs the other ways sell, each with its price, or null for "the same as HighLevel's".
 
+HighLevel's price for a render, a transcript or a narration can also be one by the minute (`MinutePrice` in `lib/site/workflow-paid.ts`): of the video or audio that was made, or of the recording. What such a run costs is known only when it has ended. HighLevel is told the price then, but a way that is paid before the run cannot use one, so `wayPrice` answers null for "the same as HighLevel's" there, and the run needs a price of its own.
+
+### Whose machine and whose AI
+
+The site's owner can connect several accounts that rent or run machines, and several AI keys. In which order they are used, for which jobs, at most how often, and for the runs of which ways is one more setting, `workflowPaidAccounts` (`lib/site/paid-accounts.ts`). `waysOf` tells which ways can use an account of a kind, out of the runs in `PAID_WAYS`, so a new way is in `/admin` at each account it can use without anything more. What the code of a way has to do is to say which one it is: `way` in `WorkflowKeyRef` for the AI, as `translateOnHouse` does with the `way` of its run.
+
 ### Whether a run can be sold right now
 
 A price is not enough: a payment has to be possible, this site's AI or machine for the run has to work, and the way must not have reached its limit. One function says so for the ways other than HighLevel's, and everything that quotes, offers or shows a run asks it, so that none of them offers what another refuses:
@@ -76,9 +82,9 @@ The way's `limits` say how many runs of one payer may go on at once (`open`), ho
 
 1. Check that its request can bring everything the run needs. A HighLevel step works on the templates, files and keys of its location. A buyer without an account has none of them.
 2. Check that it ends within the time a payment stays open. Over x402 that is 5 minutes, and the buyer waits for the answer in the same request.
-3. Write what makes it: a function that gets the id of the run's row and the order. It gives the whole answer, or `{ refusal }`, a text for the buyer that ends with "Nothing was charged." It adds `aiDown: true` when only the service of the site's AI is to blame. `translateOnHouse` in `integrations/highlevel-workflows/index.ts` is one: it asks the site's AI with the row's id as the `charge` of `WorkflowKeyRef`, so that each question is counted on the run.
+3. Write what makes it: a function that gets the id of the run's row and the order. It gives the whole answer, or `{ refusal }`, a text for the buyer that ends with "Nothing was charged." It adds `aiDown: true` when only the service of the site's AI is to blame. `translateOnHouse` in `integrations/highlevel-workflows/index.ts` is one: it asks the site's AI with the row's id as the `charge` of `WorkflowKeyRef`, so that each question is counted on the run, and with its `way`, so that only the accounts are used that the owner lets it use.
 4. Add its entry to the way's list of runs. For x402 that is `RUN_ROUTES` in `integrations/agentcash/runs.ts`: its address, how it is ordered, how many times its price an order costs, what the documents say of it, and what makes it. The quote, the limits, the payment and the documents that agents read all go by the entry.
-5. Add its name to the way's `runs` in `lib/site/paid-ways.ts`. `/admin` then offers a price for it. When an order can cost several times that price, say for what one price is, in `unit` of its line in `RUNS` (`src/screens/admin-paid-workflows.tsx`): “For each language.” for a translation.
+5. Add its name to the way's `runs` in `lib/site/paid-ways.ts`. `/admin` then offers a price for it. When an order can cost several times that price, say for what one price is, in `unit` of its line in `RUNS` (`src/screens/admin-paid-prices.tsx`): “For each language.” for a translation.
 6. Say how it is ordered in `docs/AGENTCASH_API.md`, the page for people. The table above and the `summary` of `integrations/agentcash/manifest.ts`, with its eight languages under `agentcash` in `lib/i18n/messages/en/setup.json` and beside it, name what is sold too.
 
 ## Add a kind of run
@@ -86,9 +92,9 @@ The way's `limits` say how many runs of one payer may go on at once (`open`), ho
 A run that is not in the table of `lib/site/workflow-price-table.ts` has to be a step of HighLevel's workflows first. That table is also the page where HighLevel's customers read the prices.
 
 1. Its step, in `integrations/highlevel-workflows`: its fields and texts (`ACTIONS` in `catalog.ts`), what it needs to run on (`actionNeeds` in `backends.ts`), what it does (`actions.ts`), and its prices with the most that one paid run may take (`ACTION_PRICES` and `paidInput` in `paid.ts`).
-2. The names of its prices in `WORKFLOW_PRICE_KEYS` (`lib/site/workflow-paid.ts`): one for the machine, one for the AI, or both.
+2. The names of its prices in `WORKFLOW_PRICE_KEYS` (`lib/site/workflow-paid.ts`): one for the machine, one for the AI, or both. One that may be by the minute stands in `MINUTE_PRICE_KEYS` too, and its finished job has to say how long the result is (`worthCharging` in `job-outcome.ts` of the integration).
 3. Its line in `STEPS` (`lib/site/workflow-price-table.ts`), with the same names.
-4. In `/admin`: a field for each price in `PRICE_FIELDS`, and the run's name in `RUNS` (`src/screens/admin-paid-workflows.tsx`).
+4. In `/admin`: a field for each price in `PRICE_FIELDS`, and the run's name in `RUNS` (`src/screens/admin-paid-prices.tsx`).
 5. For the people who read the prices, in all eight languages: its name as `paidPrice_…` in `lib/i18n/messages/en/highLevelWorkflows.json`, and the most that one run may take under `upTo` in `lib/i18n/messages/en/workflowPrices.json`.
 
 After that it can be sold in another way too, as above.
@@ -117,7 +123,8 @@ After that it can be sold in another way too, as above.
 - `lib/site/workflow-price-table.ts` (the runs) and `lib/site/workflow-paid.ts` (HighLevel's prices).
 - The limits in SQL (`hold_paid_run`, `paid_way_state` in `supabase/migrations/`) and what the tests play in their place (`test/helpers/paid-runs-db.ts`).
 - `integrations/agentcash/README.md` and `docs/AGENTCASH_API.md`.
-- The names of the runs in `src/screens/admin-paid-workflows.tsx`.
+- The names of the runs in `src/screens/admin-paid-prices.tsx`.
+- The accounts that make the runs: `lib/site/paid-accounts.ts` and `src/screens/admin-paid-accounts.tsx`.
 
 Do not write a price, or a way's id, at a place that sells or shows runs. Read them from the seam.
 

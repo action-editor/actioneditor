@@ -17,13 +17,14 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { invokeToolForUser } from "@/lib/mcp/invoke-core";
 import { getEntitlements } from "@/lib/plan/entitlements-read";
 import { siteName } from "@/lib/site/name";
+import { accountRef } from "@/lib/site/paid-accounts";
 import { getStorageUsage } from "@/lib/storage/usage";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
-import { hasWorkflowMachineArg, isWorkflowPoolId, keyedScopeId, WORKFLOW_HOUSE, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowMachineArg, isWorkflowPoolId, keyedScopeId, WORKFLOW_HOUSE, WORKFLOW_RUN_ARG, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
 import { type WorkflowKeyRef, workflowKeyArgs, workflowKeyNote } from "@/lib/llm/own-keys/job-tools";
-import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, loadHouseRows, workflowKeyLabel } from "./backend-store";
+import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, loadHouse, workflowKeyLabel } from "./backend-store";
 import {
 	actionNeeds,
 	type BackendRow,
@@ -64,7 +65,7 @@ import {
 } from "./logic";
 import { isPaidChoice, PAID_FAILURES, paidKinds, paidParts, partsRefusal, pickHouse } from "./paid";
 import { dropPaidRun, insist, keepPaidJob, type PaidRun, type PaidRunDeps, startPaidRun, unpaidReason } from "./paid-run";
-import { type ChargeStep, finishCharge, paidRunsAccount, readCharge, stepOfCharge } from "./paid-store";
+import { type ChargeStep, finishCharge, noteAiAccount, paidRunsAccount, readCharge, stepOfCharge } from "./paid-store";
 import { accountForAction, type LocationAccounts, loadLocationAccounts, sharedLocationAllowed } from "./store";
 
 export interface ActionHttpResult {
@@ -200,8 +201,8 @@ export async function performAction(
 		savedTool?: string | null;
 		/** Where the step's files are saved (workflowSaveArgs): on every tool call, so none falls to the account's own rules. */
 		saveArgs?: Record<string, unknown> | null;
-		/** A paid run: the call for our machine is answered as soon as it is queued, so upkeep alone sees how it ended (settle.ts). */
-		paid?: boolean;
+		/** A paid run's row: the call for our machine is answered as soon as it is queued, so upkeep alone sees how it ended (settle.ts). */
+		paid?: string;
 	},
 ): Promise<{ outcome: StepOutcome; fields: Record<string, unknown> }> {
 	const { supabase } = deps;
@@ -227,7 +228,8 @@ export async function performAction(
 			if (!target) throw new Error("This step has no machine of the location's or its agency's to run on. Nothing was run.");
 			const stamp = workflowMachineArgs(target, userId);
 			if (!stamp) throw off();
-			out = stamp;
+			// Where such a job waits may still change (house.ts), and that goes by what its run is.
+			out = { ...stamp, ...(deps.paid ? { [WORKFLOW_RUN_ARG]: deps.paid } : {}) };
 		}
 		if (kinds.includes("writing")) {
 			if (!wk) throw new Error("This step has no AI key of the location's or its agency's to write with. Nothing was run.");
@@ -392,16 +394,19 @@ async function translateAll(
 /**
  * A text translated with this site's own AI, for a run sold in another way than HighLevel's workflows
  * (lib/site/paid-ways.ts): into every language, or into none. `id` is the run's row in paid_runs, where
- * each question is counted. A refusal says that nothing was charged.
+ * each question is counted, and `way` how it is sold. A refusal says that nothing was charged.
  */
 export async function translateOnHouse(
 	supabase: SupabaseClient,
-	run: { id: string; text: string; languages: readonly string[]; source?: string },
+	run: { id: string; way: string; text: string; languages: readonly string[]; source?: string },
 	translate = (ref: WorkflowKeyRef, input: string, target: string, source: string) => translateWithKey(supabase, ref, input, target, source),
 ): Promise<{ results: Array<{ language: string; text: string }> } | { refusal: string }> {
-	const house = pickHouse(["writing"], await loadHouseRows(supabase));
+	const house = pickHouse("translate", { machine: false, ai: true }, await loadHouse(supabase, run.way));
 	if ("refusal" in house) return house;
-	const key: WorkflowKeyRef = { scope: "company", id: WORKFLOW_HOUSE, provider: house.picks[0].provider as WorkflowKeyRef["provider"], charge: run.id };
+	const [{ provider, keyId }] = house.ai;
+	// Counted there from now on, so that it is not refused by a limit that others reach at this moment.
+	await noteAiAccount(supabase, run.id, accountRef(provider, keyId));
+	const key: WorkflowKeyRef = { scope: "company", id: keyedScopeId(WORKFLOW_HOUSE, keyId), provider: provider as WorkflowKeyRef["provider"], charge: run.id, way: run.way };
 	const { outcome, fields } = await translateAll(planToolSteps("translate", { text: run.text, languages: [...run.languages], source: run.source }), key, translate);
 	if (outcome.kind === "done") return { results: fields.results as Array<{ language: string; text: string }> };
 	return { refusal: unpaidReason(outcome.kind === "running" ? PAID_FAILURES.notStarted : outcome.reason) };
@@ -708,8 +713,9 @@ export async function handleActionCall(
 		const machineFor = (p: KindPick) => {
 			if (p.kind === "writing") return;
 			const id = ownerOf(p);
-			if (p.provider === "huggingface") workflowMachines[p.kind] = workflowMachineId(p.scope, keyedScopeId(id, p.keyId));
-			else if (p.provider === "clore" || p.provider === "salad") workflowMachines[p.kind] = workflowPoolId(p.provider, p.kind === "media" ? "media" : "editor", p.scope, id);
+			const own = keyedScopeId(id, p.keyId);
+			if (p.provider === "huggingface") workflowMachines[p.kind] = workflowMachineId(p.scope, own);
+			else if (p.provider === "clore" || p.provider === "salad") workflowMachines[p.kind] = workflowPoolId(p.provider, p.kind === "media" ? "media" : "editor", p.scope, own);
 		};
 		for (const p of picks) machineFor(p);
 		const saveArgs = workflowSaveArgs(saved.save, userId);
@@ -722,7 +728,7 @@ export async function handleActionCall(
 			workflowMachines,
 			savedTool,
 			saveArgs,
-			...(paidRun ? { paid: true } : {}),
+			...(paidRun ? { paid: paidRun.id } : {}),
 		});
 	} catch (e) {
 		const said = e instanceof ActionInputError ? e.message : e instanceof Error ? e.message : "The action failed.";

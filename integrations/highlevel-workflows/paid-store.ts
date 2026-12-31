@@ -13,6 +13,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OwnKeyRequest } from "@/lib/llm/own-keys/uses";
 import { olderDatabase } from "@/lib/site/paid-runs";
 import { HIGHLEVEL_WAY } from "@/lib/site/paid-ways";
+import type { MinutePrice } from "@/lib/site/workflow-paid";
 import { type ActionCall, text } from "./logic";
 import { PAID_AI_LIMITS, PAID_LIMITS, type PaidParts, type PaidRefusal } from "./paid";
 
@@ -140,8 +141,14 @@ export interface PaidCharge {
 	machine: boolean;
 	ai: boolean;
 	job_id: string | null;
+	/** What one unit costs. By the minute it is the most it can, until the run has ended. */
 	unit_micros: number;
 	units: number;
+	/** By the minute: micros for each, and the least a run costs. Null: one price, whatever the length. */
+	minute_micros: number | null;
+	least_micros: number | null;
+	/** How long what the run made or wrote down is, once it has ended and when it is known. */
+	seconds: number | null;
 	status: "held" | "due" | "sending" | "charged" | "owed" | "released" | "refunded";
 	ran: boolean;
 	attempts: number;
@@ -154,7 +161,7 @@ export interface PaidCharge {
 }
 
 export const CHARGE_COLUMNS =
-	"id, company_id, location_id, user_id, action, machine, ai, job_id, unit_micros, units, status, ran, attempts, next_try_at, sent_at, meter_id, charge_id, error, created_at";
+	"id, company_id, location_id, user_id, action, machine, ai, job_id, unit_micros, units, minute_micros, least_micros, seconds, status, ran, attempts, next_try_at, sent_at, meter_id, charge_id, error, created_at";
 
 /** The same step of the same workflow run with the same input, as one key. Null when HighLevel did not say which run and step it is. */
 export function callKeyOf(action: string, call: Pick<ActionCall, "extras" | "data">): string | null {
@@ -176,7 +183,7 @@ export type HoldAnswer =
 	  }
 	| { granted: false; why: PaidRefusal };
 
-/** Put a run's price aside before it starts (hold_workflow_charge). Throws when the answer cannot be read, twice. */
+/** Put a run's price aside before it starts, or by the minute the most it can cost (hold_workflow_run). Throws when the answer cannot be read, twice. */
 export async function holdCharge(
 	supabase: SupabaseClient,
 	run: {
@@ -189,6 +196,11 @@ export async function holdCharge(
 		parts: PaidParts;
 		unitMicros: number;
 		units: number;
+		minute: MinutePrice | null;
+		/** The account of ours whose machine runs it (lib/site/paid-accounts.ts); null when no machine of ours does. */
+		machineOn: string | null;
+		/** The one whose AI is to write it; null when none of ours does. */
+		aiOn: string | null;
 		meterId: string;
 		callKey: string | null;
 		/** The most this agency may have started and not paid. */
@@ -196,7 +208,7 @@ export async function holdCharge(
 	},
 ): Promise<HoldAnswer> {
 	for (let tries = 1; ; tries++) {
-		const { data, error } = await supabase.rpc("hold_workflow_charge", {
+		const { data, error } = await supabase.rpc("hold_workflow_run", {
 			p_id: run.id,
 			p_company: run.companyId,
 			p_location: run.locationId,
@@ -206,6 +218,10 @@ export async function holdCharge(
 			p_ai: run.parts.ai,
 			p_unit_micros: run.unitMicros,
 			p_units: run.units,
+			p_minute: run.minute?.minute ?? null,
+			p_least: run.minute?.least ?? null,
+			p_machine_on: run.machineOn,
+			p_ai_on: run.aiOn,
 			p_meter: run.meterId,
 			p_call_key: run.callKey,
 			p_unpaid_max: run.unpaidMaxMicros,
@@ -218,6 +234,28 @@ export async function holdCharge(
 		if (!error && row?.granted === false && row.why !== "ended") return { granted: false, why: row.why as PaidRefusal };
 		if (tries >= 2) throw new Error(`paid run not put aside: ${error?.message ?? row?.why ?? "no answer"}`);
 	}
+}
+
+/** What one of this site's own accounts has to do (lib/site/paid-accounts.ts accountRef). */
+export interface PaidAccountLoad {
+	/** Runs that its machines have not finished. */
+	open: number;
+	/** Runs of this calendar month (UTC). */
+	runs: number;
+}
+
+/** The same for every account that has any, by its name. Throws when it cannot be read. */
+export async function paidAccountLoad(supabase: SupabaseClient): Promise<Map<string, PaidAccountLoad>> {
+	const { data, error } = await supabase.rpc("paid_account_load");
+	if (error) throw new Error(`the runs of each account were not read: ${error.message}`);
+	const rows = (data ?? []) as Array<{ account: string; open: number | string; runs: number | string }>;
+	return new Map(rows.map((r) => [r.account, { open: Number(r.open), runs: Number(r.runs) }]));
+}
+
+/** Note on a run's row which of this site's AI accounts writes it. The answer it gave counts for more: a note that cannot be written is left. */
+export async function noteAiAccount(supabase: SupabaseClient, id: string, account: string): Promise<void> {
+	const { error } = await supabase.from("paid_runs").update({ ai_on: account }).eq("id", id);
+	if (error) console.warn("[highlevel-workflows] a paid run's AI account not noted:", error.message);
 }
 
 /** The job a held run waits for. False: the row is not held any more, or has another call's job. Throws when it cannot be written. */
@@ -259,12 +297,15 @@ export async function stepOfCharge(supabase: SupabaseClient, locationId: string,
 	return (data as ChargeStep | null) ?? null;
 }
 
-/** The run ended with something useful: it is to be charged now. Null: the row was not held any more. Throws when it cannot be written. */
-export async function finishCharge(supabase: SupabaseClient, id: string, now = Date.now()): Promise<true | null> {
+/**
+ * The run ended with something useful: it is to be charged now. `end`: how long that is, and by the minute what it costs,
+ * in place of the most it could. Null: the row was not held any more. Throws when it cannot be written.
+ */
+export async function finishCharge(supabase: SupabaseClient, id: string, now = Date.now(), end: { seconds?: number | null; unit_micros?: number } = {}): Promise<true | null> {
 	const at = new Date(now).toISOString();
 	const { data, error } = await supabase
 		.from("paid_runs")
-		.update({ status: "due", next_try_at: at, updated_at: at })
+		.update({ ...end, status: "due", next_try_at: at, updated_at: at })
 		.eq("id", id)
 		.eq("status", "held")
 		.select("id");
@@ -327,7 +368,7 @@ export async function listPaidRuns(supabase: SupabaseClient, acted: string | nul
 
 /**
  * A location's newest runs since then that gave nothing although one of our machines or our AI had worked for them,
- * each with its reason: what the refusal `failing` counts (hold_workflow_charge), and as many as it takes for one.
+ * each with its reason: what the refusal `failing` counts (hold_workflow_run), and as many as it takes for one.
  */
 export async function paidForNothing(supabase: SupabaseClient, locationId: string, since: string): Promise<Array<{ id: string; error: string | null }>> {
 	const { data, error } = await supabase

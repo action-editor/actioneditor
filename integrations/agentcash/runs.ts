@@ -11,6 +11,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { z } from "zod";
 import { LANGUAGE_CHOICES, PAID_LIMITS, translateOnHouse } from "@/integrations/highlevel-workflows";
+import { X402_WAY } from "@/lib/site/paid-ways";
 import type { PricedStep } from "@/lib/site/workflow-price-table";
 
 /** What a run gave: its answer, or why it gave none. `aiDown`: because the service of this site's AI did not work, which is nobody's fault here. */
@@ -67,7 +68,7 @@ const translate: RunRoute<z.infer<typeof Translate>> = {
 		order: { text: "Watch how we fix a leaking tap in ten minutes.", languages: ["es", "fr"] },
 		answer: { results: [{ language: "es", text: "Mira cómo arreglamos un grifo que gotea en diez minutos." }] },
 	},
-	make: (supabase, id, order) => translateOnHouse(supabase, { id, text: order.text, languages: into(order), source: order.source }),
+	make: (supabase, id, order) => translateOnHouse(supabase, { id, way: X402_WAY, text: order.text, languages: into(order), source: order.source }),
 };
 
 export const RUN_ROUTES: readonly RunRoute[] = [translate];

@@ -3,8 +3,8 @@
 import { type FormEvent, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useSiteTexts } from "@/lib/i18n/use-site-texts";
-import { MICROS_PER_USD, type WorkflowPriceKey, type WorkflowPrices } from "@/lib/site/workflow-paid";
-import { pricedSteps, workflowPriceLines } from "@/lib/site/workflow-price-table";
+import { MICROS_PER_USD, type WorkflowPrices } from "@/lib/site/workflow-paid";
+import { pricedSteps, type WorkflowPriceLine, workflowPriceLines } from "@/lib/site/workflow-price-table";
 import { openExternalUrl } from "@/packages/actioneditor-editor/editor/open-external-url";
 import { box, button, input, link, muted, row, type Sent } from "./workflow-backends-card";
 
@@ -27,7 +27,7 @@ export interface PaidView {
 		spentMicros: number;
 		/** Charges that have not gone through, of whatever month. */
 		owedMicros: number;
-		prices: Array<{ key: WorkflowPriceKey; micros: number }>;
+		prices: WorkflowPrices;
 	};
 }
 
@@ -82,8 +82,12 @@ export function WorkflowPaidCard({
 	const cap = capDraft ?? (money?.capMicros ? String(money.capMicros / MICROS_PER_USD) : "");
 	const here = hereDraft ?? (paid.here === null ? "" : paid.here ? "on" : "off");
 	const both = pricedSteps(offers.both ?? []).map((step) => t(`paidPrice_${step}`));
-	const prices = workflowPriceLines(Object.fromEntries((money?.prices ?? []).map((p) => [p.key, p.micros])) as WorkflowPrices);
+	const prices = workflowPriceLines(money?.prices ?? null);
 	const usd = (micros: number) => format.number(micros / MICROS_PER_USD, { style: "currency", currency: "USD", maximumFractionDigits: 6 });
+	const costs = ({ machine, ai }: WorkflowPriceLine) => {
+		if (machine !== null && typeof machine !== "number") return t("paidPriceMinute", { price: usd(machine.minute), least: usd(machine.least), most: usd(machine.most) });
+		return machine !== null && ai !== null ? t("paidPricePlusAi", { machine: usd(machine), ai: usd(ai) }) : usd(machine ?? ai ?? 0);
+	};
 
 	const save = async (event: FormEvent, body: Record<string, unknown>, forgetDraft: () => void) => {
 		event.preventDefault();
@@ -204,12 +208,13 @@ export function WorkflowPaidCard({
 							{prices.length > 0 && (
 								<>
 									<h4 style={{ fontSize: 13, margin: "12px 0 0" }}>{t("paidPricesHeading")}</h4>
-									{prices.map(({ step, machine, ai }) => (
-										<div key={step} style={row}>
-											<span>{t(`paidPrice_${step}`)}</span>
-											<span>{machine !== null && ai !== null ? t("paidPricePlusAi", { machine: usd(machine), ai: usd(ai) }) : usd(machine ?? ai ?? 0)}</span>
+									{prices.map((line) => (
+										<div key={line.step} style={row}>
+											<span>{t(`paidPrice_${line.step}`)}</span>
+											<span>{costs(line)}</span>
 										</div>
 									))}
+									{prices.some((line) => line.machine !== null && typeof line.machine !== "number") && <p style={muted}>{t("paidMinuteNote")}</p>}
 								</>
 							)}
 							<p style={muted}>{t("paidBeforeMarkup")}</p>

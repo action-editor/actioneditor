@@ -737,6 +737,18 @@ test("without WORKER_TOKEN_SECRET no key of rented machines is saved, but a Hugg
 	assert.deepEqual([tables.ghl_workflow_backends.length, tables.ghl_workflow_backends[0].status, detailsOf(tables).space], [1, "ok", "acme/action-editor-workflows"]);
 });
 
+test("an agency has one Clore account and may have several named keys of others; this site's own can be several of each it may be of", async () => {
+	const { namedScope } = await import("../integrations/highlevel-workflows/settings");
+	const { HOUSE_SCOPE } = await import("../integrations/highlevel-workflows/backend-store");
+	const added = async (scope: typeof CO1 | typeof HOUSE_SCOPE, provider: string) => {
+		const target = await namedScope(workflowDb({ ghl_workflow_backends: [] }), scope, provider as never, { name: "Second", values: { apiKey: "x" } });
+		return "error" in target ? target.error : target.scope.id.replace(/[a-z0-9]{10}$/, "KEY");
+	};
+	const NO = "Only Claude, OpenAI, Gemini and Hugging Face keys can have names.";
+	assert.deepEqual([await added(CO1, "clore"), await added(CO1, "salad"), await added(CO1, "huggingface"), await added(CO1, "anthropic")], [NO, NO, "co1~KEY", "co1~KEY"]);
+	assert.deepEqual([await added(HOUSE_SCOPE, "clore"), await added(HOUSE_SCOPE, "salad"), await added(HOUSE_SCOPE, "huggingface")], ["house~KEY", NO, "house~KEY"]);
+});
+
 test("another Clore key: the sizes, the cap and the notes stay, and what is rented in the other account ends first", async () => {
 	const [old, other] = [cloreAccount(), cloreAccount()];
 	old.orders.push({ id: 77 } as never);

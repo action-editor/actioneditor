@@ -13,7 +13,8 @@
  * - A stamped job that waits while the Space sleeps wakes it; one whose Space
  *   is not heard from in SPACE_START_WAIT_MS fails: it is never handed to another
  *   machine, ours least of all.
- * - This site's own Space, for paid runs, is kept the same way (WORKFLOW_HOUSE).
+ * - This site's own Spaces, for paid runs, are kept the same way (WORKFLOW_HOUSE). Only
+ *   a paid run's step goes on to another account, which is this site's own too (house.ts).
  */
 
 import { createHash, randomBytes } from "node:crypto";
@@ -391,15 +392,45 @@ const STAMPED_FOR = `args->${WORKFLOW_MACHINE_ARG}->>instance`;
 /** A read answers this many rows at most. */
 const READ_ROWS = 1000;
 
-/** End waiting jobs with a reason, a hundred at a time. */
-export async function failJobs(supabase: SupabaseClient, ids: readonly string[], message: string, now: number): Promise<void> {
+/** End waiting jobs with a reason, a hundred at a time. `at`: only those that still wait for this machine or pool. */
+export async function failJobs(supabase: SupabaseClient, ids: readonly string[], message: string, now: number, at?: string): Promise<void> {
 	for (let i = 0; i < ids.length; i += 100) {
-		await supabase
+		const q = supabase
 			.from("mcp_jobs")
 			.update({ status: "error", error: message, updated_at: new Date(now).toISOString() })
 			.in("id", ids.slice(i, i + 100))
 			.eq("status", "pending");
+		await (at ? q.eq(STAMPED_FOR, at) : q);
 	}
+}
+
+/**
+ * End steps with a reason, because the machine or pool they wait for will not take them. One of this site's own is not
+ * the only place for a paid run when its owner connected more: each step goes on to the next account that may do it, and
+ * those that have none end (house.ts). One that another server sent on since it was read here is left alone. How many had no other place.
+ */
+export async function endSteps(supabase: SupabaseClient, machineOrPool: string, ids: readonly string[], why: string, now: number): Promise<number> {
+	let left = ids;
+	const house = isHouseMachineId(machineOrPool);
+	if (ids.length > 0 && house) {
+		try {
+			left = await (await import("./house")).moveHouseJobs(supabase, now, { target: machineOrPool, must: ids });
+		} catch (e) {
+			// Where they could go was not read: they wait on, and the next pass looks again.
+			console.warn(`[highlevel-workflows] steps at ${machineOrPool} not handed on:`, e instanceof Error ? e.message : e);
+			return 0;
+		}
+	}
+	await failJobs(supabase, left, noMachineText(machineOrPool, why), now, house ? machineOrPool : undefined);
+	return left.length;
+}
+
+/** Whether a Space is up, when it was last heard from, and since when it is known to be silent while steps wait for it. */
+export function spaceNow(details: Readonly<Record<string, string>>, machine: Record<string, unknown> | undefined, now: number): { up: boolean; heardAt: number; quietSince: number } {
+	// One that was turned off reports on, but takes nothing.
+	const heardAt = machine && machine.enabled !== false ? lastHeardAt(machine, now) : 0;
+	const found = Number(details.quietSince) || 0;
+	return { up: !!machine && ownCloudMachineUp(asMachine(machine, {}, now), now), heardAt, quietSince: found > heardAt && found <= now ? found : now };
 }
 
 interface SpaceJob {
@@ -459,7 +490,8 @@ async function rowsOf<T>(supabase: SupabaseClient, table: string, columns: strin
 
 /**
  * Upkeep: wake Spaces whose workflow jobs wait, and end the jobs whose Space is not heard from in time. No job is
- * handed to a machine other than the one it is stamped for.
+ * handed to a machine other than the one it is stamped for, save a paid run's, which another account of this site's own
+ * may do instead (endSteps).
  */
 export async function sweepWorkflowSpaceJobs(
 	supabase: SupabaseClient,
@@ -469,23 +501,20 @@ export async function sweepWorkflowSpaceJobs(
 	const lines = await waitingForSpaces(supabase, now);
 	const ids = [...lines.keys()];
 	const machines = new Map((await rowsOf<Record<string, unknown>>(supabase, "worker_instances", "*", "instance_id", ids)).map((m) => [String(m.instance_id), m]));
-	const silent = ids.filter((id) => {
-		const m = machines.get(id);
-		return !(m && ownCloudMachineUp(asMachine(m, {}, now), now));
-	});
+	const silent = ids.filter((id) => !spaceNow({}, machines.get(id), now).up);
 	const rows = new Map(
 		(await rowsOf<SpaceRow>(supabase, "ghl_workflow_backends", SPACE_COLUMNS, "details->>machine", silent, { provider: "huggingface" })).map((r) => [r.details?.machine ?? "", r]),
 	);
 	let failed = 0;
 	const fail = async (instanceId: string, jobs: SpaceJob[], why: string) => {
 		if (jobs.length === 0) return;
-		await failJobs(
+		failed += await endSteps(
 			supabase,
+			instanceId,
 			jobs.map((j) => j.id),
-			noMachineText(instanceId, why),
+			why,
 			now,
 		);
-		failed += jobs.length;
 	};
 	const wakes: Promise<unknown>[] = [];
 	for (const [instanceId, line] of lines) {
@@ -496,7 +525,6 @@ export async function sweepWorkflowSpaceJobs(
 		);
 		const jobs = line.filter((j) => j.until > now);
 		if (jobs.length === 0 || !silent.includes(instanceId)) continue;
-		const machine = machines.get(instanceId);
 		const row = rows.get(instanceId);
 		if (!row) {
 			await fail(
@@ -506,10 +534,8 @@ export async function sweepWorkflowSpaceJobs(
 			);
 			continue;
 		}
-		// The wait counts from when the Space was last heard from. One that was turned off reports on, but takes nothing.
-		const heard = machine && machine.enabled !== false ? lastHeardAt(machine, now) : 0;
-		const found = Number(row.details?.quietSince) || 0;
-		const quietSince = found > heard && found <= now ? found : now;
+		// The wait counts from when the Space was last heard from.
+		const { heardAt: heard, quietSince } = spaceNow(row.details ?? {}, machines.get(instanceId), now);
 		if (quietSince === now) {
 			// Kept if nobody else wrote the connection in between; the next pass writes it otherwise.
 			let up = supabase

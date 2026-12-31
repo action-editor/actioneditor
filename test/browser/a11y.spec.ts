@@ -266,7 +266,7 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(paidRuns.getByTestId("paid-missing").getByRole("listitem")).toHaveCount(1);
 		await expect(paidRuns.getByRole("checkbox", { name: /Offer paid workflow runs on this site/ })).toBeChecked();
 		await expect(paidRuns.getByRole("group", { name: "Also sold over x402" }).getByRole("checkbox")).toBeChecked();
-		await expect(paidRuns.getByRole("table").getByRole("row")).toHaveCount(5);
+		await expect(paidRuns.getByRole("table").getByRole("row")).toHaveCount(6);
 		await expect(paidRuns.getByRole("button", { name: "Start runs over x402 again" })).toBeVisible();
 		await expect(paidRuns.getByRole("button", { name: /^It was (not )?paid/ })).toHaveCount(2);
 		// Contrast measured mid-fade is a blend of two colours: wait for the panels to settle.

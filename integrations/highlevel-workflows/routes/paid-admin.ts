@@ -9,16 +9,18 @@ const answer = (body: unknown, status = 200) => Response.json(body, { status, he
  * /admin → Paid workflow runs, for the site's owner alone (paid-admin.ts).
  *
  * GET /api/highlevel-workflows/paid-admin → PaidAdminView
- * GET …?models=<provider> → { models }: what this site's own AI key can use
+ * GET …?models=<provider>&key=<key id> → { models }: what one of this site's own AI keys can use
  * PUT { backend: { provider, values: {…} | null } }: connect one of this site's own accounts, or remove it
- * PUT { model: { provider, model | null } }: the model paid runs are written with
+ * PUT { backend: { provider, name, values: {…} } }: one more at a provider that has one; { rename: { provider, keyId, name } }: another name
+ * PUT { model: { provider, model | null } }: the model an account writes paid runs with
  * PUT { pool: { provider: "clore", values: { keep, max, cap } } }: how many machines, and the monthly cap
+ *     in each of these, `keyId` names a further account; without it the first at the provider is meant
  * PUT { charge: { id, do: "cancel" | "retry" } }: give a run's charge back or drop it, or send a refused one again
  * PUT { charge: { id, do: "paid" | "unpaid" } }: what the owner found out about a payment of another way than HighLevel's
  * PUT { way: { id, do: "open" } }: sell runs over x402, for example, again after too many brought nothing in
  *     each answers the view as it is now, { error }, or { unread: true } when it went through and the view could not be read again
  *
- * The switch, the meter, the prices and the unpaid limit are site settings (PUT /api/site/settings).
+ * The switch, the meters, the prices, the unpaid limit and the order of the accounts are site settings (PUT /api/site/settings).
  */
 export async function GET(request: AppRequest) {
 	const owner = await siteOwnerForRequest(request);
@@ -26,7 +28,7 @@ export async function GET(request: AppRequest) {
 	const supabase = getServiceSupabase();
 	const modelsOf = request.nextUrl.searchParams.get("models");
 	if (modelsOf !== null) {
-		const listed = await listHouseModels(supabase, modelsOf);
+		const listed = await listHouseModels(supabase, modelsOf, request.nextUrl.searchParams.get("key") ?? "");
 		return answer(listed, "error" in listed ? 400 : 200);
 	}
 	return answer(await loadPaidAdmin(supabase, request));

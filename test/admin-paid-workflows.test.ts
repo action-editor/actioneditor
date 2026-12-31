@@ -20,18 +20,22 @@ import { GET, PUT } from "../app/api/highlevel-workflows/paid-admin/route";
 import { PUT as PUT_SETTINGS } from "../app/api/site/settings/route";
 import { actionNeeds } from "../integrations/highlevel-workflows/backends";
 import { LANGUAGE_CHOICES } from "../integrations/highlevel-workflows/catalog";
+import { RENTED_LATE_MS } from "../integrations/highlevel-workflows/house";
 import { NARRATION_CHARACTERS } from "../integrations/highlevel-workflows/logic";
 import manifest from "../integrations/highlevel-workflows/manifest";
 import { PAID_LIMITS, paidOffer, paidParts, paidQuote, spendMonthOf } from "../integrations/highlevel-workflows/paid";
 import { type PaidAdminView, type PaidChargeView, savePaidAdmin } from "../integrations/highlevel-workflows/paid-admin";
 import { listPaidRuns } from "../integrations/highlevel-workflows/paid-store";
+import { GROW_AFTER_MS, POOL_JOB_WAIT_MS, SHRINK_AFTER_MS } from "../integrations/highlevel-workflows/pool";
 import { LOCALES } from "../lib/i18n/locales";
 import { DEFAULT_MODEL_DETAIL, workflowBilledTo } from "../lib/llm/own-keys/workflow-models";
 import type { PaidWayState } from "../lib/site/paid-runs";
+import { seal } from "../lib/credentials/seal";
+import { PAID_ACCOUNTS_MAX, type PaidAccounts } from "../lib/site/paid-accounts";
 import { OTHER_WAYS, PAID_WAYS } from "../lib/site/paid-ways";
 import { parseSiteSetting, SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } from "../lib/site/settings";
 import { workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
-import { type WorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
+import { priceEnds, type WorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
 import { proxy } from "../proxy";
 import { browserBundleAlias } from "../scripts/browser-bundle-alias.mjs";
 import { loadWorkflowPrices, WorkflowPricesScreen } from "../src/screens/workflow-prices";
@@ -73,9 +77,10 @@ beforeEach(() => {
 
 /**
  * A site: its tables, its saved settings, what the two providers were asked, and what its page sent. `older`: its
- * database has no tables for workflow runs. `trouble`: which requests to the database fail from now on.
+ * database has no tables for workflow runs. `oneAccount`: it has them as they were before prices by the minute and
+ * several accounts. `trouble`: which requests to the database fail from now on.
  */
-function site(over: { settings?: Row; tables?: Record<string, Row[]>; older?: boolean } = {}) {
+function site(over: { settings?: Row; tables?: Record<string, Row[]>; older?: boolean; oneAccount?: boolean } = {}) {
 	const db = fakeTables({
 		users: [
 			{ id: OWNER, email: "owner@example.com" },
@@ -105,10 +110,12 @@ function site(over: { settings?: Row; tables?: Record<string, Row[]>; older?: bo
 		const url = new URL(request.url);
 		const table = url.pathname.split("/").at(-1) ?? "";
 		if (url.origin === TEST_SUPABASE_URL) {
+			if (state.trouble(table, request.method)) return Response.json({ message: "the database is busy" }, { status: 400 });
 			// Two reads whose filters fake-rest does not know.
 			if (request.method === "GET" && (table === "site_settings" || table === "worker_instances")) return Response.json(db.tables[table]);
 			if (over.older && (table === "paid_runs" || table.startsWith("ghl_workflow_"))) return Response.json({ code: "PGRST205", message: `Could not find the table ${table}` }, { status: 404 });
-			if (state.trouble(table, request.method)) return Response.json({ message: "the database is busy" }, { status: 400 });
+			if (over.oneAccount && table === "paid_account_load") return Response.json({ code: "PGRST202", message: "Could not find the function public.paid_account_load" }, { status: 404 });
+			if (over.oneAccount && table === "paid_runs" && /minute_micros|machine_on/.test(url.search)) return Response.json({ code: "42703", message: "column paid_runs.minute_micros does not exist" }, { status: 400 });
 			if (table === "provider_usage") {
 				// However many are asked for, a database answers 1,000 rows at most.
 				const [from, limit] = ["offset", "limit"].map((name) => Number(url.searchParams.get(name) ?? 0));
@@ -182,6 +189,7 @@ test("only the site's owner is answered: everyone else learns nothing and change
 
 test("what is missing is said in the order it is to be put right, and goes away one by one", async () => {
 	assert.deepEqual((await viewOf({ older: true })).missing, ["database", "secret", "app", "prices", "meter", "machine"]);
+	assert.deepEqual((await viewOf({ oneAccount: true })).missing, ["database", "secret", "app", "prices", "meter", "machine"], "it knows paid runs, and not yet several accounts");
 	assert.deepEqual((await viewOf()).missing, ["secret", "app", "prices", "meter", "machine"]);
 	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
 	const noApp = await viewOf();
@@ -193,6 +201,11 @@ test("what is missing is said in the order it is to be put right, and goes away 
 	assert.deepEqual((await viewOf({ settings: { workflowPaidPrices: PRICES } })).missing, ["meter", "machine"]);
 	const set = { workflowPaidPrices: PRICES, workflowPaidMeter: METER };
 	assert.deepEqual((await viewOf({ settings: set })).missing, ["machine"]);
+	// The meter of one step is enough when that step has a price; while there is no price, any meter will do.
+	const voiceOnly = { workflowPaidMeters: { voice: METER } };
+	assert.deepEqual((await viewOf({ settings: { ...voiceOnly, workflowPaidPrices: PRICES } })).missing, ["machine"]);
+	assert.deepEqual((await viewOf({ settings: { ...voiceOnly, workflowPaidPrices: { render: 100_000 } } })).missing, ["meter", "machine"]);
+	assert.deepEqual((await viewOf({ settings: voiceOnly })).missing, ["prices", "machine"]);
 	// An AI key alone is not a machine, and one that does not work is not one either.
 	const claude = connection("anthropic", { details: { [DEFAULT_MODEL_DETAIL]: "claude-haiku-9" } });
 	assert.deepEqual((await viewOf({ settings: set, tables: { ghl_workflow_backends: [claude] } })).missing, ["machine"]);
@@ -226,7 +239,7 @@ test("a machine that could not call this site or sign in to it counts as missing
 
 test("the view: the settings as they are saved now, this site's own connections without a key, and the runs, newest first", async () => {
 	site({
-		settings: { workflowPaid: true, workflowPaidMeter: METER, workflowPaidPrices: PRICES, workflowPaidUnpaidMicros: 7_000_000 },
+		settings: { workflowPaid: true, workflowPaidMeter: METER, workflowPaidMeters: { voice: { ...METER, id: "meter-voice-1" } }, workflowPaidPrices: PRICES, workflowPaidUnpaidMicros: 7_000_000 },
 		tables: {
 			ghl_workflow_backends: [
 				connection("clore", { details: { keep: "1", max: "3", linkHash: "a-hash" } }),
@@ -242,7 +255,7 @@ test("the view: the settings as they are saved now, this site's own connections 
 	const { status, json } = await get();
 	const v = json as unknown as PaidAdminView;
 	assert.equal(status, 200);
-	assert.deepEqual([v.on, v.meter, v.prices, v.unpaidMicros, v.pricesUrl], [true, METER, PRICES, 7_000_000, "https://app.test/ext/workflow-prices"]);
+	assert.deepEqual([v.on, v.meter, v.meters?.voice?.id, v.prices, v.unpaidMicros, v.pricesUrl], [true, METER, "meter-voice-1", PRICES, 7_000_000, "https://app.test/ext/workflow-prices"]);
 	assert.deepEqual(v.house.map((b) => [b.provider, b.hint, b.status, b.details]), [["clore", "…wxyz", "ok", { keep: "1", max: "3" }]]);
 	assert.doesNotMatch(JSON.stringify(json), /sealed|a-hash/);
 	assert.deepEqual(
@@ -252,7 +265,16 @@ test("the view: the settings as they are saved now, this site's own connections 
 			["Render a template", "North Dental", "loc1", 100_000, 1, "charged", null, null],
 		],
 	);
-	assert.deepEqual(Object.keys(v.charges[0]), ["id", "createdAt", "way", "payer", "companyId", "locationId", "locationName", "action", "actionName", "machine", "ai", "micros", "units", "status", "ran", "error", "chargeId", "jobId", "nextTryAt"]);
+	assert.deepEqual(Object.keys(v.charges[0]), ["id", "createdAt", "way", "payer", "companyId", "locationId", "locationName", "action", "actionName", "machine", "ai", "micros", "units", "minuteMicros", "seconds", "status", "ran", "error", "chargeId", "jobId", "nextTryAt"]);
+	assert.deepEqual([v.charges[1].minuteMicros, v.charges[1].seconds], [null, null]);
+});
+
+test("the view: a run priced by the minute with that price and its length, and the dearest a run can cost", async () => {
+	const prices: WorkflowPrices = { render: { minute: 100_000, least: 50_000, most: 60_000_000 }, translateAi: 20_000 };
+	// As a database answers: whole numbers of 8 bytes as text or as numbers, by its version.
+	const v = await viewOf({ settings: { workflowPaidPrices: prices }, tables: { paid_runs: [charge({ unit_micros: "160000", minute_micros: "100000", least_micros: "50000", seconds: 92.4 })] } });
+	assert.deepEqual([v.charges[0].micros, v.charges[0].minuteMicros, v.charges[0].seconds, v.dearestMicros], [160_000, 100_000, 92.4, 60_000_000]);
+	assert.match(words(page(v)), /A run can cost \$60\.00, but one agency may have only \$50\.00 started and not paid\./);
 });
 
 test("the view and the page say when the machines there are have reached their monthly cap", async () => {
@@ -260,7 +282,7 @@ test("the view and the page say when the machines there are have reached their m
 	const capped = connection("clore", { details: { cap: "10", ...spend } });
 	const says = async (...rows: Row[]) => {
 		const view = await viewOf({ settings: { workflowPaid: true, workflowPaidPrices: PRICES, workflowPaidMeter: METER }, tables: { ghl_workflow_backends: rows } });
-		return [view.machinesCapped, words(page(view)).includes("This site's machines have reached their monthly cap, so a step that needs one takes the Limit reached branch.")];
+		return [view.machinesCapped, words(page(view)).includes("Every machine account has reached its limit for the month, so a step that needs a machine takes the Limit reached branch.")];
 	};
 	assert.deepEqual(await says(capped), [true, true]);
 	assert.deepEqual(await says(connection("clore", { details: { cap: "11", ...spend } })), [false, false]);
@@ -269,6 +291,14 @@ test("the view and the page say when the machines there are have reached their m
 	assert.deepEqual(await says(capped, connection("huggingface")), [false, false]);
 	assert.deepEqual(await says(capped, connection("huggingface", { status: "needs_reconnect" })), [true, true]);
 	assert.deepEqual(await says(), [false, false], "what is missing is said already");
+	// So many runs a month: one that was let go before anything ran is none of them.
+	const limited = async (runs: number, workflowPaidAccounts: PaidAccounts) => {
+		const done = Array.from({ length: runs }, (_, n) => charge({ id: `44444444-4444-4444-8444-${String(n).padStart(12, "0")}`, machine_on: "clore", created_at: new Date().toISOString() }));
+		const nothing = charge({ status: "released", ran: false, machine_on: "clore", created_at: new Date().toISOString() });
+		return (await viewOf({ settings: { workflowPaidAccounts }, tables: { ghl_workflow_backends: [connection("clore")], paid_runs: [...done, nothing] } })).machinesCapped;
+	};
+	assert.deepEqual([await limited(2, { rules: { clore: { runs: 3 } } }), await limited(3, { rules: { clore: { runs: 3 } } }), await limited(3, { rules: { huggingface: { runs: 1 } } })], [false, true, false]);
+	assert.equal(await limited(0, { rules: { clore: { off: true } } }), false, "one that is switched off is no limit: a machine is missing");
 });
 
 test("a run that costs more than one agency may have started and not paid is said before a step meets it", async () => {
@@ -365,6 +395,115 @@ test("machines: Clore with its sizes, never SaladCloud or another site, and an a
 	assert.deepEqual(house().map((r) => [r.company_id, r.details.keep]), [["co1", "4"]]);
 });
 
+test("several accounts at one provider: a further one has a name, and its key, sizes, model and removal are its own", async () => {
+	const { db, house } = site();
+	const viewed = async (body: unknown) => {
+		const { status, json } = await put(body);
+		assert.equal(status, 200, JSON.stringify(json));
+		return json as unknown as PaidAdminView;
+	};
+	const add = (name: unknown, values: Row = { apiKey: CLORE_KEY, max: "1" }) => ({ backend: { provider: "clore", name, values } });
+	// The first at a provider has no name: with none given, its key is replaced.
+	for (const max of ["2", "3"]) await viewed({ backend: { provider: "clore", values: { apiKey: CLORE_KEY, max } } });
+	assert.deepEqual(house().map((r) => [r.key_id, r.key_name, r.details.max]), [["", null, "3"]]);
+	const added = await viewed(add("  Second   account "));
+	const [first, second] = added.house;
+	assert.deepEqual([first.keyId, first.keyName, second.keyName, added.house.length], [null, null, "Second account", 2]);
+	assert.match(String(second.keyId), /^[a-z0-9]{10}$/);
+	assert.notEqual(house()[0].secret_sealed, house()[1].secret_sealed);
+
+	assert.match(await refused(add("second ACCOUNT")), /already a key named second ACCOUNT/);
+	assert.match(await refused(add(" ")), /Give the account a name/);
+	assert.match(await refused(add("x".repeat(41))), /1 to 40 characters/);
+	assert.match(await refused(add("Third", { apiKey: "a-key-clore-does-not-know" })), /did not accept that key/);
+	for (const wrong of [add(7), { backend: { ...add("Third").backend, keyId: second.keyId } }, { backend: { provider: "clore", name: "Third", values: null } }]) assert.equal(await refused(wrong), "Not a valid change.");
+	assert.equal(house().length, 2);
+
+	// By its id: only that one is meant.
+	const own = { provider: "clore", keyId: second.keyId };
+	const sized = await viewed({ pool: { ...own, values: { keep: "0", max: "5", cap: "20" } } });
+	assert.deepEqual(sized.house.map((b) => [b.details.max, b.details.cap]), [["3", undefined], ["5", "20"]]);
+	assert.deepEqual((await viewed({ rename: { ...own, name: "Spare" } })).house.map((b) => b.keyName), [null, "Spare"]);
+	assert.match(await refused({ rename: { provider: "clore", name: "Main" } }), /gone/, "the first has none");
+	const again = await viewed({ backend: { ...own, values: { apiKey: CLORE_KEY } } });
+	assert.deepEqual(again.house.map((b) => [b.keyName, b.details.max]), [[null, "3"], ["Spare", "5"]], "another key for it keeps its name and its sizes");
+	for (const keyId of ["1", "abc", "ABCDEFGHIJ", "0123456789x", 7]) assert.equal(await refused({ pool: { provider: "clore", keyId, values: { max: "1" } } }), "Not a valid change.");
+	assert.match(await refused({ backend: { provider: "clore", keyId: "0123456789", values: { apiKey: CLORE_KEY } } }), /gone/);
+	assert.match(await refused({ pool: { provider: "clore", keyId: "0123456789", values: { max: "1" } } }), /Connect it first/);
+
+	// AI: each writes with a model of its own.
+	await viewed({ backend: { provider: "anthropic", values: { apiKey: CLAUDE_KEY } } });
+	const ai = (await viewed({ backend: { provider: "anthropic", name: "Other", values: { apiKey: OTHER_CLAUDE_KEY } } })).house.at(-1) as PaidAdminView["house"][number];
+	const models = async (key: string) => ((await get(OWNER, `?models=anthropic&key=${key}`)).json as { models: Array<{ id: string }> }).models.map((m) => m.id);
+	assert.deepEqual([await models(""), await models(ai.keyId as string)], [["claude-opus-9", "claude-haiku-9"], ["claude-opus-9"]]);
+	const picked = await viewed({ model: { provider: "anthropic", keyId: ai.keyId, model: "claude-opus-9" } });
+	assert.deepEqual(picked.house.filter((b) => b.provider === "anthropic").map((b) => b.details[DEFAULT_MODEL_DETAIL]), [undefined, "claude-opus-9"]);
+	assert.match(await refused({ model: { provider: "anthropic", keyId: ai.keyId, model: "claude-haiku-9" } }), /cannot use that model/);
+
+	// Removed, it takes along what was set for it, and nothing of the others'.
+	const ref = `clore:${second.keyId}`;
+	const setting = () => db.tables.site_settings.find((r) => r.key === "workflowPaidAccounts")?.value;
+	const saved = { order: [ref, "clore"], jobs: { voice: [ref] }, rules: { [ref]: { runs: 5 }, clore: { runs: 9 } } };
+	assert.equal((await callRoute(PUT_SETTINGS, "/api/site/settings", { userId: OWNER, method: "PUT", body: { workflowPaidAccounts: saved } })).status, 200);
+	assert.deepEqual((await viewed({ backend: { ...own, values: { apiKey: CLORE_KEY } } })).accounts, saved, "another key for it changes nothing of that");
+	const left = await viewed({ backend: { ...own, values: null } });
+	assert.deepEqual([left.house.filter((b) => b.provider === "clore").map((b) => b.keyId), left.accounts, setting()], [[null], { order: ["clore"], rules: { clore: { runs: 9 } } }, { order: ["clore"], rules: { clore: { runs: 9 } } }]);
+});
+
+test("a removed account takes along what was set for it alone, whatever another server saved meanwhile and whatever its provider answers", async () => {
+	const accounts = () => [connection("clore"), connection("huggingface"), { ...CLAUDE, key_id: "cccccccccc", key_name: "Second" }];
+	const { db, state, house } = site({ settings: { workflowPaidAccounts: { order: ["huggingface"] } }, tables: { ghl_workflow_backends: accounts() } });
+	const row = () => db.tables.site_settings.find((r) => r.key === "workflowPaidAccounts") as Row;
+	// This server read the settings a moment ago. Through another one, the owner has switched Clore off since.
+	await get();
+	const now: PaidAccounts = { order: ["huggingface"], jobs: { voice: ["huggingface"] }, rules: { clore: { off: true }, huggingface: { runs: 5 }, "anthropic:cccccccccc": { runs: 7 } } };
+	row().value = now;
+	assert.equal((await put({ backend: { provider: "anthropic", keyId: "cccccccccc", values: null } })).status, 200);
+	assert.deepEqual(row().value, { ...now, rules: { clore: { off: true }, huggingface: { runs: 5 } } });
+
+	// Hugging Face cannot be reached, so nobody knows whether the Space was paused. The account is gone all the same.
+	house()[1].details = { space: "somebody/ae-house", machine: "wf-hfspace-c-house", spaceUrl: "https://somebody-ae-house.hf.space" };
+	house()[1].secret_sealed = seal("ghl-workflow-backends", "company:house:huggingface", "hf_token");
+	assert.match(await refused({ backend: { provider: "huggingface", values: null } }), /Space/);
+	assert.deepEqual([house().map((b) => b.provider), row().value], [["clore"], { rules: { clore: { off: true } } }]);
+
+	// While the settings cannot be read, an old copy of them is not written back. What is left goes when another account gets the name.
+	db.tables.ghl_workflow_backends = accounts();
+	row().value = now;
+	state.trouble = (table, method) => table === "site_settings" && method === "GET";
+	assert.deepEqual((await put({ backend: { provider: "anthropic", keyId: "cccccccccc", values: null } })).json, { unread: true });
+	assert.equal((await get()).status, 500, "the page would lay its changes over an old copy");
+	assert.deepEqual([house().length, row().value], [2, now]);
+	state.trouble = () => false;
+	db.tables.ghl_workflow_backends = [connection("huggingface")];
+	assert.equal((await put({ backend: { provider: "clore", values: { apiKey: CLORE_KEY } } })).status, 200);
+	assert.deepEqual(row().value, { order: ["huggingface"], jobs: { voice: ["huggingface"] }, rules: { huggingface: { runs: 5 } } }, "it is not switched off from the start");
+});
+
+test("fifty accounts can be connected, and no more", async () => {
+	const { house } = site({ tables: { ghl_workflow_backends: Array.from({ length: PAID_ACCOUNTS_MAX - 1 }, (_, n) => connection("clore", { key_id: String(n).padStart(10, "0"), key_name: `Account ${n}` })) } });
+	const add = (name: string) => ({ backend: { provider: "clore", name, values: { apiKey: CLORE_KEY } } });
+	assert.equal((await put(add("The last"))).status, 200);
+	assert.match(await refused(add("One more")), /There can be 50 accounts at most/);
+	assert.equal(house().length, PAID_ACCOUNTS_MAX);
+});
+
+test("the view: what each account has to do and did this month, by its name", async () => {
+	const now = new Date().toISOString();
+	const run = (n: number, over: Row) => charge({ id: `44444444-4444-4444-8444-${String(n).padStart(12, "0")}`, created_at: now, ...over });
+	const { load } = await viewOf({
+		tables: {
+			paid_runs: [
+				run(1, { machine_on: "clore", ai_on: "anthropic" }),
+				run(2, { machine_on: "clore", status: "held", ran: false }),
+				run(3, { machine_on: "clore:0123456789", status: "held", ran: false, created_at: "2020-01-01T00:00:00.000Z" }),
+				run(4, { machine_on: "clore", status: "released", ran: false }),
+			],
+		},
+	});
+	assert.deepEqual(load, { clore: { open: 1, runs: 2 }, anthropic: { open: 0, runs: 1 }, "clore:0123456789": { open: 1, runs: 0 } });
+});
+
 test("a request that is not one whole change changes nothing, and a forgotten key does not remove a connection", async () => {
 	const { house } = site({ tables: { ghl_workflow_backends: [connection("clore", { details: { keep: "1", max: "2" } })] } });
 	const pool = { provider: "clore", values: { keep: 0, max: 1 } };
@@ -407,16 +546,20 @@ test("a run's charge is cancelled or sent again by its id, and what went wrong i
 
 // ── The settings ────────────────────────────────────────────────────────────
 
-test("the five settings: off and empty at first, and a wrong value is refused whole", () => {
-	const { workflowPaid, workflowPaidMeter, workflowPaidPrices, workflowPaidWays, workflowPaidUnpaidMicros } = SITE_SETTING_DEFAULTS;
-	assert.deepEqual([workflowPaid, workflowPaidMeter, workflowPaidPrices, workflowPaidWays, workflowPaidUnpaidMicros], [false, null, null, null, 50_000_000]);
+test("the settings: off and empty at first, and a wrong value is refused whole", () => {
+	const { workflowPaid, workflowPaidMeter, workflowPaidMeters, workflowPaidPrices, workflowPaidWays, workflowPaidUnpaidMicros } = SITE_SETTING_DEFAULTS;
+	assert.deepEqual([workflowPaid, workflowPaidMeter, workflowPaidMeters, workflowPaidPrices, workflowPaidWays, workflowPaidUnpaidMicros], [false, null, null, null, null, 50_000_000]);
 	const good: Array<[Parameters<typeof parseSiteSetting>[0], unknown, unknown?]> = [
 		["workflowPaid", true],
 		["workflowPaid", false],
 		["workflowPaidMeter", METER],
 		["workflowPaidMeter", { ...METER, id: "  meter-1234567 ", extra: 1 }, METER],
 		["workflowPaidMeter", null],
+		["workflowPaidMeters", { render: METER, copy: { ...METER, id: "meter-7654321" } }],
+		["workflowPaidMeters", {}, null],
+		["workflowPaidMeters", null],
 		["workflowPaidPrices", PRICES],
+		["workflowPaidPrices", { ...PRICES, voice: { minute: 100_000, least: 50_000, most: 50_000 } }],
 		["workflowPaidPrices", {}, null],
 		["workflowPaidPrices", null],
 		["workflowPaidWays", { x402: { translate: 50_000 } }],
@@ -437,6 +580,11 @@ test("the five settings: off and empty at first, and a wrong value is refused wh
 		["workflowPaidMeter", { ...METER, minMicros: 6_000_000 }],
 		["workflowPaidMeter", { ...METER, maxMicros: 200_000_001 }],
 		["workflowPaidMeter", { id: METER.id }],
+		["workflowPaidMeters", METER],
+		["workflowPaidMeters", { render: { ...METER, id: "short" } }],
+		["workflowPaidMeters", { copyAi: METER }],
+		["workflowPaidPrices", { ...PRICES, copyAi: { minute: 100_000, least: 50_000, most: 60_000 } }],
+		["workflowPaidPrices", { ...PRICES, render: { minute: 100_000, least: 60_000, most: 50_000 } }],
 		["workflowPaidPrices", { ...PRICES, render: 0 }],
 		["workflowPaidPrices", { ...PRICES, render: 0.5 }],
 		["workflowPaidPrices", { ...PRICES, render: "100000" }],
@@ -458,7 +606,7 @@ test("the five settings: off and empty at first, and a wrong value is refused wh
 	for (const [name, raw] of bad) assert.equal(parseSiteSetting(name, raw), undefined, `${name} ${JSON.stringify(raw)}`);
 });
 
-test("the switch, the prices, the meter and the limit are saved as site settings, and the view has them at once", async () => {
+test("the switch, the prices, the meters and the limit are saved as site settings, and the view has them at once", async () => {
 	site();
 	const save = (body: Row, userId = OWNER) => callRoute(PUT_SETTINGS, "/api/site/settings", { userId, method: "PUT", body });
 	const now = async () => {
@@ -471,16 +619,19 @@ test("the switch, the prices, the meter and the limit are saved as site settings
 	assert.deepEqual(await now(), [true, PRICES, METER, 12_500_000, ways]);
 	assert.deepEqual(await save({ workflowPaid: false, workflowPaidMeter: { ...METER, maxMicros: 1 } }), { status: 400, json: { error: "Not a valid value for workflowPaidMeter." } });
 	assert.deepEqual(await now(), [true, PRICES, METER, 12_500_000, ways], "nothing of a refused save is kept");
+	const meters = { render: { ...METER, id: "meter-7654321" } };
+	assert.equal((await save({ workflowPaidMeters: meters })).status, 200);
+	assert.deepEqual(((await get()).json as unknown as PaidAdminView).meters, meters);
 	// What the page sends for prices that are all empty, and for a meter that is removed.
 	assert.equal((await save({ workflowPaidPrices: null, workflowPaidMeter: null, workflowPaidWays: null })).status, 200);
 	assert.deepEqual(await now(), [true, null, null, 12_500_000, null]);
 });
 
-test("the Site tab's save leaves the five settings alone, and nobody without a sign-in is told them", () => {
+test("the Site tab's save leaves the settings of paid runs alone, and nobody without a sign-in is told them", () => {
 	const save = /for \(const name of \[([^\]]+)\]\) delete body\[name\];/g;
 	const left = [...read("app/(workspace)/workspace/settings/site/site-client.tsx").matchAll(save)].flatMap((m) => m[1].match(/\w+/g) ?? []);
 	const ours = Object.keys(SITE_SETTING_DEFAULTS).filter((name) => name.startsWith("workflowPaid"));
-	assert.equal(ours.length, 5);
+	assert.equal(ours.length, 7);
 	for (const name of ours) assert.ok(left.includes(name), name);
 	assert.doesNotMatch(read("lib/site/manifest.ts"), /workflowPaid/);
 });
@@ -490,7 +641,8 @@ test("the Site tab's save leaves the five settings alone, and nobody without a s
 const STEP_ACTIONS = { render: "render_template", transcribe: "add_source", voice: "narrate", copy: "write_social_copy", clips: "generate_clip_ideas", translate: "translate" } as const;
 
 test("the prices shown are what is offered and what a run is charged", () => {
-	const some: Array<WorkflowPrices | null> = [null, PRICES, { copyAi: 1, clipsAi: 1 }, { copyMachine: 60_000 }, { translateAi: 20_000 }, { clipsMachine: 300_000, clipsAi: 700_000, copyAi: 40_000 }];
+	const timed = { minute: 100_000, least: 50_000, most: 2_000_000 };
+	const some: Array<WorkflowPrices | null> = [null, PRICES, { copyAi: 1, clipsAi: 1 }, { copyMachine: 60_000 }, { translateAi: 20_000 }, { clipsMachine: 300_000, clipsAi: 700_000, copyAi: 40_000 }, { ...PRICES, render: timed, voice: { ...timed, least: 10_000 } }];
 	for (const prices of some) {
 		const lines = workflowPriceLines(prices);
 		const costs = new Set<number>();
@@ -505,7 +657,9 @@ test("the prices shown are what is offered and what a run is charged", () => {
 				const quote = parts && paidQuote(action, kinds, parts, { text: "Hello", languages: ["fr"] }, { prices, meter: { ...METER, minMicros: 1 } });
 				if (quote && "unitMicros" in quote) {
 					costs.add(quote.unitMicros);
-					assert.equal(quote.unitMicros, (parts.machine ? (line?.machine ?? 0) : 0) + (parts.ai ? (line?.ai ?? 0) : 0), step);
+					if (quote.minute) costs.add(quote.minute.least);
+					assert.deepEqual(quote.minute, typeof line?.machine === "object" ? line.machine : null, step);
+					assert.equal(quote.unitMicros, (parts.machine ? priceEnds(line?.machine ?? 0).most : 0) + (parts.ai ? (line?.ai ?? 0) : 0), step);
 				}
 			}
 		}
@@ -543,7 +697,7 @@ before(async () => {
 });
 
 const SHOP: PaidAdminView["shops"][number] = { way: "x402", ready: true, needs: Object.keys(X402_KEYS), ordersUrl: "https://app.test/llms.txt", runs: { translate: { micros: 20_000, not: null } }, state: null };
-const VIEW: PaidAdminView = { on: false, meter: null, prices: null, ways: null, shops: [SHOP], unpaidMicros: 50_000_000, appId: null, configured: false, pricesUrl: "https://app.test/ext/workflow-prices", house: [], cloreUsdPerDay: 3, machinesCapped: false, dearestMicros: 0, missing: [], charges: [] };
+const VIEW: PaidAdminView = { on: false, meter: null, meters: null, prices: null, ways: null, shops: [SHOP], unpaidMicros: 50_000_000, appId: null, configured: false, pricesUrl: "https://app.test/ext/workflow-prices", house: [], accounts: null, load: {}, cloreUsdPerDay: 3, machinesCapped: false, dearestMicros: 0, missing: [], charges: [] };
 const page = (over: Partial<PaidAdminView>) => renderToStaticMarkup(createElement(PaidWorkflows, { view: { ...VIEW, ...over }, actions: { save: never, change: never, models: never, reload: never } }));
 const houseView = (provider: string, over: Partial<PaidAdminView["house"][number]> = {}): PaidAdminView["house"][number] =>
 	({ scope: "company", provider, keyId: null, keyName: null, accountName: null, hint: "…wxyz", status: "ok", message: null, details: {}, updatedAt: "", linked: null, usage: null, ...over }) as PaidAdminView["house"][number];
@@ -596,6 +750,19 @@ test("the page: what does not work and what is missing first, then the steps in 
 	assert.match(words(page({ prices: PRICES, meter: { ...METER, maxMicros: 500_000 } })), /A run can cost \$1\.00, but the meter takes \$0\.01 to \$0\.50\./);
 });
 
+test("the page: meters of single steps, a price they do not take, and a step that has none", () => {
+	const own = { ...METER, id: "meter-render-1", minMicros: 60_000 };
+	const timed = { minute: 100_000, least: 50_000, most: 2_000_000 };
+	const both = words(page({ prices: { ...PRICES, render: timed }, meter: { ...METER, maxMicros: 1_000_000 }, meters: { render: own } }));
+	inOrder(both, ["“Render a template” can cost $0.05, but its own meter takes $0.06 to $5.00. Such a run is refused.", "3. The meter in HighLevel", "At the prices of step 1 that is $0.02 to $1.00.", "A meter for one step", "Render a template At the prices of step 1 a run costs $0.05 to $2.00."]);
+	assert.doesNotMatch(both, /but the meter takes|a price but no meter/, "what the step with its own costs is nothing to the meter of the others");
+	const without = words(page({ prices: { render: 100_000, voice: 50_000, copyMachine: 60_000 }, meters: { render: own } }));
+	assert.match(without, /“Narrate text” and “Write a caption” have a price but no meter to charge on, so HighLevel does not offer them as a paid run\. Save a meter for them in step 3\./);
+	assert.match(words(page({ prices: { render: 100_000, voice: 50_000 }, meters: { render: own } })), /“Narrate text” has a price but no meter to charge on, so HighLevel does not offer it/);
+	assert.doesNotMatch(words(page({ prices: PRICES, missing: ["meter"] })), /a price but no meter/, "with none at all that is what is missing");
+	assert.match(words(page({ meters: { voice: own } })), /Narrate text This step has no price in step 1 yet\./);
+});
+
 test("the page: a removed Clore account that still has machines is said plainly, and a kept machine's cost before it is saved", () => {
 	const closing = words(page({ house: [houseView("clore", { status: "needs_reconnect", details: { closing: "1", keep: "2", note: "The app was uninstalled" } })] }));
 	assert.match(closing, /Clore is turned off, but it has not confirmed yet that every machine rented with it is cancelled\./);
@@ -608,10 +775,24 @@ test("the page: a removed Clore account that still has machines is said plainly,
 	assert.match(words(page({ cloreUsdPerDay: 4.5 })), /when a paid run waits, for at most \$4\.5 a day, and gives it back/);
 });
 
+test("the page: how long it says that a run and a machine wait is how long they do", () => {
+	const said = words(page({}));
+	const minutes = (ms: number) => ms / 60_000;
+	for (const text of [
+		`a run waits ${minutes(GROW_AFTER_MS)} minutes before another is rented for it`,
+		`gives it back after ${minutes(SHRINK_AFTER_MS)} minutes without work`,
+		`After ${minutes(POOL_JOB_WAIT_MS) / 60} hours it fails, and nothing is charged`,
+	]) {
+		assert.ok(said.includes(text), text);
+	}
+	assert.match(said, /A run that has waited an hour goes on to another account/);
+	assert.equal(minutes(RENTED_LATE_MS), 60);
+});
+
 test("the page: each run with its state in words, Cancel while there is something to cancel, and Try again only for an unpaid one", () => {
 	const run = (status: PaidChargeView["status"], over: Partial<PaidChargeView> = {}): PaidChargeView => ({
 		id: status, createdAt: "2026-12-29T10:00:00.000Z", way: "highlevel", payer: null, companyId: "co1", locationId: "loc1", locationName: "North Dental", action: "render_template", actionName: "Render a template", machine: true, ai: false,
-		micros: 100_000, units: 1, status, ran: true, error: null, chargeId: null, jobId: "j1", nextTryAt: null, ...over,
+		micros: 100_000, units: 1, minuteMicros: null, seconds: null, status, ran: true, error: null, chargeId: null, jobId: "j1", nextTryAt: null, ...over,
 	});
 	const all: PaidChargeView["status"][] = ["held", "due", "sending", "charged", "owed", "released", "refunded"];
 	const html = page({ charges: [...all.map((status) => run(status)), run("owed", { id: "langs", actionName: "Translate text", machine: false, ai: true, micros: 60_000, units: 3, locationName: null, error: "HighLevel answered 400: Wallet is empty", nextTryAt: "2026-12-29T12:00:00.000Z" })] });
@@ -622,6 +803,10 @@ test("the page: each run with its state in words, Cancel while there is somethin
 	for (const [n, said] of ["Nothing is charged yet", "To be charged in a few minutes", "has not said yet whether it took the charge", "Charged", "Not paid yet", "Nothing is charged for this run", "given back"].entries()) assert.ok(rows[n].includes(said), rows[n]);
 	assert.match(rows[0], /North Dental Render a template Machine \$0\.10/);
 	assert.match(rows[7], /loc1 Translate text AI \$0\.06 3 × \$0\.02 Not paid yet\. It is tried again after .+ HighLevel answered 400: Wallet is empty/);
+	// By the minute: the most it can cost until it has ended, then its length and what that costs.
+	const timed = { minuteMicros: 100_000 };
+	const byMinute = words(page({ charges: [run("held", { ...timed, micros: 2_000_000 }), run("charged", { ...timed, micros: 160_000, seconds: 92.4 }), run("due", { ...timed, micros: 50_000 })] }));
+	inOrder(byMinute, ["At most $2.00 $0.10 a minute Not finished", "Machine $0.16 1 min 33 s, $0.10 a minute Charged", "Machine $0.05 $0.10 a minute Finished"]);
 });
 
 test("the page: what x402 sells, for HighLevel's price or its own, and what keeps it from being sold", () => {
@@ -638,7 +823,7 @@ test("the page: what x402 sells, for HighLevel's price or its own, and what keep
 	assert.deepEqual([x402({ prices: PRICES, ways: { x402: { translate: 50_000 } } }).typed], ["0.05"]);
 	// Ticked to cost what HighLevel's does, which has no price: it is not sold, and the page says so. With its own it is.
 	const unpriced = x402({ ways: { x402: { translate: null } } });
-	assert.match(unpriced.text, /Empty: the same as HighLevel's\. That has no price above yet, so type one here to sell it\./);
+	assert.match(unpriced.text, /Empty: the same as HighLevel's\. That has no price for a run above, so type one here to sell it\./);
 	assert.deepEqual([unpriced.warned, x402({ ways: { x402: { translate: 50_000 } } }).warned], [true, false]);
 	// Without what takes a payment. While nothing is sold there it is nothing to put right.
 	const closed = { shops: [{ ...SHOP, ready: false }] };
@@ -772,7 +957,8 @@ async function opened(t: TestContext, over: Parameters<typeof site>[0] = {}) {
 	const lostAfterWriting = () => {
 		let written = false;
 		at.state.trouble = (table, method) => {
-			written ||= method !== "GET";
+			// Asked as a POST, this one only reads.
+			written ||= method !== "GET" && table !== "paid_account_load";
 			return written && method === "GET" && table === "ghl_workflow_backends";
 		};
 	};
@@ -803,6 +989,105 @@ test("in the page: a save lays what was typed over the settings as they are then
 	await press(button("Save"));
 	assert.deepEqual([house()[0].details.keep, house()[0].details.max, house()[0].details.cap], ["1", "4", "80"]);
 	assert.deepEqual([sent.length, db.tables.site_settings.length], [3, 3]);
+});
+
+test("in the page: a render's price is changed to one for each minute, and back to one for each run", async (t) => {
+	const { sent, setting, field, type, press, button, section, said } = await opened(t);
+	const render = () => (setting("workflowPaidPrices").value as WorkflowPrices).render;
+	const save = () => press(button("Save the prices"));
+	const priceFor = (what: "run" | "minute") => type(section("1. Prices").querySelector('[aria-label="Render a template: what the price is for"]') as HTMLSelectElement, what);
+	const labels = () => [...section("1. Prices").querySelectorAll("label")].map((l) => l.textContent);
+	assert.ok(!labels().includes("Lowest for a run ($)"));
+	await priceFor("minute");
+	assert.deepEqual(labels().filter((l) => l?.endsWith("for a run ($)")), ["Lowest for a run ($)", "Highest for a run ($)"], "of this step alone");
+	await save();
+	assert.match(said(section("1. Prices")).join(), /“Render a template: lowest for a run” needs an amount in dollars above 0/);
+	await type(field("Lowest for a run"), "3");
+	await type(field("Highest for a run"), "2");
+	await save();
+	assert.match(said(section("1. Prices")).join(), /“Render a template”: the lowest price for a run is above the highest\./);
+	assert.deepEqual([render(), sent.length], [100_000, 0], "nothing was saved");
+	await type(field("Lowest for a run"), "0.05");
+	await save();
+	assert.deepEqual([render(), said(section("1. Prices"))], [{ minute: 100_000, least: 50_000, most: 2_000_000 }, ["Saved."]]);
+	assert.match(words(section("1. Prices").innerHTML), /At the saved prices one run costs \$0\.02 to \$2\.00/);
+	await type(field("Highest for a run"), "4");
+	await save();
+	assert.deepEqual(render(), { minute: 100_000, least: 50_000, most: 4_000_000 });
+	await priceFor("run");
+	await save();
+	assert.equal(render(), 100_000);
+	await priceFor("minute");
+	await type(field("Render a template"), "");
+	await save();
+	assert.equal(render(), undefined, "left empty it is not offered");
+});
+
+const BY_MINUTE = { minute: 1_200_000, least: 10_000, most: 2_000_000 };
+for (const [title, here, elsewhere, typed, saved] of [
+	["for each run", 100_000, BY_MINUTE, "0.15", 150_000],
+	["for each minute", BY_MINUTE, 100_000, "1.50", { ...BY_MINUTE, minute: 1_500_000 }],
+] as const) {
+	test(`in the page: an amount that was typed ${title} is saved as that, when another page made it a price of the other kind`, async (t) => {
+		const { setting, field, type, press, button } = await opened(t, { settings: { ...SET, workflowPaidPrices: { ...PRICES, render: here } } });
+		setting("workflowPaidPrices").value = { ...PRICES, render: elsewhere, voice: 90_000 } as never;
+		await type(field("Render a template"), typed);
+		await press(button("Save the prices"));
+		assert.deepEqual(setting("workflowPaidPrices").value, { ...PRICES, render: saved, voice: 90_000 }, "and the price that was not touched is the other page's");
+	});
+}
+
+test("in the page: a meter is saved with the limits that were shown with it, and nothing is saved over settings that cannot be read", async (t) => {
+	const { sent, state, setting, field, type, press, button, section, said } = await opened(t);
+	setting("workflowPaidMeter").value = { id: "meter-7654321", minMicros: 20_000, maxMicros: 90_000 } as never;
+	await type(field("Meter id"), "meter-of-my-own");
+	await press(button("Save the meter"));
+	assert.deepEqual(setting("workflowPaidMeter").value, { ...METER, id: "meter-of-my-own" });
+	// Through another server the prices were changed. This one cannot read the settings, and remembers the old ones.
+	setting("workflowPaidPrices").value = { ...PRICES, voice: 90_000 } as never;
+	state.trouble = (table, method) => table === "site_settings" && method === "GET";
+	sent.length = 0;
+	await type(field("Render a template"), "0.12");
+	await press(button("Save the prices"));
+	assert.deepEqual([sent, setting("workflowPaidPrices").value], [[], { ...PRICES, voice: 90_000 }]);
+	assert.equal(said(section("1. Prices")).length, 1, "and the page says that it was not saved");
+	assert.equal(field("Render a template").value, "0.12");
+});
+
+test("in the page: a step gets a meter of its own, which can be changed and taken out again", async (t) => {
+	const { db, setting, field, type, press, button, section, said, focused } = await opened(t);
+	const at = () => section("3. The meter in HighLevel");
+	const own = () => at().querySelector('[data-step="render"]') as HTMLElement;
+	const inOwn = (label: string) => field(label, own());
+	const pressOwn = (name: string) => press(button(name, own()));
+	const add = async () => {
+		await type(field("Give a step its own meter"), "render");
+		await press(button("Add its meter"));
+	};
+	await add();
+	assert.equal(focused(), inOwn("Meter id"), "the field to fill in next");
+	await pressOwn("Do not add it");
+	assert.deepEqual([own(), focused()], [null, field("Give a step its own meter")]);
+	await add();
+	await type(inOwn("Meter id"), "meter-render-1");
+	await type(inOwn("Lowest price"), "0.05");
+	await type(inOwn("Highest price"), "2");
+	// Another page gave another step one since.
+	const copy = { ...METER, id: "meter-copy-01" };
+	setting("workflowPaidMeter").value = { ...METER, id: "meter-7654321" } as never;
+	db.tables.site_settings.push({ key: "workflowPaidMeters", value: { copy } });
+	await pressOwn("Save the meter");
+	const render = { id: "meter-render-1", minMicros: 50_000, maxMicros: 2_000_000 };
+	assert.deepEqual(setting("workflowPaidMeters").value, { copy, render });
+	assert.equal((setting("workflowPaidMeter").value as { id: string }).id, "meter-7654321", "the one for all is left alone");
+	assert.deepEqual([said(own()), at().querySelectorAll("[data-step]").length], [["Saved."], 2]);
+	assert.ok(![...(field("Give a step its own meter") as unknown as HTMLSelectElement).options].some((o) => ["render", "copy"].includes(o.value)));
+	await type(inOwn("Highest price"), "3");
+	await pressOwn("Save the meter");
+	assert.equal((setting("workflowPaidMeters").value as { render: typeof METER }).render.maxMicros, 3_000_000);
+	await pressOwn("Remove the meter");
+	const removed = "Removed. “Render a template” is charged on the meter above again.";
+	assert.deepEqual([setting("workflowPaidMeters").value, own(), said(at()), focused()?.textContent], [{ copy }, null, [removed], removed]);
 });
 
 test("in the page: a run is sold over x402 for HighLevel's price or its own, saved with the prices", async (t) => {
@@ -949,23 +1234,173 @@ test("in the page: runs over x402 are started again after too many brought nothi
 test("in the page: an AI key's model is asked for only when it has none, and the focus goes on to what is next", async (t) => {
 	const { house, field, type, press, button, section, said, focused } = await opened(t);
 	const ai = () => section("4. This site's machines and AI");
-	const connect = async (key: string) => {
-		await type(field("Claude (Anthropic) API key"), key);
-		await press([...ai().querySelectorAll<HTMLButtonElement>('form[aria-label="AI key"] button')][0]);
+	/** Another key for the account that is there. */
+	const replace = async (key: string) => {
+		const own = ai().querySelector('form[aria-label="Claude (Anthropic)"]') as Element;
+		await type(field("Another key", own), key);
+		await press(button("Check and save", own));
 	};
-	await connect(CLAUDE_KEY);
-	assert.deepEqual(said(ai()), ["Saved. Now pick its model above."]);
+	await type(field("Claude (Anthropic) API key"), CLAUDE_KEY);
+	await press(button("Check and save", ai().querySelector('form[aria-label="Add an AI account"]') as Element));
+	assert.deepEqual([said(ai()), focused()?.textContent], [["Saved. Now pick its model above."], "Saved. Now pick its model above."]);
 	await press(button("Pick a model"));
 	assert.ok(focused() === field("Model for paid runs"), "the list has the focus");
 	await type(field("Model for paid runs"), "claude-haiku-9");
 	await press(button("Use this model"));
 	assert.deepEqual([focused()?.textContent, house()[0].details[DEFAULT_MODEL_DETAIL]], ["Change the model", "claude-haiku-9"]);
-	await connect(CLAUDE_KEY);
-	assert.deepEqual(said(ai()).filter((line) => line.startsWith("Saved. ")), [], "its model is kept");
-	await connect(OTHER_CLAUDE_KEY);
-	assert.ok(said(ai()).includes("Saved. Now pick its model above."), "it cannot use that one");
-	await press(button("Remove the Claude (Anthropic) key"));
-	assert.deepEqual([house().length, said(ai()), focused()?.textContent], [0, ["Removed."], "Removed."]);
+	await replace(CLAUDE_KEY);
+	assert.equal(house()[0].details[DEFAULT_MODEL_DETAIL], "claude-haiku-9", "its model is kept");
+	await replace(OTHER_CLAUDE_KEY);
+	assert.match(ai().textContent ?? "", /No model is picked, so no paid run uses this key\./, "it cannot use that one");
+	await press(button("Remove this account: Claude (Anthropic)"));
+	assert.deepEqual([house().length, said(ai()).at(-1), focused()?.textContent], [0, "Removed.", "Removed."]);
+});
+
+/** Three machine accounts and two for AI, as they are connected. */
+const FIVE = [
+	connection("clore", { details: { keep: "0", max: "2" }, created_at: "2026-12-01T00:00:00Z" }),
+	connection("huggingface", { details: { space: "acme/action-editor-workflows-house" }, created_at: "2026-12-02T00:00:00Z" }),
+	connection("huggingface", { key_id: "0123456789", key_name: "Second", hint: "…2222", created_at: "2026-12-03T00:00:00Z" }),
+	connection("openai", { details: { [DEFAULT_MODEL_DETAIL]: "gpt-9" }, created_at: "2026-12-04T00:00:00Z" }),
+	{ ...CLAUDE, created_at: "2026-12-05T00:00:00Z" },
+];
+const HF2 = "huggingface:0123456789";
+
+test("in the page: a key and a limit saved together leave alone what is switched at another account while the key is checked", async (t) => {
+	const { setting, field, type, press, button, section } = await opened(t, { tables: { ghl_workflow_backends: FIVE.map((b) => ({ ...b })) } });
+	const card = (ref: string) => section("4. This site's machines and AI").querySelector(`[data-account="${ref}"]`) as Element;
+	const saved = () => setting("workflowPaidAccounts")?.value as PaidAccounts | undefined;
+	// Clore takes its time.
+	const { fetch } = globalThis;
+	let asked = () => {};
+	let answer = () => {};
+	const [checking, checked] = [new Promise<void>((done) => (asked = done)), new Promise<void>((done) => (answer = done))];
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		if (/api\.clore\.ai/.test(input instanceof Request ? input.url : String(input))) {
+			asked();
+			await checked;
+		}
+		return fetch(input, init);
+	}) as typeof fetch;
+	await type(field("Another key", card("clore")), CLORE_KEY);
+	await type(field("Most runs a month", card("clore")), "50");
+	const saving = press(button("Check and save", card("clore")));
+	await checking;
+	const use = card("huggingface").querySelector('[data-do="use"]') as HTMLInputElement;
+	assert.equal(use.disabled, false, "only the form is busy");
+	// Plainly, inside the press that still goes on: two of the page's helpers cannot wait at once.
+	use.click();
+	for (let n = 0; n < 400 && !saved()?.rules?.huggingface; n++) await new Promise((done) => setTimeout(done, 5));
+	assert.deepEqual(saved()?.rules, { huggingface: { off: true } });
+	answer();
+	await saving;
+	assert.deepEqual(saved()?.rules, { huggingface: { off: true }, clore: { runs: 50 } });
+});
+
+test("in the page: accounts are put in an order, switched off and limited, each laid over what is saved by then", async (t) => {
+	const { setting, tick, field, type, press, button, section, said, focused } = await opened(t, { tables: { ghl_workflow_backends: FIVE } });
+	const four = section("4. This site's machines and AI");
+	const card = (ref: string) => four.querySelector(`[data-account="${ref}"]`) ?? assert.fail(`no account ${ref}`);
+	const listed = () => [...four.querySelectorAll("ol")].map((ol) => [...ol.children].map((li) => li.getAttribute("data-account")));
+	const saved = () => setting("workflowPaidAccounts")?.value as PaidAccounts | undefined;
+	assert.deepEqual(listed(), [["clore", "huggingface", HF2], ["anthropic", "openai"]], "until something is set: by provider, and the oldest first");
+	assert.deepEqual([button("Move up: Clore").disabled, button("Move down: Hugging Face: Second").disabled], [true, true]);
+
+	await press(button("Move up: Hugging Face: Second"));
+	assert.deepEqual([listed()[0], saved()], [["clore", HF2, "huggingface"], { order: ["clore", HF2, "huggingface"] }]);
+	assert.equal(focused(), button("Move up: Hugging Face: Second"));
+	await press(button("Move up: Hugging Face: Second"));
+	assert.equal(focused(), button("Move down: Hugging Face: Second"), "it is the first now, so that is what can be pressed");
+	await press(button("Move down: Claude (Anthropic)"));
+	assert.deepEqual(listed(), [[HF2, "clore", "huggingface"], ["openai", "anthropic"]]);
+	assert.deepEqual(new Set(saved()?.order), new Set([HF2, "clore", "huggingface", "openai", "anthropic"]));
+
+	// Another page of the owner's set a limit since: a switch leaves it alone.
+	setting("workflowPaidAccounts").value = { ...saved(), rules: { clore: { runs: 7 } } } as never;
+	const use = () => card("clore").querySelector('[data-do="use"]') as HTMLInputElement;
+	await tick(use());
+	assert.deepEqual([saved()?.rules, use().checked, focused() === use()], [{ clore: { runs: 7, off: true } }, false, true]);
+	assert.match(card("clore").textContent ?? "", /Runs this month: 0 of at most 7\. Not finished yet: 0\..*Runs that waited here went on to another account/);
+	await tick(use());
+	assert.deepEqual(saved()?.rules, { clore: { runs: 7 } });
+
+	// Only an AI account does what is sold over x402 too.
+	assert.equal(card("clore").querySelector("fieldset"), null);
+	const claude = () => card("anthropic");
+	await tick(field("x402", claude()));
+	assert.deepEqual([saved()?.rules?.anthropic, field("HighLevel", claude()).disabled], [{ ways: ["highlevel"] }, true], "the last one cannot be taken away");
+	await tick(field("x402", claude()));
+	assert.equal(saved()?.rules?.anthropic, undefined, "for all of them: nothing to say");
+
+	const runs = () => field("Most runs a month", card(HF2));
+	const save = () => press(button("Save", card(HF2)));
+	for (const wrong of ["0", "1.5", "many", "1000001"]) {
+		await type(runs(), wrong);
+		await save();
+		assert.deepEqual(said(card(HF2)), ["“Most runs a month” needs a whole number from 1 to 1,000,000, or nothing for no limit."], wrong);
+	}
+	await type(runs(), "1,200");
+	await type(field("Name", card(HF2)), "Spare");
+	await save();
+	assert.deepEqual([saved()?.rules?.[HF2], card(HF2).querySelector("h4")?.textContent, said(card(HF2))], [{ runs: 1200 }, "Hugging Face: Spare", ["Saved."]]);
+	await type(runs(), "");
+	await save();
+	assert.equal(saved()?.rules?.[HF2], undefined);
+});
+
+test("in the page: a second account at a provider needs a name, also when the first was connected in the meantime", async (t) => {
+	const { house, field, type, press, button, section, said, root } = await opened(t);
+	const four = section("4. This site's machines and AI");
+	const form = () => four.querySelector('form[aria-label="Add a machine account"]') as HTMLFormElement;
+	const add = async (key: string) => {
+		await type(field("Clore API key", form()), key);
+		await press(button("Check and save", form()));
+	};
+	assert.ok(form().closest("details")?.open, "with none yet, there is nothing else to do");
+	house().push(connection("clore", { secret_sealed: "of-the-first", details: { keep: "0", max: "2" } }) as never);
+	await add(CLORE_KEY);
+	assert.deepEqual([said(four), house().map((r) => r.secret_sealed)], [["There is a Clore account already. Give this one a name."], ["of-the-first"]], "its key is not replaced");
+	await type(field("Name of this account", form()), "Second");
+	await add(CLORE_KEY);
+	assert.deepEqual([said(four), house().map((r) => r.key_name)], [["Saved."], [null, "Second"]]);
+	assert.equal(root.querySelectorAll('[data-account^="clore"]').length, 2);
+});
+
+test("in the page: one job keeps to accounts of its own, and goes by the lists again", async (t) => {
+	const { setting, field, type, press, button, section, said } = await opened(t, { tables: { ghl_workflow_backends: FIVE } });
+	const four = section("4. This site's machines and AI");
+	const options = (label: string) => [...(field(label, four) as unknown as HTMLSelectElement).options].map((o) => o.textContent);
+	const saved = () => setting("workflowPaidAccounts")?.value as PaidAccounts | undefined;
+	assert.deepEqual(options("Job"), ["Choose one", "Render a template", "Transcribe a source", "Narrate text", "Write a caption: the machine", "Write a caption: the AI", "Generate clip ideas: the machine", "Generate clip ideas: the AI", "Translate text"]);
+	await type(field("Job", four), "voice");
+	assert.deepEqual(options("First"), ["Choose one", "Clore", "Hugging Face", "Hugging Face: Second"]);
+	assert.equal(button("Save its accounts").disabled, true);
+	await type(field("First", four), HF2);
+	assert.deepEqual(options("Then (2)"), ["Nobody else", "Clore", "Hugging Face"]);
+	await type(field("Then (2)", four), "clore");
+	await type(field("Then (3)", four), "huggingface");
+	// Left out again, it takes along what came after it.
+	await type(field("Then (2)", four), "");
+	await type(field("Then (2)", four), "clore");
+	await press(button("Save its accounts"));
+	assert.deepEqual([saved(), said(four)], [{ jobs: { voice: [HF2, "clore"] } }, ["Saved."]]);
+	assert.match(four.textContent ?? "", /Narrate text: Hugging Face: Second, then Clore/);
+	await type(field("Job", four), "translateAi");
+	assert.deepEqual(options("First"), ["Choose one", "Claude (Anthropic)", "OpenAI"], "an AI for what an AI does");
+	await press(button("Go by the lists above again: Narrate text"));
+	assert.deepEqual([saved(), said(four)], [undefined, ["Narrate text goes by the lists above again."]]);
+});
+
+test("the page: with one account of each kind there is nothing to put in an order, and each account says what is wrong with it", () => {
+	const one = page({ house: [houseView("clore", { details: { keep: "0", max: "2" } }), houseView("anthropic", { details: { [DEFAULT_MODEL_DETAIL]: "claude-haiku-9" } })] });
+	assert.doesNotMatch(one, /Move up|One job on accounts of its own/);
+	const second = houseView("clore", { keyId: "0123456789", keyName: "Second", status: "needs_reconnect", message: "Clore.ai did not accept that key." });
+	const late = houseView("huggingface", { details: { lateAt: String(Date.parse("2026-12-29T10:00:00Z")) } });
+	const text = words(page({ house: [houseView("clore"), second, late], load: { clore: { open: 2, runs: 1_234 } }, accounts: { rules: { clore: { runs: 2_000 } } } }));
+	inOrder(text, ["The Clore: Second key saved here does not work any more, so no paid run uses it.", "4. This site's machines and AI", "Runs this month: 1,234 of at most 2,000. Not finished yet: 2.", "Clore: Second", "It does not work any more.", "A run last went on from here to another account on Dec 29, 2026"]);
+	// The switch it names is there under that name.
+	assert.ok(read("app/(workspace)/workspace/settings/site/site-client.tsx").includes("This site runs work on its own machines"));
+	assert.match(text, /People on the website never use them, with or without a plan\. What this site runs for them is set in the Site tab, with the switch “This site runs work on its own machines”\./);
 });
 
 test("in the page: removing the meter is answered where it was pressed", async (t) => {
@@ -993,7 +1428,7 @@ test("the tab is the owner's, in every language, and asks nothing with the brows
 	const admin = read("src/routes/admin.tsx");
 	assert.match(admin, /\{tab === "paidRuns" && \(owner \? <PaidWorkflowsSection \/> : <OwnerNeeded \/>\)\}/);
 	for (const locale of LOCALES) assert.ok(JSON.parse(read(`lib/i18n/messages/${locale}/installSetup.json`)).admin.tabs.paidRuns, locale);
-	assert.doesNotMatch(read("src/screens/admin-paid-workflows.tsx"), /\b(confirm|alert|prompt)\(/);
+	for (const part of ["workflows", "accounts", "prices", "parts"]) assert.doesNotMatch(read(`src/screens/admin-paid-${part}.tsx`), /\b(confirm|alert|prompt)\(/, part);
 });
 
 // ── The public page ─────────────────────────────────────────────────────────
@@ -1041,6 +1476,26 @@ test("the price page: each step's price, what is never charged, what comes on to
 	const none = pricesPage(null);
 	assert.match(none, /This site does not offer paid runs\./);
 	assert.doesNotMatch(none, /\$|What is never charged/);
+});
+
+test("the price page by the minute: the price, what a run costs at least and at most, and how the length counts", () => {
+	const timed = { ...PRICES, render: { minute: 100_000, least: 50_000, most: 2_000_000 }, transcribe: { minute: 12_500, least: 10_000, most: 1_500_000 } };
+	const text = pricesPage(timed);
+	inOrder(text, [
+		"A finished run has one price, or a price for each minute of the video or audio, up to the limits named below.",
+		"Render a template $0.10 a minute, from $0.05 to $2.00 for a run",
+		"Transcribe a source A recording of up to 2 hours $0.0125 a minute, from $0.01 to $1.50 for a run",
+		"Narrate text Up to 400 characters $0.05",
+		"A price a minute counts every second of the finished video or audio, or of the recording that was transcribed, rounded up to a whole cent. A run without a length, such as an image, costs the lowest price shown.",
+		"What is never charged",
+	]);
+	assert.doesNotMatch(pricesPage(PRICES), /minute/i, "nothing of it while each run has one price");
+	for (const locale of LOCALES) {
+		const there = pricesPage(timed, locale);
+		for (const micros of [100_000, 50_000, 2_000_000, 12_500, 10_000, 1_500_000]) assert.ok(there.includes(workflowUsd(micros)), `${locale} ${workflowUsd(micros)}`);
+		assert.ok(there.includes("Acme Video") && !/\{\w+\}|Action Editor/.test(there), locale);
+		if (locale === "fr") assert.ok(!/\b(de|que) Acme Video/i.test(there), there);
+	}
 });
 
 test("the price page in every language names the limits a paid run has", () => {

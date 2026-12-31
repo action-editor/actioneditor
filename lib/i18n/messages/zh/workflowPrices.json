@@ -4,11 +4,13 @@
 	"description": "HighLevel 工作流步骤在 {site} 自己的机器和 AI 上运行时的价格。",
 	"notOffered": "本站不提供付费运行。工作流步骤在你自己连接的机器和 AI 密钥上运行，{site} 不收取费用。",
 	"intro": "HighLevel 工作流步骤可以在 {site} 自己的机器和 AI 上运行。每次完成的运行只收一个价格，不论长短，以下方列出的上限为限。HighLevel 从为该地点付费的钱包中扣款。",
+	"introMinute": "HighLevel 工作流步骤可以在 {site} 自己的机器和 AI 上运行。完成的运行按一个价格收费，或按视频或音频的每分钟收费，以下方列出的上限为限。HighLevel 从为该地点付费的钱包中扣款。",
 	"caption": "每次完成的运行的价格（美元）",
 	"step": "步骤",
 	"price": "价格",
 	"withOwnKey": "使用你自己的 AI 密钥：{price}",
 	"withSiteAi": "使用 {site} 的 AI：{price}",
+	"minuteNote": "按分钟计价时，成品视频或音频、或被转写的录音的每一秒都计入，金额向上取整到美分。没有时长的运行（例如图片）按所示的最低价格收费。",
 	"upTo": {
 		"transcribe": "最长 2 小时的录音或视频",
 		"voice": "最多 400 个字符",

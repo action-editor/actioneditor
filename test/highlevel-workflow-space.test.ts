@@ -348,7 +348,25 @@ const connected = (machine = SPACE, quietSince?: number) => {
 const spaceMachine = (over: Row = {}): Row => ({ instance_id: SPACE, provider: "hf_space", status: "ready", enabled: true, last_seen_at: iso(NOW - 5_000), ...over });
 const byId = (tables: Tables) => Object.fromEntries(tables.mcp_jobs.map((j) => [j.id, j]));
 
+test("a step is not refused for want of an address while this server could not read its settings: the address may be one of them", async () => {
+	const { loadBackendRows } = await import("../integrations/highlevel-workflows/backend-store");
+	const db = fakeTables({ ghl_workflow_backends: [await sealedConnection("huggingface", {})] }).client;
+	const wait = async () => (await loadBackendRows(db, "co1", "loc1"))[0].wait;
+	const address = process.env.WORKER_APP_BASE_URL;
+	delete process.env.WORKER_APP_BASE_URL;
+	try {
+		assert.deepEqual([siteSettingsLoaded(), await wait()], [false, undefined]);
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
+		assert.match(String(await wait()), /until its owner sets PUBLIC_APP_URL/);
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, address: "https://video.example.com" });
+		assert.equal(await wait(), undefined);
+	} finally {
+		process.env.WORKER_APP_BASE_URL = address;
+	}
+});
+
 test("a stamped job waits for its sleeping Space and wakes it; after 20 minutes it fails, never handed to our boxes", async () => {
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
 	const { sweepWorkflowSpaceJobs, SPACE_START_WAIT_MS } = await import("../integrations/highlevel-workflows/space");
 	const tables: Tables = {
 		mcp_jobs: [
@@ -392,6 +410,7 @@ test("a Space that was told to be quiet is up: nobody restarts it for a step tha
 });
 
 test("no scope's long line hides the waiting steps of another scope's Space", async () => {
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
 	const { sweepWorkflowSpaceJobs, SPACE_START_WAIT_MS } = await import("../integrations/highlevel-workflows/space");
 	const other = workflowMachineId("company", "co2");
 	const tables: Tables = {
@@ -682,23 +701,6 @@ test("named keys: each has its own Space, machine, sealed token and saved-files 
 });
 
 // The last one in this file: the settings, once read, stay so.
-test("a step is not refused for want of an address while this server could not read its settings: the address may be one of them", async () => {
-	const { loadBackendRows } = await import("../integrations/highlevel-workflows/backend-store");
-	const db = fakeTables({ ghl_workflow_backends: [await sealedConnection("huggingface", {})] }).client;
-	const wait = async () => (await loadBackendRows(db, "co1", "loc1"))[0].wait;
-	const address = process.env.WORKER_APP_BASE_URL;
-	delete process.env.WORKER_APP_BASE_URL;
-	try {
-		assert.deepEqual([siteSettingsLoaded(), await wait()], [false, undefined]);
-		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
-		assert.match(String(await wait()), /until its owner sets PUBLIC_APP_URL/);
-		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, address: "https://video.example.com" });
-		assert.equal(await wait(), undefined);
-	} finally {
-		process.env.WORKER_APP_BASE_URL = address;
-	}
-});
-
 /** Hugging Face with an account for each token; `pause` is what it answers to a pause. */
 function hfAccounts(accounts: Record<string, string>, pause = 200) {
 	const calls: Call[] = [];

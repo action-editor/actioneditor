@@ -122,6 +122,8 @@
 	"paidPrice_clips": "Generar ideas de clips",
 	"paidPrice_translate": "Traducir un texto, por cada idioma",
 	"paidPricePlusAi": "{machine}, más {ai} por la IA de {site}",
+	"paidPriceMinute": "{price} por minuto, de {least} a {most} por ejecución",
+	"paidMinuteNote": "Un precio por minuto se aplica a cada minuto del video o audio terminado, o de la grabación que se transcribe. Mientras una ejecución así está en curso, su precio más alto cuenta para el tope.",
 	"paidBeforeMarkup": "El tope y los importes son precios de {site}, antes del recargo que la agencia añada en HighLevel. Aparte, HighLevel cobra su propia tarifa por un paso premium del flujo de trabajo.",
 	"paidWaiting": "Como máximo 100 ejecuciones de pago de una ubicación pueden esperar a la vez. Para una lista grande, pon un paso Drip antes del paso de pago.",
 	"paidReinstall": "Una ubicación que instaló {site} antes de que se ofrecieran las ejecuciones de pago debe reinstalarlo una vez para que HighLevel permita los cargos. Eso borra las claves y los disparadores de flujos de trabajo de esa ubicación: anótalos antes. Si se desinstala para toda la agencia, también se desactivan las ejecuciones de pago y se borran las claves y las máquinas propias de la agencia; el tope mensual se conserva.",

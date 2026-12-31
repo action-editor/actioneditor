@@ -18,6 +18,7 @@ import { test } from "node:test";
 import { machineMayServeUser } from "../lib/fleet/machine-owner";
 import {
 	isWorkflowPoolId,
+	keyedScopeId,
 	machineInWorkflowTarget,
 	WORKFLOW_HOUSE,
 	workflowJobAllowed,
@@ -25,6 +26,10 @@ import {
 	workflowMachineOf,
 	workflowPoolId,
 } from "../lib/fleet/workflow-stamp";
+import type { PaidAccounts } from "../lib/site/paid-accounts";
+import { fakeTables } from "./helpers/fake-tables";
+import { paidRun, playPaidRuns } from "./helpers/paid-runs-db";
+import { isLike } from "./helpers/workflow-db";
 
 const require = createRequire(import.meta.url);
 
@@ -190,7 +195,7 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>, unread: strin
 			is: (c: string, v: unknown) => (filters.push((r) => (get(r, c) ?? null) === v), q),
 			not: (c: string, op: string, v: unknown) =>
 				(filters.push(op === "in" ? (r) => !String(v).replace(/^\(|\)$/g, "").split(",").includes(String(get(r, c))) : (r) => get(r, c) != null), q),
-			like: (c: string, pattern: string) => (filters.push((r) => String(get(r, c) ?? "").startsWith(pattern.replace(/%$/, ""))), q),
+			like: (c: string, pattern: string) => (filters.push((r) => isLike(get(r, c), pattern)), q),
 			order: (by: string, o?: { ascending?: boolean }) => (sorts.push({ by, up: o?.ascending !== false }), q),
 			limit: (n: number) => ((most = Math.min(n, 1000)), q),
 			update: (p: Record<string, unknown>) => ((patch = p), q),
@@ -904,8 +909,108 @@ test("a pool whose key cannot be opened for five minutes fails its waiting steps
 	assert.match(details().note, /could not be read/);
 });
 
+test("this site's own pool keeps no machine ready while paid runs are switched off, and still serves a run that was started", async () => {
+	const { runWorkflowPools } = await import("../integrations/highlevel-workflows/pool");
+	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot, siteSettingsLoaded } = await import("../lib/site/settings");
+	const OURS = workflowPoolId("clore", "editor", "company", WORKFLOW_HOUSE);
+	const paidRuns = (on: boolean) => setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: on });
+	/** What one pass does for this site's pool and an agency's, each with "Keep ready" 1. */
+	const pass = async (tables: { worker_instances?: Record<string, unknown>[]; mcp_jobs?: Record<string, unknown>[] } = {}) => {
+		const did: string[] = [];
+		const db = fakeDb({
+			ghl_workflow_backends: [await sealedBackend("clore", { keep: "1", max: "2" }, WORKFLOW_HOUSE), await sealedBackend("clore", { keep: "1", max: "2" })],
+			worker_instances: [],
+			mcp_jobs: [],
+			...tables,
+		});
+		await runWorkflowPools(db, NOW, {
+			rentClore: async (_db: unknown, o: { pool: string }) => (did.push(`rented ${o.pool}`), { instanceId: `${o.pool}-new` }),
+			cancelClore: async (_db: unknown, m: { instance_id: string }) => void did.push(`cancelled ${m.instance_id}`),
+		} as never);
+		// The two pools are kept up side by side.
+		return did.sort();
+	};
+	assert.equal(siteSettingsLoaded(), false);
+	assert.deepEqual(await pass(), [`rented ${POOL}`, `rented ${OURS}`].sort(), "before the settings are read, the switch is not known to be off");
+	paidRuns(true);
+	assert.deepEqual(await pass(), [`rented ${POOL}`, `rented ${OURS}`].sort());
+	paidRuns(false);
+	assert.deepEqual(await pass(), [`rented ${POOL}`]);
+	const ready = [upMachine(`${OURS}-a`), upMachine(`${POOL}-a`)];
+	assert.deepEqual(await pass({ worker_instances: ready }), [`cancelled ${OURS}-a`], "nor is one kept that is up");
+	assert.deepEqual(await pass({ worker_instances: ready, mcp_jobs: [stepJob("runs", OURS, { on: `${OURS}-a` })] }), []);
+	assert.deepEqual(await pass({ mcp_jobs: [stepJob("waits", OURS)] }), [`rented ${POOL}`, `rented ${OURS}`].sort(), "one for a run that waits");
+});
+
+test("an account of this site's own that its owner switched off keeps no machine and rents none; its other accounts and an agency's go on", async () => {
+	const { runWorkflowPools } = await import("../integrations/highlevel-workflows/pool");
+	const { seal } = await import("../lib/credentials/seal");
+	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } = await import("../lib/site/settings");
+	const KEY = "aaaaaaaaaa";
+	const further = keyedScopeId(WORKFLOW_HOUSE, KEY);
+	const [OURS, OURS_2] = [WORKFLOW_HOUSE, further].map((id) => workflowPoolId("clore", "editor", "company", id));
+	/** Whose pools one pass keeps, each with "Keep ready" 1 and one machine up, or none. */
+	const pass = async (off: string[], up: string[]) => {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: true, workflowPaidAccounts: { rules: Object.fromEntries(off.map((ref) => [ref, { off: true as const }])) } });
+		const did: string[] = [];
+		const second = { ...(await sealedBackend("clore", { keep: "1", max: "2" }, WORKFLOW_HOUSE)), key_id: KEY, secret_sealed: seal("ghl-workflow-backends", `company:${further}:clore`, "clore-key") };
+		const db = fakeDb({
+			ghl_workflow_backends: [await sealedBackend("clore", { keep: "1", max: "2" }, WORKFLOW_HOUSE), second, await sealedBackend("clore", { keep: "1", max: "2" })],
+			worker_instances: up.map((pool) => upMachine(`${pool}-a`)),
+			mcp_jobs: [],
+		});
+		await runWorkflowPools(db, NOW, {
+			rentClore: async (_db: unknown, o: { pool: string }) => (did.push(`rented ${o.pool}`), { instanceId: `${o.pool}-new` }),
+			cancelClore: async (_db: unknown, m: { instance_id: string }) => void did.push(`cancelled ${m.instance_id}`),
+		} as never);
+		return did.sort();
+	};
+	const all = [OURS, OURS_2, POOL];
+	assert.deepEqual(await pass([], []), all.map((pool) => `rented ${pool}`).sort());
+	assert.deepEqual(await pass([], all), []);
+	assert.deepEqual([await pass(["clore"], []), await pass(["clore"], all)], [[OURS_2, POOL].map((pool) => `rented ${pool}`).sort(), [`cancelled ${OURS}-a`]]);
+	assert.deepEqual([await pass([`clore:${KEY}`], []), await pass([`clore:${KEY}`], all)], [[OURS, POOL].map((pool) => `rented ${pool}`).sort(), [`cancelled ${OURS_2}-a`]]);
+});
+
+test("an account of this site's own at which no run can start keeps no machine ready, and still serves the steps it has", async () => {
+	const { runWorkflowPools } = await import("../integrations/highlevel-workflows/pool");
+	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } = await import("../lib/site/settings");
+	const OURS = workflowPoolId("clore", "editor", "company", WORKFLOW_HOUSE);
+	const ran = Array.from({ length: 3 }, (_, n) => paidRun({ id: `ran-${n}`, action: "render_template", status: "charged", machine_on: "clore", unit_micros: 100_000 }));
+	/** What one pass does for this site's pool and an agency's, each with "Keep ready" 1: with a machine up in both, and with none. */
+	const pass = async (saved: PaidAccounts | null, over: { up?: boolean; jobs?: Record<string, unknown>[]; unread?: string } = {}) => {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: true, workflowPaidAccounts: saved });
+		const did: string[] = [];
+		const connected = async (company: string) => ({ ...(await sealedBackend("clore", { keep: "1", max: "2" }, company)), key_id: "" });
+		const db = fakeTables({
+			ghl_workflow_backends: [await connected(WORKFLOW_HOUSE), { ...(await connected(WORKFLOW_HOUSE)), provider: "huggingface", details: {} }, await connected("co1")],
+			worker_instances: over.up ? [upMachine(`${OURS}-a`), upMachine(`${POOL}-a`)] : [],
+			mcp_jobs: over.jobs ?? [],
+			paid_runs: ran.map((r) => ({ ...r })),
+		});
+		playPaidRuns(db);
+		if (over.unread) delete db.rpc[over.unread];
+		await runWorkflowPools(db.client, NOW, {
+			clore: () => ({ myOrders: async () => [], cancelOrder: async () => {} }),
+			rentClore: async (_db: unknown, o: { pool: string }) => (did.push(`rented ${o.pool}`), { instanceId: `${o.pool}-new` }),
+			cancelClore: async (_db: unknown, m: { instance_id: string }) => void did.push(`cancelled ${m.instance_id}`),
+		} as never);
+		return did.sort();
+	};
+	const both = [`rented ${POOL}`, `rented ${OURS}`].sort();
+	const elsewhere = Object.fromEntries((["render", "transcribe", "voice", "copyMachine", "clipsMachine"] as const).map((job) => [job, ["huggingface"]]));
+	for (const [why, saved] of [["it had as many runs this month as it may", { rules: { clore: { runs: 3 } } }], ["every job keeps to other accounts", { jobs: elsewhere }]] as const) {
+		assert.deepEqual([await pass(saved as PaidAccounts), await pass(saved as PaidAccounts, { up: true })], [[`rented ${POOL}`], [`cancelled ${OURS}-a`]], why);
+		assert.deepEqual(await pass(saved as PaidAccounts, { jobs: [stepJob("waits", OURS)] }), both, `${why}: one for a step that waits there`);
+	}
+	assert.deepEqual([await pass({ rules: { clore: { runs: 4 } } }), await pass({ jobs: { render: ["huggingface"] } }), await pass(null)], [both, both, both], "a run can start there");
+	assert.deepEqual(await pass({ rules: { clore: { runs: 3 } } }, { unread: "paid_account_load" }), both, "while it is not known how many it had, nothing changes");
+});
+
 test("a step no machine took: the ones who connected Clore read what to do, a customer of this site's own machines that nothing was charged", async () => {
 	const { KEY_LOST_MS, runWorkflowPools, POOL_JOB_WAIT_MS } = await import("../integrations/highlevel-workflows/pool");
+	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } = await import("../lib/site/settings");
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
 	const deps = { mediaReady: async () => false, rentClore: async () => ({ error: "nothing fits" }), cancelClore: async () => true } as never;
 	const cases: Array<{ says: RegExp; details?: Record<string, string>; family?: "media"; sealed?: string; waitedMs?: number }> = [
 		{ says: /^Your Clore machines .* are being closed \(Clore was disconnected or the app was uninstalled\), so this step did not run/, details: { closing: "1" } },
@@ -940,39 +1045,6 @@ test("a step no machine took: the ones who connected Clore read what to do, a cu
 		assert.match(await failed("co1"), says);
 		assert.equal(await failed(WORKFLOW_HOUSE), "Action Editor's machines are not available right now. Nothing was charged.", String(says));
 	}
-});
-
-test("this site's own pool keeps no machine ready while paid runs are switched off, and still serves a run that was started", async () => {
-	const { runWorkflowPools } = await import("../integrations/highlevel-workflows/pool");
-	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot, siteSettingsLoaded } = await import("../lib/site/settings");
-	const OURS = workflowPoolId("clore", "editor", "company", WORKFLOW_HOUSE);
-	const paidRuns = (on: boolean) => setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: on });
-	/** What one pass does for this site's pool and an agency's, each with "Keep ready" 1. */
-	const pass = async (tables: { worker_instances?: Record<string, unknown>[]; mcp_jobs?: Record<string, unknown>[] } = {}) => {
-		const did: string[] = [];
-		const db = fakeDb({
-			ghl_workflow_backends: [await sealedBackend("clore", { keep: "1", max: "2" }, WORKFLOW_HOUSE), await sealedBackend("clore", { keep: "1", max: "2" })],
-			worker_instances: [],
-			mcp_jobs: [],
-			...tables,
-		});
-		await runWorkflowPools(db, NOW, {
-			rentClore: async (_db: unknown, o: { pool: string }) => (did.push(`rented ${o.pool}`), { instanceId: `${o.pool}-new` }),
-			cancelClore: async (_db: unknown, m: { instance_id: string }) => void did.push(`cancelled ${m.instance_id}`),
-		} as never);
-		// The two pools are kept up side by side.
-		return did.sort();
-	};
-	assert.equal(siteSettingsLoaded(), false);
-	assert.deepEqual(await pass(), [`rented ${POOL}`, `rented ${OURS}`].sort(), "before the settings are read, the switch is not known to be off");
-	paidRuns(true);
-	assert.deepEqual(await pass(), [`rented ${POOL}`, `rented ${OURS}`].sort());
-	paidRuns(false);
-	assert.deepEqual(await pass(), [`rented ${POOL}`]);
-	const ready = [upMachine(`${OURS}-a`), upMachine(`${POOL}-a`)];
-	assert.deepEqual(await pass({ worker_instances: ready }), [`cancelled ${OURS}-a`], "nor is one kept that is up");
-	assert.deepEqual(await pass({ worker_instances: ready, mcp_jobs: [stepJob("runs", OURS, { on: `${OURS}-a` })] }), []);
-	assert.deepEqual(await pass({ mcp_jobs: [stepJob("waits", OURS)] }), [`rented ${POOL}`, `rented ${OURS}`].sort(), "one for a run that waits");
 });
 
 test("a Clore machine is retired only when Clore confirmed the cancel, or no longer lists the order", async () => {

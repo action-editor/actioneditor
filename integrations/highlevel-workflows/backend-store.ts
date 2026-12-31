@@ -27,11 +27,14 @@ import { missingForMachines, noMachinesYet } from "@/lib/fleet/own-cloud";
 import { keyedScopeId, splitKeyedScopeId, WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
 import { ownKeyProvider } from "@/lib/llm/own-keys/providers";
 import { PublicUrlRefused, requestPublicUrl } from "@/lib/rss/public-url";
-import { siteSettingsLoaded } from "@/lib/site/settings";
+import { accountRef } from "@/lib/site/paid-accounts";
+import { HIGHLEVEL_WAY } from "@/lib/site/paid-ways";
+import { refreshSiteSettings, siteSettings, siteSettingsLoaded } from "@/lib/site/settings";
+import type { WorkflowPriceKey } from "@/lib/site/workflow-paid";
 import { type BackendProvider, type BackendRow, FORWARDED_HEADER, MACHINE_PROVIDERS } from "./backends";
 import { WORKFLOW_SECRET_HEADER_NAME } from "./modules";
-import { atMonthlyCap, HOUSE_AI, type HouseRow, spendMonthOf } from "./paid";
-import { beginAiCall, endAiCall } from "./paid-store";
+import { HOUSE_AI, type House, type HouseRow, houseAccounts, houseOf, PAID_AI_LOST_ANSWER, spendMonthOf } from "./paid";
+import { beginAiCall, endAiCall, noteAiAccount, paidAccountLoad } from "./paid-store";
 
 const PURPOSE = "ghl-workflow-backends";
 const FORWARD_TIMEOUT_MS = 25_000;
@@ -44,6 +47,11 @@ export interface BackendScope {
 
 /** This site's own connections, which only paid runs use (paid.ts). The site's owner keeps them in /admin → Paid workflow runs. */
 export const HOUSE_SCOPE: BackendScope = { scope: "company", id: WORKFLOW_HOUSE };
+
+/** One of them: the first at its provider, or a further account by its key id (lib/site/paid-accounts.ts). */
+export function houseScope(keyId?: string | null): BackendScope {
+	return { ...HOUSE_SCOPE, id: keyedScopeId(HOUSE_SCOPE.id, keyId) };
+}
 
 type ScopedQuery<Q> = { eq(column: string, value: string): Q; is(column: string, value: null): Q };
 
@@ -149,9 +157,10 @@ interface StoredRow {
 	status: BackendView["status"];
 	message: string | null;
 	updated_at: string;
+	set_by: string | null;
 }
 
-const STORED_COLUMNS = "company_id, location_id, key_id, key_name, provider, secret_sealed, details, account_name, hint, status, message, updated_at";
+const STORED_COLUMNS = "company_id, location_id, key_id, key_name, provider, secret_sealed, details, account_name, hint, status, message, updated_at, set_by";
 
 async function loadStored(supabase: SupabaseClient, companyId: string | null, locationId: string): Promise<StoredRow[]> {
 	const filters = [`location_id.eq.${locationId}`];
@@ -220,18 +229,24 @@ export async function loadBackendViews(
 }
 
 /**
- * This site's own connections for paid runs, as a step needs them: without its machines while they could not work
- * for it (missingForMachines), so they are not offered and nothing is put aside for them. Throws when they cannot be read.
+ * This site's own accounts for paid runs that are sold in one way, as a step needs them: without its machines while they
+ * could not work for it (missingForMachines), so they are not offered and nothing is put aside for them. `stored`: the
+ * rows they were made of, in the same places. Throws when they, or what the site's owner set for them, cannot be read.
  */
-export async function loadHouseRows(supabase: SupabaseClient): Promise<HouseRow[]> {
-	const stored = await loadHouseStored(supabase);
-	const rows = missingForMachines().length > 0 ? stored.filter((r) => !MACHINE_PROVIDERS.includes(r.provider)) : stored;
-	return rows.map((r) => ({
-		provider: r.provider,
-		status: r.status,
-		model: r.details?.[DEFAULT_MODEL_DETAIL] || null,
-		capped: atMonthlyCap(r.details),
-	}));
+async function readHouse(supabase: SupabaseClient, way: string): Promise<{ house: House; stored: StoredRow[] }> {
+	await refreshSiteSettings();
+	// By the defaults, which are all a new server has until its first read, an account that is switched off would be used.
+	if (!siteSettingsLoaded()) throw new Error("the site's settings could not be read");
+	const saved = siteSettings().workflowPaidAccounts;
+	const there = await loadHouseStored(supabase);
+	const stored = missingForMachines().length > 0 ? there.filter((r) => !MACHINE_PROVIDERS.includes(r.provider)) : there;
+	const accounts = stored.map((r) => ({ ...r, keyId: r.key_id }));
+	const limited = accounts.some((a) => saved?.rules?.[accountRef(a.provider, a.keyId)]?.runs !== undefined);
+	return { house: houseOf(accounts, limited ? await paidAccountLoad(supabase) : null, saved, way), stored };
+}
+
+export async function loadHouse(supabase: SupabaseClient, way: string = HIGHLEVEL_WAY): Promise<House> {
+	return (await readHouse(supabase, way)).house;
 }
 
 /** The same as /admin shows them: hints and statuses, never a key. */
@@ -239,10 +254,19 @@ export async function loadHouseViews(supabase: SupabaseClient): Promise<BackendV
 	return asViews(supabase, await loadHouseStored(supabase), null);
 }
 
+/** The names of all that are connected (accountRef), also while this site's machines could not work. */
+export async function houseRefs(supabase: SupabaseClient): Promise<Set<string>> {
+	return new Set((await loadHouseStored(supabase)).map((r) => accountRef(r.provider, r.key_id)));
+}
+
+/** Every one of them, oldest first. */
 async function loadHouseStored(supabase: SupabaseClient): Promise<StoredRow[]> {
-	let q = supabase.from("ghl_workflow_backends").select(STORED_COLUMNS);
-	q = onlyScope(q, HOUSE_SCOPE);
-	const { data, error } = await q;
+	const { data, error } = await supabase
+		.from("ghl_workflow_backends")
+		.select(STORED_COLUMNS)
+		.eq("company_id", WORKFLOW_HOUSE)
+		.is("location_id", null)
+		.order("created_at", { ascending: true });
 	if (error) throw new Error(`workflow backends of this site: ${error.message}`);
 	return (data ?? []) as StoredRow[];
 }
@@ -281,6 +305,8 @@ const SHOWN_DETAILS: ReadonlySet<string> = new Set([
 	"mediaRentError",
 	"mediaCancelError",
 	"otherAccountNote",
+	// When one of this site's own last lost a run by being late (house.ts).
+	"lateAt",
 	...WORKFLOW_KEY_JOBS.map(workflowModelDetail),
 ]);
 
@@ -534,28 +560,24 @@ export function workflowKeyLabel(ref: WorkflowKeyRef): string | null {
 	return isHouseKeyRef(ref) ? null : PROVIDER_LABEL[ref.provider];
 }
 
-type ScopeKeyRow = {
-	company_id: string | null;
-	location_id: string | null;
-	key_id: string;
-	provider: string;
-	secret_sealed: string;
-	details: Record<string, string> | null;
-	status: string;
-	set_by: string | null;
-};
+type ScopeKeyRow = Pick<StoredRow, "company_id" | "location_id" | "key_id" | "provider" | "secret_sealed" | "details" | "status" | "set_by">;
 
-/** One scope's AI key and the model it writes this job with; OwnKeyAccountError "no_key" when the connection is gone. */
-async function openScopeKey(
-	supabase: SupabaseClient,
-	ref: WorkflowKeyRef,
-	job: WorkflowKeyJob | null,
-): Promise<{ key: string; model: string; row: ScopeKeyRow }> {
-	let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, key_id, provider, secret_sealed, details, status, set_by").eq("provider", ref.provider);
-	q = onlyScope(q, ref);
-	const { data, error } = await q.maybeSingle();
-	if (error) throw new OwnKeyAccountError("unavailable", "The workflow's AI key could not be read.");
-	const row = data as ScopeKeyRow | null;
+interface OpenKey {
+	key: string;
+	model: string;
+	row: ScopeKeyRow;
+}
+
+/** One scope's AI key and the model it writes this job with; OwnKeyAccountError "no_key" when the connection is gone. `known`: its row, when it was read already. */
+async function openScopeKey(supabase: SupabaseClient, ref: WorkflowKeyRef, job: WorkflowKeyJob | null, known?: ScopeKeyRow): Promise<OpenKey> {
+	let row: ScopeKeyRow | null = known ?? null;
+	if (!row) {
+		let q = supabase.from("ghl_workflow_backends").select("company_id, location_id, key_id, provider, secret_sealed, details, status, set_by").eq("provider", ref.provider);
+		q = onlyScope(q, ref);
+		const { data, error } = await q.maybeSingle();
+		if (error) throw new OwnKeyAccountError("unavailable", "The workflow's AI key could not be read.");
+		row = data as ScopeKeyRow | null;
+	}
 	if (!row) throw new OwnKeyAccountError("no_key", `The ${PROVIDER_LABEL[ref.provider]} key this workflow used was removed.`);
 	if (row.status === "needs_reconnect") throw new OwnKeyAccountError("key_refused", `The ${PROVIDER_LABEL[ref.provider]} key needs connecting again.`);
 	const key = await openRowSecret(supabase, row);
@@ -596,9 +618,11 @@ export function aiServiceFailed(e: unknown): boolean {
 	return said instanceof OwnKeyAccountError && said.code !== "rate_limited";
 }
 
-/** The model a scope's key writes this job with, for the job runner's step. */
-export async function workflowKeyModel(supabase: SupabaseClient, ref: WorkflowKeyRef, job: WorkflowKeyJob = "contentWriting"): Promise<string> {
-	return (await openScopeKey(supabase, ref, job)).model;
+/** Whose key writes this job, and with which model, for the job runner's step. This site's own: the first of its accounts, though another may answer (askHouse). */
+export async function workflowKeyModel(supabase: SupabaseClient, ref: WorkflowKeyRef, job: WorkflowKeyJob = "contentWriting"): Promise<{ provider: WorkflowKeyRef["provider"]; model: string }> {
+	if (!isHouseKeyRef(ref)) return { provider: ref.provider, model: (await openScopeKey(supabase, ref, job)).model };
+	const [first] = await houseKeys(supabase, ref, job);
+	return { provider: first.ref.provider, model: first.model };
 }
 
 /** The models a scope's key can use, newest first, for the settings page's choice per job. */
@@ -627,11 +651,12 @@ export async function setScopeModel(supabase: SupabaseClient, ref: WorkflowKeyRe
 	return upError ? upError.message : null;
 }
 
-/** Choose the one model this site's own key writes paid runs with; null: the key is not used. An error message, or null. */
-export async function setHouseModel(supabase: SupabaseClient, provider: BackendProvider, model: string | null): Promise<string | null> {
+/** Choose the one model a key of this site's own writes paid runs with; null: the key is not used. An error message, or null. */
+export async function setHouseModel(supabase: SupabaseClient, provider: BackendProvider, keyId: string, model: string | null): Promise<string | null> {
 	if (!HOUSE_AI.includes(provider)) return "Only AI keys have models to choose.";
+	const scope = houseScope(keyId);
 	let q = supabase.from("ghl_workflow_backends").select("details").eq("provider", provider);
-	q = onlyScope(q, HOUSE_SCOPE);
+	q = onlyScope(q, scope);
 	const { data, error } = await q.maybeSingle();
 	if (error) return error.message;
 	if (!data) return "Connect the key first.";
@@ -640,35 +665,129 @@ export async function setHouseModel(supabase: SupabaseClient, provider: BackendP
 	else delete details[DEFAULT_MODEL_DETAIL];
 	const { error: upError } = await onlyScope(
 		supabase.from("ghl_workflow_backends").update({ details, updated_at: new Date().toISOString() }).eq("provider", provider),
-		HOUSE_SCOPE,
+		scope,
 	);
 	return upError ? upError.message : null;
 }
 
+/** The kind of work, which picks the model, and the queued job it is for, if any. */
+type KeyWork = { job: WorkflowKeyJob; jobId?: string | null };
+
 /**
- * One answer through an agency's or a location's own AI key. Throws
- * OwnKeyAccountError, as completeForUser does, so the job runner's waits and
- * retries treat both alike. A refused key is marked to connect again.
- *
- * Through this site's own key (a paid run), the question is counted on the run's row before it is
- * asked, and refused once the run used what one run may (paid.ts PAID_AI_LIMITS).
+ * One answer through an agency's or a location's own AI key, or for a paid run through one of this
+ * site's own (askHouse). Throws OwnKeyAccountError, as completeForUser does, so the job runner's
+ * waits and retries treat both alike. A refused key is marked to connect again.
  */
 export async function completeWithWorkflowKey(
 	supabase: SupabaseClient,
 	ref: WorkflowKeyRef,
 	request: OwnKeyRequest,
 	signal?: AbortSignal,
-	/** The kind of work, which picks the model, and the queued job it is for, if any. */
-	work: { job: WorkflowKeyJob; jobId?: string | null } = { job: "contentWriting" },
+	work: KeyWork = { job: "contentWriting" },
 ): Promise<OwnKeyCompletion> {
-	const { key, model, row } = await openScopeKey(supabase, ref, work.job);
+	if (isHouseKeyRef(ref)) return askHouse(supabase, ref, request, signal, work);
+	return ask(supabase, ref, await openScopeKey(supabase, ref, work.job), request, signal, work);
+}
+
+/** What each kind of writing is priced as in a paid run. */
+const HOUSE_JOBS: Record<WorkflowKeyJob, WorkflowPriceKey> = { clipping: "clipsAi", contentWriting: "copyAi", translation: "translateAi" };
+
+/** When the service of an account last did not work, by accountRef. For a while it is asked after the others: each run would wait for it first. */
+const failedAt = new Map<string, number>();
+const FAILED_LATELY_MS = 2 * 60_000;
+
+/** Forget which accounts did not work (tests). */
+export function forgetFailedAccounts(): void {
+	failedAt.clear();
+}
+
+/** This site's own keys for a job of a paid run, in the order they are asked. Throws when there is none. */
+async function houseKeys(supabase: SupabaseClient, ref: WorkflowKeyRef, job: WorkflowKeyJob): Promise<Array<OpenKey & { ref: WorkflowKeyRef; account: string }>> {
+	const part = HOUSE_JOBS[job];
+	let read: Awaited<ReturnType<typeof readHouse>>;
+	try {
+		read = await readHouse(supabase, ref.way ?? HIGHLEVEL_WAY);
+	} catch (e) {
+		throw Object.assign(new OwnKeyAccountError("unavailable", "This site's AI accounts could not be read."), { cause: e });
+	}
+	const { house, stored } = read;
+	const nameOf = (a: HouseRow) => accountRef(a.provider, a.keyId);
+	const rows = [...house.rows];
+	let accounts = houseAccounts(part, house, true);
+	// An account that takes no new run still finishes those it was given when they began.
+	const began = ref.charge && rows.some((r) => r.model && !accounts.includes(r)) ? await aiAccountOf(supabase, ref.charge) : null;
+	const i = rows.findIndex((r) => nameOf(r) === began);
+	if (i >= 0) {
+		// It has as many this month as it may, and this is one of them.
+		rows[i] = { ...rows[i], capped: false };
+		accounts = houseAccounts(part, { ...house, rows }, true);
+		// Switched off since, or kept for something else: only when no other can.
+		if (!accounts.includes(rows[i])) accounts.push(...houseAccounts(part, { ...house, rows: [rows[i]], saved: null }));
+	}
+	const lately = (a: HouseRow) => Number(Date.now() - (failedAt.get(nameOf(a)) ?? 0) < FAILED_LATELY_MS);
+	accounts.sort((a, b) => lately(a) - lately(b));
+	const keys = [];
+	let problem: unknown = null;
+	for (const account of accounts) {
+		const own: WorkflowKeyRef = { ...ref, id: houseScope(account.keyId).id, provider: account.provider as WorkflowKeyRef["provider"] };
+		try {
+			keys.push({ ...(await openScopeKey(supabase, own, job, stored[rows.indexOf(account)])), ref: own, account: nameOf(account) });
+		} catch (e) {
+			problem = e;
+		}
+	}
+	if (keys.length === 0) throw problem ?? new OwnKeyAccountError("no_key", "No AI account is there for paid runs.");
+	return keys;
+}
+
+/** Which account writes a run, by the run: a write less for each of its questions. */
+const wrote = new Map<string, string>();
+
+async function aiAccountOf(supabase: SupabaseClient, run: string): Promise<string | null> {
+	const known = wrote.get(run);
+	if (known) return known;
+	const { data } = await supabase.from("paid_runs").select("ai_on").eq("id", run).maybeSingle();
+	return (data as { ai_on?: string | null } | null)?.ai_on ?? null;
+}
+
+/**
+ * One answer for a paid run through this site's own AI accounts: the first in the owner's order, and the next one when
+ * the service of the one before did not work (aiServiceFailed). A question is counted on the run's row before each is
+ * asked, and refused once the run used what one run may (paid.ts PAID_AI_LIMITS).
+ */
+async function askHouse(supabase: SupabaseClient, ref: WorkflowKeyRef, request: OwnKeyRequest, signal: AbortSignal | undefined, work: KeyWork): Promise<OwnKeyCompletion> {
+	let failure: unknown;
+	for (const { account, ref: own, ...open } of await houseKeys(supabase, ref, work.job)) {
+		try {
+			const answer = await ask(supabase, own, open, request, signal, work);
+			failedAt.delete(account);
+			if (ref.charge && wrote.get(ref.charge) !== account) {
+				if (wrote.size > 2_000) wrote.clear();
+				wrote.set(ref.charge, account);
+				await noteAiAccount(supabase, ref.charge, account);
+			}
+			return answer;
+		} catch (e) {
+			// Without a word of the provider's it was the run's row: it could not be read, or one run may ask no more. The next
+			// would find the same. When a service failed this question before, that service is to blame.
+			const itsRow = !(e as Error).cause;
+			if (itsRow && failure) throw failure;
+			if (signal?.aborted || itsRow || !aiServiceFailed(e)) throw e;
+			failedAt.set(account, Date.now());
+			failure = e;
+		}
+	}
+	throw failure;
+}
+
+async function ask(supabase: SupabaseClient, ref: WorkflowKeyRef, { key, model, row }: OpenKey, request: OwnKeyRequest, signal: AbortSignal | undefined, work: KeyWork): Promise<OwnKeyCompletion> {
 	const charge = isHouseKeyRef(ref) ? (ref.charge ?? "") : null;
 	if (charge !== null) {
 		const may = charge ? await beginAiCall(supabase, charge, request) : "no";
 		if (may === "unread") throw new OwnKeyAccountError("unavailable", "The paid run could not be read.");
 		if (may === "no") throw new OwnKeyAccountError("rate_limited", "This run asked for as much as one paid run may.");
 	}
-	// Until the answer says how much it wrote: the most it can have, which is what a call that broke off counts as.
+	// Until the answer says how much it wrote: the most it can have.
 	let used = { input: 0, output: clampMaxTokens(request.maxTokens) + REASONING_HEADROOM_TOKENS };
 	try {
 		const answer = await ownKeyProvider(ref.provider).complete(key, model, request, signal);
@@ -680,6 +799,8 @@ export async function completeWithWorkflowKey(
 		if (e instanceof OwnKeyProviderError) {
 			// The provider refused or failed the call: it wrote nothing. Not so when it took too long (504), which may cost as much as an answer.
 			if (e.status >= 400 && e.status !== 504) used = { input: 0, output: 0 };
+			// Not reached, or it broke off. Mostly nothing was written; as the most, a run's few questions would leave no room for the next account's.
+			else if (e.status === 0) used = { input: 0, output: Math.min(used.output, PAID_AI_LOST_ANSWER) };
 			// An answer of no use is billed like any other, so it counts as one, whatever the provider says it wrote.
 			else if (e.wrote !== null) used = { input: 0, output: Math.max(1, e.wrote) };
 		}
@@ -707,7 +828,7 @@ async function recordWorkflowCall(
 	supabase: SupabaseClient,
 	ref: WorkflowKeyRef,
 	row: ScopeKeyRow,
-	work: { job: WorkflowKeyJob; jobId?: string | null },
+	work: KeyWork,
 	model: string,
 	answer: OwnKeyCompletion,
 ): Promise<void> {

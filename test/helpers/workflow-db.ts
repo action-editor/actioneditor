@@ -22,6 +22,12 @@ export interface DbHooks {
 
 const READ_ROWS = 1000;
 
+/** A value matched whole against a LIKE pattern: % is anything, also in the middle. */
+export function isLike(value: unknown, pattern: string): boolean {
+	const parts = pattern.split("%").map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"));
+	return value != null && new RegExp(`^${parts.join(".*")}$`, "s").test(String(value));
+}
+
 export function workflowDb(tables: Tables, hooks: DbHooks = {}) {
 	const get = (row: Row, column: string): unknown => {
 		const path = column.split(/->>?/);
@@ -73,7 +79,7 @@ export function workflowDb(tables: Tables, hooks: DbHooks = {}) {
 			in: (c: string, vs: readonly unknown[]) => where((r) => vs.includes(get(r, c))),
 			not: (c: string, op: string, v: unknown) =>
 				where(op === "in" ? (r) => !String(v).replace(/^\(|\)$/g, "").split(",").includes(String(get(r, c))) : (r) => get(r, c) !== v),
-			like: (c: string, pattern: string) => where((r) => String(get(r, c) ?? "").startsWith(pattern.replace(/%$/, ""))),
+			like: (c: string, pattern: string) => where((r) => isLike(get(r, c), pattern)),
 			order: (by: string, o?: { ascending?: boolean }) => (sorts.push({ by, up: o?.ascending !== false }), q),
 			limit: (n: number) => ((most = Math.min(n, READ_ROWS)), q),
 			maybeSingle: async () => {

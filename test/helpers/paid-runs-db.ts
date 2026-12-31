@@ -1,6 +1,6 @@
 /**
  * The database functions of paid runs, for tables in memory: the same rules in the same order as the SQL
- * (supabase/migrations: paid_runs), which test/sql/run.sh checks on a Postgres.
+ * (supabase/migrations: paid_runs, paid_accounts), which test/sql/run.sh checks on a Postgres.
  */
 import type { FakeTables } from "./fake-tables";
 
@@ -16,6 +16,7 @@ export function paidRun(over: Row): Row {
 	const now = new Date().toISOString();
 	return {
 		way: "highlevel", company_id: null, location_id: null, payer: null, user_id: null, machine: true, ai: false, job_id: null, call_key: null, units: 1, status: "held", ran: false,
+		minute_micros: null, least_micros: null, seconds: null, machine_on: null, ai_on: null,
 		counts_for: "all", attempts: 0, next_try_at: null, sent_at: null, meter_id: null, charge_id: null, error: null, ai_calls: 0, ai_input: 0, ai_output: 0, ai_open: 0, created_at: now, updated_at: now, charged_at: null, ...over,
 	};
 }
@@ -56,6 +57,35 @@ function holdStep(db: FakeTables, a: Row) {
 	});
 	rows.push(row);
 	return say(true, "ok", row);
+}
+
+/** hold_workflow_run */
+function holdRun(db: FakeTables, a: Row) {
+	const answer = holdStep(db, a);
+	const own = db.tables.paid_runs.find((r) => r.id === a.p_id && is(r, "held") && !r.job_id);
+	if (own) Object.assign(own, { minute_micros: a.p_minute, least_micros: a.p_least, machine_on: a.p_machine_on, ai_on: a.p_ai_on });
+	return answer;
+}
+
+/** paid_account_load */
+function accountLoad(db: FakeTables) {
+	const began = ms(`${new Date().toISOString().slice(0, 7)}-01`);
+	const load = new Map<string, { open: number; runs: number }>();
+	/** When the account that has this name now was connected. */
+	const since = (account: unknown) => {
+		const own = db.tables.ghl_workflow_backends?.find((b) => b.company_id === "house" && account === `${b.provider}${b.key_id ? `:${b.key_id}` : ""}`);
+		return own?.created_at ? ms(own.created_at) : Number.NEGATIVE_INFINITY;
+	};
+	for (const r of db.tables.paid_runs) {
+		for (const [account, machine] of [[r.machine_on, true], [r.ai_on, false]] as const) {
+			if (!account || (!is(r, "held") && ms(r.created_at) < began)) continue;
+			const of = load.get(String(account)) ?? { open: 0, runs: 0 };
+			if (machine && is(r, "held")) of.open += 1;
+			if (ms(r.created_at) >= Math.max(began, since(account)) && (!is(r, "released") || r.ran)) of.runs += 1;
+			load.set(String(account), of);
+		}
+	}
+	return [...load].map(([account, of]) => ({ account, ...of }));
 }
 
 /** paid_run_standing */
@@ -142,7 +172,8 @@ function settleRun(db: FakeTables, a: Row): true | null {
 }
 
 export function playPaidRuns(db: FakeTables): void {
-	db.rpc.hold_workflow_charge = (a) => holdStep(db, a);
+	db.rpc.hold_workflow_run = (a) => holdRun(db, a);
+	db.rpc.paid_account_load = () => accountLoad(db);
 	db.rpc.hold_paid_run = (a) => holdSold(db, a);
 	db.rpc.paid_way_state = (a) => wayState(db, a);
 	db.rpc.open_paid_way = (a) => openWay(db, a);

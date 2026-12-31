@@ -4,11 +4,13 @@
 	"description": "Cuánto cuestan los pasos de los flujos de trabajo de HighLevel cuando se ejecutan en las máquinas y la IA propias de {site}.",
 	"notOffered": "Este sitio no ofrece ejecuciones de pago. Los pasos de los flujos de trabajo se ejecutan en las máquinas y con las claves de IA que conectas tú, y {site} no cobra por ellos.",
 	"intro": "Un paso de un flujo de trabajo de HighLevel puede ejecutarse en las máquinas y la IA propias de {site}. Cada ejecución terminada tiene un solo precio, sea corta o larga, hasta los límites indicados abajo. HighLevel lo cobra a la billetera que paga por la ubicación.",
+	"introMinute": "Un paso de un flujo de trabajo de HighLevel puede ejecutarse en las máquinas y la IA propias de {site}. Una ejecución terminada tiene un solo precio, o un precio por cada minuto de video o audio, hasta los límites indicados abajo. HighLevel lo cobra a la billetera que paga por la ubicación.",
 	"caption": "Cuánto cuesta una ejecución terminada, en dólares estadounidenses",
 	"step": "Paso",
 	"price": "Precio",
 	"withOwnKey": "{price} con tu propia clave de IA",
 	"withSiteAi": "{price} con la IA de {site}",
+	"minuteNote": "Un precio por minuto cuenta cada segundo del video o audio terminado, o de la grabación transcrita, y se redondea al centavo superior. Una ejecución sin duración, como una imagen, cuesta el precio más bajo indicado.",
 	"upTo": {
 		"transcribe": "Una grabación de hasta 2 horas",
 		"voice": "Hasta 400 caracteres",

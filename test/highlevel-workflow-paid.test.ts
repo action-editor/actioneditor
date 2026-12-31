@@ -18,9 +18,15 @@ import {
 	anyPaidOffer,
 	atMonthlyCap,
 	chargeDescription,
+	type House,
+	type HouseRow,
+	houseHasMachines,
+	houseOf,
+	housePicks,
 	houseReady,
 	isPaidChoice,
 	PAID_AI_LIMITS,
+	PAID_AI_LOST_ANSWER,
 	PAID_FAILURES,
 	PAID_LIMITS,
 	PAID_REFUSALS,
@@ -33,11 +39,14 @@ import {
 import { beginAiCall, callKeyOf, endAiCall, finishCharge, loadPaidRule, type PaidCharge, releaseCharge } from "../integrations/highlevel-workflows/paid-store";
 import { cancelPaidCharge, retryPaidCharge, type SettleDeps, settlePaidRuns, stopPaidRun } from "../integrations/highlevel-workflows/settle";
 import type { LocationAccounts } from "../integrations/highlevel-workflows/store";
-import { isHouseMachineId, WORKFLOW_HOUSE, WORKFLOW_MACHINE_ARG, workflowMachineArgs, workflowMachineId, workflowMachineOf, workflowPoolId } from "../lib/fleet/workflow-stamp";
+import { isHouseMachineId, WORKFLOW_HOUSE, WORKFLOW_MACHINE_ARG, WORKFLOW_RUN_ARG, workflowMachineArgs, workflowMachineId, workflowMachineOf, workflowPoolId } from "../lib/fleet/workflow-stamp";
 import { isHouseKeyRef, WORKFLOW_KEY_ARG, workflowKeyArgs, workflowKeyRef } from "../lib/llm/own-keys/job-tools";
 import { DEFAULT_MODEL_DETAIL } from "../lib/llm/own-keys/workflow-models";
 import { SITE_SETTING_DEFAULTS, type SiteSettings, setSiteSettingsSnapshot } from "../lib/site/settings";
-import { microsFromUsd, parseWorkflowMeter, parseWorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
+import { type AccountKind, accountRef, kindOfJob, type PaidAccounts } from "../lib/site/paid-accounts";
+import { HIGHLEVEL_WAY } from "../lib/site/paid-ways";
+import { lengthInWords, microsFromUsd, parseWorkflowMeter, parseWorkflowPrices, priceOfLength, type WorkflowPriceKey, type WorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
+import { meterOfAction, parseWorkflowMeters, pricesWithMeter, wholeRunPrice, workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
 import { fakeRest } from "./helpers/fake-rest";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
 import { paidRun, playPaidRuns } from "./helpers/paid-runs-db";
@@ -161,6 +170,59 @@ test("prices and the meter: anything unknown or out of range is refused whole", 
 	for (const bad of [{ ...METER, id: "x" }, { ...METER, minMicros: 0 }, { ...METER, minMicros: 6_000_000 }, { id: METER.id }]) assert.equal(parseWorkflowMeter(bad), undefined, JSON.stringify(bad));
 });
 
+/** $0.10 a minute, from $0.05 to $2.00 a run. */
+const BY_MINUTE = { minute: 100_000, least: 50_000, most: 2_000_000 };
+
+test("a price by the minute: for a render, a transcript and a narration alone, with both ends", () => {
+	const all = { render: BY_MINUTE, transcribe: { ...BY_MINUTE, least: 2_000_000 }, voice: 50_000 };
+	assert.deepEqual(parseWorkflowPrices({ ...all, render: { ...BY_MINUTE, more: 1 } }), all, "only its three amounts are kept");
+	for (const bad of [
+		{ copyMachine: BY_MINUTE },
+		{ translateAi: BY_MINUTE },
+		{ render: { ...BY_MINUTE, least: 2_000_001 } },
+		{ render: { ...BY_MINUTE, minute: 0 } },
+		{ render: { ...BY_MINUTE, most: 200_000_001 } },
+		{ render: { minute: 100_000 } },
+		{ render: null },
+		{ render: [100_000, 50_000, 2_000_000] },
+	]) {
+		assert.equal(parseWorkflowPrices(bad), undefined, JSON.stringify(bad));
+	}
+});
+
+test("what a run costs by the minute: every second counts, up to a whole cent, between the least and the most", () => {
+	const cost = (seconds: number | null) => priceOfLength(BY_MINUTE, seconds);
+	assert.deepEqual([60, 90, 92.4, 600].map(cost), [100_000, 150_000, 160_000, 1_000_000]);
+	assert.deepEqual([36, 36.001, 42].map(cost), [60_000, 70_000, 70_000], "a cent once it is begun");
+	assert.deepEqual([null, 0, -5, Number.NaN, 0.04, 29].map(cost), Array(6).fill(50_000), "no length, or a very short one");
+	assert.deepEqual([1_200, 7_200, 86_400].map(cost), Array(3).fill(2_000_000));
+	assert.equal(priceOfLength({ minute: 5_000, least: 1_000, most: 1_000_000 }, 180), 20_000, "1.5 cents are 2");
+	assert.equal(priceOfLength({ minute: 5_000, least: 1_000, most: 12_345 }, 180), 12_345, "never more than the most");
+	assert.deepEqual([null, 0.4, 59.2, 60, 61, 3_725].map(lengthInWords), ["", "1 s", "1 min", "1 min", "1 min 1 s", "62 min 5 s"]);
+});
+
+test("a price by the minute among the others: both its ends are what a run can cost, and it is no price of a whole run", () => {
+	const prices: WorkflowPrices = { render: BY_MINUTE, voice: 50_000, copyMachine: 60_000, copyAi: 40_000 };
+	assert.deepEqual(workflowRunPrices(prices), [50_000, 60_000, 100_000, 2_000_000]);
+	assert.deepEqual([workflowRunPrices(prices, "render"), workflowRunPrices(prices, "copy"), workflowRunPrices(prices, "clips")], [[50_000, 2_000_000], [60_000, 100_000], []]);
+	assert.deepEqual(workflowPriceLines(prices).map((l) => [l.step, l.machine, l.ai]), [["render", BY_MINUTE, null], ["voice", 50_000, null], ["copy", 60_000, 40_000]]);
+	assert.deepEqual([wholeRunPrice("render", prices), wholeRunPrice("copy", prices), wholeRunPrice("translate", prices)], [null, 100_000, null], "asked before the run, when its length is not known");
+	assert.deepEqual(anyPaidOffer({ render: BY_MINUTE, voice: BY_MINUTE }), { machine: true, ai: false, kinds: ["render", "voice"], both: [] });
+});
+
+test("meters of single steps: theirs before the one for all, and a step with neither has no price to be offered at", () => {
+	const own = { ...METER, id: "meter-render-1" };
+	assert.deepEqual(parseWorkflowMeters({ render: { ...own, note: "x" } }), { render: own });
+	assert.equal(parseWorkflowMeters({}), null);
+	for (const bad of [{ rent: own }, { render_template: own }, { render: { ...own, id: "x" } }, { render: null }, [], "render"]) assert.equal(parseWorkflowMeters(bad), undefined, JSON.stringify(bad));
+	const both = { workflowPaidMeter: METER, workflowPaidMeters: { render: own } };
+	assert.deepEqual(["render_template", "narrate", "run_saved_call"].map((action) => meterOfAction(action, both)?.id), [own.id, METER.id, undefined]);
+	const single = { workflowPaidMeter: null, workflowPaidMeters: { render: own, copy: { ...METER, id: "meter-copy-1" } } };
+	assert.deepEqual(pricesWithMeter(PRICES, single), { render: PRICES.render, copyMachine: PRICES.copyMachine, copyAi: PRICES.copyAi });
+	assert.deepEqual([pricesWithMeter(PRICES, both), pricesWithMeter(null, both), pricesWithMeter(PRICES, { workflowPaidMeter: null, workflowPaidMeters: null })], [PRICES, null, null]);
+	assert.equal(pricesWithMeter({ voice: 1 }, single), null);
+});
+
 test("only a step that says so is paid, and only for what its action needs", () => {
 	assert.ok(isPaidChoice("paid") && isPaidChoice(" Paid ") && isPaidChoice({ value: "paid" }));
 	for (const not of ["auto", "", null, undefined, "company:clore", ["paid"]]) assert.equal(isPaidChoice(not), false, String(not));
@@ -184,9 +246,12 @@ test("the offer is what has a price; AI for captions and ideas only with a machi
 	assert.deepEqual(anyPaidOffer(PRICES), { machine: true, ai: true, kinds: ["writing", "render", "voice"], both: ["write_social_copy", "generate_clip_ideas"] });
 	assert.deepEqual(anyPaidOffer({ copyMachine: 1, clipsMachine: 1, clipsAi: 1 }).both, ["generate_clip_ideas"], "captions have no price for the AI");
 	// Without a machine ready, our AI does what needs none: a translation, when it has a price.
-	assert.deepEqual(anyPaidOffer(PRICES, { machine: false, ai: true }), { machine: false, ai: true, kinds: ["writing"], both: [] });
-	assert.deepEqual(anyPaidOffer({ copyMachine: 1, copyAi: 1 }, { machine: false, ai: true }), { machine: false, ai: false, kinds: [], both: [] });
-	assert.deepEqual(anyPaidOffer(PRICES, { machine: true, ai: false }), { machine: true, ai: false, kinds: ["render", "voice"], both: [] });
+	const only = (kind: AccountKind) => (part: WorkflowPriceKey) => kindOfJob(part) === kind;
+	assert.deepEqual(anyPaidOffer(PRICES, only("ai")), { machine: false, ai: true, kinds: ["writing"], both: [] });
+	assert.deepEqual(anyPaidOffer({ copyMachine: 1, copyAi: 1 }, only("ai")), { machine: false, ai: false, kinds: [], both: [] });
+	assert.deepEqual(anyPaidOffer(PRICES, only("machine")), { machine: true, ai: false, kinds: ["render", "voice"], both: [] });
+	// An account that does one job alone: that job is what is offered.
+	assert.deepEqual(anyPaidOffer(PRICES, (part) => part === "voice"), { machine: true, ai: false, kinds: ["voice"], both: [] });
 	const site = { prices: PRICES, meter: METER };
 	const quote = (action: string, kinds: Parameters<typeof paidQuote>[1], parts: { machine: boolean; ai: boolean }, data: Row = {}, on = site) => paidQuote(action, kinds, parts, data, on);
 	assert.equal((quote("write_social_copy", ["writing", "render"], { machine: true, ai: true }) as { unitMicros: number }).unitMicros, 100_000);
@@ -194,6 +259,12 @@ test("the offer is what has a price; AI for captions and ideas only with a machi
 	assert.deepEqual(quote("write_social_copy", ["writing", "render"], { machine: false, ai: true }), { refusal: PAID_REFUSALS.aiNeedsMachine });
 	assert.deepEqual(quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: { render: 9_999 }, meter: METER } as never), { refusal: PAID_REFUSALS.price });
 	assert.deepEqual(quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: PRICES, meter: null } as never), { refusal: PAID_REFUSALS.notOffered });
+	assert.deepEqual(quote("render_template", ["render"], { machine: true, ai: false }), { data: {}, units: 1, meterId: METER.id, unitMicros: 100_000, minute: null });
+	// By the minute: the most is put aside, and the meter has to take both ends.
+	const timed = (over: Partial<typeof BY_MINUTE> = {}, meter = METER) => quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: { render: { ...BY_MINUTE, ...over } }, meter } as never);
+	assert.deepEqual(timed(), { data: {}, units: 1, meterId: METER.id, unitMicros: 2_000_000, minute: BY_MINUTE });
+	assert.deepEqual([timed({ least: 9_999 }), timed({ most: 5_000_001 })], [{ refusal: PAID_REFUSALS.price }, { refusal: PAID_REFUSALS.price }]);
+	assert.ok("unitMicros" in timed({}, { ...METER, minMicros: 50_000, maxMicros: 2_000_000 }), "a meter of just that range");
 });
 
 test("a paid step's input: how many ideas, how long a text, which languages", () => {
@@ -217,23 +288,55 @@ test("a paid step's input: how many ideas, how long a text, which languages", ()
 	assert.match(speak("x".repeat(1_000)).refusal ?? "", /at most 400 characters, and this text has 1,000\. Shorten it\. Nothing was run or charged\.$/, "not spoken in part for the whole price");
 });
 
-test("this site's own machines: Clore before Hugging Face, never SaladCloud, and AI only with a model picked", () => {
-	const row = (provider: string, over: Row = {}) => ({ provider, status: "ok", model: null, ...over }) as never;
-	assert.equal((pickHouse(["render"], [row("huggingface"), row("clore")]) as { picks: Array<{ provider: string }> }).picks[0].provider, "clore");
-	assert.equal((pickHouse(["render"], [row("huggingface"), row("clore", { status: "needs_reconnect" })]) as { picks: Array<{ provider: string }> }).picks[0].provider, "huggingface");
-	assert.deepEqual(pickHouse(["render"], [row("salad")]), { refusal: PAID_REFUSALS.noMachines });
+test("this site's own machines: Clore before Hugging Face until its owner says otherwise, never SaladCloud, and AI only with a model picked", () => {
+	const row = (provider: string, over: Partial<HouseRow> = {}) => ({ provider, keyId: "", status: "ok", model: null, ...over }) as HouseRow;
+	const house = (rows: HouseRow[], saved: PaidAccounts | null = null, way = HIGHLEVEL_WAY): House => ({ rows, saved, way });
+	/** The accounts a render, or a translation, goes to in turn. */
+	const machines = (...of: Parameters<typeof house>) => {
+		const picked = pickHouse("render_template", { machine: true, ai: false }, house(...of));
+		return "refusal" in picked ? picked.refusal : picked.machines.map((r) => accountRef(r.provider, r.keyId));
+	};
+	const ai = (...of: Parameters<typeof house>) => {
+		const picked = pickHouse("translate", { machine: false, ai: true }, house(...of));
+		return "refusal" in picked ? picked.refusal : picked.ai.map((r) => accountRef(r.provider, r.keyId));
+	};
+	assert.deepEqual(machines([row("huggingface"), row("clore")]), ["clore", "huggingface"]);
+	assert.deepEqual(machines([row("huggingface"), row("clore", { status: "needs_reconnect" })]), ["huggingface"]);
+	assert.equal(machines([row("salad" as never)]), PAID_REFUSALS.noMachines);
 	// At its monthly cap Clore takes no new run; paid runs stay on offer for the next month.
-	assert.equal((pickHouse(["render"], [row("huggingface"), row("clore", { capped: true })]) as { picks: Array<{ provider: string }> }).picks[0].provider, "huggingface");
-	assert.deepEqual(pickHouse(["render"], [row("clore", { capped: true })]), { refusal: PAID_REFUSALS.noMachines });
-	assert.equal(houseReady([row("clore", { capped: true })]).machine, true);
+	assert.deepEqual(machines([row("huggingface"), row("clore", { capped: true })]), ["huggingface"]);
+	assert.equal(machines([row("clore", { capped: true })]), PAID_REFUSALS.noMachines);
+	const capped = house([row("clore", { capped: true })]);
+	assert.deepEqual([houseReady(capped)("render"), houseReady(capped, true)("render"), houseHasMachines(capped), houseHasMachines(capped, true)], [true, false, true, false]);
+	// The owner's order, one switched off, one for another way only, and a job on accounts of its own.
+	const three = [row("clore"), row("huggingface"), row("huggingface", { keyId: "0123456789" })];
+	const second = "huggingface:0123456789";
+	assert.deepEqual(machines(three, { order: [second, "huggingface"] }), [second, "huggingface", "clore"]);
+	assert.deepEqual(machines(three, { rules: { clore: { off: true }, huggingface: { ways: ["x402"] } } }), [second]);
+	assert.deepEqual(machines(three, { order: [second], jobs: { render: ["huggingface", "clore"] } }), ["huggingface", "clore"]);
+	assert.deepEqual(machines(three, { jobs: { voice: [second] } }), ["clore", "huggingface", second], "another job's say nothing of a render");
+	const models = [row("anthropic", { model: "m" }), row("openai", { model: "m" }), row("openai", { keyId: "0123456789" })];
+	assert.deepEqual([ai(models), ai(models, { order: ["openai:0123456789", "openai"] })], [["anthropic", "openai"], ["openai", "anthropic"]], "one without a model writes nothing");
+	assert.deepEqual([ai(models, { rules: { anthropic: { ways: [HIGHLEVEL_WAY] } } }), ai(models, { rules: { anthropic: { ways: [HIGHLEVEL_WAY] } } }, "x402")], [["anthropic", "openai"], ["openai"]]);
+	// What an account may do goes into the kinds of work a step runs on.
+	assert.deepEqual(housePicks(["render", "writing"], row("huggingface", { keyId: "0123456789" }), row("openai", { model: "m" })), [
+		{ kind: "render", provider: "huggingface", scope: "company", ownerId: "house", keyId: "0123456789" },
+		{ kind: "writing", provider: "openai", scope: "company", ownerId: "house" },
+	]);
 	const january = Date.parse("2027-01-31T23:59:00Z");
 	const atCap = (details: Record<string, string> | null, now = january) => atMonthlyCap(details && { spendMonth: "2027-01", ...details }, now);
 	assert.deepEqual([atCap({ cap: "10", spendUsd: "10" }), atCap({ cap: "10", spendUsd: "9.99" }), atCap({ spendUsd: "500" }), atCap({ cap: "10" }), atCap(null)], [true, false, false, false, false]);
 	// The first step of a month, before upkeep has counted: what is kept is still last month's.
 	assert.deepEqual([atCap({ cap: "10", spendUsd: "10" }, january + 60_000), atMonthlyCap({ cap: "10", spendUsd: "10" }, january)], [false, false]);
-	assert.deepEqual(pickHouse(["writing"], [row("anthropic")]), { refusal: PAID_REFUSALS.noAi }, "no model picked");
-	assert.deepEqual(pickHouse(["writing"], [row("anthropic", { model: "m" })]), { picks: [{ kind: "writing", provider: "anthropic", scope: "company", ownerId: "house" }] });
-	assert.deepEqual(houseReady([row("clore"), row("anthropic")]), { machine: true, ai: false });
+	assert.equal(ai([row("anthropic")]), PAID_REFUSALS.noAi, "no model picked");
+	const both = houseReady(house([row("clore"), row("anthropic")]));
+	assert.deepEqual([both("render"), both("copyMachine"), both("copyAi"), both("translateAi")], [true, true, false, false]);
+	// A limit of runs a month counts those of its own, and the rent's cap goes on counting beside it.
+	const kept = (provider: "clore" | "anthropic", keyId = "", details: Record<string, string> = {}) => ({ provider, keyId, status: "ok" as const, details });
+	const load = new Map([["clore", { runs: 3 }], ["clore:0123456789", { runs: 2 }]]);
+	const rules = { rules: { clore: { runs: 3 }, "clore:0123456789": { runs: 3 } } };
+	const counted = houseOf([kept("clore"), kept("clore", "0123456789"), kept("clore", "abcdefghij", { cap: "1", spendUsd: "1", spendMonth: "2027-01" }), kept("anthropic")], load, rules, HIGHLEVEL_WAY, january);
+	assert.deepEqual(counted.rows.map((r) => [r.keyId, r.capped, !!r.details]), [["", true, true], ["0123456789", false, true], ["abcdefghij", true, true], ["", false, false]]);
 });
 
 test("the texts a location reads name no amount, and each says that nothing was run or charged", () => {
@@ -244,6 +347,7 @@ test("the texts a location reads name no amount, and each says that nothing was 
 	}
 	assert.equal(chargeDescription("Write a caption", { machine: true, ai: true }), "Write a caption: machine and AI");
 	assert.equal(chargeDescription("Translate text", { machine: false, ai: true }), "Translate text: AI");
+	assert.equal(chargeDescription("Render a template", { machine: true, ai: false }, 91.2), "Render a template: machine, 1 min 32 s");
 });
 
 test("on a site with a name of its own the choices and the refusals say that name, and nothing else changes in them", async () => {
@@ -314,6 +418,28 @@ test("a paid render: the price is put aside, the job is for this site's machines
 	assert.equal(runs(db)[0].result?.charge, row.id);
 	assert.deepEqual(hl.asked.map((a) => a.url.split("/").pop()), ["has-funds"], "nothing is charged before the job ends");
 	assert.equal(hl.asked[0].headers.Version, "v3");
+});
+
+test("a run starts on the account that has a machine with nothing to do: its job is for that one's machines and names its run, whose row names the account", async () => {
+	const SECOND = "aaaaaaaaaa";
+	const machine = (id: string) => ({ instance_id: id, provider: "clore", status: "ready", enabled: true, max_contexts: 1, contexts: 0, image_family: "browser-editor", last_seen_at: new Date().toISOString() });
+	/** Where a run starts while one of somebody else's goes on at `busy`. */
+	const started = async (busy: string | null, accounts: Row[] = [HOUSE_CLORE, { ...HOUSE_CLORE, key_id: SECOND }]) => {
+		const db = world({
+			ghl_workflow_backends: accounts,
+			worker_instances: [machine("wf-clore-c-house-editor-1"), machine(`wf-clore-c-house_${SECOND}-editor-1`)],
+			paid_runs: busy ? [charge({ user_id: "u2", machine_on: busy })] : [],
+		});
+		const { answer, calls } = await step(db, "render_template", RENDER);
+		assert.equal(answer.branchId, "done", answer.reason);
+		const row = charges(db).at(-1) as PaidCharge;
+		assert.equal(calls[0].args[WORKFLOW_RUN_ARG], row.id, "its job says which run it is for");
+		return [workflowMachineOf(calls[0].args, "u1"), (row as unknown as Row).machine_on];
+	};
+	assert.deepEqual(await started(null), ["wf-clore-c-house-editor", "clore"], "both have one free: the first");
+	assert.deepEqual(await started("clore"), [`wf-clore-c-house_${SECOND}-editor`, `clore:${SECOND}`]);
+	const space = { ...HOUSE_CLORE, provider: "huggingface", key_id: SECOND, details: { spaceUrl: "https://x.hf.space", machine: `wf-hfspace-c-house-k${SECOND}` } };
+	assert.deepEqual(await started(null, [space]), [`wf-hfspace-c-house-k${SECOND}`, `huggingface:${SECOND}`], "a further Space too");
 });
 
 /** The database does not answer for one table. */
@@ -563,15 +689,15 @@ test("an answer that did not come is not guessed: the step fails and nothing is 
 	await failing(PAID_FAILURES.funds, { hl: highLevel({ funds: { message: "odd" } }) });
 	await failing(PAID_FAILURES.funds, { token: async () => { throw new Error("refresh failed (500)"); } });
 	await failing(PAID_FAILURES.unread, {}, (db) => {
-		db.rpc.hold_workflow_charge = () => {
+		db.rpc.hold_workflow_run = () => {
 			throw new Error("connection lost");
 		};
 	});
 	// Only the answer was lost: asked again under the same id, it is one run.
 	const lost = world();
-	const hold = lost.rpc.hold_workflow_charge;
+	const hold = lost.rpc.hold_workflow_run;
 	let holds = 0;
-	lost.rpc.hold_workflow_charge = (a) => {
+	lost.rpc.hold_workflow_run = (a) => {
 		const answer = hold(a);
 		if (holds++ === 0) throw new Error("connection lost");
 		return answer;
@@ -580,7 +706,7 @@ test("an answer that did not come is not guessed: the step fails and nothing is 
 	assert.deepEqual([holds, charges(lost).length], [2, 1]);
 	// The price put aside was let go before the answer came: that run is over.
 	await failing(PAID_FAILURES.unread, {}, (db) => {
-		db.rpc.hold_workflow_charge = () => [{ granted: false, why: "ended", held: "x", job: null }];
+		db.rpc.hold_workflow_run = () => [{ granted: false, why: "ended", held: "x", job: null }];
 	});
 	await failing(PAID_FAILURES.unread, {}, (db) => unreadable(db, "ghl_workflow_backends"));
 	await failing(PAID_FAILURES.unread, {}, (db) => unreadable(db, "ghl_workflow_paid"));
@@ -1009,7 +1135,7 @@ test("has-funds and giving back", async () => {
 // ── What a finished job is worth ────────────────────────────────────────────
 
 test("a run is charged only for something useful", () => {
-	const ok = { ok: true };
+	const ok = { ok: true, seconds: null };
 	assert.deepEqual(worthCharging("add_source", { ok: true, wordCount: 120 }), ok);
 	assert.deepEqual(worthCharging("add_source", { ok: true, wordCount: 120, reused: true }), { ok: false, why: "The file had a transcript already.", ran: false });
 	assert.deepEqual(worthCharging("add_source", { ok: true, wordCount: 0, noSpeech: true }), { ok: false, why: "The file has no speech.", ran: true }, "our machine listened to it");
@@ -1030,6 +1156,17 @@ test("a run is charged only for something useful", () => {
 	assert.deepEqual(worthCharging("narrate", { samples: [{ previewUrl: "https://f/a.wav" }] }), ok);
 	assert.equal(worthCharging("narrate", { samples: [] }).ok, false);
 	assert.equal(worthCharging("run_saved_call", { url: "https://f/a.mp4" }).ok, false);
+});
+
+test("how long a finished run's video, audio or recording is, where its job says so", () => {
+	const seconds = (action: string, result: Row) => (worthCharging(action, result) as { seconds?: number | null }).seconds;
+	assert.equal(seconds("render_template", { url: "https://f/a.mp4", durationSec: 92.40049 }), 92.4);
+	assert.equal(seconds("add_source", { wordCount: 5, durationSec: 3_600 }), 3_600);
+	assert.equal(seconds("narrate", { samples: [{ error: "no" }, { previewUrl: "https://f/a.wav", durationSec: 12.5 }], durationSec: 99 }), 12.5, "of the sample that was made");
+	assert.equal(seconds("narrate", { url: "https://f/a.wav", durationSec: 8 }), 8);
+	for (const durationSec of [undefined, null, 0, -3, "92", Number.NaN]) assert.equal(seconds("render_template", { url: "https://f/a.png", durationSec }), null, String(durationSec));
+	assert.equal(seconds("render_template", { url: "https://f/a.mp4", durationSec: 1e12 }), 86_400, "none is longer than a run may go on");
+	assert.equal(seconds("write_social_copy", { written: ["x"], groundedIn: "transcript", durationSec: 60 }), null, "a caption has no length");
 });
 
 test("the caption step passes on the General copy of what was written", async () => {
@@ -1095,6 +1232,63 @@ test("a finished run is charged once, whatever the site's switch says by then", 
 	await s.run();
 	await s.run();
 	assert.equal(hl.asked.length, 1);
+});
+
+test("a run priced by the minute: the most it can cost is put aside, and what its length costs is charged", async () => {
+	settings({ workflowPaidPrices: { ...PRICES, render: BY_MINUTE } });
+	/** One render from its step to its charge. */
+	const whole = async (result: Row) => {
+		const db = world({ mcp_jobs: [job({ status: "queued", started_at: null })] });
+		assert.equal((await step(db, "render_template", RENDER)).answer.branchId, "done");
+		const [held] = charges(db);
+		assert.deepEqual([held.unit_micros, held.minute_micros, held.least_micros, held.seconds, held.meter_id], [2_000_000, 100_000, 50_000, null, METER.id]);
+		// What the agency reads as this month's costs, and what its limit counts, until the length is known.
+		assert.equal(charges(db).reduce((sum, c) => sum + Number(c.unit_micros) * c.units, 0), 2_000_000);
+		Object.assign(db.tables.mcp_jobs[0], { status: "done", result });
+		const hl = highLevel();
+		await settler(db, hl).run();
+		const [run] = charges(db);
+		return { run: [run.status, run.unit_micros, run.seconds], sent: hl.of("POST").map((p) => [p.body?.price, p.body?.units, p.body?.description]) };
+	};
+	assert.deepEqual(await whole({ url: "https://f/a.mp4", durationSec: 92.4 }), { run: ["charged", 160_000, 92.4], sent: [[0.16, 1, "Render a template: machine, 1 min 33 s"]] });
+	assert.deepEqual(await whole({ url: "https://f/a.mp4", durationSec: 7_200 }), { run: ["charged", 2_000_000, 7_200], sent: [[2, 1, "Render a template: machine, 120 min"]] });
+	assert.deepEqual(await whole({ url: "https://f/a.png" }), { run: ["charged", 50_000, null], sent: [[0.05, 1, "Render a template: machine"]] }, "an image");
+});
+
+test("a run put aside at one price keeps it, whatever its length and whatever the prices are by then", async () => {
+	const db = world({ paid_runs: [charge()], mcp_jobs: [job({ status: "done", result: { url: "https://f/a.mp4", durationSec: 600 } })] });
+	settings({ workflowPaidPrices: { ...PRICES, render: BY_MINUTE } });
+	const hl = highLevel();
+	await settler(db, hl).run();
+	assert.deepEqual([charges(db)[0].status, charges(db)[0].unit_micros, charges(db)[0].seconds], ["charged", 100_000, 600]);
+	assert.deepEqual([hl.of("POST")[0].body?.price, hl.of("POST")[0].body?.description], [0.1, "Render a template: machine"], "the length says nothing about this price");
+	// And the other way round.
+	const timed = world({ paid_runs: [charge({ unit_micros: 2_000_000, minute_micros: 100_000, least_micros: 50_000 })], mcp_jobs: [job({ status: "done", result: { url: "https://f/a.mp4", durationSec: 600 } })] });
+	settings({ workflowPaidPrices: { render: 10_000 } });
+	await settler(timed, highLevel()).run();
+	assert.equal(charges(timed)[0].unit_micros, 1_000_000);
+});
+
+test("a step with a meter of its own is charged on it, the others on the one for all", async () => {
+	const own = { ...METER, id: "meter-render-1", maxMicros: 100_000 };
+	settings({ workflowPaidMeters: { render: own } });
+	const db = world();
+	assert.equal((await step(db, "render_template", RENDER)).answer.branchId, "done");
+	assert.equal((await step(db, "narrate", { text: "Hello", runOn: "paid" }, { invoke: () => ({ status: "running", jobId: "j2" }) })).answer.branchId, "done");
+	assert.deepEqual(charges(db).map((c) => [c.action, c.meter_id]), [["render_template", own.id], ["narrate", METER.id]]);
+	// Its range is what counts for the step, not the other one's.
+	settings({ workflowPaidMeters: { render: { ...own, maxMicros: 99_999 } } });
+	assert.deepEqual((await step(world(), "render_template", RENDER)).answer.reason, PAID_REFUSALS.price);
+	// Without one for all, only the steps that have their own are paid runs.
+	settings({ workflowPaidMeter: null, workflowPaidMeters: { render: own } });
+	assert.equal((await step(world(), "render_template", RENDER)).answer.branchId, "done");
+	assert.deepEqual((await step(world(), "narrate", { text: "Hello", runOn: "paid" })).answer.reason, PAID_REFUSALS.notOffered);
+	// A refused charge is tried again on the step's meter as it is by then.
+	const owed = world({ paid_runs: [charge({ status: "owed", attempts: 1, sent_at: new Date(Date.now() - 2 * HOUR).toISOString(), next_try_at: new Date(Date.now() - MINUTE).toISOString() })] });
+	settings({ workflowPaidMeters: { render: { ...own, id: "meter-render-2" } } });
+	const hl = highLevel();
+	await settler(owed, hl).run();
+	assert.deepEqual([hl.of("POST")[0].body?.meterId, charges(owed)[0].status], ["meter-render-2", "charged"]);
 });
 
 test("a run whose step had answered that nothing was run is not charged when its job finishes all the same", async () => {
@@ -1642,7 +1836,7 @@ test("the paid choices are listed only where a step may use them, and without a 
 	const at = { companyId: "co1", locationId: "loc1", forwards: false };
 	const boss = await loadPaidView(db.client, { ...at, admin: true });
 	assert.deepEqual([boss?.on, boss?.agencyOn, boss?.here, boss?.money?.capMicros, boss?.money?.spentMicros], [true, true, null, 10_000_000, 300_000]);
-	assert.deepEqual(boss?.money?.prices.find((p) => p.key === "render"), { key: "render", micros: 100_000 });
+	assert.deepEqual(boss?.money?.prices, PRICES);
 	// At their monthly cap this site's machines take no new run: a step can still be set up, but the card does not offer them now.
 	const capped = world({ ghl_workflow_backends: [{ ...HOUSE_CLORE, details: { cap: "10", spendUsd: "10", spendMonth: spendMonthOf(Date.now()) } }, HOUSE_CLAUDE] });
 	assert.deepEqual(await choices(capped.client, "co1", "loc1", []), { machine: true, ai: true });
@@ -1850,7 +2044,7 @@ test("our AI answers a paid run only after the question is counted, and never pa
 		// What a question costs is the model's price, so none is picked for the owner.
 		const row = db.tables.ghl_workflow_backends[0] as Row;
 		row.details = {};
-		assert.equal(await code(), "unavailable");
+		assert.equal(await code(), "no_key");
 		row.details = HOUSE_CLAUDE.details;
 		const { charge: _none, ...unnamed } = ref;
 		await assert.rejects(completeWithWorkflowKey(db.client, unnamed, { prompt: "Say hi" } as never));
@@ -1860,7 +2054,127 @@ test("our AI answers a paid run only after the question is counted, and never pa
 	}
 });
 
-test("an answer of no use counts for what it wrote, a refused call for nothing, one that broke off for the most", async () => {
+test("several AI accounts answer in the owner's order: the next one when a service does not work, and one that failed a moment ago is asked last", async (t) => {
+	const { completeWithWorkflowKey, forgetFailedAccounts, houseScope, workflowKeyModel } = await import("../integrations/highlevel-workflows/backend-store");
+	const { seal } = await import("../lib/credentials/seal");
+	process.env.CREDENTIALS_KEY = "key-for-tests";
+	t.mock.timers.enable({ apis: ["Date"], now: Date.now() });
+	const SECOND = "aaaaaaaaaa";
+	const kept = (provider: string, keyId: string, model: string) => ({
+		...HOUSE_CLAUDE, provider, key_id: keyId, set_by: "owner", details: { [DEFAULT_MODEL_DETAIL]: model }, secret_sealed: seal("ghl-workflow-backends", `company:${houseScope(keyId).id}:${provider}`, `key-${model}`),
+	});
+	/** What each account's service does, by its model: a status, or an answer cut short. */
+	let does: Record<string, number | "cut"> = {};
+	let may: () => unknown = () => true;
+	/** A site with three accounts: which were asked by one question of a run, how it ended, and which account its row then names. */
+	const site = (saved: PaidAccounts | null = null, runs: Row[] = ["several-1", "several-2", "several-3"].map((id) => charge({ id }))) => {
+		settings({ workflowPaidAccounts: saved });
+		const db = world({ ghl_workflow_backends: [kept("openai", "", "gpt"), kept("anthropic", "", "one"), kept("anthropic", SECOND, "two")], paid_runs: runs, provider_usage: [] });
+		const counted: string[] = [];
+		Object.assign(db.rpc, { begin_paid_ai_call: () => may(), end_paid_ai_call: (a: Row) => void counted.push(String(a.p_id)) });
+		const ask = async (run = "several-1", over: { way?: string; signal?: AbortSignal; asks?: string[] } = {}) => {
+			const asked: string[] = over.asks ?? [];
+			counted.length = 0;
+			globalThis.fetch = (async (_url: string, init: { headers: Record<string, string>; body: string }) => {
+				const { model } = JSON.parse(init.body);
+				assert.ok(JSON.stringify(init.headers).includes(`key-${model}`), "each account's own key and model");
+				asked.push(model);
+				const now = does[model] ?? 200;
+				if (typeof now === "number" && now !== 200) return new Response(JSON.stringify({ error: { message: "No." } }), { status: now });
+				const reason = now === "cut" ? "max_tokens" : "end_turn";
+				return new Response(JSON.stringify(model === "gpt" ? { status: "completed", output: [{ type: "message", content: [{ type: "output_text", text: "Hi" }] }], choices: [{ message: { content: "Hi" }, finish_reason: "stop" }], usage: {} } : { content: now === "cut" ? [] : [{ type: "text", text: "Hi" }], stop_reason: reason, usage: {} }), { status: 200 });
+			}) as never;
+			const ref = { scope: "company", id: WORKFLOW_HOUSE, provider: "anthropic", charge: run, ...(over.way ? { way: over.way } : {}) } as const;
+			const how = await completeWithWorkflowKey(db.client, ref, { prompt: "Say hi" } as never, over.signal, { job: "translation" }).then((a) => a.text, (e: { code?: string }) => e.code);
+			return [asked, how, db.tables.paid_runs.find((c) => c.id === run)?.ai_on ?? null, counted.length];
+		};
+		return { db, ask };
+	};
+	const realFetch = globalThis.fetch;
+	const minutes = (n: number) => t.mock.timers.tick(n * 60_000);
+	try {
+		forgetFailedAccounts();
+		const { db, ask } = site();
+		assert.deepEqual(await ask(), [["one"], "Hi", "anthropic", 1], "until the owner says otherwise: Claude first, and at each the first account first");
+		does = { one: 529 };
+		assert.deepEqual(await ask(), [["one", "two"], "Hi", `anthropic:${SECOND}`, 2], "each question is counted on the run");
+		does = {};
+		assert.deepEqual(await ask("several-2"), [["two"], "Hi", `anthropic:${SECOND}`, 1], "the first would be waited for first by every run");
+		does = { two: 500 };
+		assert.deepEqual(await ask(), [["two", "gpt"], "Hi", "openai", 2]);
+		does = { one: 429, two: 500, gpt: 503 };
+		assert.deepEqual(await ask(), [["gpt", "one", "two"], "unavailable", "openai", 3], "none works: the last one's word");
+		does = {};
+		minutes(3);
+		assert.deepEqual(await ask(), [["one"], "Hi", "anthropic", 1], "back to the owner's order");
+		assert.deepEqual(await workflowKeyModel(db.client, { scope: "company", id: WORKFLOW_HOUSE, provider: "openai", charge: "several-1" }, "translation"), { provider: "anthropic", model: "one" });
+
+		// The text may be the reason, or the run, or somebody who went away: no other account is asked, and none counts as failed.
+		for (const [what, code] of [["cut", "bad_request"], [400, "bad_request"], [504, "unavailable"]] as const) {
+			does = { one: what };
+			assert.deepEqual((await ask()).slice(0, 2), [["one"], code], String(what));
+		}
+		does = {};
+		may = () => false;
+		assert.deepEqual((await ask()).slice(0, 2), [[], "rate_limited"], "the run used what one run may");
+		let tried = 0;
+		may = () => {
+			tried++;
+			throw new Error("the database is away");
+		};
+		assert.deepEqual((await ask()).slice(0, 2), [[], "unavailable"]);
+		assert.equal(tried, 1, "the next account would find the same");
+		may = () => true;
+		does = { one: 529 };
+		assert.deepEqual((await ask("several-1", { signal: AbortSignal.abort() })).slice(0, 1), [["one"]]);
+		does = {};
+		assert.deepEqual((await ask()).slice(0, 2), [["one"], "Hi"]);
+
+		// A key that is refused is marked, and not asked any more.
+		does = { one: 401 };
+		assert.deepEqual((await ask()).slice(0, 2), [["one", "two"], "Hi"]);
+		assert.deepEqual(db.tables.ghl_workflow_backends.map((b) => b.status), ["ok", "needs_reconnect", "ok"]);
+		minutes(3);
+		does = {};
+		assert.deepEqual((await ask()).slice(0, 2), [["two"], "Hi"]);
+
+		// The owner's order and switches.
+		const { ask: ordered } = site({ order: ["openai", `anthropic:${SECOND}`], rules: { openai: { ways: ["x402"] } } });
+		assert.deepEqual([(await ordered())[0], (await ordered("several-1", { way: "x402" }))[0]], [["two"], ["gpt"]]);
+		const { ask: own } = site({ jobs: { translateAi: ["openai"], copyAi: ["anthropic"] } });
+		assert.deepEqual((await own())[0], ["gpt"]);
+		does = { gpt: 500 };
+		assert.deepEqual((await own()).slice(0, 2), [["gpt"], "unavailable"], "translations keep to that one");
+		does = {};
+		minutes(3);
+		const none: PaidAccounts = { rules: { openai: { off: true }, anthropic: { off: true }, [`anthropic:${SECOND}`]: { off: true } } };
+		assert.deepEqual((await site(none).ask("several-3")).slice(0, 2), [[], "no_key"]);
+
+		// As many runs as it may take: a run that it writes already is finished there, a new one is written elsewhere.
+		const { ask: full } = site({ rules: { anthropic: { runs: 1 } } }, [charge({ id: "several-8", ai_on: "anthropic" }), charge({ id: "several-9" })]);
+		assert.deepEqual([(await full("several-8"))[0], (await full("several-9"))[0]], [["one"], ["two"]]);
+
+		// Switched off, or kept for other runs, since a run began with it: another one writes that run, and it does only when none can.
+		const begun = (id: string, saved: PaidAccounts) => site(saved, [charge({ id, ai_on: "anthropic" })]);
+		const away = { off: true } as const;
+		assert.deepEqual((await begun("begun-1", { rules: { anthropic: away } }).ask("begun-1"))[0], ["two"]);
+		assert.deepEqual((await begun("begun-2", none).ask("begun-2")).slice(0, 2), [["one"], "Hi"]);
+		assert.deepEqual((await begun("begun-3", { jobs: { translateAi: ["openai"] }, rules: { openai: away } }).ask("begun-3")).slice(0, 2), [["one"], "Hi"]);
+		does = { two: 500, gpt: 500 };
+		assert.deepEqual((await begun("begun-4", { rules: { anthropic: away } }).ask("begun-4")).slice(0, 2), [["two", "gpt", "one"], "Hi"]);
+		does = {};
+		// Removed, it is asked no more.
+		const gone = begun("begun-5", none);
+		gone.db.tables.ghl_workflow_backends.splice(1, 1);
+		assert.deepEqual((await gone.ask("begun-5")).slice(0, 2), [[], "no_key"]);
+	} finally {
+		globalThis.fetch = realFetch;
+		settings();
+		forgetFailedAccounts();
+	}
+});
+
+test("an answer of no use counts for what it wrote, a refused call for nothing, one that ran out of time for the most, one that broke off for a long answer", async () => {
 	const { completeWithWorkflowKey } = await import("../integrations/highlevel-workflows/backend-store");
 	const { REASONING_HEADROOM_TOKENS } = await import("../lib/llm/own-keys/provider");
 	const { seal } = await import("../lib/credentials/seal");
@@ -1889,10 +2203,11 @@ test("an answer of no use counts for what it wrote, a refused call for nothing, 
 		assert.equal(await counted(said({ content: [], stop_reason: "end_turn", ...usage(0) })), 1, "never as nothing: such a call could be asked without end");
 		for (const status of [400, 429, 500, 529]) assert.equal(await counted(new Response(JSON.stringify({ error: { message: "No" } }), { status })), 0, String(status));
 		const most = (room: number) => room + REASONING_HEADROOM_TOKENS;
-		assert.equal(await counted(new Response("", { status: 504 })), most(500));
-		assert.equal(await counted(new Error("socket hang up")), most(500));
+		const late = (maxTokens?: number) => counted(new Response("", { status: 504 }), maxTokens);
+		assert.equal(await late(), most(500));
 		// The room a caller asks for is held within bounds, so no question counts as less than nothing or as the whole run.
-		assert.deepEqual([await counted(new Error("cut"), -9_000_000), await counted(new Error("cut"), 9_000_000)], [most(16), most(8192)]);
+		assert.deepEqual([await late(-9_000_000), await late(9_000_000)], [most(16), most(8192)]);
+		assert.equal(await counted(new Error("socket hang up"), 9_000_000), PAID_AI_LOST_ANSWER);
 	} finally {
 		globalThis.fetch = realFetch;
 	}
@@ -1939,6 +2254,7 @@ test("a translation the AI could not finish is not passed on, paid or on the loc
 
 test("a translation sold in another way: this site's AI makes it, each question is counted on its run, and it is whole or nothing", async () => {
 	const { translateOnHouse } = await import("../integrations/highlevel-workflows");
+	const { houseScope } = await import("../integrations/highlevel-workflows/backend-store");
 	const { seal } = await import("../lib/credentials/seal");
 	process.env.CREDENTIALS_KEY = "key-for-tests";
 	const db = world({ ghl_workflow_backends: [{ ...HOUSE_CLAUDE, set_by: "owner", secret_sealed: seal("ghl-workflow-backends", "company:house:anthropic", "sk-test") }], provider_usage: [] });
@@ -1951,8 +2267,12 @@ test("a translation sold in another way: this site's AI makes it, each question 
 	const realFetch = globalThis.fetch;
 	/** Its answers, one for each question. */
 	let stops = ["end_turn", "end_turn"];
-	globalThis.fetch = (async () => new Response(JSON.stringify({ content: [{ type: "text", text: "Hola" }], stop_reason: stops.shift(), usage: { input_tokens: 12, output_tokens: 3 } }), { status: 200 })) as never;
-	const run = { id: "c-1", text: "Hello", languages: ["es", "fr"], source: "en" };
+	const models: string[] = [];
+	globalThis.fetch = (async (_url: string, init: { body: string }) => {
+		models.push(JSON.parse(init.body).model);
+		return new Response(JSON.stringify({ content: [{ type: "text", text: "Hola" }], stop_reason: stops.shift(), usage: { input_tokens: 12, output_tokens: 3 } }), { status: 200 });
+	}) as never;
+	const run = { id: "c-1", way: "x402", text: "Hello", languages: ["es", "fr"], source: "en" };
 	try {
 		assert.deepEqual(await translateOnHouse(db.client, run), { results: [{ language: "es", text: "Hola" }, { language: "fr", text: "Hola" }] });
 		assert.deepEqual(counted, ["c-1", "c-1"]);
@@ -1961,6 +2281,30 @@ test("a translation sold in another way: this site's AI makes it, each question 
 		counted.length = 0;
 		assert.match(String((await translateOnHouse(world({ ghl_workflow_backends: [HOUSE_CLORE] }).client, run) as { refusal: string }).refusal), /Nothing was (run or )?charged\.$/);
 		assert.deepEqual(counted, [], "a site without an AI of its own asks nobody");
+		// Its owner keeps this account for HighLevel.
+		settings({ workflowPaidAccounts: { rules: { anthropic: { ways: ["highlevel"] } } } });
+		assert.match(String((await translateOnHouse(db.client, run) as { refusal: string }).refusal), /Nothing was (run or )?charged\.$/);
+		assert.deepEqual(counted, []);
+		// With a second one for this way alone, that one is asked.
+		db.tables.ghl_workflow_backends.push({ ...HOUSE_CLAUDE, key_id: "aaaaaaaaaa", set_by: "owner", details: { [DEFAULT_MODEL_DETAIL]: "second" }, secret_sealed: seal("ghl-workflow-backends", `company:${houseScope("aaaaaaaaaa").id}:anthropic`, "sk-second") });
+		settings({ workflowPaidAccounts: { rules: { anthropic: { ways: ["highlevel"] }, "anthropic:aaaaaaaaaa": { ways: ["x402"] } } } });
+		stops = ["end_turn", "end_turn"];
+		models.length = 0;
+		assert.deepEqual(await translateOnHouse(db.client, run), { results: [{ language: "es", text: "Hola" }, { language: "fr", text: "Hola" }] });
+		assert.deepEqual(models, ["second", "second"]);
+		// Another run takes the last of the month's while this one begins: this one counts at its account already, so it is written.
+		db.tables.ghl_workflow_backends.pop();
+		db.tables.paid_runs = [paidRun({ id: "c-3", way: "x402", action: "translate", machine: false, ai: true })];
+		settings({ workflowPaidAccounts: { rules: { anthropic: { runs: 1 } } } });
+		const load = db.rpc.paid_account_load;
+		let looks = 0;
+		db.rpc.paid_account_load = (a) => {
+			if (++looks === 2) db.tables.paid_runs.push(paidRun({ id: "c-4", way: "x402", action: "translate", machine: false, ai: true, ai_on: "anthropic" }));
+			return load(a);
+		};
+		stops = ["end_turn", "end_turn"];
+		assert.deepEqual(await translateOnHouse(db.client, { ...run, id: "c-3" }), { results: [{ language: "es", text: "Hola" }, { language: "fr", text: "Hola" }] });
+		assert.ok(looks > 1);
 	} finally {
 		globalThis.fetch = realFetch;
 	}
@@ -1985,7 +2329,7 @@ test("a translation sold in another way says when only the AI's service is to bl
 			if (refused) return new Response(JSON.stringify({ type: "error", error: { type: "an_error", message: does === "spent" ? "You have reached your specified API usage limits." : "No." } }), { status: refused });
 			return new Response(JSON.stringify({ content: [{ type: "text", text: does === "nothing" ? "" : "Hola" }], stop_reason: does === "cut" ? "max_tokens" : "end_turn", usage: { input_tokens: 12, output_tokens: 3 } }), { status: 200 });
 		}) as never;
-		const done = await translateOnHouse(db.client, { id: "c-1", text: "Hello", languages: ["es", "fr"], source: "en" });
+		const done = await translateOnHouse(db.client, { id: "c-1", way: "x402", text: "Hello", languages: ["es", "fr"], source: "en" });
 		assert.ok("refusal" in done, `${es}, ${fr}: whole or nothing`);
 		return done.aiDown ?? false;
 	};
@@ -2004,6 +2348,61 @@ test("a translation sold in another way says when only the AI's service is to bl
 	}
 });
 
+test("an AI account that cannot be reached leaves a run room for the next one, however long the text and however many the languages", async (t) => {
+	t.mock.method(console, "warn", () => {});
+	const { translateOnHouse } = await import("../integrations/highlevel-workflows");
+	const { forgetFailedAccounts, houseScope } = await import("../integrations/highlevel-workflows/backend-store");
+	const { seal } = await import("../lib/credentials/seal");
+	process.env.CREDENTIALS_KEY = "key-for-tests";
+	const languages = (await import("../integrations/highlevel-workflows")).LANGUAGE_CHOICES.map((l) => l.value);
+	const realFetch = globalThis.fetch;
+	/** The longest text into every language, by so many accounts of which the last alone answers, or none. */
+	const translated = async (accounts: number, lastAnswers = true) => {
+		forgetFailedAccounts();
+		const ids = Array.from({ length: accounts }, (_, n) => (n ? String(n).repeat(10) : ""));
+		const keys = ids.map((key_id) => ({ ...HOUSE_CLAUDE, key_id, set_by: "owner", secret_sealed: seal("ghl-workflow-backends", `company:${houseScope(key_id).id}:anthropic`, `sk-${key_id || "first"}.`) }));
+		const db = world({ ghl_workflow_backends: keys, paid_runs: [charge({ id: "run-1", action: "translate", job_id: null, way: "x402" })], provider_usage: [] });
+		// As the database's own functions have it.
+		const run = db.tables.paid_runs[0] as Record<string, number>;
+		Object.assign(db.rpc, {
+			begin_paid_ai_call: (a: Record<string, number>) => {
+				if (run.ai_calls >= a.p_calls_max || run.ai_input + a.p_input > a.p_input_max || run.ai_output >= a.p_output_max || run.ai_open >= a.p_open_max) return null;
+				return !!Object.assign(run, { ai_calls: run.ai_calls + 1, ai_input: run.ai_input + a.p_input, ai_open: run.ai_open + 1 });
+			},
+			end_paid_ai_call: (a: Record<string, number>) => void Object.assign(run, { ai_open: run.ai_open - 1, ai_output: run.ai_output + a.p_output }),
+		});
+		globalThis.fetch = (async (_url: string, init: { headers: Record<string, string> }) => {
+			if (!lastAnswers || !JSON.stringify(init.headers).includes(`sk-${ids.at(-1) || "first"}.`)) throw new TypeError("fetch failed");
+			return new Response(JSON.stringify({ content: [{ type: "text", text: "Hola" }], stop_reason: "end_turn", usage: { input_tokens: 1_000, output_tokens: 900 } }), { status: 200 });
+		}) as never;
+		const done = await translateOnHouse(db.client, { id: "run-1", way: "x402", text: "a".repeat(PAID_LIMITS.translateCharacters), languages });
+		return "results" in done ? [done.results.length, run.ai_on] : [done.aiDown, run.ai_calls];
+	};
+	try {
+		assert.deepEqual([await translated(1), await translated(2), await translated(3)], [[languages.length, "anthropic"], [languages.length, "anthropic:1111111111"], [languages.length, "anthropic:2222222222"]]);
+		assert.ok(PAID_AI_LIMITS.output / PAID_AI_LOST_ANSWER > 2 * languages.length, "two accounts that are away leave room for a third");
+		assert.deepEqual([await translated(2, false), await translated(4, false)], [[true, 2 * languages.length], [true, 3 * languages.length]], "none can be reached: the AI is to blame, also when it is the run that may ask no more");
+	} finally {
+		globalThis.fetch = realFetch;
+		forgetFailedAccounts();
+	}
+});
+
+test("a run counts at its AI account from the moment it starts: what is accepted is written, and what is too much is not started", async () => {
+	settings({ workflowPaidAccounts: { rules: { anthropic: { runs: 1 } } } });
+	const db = world();
+	const caption = (contactId: string) => step(db, "write_social_copy", { videoId: "v1", runOn: "paid", aiKey: "paid" }, { extras: { contactId }, invoke: () => ({ status: "running", jobId: `j-${contactId}` }) });
+	assert.equal((await caption("c1")).answer.branchId, "done");
+	assert.deepEqual(db.tables.paid_runs.map((r) => [r.status, r.machine_on, r.ai_on]), [["held", "clore", "anthropic"]]);
+	const second = await caption("c2");
+	assert.deepEqual([second.answer.branchId, second.calls.length, db.tables.paid_runs.length], ["limit_reached", 0, 1]);
+	const render = await step(db, "render_template", RENDER, { invoke: () => ({ status: "running", jobId: "j-render" }) });
+	assert.deepEqual([render.answer.branchId, db.tables.paid_runs[1].ai_on], ["done", null], "a render needs no AI");
+	// Another account took its place: the run it has not written is not that one's.
+	db.tables.ghl_workflow_backends = [HOUSE_CLORE, { ...HOUSE_CLAUDE, created_at: new Date(Date.now() + 1_000).toISOString() }];
+	assert.equal((await caption("c3")).answer.branchId, "done");
+});
+
 test("a paid job is not paused: resumed, it would start over for the same price", async () => {
 	const { pauseOwnedMcpJob } = await import("../lib/mcp/job-pause");
 	const stamped = (instance: string) => workflowMachineArgs(instance, "u1") as Row;
@@ -2018,13 +2417,17 @@ test("the migration gives its tables and functions to the server alone", () => {
 	for (const table of ["ghl_workflow_paid", "paid_runs"]) {
 		assert.match(sql, new RegExp(`alter table public\\.${table} enable row level security;\\nrevoke all on table public\\.${table} from public, anon, authenticated;`));
 	}
-	const made = [...sql.matchAll(/create or replace function public\.(\w+)\(/g)].map((m) => m[1]);
-	assert.equal(made.length, 13);
-	for (const name of made) {
-		assert.match(sql, new RegExp(`revoke all on function public\\.${name}\\([^)]*\\) from public, anon, authenticated;`), name);
-		assert.match(sql, new RegExp(`grant execute on function public\\.${name}\\([^)]*\\) to service_role;`), name);
-	}
-	assert.equal(sql.match(/security invoker set search_path = ''/g)?.length, made.length);
+	const functions = (text: string, many: number) => {
+		const made = [...text.matchAll(/create or replace function public\.(\w+)\(/g)].map((m) => m[1]);
+		assert.equal(made.length, many);
+		for (const name of made) {
+			assert.match(text, new RegExp(`revoke all on function public\\.${name}\\([^)]*\\) from public, anon, authenticated;`), name);
+			assert.match(text, new RegExp(`grant execute on function public\\.${name}\\([^)]*\\) to service_role;`), name);
+		}
+		assert.equal(text.match(/security invoker set search_path = ''/g)?.length, many);
+	};
+	functions(sql, 13);
+	functions(readFileSync(join(process.cwd(), "supabase/migrations/20270103130000_paid_accounts.sql"), "utf8"), 2);
 	// The database waits for the same limits the texts name.
 	assert.match(PAID_REFUSALS.busy, new RegExp(`^${PAID_LIMITS.waiting} `));
 	assert.match(PAID_REFUSALS.failing, new RegExp(`^${PAID_LIMITS.failed} `));

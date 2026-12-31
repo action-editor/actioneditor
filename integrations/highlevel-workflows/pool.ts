@@ -14,8 +14,10 @@
  *   waiting jobs fail saying so and every machine is cancelled or stopped,
  *   one that runs a job once that job has ended.
  *
- * This site's own pool, for paid runs (company id WORKFLOW_HOUSE), is kept the
- * same way, with none ready while paid runs are switched off.
+ * This site's own pools, for paid runs (company id WORKFLOW_HOUSE), one for each Clore account
+ * its owner connected, are kept the same way: with none ready while paid runs are switched off,
+ * and none at all while the owner has the account switched off (lib/site/paid-accounts.ts). A step
+ * that would fail there goes to another account first (house.ts).
  *
  * Two pools per connection, each sized on its own (workflow-stamp.ts ids):
  * `wf-<provider>-<c|l>-<id>-editor-<suffix>` run our editor image for voice,
@@ -33,7 +35,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { DEFAULT_REGISTRY_OWNER, resolveCloreCreateImage } from "@/lib/fleet/clore-image";
-import { LINKED_USER, openRowSecret } from "./backend-store";
+import { type BackendScope, LINKED_USER, onlyScope, openRowSecret, rowScope } from "./backend-store";
 import { familyRentProfile, type FleetEnv, parseFleetEnv } from "@/lib/fleet/env";
 import { familyImageRef } from "@/lib/fleet/image-family";
 import { machineAppBaseUrl, ownCloudAppBaseUrl } from "@/lib/fleet/own-cloud";
@@ -43,8 +45,9 @@ import { lastHeardAt } from "@/lib/fleet/quiet";
 import { asMachine } from "@/lib/fleet/registry";
 import { newControlToken, newSshPassword, pickMarketplaceOffer } from "@/lib/fleet/rent";
 import {
+	isHouseScope,
 	isWorkflowPoolId,
-	WORKFLOW_HOUSE,
+	splitKeyedScopeId,
 	WORKFLOW_MACHINE_ARG,
 	WORKFLOW_MACHINE_PREFIX,
 	type WorkflowPoolFamily,
@@ -52,9 +55,11 @@ import {
 	workflowPoolId,
 } from "@/lib/fleet/workflow-stamp";
 import { siteName } from "@/lib/site/name";
+import { accountRef } from "@/lib/site/paid-accounts";
 import { siteSettings, siteSettingsLoaded } from "@/lib/site/settings";
-import { spendMonthOf } from "./paid";
-import { failJobs, noMachineText, WORKFLOW_LINK_PREFIX, WORKFLOW_MODEL_SOURCE } from "./space";
+import { loadHouse } from "./backend-store";
+import { spendMonthOf, startableAccounts } from "./paid";
+import { endSteps, WORKFLOW_LINK_PREFIX, WORKFLOW_MODEL_SOURCE } from "./space";
 
 const SALAD_API = "https://api.salad.com/api/public";
 
@@ -67,9 +72,9 @@ export const MEDIA_DEFAULT_MAX = 1;
 const MEDIA_DISK_GB = 200;
 const POOL_LIMIT = 10;
 /** A job waits this long, with every machine busy, before one more is added. */
-const GROW_AFTER_MS = 10 * 60_000;
+export const GROW_AFTER_MS = 10 * 60_000;
 /** Extras go after this long with nothing waiting or running. */
-const SHRINK_AFTER_MS = 30 * 60_000;
+export const SHRINK_AFTER_MS = 30 * 60_000;
 /** A job whose pool had nothing up for this long fails (machines can take an hour or two). */
 export const POOL_JOB_WAIT_MS = 3 * 60 * 60_000;
 /** A rented machine that never reported in this long is given up. */
@@ -99,7 +104,9 @@ const OTHER_ACCOUNT_MS = 30 * 24 * 3600_000;
 /** Connections looked after side by side, so that a provider that does not answer holds up its own only. */
 const LANES = 8;
 
-type Scope = { scope: "company" | "location"; id: string };
+type Scope = BackendScope;
+/** Whose connection is read or written here: a pool's, or a Space's for a note on it (house.ts). */
+type MachineProvider = WorkflowPoolProvider | "huggingface";
 type FetchLike = typeof fetch;
 
 /** The pool's settings, as kept on the connection (details). */
@@ -184,14 +191,10 @@ export function poolSettingsInput(input: Record<string, unknown>): { details: Re
  * AI images or video.
  */
 function poolSizes(scope: Scope, typed: Record<string, unknown>, now: Record<string, string>): ReturnType<typeof poolSettingsInput> {
-	const house = isHouse(scope);
+	const house = isHouseScope(scope);
 	const sent = Object.entries(typed).filter(([k, v]) => v !== undefined && (k === "cap" || house || String(v ?? "").trim() !== ""));
 	const all: Record<string, unknown> = { ...now, ...Object.fromEntries(sent) };
 	return poolSettingsInput(house ? { ...all, keep: String(all.keep ?? "").trim() || "0", mediaKeep: 0, mediaMax: 0 } : all);
-}
-
-function isHouse(scope: Scope): boolean {
-	return scope.scope === "company" && scope.id === WORKFLOW_HOUSE;
 }
 
 /** The editor pool's id for a scope's connection. */
@@ -976,9 +979,47 @@ function silentMachines(before: string | undefined, silent: PoolMachine[], now: 
 	return out;
 }
 
+/** Of a pool's machines: those that are kept, those of them that are up, and since when each silent one is known to be. */
+function seenNow(all: readonly PoolMachine[], silentBefore: string | undefined, now: number) {
+	const alive = all.filter((m) => m.status !== "terminated" && m.enabled !== false);
+	const up = alive.filter((m) => isUp(m, now));
+	const silentSince = silentMachines(silentBefore, alive.filter((m) => !up.includes(m)), now);
+	const backSoon = (m: PoolMachine) => now - (silentSince[m.instance_id] ?? 0) < QUIET_GRACE_MS;
+	return {
+		alive,
+		up,
+		silentSince,
+		/** Silent for a moment, and expected back. */
+		backSoon,
+		/** The same, or on its way: counted, so that no other is rented in its place. */
+		expected: (m: PoolMachine) =>
+			!up.includes(m) && (m.instance_id in silentSince ? backSoon(m) : now - (Date.parse(m.rented_at ?? "") || now) < START_TIMEOUT_MS),
+		/** When one was last heard from. One that was turned off takes no step, though it may go on asking until its cancel is confirmed. */
+		heardAt: Math.max(0, ...all.filter((m) => !cancelPending(m)).map((m) => lastHeardAt(m, now))),
+	};
+}
+
+/** What a connection's machines for renders, transcripts and voices can do for a step that waits (house.ts). */
+export function machinesNow(details: Readonly<Record<string, string>>, all: readonly PoolMachine[], now: number) {
+	const seen = seenNow(all, details.silent, now);
+	return {
+		up: seen.up.length,
+		/** On their way, or expected back. */
+		coming: seen.alive.filter(seen.expected).length,
+		/** When one was last heard from: now, while one is expected back. */
+		heardAt: seen.alive.some(seen.backSoon) ? now : seen.heardAt,
+		/** The most there may be at once. */
+		most: readPoolSettings(details).max,
+		/** When a rental was last refused; 0 when one was made since. */
+		refusedAt: details.rentError ? Number(details.rentTriedAt) || 0 : 0,
+	};
+}
+
 interface BackendRowFull {
 	company_id: string | null;
 	location_id: string | null;
+	/** Only this site's own further accounts have one: its key cannot be opened without it. */
+	key_id: string;
 	provider: string;
 	secret_sealed: string;
 	details: Record<string, string> | null;
@@ -986,19 +1027,15 @@ interface BackendRowFull {
 	updated_at?: string;
 }
 
-const ROW_COLUMNS = "company_id, location_id, provider, secret_sealed, details, status, updated_at";
-
-function scopeOfRow(row: BackendRowFull): Scope {
-	return row.location_id ? { scope: "location", id: row.location_id } : { scope: "company", id: row.company_id as string };
-}
+const ROW_COLUMNS = "company_id, location_id, key_id, provider, secret_sealed, details, status, updated_at";
 
 function providerLabel(provider: WorkflowPoolProvider): string {
 	return provider === "clore" ? "Clore" : "SaladCloud";
 }
 
-async function scopeRow(supabase: SupabaseClient, provider: WorkflowPoolProvider, scope: Scope): Promise<BackendRowFull | null> {
+async function scopeRow(supabase: SupabaseClient, provider: MachineProvider, scope: Scope): Promise<BackendRowFull | null> {
 	let q = supabase.from("ghl_workflow_backends").select(ROW_COLUMNS).eq("provider", provider);
-	q = scope.scope === "company" ? q.eq("company_id", scope.id).is("location_id", null) : q.eq("location_id", scope.id);
+	q = onlyScope(q, scope);
 	const { data, error } = await q.maybeSingle();
 	// Not "none": its machines would be forgotten while they run and are billed.
 	if (error) throw new Error(`connection not read: ${error.message}`);
@@ -1020,7 +1057,7 @@ export function isClosing(row: { status?: string; details: Record<string, string
  */
 export async function changePoolDetails(
 	supabase: SupabaseClient,
-	provider: WorkflowPoolProvider,
+	provider: MachineProvider,
 	scope: Scope,
 	change: (details: Record<string, string>, row: BackendRowFull) => Record<string, string | null> | null,
 ): Promise<BackendRowFull | null> {
@@ -1039,9 +1076,8 @@ export async function changePoolDetails(
 		if (Object.keys(patch).every((k) => before[k] === details[k])) return row;
 		// Always later than what was read, or a write within the same millisecond would not be noticed.
 		const at = new Date(Math.max(Date.now(), (Date.parse(row.updated_at ?? "") || 0) + 1)).toISOString();
-		let up = supabase.from("ghl_workflow_backends").update({ details, updated_at: at }).eq("provider", provider).eq("updated_at", row.updated_at as string);
-		up = scope.scope === "company" ? up.eq("company_id", scope.id).is("location_id", null) : up.eq("location_id", scope.id);
-		const { data, error } = await up.select("provider");
+		const up = supabase.from("ghl_workflow_backends").update({ details, updated_at: at }).eq("provider", provider).eq("updated_at", row.updated_at as string);
+		const { data, error } = await onlyScope(up, scope).select("provider");
 		if (error) throw new Error(`connection not written: ${error.message}`);
 		if (data && data.length > 0) return row;
 	}
@@ -1060,7 +1096,7 @@ function sameKey(read: BackendRowFull, current: BackendRowFull): boolean {
  */
 async function saveDetails(supabase: SupabaseClient, row: BackendRowFull, patch: Record<string, string | null>, when: "open" | "closing" | "always" = "open"): Promise<boolean> {
 	const may = (current: BackendRowFull) => when === "always" || (when === "closing" ? isClosing(current) : !isClosing(current) && sameKey(row, current));
-	const now = await changePoolDetails(supabase, row.provider as WorkflowPoolProvider, scopeOfRow(row), (_, current) => (may(current) ? patch : null));
+	const now = await changePoolDetails(supabase, row.provider as WorkflowPoolProvider, rowScope(row), (_, current) => (may(current) ? patch : null));
 	if (!now) return false;
 	row.details = now.details;
 	return true;
@@ -1068,17 +1104,16 @@ async function saveDetails(supabase: SupabaseClient, row: BackendRowFull, patch:
 
 /** Forget a connection whose machines are gone, unless a key was saved for it meanwhile. */
 async function forget(supabase: SupabaseClient, row: BackendRowFull): Promise<void> {
-	const scope = scopeOfRow(row);
-	let del = supabase.from("ghl_workflow_backends").delete().eq("provider", row.provider).eq("details->>closing", "1");
-	del = scope.scope === "company" ? del.eq("company_id", scope.id).is("location_id", null) : del.eq("location_id", scope.id);
+	const scope = rowScope(row);
+	const del = supabase.from("ghl_workflow_backends").delete().eq("provider", row.provider).eq("details->>closing", "1");
 	// One that is not deleted now is closed again by the next pass, and then forgotten.
-	const { error } = await del;
+	const { error } = await onlyScope(del, scope);
 	if (error) console.warn(`[highlevel-workflows] ${row.provider} connection of ${scope.scope} ${scope.id} not removed:`, error.message);
 }
 
 /** Take a connection's one right to rent a machine or make a group. False: another server has it, or the connection is being closed or got another key. */
 async function claimChange(supabase: SupabaseClient, row: BackendRowFull, now: number): Promise<boolean> {
-	const mine = await changePoolDetails(supabase, row.provider as WorkflowPoolProvider, scopeOfRow(row), (details, current) =>
+	const mine = await changePoolDetails(supabase, row.provider as WorkflowPoolProvider, rowScope(row), (details, current) =>
 		isClosing(current) || !sameKey(row, current) || claimed(details, now) ? null : { claimedAt: String(now) },
 	);
 	if (mine) row.details = mine.details;
@@ -1189,7 +1224,12 @@ export interface PoolDeps {
 function settingsOf(scope: Scope, details: Record<string, string> | null): PoolSettings {
 	const settings = readPoolSettings(details);
 	// Settings this server has not read yet say "off" for a switch that may be on.
-	return isHouse(scope) && siteSettingsLoaded() && !siteSettings().workflowPaid ? { ...settings, keep: 0, mediaKeep: 0 } : settings;
+	return isHouseScope(scope) && siteSettingsLoaded() && !siteSettings().workflowPaid ? { ...settings, keep: 0, mediaKeep: 0 } : settings;
+}
+
+/** Whether this is an account of this site's own that its owner switched off: it takes no step and keeps no machine. */
+function switchedOff(scope: Scope, provider: WorkflowPoolProvider): boolean {
+	return isHouseScope(scope) && siteSettings().workflowPaidAccounts?.rules?.[accountRef(provider, splitKeyedScopeId(scope.id).keyId)]?.off === true;
 }
 
 interface PoolReport {
@@ -1207,6 +1247,8 @@ interface Pass {
 	out: PoolReport[];
 	/** Asked at most once a pass, and only when a media machine is wanted or kept. */
 	mediaReady: () => Promise<boolean | null>;
+	/** This site's own machine accounts that a paid run can start at now; null: not known. Asked at most once a pass, and only when one is to keep a machine ready. */
+	startsAt: () => Promise<ReadonlySet<string> | null>;
 }
 
 /** When this server last began on a connection: those it left longest come first, so that a slow one is not always in front. */
@@ -1220,25 +1262,27 @@ const lastKept = new Map<string, number>();
  */
 export async function runWorkflowPools(supabase: SupabaseClient, now = Date.now(), deps: PoolDeps = {}, only?: string): Promise<PoolReport[]> {
 	let image: Promise<boolean | null> | null = null;
+	let starts: Promise<ReadonlySet<string> | null> | null = null;
 	const pass: Pass = {
 		supabase,
 		now,
 		deps,
 		out: [],
 		mediaReady: () => (image ??= (deps.mediaReady ?? mediaImageReady)().catch(() => null)),
+		startsAt: () => (starts ??= loadHouse(supabase).then(startableAccounts, () => null)),
 	};
 	const { data, error } = await supabase.from("ghl_workflow_backends").select(ROW_COLUMNS).in("provider", ["clore", "salad"]);
 	if (error) {
 		console.warn("[highlevel-workflows] pools not kept up, their connections could not be read:", error.message);
 		return pass.out;
 	}
-	const has = (row: BackendRowFull, pool: string) => POOL_FAMILIES.some((family) => poolFor(row.provider as WorkflowPoolProvider, family, scopeOfRow(row)) === pool);
+	const has = (row: BackendRowFull, pool: string) => POOL_FAMILIES.some((family) => poolFor(row.provider as WorkflowPoolProvider, family, rowScope(row)) === pool);
 	const rows = ((data ?? []) as BackendRowFull[]).filter((row) => only === undefined || has(row, only));
 	if (only === undefined) {
 		await failLeftJobs(supabase, rows, now).catch((e) => console.warn("[highlevel-workflows] steps left without a connection not ended:", e instanceof Error ? e.message : e));
 	}
 
-	const nameOf = (row: BackendRowFull) => `${row.provider} pool of ${scopeOfRow(row).scope} ${scopeOfRow(row).id}`;
+	const nameOf = (row: BackendRowFull) => `${row.provider} pool of ${rowScope(row).scope} ${rowScope(row).id}`;
 	const queue = [...rows].sort((a, b) => (lastKept.get(nameOf(a)) ?? 0) - (lastKept.get(nameOf(b)) ?? 0));
 	const lane = async () => {
 		for (let row = queue.shift(); row; row = queue.shift()) {
@@ -1262,7 +1306,7 @@ const leftSince = new Map<string, number>();
  * is gone for a moment too.
  */
 async function failLeftJobs(supabase: SupabaseClient, rows: readonly BackendRowFull[], now: number): Promise<void> {
-	const kept = rows.flatMap((row) => POOL_FAMILIES.map((family) => poolFor(row.provider as WorkflowPoolProvider, family, scopeOfRow(row))));
+	const kept = rows.flatMap((row) => POOL_FAMILIES.map((family) => poolFor(row.provider as WorkflowPoolProvider, family, rowScope(row))));
 	const left = new Map<string, Array<Pick<WaitingJob, "id" | "since">>>();
 	for (const provider of ["clore", "salad"] as const) {
 		let q = supabase.from("mcp_jobs").select("id, created_at, args").eq("status", "pending").like(STAMPED_FOR, `${WORKFLOW_MACHINE_PREFIX}${provider}-%`);
@@ -1282,10 +1326,11 @@ async function failLeftJobs(supabase: SupabaseClient, rows: readonly BackendRowF
 		const over = now - since >= 60_000 ? jobs : jobs.filter((j) => now - j.since >= POOL_JOB_WAIT_MS);
 		if (over.length === 0) continue;
 		const label = providerLabel(pool.startsWith(`${WORKFLOW_MACHINE_PREFIX}clore-`) ? "clore" : "salad");
-		await failJobs(
+		await endSteps(
 			supabase,
+			pool,
 			over.map((j) => j.id),
-			noMachineText(pool, `${label} was disconnected before one of its machines took this step, so it did not run. Connect ${label} again in the app's settings, then run it again.`),
+			`${label} was disconnected before one of its machines took this step, so it did not run. Connect ${label} again in the app's settings, then run it again.`,
 			now,
 		);
 	}
@@ -1299,28 +1344,35 @@ interface Kept {
 	label: string;
 	key: string;
 	settings: PoolSettings;
+	/** Its month's rent is at its cap, or its owner switched it off: no machine is kept, and no step waits for one. */
 	capped: boolean;
 	/** Details written once its pools are done. */
 	noted: Record<string, string | null>;
-	/** End waiting steps with a reason. */
-	fail: (ids: string[], why: string) => Promise<void>;
+	/** End steps that wait for one of its pools, with a reason. */
+	fail: (family: WorkflowPoolFamily, ids: string[], why: string) => Promise<unknown>;
 }
 
 async function keepUp(pass: Pass, row: BackendRowFull): Promise<void> {
 	const { supabase, now, deps } = pass;
 	const provider = row.provider as WorkflowPoolProvider;
-	const scope = scopeOfRow(row);
+	const scope = rowScope(row);
 	const label = providerLabel(provider);
 	const editor = poolFor(provider, "editor", scope);
-	const fail = (ids: string[], why: string) => failJobs(supabase, ids, noMachineText(editor, why), now);
 	const jobs = new Map<WorkflowPoolFamily, PoolJobs>();
 	for (const family of POOL_FAMILIES) jobs.set(family, await jobsOf(supabase, poolFor(provider, family, scope), now));
-	const everyWaiting = [...jobs.values()].flatMap((j) => j.waiting.map((w) => w.id));
+	const fail = (family: WorkflowPoolFamily, ids: string[], why: string) => endSteps(supabase, poolFor(provider, family, scope), ids, why, now);
+	/** End what waits for any of its pools; `waited`: only what has waited that long. */
+	const failAll = async (why: string, waited = Number.NEGATIVE_INFINITY) => {
+		for (const [family, { waiting }] of jobs) {
+			const ids = waiting.filter((w) => now - w.since >= waited).map((w) => w.id);
+			if (ids.length > 0) await fail(family, ids, why);
+		}
+	};
 
 	// Nothing is rented or resized here any more. The close is tried again until the provider confirms it, and
 	// only then is the connection forgotten.
 	if (isClosing(row)) {
-		await fail(everyWaiting, `Your ${label} machines for HighLevel workflows are being closed (${label} was disconnected or the app was uninstalled), so this step did not run.`);
+		await failAll(`Your ${label} machines for HighLevel workflows are being closed (${label} was disconnected or the app was uninstalled), so this step did not run.`);
 		if (now - (Number(row.details?.closeTriedAt) || 0) < CANCEL_RETRY_MS) return;
 		// Read as closing, and connected again since: nothing to close.
 		if (!(await saveDetails(supabase, row, { closing: "1", closeTriedAt: String(now) }, "closing"))) return;
@@ -1340,8 +1392,7 @@ async function keepUp(pass: Pass, row: BackendRowFull): Promise<void> {
 			await saveDetails(supabase, row, { keyLostAt: String(since) });
 			return;
 		}
-		await fail(
-			everyWaiting,
+		await failAll(
 			`The ${label} key connected for HighLevel workflows could not be read (it was removed, or needs connecting again), so this step did not run. Connect ${label} again in the app's settings, then run it again.`,
 		);
 		const there = (await Promise.all(POOL_FAMILIES.map((family) => machinesOf(supabase, poolFor(provider, family, scope), now)))).flat().filter(isRented);
@@ -1363,10 +1414,7 @@ async function keepUp(pass: Pass, row: BackendRowFull): Promise<void> {
 		const problem = await otherAccount(supabase, row, clore, key, everyMachine, now);
 		if (problem) {
 			await saveDetails(supabase, row, { note: `Clore did not list the orders of the key that was connected last (${problem}). Until it does, no machine is rented or cancelled.`.slice(0, 500) });
-			await fail(
-				[...jobs.values()].flatMap((j) => j.waiting.filter((w) => now - w.since >= POOL_JOB_WAIT_MS).map((w) => w.id)),
-				"Clore did not accept the key connected for HighLevel workflows, or did not answer, for 3 hours, so this step did not run. Check the key in the app's settings, then run it again.",
-			);
+			await failAll("Clore did not accept the key connected for HighLevel workflows, or did not answer, for 3 hours, so this step did not run. Check the key in the app's settings, then run it again.", POOL_JOB_WAIT_MS);
 			return;
 		}
 		await confirmRentals(supabase, clore, everyMachine, now);
@@ -1374,6 +1422,8 @@ async function keepUp(pass: Pass, row: BackendRowFull): Promise<void> {
 	}
 	// The cap is for the connection as a whole.
 	const settings = settingsOf(scope, row.details);
+	// Its limit of runs is reached, or every job keeps to other accounts: a machine kept ready would wait for nothing. "At most" stays, for the steps it has.
+	if (settings.keep > 0 && isHouseScope(scope) && (await pass.startsAt())?.has(accountRef(provider, splitKeyedScopeId(scope.id).keyId)) === false) settings.keep = 0;
 	const spend = monthSpendUsd(everyMachine, now);
 	const capped = settings.cap !== null && spend >= settings.cap;
 	const told = now - (Number(row.details?.otherAccountAt) || 0) > OTHER_ACCOUNT_MS;
@@ -1387,7 +1437,7 @@ async function keepUp(pass: Pass, row: BackendRowFull): Promise<void> {
 	});
 	// Closed, removed or given another key since it was read: the next pass finds it as it is then.
 	if (!still) return;
-	const kept: Kept = { row, provider, scope, label, key, settings, capped, noted: {}, fail };
+	const kept: Kept = { row, provider, scope, label, key, settings, capped: capped || switchedOff(scope, provider), noted: {}, fail };
 	try {
 		for (const family of POOL_FAMILIES) await keepPool(pass, kept, family, machines.get(family) ?? [], jobs.get(family) as PoolJobs);
 	} finally {
@@ -1619,13 +1669,8 @@ async function keepPool(pass: Pass, c: Kept, family: WorkflowPoolFamily, all: Po
 	const pool = poolFor(provider, family, c.scope);
 	const k = (name: string) => familyKey(family, name);
 	const sizes = familySettings(settings, family);
-	const alive = all.filter((m) => m.status !== "terminated" && m.enabled !== false);
-	const up = alive.filter((m) => isUp(m, now));
-	const silentSince = silentMachines(row.details?.[k("silent")], alive.filter((m) => !isUp(m, now)), now);
+	const { alive, up, silentSince, backSoon, expected, heardAt: lastUp } = seenNow(all, row.details?.[k("silent")], now);
 	noted[k("silent")] = Object.keys(silentSince).length ? JSON.stringify(silentSince) : null;
-	const backSoon = (m: PoolMachine) => now - (silentSince[m.instance_id] ?? 0) < QUIET_GRACE_MS;
-	const expected = (m: PoolMachine) =>
-		!isUp(m, now) && (m.instance_id in silentSince ? backSoon(m) : now - (Date.parse(m.rented_at ?? "") || now) < START_TIMEOUT_MS);
 
 	// AI images and video only once their machines can pull our media image, and only when asked for.
 	const mediaWanted = family === "media" && sizes.max > 0 && (sizes.keep > 0 || jobs.waiting.length > 0 || alive.length > 0);
@@ -1635,9 +1680,7 @@ async function keepPool(pass: Pass, c: Kept, family: WorkflowPoolFamily, all: Po
 	}
 
 	// Steps that nothing will take end first, so that no machine is rented for one of them. The wait for a machine
-	// counts from when one was last heard from, and not while one is expected back. One that was turned off takes no
-	// step, though it may go on asking until its cancel is confirmed.
-	const lastUp = Math.max(0, ...all.filter((m) => !cancelPending(m)).map((m) => lastHeardAt(m, now)));
+	// counts from when one was last heard from, and not while one is expected back.
 	const nothingComes = up.length === 0 && !alive.some(backSoon);
 	const what = family === "media" ? "AI images and video machine" : "machine";
 	const over = (j: WaitingJob): string | null => {
@@ -1659,7 +1702,7 @@ async function keepPool(pass: Pass, c: Kept, family: WorkflowPoolFamily, all: Po
 		if (why) failing.set(why, [...(failing.get(why) ?? []), j.id]);
 		else waiting.push(j);
 	}
-	for (const [why, ids] of failing) await c.fail(ids, why);
+	for (const [why, ids] of failing) await c.fail(family, ids, why);
 
 	const active = waiting.length > 0 || jobs.running > 0;
 	if (active) noted[k("activeAt")] = String(now);
@@ -1961,9 +2004,8 @@ export async function closeScopePoolsForUninstall(
 	for (const provider of only ? [only.provider] : (["clore", "salad"] as const)) {
 		let off = false;
 		try {
-			let mark = supabase.from("ghl_workflow_backends").update({ status: "needs_reconnect", updated_at: new Date(now).toISOString() }).eq("provider", provider);
-			mark = scope.scope === "company" ? mark.eq("company_id", scope.id).is("location_id", null) : mark.eq("location_id", scope.id);
-			off = await mark.then(
+			const mark = supabase.from("ghl_workflow_backends").update({ status: "needs_reconnect", updated_at: new Date(now).toISOString() }).eq("provider", provider);
+			off = await onlyScope(mark, scope).then(
 				({ error }) => !error,
 				() => false,
 			);

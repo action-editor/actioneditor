@@ -54,9 +54,10 @@ function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) 
 	const machine = lines.some((line) => line.machine !== null);
 	const ai = lines.some((line) => line.ai !== null);
 	const both = lines.filter((line) => line.machine !== null && line.ai !== null).map((line) => tSettings(`paidPrice_${line.step}`));
+	const byMinute = lines.some((line) => line.machine !== null && typeof line.machine !== "number");
 	return (
 		<div className="flex flex-col gap-8 text-gray-11 leading-relaxed">
-			<p>{t("intro")}</p>
+			<p>{t(byMinute ? "introMinute" : "intro")}</p>
 			<table className="w-full text-left">
 				<caption className="pb-2 text-left text-2">{t("caption")}</caption>
 				<thead>
@@ -83,6 +84,7 @@ function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) 
 					))}
 				</tbody>
 			</table>
+			{byMinute && <p>{t("minuteNote")}</p>}
 			<Part title={t("neverTitle")}>
 				<p>{t("never")}</p>
 			</Part>
@@ -102,10 +104,12 @@ function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) 
 	);
 }
 
-/** What one run of a step costs: for a step that also writes, with the reader's own AI key and with this site's AI. */
+/** What one run of a step costs: by the minute, or one price; for a step that also writes, with the reader's own AI key and with this site's AI. */
 function Price({ site, line: { step, machine, ai } }: { site: string; line: WorkflowPriceLine }) {
 	const t = useSiteTexts(useTranslations("workflowPrices"), site);
+	const tSettings = useSiteTexts(useTranslations("highLevelWorkflows"), site);
 	if (machine === null) return <>{workflowUsd(ai ?? 0)}</>;
+	if (typeof machine !== "number") return <>{tSettings("paidPriceMinute", { price: workflowUsd(machine.minute), least: workflowUsd(machine.least), most: workflowUsd(machine.most) })}</>;
 	if (!wholeRunParts(step).ai) return <>{workflowUsd(machine)}</>;
 	return (
 		<>

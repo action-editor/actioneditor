@@ -4,6 +4,7 @@ import { createHmac } from "node:crypto";
 import { test } from "node:test";
 import { jobPassAnswers, mintOwnKeyJobPass, ownKeyGrantForJob, verifyOwnKeyJobPass } from "../lib/llm/own-keys/job-pass";
 import { workflowKeyArgs } from "../lib/llm/own-keys/job-tools";
+import { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } from "../lib/site/settings";
 import { fakeTables } from "./helpers/fake-tables";
 import { callRoute, restDatabase, TEST_SUPABASE_URL } from "./helpers/route-call";
 
@@ -107,7 +108,7 @@ test("a HighLevel workflow's job runs on a box page only through its key's pass,
 	// The grant reads whose key from the row's signed stamp, and marks it a workflow's.
 	const pass = read("lib/llm/own-keys/job-pass.ts");
 	assert.match(pass, /const ref = workflowKeyRef\(args, opts\.userId\);\s*if \(!ref\) return null;/);
-	assert.match(pass, /return \{ pass, use, provider: ref\.provider, model, workflow: true, \.\.\.\(isHouseKeyRef\(ref\) \? \{ house: true as const \} : \{\}\) \};/);
+	assert.match(pass, /return \{ pass, use, provider, model, workflow: true, \.\.\.\(isHouseKeyRef\(ref\) \? \{ house: true as const \} : \{\}\) \};/);
 	// The forwarding route answers through the scope's key, from the row, never the bearer.
 	const route = read("app/api/llm/own-key/job-complete/route.ts");
 	assert.match(route, /\.select\("id, user_id, tool, status, instance_id, args"\)/);
@@ -224,12 +225,13 @@ const OTHER_MACHINES = ["clore-42", "salad-abc", "wf-clore-c-co1-editor-ab12", "
 test("this site's own key is granted, for a paid run, only to its own machines, and says whose key it is", async () => {
 	process.env.CREDENTIALS_KEY ??= "credentials-key-for-tests";
 	const { seal } = await import("../lib/credentials/seal");
-	const connected = (id: string) => ({
-		company_id: id, location_id: null, key_id: "", provider: "anthropic", status: "ok", set_by: null, details: { model: `${id}-model` },
-		secret_sealed: seal("ghl-workflow-backends", `company:${id}:anthropic`, "a-key"),
+	const connected = (id: string, provider = "anthropic") => ({
+		company_id: id, location_id: null, key_id: "", provider, status: "ok", set_by: null, details: { model: `${id}-model` },
+		secret_sealed: seal("ghl-workflow-backends", `company:${id}:${provider}`, "a-key"),
 	});
-	const db = fakeTables({ ghl_workflow_backends: [connected("house"), connected("co1")] }).client;
+	const { client: db, tables } = fakeTables({ ghl_workflow_backends: [connected("house"), connected("co1")] });
 	const grant = (args: Record<string, unknown> | null, instanceId: string) => ownKeyGrantForJob(db, { userId: "u1", jobId: "j1", tool: "generate_social_meta", instanceId, args });
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
 	const paid = paidStamp();
 	for (const machine of PAID_MACHINES) {
 		const { pass, ...key } = (await grant(paid, machine)) ?? { pass: "" };
@@ -240,6 +242,10 @@ test("this site's own key is granted, for a paid run, only to its own machines, 
 	// An agency's key is granted as before, and is not said to be this site's.
 	const { pass: _pass, ...theirs } = (await grant(workflowKeyArgs({ scope: "company", id: "co1", provider: "anthropic" }, "u1"), "wf-clore-c-co1-editor-ab12")) ?? { pass: "" };
 	assert.deepEqual(theirs, { use: "contentWriting", provider: "anthropic", model: "co1-model", workflow: true });
+	// With several accounts of this site's own, the first in the owner's order, whichever the stamp was made for.
+	tables.ghl_workflow_backends.push(connected("house", "gemini"));
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaidAccounts: { order: ["gemini", "anthropic"] } });
+	assert.equal((await grant(paid, PAID_MACHINES[0]))?.provider, "gemini");
 });
 
 test("the forwarding route refuses this site's own key to any other machine that holds the job", async () => {

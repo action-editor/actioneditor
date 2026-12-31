@@ -154,8 +154,8 @@ AI. A connection a step names is used, or the step is refused; it is never repla
 
 ## Paid runs
 
-A step can also run on this site's own machines, with its own AI, or both, at one price for each
-finished run: the same for a short and a long one, within the limits below. HighLevel charges it to the wallet it bills for the location: the
+A step can also run on this site's own machines, with its own AI, or both, at a price for each
+finished run, within the limits below. HighLevel charges it to the wallet it bills for the location: the
 agency's or the location's, as the agency's rebilling setting in HighLevel says. Off by default. The
 step itself has to say `paid` in Where it runs or AI key; Automatic and a missing connection never
 become paid, and this site charges nothing for a run on the location's or its agency's connections.
@@ -172,14 +172,19 @@ has opened the app yet, the step runs as the agency admin who turned paid runs o
 | `generate_clip_ideas` | `clipsMachine` | `clipsAi` |
 | `translate` | | `translateAi`, for each language |
 
-The table names the prices (`lib/site/workflow-paid.ts`); a part without one is not offered. This
+The table names the prices (`lib/site/workflow-paid.ts`); a part without one is not offered. `render`,
+`transcribe` and `voice` can have a price by the minute instead of one for the run: of the video or
+audio that was made, or of the recording that was written down, not of the time a machine worked.
+Every second counts, up to a whole cent, between a least and a most for the run. The length is what the
+finished job says (`durationSec`); one that is not known, and a picture, cost the least. This
 site's AI writes captions and clip ideas only on this site's machine; with an AI key of the location
 or its agency there, only the machine is paid for. Not as a paid run: every other action, a cloned
 voice on a Hugging Face Space, a call another site sent on, and a location without an agency.
 
-- **One call is at most one job and one charge** (`paid-run.ts`). The price is put aside before
-  anything starts (`hold_workflow_charge`, which checks the agency's switch, its monthly limit and
-  the limits below), and charged once the job ended with something useful. A run that failed, was
+- **One call is at most one job and one charge** (`paid-run.ts`). The price, or by the minute the most
+  the run can cost, is put aside before anything starts (`hold_workflow_run`, which checks the
+  agency's switch, its monthly limit and the limits below), and what the run cost is charged once the
+  job ended with something useful. A run that failed, was
   cancelled or found nothing (no words, no ideas, no copy, no file) costs nothing. The same call
   again within ten minutes, or while its run goes on, waits for the first one's job. A translation has
   no job: the second call waits up to 20 seconds for the first one's answer and gives the same, and
@@ -194,10 +199,44 @@ voice on a Hugging Face Space, a call another site sent on, and a location witho
   finished. An agency: its monthly limit, and `workflowPaidUnpaidMicros` for all it started and has
   not paid.
 - **Its stamps are the same kind** (`lib/fleet/workflow-stamp.ts`), for this site's own connections:
-  rows of `ghl_workflow_backends` under the company id `house` (`WORKFLOW_HOUSE`), Clore before
-  Hugging Face, never SaladCloud. At Clore's monthly cap new runs go to Hugging Face, or take Limit
-  reached without it. This site's AI key answers only for a paid run that was not let go,
-  up to what one run may ask. Files are saved where the step says, as in any run.
+  rows of `ghl_workflow_backends` under the company id `house` (`WORKFLOW_HOUSE`), never SaladCloud.
+  This site's AI answers only for a paid run that was not let go, up to what one run may ask. Files are
+  saved where the step says, as in any run.
+
+### Several accounts of this site's own
+
+The owner can connect any number of Clore, Hugging Face and AI accounts. The first one at a provider has an
+empty `key_id`, as before; each further one has a name and a key id of its own, and with that its own pool
+or Space (`wf-clore-c-house_<key id>-editor`, `wf-hfspace-c-house-k<key id>`). What the owner says of them is the
+`workflowPaidAccounts` setting (`lib/site/paid-accounts.ts`): the order they are used in, for all jobs or for
+one alone, and of each whether it is on, for which ways of selling it is used (`lib/site/paid-ways.ts`) and
+how many runs a month it takes at most. Clore's cap in dollars stays beside that. Accounts without a place in
+the order come last: Clore before Hugging Face, and Claude before OpenAI before Gemini.
+
+`houseOf` (`paid.ts`) is the one place that says what an account may do now. None left that may: Limit reached.
+
+- **A machine** is chosen when the run starts (`chooseHouseMachine` in `house.ts`): the first account in the
+  order that has one with nothing to do. An account with none up has to start one. It is taken all the same,
+  unless an earlier account is only busy.
+- **While its step waits**, upkeep looks again (`moveHouseJobs`). The step goes on to another account when its own
+  may not do it any more (removed, switched off, key refused, at its cap), when that brings up no machine (a
+  refused rental, a Space not up after 10 minutes, a rented machine not up after an hour, or after 15 minutes
+  when another account has a machine with nothing to do), and when another account's machine has nothing to do
+  while others are before it there, or while the machine that should take it has not done so for 15 minutes. Only
+  the stamp on its job and `paid_runs.machine_on` change: it is the same
+  run at the same price, and an account that failed it does not get it again, unless a machine is up there by
+  then. For a machine that lets it lie, it goes to each other account once and then stays where it is. A step that
+  a machine took is never moved, and one that no other account may do is ended with its reason.
+- **"Keep ready"** counts as none while no run can start at the account: it is switched off or at its cap, or every
+  job keeps to others (`startableAccounts` in `paid.ts`). The steps it has are still done there.
+- **A question to the AI** goes to the next account when the service of the one before does not work: no answer,
+  a refused key, no credit left (`askHouse` in `backend-store.ts`). That one is asked last for two minutes. An
+  answer that was of no use is not asked for again elsewhere. `paid_runs.ai_on` names the account that wrote; from
+  the run's start on it is the one that is asked first. An account that takes no new run still writes for the runs
+  that began with it. What a call used of the run's limit is counted by the service's own numbers, and when no answer
+  came with at most 4,000 (`PAID_AI_LOST_ANSWER`), so that the next account can still write.
+- **How many runs an account had this month** is counted from the day it was connected (`paid_account_load`), and
+  what the owner had set for an account goes when it is removed. So another one that takes its place begins anew.
 
 **Settling** (`settle.ts`) is a part of upkeep of its own (`lib/fleet/upkeep.ts`, at the same time as
 the triggers and resumes). It also runs while paid runs are switched off, so work that was done is
@@ -235,13 +274,16 @@ site's AI makes it with `translateOnHouse`. `docs/developers/selling-runs.md` de
    live put its id in `GHL_APP_VERSION_ID` (Keys tab) before you save a meter.
 3. The meter's id with its lowest and highest price. A run priced outside them is refused, and
    HighLevel does not let a live meter's prices be changed (a new range is a new meter with a new id),
-   so leave room for later prices. From then on the install link asks for the two scopes, and
+   so leave room for later prices. One meter is enough. A step can also have one of its own
+   (`workflowPaidMeters`): an agency adds its profit to a meter as a whole, so it can then set one for
+   that step alone. A step with neither is not offered. From then on the install link asks for the two scopes, and
    HighLevel refuses a link that names a scope the app does not have: step 2 comes first. A location
    that was installed before must uninstall and install again, which removes its workflow keys and
    triggers. Uninstalling for the whole agency also turns paid runs off and removes the agency's own
    keys and machines; the monthly limit is kept.
-4. This site's machines (a Clore key or a Hugging Face token), and an AI key with the model it writes
-   with: until one is picked, this site's AI is not offered. Machines need two settings first: the
+4. This site's machines (Clore keys or Hugging Face tokens), and AI keys, each with the model it writes
+   with: until one is picked, a key is not used. More than one account of a kind can be put in an order
+   ("Several accounts of this site's own"). Machines need two settings first: the
    site's public https address (Site tab, Address, or `PUBLIC_APP_URL`) and `WORKER_TOKEN_SECRET`, any
    long random string. Until both are set the tab lists them as missing, a machine's key is not saved,
    and no step offers this site's machines. `CLORE_IMAGE` can stay empty.

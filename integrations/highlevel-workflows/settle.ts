@@ -22,6 +22,8 @@ import { siteName } from "@/lib/site/name";
 import { olderDatabase } from "@/lib/site/paid-runs";
 import { HIGHLEVEL_WAY } from "@/lib/site/paid-ways";
 import { refreshSiteSettings, siteSettings } from "@/lib/site/settings";
+import { priceOfLength } from "@/lib/site/workflow-paid";
+import { meterOfAction } from "@/lib/site/workflow-price-table";
 import { deleteCharge, findCharge, sendCharge } from "./billing";
 import { actionDef } from "./catalog";
 import { type JobOutcome, jobOutcomes, worthCharging } from "./job-outcome";
@@ -128,12 +130,18 @@ async function endHeldRun(supabase: SupabaseClient, row: PaidCharge, job: JobOut
 	if (job.state === "done") {
 		const worth = worthCharging(row.action, job.result);
 		if (!worth.ok) await releaseCharge(supabase, row.id, worth);
-		else if (await stepWaitsFor(supabase, row.job_id)) await finishCharge(supabase, row.id, now);
+		else if (await stepWaitsFor(supabase, row.job_id)) await finishCharge(supabase, row.id, now, { seconds: worth.seconds, ...costOf(row, worth.seconds) });
 		else await releaseCharge(supabase, row.id, { ran: false, why: "The step had answered that the run was not started." });
 		return;
 	}
 	const why = pastLimit(row, job, now);
 	if (why) await stopRun(supabase, row, job, why);
+}
+
+/** What a run priced by the minute costs, now that its length is known. Nothing for one price, which stays. */
+function costOf(row: PaidCharge, seconds: number | null): { unit_micros?: number } {
+	if (row.minute_micros === null || row.least_micros === null) return {};
+	return { unit_micros: priceOfLength({ minute: Number(row.minute_micros), least: Number(row.least_micros), most: Number(row.unit_micros) }, seconds) };
 }
 
 /**
@@ -289,7 +297,7 @@ async function chargeRun(supabase: SupabaseClient, row: PaidCharge, location: Lo
 			return;
 		}
 	}
-	const meterId = (row.attempts > 0 ? siteSettings().workflowPaidMeter?.id : null) ?? row.meter_id;
+	const meterId = (row.attempts > 0 ? meterOfAction(row.action, siteSettings())?.id : null) ?? row.meter_id;
 	if (!meterId) return;
 	const sent = { id: row.id, status: "sending" as const, attempts: row.attempts + 1 };
 	const claimed = await change(supabase, row, { status: sent.status, attempts: sent.attempts, meter_id: meterId, sent_at: iso(now), next_try_at: iso(now + LOOK_AGAIN_MS) });
@@ -302,7 +310,7 @@ async function chargeRun(supabase: SupabaseClient, row: PaidCharge, location: Lo
 			eventId: row.id,
 			locationId: row.location_id,
 			companyId: row.company_id,
-			description: chargeDescription(actionDef(row.action)?.name ?? row.action, row),
+			description: chargeDescription(actionDef(row.action)?.name ?? row.action, row, row.minute_micros === null || row.seconds === null ? null : Number(row.seconds)),
 			unitMicros: Number(row.unit_micros),
 			units: row.units,
 		},

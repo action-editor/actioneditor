@@ -699,10 +699,15 @@ function writtenCopy(result: Record<string, unknown>, named: readonly string[]):
 	return platform ? resolveCopy(copy, platform) : copy.general;
 }
 
-/** The audio file of ai_preview_voice's answer: { samples: [{ previewUrl }] }, one voice, one sample. */
-export function spokenUrl(result: Record<string, unknown>): string {
+/** The one sample of ai_preview_voice's answer that has an audio file: { samples: [{ previewUrl, durationSec }] }, one voice, one sample. */
+export function spokenSample(result: Record<string, unknown>): Record<string, unknown> | null {
 	const samples = Array.isArray(result.samples) ? (result.samples as unknown[]) : [];
-	const sample = samples.find((x): x is { previewUrl: string } => !!x && typeof x === "object" && !!text((x as { previewUrl?: unknown }).previewUrl));
+	return samples.find((x): x is Record<string, unknown> => !!x && typeof x === "object" && !!text((x as { previewUrl?: unknown }).previewUrl)) ?? null;
+}
+
+/** The audio file of ai_preview_voice's answer. */
+export function spokenUrl(result: Record<string, unknown>): string {
+	const sample = spokenSample(result);
 	return sample ? text(sample.previewUrl) : readFileUrl(result);
 }
 

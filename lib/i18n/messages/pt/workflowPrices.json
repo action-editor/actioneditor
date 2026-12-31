@@ -4,11 +4,13 @@
 	"description": "Quanto custam as etapas de workflow da HighLevel quando rodam nas máquinas e na IA de {site}.",
 	"notOffered": "Este site não oferece execuções pagas. As etapas de workflow rodam nas máquinas e com as chaves de IA que você mesmo conecta, e {site} não cobra por elas.",
 	"intro": "Uma etapa de workflow da HighLevel pode rodar nas máquinas e na IA de {site}. Cada execução concluída tem um preço único, curta ou longa, até os limites indicados abaixo. A HighLevel cobra da carteira que paga pela localização.",
+	"introMinute": "Uma etapa de workflow da HighLevel pode rodar nas máquinas e na IA de {site}. Uma execução concluída tem um preço único, ou um preço para cada minuto de vídeo ou áudio, até os limites indicados abaixo. A HighLevel cobra da carteira que paga pela localização.",
 	"caption": "Quanto custa uma execução concluída, em dólares americanos",
 	"step": "Etapa",
 	"price": "Preço",
 	"withOwnKey": "{price} com a sua própria chave de IA",
 	"withSiteAi": "{price} com a IA de {site}",
+	"minuteNote": "Um preço por minuto conta cada segundo do vídeo ou áudio pronto, ou da gravação transcrita, arredondado para o centavo acima. Uma execução sem duração, como uma imagem, custa o menor preço indicado.",
 	"upTo": {
 		"transcribe": "Uma gravação de até 2 horas",
 		"voice": "Até 400 caracteres",

@@ -12,14 +12,29 @@ import { getValidLocationToken, renewLocationToken } from "@/lib/ghl";
 import { ghlAppId } from "@/lib/ghl/webhook-event";
 import { cancelOwnedMcpJob } from "@/lib/mcp/job-cancel";
 import { siteUrl } from "@/lib/site/app-origin";
+import { accountRef } from "@/lib/site/paid-accounts";
 import { refreshSiteSettings, siteSettings, siteSettingsLoaded } from "@/lib/site/settings";
-import type { WorkflowMeter, WorkflowPriceKey, WorkflowPrices } from "@/lib/site/workflow-paid";
+import type { WorkflowPrices } from "@/lib/site/workflow-paid";
+import { meterOfAction, pricesWithMeter } from "@/lib/site/workflow-price-table";
 import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
-import { loadHouseRows } from "./backend-store";
+import { loadHouse } from "./backend-store";
 import { type BackendRow, forwardingSite, type KindPick, type WorkKind } from "./backends";
 import { hasFunds } from "./billing";
+import { chooseHouseMachine } from "./house";
 import { type ActionCall, text } from "./logic";
-import { anyPaidOffer, houseReady, PAID_FAILURES, PAID_REFUSALS, paidKinds, type PaidOffers, type PaidParts, paidQuote, type PaidRefusal, pickHouse } from "./paid";
+import {
+	anyPaidOffer,
+	housePicks,
+	houseReady,
+	PAID_FAILURES,
+	PAID_REFUSALS,
+	paidKinds,
+	type PaidOffers,
+	type PaidParts,
+	paidQuote,
+	type PaidRefusal,
+	pickHouse,
+} from "./paid";
 import { callKeyOf, holdCharge, loadPaidRule, paidMonth, putChargeJob, readCharge, releaseCharge } from "./paid-store";
 import type { LocationAccounts } from "./store";
 
@@ -39,7 +54,7 @@ export interface PaidRunDeps {
 
 interface PaidSite {
 	appId: string;
-	meter: WorkflowMeter;
+	/** Of the steps that have a meter to be charged on. */
 	prices: WorkflowPrices;
 	unpaidMicros: number;
 }
@@ -51,17 +66,17 @@ async function paidSite(deps: PaidRunDeps = {}): Promise<PaidSite | null> {
 	if (!siteSettingsLoaded()) throw new Error("the site's settings could not be read");
 	const site = siteSettings();
 	const appId = deps.appId ?? ghlAppId();
-	if (!site.workflowPaid || !site.workflowPaidMeter || !site.workflowPaidPrices || !appId) return null;
-	return { appId, meter: site.workflowPaidMeter, prices: site.workflowPaidPrices, unpaidMicros: site.workflowPaidUnpaidMicros };
+	const prices = pricesWithMeter(site.workflowPaidPrices, site);
+	if (!site.workflowPaid || !prices || !appId) return null;
+	return { appId, prices, unpaidMicros: site.workflowPaidUnpaidMicros };
 }
 
 /**
  * What can be paid for: priced, and with something of this site's to run on. `now`: what a run could start
- * on this moment, so not machines that reached their cap for the month; a step's choices still name those.
+ * on this moment, so not an account that reached its limit for the month; a step's choices still name those.
  */
 async function offersOf(supabase: SupabaseClient, site: PaidSite, now = false): Promise<PaidOffers> {
-	const rows = await loadHouseRows(supabase);
-	return anyPaidOffer(site.prices, houseReady(now ? rows.filter((r) => !r.capped) : rows));
+	return anyPaidOffer(site.prices, houseReady(await loadHouse(supabase), now));
 }
 
 /** The paid choices a location's steps show, or null for none. Throws when something cannot be read. */
@@ -87,7 +102,7 @@ export interface PaidRunsView {
 	/** What the site has to offer now. */
 	offers: PaidOffers;
 	/** For the agency's admins only. */
-	money?: { capMicros: number | null; spentMicros: number; owedMicros: number; prices: Array<{ key: WorkflowPriceKey; micros: number }> };
+	money?: { capMicros: number | null; spentMicros: number; owedMicros: number; prices: WorkflowPrices };
 }
 
 /** Null: not offered on this site, a location without an agency, or one whose steps run on an Action Editor site of its own. */
@@ -103,15 +118,7 @@ export async function loadPaidView(supabase: SupabaseClient, at: { companyId: st
 		here: rule.here,
 		pricesUrl: siteUrl("/ext/workflow-prices"),
 		offers,
-		...(month
-			? {
-					money: {
-						capMicros: rule.capMicros,
-						...month,
-						prices: Object.entries(site.prices).map(([key, micros]) => ({ key: key as WorkflowPriceKey, micros })),
-					},
-				}
-			: {}),
+		...(month ? { money: { capMicros: rule.capMicros, ...month, prices: site.prices } } : {}),
 	};
 }
 
@@ -148,16 +155,22 @@ export async function startPaidRun(
 		if (!site) return no("notOffered");
 		if (step.forwarded) return no("forwarded");
 		if (!companyId || !locationRowId) return no("noAgency");
-		const quote = paidQuote(step.action, step.kinds, step.parts, step.call.data, site);
+		const quote = paidQuote(step.action, step.kinds, step.parts, step.call.data, { prices: site.prices, meter: meterOfAction(step.action, siteSettings()) });
 		if ("refusal" in quote) return { branch: "limit_reached", reason: quote.refusal };
-		const house = pickHouse(paidKinds(step.kinds, step.parts), await loadHouseRows(supabase));
+		const house = pickHouse(step.action, step.parts, await loadHouse(supabase));
 		if ("refusal" in house) return { branch: "limit_reached", reason: house.refusal };
-		if (step.action === "narrate" && isClonedVoiceId(text(step.call.data.voiceId)) && house.picks.some((p) => p.provider === "huggingface")) return no("clonedVoice");
+		// A cloned voice needs a graphics card, which a Space has not.
+		const cloned = step.action === "narrate" && isClonedVoiceId(text(step.call.data.voiceId));
+		const machines = house.machines.filter((m) => !(cloned && m.provider === "huggingface"));
+		if (cloned && machines.length === 0) return no("clonedVoice");
 		const rule = await loadPaidRule(supabase, companyId, step.call.locationId);
 		if (!rule) return no("notOffered");
 		if (!rule.on) return no("off");
 		const funds = await fundsAt(locationRowId, deps);
 		if (funds !== "yes") return funds === "unknown" ? { branch: "failed", reason: PAID_FAILURES.funds } : no(funds);
+		// Last, because it goes by what the accounts have to do right now.
+		const machine = await chooseHouseMachine(supabase, machines);
+		const writer = house.ai[0] ?? null;
 		const held = await holdCharge(supabase, {
 			id: randomUUID(),
 			companyId,
@@ -167,11 +180,15 @@ export async function startPaidRun(
 			parts: step.parts,
 			unitMicros: quote.unitMicros,
 			units: quote.units,
-			meterId: site.meter.id,
+			minute: quote.minute,
+			machineOn: machine && accountRef(machine.provider, machine.keyId),
+			aiOn: writer && accountRef(writer.provider, writer.keyId),
+			meterId: quote.meterId,
 			callKey: callKeyOf(step.action, step.call),
 			unpaidMaxMicros: site.unpaidMicros,
 		});
-		return held.granted ? { id: held.id, jobId: held.jobId, repeat: held.repeat, picks: house.picks, data: quote.data } : no(held.why);
+		if (!held.granted) return no(held.why);
+		return { id: held.id, jobId: held.jobId, repeat: held.repeat, picks: housePicks(paidKinds(step.kinds, step.parts), machine, writer), data: quote.data };
 	} catch (e) {
 		console.warn("[highlevel-workflows] paid run not started:", e instanceof Error ? e.message : e);
 		return { branch: "failed", reason: PAID_FAILURES.unread };

@@ -61,7 +61,8 @@ export async function GET(request: AppRequest) {
 	// HighLevel refuses an install link that names a permission the app itself does not have, so only a site
 	// that has a meter for those runs asks for it.
 	await refreshSiteSettings();
-	const charges = siteSettings().workflowPaidMeter ? " charges.readonly charges.write" : "";
+	const { workflowPaidMeter, workflowPaidMeters } = siteSettings();
+	const charges = workflowPaidMeter || workflowPaidMeters ? " charges.readonly charges.write" : "";
 
 	const params = new URLSearchParams({
 		response_type: "code",

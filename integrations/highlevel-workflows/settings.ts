@@ -10,7 +10,7 @@
 
 import { randomBytes } from "node:crypto";
 import { type MachineSetting, missingForMachines, noMachinesYet } from "@/lib/fleet/own-cloud";
-import { keyedScopeId } from "@/lib/fleet/workflow-stamp";
+import { isHouseScope, keyedScopeId } from "@/lib/fleet/workflow-stamp";
 import { type ConnectedSpace, connectedSpace, disableWorkflowMachine, pauseSpace, prepareWorkflowSpace, spaceRepoFor } from "./space";
 import { closeScopePoolsForUninstall, connectPool, type PoolDeps, prepareSaladGroup, resizePool, saladApi } from "./pool";
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -22,7 +22,6 @@ import {
 	type BackendScope,
 	type BackendView,
 	checkBackend,
-	HOUSE_SCOPE,
 	listNamedKeys,
 	listScopeModels,
 	loadBackendDetails,
@@ -274,14 +273,15 @@ const NAME_HINT = `Give the key a name of 1 to ${KEY_NAME_MAX} characters.`;
  * The scope with the named key a change is for: an existing one by its id, or a new one by its name.
  * The scope as it is when the change is for its default connection.
  */
-async function namedScope(
+export async function namedScope(
 	supabase: SupabaseClient,
 	scope: BackendScope,
 	provider: BackendProvider,
 	change: Pick<BackendChange, "keyId" | "name" | "values">,
 ): Promise<{ scope: BackendScope; name: string | null } | { error: string }> {
 	if (!change.keyId && !change.name) return { scope, name: null };
-	if (!NAMED_KEY_PROVIDERS.includes(provider)) return { error: "Only Claude, OpenAI, Gemini and Hugging Face keys can have names." };
+	// This site's own can be several of any provider they can be of: no step names one (house.ts).
+	if (!(isHouseScope(scope) ? HOUSE_PROVIDERS : NAMED_KEY_PROVIDERS).includes(provider)) return { error: "Only Claude, OpenAI, Gemini and Hugging Face keys can have names." };
 	const keys = await listNamedKeys(supabase, scope, provider);
 	if (change.keyId) {
 		const key = keys.find((k) => k.keyId === change.keyId);
@@ -308,13 +308,18 @@ export async function renameWorkflowKey(
 	if (change.scope === "company" ? !rights.company : !rights.location) {
 		return change.scope === "company" ? "Only an agency admin can set the agency's backends." : "Only an admin of this location can set its backends.";
 	}
-	const name = cleanKeyName(change.name);
-	if (!name) return NAME_HINT;
 	const own: BackendScope = change.scope === "company" ? { scope: "company", id: location.companyId as string } : { scope: "location", id: locationId };
-	const keys = await listNamedKeys(supabase, own, change.provider);
-	if (!keys.some((k) => k.keyId === change.keyId)) return "That named key is gone. Reload the page.";
-	if (keys.some((k) => k.keyId !== change.keyId && k.name.toLowerCase() === name.toLowerCase())) return `There is already a key named ${name}.`;
-	return renameNamedKey(supabase, { ...own, id: keyedScopeId(own.id, change.keyId) }, change.provider, name);
+	return renameScopeKey(supabase, own, change.provider, change.keyId, change.name);
+}
+
+/** The same for one of a scope's keys, once it is known who asks. */
+export async function renameScopeKey(supabase: SupabaseClient, own: BackendScope, provider: BackendProvider, keyId: string, raw: unknown): Promise<string | null> {
+	const name = cleanKeyName(raw);
+	if (!name) return NAME_HINT;
+	const keys = await listNamedKeys(supabase, own, provider);
+	if (!keys.some((k) => k.keyId === keyId)) return "That named key is gone. Reload the page.";
+	if (keys.some((k) => k.keyId !== keyId && k.name.toLowerCase() === name.toLowerCase())) return `There is already a key named ${name}.`;
+	return renameNamedKey(supabase, { ...own, id: keyedScopeId(own.id, keyId) }, provider, name);
 }
 
 /** Connect, replace or remove one backend. Returns an error message, or null. */
@@ -367,8 +372,8 @@ async function disconnectSpace(supabase: SupabaseClient, scope: BackendScope, fe
 }
 
 /**
- * Connect, replace or remove (no `values`) one backend of a scope: an agency's, a location's, or this
- * site's own for paid runs (HOUSE_SCOPE). The caller has checked who may. An error message, or null.
+ * Connect, replace or remove (no `values`) one backend of a scope: an agency's, a location's, or one of this
+ * site's own for paid runs (houseScope). The caller has checked who may. An error message, or null.
  */
 export async function saveScopeBackend(
 	supabase: SupabaseClient,
@@ -387,7 +392,7 @@ export async function saveScopeBackend(
 		prepareSalad: (group) => prepareSaladGroup(group, fetchImpl),
 		...pools,
 	};
-	const house = scope.id === HOUSE_SCOPE.id;
+	const house = isHouseScope(scope);
 	if (house && (link || !HOUSE_PROVIDERS.includes(provider))) return "Paid runs use Claude, OpenAI, Gemini, Clore or Hugging Face, each with a key pasted here.";
 	if (!values) {
 		if (provider === "huggingface") return disconnectSpace(supabase, scope, fetchImpl);

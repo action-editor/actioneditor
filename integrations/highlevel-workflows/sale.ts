@@ -12,9 +12,10 @@ import { getPaymentMethod } from "@/lib/payments/methods";
 import { type PaidWayState, paidWayState } from "@/lib/site/paid-runs";
 import { OTHER_WAYS, wayPrice } from "@/lib/site/paid-ways";
 import { refreshSiteSettings, siteSettings, siteSettingsLoaded } from "@/lib/site/settings";
-import { type PricedStep, wholeRunParts } from "@/lib/site/workflow-price-table";
-import { loadHouseRows } from "./backend-store";
-import { houseReady, type PaidParts } from "./paid";
+import type { WorkflowPriceKey } from "@/lib/site/workflow-paid";
+import { type PricedStep, stepPriceKeys } from "@/lib/site/workflow-price-table";
+import { loadHouse } from "./backend-store";
+import { houseReady } from "./paid";
 
 /** Why a run is not sold right now: the first of these that is so. */
 export type NotSold =
@@ -26,7 +27,7 @@ export type NotSold =
 	| "payment"
 	/** The database is older than paid runs. */
 	| "older"
-	/** It needs this site's AI or its machines, and there is none that works. */
+	/** It needs this site's AI or its machines, and no account of it takes one that is sold in this way now. */
 	| "house"
 	/** Too many runs were lost (PaidRunLimits `lostAll`). */
 	| "closed"
@@ -48,7 +49,8 @@ export interface WaySale {
 	state: PaidWayState | null;
 }
 
-type Read = { at: number; house: PaidParts | null; state: PaidWayState | "older" | null };
+/** `has`: whether an account does that part of a run now. */
+type Read = { at: number; has: ((part: WorkflowPriceKey) => boolean) | null; state: PaidWayState | "older" | null };
 
 /** How long what was read is gone by. */
 const KEPT_MS = 15_000;
@@ -68,9 +70,8 @@ async function readWay(way: string, database: () => SupabaseClient): Promise<Rea
 			return null;
 		}
 	};
-	const [rows, state] = await Promise.all([read(loadHouseRows), read((supabase) => paidWayState(supabase, way))]);
-	// Machines at their monthly cap take no new run.
-	const now: Read = { at: Date.now(), house: rows && houseReady(rows.filter((r) => !r.capped)), state };
+	const [house, state] = await Promise.all([read((supabase) => loadHouse(supabase, way)), read((supabase) => paidWayState(supabase, way))]);
+	const now: Read = { at: Date.now(), has: house && houseReady(house, true), state };
 	kept.set(way, now);
 	return now;
 }
@@ -91,9 +92,8 @@ export async function waySale(way: string, database: () => SupabaseClient, fresh
 		if (micros === null) return "unpriced";
 		if (!ready) return "payment";
 		if (read?.state === "older") return "older";
-		if (!read?.house || !state) return "unread";
-		const needs = wholeRunParts(run);
-		if ((needs.machine && !read.house.machine) || (needs.ai && !read.house.ai)) return "house";
+		if (!read?.has || !state) return "unread";
+		if (!stepPriceKeys(run).every(read.has)) return "house";
 		if (state.since) return "closed";
 		return state.closed ? "busy" : null;
 	};

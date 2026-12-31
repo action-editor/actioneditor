@@ -707,6 +707,20 @@ test("a document that was made for one reader is given to the next one as text",
 	}
 });
 
+test("a run is made with the accounts that its owner keeps for this way of selling", async (t) => {
+	t.mock.method(console, "warn", () => {});
+	const [translate] = RUN_ROUTES;
+	/** What a run answers when the only AI account is kept for one way. */
+	const made = async (way: string) => {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaidPrices: PRICES, workflowPaidAccounts: { rules: { anthropic: { ways: [way] } } } });
+		return ((await translate.make(db.client, "run-1", translate.order.parse(TEXT))) as { refusal: string }).refusal;
+	};
+	const [not, asked] = [await made("highlevel"), await made("x402")];
+	assert.notEqual(not, asked);
+	assert.match(asked, /AI did not answer/, "its key cannot be opened in this test, so nothing is sent");
+	sell(undefined);
+});
+
 test("the runs sold over x402 and the ones the shop can make are the same", () => {
 	assert.deepEqual(RUNS.list, RUNS.way);
 	for (const route of RUN_ROUTES) {

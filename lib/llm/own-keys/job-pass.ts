@@ -159,9 +159,9 @@ export async function ownKeyGrantForJob(
 			if (!ref) return null;
 			if (!workflowKeyAnswersOn(ref, opts.instanceId)) return null;
 			const { workflowKeyModel } = await import("@/integrations/highlevel-workflows");
-			const model = await workflowKeyModel(db as never, ref, workflowJobForUse(use));
+			const { provider, model } = await workflowKeyModel(db as never, ref, workflowJobForUse(use));
 			const pass = mintOwnKeyJobPass({ userId: opts.userId, jobId: opts.jobId, instanceId: opts.instanceId });
-			return { pass, use, provider: ref.provider, model, workflow: true, ...(isHouseKeyRef(ref) ? { house: true as const } : {}) };
+			return { pass, use, provider, model, workflow: true, ...(isHouseKeyRef(ref) ? { house: true as const } : {}) };
 		}
 		const { ownKeyChoicesFor } = await import("./index");
 		const choice = (await ownKeyChoicesFor(db as never, [opts.userId], use)).get(opts.userId);
