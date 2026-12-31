@@ -46,7 +46,8 @@
 		"havePassword": "Já tem uma senha?",
 		"noPasswordYet": "Ainda não tem senha?",
 		"emailCodeInstead": "Enviar um código por e-mail",
-		"confirmBody": "Abra o link nesse e-mail para concluir. Já confirmou?"
+		"confirmBody": "Digite o código desse e-mail para concluir. Se o e-mail trouxer um link, você também pode abri-lo.",
+		"alreadyConfirmed": "Já confirmou?"
 	},
 	"desktopSite": {
 		"label": "Site para entrar",

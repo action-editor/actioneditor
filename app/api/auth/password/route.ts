@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { authCallbackUrl, completeSignIn, EmailProofRequiredError, startEmailProof } from "@/lib/auth/app";
+import { completeSignIn, emailCallbackUrl, EmailProofRequiredError, startEmailProof } from "@/lib/auth/app";
 import {
 	bodyEmail,
 	contextFromBody,
@@ -28,7 +28,7 @@ import { createClient } from "@/lib/supabase/server";
  * "Confirm email" off, sign-up returns a session for an address nobody has shown is
  * theirs; that session must not claim the account that has the address (an owner's,
  * a seat's, a stub's) or make one in its name. So any password session without a tied
- * account ends here: the password is taken off, the sign-in link and code are emailed
+ * account ends here: the password is taken off, the sign-in code and link are emailed
  * (as /api/auth/otp/send does) and the answer is `{ pending: "confirm_email" }`.
  */
 
@@ -44,13 +44,14 @@ export async function POST(request: AppRequest): Promise<Response> {
 	}
 	const ctx = contextFromBody(body);
 	const origin = originOf(request);
+	const callbackUrl = emailCallbackUrl(request, ctx);
 	const supabase = await createClient();
 
 	if (mode === "sign-up") {
 		const { data, error } = await supabase.auth.signUp({
 			email,
 			password,
-			options: { emailRedirectTo: authCallbackUrl(origin, ctx) },
+			options: { emailRedirectTo: callbackUrl ?? undefined },
 		});
 		if (error) {
 			if (isRateLimited(error)) {
@@ -64,7 +65,7 @@ export async function POST(request: AppRequest): Promise<Response> {
 		const { error } = await supabase.auth.signInWithPassword({ email, password });
 		if (error) {
 			if (isEmailNotConfirmed(error)) {
-				return json(400, { error: "Confirm your email address first. Check your inbox for the link." });
+				return json(400, { error: "Confirm your email address first: open the link in the email we sent, or sign in with a code by email instead." });
 			}
 			if (isRateLimited(error)) {
 				return json(429, { error: "Please wait a minute before trying again." });
@@ -81,12 +82,12 @@ export async function POST(request: AppRequest): Promise<Response> {
 	} catch (err) {
 		if (!(err instanceof EmailProofRequiredError)) return signInFailure(err);
 		const limited = signInEmailRateLimited(err.email, request.headers);
-		const sendError = await startEmailProof({ supabase, err, origin, ctx, sendEmail: !limited });
+		const sendError = await startEmailProof({ supabase, err, callbackUrl, sendEmail: !limited });
 		if (limited && !sendError) return json(429, { error: "Please wait a minute before trying again." });
 		if (sendError) {
 			if (isRateLimited(sendError)) return json(429, { error: "Please wait a minute before trying again." });
 			console.warn("[app-auth] email proof after a password session failed", sendError);
-			return json(400, { error: "We could not send a sign-in link to that address. Try again." });
+			return json(400, { error: "We could not send a sign-in email to that address. Try again." });
 		}
 		return json(200, { pending: "confirm_email" });
 	}

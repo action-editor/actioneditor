@@ -99,6 +99,10 @@ RUN npm install --prefix /opt/hf-hub --no-save --no-audit --no-fund --omit=dev @
 	&& test -f /opt/hf-hub/node_modules/@huggingface/hub/dist/index.mjs
 ENV AE_HF_HUB_PATH=/opt/hf-hub/node_modules/@huggingface/hub/dist/index.mjs
 
+# Model files come from Hugging Face itself: the base image names the copy of whoever built it, which
+# is not for machines in other people's accounts. (The address layout is the one the box asks a copy for.)
+ENV HF_MIRROR_BASE=https://huggingface.co
+
 ENV PORT=7860 \
 	WORKER_GPU=0 \
 	REQUIRE_GPU_HARDWARE=0 \

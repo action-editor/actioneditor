@@ -13,6 +13,7 @@ import { startHttpLink } from "../lib/agent-bridge/node/http-link";
 import {
 	AGENT_NETWORK_TOOLS,
 	AGENT_PAGE_ORIGINS,
+	agentPageOrigins,
 	type AgentTool,
 	type BridgeToTab,
 	createEventReader,
@@ -85,6 +86,52 @@ test("the bridge answers only an Action Editor page that names 127.0.0.1 and car
 	assert.equal(refuseBridgeRequest({ ...good, host: "localhost:47631" }, expect), "host");
 	assert.equal(refuseBridgeRequest({ ...good, token: "x".repeat(32) }, expect), "token");
 	assert.equal(refuseBridgeRequest({ ...good, token: null }, expect), "token");
+});
+
+test("--origin names any site over https, with and without www, or the dev server, and nothing else", () => {
+	assert.deepEqual(agentPageOrigins(ORIGIN), [ORIGIN, "https://actioneditor.com"]);
+	assert.deepEqual(agentPageOrigins("https://actioneditor.com"), ["https://actioneditor.com", ORIGIN]);
+	assert.deepEqual(agentPageOrigins("https://video.example.com"), ["https://video.example.com", "https://www.video.example.com"]);
+	// As a person may type it.
+	assert.deepEqual(agentPageOrigins("Video.Example.com/guest"), ["https://video.example.com", "https://www.video.example.com"]);
+	assert.deepEqual(agentPageOrigins("https://video.example.com:8443"), ["https://video.example.com:8443", "https://www.video.example.com:8443"]);
+	assert.deepEqual(agentPageOrigins("http://localhost:3000"), ["http://localhost:3000"]);
+	for (const bad of ["", "http://video.example.com", "http://localhost:4000", "http://localhost:3000.evil.example", "https://localhost", "https://me:pw@video.example.com", "file:///etc", "video example"]) {
+		assert.equal(agentPageOrigins(bad), null, bad);
+	}
+});
+
+test("the program started for a site of its own opens that site and answers no page of another", async () => {
+	const { spawn } = await import("node:child_process");
+	const start = (...args: string[]) => spawn(path.join(ROOT, "node_modules/.bin/tsx"), [path.join(ROOT, "bridge/src/main.ts"), "--no-open", ...args], { stdio: ["pipe", "ignore", "pipe"] });
+	const said = (child: ReturnType<typeof start>, what: RegExp) =>
+		new Promise<RegExpExecArray>((resolve, reject) => {
+			let text = "";
+			child.stderr?.on("data", (chunk: Buffer) => {
+				text += chunk;
+				const found = what.exec(text);
+				if (found) resolve(found);
+			});
+			child.once("exit", (code) => reject(new Error(`ended with ${code}: ${text}`)));
+		});
+	const bridge = start("--origin", "https://video.example.com");
+	try {
+		const [, site, port, token] = await said(bridge, /pairing link: (.+)\/#agent=(\d+)\.(\S+)\n/);
+		assert.equal(site, "https://video.example.com");
+		const ask = async (origin: string) => {
+			const stop = new AbortController();
+			const res = await fetch(`http://127.0.0.1:${port}/events`, { headers: { authorization: `Bearer ${token}`, origin }, signal: stop.signal });
+			stop.abort();
+			return res.status;
+		};
+		assert.deepEqual(await Promise.all(["https://video.example.com", "https://www.video.example.com"].map(ask)), [200, 200]);
+		assert.deepEqual(await Promise.all([ORIGIN, "http://localhost:3000", "https://evil.example"].map(ask)), [403, 403, 403]);
+	} finally {
+		bridge.removeAllListeners("exit");
+		bridge.kill();
+	}
+	const refused = start("--origin", "http://video.example.com");
+	await said(refused, /--origin must be the https address of an Action Editor site/);
 });
 
 test("the event reader gives whole messages from a stream cut anywhere", () => {
@@ -464,10 +511,17 @@ test("a connect whose first request fails is tried once more, as after the brows
 
 test("the set-up text gives a local command for a config file, never an address", async () => {
 	const { bridgeConfigJson, bridgeClaudeCodeCommand, BRIDGE_SETUP_STEPS } = await import("../lib/agent-bridge/setup-text");
-	assert.deepEqual(JSON.parse(bridgeConfigJson("action-editor-mcp")), {
+	assert.deepEqual(JSON.parse(bridgeConfigJson("action-editor-mcp", ORIGIN)), {
 		mcpServers: { "action-editor": { command: "npx", args: ["-y", "action-editor-mcp"] } },
 	});
-	assert.equal(bridgeClaudeCodeCommand("action-editor-mcp"), "claude mcp add action-editor -- npx -y action-editor-mcp");
+	assert.equal(bridgeClaudeCodeCommand("action-editor-mcp", ORIGIN), "claude mcp add action-editor -- npx -y action-editor-mcp");
+	// On anyone else's site it opens that site, never the project's.
+	const own = "https://video.example.com";
+	assert.deepEqual(JSON.parse(bridgeConfigJson("action-editor-mcp", own)).mcpServers["action-editor"].args, ["-y", "action-editor-mcp", "--origin", own]);
+	assert.equal(bridgeClaudeCodeCommand("action-editor-mcp", own), `claude mcp add action-editor -- npx -y action-editor-mcp --origin ${own}`);
+	for (const page of ["components/guest-editor/agent-connect.tsx", "packages/actioneditor-editor/editor/LocalAgentSection.tsx"]) {
+		assert.equal(src(page).match(/bridge(ConfigJson|ClaudeCodeCommand)\(BRIDGE_PACKAGE, window\.location\.origin\)/g)?.length, 2, page);
+	}
 	assert.match(BRIDGE_SETUP_STEPS.claudeDesktop, /claude_desktop_config\.json/);
 	assert.match(BRIDGE_SETUP_STEPS.claudeDesktop, /Do not use Add custom connector/);
 });

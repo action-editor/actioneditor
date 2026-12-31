@@ -289,7 +289,7 @@ test("the hosted server's MCP Registry record gives the address, name and versio
 		"server.json and SERVER_INFO in app/api/mcp/route.ts give the same name, title and version",
 	);
 	// An address on the project's own site, and no package.
-	const site = /const BUILT_IN = "(https:\/\/[^"]+)";/.exec(home)?.[1];
+	const site = /export const WRITTEN_PROJECT_HOME = "(https:\/\/[^"]+)";/.exec(home)?.[1];
 	assert.deepEqual(record.remotes, [{ type: "streamable-http", url: `${site}/api/mcp` }]);
 	assert.equal(record.packages, undefined);
 	assert.ok(record.description.length <= 100, `${record.description.length} characters`);

@@ -29,6 +29,7 @@ const require = createRequire(import.meta.url);
 process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
 process.env.CREDENTIALS_KEY ??= "credentials-key-for-tests";
 process.env.WORKER_APP_BASE_URL ??= "https://www.actioneditor.com";
+process.env.WORKER_TOKEN_SECRET ??= "worker-secret-for-tests";
 
 const BOB = "22222222-2222-4222-8222-222222222222";
 const NOW = Date.UTC(2026, 11, 11, 12, 0, 0);

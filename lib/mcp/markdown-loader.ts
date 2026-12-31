@@ -7,7 +7,8 @@
  */
 
 import { readRepoFile, repoFileExists } from "@/lib/build/repo-files";
-import { siteUrl } from "@/lib/site/app-origin";
+import { appOrigin, siteUrl } from "@/lib/site/app-origin";
+import { WRITTEN_PROJECT_HOME } from "@/lib/site/project-home";
 
 /** Where this site publishes the docs below: its own address (lib/site/app-origin.ts). */
 export function mcpDocsBaseUrl(): string {
@@ -339,12 +340,14 @@ export function getMcpDocByUri(uri: string): McpDocMeta | undefined {
 	return BY_URI.get(canonicalSkillUri(uri));
 }
 
+/** A page of the guide. Its file names the project's own site; whoever reads it gets the address of the site they read it on. */
 export function readMcpDocMarkdown(slug: McpDocSlug): string {
 	const doc = BY_SLUG.get(slug);
 	if (!doc) throw new Error(`Unknown doc slug: ${slug}`);
 	const path = `${DOCS_DIR}/${doc.filename}`;
 	if (!repoFileExists(path)) throw new Error(`Doc file missing: ${path}`);
-	return readRepoFile(path);
+	const origin = appOrigin() ?? WRITTEN_PROJECT_HOME;
+	return readRepoFile(path).replaceAll(WRITTEN_PROJECT_HOME, () => origin);
 }
 
 export function readMcpDocMarkdownByUri(uri: string): string {

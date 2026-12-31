@@ -293,6 +293,12 @@ test("a document's address is taken from this site's own folders only when this 
 	assert.equal(isAllowedDocumentUrl(url), true);
 	assert.equal(isAllowedDocumentUrl(`${url.slice(0, -4)}AAAA`), false, "a token this site did not sign");
 	assert.equal(isAllowedDocumentUrl(url.replace("https://app.test", "https://evil.example")), false, "another host");
+	// A file of somebody's shared link, linked in place (app/api/share-links/file), whichever of the site's domains it was added on.
+	const { signState } = await import("../lib/ghl/sso");
+	const shared = `/api/share-links/file/${signState({ s: 1, i: "item-1" })}`;
+	assert.equal(isAllowedDocumentUrl(`https://app.test${shared}`), true);
+	assert.equal(isAllowedDocumentUrl(`https://www.app.test${shared}`), true);
+	assert.equal(isAllowedDocumentUrl(`https://evil.example${shared}`), false);
 });
 
 test("the upload page a person opens says a document is a document, not a video", () => {

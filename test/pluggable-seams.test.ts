@@ -24,6 +24,7 @@ import { highLevelSignupUrl, loadDeveloperDocPage } from "../lib/developers/page
 import { AFFILIATE_LINK_REL, HIGHLEVEL_SIGNUP_LINK_TOKEN, renderDeveloperDoc } from "../lib/developers/render";
 import { HIGHLEVEL_REFERRAL_URL } from "../lib/ghl/referral";
 import { TUTORIALS } from "../lib/setup/tutorials";
+import { VOICE_PREVIEW_URLS } from "../lib/tts/voice-previews";
 
 const ROOT = join(import.meta.dirname, "..");
 const INDEX_FILE = "docs/PLUGGABLE-SEAMS.md";
@@ -211,6 +212,12 @@ test("the pages render, with headings for the side list and steps that keep thei
 	}
 	assert.equal(loadDeveloperDocPage("no-such-page", {}), null);
 	assert.ok(renderDeveloperDoc("1. First\n2. Second", { highLevelSignupUrl: HIGHLEVEL_REFERRAL_URL }).html.includes("<strong>2.</strong> Second"));
+});
+
+test("the setup guide says that a site plays the project's voice samples, for as long as it does", () => {
+	const page = loadDeveloperDocPage("run-your-own-site", {});
+	const fixed = Object.values(VOICE_PREVIEW_URLS).some((address) => /^https:/.test(address));
+	assert.equal(/What runs where.*built-in voice are files of the Action Editor project.*lib\/tts\/voice-previews\.ts.*Your site keeps no copy/s.test(page?.html ?? ""), fixed);
 });
 
 test("the setup guide has the walkthrough's steps, in its order", () => {

@@ -245,13 +245,25 @@ test("the client IP comes from the header the platform writes", async () => {
 });
 
 test("the public host is the request's own; a forwarded host counts only behind a local proxy", async () => {
-	const { requestPublicHost, requestPublicOrigin } = await import("../lib/auth/request-host");
+	const { requestPublicHost, requestPublicHref, requestPublicOrigin } = await import("../lib/auth/request-host");
 	const req = (url: string, headers: Record<string, string>) => ({ url, headers: new Headers(headers) });
 	assert.equal(requestPublicHost(req("https://actioneditor.com/x", { host: "actioneditor.com", "x-forwarded-host": "evil.example" })), "actioneditor.com");
 	assert.equal(requestPublicHost(req("http://localhost:3000/x", { host: "localhost:3000", "x-forwarded-host": "abc.trycloudflare.com" })), "abc.trycloudflare.com");
 	assert.equal(requestPublicOrigin(req("https://actioneditor.com/x", { host: "actioneditor.com", "x-forwarded-host": "evil.example" })), "https://actioneditor.com");
 	assert.equal(requestPublicOrigin(req("http://localhost:3000/x", { host: "localhost:3000", "x-forwarded-proto": "https", "x-forwarded-host": "t.example" })), "https://t.example");
 	assert.equal(requestPublicOrigin(req("https://a.example/x", { host: "a.example", "x-forwarded-proto": "javascript" })), "https://a.example");
+	// A proxy says the browser came by https; nobody's header takes https away.
+	assert.equal(requestPublicOrigin(req("http://a.example/x", { host: "a.example", "x-forwarded-proto": "https" })), "https://a.example");
+	assert.equal(requestPublicOrigin(req("https://a.example/x", { host: "a.example", "x-forwarded-proto": "http" })), "https://a.example");
+
+	// The same as a whole address: what src/server.ts gives every request.
+	const href = (url: string, headers: Record<string, string>) => requestPublicHref(req(url, headers));
+	assert.equal(href("http://a.example/x/y?z=%2F1", { host: "a.example", "x-forwarded-proto": "https" }), "https://a.example/x/y?z=%2F1");
+	assert.equal(href("http://a.example/x", { host: "a.example" }), "http://a.example/x");
+	assert.equal(href("http://127.0.0.1:3000/x", { host: "127.0.0.1:3000", "x-forwarded-host": "t.example", "x-forwarded-proto": "https" }), "https://t.example/x");
+	assert.equal(href("http://a.example/x", { host: "a.example", "x-forwarded-host": "evil.example" }), "http://a.example/x");
+	// A Host that is more than a host names nothing.
+	for (const host of ["evil.example/x?y=", "me@evil.example", "a b"]) assert.equal(href("http://_invalid_/x", { host, "x-forwarded-proto": "https" }), "http://_invalid_/x", host);
 
 	const { requestOrigin } = await import("../lib/oauth/metadata");
 	assert.equal(requestOrigin(req("https://actioneditor.com/x", { host: "actioneditor.com", "x-forwarded-host": "evil.example" })), "https://actioneditor.com");
@@ -345,12 +357,12 @@ test("a password session for an auth user with no tied account proves the addres
 	assert.equal(thrown.authUserId, "auth-new");
 	assert.ok(!calls.includes("link"), "the stub was not claimed");
 
-	const sendError = await startEmailProof({ supabase: client, service: client, err: thrown, origin: "https://a.example", ctx: {} });
+	const sendError = await startEmailProof({ supabase: client, service: client, err: thrown, callbackUrl: "https://a.example/api/auth/callback" });
 	assert.equal(sendError, null);
 	assert.deepEqual(calls, ["password:auth-new:true", "revoke:auth_user_id:auth-new", "signOut", "otp:owner@x.com:false"]);
 
 	const quiet = fakeSupabase(user, []);
-	await startEmailProof({ supabase: quiet.client, service: quiet.client, err: thrown, origin: "https://a.example", ctx: {}, sendEmail: false });
+	await startEmailProof({ supabase: quiet.client, service: quiet.client, err: thrown, callbackUrl: null, sendEmail: false });
 	assert.deepEqual(quiet.calls, ["password:auth-new:true", "revoke:auth_user_id:auth-new", "signOut"]);
 
 	const route = read("app/api/auth/password/route.ts");

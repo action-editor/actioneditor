@@ -14,6 +14,9 @@ import {
 import { REF_COOKIE, REF_PARAM, refCookieForVisit } from "@/lib/affiliates/types";
 import { updateSession } from "@/lib/supabase/middleware";
 
+/** A one-time code as Supabase Auth writes it: a UUID. */
+const AUTH_CODE = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+
 function getHost(request: AppRequest): string {
 	return request.headers.get("host")?.replace(/:\d+$/, "").toLowerCase() ?? "";
 }
@@ -98,6 +101,15 @@ async function route(request: AppRequest) {
 		fetchDest: request.headers.get("sec-fetch-dest"),
 	});
 	if (forward) return AppResponse.redirect(forward, 307);
+
+	// The link in an email the database sends itself leads to the "Site URL" of the database's own settings
+	// when this site names no address (lib/auth/app.ts emailCallbackUrl). That is the front page, with a
+	// one-time code, or with the reason there is none.
+	if (pathname === "/" && (AUTH_CODE.test(searchParams.get("code") ?? "") || searchParams.has("error_code"))) {
+		const dest = new URL("/api/auth/callback", request.url);
+		dest.search = request.nextUrl.search;
+		return AppResponse.redirect(dest, 307);
+	}
 
 	// The site's front door is the guest editor: the live editor with
 	// nobody signed in. With guest mode off it is the sign-up card.

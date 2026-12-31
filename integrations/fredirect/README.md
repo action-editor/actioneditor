@@ -21,7 +21,7 @@ What uses it:
 
    ```json
    {"actioneditor": {"name": "Action Editor", "secret": "<the secret>",
-     "redirectUris": ["https://actioneditor.com/api/fredirect/callback",
+     "redirectUris": ["https://<your site's address>/api/fredirect/callback",
                       "http://localhost:3000/api/fredirect/callback"]}}
    ```
 

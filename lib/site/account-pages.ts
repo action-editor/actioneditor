@@ -2,6 +2,7 @@
  * Small helpers the sign-in and account pages share: the session cookie's name, the app's
  * name, safe "next" paths, the newsletter's address.
  */
+import { siteName } from "@/lib/site/name";
 import { siteSettings } from "@/lib/site/settings";
 
 /** First-party paid upgrade page. */
@@ -23,9 +24,9 @@ export function freeEditorAccessEnabled(): boolean {
 	return process.env.FREE_EDITOR_ACCESS !== "0";
 }
 
-/** What the app's workspace is called. */
+/** What the app's workspace, and what it sends by email, is called: the site's own name. */
 export function getAppExperienceName(): string {
-	return process.env.PUBLIC_APP_NAME?.trim() || "Action Editor";
+	return siteName();
 }
 
 /** The BeeHiiv publication this site writes to: the build's, else the one set in /admin → Site. Null: none. */

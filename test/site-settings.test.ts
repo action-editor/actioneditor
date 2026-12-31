@@ -27,6 +27,8 @@ delete process.env.GHL_SHARED_LOCATION_ID;
 	assert.equal(parseSiteSetting("sharedHighLevelLocationId", ""), null);
 	assert.equal(parseSiteSetting("sharedHighLevelLocationId", "bad id!"), undefined);
 	assert.equal(parseSiteSetting("name", "  My Editor  "), "My Editor");
+	// One line, for the subject of an email.
+	assert.equal(parseSiteSetting("name", "My\r\nBcc: everybody@example.test\u0000\tEditor\n"), "My Bcc: everybody@example.test Editor");
 
 	const s = siteSettingsFromRows([
 		{ key: "signups", value: "closed" },

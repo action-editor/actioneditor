@@ -15,6 +15,7 @@ import { useTranslations } from "use-intl";
 import { useRef, useState } from "react";
 import type { AvatarMediaRef } from "@/lib/avatar/types";
 import { localMediaIdOf } from "@/lib/editor/session";
+import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 import { deleteMediaBlob, loadMediaBlob } from "../services/media-storage";
 import type { AvatarPublic } from "../stores/avatars-store";
 import { AvatarLooksLibrary, type LookClip } from "./AvatarLooksLibrary";
@@ -79,6 +80,8 @@ export function LocalAvatarDialog({
 	const inspect = async (limit: 50 | 100) => {
 		setInspecting(true);
 		setError(null);
+		// Only the Claude artifact cannot load the models at all, and says where Inspect works. A site, whoever runs it, has them itself.
+		const noModels = isClaudeArtifact() ? t("inspectNeedsModels", { site: PROJECT_HOME_HOST.replace(/^www\./, "") }) : null;
 		try {
 			const { inspectLooks } = await import("./look-inspect-client");
 			const result = await inspectLooks({
@@ -90,10 +93,10 @@ export function LocalAvatarDialog({
 			});
 			setImages(result.images);
 			setClips((prev) => prev.map((c) => (result.clipLooks.has(c.id) ? { ...c, look: { ...c.look, ...result.clipLooks.get(c.id) } } : c)));
-			if (result.tried > 0 && result.failed === result.tried) setError(t("inspectNeedsModels", { site: PROJECT_HOME_HOST.replace(/^www\./, "") }));
+			if (noModels && result.tried > 0 && result.failed === result.tried) setError(noModels);
 			else if (result.failed > 0) setError(t("inspectSomeFailed", { count: result.failed }));
 		} catch {
-			setError(t("inspectNeedsModels", { site: PROJECT_HOME_HOST.replace(/^www\./, "") }));
+			setError(noModels ?? td("inspectFailed"));
 		} finally {
 			setCaption("");
 			setInspecting(false);

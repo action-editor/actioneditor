@@ -15,6 +15,7 @@ import {
 	type CloreClient,
 } from "./providers/clore";
 import { pickExploreOffer, rankOffers, scoreOffer, type ScoredOffer } from "./selection";
+import { AppOriginUnsetError } from "@/lib/site/app-origin";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
@@ -128,7 +129,7 @@ export async function rentCloreMachine(opts: {
 		return { error: `server ${sid} denylisted` };
 	}
 	if (!cfg.workerAppBaseUrl) {
-		return { error: "WORKER_APP_BASE_URL is empty" };
+		return { error: new AppOriginUnsetError("a rented machine").message };
 	}
 	const supabase = opts.supabase ?? getServiceSupabase();
 	const instanceId = opts.instanceId ?? newInstanceId();

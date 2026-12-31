@@ -164,7 +164,8 @@
 			"hfGpuSpace": "Space de Hugging Face con GPU",
 			"hfCpuSpace": "Space de Hugging Face con CPU",
 			"macApp": "App para Mac",
-			"linuxApp": "App para Linux"
+			"linuxApp": "App para Linux",
+			"appSite": "Si la pantalla de inicio de sesión de la app muestra otro sitio, elige allí «{button}» y escribe {site}."
 		}
 	},
 	"pipelineSidebar": {

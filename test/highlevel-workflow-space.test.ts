@@ -32,6 +32,7 @@ import { readSource } from "./helpers/read-source";
 const ENV = { GHL_WORKFLOW_ACTION_SECRET: "workflow-secret-for-tests" };
 process.env.GHL_WORKFLOW_ACTION_SECRET = ENV.GHL_WORKFLOW_ACTION_SECRET;
 process.env.WORKER_APP_BASE_URL ??= "https://www.actioneditor.com";
+process.env.WORKER_TOKEN_SECRET ??= "worker-secret-for-tests";
 
 const BOB = "22222222-2222-4222-8222-222222222222";
 const ALICE = "11111111-1111-4111-8111-111111111111";
@@ -173,7 +174,7 @@ function hf(answers: Record<string, number>): { calls: Call[]; fetch: typeof fet
 
 test("connecting Hugging Face makes a private copy of our worker Space in their account, with a link code", async () => {
 	const { prepareWorkflowSpace, HF_WORKER_SPACE, spaceUrlFor, isWorkflowLinkCode } = await import("../integrations/highlevel-workflows/space");
-	const env = { WORKER_APP_BASE_URL: "https://www.actioneditor.com" };
+	const env = { WORKER_APP_BASE_URL: "https://www.actioneditor.com", WORKER_TOKEN_SECRET: "worker-secret-for-tests" };
 	const made = hf({});
 	const out = await prepareWorkflowSpace({ token: "hf_secret_token", account: "acme", scope: "company", id: "co1" }, made.fetch, env);
 	assert.ok("details" in out);
@@ -267,7 +268,7 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>, refuses: (tab
 test("the Space links with its code as the scope's workflow machine, with no owner; a wrong code links nothing", async () => {
 	const { prepareWorkflowSpace, linkWorkflowSpace } = await import("../integrations/highlevel-workflows/space");
 	const made = hf({});
-	const out = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, made.fetch, { WORKER_APP_BASE_URL: "https://www.actioneditor.com" });
+	const out = await prepareWorkflowSpace({ token: "t", account: "acme", scope: "company", id: "co1" }, made.fetch, { WORKER_APP_BASE_URL: "https://www.actioneditor.com", WORKER_TOKEN_SECRET: "worker-secret-for-tests" });
 	assert.ok("details" in out);
 	const code = (made.calls[0].body as { secrets: { value: string }[] }).secrets[0].value;
 	const tables: Record<string, Record<string, unknown>[]> = {

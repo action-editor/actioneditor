@@ -10,6 +10,7 @@ import {
 import { ownConnectLinks } from "@/lib/posting/connect-link";
 import { describePublishers } from "@/lib/posting/publishers";
 import { PublisherConnectError } from "@/lib/posting/types";
+import { shownOrigin } from "@/lib/site/app-origin";
 import { safeReturnPath } from "@/lib/storage/connections";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -39,7 +40,7 @@ export async function GET(request: AppRequest) {
 		const [connections, links] = await Promise.all([
 			listPublisherConnections(supabase, session.internalUserId),
 			// A connect link for each of the person's own services, to open or send to clients.
-			ownConnectLinks(supabase, session.internalUserId, request.nextUrl.origin).catch(() => []),
+			ownConnectLinks(supabase, session.internalUserId, shownOrigin(request)).catch(() => []),
 		]);
 		return Response.json({ publishers, connections, links });
 	} catch (e) {

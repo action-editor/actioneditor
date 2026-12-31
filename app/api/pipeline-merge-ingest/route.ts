@@ -24,6 +24,7 @@ import {
 import type { BulkGenerateConfig } from "@/lib/bulk-generate/types";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { assertPipelineAccess, PipelineAccessError } from "@/lib/pipeline/access";
+import { shownOrigin } from "@/lib/site/app-origin";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
@@ -129,7 +130,7 @@ export async function GET(request: AppRequest) {
 	return Response.json({
 		ok: true,
 		path,
-		url: new URL(path, request.nextUrl.origin).toString(),
+		url: new URL(path, shownOrigin(request)).toString(),
 		fields,
 		example: exampleIngestBody(fields),
 		groupId: group.id,

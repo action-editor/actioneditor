@@ -1,4 +1,4 @@
-import { requireAppOrigin } from "@/lib/site/app-origin";
+import { requireAppOrigin, shownOrigin } from "@/lib/site/app-origin";
 import { ownConnectLinks } from "@/lib/posting/connect-link";
 import { type ExtractedProfile, extractAllProfiles, signInPlatform } from "@/lib/ghl/social-profiles";
 import { cookies } from "@/src/web/request";
@@ -180,7 +180,7 @@ export async function GET(request: AppRequest) {
 	const [quota, ownLinks] = await Promise.all([
 		checkSocialConnectQuota(supabase, userId, { where: "social-connections:list" }),
 		// Connect links into the person's own Upload-Post or HighLevel: any plan.
-		ownConnectLinks(supabase, userId, request.nextUrl.origin).catch(() => []),
+		ownConnectLinks(supabase, userId, shownOrigin(request)).catch(() => []),
 	]);
 	const canConnect = quota.allowed;
 	// A signed link that expires (lib/posting/connect-token.ts): an account id is not a permission.

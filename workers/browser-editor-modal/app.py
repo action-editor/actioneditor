@@ -8,9 +8,11 @@ switches on). Nothing here is part of any other build.
 Setup, once, on a computer:
     pip install modal
     modal token new
-    modal secret create action-editor AE_API_KEY=<your Action Editor API key> WAKE_SECRET=<any long random text>
+    modal secret create action-editor AE_APP_URL=<https address of your Action Editor site> AE_API_KEY=<an API key of that site> WAKE_SECRET=<any long random text>
     modal deploy app.py              # CPU (default)
     AE_GPU=L4 modal deploy app.py    # a GPU, once Stage 0 has shown WebGPU works on Modal
+
+Without AE_APP_URL the worker sends the key to the site the image was built for, the Action Editor project's own.
 
 Then paste the printed `wake` address and your WAKE_SECRET in Action Editor →
 Settings → Your own cloud machine. Action Editor calls `wake` when a job of

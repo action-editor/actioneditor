@@ -15,6 +15,8 @@ import { HANDLE_PATTERN, handleProblem, normalizeHandle, RESERVED_HANDLES, sugge
 import { MEMBER_KIND, sanitizePageBlocks } from "../lib/pages/kinds";
 import { PageInputError } from "../lib/pages/types";
 import { parseSiteSetting, SITE_SETTING_DEFAULTS } from "../lib/site/settings";
+import { callRoute, TEST_SUPABASE_URL } from "./helpers/route-call";
+import { onSite } from "./helpers/site-setup";
 
 const src = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url), "utf8");
 const json = (p: string) => JSON.parse(src(p)) as Record<string, unknown>;
@@ -120,4 +122,48 @@ test("text: Settings → My page and the public page in every language", () => {
 	// Every block and field a member can use has a name in the panel's text.
 	const blocks = (en as { myPage: { blocks: Record<string, Record<string, string>> } }).myPage.blocks;
 	for (const type of MEMBER_KIND.blockTypes) assert.ok(blocks[type]?._name, `${type} name`);
+});
+
+test("a report's email to the site's owner leads to the site, never to the address the person reporting wrote into the request", async () => {
+	const env = { PUBLIC_SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service", GHL_SHARED_SECRET: "test-secret", RESEND_API_KEY: "re_test", AUTH_EMAIL_FROM: "help@example.org", ADMIN_EMAILS: "owner@example.org" };
+	const before = Object.keys(env).map((name) => [name, process.env[name]] as const);
+	const realFetch = globalThis.fetch;
+	const emails: { to: string[]; text: string; html: string }[] = [];
+	Object.assign(process.env, env);
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		const url = new URL(input instanceof Request ? input.url : String(input));
+		if (url.host === "api.resend.com") {
+			emails.push(JSON.parse(String(init?.body)));
+			return Response.json({ id: "mail" });
+		}
+		assert.equal(url.origin, TEST_SUPABASE_URL);
+		return Response.json(url.pathname.endsWith("/handles") ? [{ user_id: "0a000000-0000-4000-8000-0000000000aa", page_id: null, status: "active" }] : []);
+	}) as typeof fetch;
+	const { POST } = await import("../app/api/pages/report/route");
+	const report = async (reason: string) => {
+		assert.equal((await callRoute(POST, "/api/pages/report", { method: "POST", headers: { host: "evil.example" }, body: { handle: "maria", reason } })).status, 200);
+		const [mail] = emails.splice(0);
+		assert.deepEqual([mail.to].flat(), ["owner@example.org"]);
+		assert.doesNotMatch(`${mail.text}${mail.html}`, /evil/);
+		return mail;
+	};
+	try {
+		await onSite({ env: { PUBLIC_APP_URL: "https://video.example.com" } }, async () => {
+			const mail = await report("Spam");
+			assert.match(mail.html, /<a href="https:\/\/video\.example\.com\/admin\?tab=pages">/);
+			assert.match(mail.html, /<a href="https:\/\/video\.example\.com\/u\/maria">/);
+		});
+		// No address named: the email still comes and says which page and where to look.
+		await onSite({}, async () => {
+			const mail = await report("Spam");
+			assert.doesNotMatch(mail.html, /<a /);
+			assert.match(mail.text, /\/u\/maria:[\s\S]*Admin → Pages: \/admin\?tab=pages/);
+		});
+	} finally {
+		globalThis.fetch = realFetch;
+		for (const [name, value] of before) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+	}
 });

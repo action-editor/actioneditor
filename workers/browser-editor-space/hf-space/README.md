@@ -15,7 +15,11 @@ hf_oauth_scopes:
 
 You need a Hugging Face PRO plan ($9 a month): Hugging Face runs Docker Spaces only for paid accounts. Duplicate this Space to your account, keep the free CPU Basic hardware, and add one secret:
 
-- `AE_API_KEY`: an Action Editor API key (Action Editor → Settings → API keys).
+- `AE_API_KEY`: an Action Editor API key (Action Editor → Settings → Connect AI apps).
+
+If your Action Editor site is not www.actioneditor.com, leave `AE_API_KEY` empty while you duplicate. First add a variable, then the secret:
+
+- `AE_APP_URL`: the address of your site (`https://…`). Without it, your copy sends the key to www.actioneditor.com.
 
 Then paste your Space address (`https://<you>-<space>.hf.space`) in Action Editor → Settings → Your own cloud machine.
 

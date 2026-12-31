@@ -88,7 +88,7 @@ export async function switchWeekly(db: SupabaseClient, viewer: string, pageId: s
 /** Starts the day's readings of the plans this person's emails tell of. One that was read this week, or is being read, is left. */
 export async function startReadings(db: SupabaseClient, userId: string, day: Day): Promise<void> {
 	const platform = READ_ON[day.weekday];
-	if (!siteSettings().planUpdates || !appOrigin() || !apifyReads(platform)) return;
+	if (!siteSettings().planUpdates || !appOrigin({ forOthers: true }) || !apifyReads(platform)) return;
 	const { emailed, newsletter } = await myPlans(db, userId);
 	if (!newsletter || !emailed.length) return;
 	const plans = (await plansOf(db, emailed)).filter((p) => p.weekly_usd && p.accounts.some((a) => a.platform === platform));
@@ -125,7 +125,7 @@ async function startFor(db: SupabaseClient, payer: string, platform: string, day
 	const profiles = new Map(mine.flatMap((w) => w.urls).map((url) => [handleOf(url), url]));
 	let run: string;
 	try {
-		run = await startApifyPosts(key, platform, [...profiles].map(([handle, url]) => ({ handle, url })), WEEKLY_POSTS, siteUrl(`/api/plan-read/${signReading(reading, day.date)}`));
+		run = await startApifyPosts(key, platform, [...profiles].map(([handle, url]) => ({ handle, url })), WEEKLY_POSTS, siteUrl(`/api/plan-read/${signReading(reading, day.date)}`, { forOthers: true }));
 	} catch (err) {
 		console.warn("[plans] reading not started:", err instanceof Error ? err.message : err);
 		rowsOf(await db.from(NUMBERS).delete().eq("reading", reading).select("page_id"));

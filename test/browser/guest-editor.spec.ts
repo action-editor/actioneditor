@@ -55,6 +55,15 @@ test("a first-time guest sees the account panel once, and 'Continue as guest' ke
 	await expect(page.locator("[data-account-panel='guest']")).toBeVisible();
 });
 
+test("a site that offers the desktop app says which address to enter in it", async ({ page }) => {
+	await load(page);
+	await page.route("**/.well-known/action-editor", (route) => route.fulfill({ json: { links: { windows: "https://example.com/app.exe" } } }));
+	await page.evaluate(() => (window as unknown as { __guest: { mountAccountHub: (m: string) => Promise<void> } }).__guest.mountAccountHub("account"));
+	await page.locator("[data-account-launcher='account']").click();
+	const host = await page.evaluate(() => location.host);
+	await expect(page.getByRole("navigation", { name: "Get Action Editor" })).toContainText(`choose “Use another site” there and enter ${host}.`);
+});
+
 test("an account sees its plan and Log out instead of the sign-up copy, and no Upgrade while nothing is on sale", async ({ page }) => {
 	await load(page);
 	await page.evaluate(() => (window as unknown as { __guest: { mountAccountHub: (m: string) => Promise<void> } }).__guest.mountAccountHub("account"));

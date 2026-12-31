@@ -5,9 +5,11 @@
  */
 import { AsyncLocalStorage } from "node:async_hooks";
 import handler, { createServerEntry } from "@tanstack/react-start/server-entry";
+import { requestPublicHref } from "@/lib/auth/request-host";
 import { provideRepoFiles } from "@/lib/build/repo-files";
 import { prepareServerEnv } from "@/lib/env/prepare";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { withAskedOrigin } from "@/lib/site/app-origin";
 import { refreshSiteSettings } from "@/lib/site/settings";
 import { withStoreAccount } from "@/lib/source/store/account";
 import { provideAsyncLocalStorage } from "@/lib/source/store/server-context";
@@ -286,9 +288,14 @@ function withResponseHeaders(response: Response): Response {
 }
 
 export default createServerEntry({
-	async fetch(request, ...rest) {
-		// Where the site passes its search store's cost on to users, the request's use is gathered and charged at its end (lib/store-billing).
-		return withResponseHeaders(await withKeepAlive(request, () => withStoreBilling(() => answer(request, ...rest), hostWaitUntil(request))));
+	async fetch(arrived, ...rest) {
+		// From here on the request has the address the browser asked for (lib/auth/request-host.ts): behind a proxy that ends https it arrives as http.
+		const request = withHeaders(arrived, requestPublicHref(arrived), undefined);
+		// Links made for it name that address where the owner has named none (lib/site/app-origin.ts).
+		return withAskedOrigin(new URL(request.url).origin, async () =>
+			// Where the site passes its search store's cost on to users, the request's use is gathered and charged at its end (lib/store-billing).
+			withResponseHeaders(await withKeepAlive(arrived, () => withStoreBilling(() => answer(request, ...rest), hostWaitUntil(arrived)))),
+		);
 	},
 });
 
@@ -299,7 +306,7 @@ async function answer(request: Request, ...rest: Rest): Promise<Response> {
 	const { pathname } = url;
 	// Grouped secrets, switches and public values (lib/env/prepare.ts), before
 	// anything reads the environment, static files and the session cookie included.
-	prepareServerEnv(process.env, url.origin);
+	prepareServerEnv(process.env);
 	if (SKIP.test(pathname)) {
 		const response = await handler.fetch(request, ...rest);
 		return pathname.startsWith("/assets/") && response.status === 404 ? uncachedMiss(response) : response;

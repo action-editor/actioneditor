@@ -52,7 +52,7 @@ const CORE: SetupKeySection[] = [
 		keys: [
 			{ name: "SETUP_TOKEN", need: "required", secret: true, about: "Signs you in to this admin page. At least 32 characters; Make a setup token on the sign-in page makes one. Changing it signs every admin out." },
 			{ name: "GHL_SHARED_SECRET", need: "required", secret: true, about: `Signs the sign-in cookie: without it nobody stays signed in. ${RANDOM}` },
-			{ name: "PUBLIC_APP_URL", need: "optional", secret: false, about: "Optional: the address the site is opened on is used. Set it to name one address for every share, upload, invite and callback link, for example https://yourdomain.com once your own domain is connected." },
+			{ name: "PUBLIC_APP_URL", need: "optional", secret: false, about: "The one address for every share, upload, invite and callback link, for example https://yourdomain.com once your own domain is connected. The Address on the Site tab does the same; this comes first. With neither, a link uses the address the site was opened on, and on a server of your own (not AI Studio) sign-in emails carry a code and no link." },
 			{ name: "ADMIN_EMAILS", need: "required", secret: false, about: "Your sign-in email (several, comma separated). Once set, this page also needs you signed in to the app with one of these addresses; the Site and Payments & email tabs need it in any case." },
 			{ name: "WORKER_TOKEN_SECRET", need: "feature", secret: true, about: `Signs the tokens of the desktop app and of render machines. Different from GHL_SHARED_SECRET. ${RANDOM}` },
 			{ name: "CREDENTIALS_KEY", need: "feature", secret: true, about: `Encrypts the keys people save (their AI keys, storage connections). ${RANDOM}` },

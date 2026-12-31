@@ -1,4 +1,5 @@
-import { siteUrl } from "@/lib/site/app-origin";
+import { appOrigin, siteUrl } from "@/lib/site/app-origin";
+import { siteName } from "@/lib/site/name";
 import { emailSendingOn, sendEmail } from "@/lib/email/send";
 import { guestCheckoutEmail } from "@/lib/payments/guest-checkout";
 import {
@@ -14,8 +15,8 @@ import {
  *
  * It goes out through the app's own email (lib/email/send.ts): the sender
  * Supabase Auth's sign-in codes use, so it needs no setup of its own. Without
- * it nothing is sent, and the screens that add a seat say so
- * ({@link teamSeatEmailOn}).
+ * it, or without an address that is surely the site's to sign in at, nothing is
+ * sent, and the screens that add a seat say so ({@link teamSeatEmailOn}).
  *
  * The person did not ask for this message: someone else typed their address.
  * So it is one message per seat, its words are fixed (the owner writes none of
@@ -24,12 +25,12 @@ import {
 
 /** Where the person signs in: the site's own address (/admin → Site), whichever host the owner was on. */
 export function teamSeatSignInUrl(): string {
-	return siteUrl("/login?next=%2Fapp");
+	return siteUrl("/login?next=%2Fapp", { forOthers: true });
 }
 
 /** Whether a new seat's owner is emailed. The screens read this to say what happens. */
 export function teamSeatEmailOn(): boolean {
-	return emailSendingOn();
+	return emailSendingOn() && appOrigin({ forOthers: true }) !== null;
 }
 
 export interface TeamSeatEmail {
@@ -52,11 +53,10 @@ function escapeHtml(value: string): string {
  * `ownerEmail` is null when the owner's account has no address to name.
  */
 export function buildTeamSeatEmail(opts: { to: string; ownerEmail: string | null }): TeamSeatEmail {
-	const who = opts.ownerEmail ?? "The owner of an Action Editor team";
-	const subject = opts.ownerEmail
-		? `${opts.ownerEmail} added you to their Action Editor team`
-		: "You were added to an Action Editor team";
-	const lead = "added you to their team on Action Editor, the video editor your AI can run.";
+	const site = siteName();
+	const who = opts.ownerEmail ?? `The owner of a team on ${site}`;
+	const subject = opts.ownerEmail ? `${opts.ownerEmail} added you to their ${site} team` : `You were added to a team on ${site}`;
+	const lead = `added you to their team on ${site}, the video editor your AI can run.`;
 	const covers = "Their plan now covers your account. To use it, sign in with this email address";
 	const terms =
 		"There is nothing to pay and nothing to accept. You keep your own workspace: projects are shared only when someone chooses to share them. If you would rather not be on the team, sign in and leave it under Settings, then Plan.";
@@ -74,9 +74,9 @@ export function buildTeamSeatEmail(opts: { to: string; ownerEmail: string | null
 	const button = standaloneEmailButton();
 	const html = [
 		`<div style="font-family:${STANDALONE_FONT};font-size:16px;line-height:1.5;color:${L.text};max-width:520px;margin:0 auto;padding:24px">`,
-		`<p><strong>${escapeHtml(who)}</strong> ${lead}</p>`,
+		`<p><strong>${escapeHtml(who)}</strong> ${escapeHtml(lead)}</p>`,
 		`<p>${covers} (<strong>${escapeHtml(opts.to)}</strong>).</p>`,
-		`<p style="margin:28px 0"><a href="${escapeHtml(teamSeatSignInUrl())}" style="background:${button.background};color:${button.text};text-decoration:none;font-weight:600;padding:12px 22px;border-radius:${STANDALONE_RADIUS.card};display:inline-block">Sign in to Action Editor</a></p>`,
+		`<p style="margin:28px 0"><a href="${escapeHtml(teamSeatSignInUrl())}" style="background:${button.background};color:${button.text};text-decoration:none;font-weight:600;padding:12px 22px;border-radius:${STANDALONE_RADIUS.card};display:inline-block">Sign in to ${escapeHtml(site)}</a></p>`,
 		`<p style="${muted}">${terms}</p>`,
 		`<p style="${muted}">${questions}</p>`,
 		"</div>",
@@ -87,8 +87,8 @@ export function buildTeamSeatEmail(opts: { to: string; ownerEmail: string | null
 
 /**
  * Email a seat's owner that they have it. True when they have been told:
- * sent now, or already sent for this seat in the last day. False when the
- * sender is off or the send failed, so the caller can say "let them know".
+ * sent now, or already sent for this seat in the last day. False when these
+ * emails are off or the send failed, so the caller can say "let them know".
  * Never throws.
  *
  * The idempotency key is the seat (team and account). The transport sends a key once
@@ -104,6 +104,10 @@ export async function sendTeamSeatEmail(opts: {
 }): Promise<boolean> {
 	const to = guestCheckoutEmail(opts.to);
 	if (!to) return false;
+	if (!appOrigin({ forOthers: true })) {
+		console.warn("[team-seat] email not sent: the site's address is not named (PUBLIC_APP_URL, or /admin → Site → Address)");
+		return false;
+	}
 	const message = buildTeamSeatEmail({ to, ownerEmail: guestCheckoutEmail(opts.ownerEmail) });
 	return sendEmail({
 		to,

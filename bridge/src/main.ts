@@ -9,8 +9,9 @@
  *   --all             list every tool the tab offers (default: the short list;
  *                     the rest stay reachable through editor_call)
  *   --port <n>        listen for the tab on this port
- *   --origin <url>    the editor's address (default https://www.actioneditor.com;
- *                     http://localhost:3000 for a dev server)
+ *   --origin <url>    the editor's address (default https://www.actioneditor.com):
+ *                     any other Action Editor site, as https://video.example.com,
+ *                     or http://localhost:3000 for a dev server
  *   --no-open         do not open the pairing link; only show it
  *   --app <url>       pass everything to the Action Editor desktop app at this
  *                     address (shown in the app under Settings → Connect AI apps),
@@ -26,42 +27,37 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { AgentBridgeCore } from "../../lib/agent-bridge/bridge-core";
 import { startHttpLink } from "../../lib/agent-bridge/node/http-link";
 import { createBridgeMcpServer } from "../../lib/agent-bridge/node/mcp-server";
-import { AGENT_PAGE_ORIGINS, pairingUrl } from "../../lib/agent-bridge/protocol";
+import { agentPageOrigins, pairingUrl } from "../../lib/agent-bridge/protocol";
 
-const VERSION = "0.1.3";
+const VERSION = "0.1.4";
 
 interface Options {
 	/** The desktop app's own MCP address; everything is passed to it. */
 	app: string | null;
 	all: boolean;
 	port: number | undefined;
-	origin: string;
+	/** The pages the tab line answers: first the site the pairing link opens, then the same site under its other name. */
+	origins: readonly string[];
 	open: boolean;
 }
 
 function parseArgs(argv: readonly string[]): Options {
-	const opts: Options = { app: null, all: false, port: undefined, origin: PROJECT_HOME, open: true };
+	const opts: Omit<Options, "origins"> = { app: null, all: false, port: undefined, open: true };
+	let site: string = PROJECT_HOME;
 	for (let i = 0; i < argv.length; i++) {
 		const arg = argv[i];
 		if (arg === "--all") opts.all = true;
 		else if (arg === "--no-open") opts.open = false;
 		else if (arg === "--app") opts.app = String(argv[++i] ?? "");
 		else if (arg === "--port") opts.port = Number(argv[++i]);
-		else if (arg === "--origin") opts.origin = String(argv[++i] ?? "").replace(/\/+$/, "");
+		else if (arg === "--origin") site = String(argv[++i] ?? "").replace(/\/+$/, "");
 	}
 	if (opts.port !== undefined && (!Number.isInteger(opts.port) || opts.port < 1024 || opts.port > 65535)) {
 		throw new Error("--port must be a number from 1024 to 65535.");
 	}
-	if (!AGENT_PAGE_ORIGINS.includes(opts.origin)) {
-		throw new Error(`--origin must be one of: ${AGENT_PAGE_ORIGINS.join(", ")}`);
-	}
-	return opts;
-}
-
-/** The pages the tab line answers: the chosen origin, and the same site under its other name (actioneditor.com and www). */
-function bridgeOrigins(origin: string): string[] {
-	const local = origin.startsWith("http://localhost");
-	return AGENT_PAGE_ORIGINS.filter((o) => o === origin || (!local && !o.startsWith("http://localhost")));
+	const origins = agentPageOrigins(site);
+	if (!origins) throw new Error("--origin must be the https address of an Action Editor site, such as https://video.example.com, or http://localhost:3000.");
+	return { ...opts, origins };
 }
 
 /** Hands the link to the system's browser. The link is an argument, never part of a shell line. */
@@ -150,10 +146,10 @@ async function main(): Promise<void> {
 	const http = await startHttpLink(core, {
 		...(opts.port === undefined ? {} : { port: opts.port, strictPort: true }),
 		// The site the link opens and nothing else: a dev server's page on localhost is let in only with --origin naming it.
-		origins: bridgeOrigins(opts.origin),
+		origins: opts.origins,
 		log,
 	});
-	link = pairingUrl(opts.origin, http.code);
+	link = pairingUrl(opts.origins[0], http.code);
 	log(`pairing link: ${link}`);
 
 	const server = createBridgeMcpServer(core, VERSION);

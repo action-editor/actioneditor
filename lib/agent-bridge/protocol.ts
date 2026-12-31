@@ -7,21 +7,35 @@
  * the tab. The tab reads calls from one event stream and posts what it has to
  * say back. No message here ever goes to a server of ours.
  *
- * This file has no imports, so the tab, the bridge and the tests all read it.
+ * This file imports only pure modules, so the tab, the bridge and the tests all read it.
  */
 
-/** Where the bridge listens unless told otherwise. */
+import { siteOriginFrom } from "../desktop/site-choice";
 import { PROJECT_HOME_HOSTS } from "../site/project-home";
+
+/** Where the bridge listens unless told otherwise. */
 export const AGENT_BRIDGE_DEFAULT_PORT = 47631;
 
 /** actioneditor.com/#agent=<port>.<token>: the bridge's pairing link. A fragment is never sent to a server. */
 export const AGENT_HASH_PREFIX = "#agent=";
 
+/** A dev server of this repository. */
+const DEV_ORIGIN = "http://localhost:3000";
+
 /** Pages the bridge answers. Anything else is refused before the token is looked at. */
-export const AGENT_PAGE_ORIGINS: readonly string[] = [
-	...PROJECT_HOME_HOSTS.map((host) => `https://${host}`).reverse(),
-	"http://localhost:3000",
-];
+export const AGENT_PAGE_ORIGINS: readonly string[] = [...PROJECT_HOME_HOSTS.map((host) => `https://${host}`).reverse(), DEV_ORIGIN];
+
+/**
+ * The pages a bridge answers for the site a person named with --origin: that site, whose address the
+ * pairing link opens, and the same site with or without `www.`, where it may send its visitors on.
+ * Null for an address that is neither a site over https nor the dev server.
+ */
+export function agentPageOrigins(site: string): readonly string[] | null {
+	if (site === DEV_ORIGIN) return [DEV_ORIGIN];
+	const origin = siteOriginFrom(site);
+	if (!origin) return null;
+	return [origin, origin.startsWith("https://www.") ? origin.replace("https://www.", "https://") : origin.replace("https://", "https://www.")];
+}
 
 /**
  * Tools that make the tab read an address the caller names. An agent that has

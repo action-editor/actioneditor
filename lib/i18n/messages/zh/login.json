@@ -46,7 +46,8 @@
 		"havePassword": "已有密码？",
 		"noPasswordYet": "还没有密码？",
 		"emailCodeInstead": "改用邮件验证码",
-		"confirmBody": "打开那封邮件中的链接即可完成。已经确认？"
+		"confirmBody": "输入那封邮件中的验证码即可完成。如果邮件中有链接，也可以直接打开链接。",
+		"alreadyConfirmed": "已经确认？"
 	},
 	"desktopSite": {
 		"label": "要登录的网站",

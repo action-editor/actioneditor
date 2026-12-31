@@ -1,11 +1,11 @@
-import { appOrigin } from "@/lib/site/app-origin";
+import { AppOriginUnsetError } from "@/lib/site/app-origin";
 import type { AppRequest } from "@/src/web/http";
 import { cronRefusal } from "@/lib/cron/auth";
 import { resolveCloreCreateImage } from "@/lib/fleet/clore-image";
 import { parseFleetEnv } from "@/lib/fleet/env";
 import { type ImageFamily, parseImageFamily } from "@/lib/fleet/image-family";
 import { createCloreClient, orderSshEndpoint } from "@/lib/fleet/providers/clore";
-import { endCloreOrder, endedRow, rerentExactServers, rentSharedMachine, rowImageFamily } from "@/lib/fleet/rent";
+import { rerentExactServers, rentSharedMachine, rowImageFamily } from "@/lib/fleet/rent";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 export const maxDuration = 300;
@@ -54,8 +54,7 @@ export async function GET(req: AppRequest) {
 /**
  * On-demand Clore create_order. Not scheduled.
  * Body: { instanceIds?: string[] } same-server cancel+rerent of existing rows
- *    or { instanceIds, cancelOnly: true } cancel orders and terminate rows. A row whose cancel Clore
- *       did not confirm stays, turned off: ask again.
+ *    or { instanceIds, cancelOnly: true } cancel orders and terminate rows
  *    or { serverIds?: string[] } new rentals of marketplace server ids.
  * `family` (ai-image-video | browser-editor) picks the image for new rentals;
  * a rerent keeps each row's family unless the body names one.
@@ -113,11 +112,9 @@ export async function POST(req: AppRequest) {
 		return Response.json({ error: "cancelOnly does not take serverIds" }, { status: 400 });
 	}
 
-	let cfg = parseFleetEnv();
+	const cfg = parseFleetEnv();
 	if (!cfg.workerAppBaseUrl) {
-		const origin = appOrigin({ worker: true, httpsOnly: true });
-		if (!origin) return Response.json({ error: "Set WORKER_APP_BASE_URL or PUBLIC_APP_URL" }, { status: 500 });
-		cfg = { ...cfg, workerAppBaseUrl: origin };
+		return Response.json({ error: new AppOriginUnsetError("a rented machine").message }, { status: 500 });
 	}
 	if (!cfg.cloreImage) {
 		return Response.json({ error: "CLORE_IMAGE is empty" }, { status: 500 });
@@ -196,20 +193,42 @@ export async function POST(req: AppRequest) {
 		const results: Array<Record<string, unknown>> = [];
 		for (const t of targets) {
 			const oid = Number(t.orderId);
-			const numbered = Number.isFinite(oid) && oid > 0;
-			const problem = numbered ? await endCloreOrder(clore, oid) : null;
-			const error = numbered ? problem : "no provider_order_id";
-			results.push({
-				instanceId: t.instanceId,
-				serverId: t.serverId,
-				ok: !error,
-				...(numbered ? { orderId: String(oid) } : {}),
-				...(error ? { error } : {}),
-			});
-			// One that Clore did not confirm keeps its order's number, to be cancelled by asking again.
+			if (!Number.isFinite(oid) || oid <= 0) {
+				results.push({
+					instanceId: t.instanceId,
+					serverId: t.serverId,
+					ok: false,
+					error: "no provider_order_id",
+				});
+			} else {
+				try {
+					await clore.cancelOrder(oid);
+					results.push({
+						instanceId: t.instanceId,
+						serverId: t.serverId,
+						ok: true,
+						orderId: String(oid),
+					});
+				} catch (e) {
+					results.push({
+						instanceId: t.instanceId,
+						serverId: t.serverId,
+						ok: false,
+						orderId: String(oid),
+						error: e instanceof Error ? e.message : String(e),
+					});
+				}
+			}
 			await supabase
 				.from("worker_instances")
-				.update(problem ? endedRow(problem) : { ...endedRow(null, `cancelled: released ${t.serverId}`), provider_order_id: null, control_url: null })
+				.update({
+					status: "terminated",
+					enabled: false,
+					provider_order_id: null,
+					control_url: null,
+					notes: `cancelled: released ${t.serverId}`.slice(0, 2000),
+					updated_at: new Date().toISOString(),
+				})
 				.eq("instance_id", t.instanceId);
 		}
 		return Response.json({

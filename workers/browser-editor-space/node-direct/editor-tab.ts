@@ -19,11 +19,12 @@ import os from "node:os";
 import path from "node:path";
 import { AgentBridgeCore } from "../../../lib/agent-bridge/bridge-core";
 import { startHttpLink } from "../../../lib/agent-bridge/node/http-link";
-import { pairingUrl } from "../../../lib/agent-bridge/protocol";
+import { agentPageOrigins, pairingUrl } from "../../../lib/agent-bridge/protocol";
 import { blobArg, blobUrlsIn, mapBlobArgs } from "../../../lib/node-link/blob-args";
 import type { ToolContext, ToolFn } from "../../../lib/node-link/node";
 import type { BlobRef } from "../../../lib/node-link/protocol";
 import type { BlobStore } from "../../../lib/node-link/stores";
+import { PROJECT_HOME } from "../../../lib/site/project-home";
 import { ensureAacAudio } from "./aac-audio";
 
 /** Constant-time comparison over SHA-256 digests (equal length whatever the inputs). */
@@ -31,6 +32,14 @@ function sameSecret(presented: string, expected: string): boolean {
 	if (!presented || !expected) return false;
 	const digest = (v: string) => createHash("sha256").update(v, "utf8").digest();
 	return timingSafeEqual(digest(presented), digest(expected));
+}
+
+/** Whose editor a Space opens: AE_EDITOR_ORIGIN when it is set, else the site the Space is linked to (AE_APP_URL, entry.sh). */
+export function editorOrigin(env: Record<string, string | undefined>): string {
+	const linked = env.AE_APP_URL?.startsWith("https://") ? env.AE_APP_URL : PROJECT_HOME;
+	const origins = agentPageOrigins((env.AE_EDITOR_ORIGIN || linked).replace(/\/+$/, ""));
+	if (!origins) throw new Error("AE_EDITOR_ORIGIN must be the https address of an Action Editor site, such as https://video.example.com, or http://localhost:3000.");
+	return origins[0];
 }
 
 export const MIME_BY_EXT: Record<string, string> = { mp4: "video/mp4", webm: "video/webm", mov: "video/quicktime", gif: "image/gif", png: "image/png", jpg: "image/jpeg", jpeg: "image/jpeg", wav: "audio/wav", mp3: "audio/mpeg", m4a: "audio/mp4", aac: "audio/aac", flac: "audio/flac", ogg: "audio/ogg", srt: "text/plain", vtt: "text/vtt", txt: "text/plain", pptx: "application/vnd.openxmlformats-officedocument.presentationml.presentation" };

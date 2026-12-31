@@ -27,6 +27,17 @@ function fakeFetch(answers: Array<{ status: number; body?: unknown }>, calls: Ca
 const pro = { name: "Jo_Doe", isPro: true };
 const base = { token: "hf_tok", account: pro, apiKey: "ec_key", appUrl: "https://www.actioneditor.com" };
 
+test("a Space opens the editor of the site it is linked to", async () => {
+	const { editorOrigin } = await import("../workers/browser-editor-space/node-direct/editor-tab");
+	assert.equal(editorOrigin({ AE_APP_URL: "https://video.example.com/" }), "https://video.example.com");
+	assert.equal(editorOrigin({ AE_APP_URL: "https://video.example.com", AE_EDITOR_ORIGIN: "http://localhost:3000" }), "http://localhost:3000");
+	// Linked to a dev server, or with nothing named: the project's site.
+	assert.equal(editorOrigin({ AE_APP_URL: "http://127.0.0.1:4000" }), "https://www.actioneditor.com");
+	assert.equal(editorOrigin({}), "https://www.actioneditor.com");
+	assert.throws(() => editorOrigin({ AE_EDITOR_ORIGIN: "http://video.example.com" }), /https address/);
+	assert.match(readFileSync("workers/browser-editor-space/node-direct/main.ts", "utf8"), /const origin = editorOrigin\(process\.env\);/);
+});
+
 test("the template is our public worker Space", () => {
 	assert.equal(WORKER_SPACE_TEMPLATE_ID, "actioneditor/action-editor-worker");
 });

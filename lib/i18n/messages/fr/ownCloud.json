@@ -43,6 +43,8 @@
 		"manual": "Ou faites-le à la main :",
 		"duplicate": "Dupliquer notre Space",
 		"secret": "Quand Hugging Face le demande, ajoutez un secret nommé AE_API_KEY avec une clé API Action Editor (Paramètres → Connecter des applis IA).",
+		"siteFirst": "Si Hugging Face demande AE_API_KEY pendant la duplication, laissez ce champ vide pour l'instant. Ouvrez d'abord les paramètres de votre copie et ajoutez cette variable. Sans elle, votre copie envoie la clé à {project} au lieu de ce site.",
+		"secretAfter": "Ajoutez ensuite un secret nommé AE_API_KEY avec une clé API de ce site (Paramètres → Connecter des applis IA).",
 		"address": "Adresse de votre Space",
 		"wakeAccess": "Autoriser Action Editor à réveiller mon Space privé",
 		"wakeAccessAbout": "Uniquement pour un Space privé que vous avez créé vous-même ; un Space créé avec Configurer mon Space n'a besoin de rien de plus. Hugging Face vous demande de donner à Action Editor le contrôle total de vos dépôts, y compris leur création et leur suppression, car redémarrer un Space endormi l'exige. Action Editor ne s'en sert que pour voir votre Space et le redémarrer.",
@@ -52,6 +54,7 @@
 	"modal": {
 		"about": "Modal offre un crédit gratuit chaque mois et facture à la seconde. La configuration nécessite un ordinateur une fois.",
 		"steps": "Étapes de configuration",
+		"site": "Ajoutez ceci à la commande qui crée le secret Modal. Sans cela, votre application envoie la clé à {project} au lieu de ce site.",
 		"wakeUrl": "Adresse de réveil",
 		"wakeSecret": "Secret de réveil"
 	},
@@ -62,6 +65,7 @@
 		"step1": "1. Dupliquez notre Space sur Hugging Face et laissez-le public.",
 		"duplicate": "Dupliquer notre Space",
 		"step2": "2. Dans les paramètres du Space, ajoutez ces trois valeurs. Copiez le secret maintenant : il n'est affiché qu'une fois.",
+		"step2Site": "2. Dans les paramètres du Space, ajoutez ces quatre valeurs. Copiez le secret maintenant : il n'est affiché qu'une fois.",
 		"makeKeys": "Créer les clés",
 		"variable": "Variable",
 		"secret": "Secret",

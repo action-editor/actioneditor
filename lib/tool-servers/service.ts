@@ -66,7 +66,7 @@ const OAUTH_TIMEOUT_MS = 30_000;
 /** Stand-ins for everything outside these files. Tests only, except `redirectUrl`. */
 export interface ToolServerDeps extends ToolServerNetDeps {
 	now?: () => number;
-	/** Where the vendor sends the browser back. From PUBLIC_APP_URL by default. */
+	/** Where the vendor sends the browser back. On the site's own address by default (lib/site/app-origin.ts). */
 	redirectUrl?: string;
 	newState?: () => string;
 	storeProviderFile?: (

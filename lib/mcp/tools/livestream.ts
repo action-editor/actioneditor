@@ -26,6 +26,7 @@ import {
 	mintLiveAuthorizeUrl,
 	postStreamControl,
 } from "@/lib/livestream/worker";
+import { requireAppOrigin } from "@/lib/site/app-origin";
 import {
 	McpToolError,
 	NEXT_STEP_SCHEMA,
@@ -60,15 +61,6 @@ function nextGet(playlistId?: string) {
 		args: playlistId ? { playlistId } : {},
 		workflowDoc: LIVESTREAM_DOC,
 	};
-}
-
-function appBaseUrl(): string {
-	return (
-		process.env.WORKER_APP_BASE_URL ||
-		process.env.PUBLIC_APP_URL ||
-		process.env.PUBLIC_SITE_URL ||
-		"http://localhost:3000"
-	);
 }
 
 async function gate(ctx: McpToolContext) {
@@ -571,7 +563,7 @@ export const livestreamTools: ToolDef[] = [
 			const playlistId = reqString(args, "playlistId");
 			await getPlaylistForUser(ctx, playlistId);
 			const minted = mintObsPlayerUrl({
-				appBaseUrl: appBaseUrl(),
+				appBaseUrl: requireAppOrigin({ worker: true }, "The OBS link"),
 				userId: ctx.userId,
 				playlistId,
 			});

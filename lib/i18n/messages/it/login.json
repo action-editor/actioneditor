@@ -46,7 +46,8 @@
 		"havePassword": "Hai già una password?",
 		"noPasswordYet": "Non hai ancora una password?",
 		"emailCodeInstead": "Inviami invece un codice via email",
-		"confirmBody": "Apri il link in quell’email per finire. Hai già confermato?"
+		"confirmBody": "Inserisci il codice di quell’email per finire. Se l’email contiene un link, puoi anche aprire quello.",
+		"alreadyConfirmed": "Hai già confermato?"
 	},
 	"desktopSite": {
 		"label": "Sito a cui accedere",

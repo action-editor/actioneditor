@@ -19,7 +19,7 @@
  */
 
 import { ownKeyAnswersTool } from "@/lib/llm/own-keys/job-gate";
-import { requireAppOrigin } from "@/lib/site/app-origin";
+import { appOrigin, requireAppOrigin } from "@/lib/site/app-origin";
 import { randomBytes } from "node:crypto";
 import { isLegacyV1 } from "@/lib/credentials/legacy-v1";
 import { open as openSealed, seal } from "@/lib/credentials/seal";
@@ -521,12 +521,50 @@ export async function upsertOwnCloudWorker(
 }
 
 /**
- * The https origin boxes call with their control token. Throws when this
- * install has none set (WORKER_APP_BASE_URL / PUBLIC_APP_URL): the token
- * is never handed to a guessed host.
+ * How the address a machine calls is looked up: one a machine far away can open, and signs in to. Never one that
+ * only a request named (lib/site/app-origin.ts), since a machine may be made while somebody else's request is answered.
  */
-export function ownCloudAppBaseUrl(env: Record<string, string | undefined> = process.env): string {
-	return requireAppOrigin({ env, worker: true, httpsOnly: true }, "Your own cloud machines");
+const MACHINE_ADDRESS = { worker: true, httpsOnly: true, forOthers: true } as const;
+
+/** What a site needs before a machine can work for it: an https address the machine calls, and the secret it is signed in with. */
+export type MachineSetting = "PUBLIC_APP_URL" | "WORKER_TOKEN_SECRET";
+
+/**
+ * Which of them this site does not have. Without them a machine would be paid for and do nothing, so until
+ * they are set none is made for a person (ownCloudAppBaseUrl). `env`: only these variables count; without it
+ * also the address saved in /admin → Site.
+ */
+export function missingForMachines(env?: Record<string, string | undefined>): MachineSetting[] {
+	const missing: MachineSetting[] = [];
+	if (!appOrigin({ env, ...MACHINE_ADDRESS })) missing.push("PUBLIC_APP_URL");
+	if (!(env ?? process.env).WORKER_TOKEN_SECRET) missing.push("WORKER_TOKEN_SECRET");
+	return missing;
+}
+
+const MACHINE_SETTING_IS: Readonly<Record<MachineSetting, string>> = {
+	PUBLIC_APP_URL: "PUBLIC_APP_URL (the site's public https address)",
+	WORKER_TOKEN_SECRET: "WORKER_TOKEN_SECRET (a long random string)",
+};
+
+/** The same as a sentence, for whoever wants to connect or use a machine here: they may not be the site's owner. Null when nothing is missing. */
+export function noMachinesYet(): string | null {
+	const missing = missingForMachines();
+	return missing.length > 0 ? `No machine can work for this site until its owner sets ${missing.map((name) => MACHINE_SETTING_IS[name]).join(" and ")}.` : null;
+}
+
+/**
+ * The https origin boxes call with their control token. Throws when this site has none set: the token is
+ * never handed to a guessed host. All that a machine which is there already, and links, has to be told.
+ */
+export function machineAppBaseUrl(env?: Record<string, string | undefined>): string {
+	return requireAppOrigin({ env, ...MACHINE_ADDRESS }, "Your own cloud machine");
+}
+
+/** The same for a machine that is to be made or rented: it throws while anything is missing (missingForMachines). */
+export function ownCloudAppBaseUrl(env?: Record<string, string | undefined>): string {
+	const origin = machineAppBaseUrl(env);
+	if (missingForMachines(env).length > 0) throw new Error("Set WORKER_TOKEN_SECRET on this site to a long random string: your own cloud machines are signed in with it.");
+	return origin;
 }
 
 /**
@@ -681,7 +719,7 @@ export function ownCloudRunpodEnv(opts: {
 		instanceId: opts.instanceId,
 		controlToken: opts.controlToken,
 		vramGb: 24,
-		cfg: { ...cfg, workerAppBaseUrl: ownCloudAppBaseUrl(opts.env ?? process.env), livestreamEnabled: false },
+		cfg: { ...cfg, workerAppBaseUrl: ownCloudAppBaseUrl(opts.env), livestreamEnabled: false },
 		family: "browser-editor",
 	});
 	return {

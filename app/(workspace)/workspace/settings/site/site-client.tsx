@@ -289,7 +289,8 @@ export function SiteSettingsClient() {
 					/>
 				</label>
 				<p className={hint}>
-					Used in links that leave the app: emails, share links, callbacks. Empty: the address the build names, else the one each request came in on.
+					Used in links that leave the app: emails, share links, callbacks. PUBLIC_APP_URL comes first where it is set. With neither, a link uses the
+					address the site was opened on, and on a server of your own (not AI Studio) sign-in emails carry a code and no link.
 				</p>
 				<label className="flex flex-col gap-1 text-3 text-gray-12">
 					Other domains that forward here

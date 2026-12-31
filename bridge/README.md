@@ -36,7 +36,7 @@ Options:
 |---|---|
 | `--all` | Lists every tool the editor offers. Without it the client sees a short list; the rest are reachable through `editor_call`. |
 | `--port <n>` | The port the editor tab connects to. Default 47631, or any free port when that is taken. |
-| `--origin <url>` | The editor's address. Default `https://www.actioneditor.com`; `http://localhost:3000` for a dev server. |
+| `--origin <url>` | The editor's address. Default `https://www.actioneditor.com`. For another Action Editor site, its https address (`https://video.example.com`); `http://localhost:3000` for a dev server. |
 | `--no-open` | Shows the pairing link instead of opening it. |
 | `--app <address>` | Passes everything to the Action Editor desktop app at the address it shows under Settings → Connect AI apps. For an AI client that can only start a command. No browser tab is involved. |
 
@@ -49,7 +49,7 @@ Options:
 
 ## Safety
 
-The program listens on 127.0.0.1 only. It answers a request only when it comes from an Action Editor page, names 127.0.0.1 itself, and carries the random code of this run. The code is in the link's fragment, which a browser never sends to a server.
+The program listens on 127.0.0.1 only. It answers a request only when it comes from a page of the one site it opens (`--origin`), names 127.0.0.1 itself, and carries the random code of this run. The code is in the link's fragment, which a browser never sends to a server.
 
 ## Build
 

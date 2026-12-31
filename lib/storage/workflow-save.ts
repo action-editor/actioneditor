@@ -33,7 +33,7 @@ import { verifyWorkflowSave, type WorkflowSave } from "@/lib/fleet/workflow-stam
 import { isSharedGhlLocation } from "@/lib/ghl/shared-location";
 import { signState, verifyState } from "@/lib/ghl/sso";
 import type { AccountStored } from "@/lib/storage/account/types";
-import { appOrigin, outputFileUrl, outputToken, workflowConnectionId, workflowConnectionScope } from "@/lib/storage/output-destination";
+import { outputFileUrl, outputToken, outputTokenIn, uploadPageOrigin, workflowConnectionId, workflowConnectionScope } from "@/lib/storage/output-destination";
 import type { DirectUploadForm, StorageLocation, StorageObjectRef, StorageWriter, WriterCredentials } from "@/lib/storage/providers/writer";
 import { ledgerLocationsByUrl, recordStorageObject } from "@/lib/storage/object-ledger";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -225,7 +225,7 @@ export async function offerWorkflowUpload(
 		const up = await writer.directUpload(
 			creds,
 			{ ...location, prefix: `${location.prefix ?? ""}${file.folder}/` },
-			{ name: uniqueName(file.name, (deps.now ?? Date.now)()), contentType: file.contentType || "application/octet-stream", origin: appOrigin() },
+			{ name: uniqueName(file.name, (deps.now ?? Date.now)()), contentType: file.contentType || "application/octet-stream", origin: uploadPageOrigin() },
 		);
 		return {
 			target: "put",
@@ -346,9 +346,9 @@ export async function workflowSaveHolds(
 	locationOf: (url: string) => Promise<string | null> = async (u) => (await ledgerLocationsByUrl([u])).get(u) ?? null,
 ): Promise<boolean> {
 	if (save.target === "highlevel") return (await locationOf(url)) === save.location;
-	const prefix = `${appOrigin()}/api/storage/output/`;
-	if (!url.startsWith(prefix)) return false;
-	const t = verifyState<{ o?: number; u?: string; c?: string }>(decodeURIComponent(url.slice(prefix.length).split(/[?#]/)[0]));
+	const token = outputTokenIn(url);
+	if (!token) return false;
+	const t = verifyState<{ o?: number; u?: string; c?: string }>(token);
 	const scope = t?.o === 1 && t.u === userId && typeof t.c === "string" ? workflowConnectionScope(t.c) : null;
 	return !!scope && scope.scope === save.scope && scope.id === save.id;
 }

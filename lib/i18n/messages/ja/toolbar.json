@@ -164,7 +164,8 @@
 			"hfGpuSpace": "Hugging Face GPU Space",
 			"hfCpuSpace": "Hugging Face CPU Space",
 			"macApp": "Mac アプリ",
-			"linuxApp": "Linux アプリ"
+			"linuxApp": "Linux アプリ",
+			"appSite": "アプリのサインイン画面に別のサイトが表示されている場合は、そこで「{button}」を選び、{site} と入力してください。"
 		}
 	},
 	"pipelineSidebar": {

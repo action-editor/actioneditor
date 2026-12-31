@@ -164,7 +164,8 @@
 			"hfGpuSpace": "Hugging Face GPU Space",
 			"hfCpuSpace": "Hugging Face CPU Space",
 			"macApp": "Mac ऐप",
-			"linuxApp": "Linux ऐप"
+			"linuxApp": "Linux ऐप",
+			"appSite": "अगर ऐप की साइन इन स्क्रीन पर किसी दूसरी साइट का नाम हो, तो वहाँ “{button}” चुनें और {site} लिखें।"
 		}
 	},
 	"pipelineSidebar": {

@@ -129,6 +129,7 @@ import { Route as ApiTranscriptEditsIndexRouteImport } from './routes/api/transc
 import { Route as ApiUpcomingIndexRouteImport } from './routes/api/upcoming/index'
 import { Route as ConnectUserIdIndexRouteImport } from './routes/connect/$userId/index'
 import { Route as ConnectOwnTokenRouteImport } from './routes/connect/own.$token'
+import { Route as DesktopPluginBlocklistDotjsonIndexRouteImport } from './routes/desktop/plugin-blocklist[.]json/index'
 import { Route as ExtMediaIndexRouteImport } from './routes/ext/media/index'
 import { Route as ExtMediaEditorSessionRouteImport } from './routes/ext/media/editor-session'
 import { Route as ExtSignedInIndexRouteImport } from './routes/ext/signed-in/index'
@@ -1213,6 +1214,12 @@ const ConnectOwnTokenRoute = ConnectOwnTokenRouteImport.update({
   path: '/connect/own/$token',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DesktopPluginBlocklistDotjsonIndexRoute =
+  DesktopPluginBlocklistDotjsonIndexRouteImport.update({
+    id: '/desktop/plugin-blocklist.json/',
+    path: '/desktop/plugin-blocklist.json/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ExtMediaIndexRoute = ExtMediaIndexRouteImport.update({
   id: '/media/',
   path: '/media/',
@@ -3968,6 +3975,7 @@ export interface FileRoutesByFullPath {
   '/api/transcript-edits/': typeof ApiTranscriptEditsIndexRoute
   '/api/upcoming/': typeof ApiUpcomingIndexRoute
   '/connect/$userId/': typeof ConnectUserIdIndexRoute
+  '/desktop/plugin-blocklist.json/': typeof DesktopPluginBlocklistDotjsonIndexRoute
   '/ext/media/': typeof ExtMediaIndexRoute
   '/ext/signed-in/': typeof ExtSignedInIndexRoute
   '/licenses/third-party/': typeof LicensesThirdPartyIndexRoute
@@ -4553,6 +4561,7 @@ export interface FileRoutesByTo {
   '/api/transcript-edits': typeof ApiTranscriptEditsIndexRoute
   '/api/upcoming': typeof ApiUpcomingIndexRoute
   '/connect/$userId': typeof ConnectUserIdIndexRoute
+  '/desktop/plugin-blocklist.json': typeof DesktopPluginBlocklistDotjsonIndexRoute
   '/ext/media': typeof ExtMediaIndexRoute
   '/ext/signed-in': typeof ExtSignedInIndexRoute
   '/licenses/third-party': typeof LicensesThirdPartyIndexRoute
@@ -5142,6 +5151,7 @@ export interface FileRoutesById {
   '/api/transcript-edits/': typeof ApiTranscriptEditsIndexRoute
   '/api/upcoming/': typeof ApiUpcomingIndexRoute
   '/connect/$userId/': typeof ConnectUserIdIndexRoute
+  '/desktop/plugin-blocklist.json/': typeof DesktopPluginBlocklistDotjsonIndexRoute
   '/ext/media/': typeof ExtMediaIndexRoute
   '/ext/signed-in/': typeof ExtSignedInIndexRoute
   '/licenses/third-party/': typeof LicensesThirdPartyIndexRoute
@@ -5732,6 +5742,7 @@ export interface FileRouteTypes {
     | '/api/transcript-edits/'
     | '/api/upcoming/'
     | '/connect/$userId/'
+    | '/desktop/plugin-blocklist.json/'
     | '/ext/media/'
     | '/ext/signed-in/'
     | '/licenses/third-party/'
@@ -6317,6 +6328,7 @@ export interface FileRouteTypes {
     | '/api/transcript-edits'
     | '/api/upcoming'
     | '/connect/$userId'
+    | '/desktop/plugin-blocklist.json'
     | '/ext/media'
     | '/ext/signed-in'
     | '/licenses/third-party'
@@ -6905,6 +6917,7 @@ export interface FileRouteTypes {
     | '/api/transcript-edits/'
     | '/api/upcoming/'
     | '/connect/$userId/'
+    | '/desktop/plugin-blocklist.json/'
     | '/ext/media/'
     | '/ext/signed-in/'
     | '/licenses/third-party/'
@@ -7479,6 +7492,7 @@ export interface RootRouteChildren {
   ApiTranscribeHandoffIndexRoute: typeof ApiTranscribeHandoffIndexRoute
   ApiTranscriptEditsIndexRoute: typeof ApiTranscriptEditsIndexRoute
   ApiUpcomingIndexRoute: typeof ApiUpcomingIndexRoute
+  DesktopPluginBlocklistDotjsonIndexRoute: typeof DesktopPluginBlocklistDotjsonIndexRoute
   LicensesThirdPartyIndexRoute: typeof LicensesThirdPartyIndexRoute
   RecorderAuthorizeIndexRoute: typeof RecorderAuthorizeIndexRoute
   UploadAuthorizeIndexRoute: typeof UploadAuthorizeIndexRoute
@@ -8769,6 +8783,13 @@ declare module '@tanstack/react-router' {
       path: '/connect/own/$token'
       fullPath: '/connect/own/$token'
       preLoaderRoute: typeof ConnectOwnTokenRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/desktop/plugin-blocklist.json/': {
+      id: '/desktop/plugin-blocklist.json/'
+      path: '/desktop/plugin-blocklist.json'
+      fullPath: '/desktop/plugin-blocklist.json/'
+      preLoaderRoute: typeof DesktopPluginBlocklistDotjsonIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/ext/media/': {
@@ -12252,6 +12273,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiTranscribeHandoffIndexRoute: ApiTranscribeHandoffIndexRoute,
   ApiTranscriptEditsIndexRoute: ApiTranscriptEditsIndexRoute,
   ApiUpcomingIndexRoute: ApiUpcomingIndexRoute,
+  DesktopPluginBlocklistDotjsonIndexRoute:
+    DesktopPluginBlocklistDotjsonIndexRoute,
   LicensesThirdPartyIndexRoute: LicensesThirdPartyIndexRoute,
   RecorderAuthorizeIndexRoute: RecorderAuthorizeIndexRoute,
   UploadAuthorizeIndexRoute: UploadAuthorizeIndexRoute,

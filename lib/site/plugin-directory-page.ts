@@ -2,11 +2,11 @@
  * What the public `/plugins` page shows (src/routes/plugins/index.tsx): this site's directory, each permission in the
  * words of the app's own prompt, in the page's language. Server only.
  */
-import { headers } from "@/src/web/request";
 import { getLocale, getTranslations } from "@/src/web/intl-server";
 import { DEFAULT_LOCALE, type Locale, LOCALES } from "@/lib/i18n/locales";
 import { isActionEditorSite } from "@/lib/desktop/plugin-link";
 import { pluginPermissionSentence } from "@/lib/desktop/plugin-prompt";
+import { askedOrigin, requireAppOrigin } from "@/lib/site/app-origin";
 import { siteName } from "@/lib/site/name";
 import { refreshSiteSettings, siteSettings } from "@/lib/site/settings";
 import { getSessionOwner, requireSessionActionUser } from "@/lib/auth/session";
@@ -36,13 +36,6 @@ export interface PluginDirectoryPageData {
 	}[];
 }
 
-async function requestOrigin(): Promise<string> {
-	const h = await headers();
-	const host = h.get("x-forwarded-host")?.split(",")[0]?.trim() || h.get("host") || "localhost:3000";
-	const proto = h.get("x-forwarded-proto")?.split(",")[0]?.trim() || (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
-	return `${proto}://${host}`;
-}
-
 const TEXT_KEYS = ["title", "intro", "warning", "empty", "failed", "byline", "install", "download", "asks", "asksNothing", "hash", "writeOne", "developers", "submitLink"] as const;
 
 export async function loadPluginDirectoryPage(): Promise<PluginDirectoryPageData> {
@@ -50,7 +43,8 @@ export async function loadPluginDirectoryPage(): Promise<PluginDirectoryPageData
 	const raw = await getLocale();
 	const locale: Locale = (LOCALES as readonly string[]).includes(raw) ? (raw as Locale) : DEFAULT_LOCALE;
 	await refreshSiteSettings();
-	const origin = await requestOrigin();
+	// The site it is read on, as GET /api/site/plugins has it.
+	const origin = askedOrigin() ?? requireAppOrigin({}, "The plugin directory");
 	const name = siteSettings().name || siteName();
 	const text: Record<string, string> = {};
 	// The warning names who approved the plugins: the site's own name, or its address when it has none (it would otherwise read "Action Editor approved… Action Editor has not reviewed").

@@ -12,6 +12,7 @@ import {
 	SPACES_CHANGED,
 	type SpaceSetup,
 	saveLinkedSpace,
+	siteToSetByHand,
 	spaceOrigin,
 	trustedKeyLine,
 	wakeSpace,
@@ -39,7 +40,7 @@ const WORK_TIME: Record<PeerWork, "exportTime" | "gifTime" | "captionsTime" | "n
 	translation: "translationTime",
 };
 
-function CopyLine({ label, value }: { label: string; value: string }) {
+export function CopyLine({ label, value }: { label: string; value: string }) {
 	const t = useTranslations("ownCloud.direct");
 	const [copied, setCopied] = useState(false);
 	return (
@@ -116,6 +117,10 @@ export function OwnSpacePanel() {
 		[address, check, t],
 	);
 
+	// A Space opens a site on the internet only, never one on this computer.
+	const site = siteToSetByHand();
+	const editorSite = site?.startsWith("https://") ? site : null;
+
 	// With a render machine of ours, the desktop app can still take this person's work.
 	if (!shown)
 		return (
@@ -181,12 +186,13 @@ export function OwnSpacePanel() {
 				>
 					{t("duplicate")} <ExternalLink className="w-3 h-3" aria-hidden="true" />
 				</a>
-				<p className="text-xs">{t("step2")}</p>
+				<p className="text-xs">{t(editorSite ? "step2Site" : "step2")}</p>
 				{setup ? (
 					<div className="space-y-2">
 						<CopyLine label={`${t("variable")}: AE_NODE_MODE`} value="direct" />
 						<CopyLine label={`${t("secret")}: AE_NODE_KEY`} value={setup.nodeKey} />
 						<CopyLine label={`${t("variable")}: AE_TRUSTED_KEYS`} value={setup.trustedKeys} />
+						{editorSite ? <CopyLine label={`${t("variable")}: AE_APP_URL`} value={editorSite} /> : null}
 					</div>
 				) : (
 					<Button

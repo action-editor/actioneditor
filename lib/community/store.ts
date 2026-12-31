@@ -356,7 +356,8 @@ export async function replyToThread(
 /**
  * Tells a thread's author about a reply (when the site sends these and they
  * did not turn them off). Called when a reply becomes visible: at once, or
- * when an owner approves it.
+ * when an owner approves it. Not without an address that is surely the site's:
+ * the email carries a token that turns these emails off.
  */
 export async function emailThreadAuthor(threadId: string, replierId: string | null, request?: Request): Promise<void> {
 	if (!siteSettings().communityReplyEmails) return;
@@ -371,7 +372,7 @@ export async function emailThreadAuthor(threadId: string, replierId: string | nu
 	]);
 	if (optout) return;
 	const to = guestCheckoutEmail((user as { email?: string | null } | null)?.email ?? null);
-	const origin = appOrigin({ request });
+	const origin = appOrigin({ request, forOthers: true });
 	if (!to || !origin) return;
 	const message = buildReplyEmail({
 		siteName: getAppExperienceName() || "Action Editor",

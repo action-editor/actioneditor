@@ -1,7 +1,8 @@
 /**
  * The block list (lib/desktop/plugin-blocklist.ts
  * D29): reading the file, and deciding whether a plugin or a tool server is
- * on it. Also the file the site serves, public/desktop/plugin-blocklist.json.
+ * on it. Also the file itself, lib/desktop/plugin-blocklist.json, and how every
+ * site gives it out at its own address (lib/site/project-blocklist.ts).
  */
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -34,8 +35,10 @@ function list(blocked: unknown[]): PluginBlocklist {
 	return parsed.list;
 }
 
-test("the file the site serves is a block list, at the address the app asks for", () => {
-	const file = path.join(import.meta.dirname, "..", "public", ...PLUGIN_BLOCKLIST_PATH.split("/").filter(Boolean));
+const FILE = path.join(import.meta.dirname, "..", "lib/desktop/plugin-blocklist.json");
+
+test("the file is a block list, and the site gives it out at the address the app asks for", async () => {
+	const file = FILE;
 	const parsed = parsePluginBlocklist(fs.readFileSync(file, "utf8"));
 	assert.ok(parsed.ok, parsed.ok ? "" : parsed.error);
 	// Every entry written there survives reading: none is silently dropped for a typo.
@@ -43,6 +46,98 @@ test("the file the site serves is a block list, at the address the app asks for"
 	assert.equal(parsed.list.blocked.length, raw.blocked.length);
 	for (const entry of parsed.list.blocked) assert.ok(entry.reason, "every entry on the site says why");
 	assert.equal(pluginBlocklistUrl("https://www.actioneditor.com"), "https://www.actioneditor.com/desktop/plugin-blocklist.json");
+
+	const { GET } = await import(`../app${PLUGIN_BLOCKLIST_PATH}/route`);
+	const real = globalThis.fetch;
+	globalThis.fetch = (() => assert.fail("the project's own site asks nobody")) as typeof fetch;
+	try {
+		const res: Response = await GET(new Request(`https://www.actioneditor.com${PLUGIN_BLOCKLIST_PATH}`));
+		assert.equal(res.headers.get("access-control-allow-origin"), "*", "pages of older sites read it from there");
+		assert.deepEqual(await res.json(), raw);
+	} finally {
+		globalThis.fetch = real;
+	}
+});
+
+test("any other site gives out the project's list as it is now, and asks for it at most once an hour", async () => {
+	const { projectBlocklist, PROJECT_BLOCKLIST_EVERY_MS, PROJECT_BLOCKLIST_RETRY_MS } = await import("../lib/site/project-blocklist");
+	const file = JSON.parse(fs.readFileSync(FILE, "utf8")) as PluginBlocklist;
+	const bad = { id: "com.example.bad", reason: "It sends project files to its author." };
+	const day = (n: number) => `2099-01-0${n}`;
+	const at = (updated: string, blocked: unknown[]) => new Response(JSON.stringify({ version: 1, updated, blocked }));
+	let asked: string[] = [];
+	let answer: () => Response | Promise<Response> = () => at(day(1), [bad]);
+	const project = ((url: string) => {
+		asked.push(url);
+		return Promise.resolve().then(answer);
+	}) as unknown as typeof fetch;
+	let now = Date.now();
+	const list = () => projectBlocklist(false, project, now);
+
+	// Asked together, one of the two puts the question and the other does not wait for it.
+	assert.deepEqual(await Promise.all([list(), list()]), [{ version: 1, updated: day(1), blocked: [bad] }, file]);
+	assert.deepEqual((await list()).blocked, [bad]);
+	assert.deepEqual(asked, ["https://www.actioneditor.com/desktop/plugin-blocklist.json"]);
+	now += PROJECT_BLOCKLIST_EVERY_MS - 1;
+	await list();
+	assert.equal(asked.length, 1, "within the hour");
+
+	// Taken off the project's list, it is off this site's.
+	now += 1;
+	answer = () => at(day(2), []);
+	assert.deepEqual((await list()).blocked, []);
+
+	// No answer, or one that is no list: what was read last stands, and the question is put again in five minutes.
+	answer = () => at(day(3), [bad]);
+	now += PROJECT_BLOCKLIST_EVERY_MS;
+	assert.deepEqual((await list()).blocked, [bad]);
+	const warn = console.warn;
+	console.warn = () => {};
+	try {
+		for (const nothing of [() => Promise.reject(new TypeError("fetch failed")), () => new Response("down", { status: 503 }), () => new Response("<html>")]) {
+			now += PROJECT_BLOCKLIST_EVERY_MS;
+			asked = [];
+			answer = nothing;
+			assert.deepEqual((await list()).blocked, [bad]);
+			now += PROJECT_BLOCKLIST_RETRY_MS - 1;
+			await list();
+			assert.equal(asked.length, 1);
+			now += 1;
+			await list();
+			assert.equal(asked.length, 2);
+		}
+	} finally {
+		console.warn = warn;
+	}
+
+	// The host can end the request that reads: the others go on, and the question is put again.
+	now += PROJECT_BLOCKLIST_EVERY_MS;
+	asked = [];
+	answer = () => new Promise(() => {});
+	void list();
+	assert.deepEqual((await list()).blocked, [bad]);
+	now += PROJECT_BLOCKLIST_RETRY_MS;
+	answer = () => at(day(3), [bad]);
+	assert.deepEqual((await list()).blocked, [bad]);
+	assert.equal(asked.length, 2);
+
+	// That is what this site gives out at its own address.
+	const { GET } = await import(`../app${PLUGIN_BLOCKLIST_PATH}/route`);
+	const res: Response = await GET(new Request(`https://video.example.com${PLUGIN_BLOCKLIST_PATH}`));
+	assert.deepEqual((await res.json()).blocked, [bad]);
+
+	// A list older than the one the site was built with is not taken.
+	now += PROJECT_BLOCKLIST_EVERY_MS;
+	answer = () => at("2000-01-01", [bad]);
+	assert.deepEqual(await list(), file);
+	assert.deepEqual(await projectBlocklist(true, project, now + PROJECT_BLOCKLIST_EVERY_MS), file);
+});
+
+test("a site's web editor asks its own site for both lists, never another", () => {
+	const text = fs.readFileSync(path.join(import.meta.dirname, "..", "lib/desktop/browser-plugins.ts"), "utf8");
+	assert.match(text, /readText\(PLUGIN_BLOCKLIST_PATH, /);
+	assert.match(text, /readText\(PLUGIN_SITE_BLOCKLIST_PATH, /);
+	assert.doesNotMatch(text, /PROJECT_HOME/);
 });
 
 test("a text that is not the list is refused whole, so the list from last time stays", () => {

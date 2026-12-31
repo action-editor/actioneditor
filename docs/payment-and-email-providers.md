@@ -63,9 +63,10 @@ With keys entered on the page:
   Unset offers every one that is set up.
 - `EMAIL_TRANSPORT` names the email provider, or `none` to send no email. Unset uses the first
   one that is set up. With no provider, the app sends no email and says so nowhere else.
-- `PUBLIC_APP_URL` must be your site's public address before you take payments: the
-  reminder email before a prepaid month ends links to `<PUBLIC_APP_URL>/upgrade`, and without
-  the variable that reminder is not sent (the cron counts it as failed). There is no built-in address.
+- Name your site's public address before you take payments, in `PUBLIC_APP_URL` or in `/admin` →
+  **Site** → **Address**: the reminder email before a prepaid month ends links to its `/upgrade`
+  page. A server of your own that names none does not send that reminder (the cron counts it as
+  failed). There is no built-in address.
 - Plans are enforced unless `ENTITLEMENTS_ENFORCE=0`, which only logs what would be refused: use
   it to try an install out, not on a site that charges.
 - Each webhook secret (`STRIPE_WEBHOOK_SECRET`, `RESEND_WEBHOOK_SECRET`, `BEEHIIV_WEBHOOK_TOKEN`) is

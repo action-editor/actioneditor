@@ -6,6 +6,9 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
+import { LOCALES } from "../lib/i18n/locales";
+import { proxy } from "../proxy";
+import { AppRequest } from "../src/web/http";
 
 const load = () => import("../lib/auth/app");
 
@@ -28,6 +31,15 @@ test("an off-site next falls back to /app", async () => {
 		authCallbackUrl("https://actioneditor.com", { next: "/app", site: "action-editor" }),
 		"https://actioneditor.com/api/auth/callback?next=%2Fapp&site=action-editor",
 	);
+});
+
+test("the database's own email leads to the front page of a site that names no address: its code signs in there too", async () => {
+	const front = async (query: string) => (await proxy(new AppRequest(`https://video.example.com/${query}`, { headers: { host: "video.example.com" } }))).headers.get("location");
+	const code = "?code=3f1c8a52-7c1e-4a63-9d2f-0b6f3a1e7c55";
+	assert.equal(await front(code), `https://video.example.com/api/auth/callback${code}`);
+	const expired = "?error=access_denied&error_code=otp_expired";
+	assert.equal(await front(expired), `https://video.example.com/api/auth/callback${expired}`);
+	for (const other of ["", "?code=SPRING", "?ref=ada", `login${code}`]) assert.equal(await front(other), null, other);
 });
 
 test("loginErrorPath returns to /login with the context kept", async () => {
@@ -212,4 +224,13 @@ test("the email field says what is wrong, and suggests the domain that was proba
 	assert.equal(suggestEmailFix(" jane@yahoo.con "), "jane@yahoo.com");
 	assert.equal(suggestEmailFix("jane@gmail.com"), null);
 	assert.equal(suggestEmailFix("jane"), null);
+});
+
+test("after a sign-up with a password the page takes the code of that email: it may have no link", () => {
+	const form = readFileSync("components/app-login-form.tsx", "utf8");
+	assert.match(form, /\{stage === "code" \|\| stage === "confirm" \? \(\s*<form onSubmit=\{verifyCode\}>/);
+	for (const locale of LOCALES) {
+		const text = JSON.parse(readFileSync(`lib/i18n/messages/${locale}/login.json`, "utf8")).form as Record<string, string>;
+		assert.ok(text.confirmBody && text.alreadyConfirmed, locale);
+	}
 });

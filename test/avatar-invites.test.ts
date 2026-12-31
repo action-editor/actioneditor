@@ -14,7 +14,10 @@ import {
 	avatarInviteUrl,
 	buildAvatarInviteEmail,
 	inviteAvatarByEmail,
+	sendAvatarInviteEmail,
 } from "../lib/avatar/invites";
+import { withAskedOrigin } from "../lib/site/app-origin";
+import { onSite } from "./helpers/site-setup";
 
 // Links are built on this install's own address (lib/site/app-origin.ts).
 process.env.PUBLIC_APP_URL ||= "https://app.example.com";
@@ -91,6 +94,45 @@ test("the email names the owner and avatar, carries the link, and escapes HTML",
 
 	const anonymous = buildAvatarInviteEmail({ to: "new@example.com", ownerEmail: null, avatarName: null, url: "u" });
 	assert.equal(anonymous.subject, "An avatar was shared with you on Action Editor");
+});
+
+test("the email has the site's own name (/admin → Site)", () =>
+	onSite({ settings: { name: "Brand Videos" } }, () => {
+		for (const ownerEmail of ["owner@example.com", null]) {
+			const mail = buildAvatarInviteEmail({ to: "new@example.com", ownerEmail, avatarName: "Ada", url: "https://video.example.com/avatar-invite/tok" });
+			assert.match(mail.subject, / with you on Brand Videos$/);
+			assert.doesNotMatch(`${mail.subject}${mail.text}${mail.html}`, /Action Editor/);
+		}
+	}));
+
+test("the email goes out only where an address is surely the site's: the person who invites could have written any into the request", async () => {
+	const names = ["EMAIL_TRANSPORT", "RESEND_API_KEY", "AUTH_EMAIL_FROM"] as const;
+	const before = names.map((name) => [name, process.env[name]] as const);
+	const realFetch = globalThis.fetch;
+	const sent: string[] = [];
+	globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+		sent.push(String(init?.body));
+		return new Response("{}", { status: 200 });
+	}) as typeof fetch;
+	Object.assign(process.env, { EMAIL_TRANSPORT: "resend", RESEND_API_KEY: "re_test", AUTH_EMAIL_FROM: "help@example.com" });
+	const db = fakeDb({ user_avatars: [], users: [] });
+	const invite = () =>
+		withAskedOrigin("https://evil.example", () => sendAvatarInviteEmail(db, { inviteId: "inv-1", avatarId: "av1", invitedBy: "u-address", to: "new@example.com", url: avatarInviteUrl("tok") }));
+	try {
+		assert.equal(await onSite({}, invite), false);
+		assert.deepEqual(sent, []);
+		assert.equal(await onSite({ settings: { address: "https://video.example.com" } }, invite), true);
+		assert.match(sent[0], /https:\/\/video\.example\.com\/avatar-invite\/tok/);
+		assert.doesNotMatch(sent[0], /evil/);
+		// AI Studio lets only the site's own domains through: the one the person is on will do.
+		assert.equal(await onSite({ workers: true }, invite), true);
+	} finally {
+		globalThis.fetch = realFetch;
+		for (const [name, value] of before) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+	}
 });
 
 test("inviting an address makes one invite and reuses it while open", async () => {

@@ -36,7 +36,6 @@
  *
  * Switched on only where the page says so (lib/desktop/browser-plugins-switch.ts).
  */
-import { PROJECT_HOME } from "../site/project-home";
 import JSZip from "jszip";
 import type {
 	DesktopPluginDirectory,
@@ -368,10 +367,10 @@ async function install(found: Files | string, source: Row["source"], origin?: Ro
 
 /**
  * On a site's own web editor (stage P4, `browserPluginsOnSite`): the site's
- * plugin policy (D34) and block lists, as the desktop app keeps them. Read on
- * this page's origin, and Action Editor's list from actioneditor.com, at most
- * every ten minutes. What cannot be read leaves what was read last; before
- * anything was read, nothing is held.
+ * plugin policy (D34) and block lists, as the desktop app keeps them. All read
+ * on this page's origin (the project's list too: lib/site/project-blocklist.ts),
+ * at most every ten minutes. What cannot be read leaves what was read last;
+ * before anything was read, nothing is held.
  */
 interface SiteState {
 	policy: PluginAllowPolicy;
@@ -387,7 +386,6 @@ interface SiteState {
 type Hold = { reason: string; site?: string; notAllowed?: boolean };
 
 const SITE_STATE_MS = 10 * 60 * 1000;
-const OUR_BLOCKLIST_URL = `${PROJECT_HOME}${PLUGIN_BLOCKLIST_PATH}`;
 let siteRead: { at: number; state: SiteState } | null = null;
 let siteReading: Promise<SiteState | null> | null = null;
 
@@ -406,11 +404,10 @@ function siteState(): Promise<SiteState | null> {
 	if (!browserPluginsOnSite()) return Promise.resolve(null);
 	if (siteRead && Date.now() - siteRead.at < SITE_STATE_MS) return Promise.resolve(siteRead.state);
 	siteReading ??= (async () => {
-		const ourUrl = isActionEditorSite(location.origin) ? PLUGIN_BLOCKLIST_PATH : OUR_BLOCKLIST_URL;
 		const [manifest, own, ours] = await Promise.all([
 			readText("/.well-known/action-editor", 256 * 1024, "omit"),
 			readText(PLUGIN_SITE_BLOCKLIST_PATH, PLUGIN_BLOCKLIST_MAX_BYTES, "omit"),
-			readText(ourUrl, PLUGIN_BLOCKLIST_MAX_BYTES, "omit"),
+			readText(PLUGIN_BLOCKLIST_PATH, PLUGIN_BLOCKLIST_MAX_BYTES, "omit"),
 		]);
 		const list = (text: string | null, before: PluginBlocklist | null) => {
 			if (text === null) return before;

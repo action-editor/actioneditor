@@ -9,7 +9,7 @@
 
 import { ownStoreFor } from "@/lib/storage/account/connection-store";
 import { MyFilesError } from "@/lib/storage/account/errors";
-import { appOrigin } from "@/lib/storage/output-destination";
+import { outputTokenIn } from "@/lib/storage/output-destination";
 
 export const MODEL_FOLDER_NEEDED =
 	"3D models are kept in a folder of your own storage, because HighLevel does not keep .glb files. To make one, choose a folder in your own storage (S3, Hugging Face, Dropbox or Google Drive) in Settings.";
@@ -29,12 +29,7 @@ export async function requireModelFolder(userId: string): Promise<void> {
 
 /** A file already in one of the person's own folders (our signed `/api/storage/output/<token>` address). */
 export function isOwnFolderFileUrl(url: string): boolean {
-	try {
-		const parsed = new URL(url);
-		return parsed.origin === new URL(appOrigin()).origin && parsed.pathname.startsWith("/api/storage/output/");
-	} catch {
-		return false;
-	}
+	return outputTokenIn(url) !== null;
 }
 
 /**

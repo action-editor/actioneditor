@@ -34,7 +34,11 @@ await build({
 	// workflows, desktop/src/comfy.ts) are ES modules that read import.meta.url;
 	// CommonJS has no such thing, so the bundle's own address stands in (none of
 	// them reads its folder in the app: comfy-runtime.mjs is given its graphs).
-	define: { "import.meta.url": "__importMetaUrl" },
+	define: {
+		"import.meta.url": "__importMetaUrl",
+		// The site this build signs in to until a person names another (lib/desktop/site-choice.ts).
+		"process.env.AE_DESKTOP_DEFAULT_SITE": JSON.stringify(process.env.AE_DESKTOP_DEFAULT_SITE ?? ""),
+	},
 	// The box helpers the job host runs (desktop/src/comfy-jobs-host.ts) import
 	// onnxruntime-node; the app has no native runtime, so they get
 	// onnxruntime-web's WebAssembly build (desktop/src/ort-node-shim.ts), whose

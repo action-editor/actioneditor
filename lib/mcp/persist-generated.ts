@@ -27,7 +27,7 @@ import {
 } from "@/lib/mcp/hosted-import";
 import { stampDerived } from "@/lib/media/provenance";
 import { isOwnFolderFileUrl, keepGeneratedModel } from "@/lib/storage/models";
-import { appOrigin, outputFileOwner } from "@/lib/storage/output-destination";
+import { outputFileOwner } from "@/lib/storage/output-destination";
 import { requireWorkflowSave, saveWorkflowFile, WorkflowSaveError, workflowSaveHolds } from "@/lib/storage/workflow-save";
 import { attachGeneratedMeshFromJob } from "@/lib/object/mesh-destination";
 import { attachGeneratedRoomFromJob } from "@/lib/sets/room-destination";
@@ -395,7 +395,7 @@ export async function copyToWorkflowSave(
 		return { url: opts.fileUrl, storage: save.target === "highlevel" ? "ghl" : "huggingface", mediaId: null, locationId: inLocation, bytes: 0 };
 	}
 	const where = save.target === "highlevel" ? `the HighLevel media library of location ${save.location}` : "the workflow's Hugging Face bucket";
-	if (isFilesafeCdnUrl(opts.fileUrl) || opts.fileUrl.startsWith(`${appOrigin()}/api/storage/output/`)) {
+	if (isFilesafeCdnUrl(opts.fileUrl) || isOwnFolderFileUrl(opts.fileUrl)) {
 		throw new WorkflowSaveError(
 			409,
 			`The generated file was saved somewhere other than ${where}, where this workflow keeps its files, so the step failed. Reload the machine's page, then run the workflow step again.`,

@@ -28,7 +28,6 @@
 		"lib/ffmpeg/814.ffmpeg.js",
 		"lib/sherpa-speakers/*.js",
 		"sdk/**",
-		"desktop/plugin-blocklist.json",
 		"samples/**",
 		"fonts/**",
 		"graphics-previews/**"

@@ -1231,6 +1231,8 @@ Action Editor keeps a short list on its site of plugins and tool servers it has 
 https://www.actioneditor.com/desktop/plugin-blocklist.json
 ```
 
+Every other Action Editor site gives the same list out at its own address, `/desktop/plugin-blocklist.json`: it asks actioneditor.com for it at most once an hour. The app and a site's web editor read it from the site they belong to.
+
 The app reads it when it starts and every six hours while it is online, and remembers the last copy, so a block also holds offline. If the list cannot be fetched or read, nothing changes: the copy from last time stays in force.
 
 A listed plugin or tool server is switched off. The Plugins tab says "Action Editor has blocked this plugin" with the reason, and it cannot be switched on while it stays listed. It can still be removed. When an entry is taken off the list the plugin stays off until the person switches it on again.

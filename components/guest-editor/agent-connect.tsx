@@ -209,10 +209,10 @@ export function AgentConnect() {
 									<>
 										<p className="mt-3 font-medium text-gray-12">{t("step1")}</p>
 										<p className="mt-1 text-1 text-gray-11">{tSteps("claudeDesktop")}</p>
-										<pre className="mt-1 overflow-x-auto rounded-md bg-gray-a3 p-2 text-1 text-gray-12">{bridgeConfigJson(BRIDGE_PACKAGE)}</pre>
+										<pre className="mt-1 overflow-x-auto rounded-md bg-gray-a3 p-2 text-1 text-gray-12">{bridgeConfigJson(BRIDGE_PACKAGE, window.location.origin)}</pre>
 										<p className="mt-1 text-1 text-gray-11">{tSteps("cursor")}</p>
 										<p className="mt-1 text-1 text-gray-11">{tSteps("claudeCode")}</p>
-										<pre className="mt-1 overflow-x-auto rounded-md bg-gray-a3 p-2 text-1 text-gray-12">{bridgeClaudeCodeCommand(BRIDGE_PACKAGE)}</pre>
+										<pre className="mt-1 overflow-x-auto rounded-md bg-gray-a3 p-2 text-1 text-gray-12">{bridgeClaudeCodeCommand(BRIDGE_PACKAGE, window.location.origin)}</pre>
 										<p className="mt-3 font-medium text-gray-12">{t("step2")}</p>
 										<p className="mt-1 text-1 text-gray-11">{t("opensWithCode")}</p>
 									</>

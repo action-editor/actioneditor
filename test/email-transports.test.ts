@@ -2,9 +2,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 import { INTEGRATIONS } from "../integrations";
-import { emailSendingOn, sendEmail } from "../lib/email/send";
+import { emailSendingOn, fromHeader, sendEmail } from "../lib/email/send";
 import { activeEmailTransport, ALL_EMAIL_TRANSPORTS, getEmailTransport } from "../lib/email/transports";
 import type { EmailTransport, OutgoingEmail } from "../lib/email/types";
+import { onSite } from "./helpers/site-setup";
 
 const RESEND_ENV = { RESEND_API_KEY: "re_test" };
 const id = (env: Record<string, string | undefined>, transports?: readonly EmailTransport[]) =>
@@ -93,4 +94,44 @@ test("core names no transport: features send through lib/email/send.ts", () => {
 	const send = readFileSync(new URL("../lib/email/send.ts", import.meta.url), "utf8");
 	assert.doesNotMatch(send, /integrations\//);
 	assert.match(readFileSync(new URL("../.env.example", import.meta.url), "utf8"), /EMAIL_TRANSPORT=/);
+});
+
+test("the emails of a site come from it and speak of it by its own name (/admin → Site), not the project's", async () => {
+	const before = process.env.AUTH_EMAIL_FROM;
+	process.env.AUTH_EMAIL_FROM = "help@example.org";
+	try {
+		await onSite({ settings: { name: "Brand Videos" } }, () => assert.equal(fromHeader(), "Brand Videos <help@example.org>"));
+		await onSite({ env: { PUBLIC_APP_NAME: "Set by the install" } }, () => assert.equal(fromHeader(), "Set by the install <help@example.org>"));
+		// A sign with a meaning of its own there would end the name, or the address, early.
+		for (const [name, shown] of [
+			['The "Best" <Videos>, Inc.', "The Best Videos Inc."],
+			["Brand: Videos; more", "Brand Videos more"],
+			["Studio (beta", "Studio beta"],
+			["me@home.example", "me home.example"],
+			["[Back\\slash]", "Back slash"],
+			["動画 Vidéos & Co", "動画 Vidéos & Co"],
+			["<>", "Action Editor"],
+		])
+			await onSite({ settings: { name } }, () => assert.equal(fromHeader(), `${shown} <help@example.org>`, name));
+	} finally {
+		if (before === undefined) delete process.env.AUTH_EMAIL_FROM;
+		else process.env.AUTH_EMAIL_FROM = before;
+	}
+	// Every file with an email's words in it: the project's name only stands in for a site without one, and as the name of its first plan.
+	for (const rel of [
+		"integrations/highlevel-chat/service.ts",
+		"lib/access/claim-email.ts",
+		"lib/auth/email-code.ts",
+		"lib/avatar/invites.ts",
+		"lib/community/email.ts",
+		"lib/community/store.ts",
+		"lib/email/send.ts",
+		"lib/email/test-email.ts",
+		"lib/pages/member.ts",
+		"lib/payments/prepaid-reminder.ts",
+		"lib/team/seat-notice.ts",
+	]) {
+		const code = readFileSync(rel, "utf8").replace(/\/\*[\s\S]*?\*\/|(\|\||===) "Action Editor"/g, "");
+		assert.doesNotMatch(code, /Action Editor/, rel);
+	}
 });

@@ -16,7 +16,7 @@ import { SkipLink } from "@/components/skip-link";
 import { UpgradeRequiredListener } from "@/components/upgrade-required-listener";
 import type { Locale } from "@/lib/i18n/locales";
 import { siteMetadataForHost } from "@/lib/site/metadata";
-import { appOrigin } from "@/lib/site/app-origin";
+import { namedOrigin } from "@/lib/site/app-origin";
 import { siteName } from "@/lib/site/name";
 import { setPublicSite } from "@/lib/site/public-site";
 import { siteDesignCss } from "@/lib/site/design-scale";
@@ -24,6 +24,7 @@ import { siteSettings } from "@/lib/site/settings";
 import { SiteLookContext } from "@/components/pages/site-look";
 import { getRequestIntl } from "@/src/web/intl-server";
 import { NotFoundPage } from "@/src/screens/not-found";
+import { siteOwnHosts } from "@/sites";
 
 /** A language's messages: text, in groups by name. */
 type Messages = { [key: string]: string | Messages };
@@ -33,13 +34,6 @@ type Messages = { [key: string]: string | Messages };
  * messages (lib/i18n), the title and description of the host it came in on,
  * and the site's design as CSS variables ("" for the built-in look; lib/site/design.ts, lib/site/design-scale.ts).
  */
-/** `https://host` for the host a request named (plain http on this computer). */
-function requestHostOrigin(host: string | undefined): string | null {
-	const value = host?.trim().toLowerCase();
-	if (!value || !/^[a-z0-9.:[\]-]+$/.test(value)) return null;
-	return `${/^(localhost|127\.|\[::1\])/.test(value) ? "http" : "https"}://${value}`;
-}
-
 const getRootData = createServerFn({ method: "GET" }).handler(async () => {
 	const { locale, messages } = await getRequestIntl();
 	return {
@@ -51,7 +45,7 @@ const getRootData = createServerFn({ method: "GET" }).handler(async () => {
 		/** The design's logo and icons (/admin → Design); null: the built-in ones. */
 		look: { logo: siteSettings().design?.logo ?? null, icons: siteSettings().design?.icons ?? null },
 		/** The site's own address, name and support email, for code in the page (lib/site/public-site.ts). */
-		publicSite: { origin: appOrigin() ?? requestHostOrigin(getRequestHeader("host")), name: siteName(), supportEmail: siteSettings().supportEmail },
+		publicSite: { origin: namedOrigin(), hosts: siteOwnHosts(), name: siteName(), supportEmail: siteSettings().supportEmail },
 	};
 });
 

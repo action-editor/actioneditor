@@ -23,7 +23,7 @@
  *   AE_TRUSTED_KEYS         direct: the user's machines, <pubkey>[:<name>], comma separated
  *   AE_SPACE_FRONT=1        front mode (entry.sh), with AE_FRONT_UPSTREAM=http://127.0.0.1:<worker port>
  *   AE_PANEL_USERS          more Hugging Face names allowed on the page besides the owner
- *   AE_EDITOR_ORIGIN        default https://www.actioneditor.com
+ *   AE_EDITOR_ORIGIN        the site whose editor it opens; by default the one it is linked to (AE_APP_URL)
  *   PORT                    default 7860
  *   SPACE_HOST, HF_SPACE_OWNER, OAUTH_*, SPACE_SIGNING_SECRET   set by Hugging Face
  *
@@ -33,7 +33,6 @@
 import fs from "node:fs";
 import http from "node:http";
 import path from "node:path";
-import { AGENT_PAGE_ORIGINS } from "../../../lib/agent-bridge/protocol";
 import { identityFromNodeKey, parseTrustedKeys } from "../../../lib/node-link/env-keys";
 import { LinkNode } from "../../../lib/node-link/node";
 import { FileBlobStore, fileGrants, fileJobQueue, fileTrustStore, loadOrCreateIdentity } from "../../../lib/node-link/node/files";
@@ -42,7 +41,7 @@ import { pairingLink } from "../../../lib/node-link/pairing";
 import { ALL_TOOLS, NODE_PATH } from "../../../lib/node-link/protocol";
 import type { Peer } from "../../../lib/node-link/stores";
 import { bucketSaveTool, type HubUpload } from "./bucket-save";
-import { EditorTab } from "./editor-tab";
+import { EditorTab, editorOrigin } from "./editor-tab";
 import { PanelAuth } from "./panel/auth";
 import { PanelBucket } from "./panel/bucket";
 import { Panel } from "./panel/panel";
@@ -90,8 +89,7 @@ async function workerUp(upstream: URL): Promise<boolean> {
 }
 
 async function main() {
-	const origin = (process.env.AE_EDITOR_ORIGIN ?? "https://www.actioneditor.com").replace(/\/+$/, "");
-	if (!AGENT_PAGE_ORIGINS.includes(origin)) throw new Error(`AE_EDITOR_ORIGIN must be one of ${AGENT_PAGE_ORIGINS.join(", ")}.`);
+	const origin = editorOrigin(process.env);
 	const port = Number(process.env.PORT ?? 7860);
 	const front = process.env.AE_SPACE_FRONT === "1";
 	const upstream = front ? new URL(process.env.AE_FRONT_UPSTREAM ?? "http://127.0.0.1:7861") : null;

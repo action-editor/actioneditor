@@ -24,14 +24,7 @@ import { livestreamHttpContext } from "@/lib/livestream/http-ctx";
 import { livestreamPollMs } from "@/lib/livestream/settings";
 import { mintObsPlayerUrl } from "@/lib/livestream/obs-player-auth";
 import { McpToolError } from "@/lib/mcp/types";
-
-function appBase(req: AppRequest): string {
-	return (
-		process.env.PUBLIC_APP_URL ||
-		process.env.PUBLIC_SITE_URL ||
-		req.nextUrl.origin
-	);
-}
+import { appOrigin } from "@/lib/site/app-origin";
 
 function fail(e: unknown) {
 	if (e instanceof McpToolError) {
@@ -214,7 +207,7 @@ export async function PATCH(request: AppRequest) {
 		let obsUrl: string | null = null;
 		if (body.mintObs === true) {
 			obsUrl = mintObsPlayerUrl({
-				appBaseUrl: appBase(request),
+				appBaseUrl: appOrigin({ request }) ?? request.nextUrl.origin,
 				userId: ctx.userId,
 				playlistId: id,
 			}).url;

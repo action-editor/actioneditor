@@ -22,13 +22,13 @@
  */
 
 import {
-	appOrigin,
 	connectionWriter,
 	type DestinationRole,
 	type OutputDestination,
 	outputFileUrl,
 	outputToken,
 	resolveOutputDestination,
+	uploadPageOrigin,
 } from "@/lib/storage/output-destination";
 import type { StorageLocation, StorageObjectRef, StorageWriter, WriterCredentials } from "@/lib/storage/providers/writer";
 import { storageRegistry } from "@/lib/storage/registry";
@@ -200,7 +200,7 @@ export function connectionAccountStore(
 			const up = await writer.directUpload(creds, await locationFor(request), {
 				name: file.pathName ?? file.name,
 				contentType: file.contentType || "application/octet-stream",
-				origin: appOrigin(),
+				origin: uploadPageOrigin(),
 			});
 			return {
 				target: "put",

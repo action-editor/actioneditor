@@ -7,6 +7,7 @@ import { SignupsClosedError, ensureInternalUserFromAuth, linkedInternalUserId } 
 import { announceMarketingEvent, type MarketingEvent, setNewsletterOptIn } from "@/lib/marketing";
 import { newsletterChoiceAtSignIn } from "@/lib/marketing/copy";
 import { safeNextPath } from "@/lib/site/account-pages";
+import { AppOriginUnsetError, linkOrigin } from "@/lib/site/app-origin";
 import { serializeSessionCookie, signSessionCookie } from "@/lib/ghl/sso";
 import { revokeSessions } from "@/lib/auth/session-revocation";
 import { syncUserEntitlementsById } from "@/lib/plan/entitlements";
@@ -91,6 +92,22 @@ export function signInQuery(ctx: SignInContext): URLSearchParams {
 /** Pure: the absolute callback URL Supabase sends people (and links) back to. */
 export function authCallbackUrl(origin: string, ctx: SignInContext): string {
 	return `${origin}/api/auth/callback?${signInQuery(ctx)}`;
+}
+
+let saidUnnamed = false;
+
+/**
+ * {@link authCallbackUrl} as an email may carry it: on an address that is surely this site's
+ * (lib/site/app-origin.ts linkOrigin), since whoever is there gets the token. Null: the email goes
+ * without a link of ours, and the server's log tells the owner why, once.
+ */
+export function emailCallbackUrl(request: Request, ctx: SignInContext): string | null {
+	const origin = linkOrigin({ request });
+	if (!origin && !saidUnnamed) {
+		saidUnnamed = true;
+		console.warn(`[app-auth] ${new AppOriginUnsetError("the link in a sign-in email").message}`);
+	}
+	return origin && authCallbackUrl(origin, ctx);
 }
 
 /** Pure: where to send someone after a sign-in. */
@@ -269,15 +286,15 @@ export async function completeSignIn(opts: {
 /**
  * After {@link EmailProofRequiredError}: end the password session, take the password off the
  * auth user (it was set by someone who has not shown the address is theirs; a person who did
- * can set one again once in), and email the sign-in link and code, as /api/auth/otp/send does.
+ * can set one again once in), and email the sign-in code and link, as /api/auth/otp/send does.
  * The account is reached through /api/auth/callback or the code, which prove the address.
  * Resolves the send error, if any.
  */
 export async function startEmailProof(opts: {
 	supabase: SupabaseClient;
 	err: EmailProofRequiredError;
-	origin: string;
-	ctx: SignInContext;
+	/** Where the email's link leads ({@link emailCallbackUrl}). */
+	callbackUrl: string | null;
 	/** False: end the session and take the password off, but send nothing (the sender is rate limited). */
 	sendEmail?: boolean;
 	/** Test seam. Defaults to the service-role client. */
@@ -301,12 +318,12 @@ export async function startEmailProof(opts: {
 		console.warn("[app-auth] local signOut skipped", err);
 	}
 	if (opts.sendEmail === false) return null;
-	const callbackUrl = authCallbackUrl(opts.origin, opts.ctx);
+	const { callbackUrl } = opts;
 	// Through the app's own email when it is set up (lib/auth/email-code.ts), else the database's.
 	if ((await sendSignInCodeOurselves({ email: opts.err.email, callbackUrl, createUser: false, service })) === "sent") return null;
 	const { error } = await opts.supabase.auth.signInWithOtp({
 		email: opts.err.email,
-		options: { shouldCreateUser: false, emailRedirectTo: callbackUrl },
+		options: { shouldCreateUser: false, emailRedirectTo: callbackUrl ?? undefined },
 	});
 	return error ?? null;
 }

@@ -87,7 +87,9 @@ test("the artifact's helper is checked against this build's hash before it is wr
 
 test("the agent bridge's tab line answers the site it opened, on 127.0.0.1 only, with the token", () => {
 	const main = read("bridge/src/main.ts");
-	assert.match(main, /origins: bridgeOrigins\(opts\.origin\),/);
+	// The site `--origin` names, or the project's own when it names none.
+	assert.match(main, /const origins = agentPageOrigins\(site\);/);
+	assert.match(main, /origins: opts\.origins,/);
 	const link = read("lib/agent-bridge/node/http-link.ts");
 	assert.match(link, /server\.listen\(port, "127\.0\.0\.1"\);/);
 	// The refusal comes before every route.

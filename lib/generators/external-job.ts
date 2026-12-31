@@ -310,7 +310,7 @@ async function markBadKey(supabase: SupabaseClient, userId: string, provider: st
 
 function webhookUrlFor(token: string, deps: ExternalJobDeps): string {
 	// No known address: no callback (adapters skip an empty one); the owner's open page polls the vendor instead.
-	const base = deps.baseUrl?.replace(/\/+$/, "") ?? appOrigin({ httpsOnly: true });
+	const base = deps.baseUrl?.replace(/\/+$/, "") ?? appOrigin({ httpsOnly: true, forOthers: true });
 	return base ? `${base}/api/providers/webhook/${token}` : "";
 }
 

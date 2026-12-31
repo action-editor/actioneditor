@@ -459,17 +459,18 @@ const escapeHtml = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt
  * repeated key). Sends nothing when the site sends no email; never throws.
  */
 async function emailOwnersAboutReport(handle: string, reason: string, origin: string | null): Promise<void> {
-	if (!origin) return;
 	const day = new Date().toISOString().slice(0, 10);
-	const page = `${origin}/u/${handle}`;
-	const admin = `${origin}/admin?tab=pages`;
+	const page = `${origin ?? ""}/u/${handle}`;
+	const admin = `${origin ?? ""}/admin?tab=pages`;
+	// Without an address that is surely the site's (lib/site/app-origin.ts) the email names the pages and links none.
+	const linked = (url: string, words: string) => (origin ? `<a href="${escapeHtml(url)}">${escapeHtml(words)}</a>` : escapeHtml(words));
 	const quoted = reason.length > 300 ? `${reason.slice(0, 300)}…` : reason;
 	for (const to of adminEmails()) {
 		await sendEmail({
 			to,
 			subject: `A member page was reported: /u/${handle}`,
 			text: `Someone reported ${page}:\n\n${quoted}\n\nDismiss the report or hide the page in Admin → Pages: ${admin}\n`,
-			html: `<p>Someone reported <a href="${escapeHtml(page)}">/u/${escapeHtml(handle)}</a>:</p><blockquote>${escapeHtml(quoted).replace(/\n/g, "<br>")}</blockquote><p>Dismiss the report or hide the page in <a href="${escapeHtml(admin)}">Admin → Pages</a>.</p>`,
+			html: `<p>Someone reported ${linked(page, `/u/${handle}`)}:</p><blockquote>${escapeHtml(quoted).replace(/\n/g, "<br>")}</blockquote><p>Dismiss the report or hide the page in ${linked(admin, "Admin → Pages")}.</p>`,
 			idempotencyKey: `page-report:${handle}:${day}:${to}`,
 			tags: { kind: "page-report" },
 		}).catch(() => false);

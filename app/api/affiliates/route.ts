@@ -6,7 +6,7 @@ import { productReferralLink, referralLink } from "@/lib/affiliates/types";
 import { getSessionUserForRequest } from "@/lib/auth/session";
 import { learnRemote } from "@/lib/learn/link";
 import { isLearnRemote } from "@/lib/learn/types";
-import { requestOrigin } from "@/lib/oauth/metadata";
+import { shownOrigin } from "@/lib/site/app-origin";
 
 /**
  * Settings → Earnings.
@@ -19,7 +19,7 @@ export async function GET(request: AppRequest) {
 	if (!session.ok) return session.response;
 	try {
 		const earnings = await earningsFor(session.internalUserId);
-		const origin = requestOrigin(request);
+		const origin = shownOrigin(request);
 		const link = earnings.code ? referralLink(origin, earnings.code) : null;
 		// Each product's checkout page, with this person's code on it.
 		const { on, code } = earnings;

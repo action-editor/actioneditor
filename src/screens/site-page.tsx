@@ -2,8 +2,8 @@ import { createServerOnlyFn } from "@tanstack/react-start";
 import { getRequest } from "@tanstack/react-start/server";
 import { SitePage } from "@/components/pages/site-page";
 import { readFirstPartyInternalUserId } from "@/lib/auth/first-party-session";
-import { requestPublicOrigin } from "@/lib/auth/request-host";
 import { type PublicSitePage, publicSitePage } from "@/lib/pages/site";
+import { shownOrigin } from "@/lib/site/app-origin";
 import { siteSettings } from "@/lib/site/settings";
 import { headFromMetadata } from "@/src/web/metadata";
 
@@ -19,7 +19,7 @@ export type SitePageData = Extract<PublicSitePage, { kind: "page" }> & { origin:
 /** The page at an address as this visitor may see it, with the origin its links are written for. */
 export const loadSitePage = createServerOnlyFn(async (path: string): Promise<SitePageData | Exclude<PublicSitePage, { kind: "page" }>> => {
 	const page = await publicSitePage(path, () => readFirstPartyInternalUserId().catch(() => null));
-	return page.kind === "page" ? { ...page, origin: requestPublicOrigin(getRequest()), sharePicture: siteSettings().design?.sharePicture ?? null } : page;
+	return page.kind === "page" ? { ...page, origin: shownOrigin(getRequest()), sharePicture: siteSettings().design?.sharePicture ?? null } : page;
 });
 
 export function sitePageHead(page: SitePageData) {

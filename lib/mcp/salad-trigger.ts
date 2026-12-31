@@ -17,6 +17,7 @@ import {
 	releaseOccupancy,
 	syntheticSaladMachine,
 } from "@/lib/fleet/registry";
+import { appOrigin } from "@/lib/site/app-origin";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { isWorkerAuthConfigured } from "./worker-auth";
 
@@ -25,16 +26,6 @@ export interface EnsureWorkerOptions {
 	pipelineId?: string | null;
 	/** Public base URL of the app the headless worker should load. */
 	appBaseUrl?: string;
-}
-
-function resolveAppBaseUrl(explicit?: string): string | null {
-	return (
-		explicit ||
-		process.env.WORKER_APP_BASE_URL ||
-		process.env.PUBLIC_APP_URL ||
-		process.env.PUBLIC_SITE_URL ||
-		null
-	);
 }
 
 /**
@@ -60,7 +51,7 @@ export const isCloudFallbackConfigured = isSaladFallbackConfigured;
  */
 export async function ensureCloudWorker(opts: EnsureWorkerOptions): Promise<boolean> {
 	if (!isSaladFallbackConfigured()) return false;
-	const appBase = resolveAppBaseUrl(opts.appBaseUrl);
+	const appBase = opts.appBaseUrl || appOrigin({ worker: true, forOthers: true });
 	if (!appBase) return false;
 
 	const supabase = getServiceSupabase();

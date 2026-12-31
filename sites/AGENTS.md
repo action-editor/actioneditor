@@ -24,8 +24,9 @@ training every install can follow, the desktop app's default site).
 ## Running it under another domain (a fork)
 
 Change `devOverride`, `name` and `metadata` in `action-editor/site.ts`, and enter the address in
-/admin → Site (or set `PUBLIC_APP_URL`). With no address set, every host that is not a forwarding
-domain is the site, so a preview build works before anything is entered.
+/admin → Site (or set `PUBLIC_APP_URL`). While the variable is not set, every host that is not a
+forwarding domain is the site, so a preview build works before anything is entered. Set, only its
+host and the entered address are, each with and without `www.` (`siteOwnHosts` in `host.ts`).
 
 ## Rules (checked)
 

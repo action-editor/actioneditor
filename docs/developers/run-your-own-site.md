@@ -103,6 +103,7 @@ Other sites, the desktop app and agents read what your site offers at `/.well-kn
 
 - **Updating.** Export and push again, publish, then on `/admin` check the database (**Update database** if it lists updates) and copy the editor's files again: only files that changed are copied.
 - **Payments and email** have their own walkthrough on the Tutorials tab.
+- **The desktop app** is the same program for every site. It signs in to the project's site until a person chooses **Use another site** on its sign-in screen and enters yours. When you add its downloads on `/admin` → **Links**, the editor's account panel shows them with your site's address and that step. A build of your own can start on your site: set `AE_DESKTOP_DEFAULT_SITE` when you build it.
 - **Your plugin directory** is at `/plugins`, and submissions arrive at `/plugins/submit`. See [Create a plugin](/developers/create-a-plugin) for what a submission is and how a listed version is fixed by its sha256.
 
 ## What runs where
@@ -110,3 +111,4 @@ Other sites, the desktop app and agents read what your site offers at `/.well-kn
 - Pages and the server run on AI Studio.
 - Editing, transcription, AI models and video export run in the visitor's browser; heavy jobs can also go to the person's own machines (the desktop app, their own cloud GPU).
 - Data, sign-in and files are in the project's Cloud.
+- The samples you hear when you press play beside a built-in voice are files of the Action Editor project, and every site plays them from the project's file storage (`lib/tts/voice-previews.ts` lists their addresses). Your site keeps no copy. If a sample is ever removed there, it stops playing on your site too. The voice itself still works: it does not need its sample to speak.

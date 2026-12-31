@@ -1,20 +1,24 @@
 # Resend
 
-A transport for the email the app sends itself: telling someone that a team's owner gave their
-address a seat, and reminding the buyer of a prepaid month before it ends
-(`lib/payments/prepaid-reminder.ts`). When a seat email bounces, Resend's webhook tells us, and the
-seat can open again.
+A transport for the email the app sends itself: sign-in codes (`lib/auth/email-code.ts`), telling
+someone that a team's owner gave their address a seat, and reminding the buyer of a prepaid month
+before it ends (`lib/payments/prepaid-reminder.ts`). When a seat email bounces, Resend's webhook
+tells us, and the seat can open again.
 
 **Optional.** Without `RESEND_API_KEY`, nothing is sent: the screens that add a seat say so (seats
-are still given), and the reminder run does nothing.
+are still given), and the reminder run does nothing. Supabase Auth then sends the sign-in codes
+itself, from its own SMTP settings and with its own template, as it does when one could not be sent
+from here. That template starts out with a link and no code, while the sign-in page asks for the
+code: put `{{ .Token }}` into it. The link leads to this site only when its address is named (below)
+and is among the Redirect URLs in Supabase Auth's settings.
 
-Sign-in codes are separate: Supabase Auth sends them through Resend's SMTP, set in Supabase Auth's
-SMTP settings. That uses the same Resend account and sender, but none of this
-folder's code.
+A sign-in email also has a link, on the domain the person is signing in on. A server of your own has
+to know that the domain is yours: name it in `PUBLIC_APP_URL` or in /admin → Site → Address
+(`linkOrigin` in `lib/site/app-origin.ts`). Until then the email carries the code alone.
 
 ## Who owns what
 
-- **The core** (`lib/email/send.ts`) decides who an email is from (`AUTH_EMAIL_FROM` and the app's
+- **The core** (`lib/email/send.ts`) decides who an email is from (`AUTH_EMAIL_FROM` and the site's
   name), what it says, its idempotency key and its tags. `sendEmail()` and `emailSendingOn()` are
   what features call. `lib/email/delivery.ts` decides what a delivery problem means: only a seat
   email's means anything (`lib/team/seat-bounce.ts`).

@@ -55,12 +55,14 @@ Everything above is the account's MCP: `/api/mcp`, a key, and our servers in bet
 ```json
 {
   "mcpServers": {
-    "action-editor": { "command": "npx", "args": ["-y", "action-editor-mcp"] }
+    "action-editor": { "command": "npx", "args": ["-y", "action-editor-mcp", "--origin", "https://www.actioneditor.com"] }
   }
 }
 ```
 
-Claude Code: `claude mcp add action-editor -- npx -y action-editor-mcp`. The first tool to call is `editor_connect`. Chrome asks the person once whether actioneditor.com may connect to devices on the local network; that is the bridge.
+Claude Code: `claude mcp add action-editor -- npx -y action-editor-mcp --origin https://www.actioneditor.com`. The first tool to call is `editor_connect`. Chrome asks the person once whether the site may connect to devices on the local network; that is the bridge.
+
+`--origin` (version 0.1.4 or later) names the Action Editor site whose editor the bridge opens, and the bridge answers that site's pages only. Without it the bridge opens actioneditor.com. The panel on each site shows the command with that site's address.
 
 **The desktop app.** The app is the MCP server, so nothing is installed beside it and no browser question appears. The long part of the address is the key: anyone on the computer who has it can edit, and "Make a new address" replaces it. An AI app that takes an HTTP address uses it as it is (`claude mcp add --transport http action-editor <address>`). One that can only start a command uses the bridge program to pass everything on: `npx -y action-editor-mcp --app <address>`.
 

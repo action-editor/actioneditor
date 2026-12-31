@@ -7,7 +7,10 @@ import { deviceHuggingFaceToken, listDeviceComputeConnections } from "@/lib/comp
 import { HfSignInReplaced, HF_SPACE_SCOPE, hfMayWakeAnySpace, hfSignInScopes, signInWithHuggingFace } from "@/lib/compute/hf-oauth";
 import { createWorkerSpace, hfAccountOf } from "@/lib/compute/hf-worker-space";
 import { KEYS_CHANGED_EVENT } from "@/lib/keys/inventory";
+import { siteToSetByHand } from "@/lib/node-link/browser-spaces";
+import { PROJECT_HOME_HOST } from "@/lib/site/project-home";
 import { toast } from "../../stores/notification-store";
+import { CopyLine } from "./OwnSpacePanel";
 import { openKeysFor } from "./open-keys";
 
 /**
@@ -292,6 +295,8 @@ export function OwnCloudPanel() {
     );
   };
 
+  const site = siteToSetByHand();
+
   const link = (href: string | null | undefined, label: string) =>
     href ? (
       <a href={href} target="_blank" rel="noopener noreferrer" className="text-xs underline inline-flex items-center gap-1">
@@ -370,7 +375,14 @@ export function OwnCloudPanel() {
         <p className="text-xs text-text-secondary">{t("hf.oneClickAbout")}</p>
         <p className="text-xs text-text-secondary">{t("hf.manual")}</p>
         {link(setup?.hfSpaceUrl ? `${setup.hfSpaceUrl}?duplicate=true` : null, t("hf.duplicate"))}
-        <p className="text-xs text-text-secondary">{t("hf.secret")}</p>
+        {/* On another site the address comes before the key: a copy starts as soon as it has the key, and sends it. */}
+        {site ? (
+          <>
+            <p className="text-xs text-text-secondary">{t("hf.siteFirst", { project: PROJECT_HOME_HOST })}</p>
+            <CopyLine label={`${t("direct.variable")}: AE_APP_URL`} value={site} />
+          </>
+        ) : null}
+        <p className="text-xs text-text-secondary">{t(site ? "hf.secretAfter" : "hf.secret")}</p>
         {status(byHost("hf_space"))}
         <Label htmlFor="own-cloud-space">{t("hf.address")}</Label>
         <Input
@@ -392,6 +404,7 @@ export function OwnCloudPanel() {
         <h4 className="text-sm font-medium">Modal</h4>
         <p className="text-xs text-text-secondary">{t("modal.about")}</p>
         {link(setup?.modalAppUrl, t("modal.steps"))}
+        {site ? <CopyLine label={t("modal.site", { project: PROJECT_HOME_HOST })} value={`AE_APP_URL=${site}`} /> : null}
         {status(byHost("modal"))}
         <Label htmlFor="own-cloud-modal-url">{t("modal.wakeUrl")}</Label>
         <Input

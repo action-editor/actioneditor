@@ -1,3 +1,5 @@
+import { appOrigin } from "../site/app-origin";
+import { isProjectHome } from "../site/project-home";
 import type { ImageFamily } from "./image-family";
 import { DEFAULT_COUNTRY_DENYLIST, DEFAULT_SERVER_DENYLIST, parseCudaVersion } from "./dedicated";
 
@@ -154,7 +156,11 @@ export function buildCreateOrderEnv(opts: {
 		// that sets the env pins the box for the life of the rental.
 		PORT: "3000",
 	};
-	if (opts.cfg.hfMirrorBase) env.HF_MIRROR_BASE = opts.cfg.hfMirrorBase;
+	// The published images name the project's own copy of the model files, which only its own site's
+	// machines use: those of another site that keeps no copy download from Hugging Face itself.
+	const app = opts.cfg.workerAppBaseUrl;
+	const models = opts.cfg.hfMirrorBase || (app && !isProjectHome(app) ? "https://huggingface.co" : "");
+	if (models) env.HF_MIRROR_BASE = models;
 	if (opts.cfg.wanAttention) env.WORKER_WAN_ATTENTION = opts.cfg.wanAttention;
 	const comfyFamily = family === "ai-image-video";
 	if (comfyFamily && opts.vramGb >= opts.cfg.minComfyVramGb) {
@@ -250,12 +256,7 @@ export function parseFleetEnv(
 		livestreamPlatform: env.LIVESTREAM_PLATFORM || "",
 		wanAttention: wanAttention(env.WORKER_WAN_ATTENTION),
 		sshPublicKey: env.CLORE_SSH_PUBLIC_KEY || "",
-		workerAppBaseUrl: (
-			env.WORKER_APP_BASE_URL ||
-			env.PUBLIC_APP_URL ||
-			env.PUBLIC_SITE_URL ||
-			""
-		).replace(/\/$/, ""),
+		workerAppBaseUrl: appOrigin({ env, worker: true, forOthers: true }) ?? "",
 	};
 }
 

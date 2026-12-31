@@ -4,17 +4,24 @@
  * The program runs on their computer, so it is added as a local (stdio) MCP
  * server: a command, not an address. Claude Desktop's "Add custom connector"
  * box takes only an https:// address and refuses the command, so the steps
- * name the config file instead. No imports.
+ * name the config file instead.
  */
 
+import { isProjectHome } from "../site/project-home";
+
+/** The program, and the site whose editor it opens. Left out for the project's own site: the program opens that one by itself. */
+function bridgeArgs(pkg: string, site: string): string[] {
+	return isProjectHome(site) ? [pkg] : [pkg, "--origin", site];
+}
+
 /** The entry for an app that keeps its MCP servers in a JSON file (Claude Desktop, Cursor). */
-export function bridgeConfigJson(pkg: string): string {
-	return JSON.stringify({ mcpServers: { "action-editor": { command: "npx", args: ["-y", pkg] } } }, null, 2);
+export function bridgeConfigJson(pkg: string, site: string): string {
+	return JSON.stringify({ mcpServers: { "action-editor": { command: "npx", args: ["-y", ...bridgeArgs(pkg, site)] } } }, null, 2);
 }
 
 /** The one line that adds it to Claude Code. */
-export function bridgeClaudeCodeCommand(pkg: string): string {
-	return `claude mcp add action-editor -- npx -y ${pkg}`;
+export function bridgeClaudeCodeCommand(pkg: string, site: string): string {
+	return `claude mcp add action-editor -- npx -y ${bridgeArgs(pkg, site).join(" ")}`;
 }
 
 export const BRIDGE_SETUP_STEPS = {

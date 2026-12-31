@@ -43,6 +43,8 @@
 		"manual": "或者手动操作:",
 		"duplicate": "复制我们的 Space",
 		"secret": "当 Hugging Face 提示时，添加一个名为 AE_API_KEY 的密钥，填入 Action Editor 的 API 密钥（设置 → 连接 AI 应用）。",
+		"siteFirst": "如果复制 Space 时 Hugging Face 要求填写 AE_API_KEY，请先留空。先打开你的副本的设置，添加这个变量。否则，你的副本会把密钥发送到 {project}，而不是本网站。",
+		"secretAfter": "然后添加一个名为 AE_API_KEY 的密钥，填入本网站的 API 密钥（设置 → 连接 AI 应用）。",
 		"address": "你的 Space 地址",
 		"wakeAccess": "允许 Action Editor 唤醒我的私有 Space",
 		"wakeAccessAbout": "仅适用于你自己创建的私有 Space；用“设置我的 Space”创建的 Space 无需其他操作。由于重新启动休眠的 Space 需要该权限，Hugging Face 会请你授予 Action Editor 对你仓库的完全控制权，包括创建和删除仓库。Action Editor 只用它来查看并重新启动你的 Space。",
@@ -52,6 +54,7 @@
 	"modal": {
 		"about": "Modal 每月提供免费额度，并按秒计费。设置时需要用一次电脑。",
 		"steps": "设置步骤",
+		"site": "请把这一项加到创建 Modal 密钥的命令中。否则，你的应用会把密钥发送到 {project}，而不是本网站。",
 		"wakeUrl": "唤醒地址",
 		"wakeSecret": "唤醒密钥"
 	},
@@ -62,6 +65,7 @@
 		"step1": "1. 在 Hugging Face 上复制我们的 Space，并保持公开。",
 		"duplicate": "复制我们的 Space",
 		"step2": "2. 在 Space 的设置中添加以下三项。现在就复制密钥：它只显示一次。",
+		"step2Site": "2. 在 Space 的设置中添加以下四项。现在就复制密钥：它只显示一次。",
 		"makeKeys": "生成密钥",
 		"variable": "变量",
 		"secret": "密钥",

@@ -19,6 +19,11 @@ function hostnameOf(host: string): string {
 	return h.replace(/:\d+$/, "");
 }
 
+/** Whether a host is this very computer, with or without a port. */
+export function isLoopbackHost(host: string): boolean {
+	return LOOPBACK_HOSTNAMES.has(hostnameOf(host));
+}
+
 export function requestPublicHost(request: { url: string; headers: Headers }): string {
 	let urlHost = "";
 	try {
@@ -28,18 +33,37 @@ export function requestPublicHost(request: { url: string; headers: Headers }): s
 	}
 	const own = request.headers.get("host")?.trim() || urlHost;
 	const forwarded = request.headers.get("x-forwarded-host")?.split(",")[0]?.trim();
-	if (forwarded && LOOPBACK_HOSTNAMES.has(hostnameOf(own))) return forwarded;
+	if (forwarded && isLoopbackHost(own)) return forwarded;
 	return own;
 }
 
+/**
+ * https when the request came in by it, or when the proxy in front says the browser used it
+ * (`X-Forwarded-Proto`): such a proxy asks this server by http. The header only ever turns http into https.
+ */
 export function requestPublicOrigin(request: { url: string; headers: Headers }): string {
-	let urlProto = "https";
+	let proto = "https";
 	try {
-		urlProto = new URL(request.url).protocol.replace(/:$/, "");
+		proto = new URL(request.url).protocol.replace(/:$/, "");
 	} catch {
 		/* keep https */
 	}
-	const forwardedProto = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
-	const proto = forwardedProto === "https" || forwardedProto === "http" ? forwardedProto : urlProto;
-	return `${proto}://${requestPublicHost(request)}`;
+	const forwarded = request.headers.get("x-forwarded-proto")?.split(",")[0]?.trim().toLowerCase();
+	return `${forwarded === "https" ? "https" : proto}://${requestPublicHost(request)}`;
+}
+
+/**
+ * The request's own address as the browser has it. src/server.ts gives it to every request before
+ * anything reads one, so `request.url` and `nextUrl` are right wherever they are used.
+ */
+export function requestPublicHref(request: { url: string; headers: Headers }): string {
+	try {
+		const url = new URL(request.url);
+		const { origin, href } = new URL(requestPublicOrigin(request));
+		// A Host that is more than a host ("a@b", "a/b") names nothing: the address stays as it came.
+		if (origin === url.origin || href !== `${origin}/`) return request.url;
+		return `${origin}${url.pathname}${url.search}`;
+	} catch {
+		return request.url;
+	}
 }

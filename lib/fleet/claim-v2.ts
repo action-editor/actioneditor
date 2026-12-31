@@ -74,6 +74,7 @@ import { isBlockedByDependency, type JobQueueItem, jobQueueItemFromRow } from "@
 import { loadLiveJobQueue } from "@/lib/mcp/job-queue-server";
 import { stampCloneAudioUrls } from "@/lib/mcp/stamp-clone-audio";
 import type { Feature } from "@/lib/plan/grants";
+import { appOrigin } from "@/lib/site/app-origin";
 import type { getServiceSupabase } from "@/lib/supabase/service";
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
@@ -638,10 +639,6 @@ export function claimParamsFor(
 	};
 }
 
-function appBaseUrl(env: Env): string {
-	return env.WORKER_APP_BASE_URL || env.PUBLIC_APP_URL || env.PUBLIC_SITE_URL || "";
-}
-
 function bareJob(row: ClaimRpcRow): ClaimedJobV2 {
 	const args = argsOf(row);
 	const lane = laneOf(row);
@@ -664,7 +661,7 @@ function bareJob(row: ClaimRpcRow): ClaimedJobV2 {
 async function decorate(ctx: Ctx, row: ClaimRpcRow, route: Route): Promise<ClaimedJobV2> {
 	const { deps } = ctx;
 	const job = bareJob(row);
-	const appBase = appBaseUrl(deps.env);
+	const appBase = appOrigin({ env: deps.env, worker: true }) ?? "";
 
 	if (route === "transcribe") {
 		// The pending route's transcribeJobs: the chunks already saved.

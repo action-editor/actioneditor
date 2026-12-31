@@ -12,7 +12,7 @@ import {
 } from "@/lib/pipeline/selected-files";
 import type { SourceKitFile, SourceKitFiles } from "@/lib/source/project-kit";
 import { verifyState } from "@/lib/ghl/sso";
-import { requireAppOrigin } from "@/lib/site/app-origin";
+import { isOwnAddress } from "@/lib/site/app-origin";
 import { outputFileOwner } from "@/lib/storage/output-destination";
 import { isHighLevelFileHost, isOwnSupabaseStorageUrl } from "@/lib/storage/urls";
 import type { PublicRequestDeps } from "@/lib/rss/public-url";
@@ -268,12 +268,7 @@ const SHARE_FILE_PATH = /^\/api\/share-links\/file\/([^/]+)$/;
  */
 function isLinkedShareFileUrl(parsed: URL): boolean {
 	const token = SHARE_FILE_PATH.exec(parsed.pathname)?.[1];
-	if (!token) return false;
-	try {
-		if (parsed.origin !== new URL(requireAppOrigin({}, "Documents")).origin) return false;
-	} catch {
-		return false;
-	}
+	if (!token || !isOwnAddress(parsed)) return false;
 	const v = verifyState<{ s?: number; i?: string }>(decodeURIComponent(token));
 	return v?.s === 1 && typeof v.i === "string";
 }

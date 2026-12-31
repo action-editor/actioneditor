@@ -46,7 +46,8 @@
 		"havePassword": "Vous avez déjà un mot de passe ?",
 		"noPasswordYet": "Pas encore de mot de passe ?",
 		"emailCodeInstead": "M’envoyer plutôt un code par e-mail",
-		"confirmBody": "Ouvrez le lien de cet e-mail pour terminer. Déjà confirmé ?"
+		"confirmBody": "Saisissez le code de cet e-mail pour terminer. Si l’e-mail contient un lien, vous pouvez aussi l’ouvrir.",
+		"alreadyConfirmed": "Déjà confirmé ?"
 	},
 	"desktopSite": {
 		"label": "Site auquel se connecter",

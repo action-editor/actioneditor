@@ -48,3 +48,15 @@ export function applyEnvDefaults(
 	}
 	return filled;
 }
+
+/**
+ * The PUBLIC_ values a build writes into the browser's code (vite.config.mts):
+ * the environment's, and the defaults above for the ones it leaves empty, so
+ * the browser and the server that fills them as it starts agree.
+ */
+export function publicEnvAtBuild(env: Record<string, string | undefined>): Record<string, string> {
+	const isPublic = ([name, value]: [string, string | undefined]) => name.startsWith("PUBLIC_") && value !== undefined;
+	const out = Object.fromEntries(Object.entries(env).filter(isPublic)) as Record<string, string>;
+	applyEnvDefaults(out, Object.fromEntries(Object.entries(START_ENV_DEFAULTS).filter(isPublic)));
+	return out;
+}

@@ -297,9 +297,8 @@ export async function claimWithProof(
 
 /** One notice an hour per product, however many claims come in. */
 async function tellOwners(productName: string, open: boolean, request?: Request): Promise<void> {
-	const origin = appOrigin({ request });
-	if (!origin) return;
-	const message = buildClaimNotice({ productName, open, reviewUrl: `${origin}/admin` });
+	const origin = appOrigin({ request, forOthers: true });
+	const message = buildClaimNotice({ productName, open, reviewUrl: origin && `${origin}/admin` });
 	const hour = Math.floor(Date.now() / 3_600_000);
 	for (const to of adminEmails()) {
 		if (guestCheckoutEmail(to)) await sendEmail({ to, ...message, idempotencyKey: `access-claim:${productName.slice(0, 80)}:${to}:${hour}` });

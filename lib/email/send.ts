@@ -16,12 +16,12 @@ import { applyStoredSettings } from "@/lib/settings/store";
 
 export type { EmailDeliveryProblem, EmailDeliveryReport, EmailTransport, OutgoingEmail } from "@/lib/email/types";
 
-/** The From header: the app's name and AUTH_EMAIL_FROM, or null when that is not an address. */
+/** The From header: the site's name and AUTH_EMAIL_FROM, or null when that is not an address. */
 export function fromHeader(): string | null {
 	const address = guestCheckoutEmail(process.env.AUTH_EMAIL_FROM);
 	if (!address) return null;
-	// The name the sign-in emails carry, without what would break a From header.
-	const name = getAppExperienceName().replace(/[<>",\r\n]/g, "").trim() || "Action Editor";
+	// The name the sign-in emails carry, without what has a meaning of its own in a From header ("Brand: Videos", "Videos @ Home").
+	const name = getAppExperienceName().replace(/[\s<>()[\]:;@\\,"]+/g, " ").trim() || "Action Editor";
 	return `${name} <${address}>`;
 }
 

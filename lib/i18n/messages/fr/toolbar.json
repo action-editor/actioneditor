@@ -164,7 +164,8 @@
 			"hfGpuSpace": "Space Hugging Face GPU",
 			"hfCpuSpace": "Space Hugging Face CPU",
 			"macApp": "Application Mac",
-			"linuxApp": "Application Linux"
+			"linuxApp": "Application Linux",
+			"appSite": "Si l’écran de connexion de l’app affiche un autre site, choisissez-y « {button} » et saisissez {site}."
 		}
 	},
 	"pipelineSidebar": {

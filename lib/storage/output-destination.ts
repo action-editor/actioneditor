@@ -28,7 +28,7 @@
  * Server only.
  */
 
-import { requireAppOrigin } from "@/lib/site/app-origin";
+import { askedOrigin, isOwnAddress, requireAppOrigin } from "@/lib/site/app-origin";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signState, verifyState } from "@/lib/ghl/sso";
 import { destinationConnectionProvider, destinationCredentials } from "@/lib/storage/connections";
@@ -227,6 +227,14 @@ export function appOrigin(): string {
 	return requireAppOrigin({}, "Saved-output links");
 }
 
+/**
+ * The page an upload address is made for: the one asking, on whichever of the site's domains it is
+ * open. A storage may answer that page's upload alone (Google Drive).
+ */
+export function uploadPageOrigin(): string {
+	return askedOrigin() ?? appOrigin();
+}
+
 /** Names one written object and whose connection reads it. Signed, so the client can carry it between two requests. */
 export function outputToken(userId: string, connectionId: string, provider: string, ref: StorageObjectRef): string {
 	return signState({ o: 1, u: userId, c: connectionId, p: provider, r: ref } satisfies OutputPayload);
@@ -242,22 +250,23 @@ export function outputTokenOwner(token: string): string | null {
 	return readToken(token)?.u ?? null;
 }
 
-/**
- * Whose file an address of ours names: the user id signed into a `/api/storage/output/<token>`
- * address on this site, or null for any other address (or a token not signed by us).
- */
-export function outputFileOwner(url: string): string | null {
-	let parsed: URL;
+/** The token in a `/api/storage/output/<token>` address on this site ({@link outputFileUrl}, on any of its domains), or null for any other address. */
+export function outputTokenIn(url: string): string | null {
+	const prefix = "/api/storage/output/";
 	try {
-		parsed = new URL(url);
-		if (parsed.origin !== new URL(appOrigin()).origin) return null;
+		const parsed = new URL(url);
+		if (!isOwnAddress(parsed) || !parsed.pathname.startsWith(prefix)) return null;
+		const token = decodeURIComponent(parsed.pathname.slice(prefix.length));
+		return token && !token.includes("/") ? token : null;
 	} catch {
 		return null;
 	}
-	const prefix = "/api/storage/output/";
-	if (!parsed.pathname.startsWith(prefix)) return null;
-	const token = decodeURIComponent(parsed.pathname.slice(prefix.length));
-	return token && !token.includes("/") ? outputTokenOwner(token) : null;
+}
+
+/** Whose file an output address on this site names: the user id signed into its token, or null for any other address (or a token not signed by us). */
+export function outputFileOwner(url: string): string | null {
+	const token = outputTokenIn(url);
+	return token && outputTokenOwner(token);
 }
 
 /** The permanent address an output in the person's storage is fetched by. */
@@ -356,7 +365,7 @@ export async function destinationUploadFor(
 		direct = await writer.directUpload(creds, destination.location, {
 			name: outputFileName(file),
 			contentType: file.contentType,
-			origin: appOrigin(),
+			origin: uploadPageOrigin(),
 		});
 	} catch (e) {
 		return { primary: null, copy: null, problem: e instanceof Error ? e.message : String(e) };

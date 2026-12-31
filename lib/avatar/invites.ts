@@ -1,4 +1,5 @@
-import { requireAppOrigin } from "@/lib/site/app-origin";
+import { appOrigin, requireAppOrigin } from "@/lib/site/app-origin";
+import { siteName } from "@/lib/site/name";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailLikePattern } from "@/lib/auth/app-user";
 import { generateInviteToken } from "@/lib/auth/invite-token";
@@ -84,13 +85,14 @@ export function buildAvatarInviteEmail(opts: {
 	avatarName: string | null;
 	url: string;
 }): { subject: string; text: string; html: string } {
-	const who = opts.ownerEmail ?? "Someone on Action Editor";
+	const site = siteName();
+	const who = opts.ownerEmail ?? `Someone on ${site}`;
 	const name = avatarInviteName(opts.avatarName);
 	const quoted = name ? `the avatar "${name}"` : "an avatar";
 	const subject = opts.ownerEmail
-		? `${opts.ownerEmail} shared ${quoted} with you on Action Editor`
-		: `An avatar was shared with you on Action Editor`;
-	const lead = `shared ${quoted} with you on Action Editor, the video editor your AI can run.`;
+		? `${opts.ownerEmail} shared ${quoted} with you on ${site}`
+		: `An avatar was shared with you on ${site}`;
+	const lead = `shared ${quoted} with you on ${site}, the video editor your AI can run.`;
 	const how = `Open the link to add it to your account. Sign in, or make a free account, with this email address (${opts.to}). The link works for ${AVATAR_INVITE_DAYS} days.`;
 	const ignore = "If you were not expecting this, ignore this email: nothing happens unless you open the link.";
 	const questions = "Questions? Reply to this email.";
@@ -202,7 +204,8 @@ export async function inviteAvatarByEmail(
  * in ten minutes): every send goes from the app's own address to one the
  * inviter typed, so without a limit any account could mail anyone through us.
  * Over the limit the invite still exists and its link can be copied; only the
- * email is skipped (false).
+ * email is skipped (false). So it is where only the request says what the
+ * site's address is: the inviter could have written any into it.
  */
 export async function sendAvatarInviteEmail(
 	supabase: SupabaseClient,
@@ -210,6 +213,10 @@ export async function sendAvatarInviteEmail(
 ): Promise<boolean> {
 	const to = guestCheckoutEmail(opts.to);
 	if (!to) return false;
+	if (!appOrigin({ forOthers: true })) {
+		console.warn("[avatar-invite] email not sent: the site's address is not named (PUBLIC_APP_URL, or /admin → Site → Address)");
+		return false;
+	}
 	if (guestCheckoutRateLimited(`avatar-invite:${opts.invitedBy}`)) {
 		console.warn("[avatar-invite] email not sent: inviter over the rate limit");
 		return false;

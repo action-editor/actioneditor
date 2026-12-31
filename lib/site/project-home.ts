@@ -11,16 +11,17 @@
  * Pure, no imports: the desktop app and the bridge bundle it.
  */
 
-const BUILT_IN = "https://www.actioneditor.com";
+/** The address as it is written out, here and in the guide for AI apps (docs/mcp). */
+export const WRITTEN_PROJECT_HOME = "https://www.actioneditor.com";
 
 function homeFrom(raw: string | undefined): string {
 	const value = raw?.trim();
-	if (!value) return BUILT_IN;
+	if (!value) return WRITTEN_PROJECT_HOME;
 	try {
 		const url = new URL(value);
-		return url.protocol === "https:" ? url.origin : BUILT_IN;
+		return url.protocol === "https:" ? url.origin : WRITTEN_PROJECT_HOME;
 	} catch {
-		return BUILT_IN;
+		return WRITTEN_PROJECT_HOME;
 	}
 }
 

@@ -23,6 +23,8 @@ import {
 	verifyResendWebhook,
 } from "../integrations/resend/webhook";
 import { teamSeatBounceFromReport, teamSeatProblemOpensSeat } from "../lib/team/seat-bounce";
+import { withAskedOrigin } from "../lib/site/app-origin";
+import { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } from "../lib/site/settings";
 
 /** A Resend event, as the webhook sees it: Resend's report, then the core's reading of it. */
 const teamSeatBounceFromEvent = (event: unknown) => teamSeatBounceFromReport(deliveryReportFromResendEvent(event));
@@ -205,17 +207,62 @@ test("the seat email is Action Editor's, says who added them and how to leave", 
 
 	// An owner with no address to name.
 	const anon = buildTeamSeatEmail({ to: "mate@example.com", ownerEmail: null });
-	assert.equal(anon.subject, "You were added to an Action Editor team");
-	assert.ok(anon.text.startsWith("The owner of an Action Editor team added you"));
+	assert.equal(anon.subject, "You were added to a team on Action Editor");
+	assert.ok(anon.text.startsWith("The owner of a team on Action Editor added you"));
 
 	// An address is text, never markup.
 	const odd = buildTeamSeatEmail({ to: "a<b>&\"c\"@example.com", ownerEmail: "<script>@example.com" });
 	assert.ok(!odd.html.includes("<script>") && !odd.html.includes("<b>"));
 	assert.ok(odd.html.includes("&lt;script&gt;@example.com") && odd.html.includes("a&lt;b&gt;&amp;&quot;c&quot;@example.com"));
+
+	// A site with a name of its own (/admin → Site) writes that name.
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, name: "Brand <Videos>" });
+	try {
+		const own = buildTeamSeatEmail({ to: "mate@example.com", ownerEmail: "owner@example.com" });
+		assert.equal(own.subject, "owner@example.com added you to their Brand <Videos> team");
+		assert.ok(own.text.includes("their team on Brand <Videos>") && own.html.includes("Sign in to Brand &lt;Videos&gt;"));
+		assert.doesNotMatch(own.html, /<Videos>/);
+		assert.doesNotMatch(`${own.subject}${own.text}${own.html}`, /Action Editor/);
+	} finally {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
+	}
+});
+
+test("a seat's email is sent only where an address is surely the site's: never one that whoever adds the seat wrote into the request", async () => {
+	const names = ["RESEND_API_KEY", "AUTH_EMAIL_FROM", "PUBLIC_APP_URL", "PUBLIC_SITE_URL"] as const;
+	const before = names.map((name) => [name, process.env[name]] as const);
+	const realFetch = globalThis.fetch;
+	const sent: string[] = [];
+	globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+		sent.push(String(init?.body));
+		return new Response("{}", { status: 200 });
+	}) as typeof fetch;
+	const seat = { teamId: "team-1", userId: "user-9", to: "mate@example.com", ownerEmail: "owner@example.com" };
+	const askedAt = (origin: string) => withAskedOrigin(origin, async () => ({ on: teamSeatEmailOn(), sent: await sendTeamSeatEmail(seat) }));
+	try {
+		Object.assign(process.env, { RESEND_API_KEY: "re_test", AUTH_EMAIL_FROM: "support@example.com" });
+		delete process.env.PUBLIC_APP_URL;
+		delete process.env.PUBLIC_SITE_URL;
+		// The screens read the first to say what happens, so both say the same.
+		assert.deepEqual(await askedAt("https://evil.example"), { on: false, sent: false });
+		assert.equal(sent.length, 0);
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, address: "https://video.example.com" });
+		assert.deepEqual(await askedAt("https://evil.example"), { on: true, sent: true });
+		assert.match(sent[0], /https:\/\/video\.example\.com\/login/);
+		assert.doesNotMatch(sent[0], /evil/);
+	} finally {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
+		globalThis.fetch = realFetch;
+		for (const [name, value] of before) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+	}
 });
 
 test("the seat email goes through Resend once per seat a day, and only when the sender is set", async () => {
-	const env = { key: process.env.RESEND_API_KEY, from: process.env.AUTH_EMAIL_FROM, name: process.env.PUBLIC_APP_NAME };
+	const env = { key: process.env.RESEND_API_KEY, from: process.env.AUTH_EMAIL_FROM, name: process.env.PUBLIC_APP_NAME, url: process.env.PUBLIC_APP_URL };
+	process.env.PUBLIC_APP_URL = "https://www.example.com";
 	const realFetch = globalThis.fetch;
 	const calls: { url: string; init: RequestInit }[] = [];
 	let answer: () => Response = () => new Response(JSON.stringify({ id: "mail_1" }), { status: 200 });
@@ -282,7 +329,7 @@ test("the seat email goes through Resend once per seat a day, and only when the 
 		assert.equal(calls.length, before);
 	} finally {
 		globalThis.fetch = realFetch;
-		for (const [name, value] of [["RESEND_API_KEY", env.key], ["AUTH_EMAIL_FROM", env.from], ["PUBLIC_APP_NAME", env.name]] as const) {
+		for (const [name, value] of [["RESEND_API_KEY", env.key], ["AUTH_EMAIL_FROM", env.from], ["PUBLIC_APP_NAME", env.name], ["PUBLIC_APP_URL", env.url]] as const) {
 			if (value === undefined) delete process.env[name];
 			else process.env[name] = value;
 		}

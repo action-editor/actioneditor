@@ -36,8 +36,10 @@ import { settingsAddress, settingsDialogMounted } from "./settings/settings-addr
 import { ThemeMenuButtons } from "./ThemeMenu";
 import { DevelopedBy } from "@/components/developed-by";
 import { getExternalHost } from "@/packages/editor-host";
-import { ARTIFACT_LINK_LABELS, SITE_LINK_IDS, type SiteLinkId } from "@/lib/site/links";
-import { PROJECT_HOME } from "@/lib/site/project-home";
+import { desktopBridge } from "@/lib/desktop/bridge";
+import { siteLabel } from "@/lib/desktop/site-choice";
+import { ARTIFACT_LINK_LABELS, DESKTOP_LINK_IDS, SITE_LINK_IDS, type SiteLinkId } from "@/lib/site/links";
+import { isProjectHome, PROJECT_HOME } from "@/lib/site/project-home";
 import { useSiteLinks } from "../services/site-links";
 import { isClaudeArtifact } from "@/lib/llm/backends/claude-plan-backend";
 
@@ -118,6 +120,7 @@ function artifactSignInHref(): string {
 /** One icon per link the site owner set; nothing when none is set. */
 const SiteLinksRow: React.FC = () => {
 	const t = useTranslations("toolbar.accountHub.links");
+	const tSite = useTranslations("login.desktopSite");
 	const links = useSiteLinks();
 	const shown = SITE_LINK_IDS.filter((id) => links[id]);
 	const artifact = isClaudeArtifact();
@@ -126,6 +129,9 @@ const SiteLinksRow: React.FC = () => {
 		return key ? t(key) : t(id);
 	};
 	if (shown.length === 0) return null;
+	// The app signs in to the site it was built for until the person names another (lib/desktop/site-choice.ts).
+	const here = window.location.origin;
+	const nameThisSite = !artifact && !desktopBridge() && !isProjectHome(here) && shown.some((id) => DESKTOP_LINK_IDS.includes(id));
 	return (
 		<nav aria-label={t("getTheApp")} className="border-t border-border pt-3">
 			<p className="text-1 font-medium text-text-primary mb-2">{t("getTheApp")}</p>
@@ -165,6 +171,9 @@ const SiteLinksRow: React.FC = () => {
 					);
 				})}
 			</ul>
+			{nameThisSite ? (
+				<p className="mt-2 text-1 text-text-secondary">{t("appSite", { button: tSite("another"), site: siteLabel(here) })}</p>
+			) : null}
 		</nav>
 	);
 };

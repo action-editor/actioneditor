@@ -20,7 +20,7 @@ In **More → Cloud → Secrets**. The **Keys** tab of the `/admin` page lists e
 | `GHL_SHARED_SECRET` | Any long random string. It signs the sign-in cookie: without it nobody can stay signed in. |
 | `CRON_SECRET` | Any long random string. Every scheduled route (`app/api/cron/*`) requires `Authorization: Bearer <CRON_SECRET>`. While it is missing they all refuse with 503 (only `localhost` in development is let through), so your scheduled jobs do not run until it is set. |
 | `WORKER_TOKEN_SECRET` | Any long random string, different from `GHL_SHARED_SECRET`. Signs the tokens of render machines and the desktop app. |
-| `PUBLIC_APP_URL` | Your site's public address, `https://<name>.vibepreview.app` or your own domain once you connect one. Links and callbacks that leave the app are built on it, and there is no built-in address: without it share links, upload and record links, connect links, invites and renewal emails fail with "Set PUBLIC_APP_URL", people cannot link their own cloud machines (those call back here with a token), and AI vendors get no webhook. |
+| `PUBLIC_APP_URL` | Your site's public address, `https://<name>.vibepreview.app` or your own domain once you connect one. Links and callbacks that leave the app are built on it: share links, upload and record links, connect links, invites, emails, the addresses your machines and AI vendors call back. You can enter it in `/admin` → **Site** → **Address** instead; this secret comes first. With neither, a link uses the address the site was opened on. The link in a sign-in email always goes to the domain the person is signing in on, so a site with several domains keeps each person on theirs. |
 | `ADMIN_EMAILS` | Your own email address (several, comma separated). Once it is set, `/admin` also needs you signed in to the app with one of these addresses, so the token alone is not enough; the **Site** and **Payments & email** tabs need it in any case. Set it after your first sign-in to the app. |
 
 Cloud supplies `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` on its own: do not add them. It does not show you the key either, so to run the app's code on your own computer against this site, see [local-development.md](local-development.md).
@@ -81,7 +81,7 @@ Switches such as `ENTITLEMENTS_ENFORCE` and `SOURCE_STORE_*` have defaults (`lib
 
 The fleet tools and the livestream (support only) answer to `LIVESTREAM_ADMIN_EMAIL` if you set it, else to the `ADMIN_EMAILS` addresses, else to nobody.
 
-Render machines of your own (the `FLEET` group) fetch model files from `HF_MIRROR_BASE` when you set it (`<your Cloud address>/storage/v1/object/public/models`), else straight from Hugging Face. `MODEL_PROXY_TOKEN` guards `/api/model-proxy`, which fetches Hugging Face files for them through your site; without it that route refuses every request.
+Render machines of your own (the `FLEET` group) fetch model files from `HF_MIRROR_BASE` when you set it (`<your Cloud address>/storage/v1/object/public/models`), else straight from Hugging Face; a SaladCloud container group you set up by hand needs `HF_MIRROR_BASE` in its own environment too (`https://huggingface.co` when you keep no copy), because the published images name the project's copy. `MODEL_PROXY_TOKEN` guards `/api/model-proxy`, which fetches Hugging Face files for them through your site; without it that route refuses every request.
 
 ## 3. Put the app in the repository
 

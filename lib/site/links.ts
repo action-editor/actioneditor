@@ -26,6 +26,9 @@ export const SITE_LINK_IDS = [
 
 export type SiteLinkId = (typeof SITE_LINK_IDS)[number];
 
+/** The ones that download the desktop app. */
+export const DESKTOP_LINK_IDS: readonly SiteLinkId[] = ["macArm64", "macIntel", "windows", "linuxAppImage", "linuxDeb"];
+
 /** Only the links that are set, each an https address. */
 export type SiteLinks = Partial<Record<SiteLinkId, string>>;
 

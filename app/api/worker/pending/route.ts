@@ -87,6 +87,7 @@ import {
 	type RunningJobRow,
 	SALAD_VISION_TOOLS,
 } from "@/lib/fleet/vision-replica";
+import { appOrigin } from "@/lib/site/app-origin";
 import { withSavedVisionResume } from "@/lib/source/vision/saved-resume";
 import { reindexToken } from "@/lib/source/vision/reindex";
 import { SALAD_TRANSCRIBE_TOOLS } from "@/lib/fleet/transcribe-replica";
@@ -1040,11 +1041,7 @@ export async function GET(req: AppRequest) {
 
 	await applyOccupancyUpdates(assigned.occupancyUpdates, now, supabase);
 
-	const appBase =
-		process.env.WORKER_APP_BASE_URL ||
-		process.env.PUBLIC_APP_URL ||
-		process.env.PUBLIC_SITE_URL ||
-		"";
+	const appBase = appOrigin({ worker: true }) ?? "";
 
 	// Users with a job pinned to this very box: only an operator box honours the pin.
 	const pinnedHereUsers = new Set(

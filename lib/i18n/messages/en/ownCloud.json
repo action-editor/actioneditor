@@ -43,6 +43,8 @@
 		"manual": "Or do it by hand:",
 		"duplicate": "Duplicate our Space",
 		"secret": "When Hugging Face asks, add a secret named AE_API_KEY with an Action Editor API key (Settings → Connect AI apps).",
+		"siteFirst": "If Hugging Face asks for AE_API_KEY while you duplicate the Space, leave it empty for now. First open your copy's Settings and add this variable. Without it, your copy sends the key to {project} instead of this site.",
+		"secretAfter": "Then add a secret named AE_API_KEY with an API key of this site (Settings → Connect AI apps).",
 		"address": "Your Space address",
 		"wakeAccess": "Let Action Editor wake my private Space",
 		"wakeAccessAbout": "Only for a private Space you made yourself; one made with Set up my Space needs nothing more. Hugging Face asks you to give Action Editor full control of your repositories, including making and deleting them, because restarting a sleeping Space needs it. Action Editor uses it only to see your Space and restart it.",
@@ -52,6 +54,7 @@
 	"modal": {
 		"about": "Modal gives a monthly free credit and bills by the second. Setting it up needs a computer once.",
 		"steps": "Setup steps",
+		"site": "Add this to the command that makes the Modal secret. Without it, your app sends the key to {project} instead of this site.",
 		"wakeUrl": "Wake address",
 		"wakeSecret": "Wake secret"
 	},
@@ -62,6 +65,7 @@
 		"step1": "1. Duplicate our Space on Hugging Face and keep it public.",
 		"duplicate": "Duplicate our Space",
 		"step2": "2. In the Space's Settings, add these three. Copy the secret now: it is shown only once.",
+		"step2Site": "2. In the Space's Settings, add these four. Copy the secret now: it is shown only once.",
 		"makeKeys": "Make the keys",
 		"variable": "Variable",
 		"secret": "Secret",

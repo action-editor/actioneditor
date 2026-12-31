@@ -43,6 +43,8 @@
 		"manual": "または手動で行う:",
 		"duplicate": "Space を複製",
 		"secret": "Hugging Face に求められたら、AE_API_KEY という名前のシークレットに Action Editor の API キーを追加してください（設定 → AI アプリを接続）。",
+		"siteFirst": "Space の複製中に Hugging Face から AE_API_KEY を求められたら、今は空のままにしてください。先に、複製した Space の設定を開き、この変数を追加します。追加しないと、キーはこのサイトではなく {project} に送られます。",
+		"secretAfter": "次に、AE_API_KEY という名前のシークレットにこのサイトの API キーを追加してください（設定 → AI アプリを接続）。",
 		"address": "Space のアドレス",
 		"wakeAccess": "Action Editor に非公開の Space を起こすことを許可",
 		"wakeAccessAbout": "自分で作った非公開の Space の場合だけ必要です。「自分の Space をセットアップ」で作った Space には何も要りません。スリープ中の Space を再起動するには必要なため、Hugging Face から、リポジトリの作成と削除を含む完全な管理権限を Action Editor に与えるよう求められます。Action Editor はこれを Space の確認と再起動にだけ使います。",
@@ -52,6 +54,7 @@
 	"modal": {
 		"about": "Modal は毎月無料クレジットがあり、秒単位で課金されます。設定には一度だけパソコンが必要です。",
 		"steps": "設定手順",
+		"site": "Modal のシークレットを作成するコマンドに、これを追加してください。追加しないと、キーはこのサイトではなく {project} に送られます。",
 		"wakeUrl": "起動用アドレス",
 		"wakeSecret": "起動用シークレット"
 	},
@@ -62,6 +65,7 @@
 		"step1": "1. Hugging Face で私たちの Space を複製し、公開のままにします。",
 		"duplicate": "Space を複製",
 		"step2": "2. Space の設定に次の 3 つを追加します。シークレットは今コピーしてください。表示されるのは一度だけです。",
+		"step2Site": "2. Space の設定に次の 4 つを追加します。シークレットは今コピーしてください。表示されるのは一度だけです。",
 		"makeKeys": "キーを作成",
 		"variable": "変数",
 		"secret": "シークレット",

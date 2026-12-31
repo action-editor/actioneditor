@@ -25,6 +25,13 @@ AWS (`own_gpu`), Clore and Salad boxes route exactly as before. Every new branch
 | Public HF Space repo contents | `workers/browser-editor-space/hf-space/` |
 | Modal app | `workers/browser-editor-modal/app.py` |
 
+## Made by hand, on another site
+
+The published image is built for the project's own site (`AE_APP_URL` in `build-browser-editor-space.yml`). A copy that is not told another address sends its owner's key there, and in direct mode opens the editor there. "Set up my Space" sets the address itself; for a machine made by hand, Settings names it on every site but the project's (`siteToSetByHand` in `lib/node-link/browser-spaces.ts`):
+
+- A Space or Modal app for an account gets `AE_APP_URL` before its key: a copy starts, and sends its key, as soon as it has one. The Space's own page says where the key goes.
+- A guest's Space (direct mode, no key) gets `AE_APP_URL` with its other settings: it opens that site's editor (`editorOrigin` in `workers/browser-editor-space/node-direct/editor-tab.ts`).
+
 ## The Space's own page
 
 A Space's address opens a control page for its owner only (Hugging Face sign-in, `hf_oauth: true` in

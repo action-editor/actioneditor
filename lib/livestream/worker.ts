@@ -8,15 +8,7 @@ import { mintAuthorizeUrl } from "@/lib/fleet/authorize";
 import { controlAuthFor } from "@/lib/fleet/registry";
 import { McpToolError } from "@/lib/mcp/types";
 import type { MachineView } from "@/lib/fleet/types";
-
-function appBaseUrl(): string | null {
-	return (
-		process.env.WORKER_APP_BASE_URL ||
-		process.env.PUBLIC_APP_URL ||
-		process.env.PUBLIC_SITE_URL ||
-		null
-	);
-}
+import { appOrigin } from "@/lib/site/app-origin";
 
 function isSaladEditorOrSpecialist(machine: MachineView): boolean {
 	const tag = (machine.imageTag ?? "").toLowerCase();
@@ -106,7 +98,7 @@ export function mintLiveAuthorizeUrl(opts: {
 	pipelineId?: string | null;
 	instanceId?: string | null;
 }): string | null {
-	const base = appBaseUrl();
+	const base = appOrigin({ worker: true, forOthers: true });
 	if (!base) return null;
 	return mintAuthorizeUrl({
 		...opts,

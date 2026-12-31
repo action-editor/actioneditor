@@ -18,9 +18,10 @@ export async function POST(request: AppRequest) {
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 	if (!body || (typeof body.handle !== "string" && typeof body.plan !== "string")) return Response.json({ error: "Send the page's name." }, { status: 400 });
 	const session = await getSessionUserForRequest(request);
+	const origin = appOrigin({ request, forOthers: true });
 	try {
-		if (typeof body.plan === "string") await reportPlan(body.plan, body.reason, appOrigin({ request }));
-		else await reportMemberPage(String(body.handle), body.reason, session.ok ? session.internalUserId : null, appOrigin({ request }));
+		if (typeof body.plan === "string") await reportPlan(body.plan, body.reason, origin);
+		else await reportMemberPage(String(body.handle), body.reason, session.ok ? session.internalUserId : null, origin);
 		return Response.json({ ok: true });
 	} catch (e) {
 		const message = e instanceof Error ? e.message : String(e);

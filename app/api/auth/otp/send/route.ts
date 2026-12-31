@@ -1,5 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
-import { authCallbackUrl } from "@/lib/auth/app";
+import { emailCallbackUrl } from "@/lib/auth/app";
 import {
 	bodyEmail,
 	contextFromBody,
@@ -7,7 +7,6 @@ import {
 	json,
 	signInEmailRateLimited,
 	looksLikeEmail,
-	originOf,
 	readAuthBody,
 } from "@/lib/auth/app-route";
 import { sendSignInCodeOurselves } from "@/lib/auth/email-code";
@@ -16,8 +15,9 @@ import { createClient } from "@/lib/supabase/server";
 /**
  * POST /api/auth/otp/send { email, next?, updates?, site? }
  *
- * Emails a sign-in code (and a magic link to /api/auth/callback). New
- * addresses become auth users here; the `users` row is made on verify.
+ * Emails a sign-in code (and a magic link to /api/auth/callback, where an address
+ * is surely this site's). New addresses become auth users here; the `users` row is
+ * made on verify.
  * Through the app's own email (Resend) when it is set up (lib/auth/email-code.ts),
  * else, or when that fails, through the database's mailer.
  */
@@ -30,14 +30,15 @@ export async function POST(request: AppRequest): Promise<Response> {
 		return json(429, { error: "Please wait a minute before requesting another code." });
 	}
 	const ctx = contextFromBody(body);
-	const callbackUrl = authCallbackUrl(originOf(request), ctx);
+	const callbackUrl = emailCallbackUrl(request, ctx);
 	if ((await sendSignInCodeOurselves({ email, callbackUrl, createUser: true })) === "sent") return json(200, { ok: true });
 	const supabase = await createClient();
 	const { error } = await supabase.auth.signInWithOtp({
 		email,
 		options: {
 			shouldCreateUser: true,
-			emailRedirectTo: callbackUrl,
+			// Left out, the database's mailer uses the address set in the database's own settings.
+			emailRedirectTo: callbackUrl ?? undefined,
 		},
 	});
 	if (error) {

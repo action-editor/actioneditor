@@ -23,6 +23,7 @@
  */
 
 import { requireAppOrigin } from "@/lib/site/app-origin";
+import { siteName } from "@/lib/site/name";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailSendingOn, sendEmail } from "@/lib/email/send";
 import { catalogEntry } from "@/lib/payments/catalog";
@@ -160,7 +161,8 @@ export function buildPrepaidReminderEmail(opts: {
 }): PrepaidReminderEmail {
 	const daysLeft = Math.max(1, Math.ceil((opts.periodEnd.getTime() - opts.now.getTime()) / DAY_MS));
 	const when = opts.days === 0 ? "today" : `in ${daysLeft} ${daysLeft === 1 ? "day" : "days"}`;
-	const plan = opts.planName === "Action Editor" ? "Action Editor plan" : `Action Editor ${opts.planName} plan`;
+	const site = siteName();
+	const plan = opts.planName === "Action Editor" ? `${site} plan` : `${site} ${opts.planName} plan`;
 	const subject = `Your ${plan} ends ${when}`;
 	const ends = `Your ${plan} ends ${when}: it is paid through ${formatEnd(opts.periodEnd)}.`;
 	const stopped = opts.why === "stopped";
@@ -280,7 +282,7 @@ async function remindOne(supabase: SupabaseClient, row: PrepaidReminderRow, now:
 		why: method?.sells(entry) === "subscription" ? "stopped" : "prepaid",
 		periodEnd,
 		// Where the buyer pays for another month: this site's own public address.
-		renewUrl: `${requireAppOrigin({}, "Renewal reminders")}${upgradePlanHref(row.product_id)}`,
+		renewUrl: `${requireAppOrigin({ forOthers: true }, "Renewal reminders")}${upgradePlanHref(row.product_id)}`,
 		now,
 	});
 	const sent = await sendEmail({

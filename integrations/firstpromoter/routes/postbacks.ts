@@ -7,6 +7,7 @@ import {
 	verifyPostbackSecret,
 	type FirstPromoterNormalizedEvent,
 } from "../postbacks";
+import { shownOrigin } from "@/lib/site/app-origin";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
@@ -163,8 +164,7 @@ export async function GET(request: AppRequest): Promise<Response> {
 	if (request.nextUrl.searchParams.get("setup") === "1") {
 		const denied = auth(request);
 		if (denied) return denied;
-		const origin =
-			process.env.PUBLIC_APP_ORIGIN?.trim() || request.nextUrl.origin;
+		const origin = process.env.PUBLIC_APP_ORIGIN?.trim() || shownOrigin(request);
 		const secret = process.env.FIRSTPROMOTER_POSTBACK_SECRET!;
 		return Response.json({
 			ok: true,

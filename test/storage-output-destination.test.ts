@@ -11,6 +11,7 @@
  */
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { onSite } from "./helpers/site-setup";
 
 process.env.GHL_SHARED_SECRET = "test-secret";
 process.env.PUBLIC_APP_URL = "https://app.test";
@@ -285,4 +286,25 @@ test("keep a copy offers the address as a second upload, and server-held bytes a
 	assert.equal(failed.output, null);
 	assert.equal(failed.label, "s3://my.media/");
 	assert.match(failed.problem ?? "", /may not write to my\.media/);
+});
+
+test("a saved file is the site's own on each of the site's domains, and an upload address is made for the page that asks", async () => {
+	const { outputFileOwner, outputToken, uploadPageOrigin } = await import("../lib/storage/output-destination");
+	const { isOwnFolderFileUrl } = await import("../lib/storage/models");
+	const { withAskedOrigin } = await import("../lib/site/app-origin");
+	const file = `/api/storage/output/${outputToken("user-1", "c1", "s3", { bucket: "my-media", key: "a.mp4" })}`;
+	await onSite({ env: { PUBLIC_APP_URL: "https://video.example.com" }, settings: { forwardHosts: ["old.example.com"] } }, () => {
+		// Written down on another of its domains, or while the site was reached by http.
+		for (const site of ["https://video.example.com", "http://video.example.com", "https://www.video.example.com", "https://old.example.com"]) {
+			assert.equal(outputFileOwner(site + file), "user-1", site);
+			assert.equal(isOwnFolderFileUrl(site + file), true, site);
+		}
+		for (const elsewhere of ["https://evil.example", "https://video.example.com:8443", "https://video.example.com.evil.example"]) {
+			assert.equal(outputFileOwner(elsewhere + file), null, elsewhere);
+			assert.equal(isOwnFolderFileUrl(elsewhere + file), false, elsewhere);
+		}
+		// Google Drive answers the upload of that page alone, so a second domain's page is named, not the first one.
+		assert.equal(withAskedOrigin("https://old.example.com", uploadPageOrigin), "https://old.example.com");
+		assert.equal(uploadPageOrigin(), "https://video.example.com");
+	});
 });

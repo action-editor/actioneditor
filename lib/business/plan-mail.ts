@@ -12,7 +12,7 @@ import { myPlans } from "@/lib/pages/my-plans-store";
 import { pipelineParts, VIDEO } from "@/lib/pages/plan-items";
 import { signPicture } from "@/lib/pages/plan-passes";
 import { planPipeline } from "@/lib/pages/plan-pipeline";
-import { siteUrl } from "@/lib/site/app-origin";
+import { appOrigin, siteUrl } from "@/lib/site/app-origin";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 import { planNews } from "./client-plan-store";
 import type { RankedPost } from "./plan";
@@ -55,7 +55,7 @@ async function mailOf(db: SupabaseClient, plan: MyPlan, day: Day): Promise<{ fie
 		planPipeline(db, { id: plan.pageId, pipelineId: plan.pipelineId }, plan.id, { ...pipelineParts([]), videos: true, ideas: true }),
 		planWeeks(db, plan.pageId, 3),
 	]);
-	const link = siteUrl(`/plan/${plan.id}`);
+	const link = siteUrl(`/plan/${plan.id}`, { forOthers: true });
 	const { told, news } = toldOn(day, weeks);
 	const unanswered = plan.approve ? (pipeline?.items ?? []).filter((item) => !item.answer) : [];
 	const toAnswer = plan.approve ? waiting + unanswered.length : 0;
@@ -64,7 +64,7 @@ async function mailOf(db: SupabaseClient, plan: MyPlan, day: Day): Promise<{ fie
 		const v = videos[n - 1];
 		return {
 			[`video_${n}`]: v ? line(v.title) : "",
-			[`video_${n}_picture`]: siteUrl(v ? `/api/plan-picture/${signPicture(v.id)}` : NO_PICTURE),
+			[`video_${n}_picture`]: siteUrl(v ? `/api/plan-picture/${signPicture(v.id)}` : NO_PICTURE, { forOthers: true }),
 			// Opens the page at the video, where it is approved: mail scanners open links, so a link itself answers nothing.
 			[`video_${n}_link`]: v ? `${link}#video-${v.id}` : link,
 		};
@@ -114,9 +114,9 @@ export async function planFields(db: SupabaseClient, mine: Pick<MyPlans, "plans"
 	];
 }
 
-/** Brings the newsletter's list up to date with someone's plans; nothing of anyone who did not say yes to it. Never throws. */
+/** Brings the newsletter's list up to date with someone's plans; nothing of anyone who did not say yes to it, or without an address that is surely the site's for its links. Never throws. */
 export async function announcePlans(db: SupabaseClient, userId: string, day: Day = today(), providers: readonly MarketingProvider[] = activeMarketingProviders()): Promise<void> {
-	if (!providers.length) return;
+	if (!providers.length || !appOrigin({ forOthers: true })) return;
 	try {
 		const mine = await myPlans(db, userId);
 		if (!mine.newsletter) return;

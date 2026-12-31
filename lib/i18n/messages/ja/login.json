@@ -46,7 +46,8 @@
 		"havePassword": "パスワードをお持ちですか？",
 		"noPasswordYet": "パスワードをまだお持ちでないですか？",
 		"emailCodeInstead": "コードをメールで受け取る",
-		"confirmBody": "メール内のリンクを開いて完了してください。確認済みですか？"
+		"confirmBody": "メールに記載のコードを入力して完了してください。メールにリンクがある場合は、リンクを開いても完了できます。",
+		"alreadyConfirmed": "確認済みですか？"
 	},
 	"desktopSite": {
 		"label": "サインイン先のサイト",

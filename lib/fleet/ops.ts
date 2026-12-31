@@ -3,7 +3,7 @@
  * Never expose controlUrl / controlToken to the browser.
  */
 
-import { appOrigin } from "@/lib/site/app-origin";
+import { AppOriginUnsetError, appOrigin } from "@/lib/site/app-origin";
 import { deriveFleetActivity } from "@/lib/fleet/activity";
 import { mintAuthorizeUrl } from "@/lib/fleet/authorize";
 import { resolveCloreCreateImage } from "@/lib/fleet/clore-image";
@@ -68,19 +68,15 @@ export function asMcpError(err: unknown): never {
 	throw new McpToolError(err instanceof Error ? err.message : String(err), 500);
 }
 
-function appBaseUrl(): string {
-	return (
-		process.env.WORKER_APP_BASE_URL ||
-		process.env.PUBLIC_APP_URL ||
-		process.env.PUBLIC_SITE_URL ||
-		""
-	).replace(/\/$/, "");
+/** The address a rented machine opens this site at. A token goes there with it, so it is surely the site's (lib/site/app-origin.ts). */
+function machineOrigin(): string {
+	const origin = appOrigin({ worker: true, forOthers: true });
+	if (!origin) throw new FleetOpError(new AppOriginUnsetError("a rented machine").message, 500);
+	return origin;
 }
 
 function fixtureUrl(name: string): string {
-	const base = appBaseUrl();
-	if (!base) throw new FleetOpError("WORKER_APP_BASE_URL is not set", 500);
-	return `${base}/fleet-fixtures/${name}`;
+	return `${machineOrigin()}/fleet-fixtures/${name}`;
 }
 
 type ServiceClient = ReturnType<typeof getServiceSupabase>;
@@ -590,6 +586,7 @@ async function occupyAndEnsure(opts: {
 	if (opts.machine.gpuMode === "comfy") {
 		throw new FleetOpError("gpuMode=comfy; Chrome tests cannot start", 409);
 	}
+	const appBaseUrl = machineOrigin();
 	const supabase = getServiceSupabase();
 	const now = Date.now();
 	const occupancy = await loadOccupancy(supabase, now);
@@ -617,7 +614,7 @@ async function occupyAndEnsure(opts: {
 	const authorizeUrl = mintAuthorizeUrl({
 		userId: opts.userId,
 		instanceId: opts.machine.instanceId,
-		appBaseUrl: appBaseUrl() || "https://invalid.local",
+		appBaseUrl,
 	});
 	if (!authorizeUrl) {
 		throw new FleetOpError("WORKER_TOKEN_SECRET is not configured", 500);
@@ -939,12 +936,7 @@ export async function rentFleetMachine(opts: {
 			400,
 		);
 	}
-	let cfg = parseFleetEnv();
-	if (!cfg.workerAppBaseUrl) {
-		const origin = appOrigin({ worker: true, httpsOnly: true });
-		if (!origin) throw new FleetOpError("Set WORKER_APP_BASE_URL or PUBLIC_APP_URL", 500);
-		cfg = { ...cfg, workerAppBaseUrl: origin };
-	}
+	const cfg = { ...parseFleetEnv(), workerAppBaseUrl: machineOrigin() };
 	if (!cfg.cloreImage) throw new FleetOpError("CLORE_IMAGE is empty", 500);
 	const clore = createCloreClient();
 	if (!clore) throw new FleetOpError("no Clore client (CLORE_API_KEY)", 500);

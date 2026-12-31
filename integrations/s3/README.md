@@ -70,7 +70,7 @@ What the bucket needs:
   through a presigned address (no key reaches the tab or a box):
 
   ```json
-  [{ "AllowedOrigins": ["https://www.actioneditor.com"], "AllowedMethods": ["PUT"], "AllowedHeaders": ["*"] }]
+  [{ "AllowedOrigins": ["https://<this site's address>"], "AllowedMethods": ["PUT"], "AllowedHeaders": ["*"] }]
   ```
 
   Without it the browser refuses the upload, the export is saved to account storage instead, and

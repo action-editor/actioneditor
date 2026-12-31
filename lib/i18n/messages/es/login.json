@@ -46,7 +46,8 @@
 		"havePassword": "¿Ya tienes una contraseña?",
 		"noPasswordYet": "¿Aún no tienes contraseña?",
 		"emailCodeInstead": "Envíame un código",
-		"confirmBody": "Abre el enlace de ese correo para terminar. ¿Ya lo confirmaste?"
+		"confirmBody": "Escribe el código de ese correo para terminar. Si el correo trae un enlace, también puedes abrirlo.",
+		"alreadyConfirmed": "¿Ya lo confirmaste?"
 	},
 	"desktopSite": {
 		"label": "Sitio en el que iniciar sesión",

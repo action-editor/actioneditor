@@ -10,6 +10,7 @@ import {
 } from "../lib/payments/prepaid-reminder";
 import type { PaymentSubscriptionRow } from "../lib/payments/status";
 import { STARTER_PRODUCT_ID, TEAM_PRODUCT_ID } from "../lib/plan/grants";
+import { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } from "../lib/site/settings";
 
 // Links are built on this install's own address (lib/site/app-origin.ts).
 process.env.PUBLIC_APP_URL ||= "https://app.example.com";
@@ -133,6 +134,17 @@ test("the email says when, why, how much and where to pay", () => {
 	const last = buildPrepaidReminderEmail({ ...base, days: 0, periodEnd: new Date(inDays(0.4)) });
 	assert.equal(last.subject, "Your Action Editor plan ends today");
 	assert.doesNotMatch(last.text, /lose no days/);
+
+	// A site with a name of its own (/admin → Site) sells its own plan.
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, name: "Brand Videos" });
+	try {
+		const own = buildPrepaidReminderEmail({ ...base, days: 7, periodEnd: new Date(inDays(7)) });
+		assert.equal(own.subject, "Your Brand Videos plan ends in 7 days");
+		assert.equal(buildPrepaidReminderEmail({ ...base, days: 3, planName: "Team", periodEnd: new Date(inDays(3)) }).subject, "Your Brand Videos Team plan ends in 3 days");
+		assert.doesNotMatch(`${own.text}${own.html}`, /Action Editor/);
+	} finally {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
+	}
 
 	// A plan whose monthly billing was stopped (a won dispute): no "pays a month at a time".
 	const stopped = buildPrepaidReminderEmail({ ...base, days: 7, methodLabel: "Card", why: "stopped", periodEnd: new Date(inDays(7)) });

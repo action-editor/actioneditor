@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
 	DEFAULT_SITE_ORIGIN,
@@ -40,4 +41,7 @@ test("an Action Editor install is told apart by its descriptor", () => {
 test("the default is Action Editor's own site, shown by host", () => {
 	assert.equal(DEFAULT_SITE_ORIGIN, "https://www.actioneditor.com");
 	assert.equal(siteLabel(DEFAULT_SITE_ORIGIN), "www.actioneditor.com");
+	// An app built for another site carries that site: an installed app has no such variable around it.
+	const build = readFileSync(new URL("../scripts/desktop/build-main.mjs", import.meta.url), "utf8");
+	assert.match(build, /"process\.env\.AE_DESKTOP_DEFAULT_SITE": JSON\.stringify\(process\.env\.AE_DESKTOP_DEFAULT_SITE \?\? ""\)/);
 });

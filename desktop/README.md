@@ -6,7 +6,10 @@ An Electron app with two ways of showing the editor:
   by a local Node server on `http://127.0.0.1:47615`. It is the guest editor
   built with `PUBLIC_DESKTOP=1` and needs no network.
 - **Signed in and online:** the live site, `https://www.actioneditor.com`,
-  loaded in the app's window.
+  loaded in the app's window. A person with an account on another Action Editor
+  site names it on the sign-in screen (**Use another site**), and the app then
+  signs in to that one. `AE_DESKTOP_DEFAULT_SITE=https://video.example.com` when
+  the app is built makes that site the one it starts with.
 
 `src/preload.ts` puts `window.actionEditorDesktop` on both, and on nothing else.
 

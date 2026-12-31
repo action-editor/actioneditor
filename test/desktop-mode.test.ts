@@ -6,13 +6,15 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { actionEditorReturnOrigin, isActionEditorHost, isActionEditorSurface, isLoopbackHost } from "../sites/action-editor/host";
+import { actionEditorReturnOrigin, isActionEditorHost, isActionEditorSurface, isLoopbackHost, siteOwnHosts } from "../sites/action-editor/host";
 import { DESKTOP_DEFAULT_PORT, desktopRequestVerdict } from "../lib/desktop/proxy-rules";
 import {
 	ACTION_EDITOR_SITE,
 	guestSignInHref,
 	isDesktopBuild,
 } from "../lib/editor/session";
+import { setPublicSite } from "../lib/site/public-site";
+import { onSite } from "./helpers/site-setup";
 
 const withEnv = (vars: Record<string, string | undefined>, fn: () => void) => {
 	const prev: Record<string, string | undefined> = {};
@@ -71,6 +73,37 @@ test("with no address named, the site answers as itself on every host it is reac
 	}
 });
 
+test("the address in /admin is the site's too where the install names one; alone it shuts no other host out", async () => {
+	const settings = { address: "https://video.example.com" };
+	await onSite({ settings }, () => {
+		assert.equal(siteOwnHosts(), null);
+		assert.equal(isActionEditorHost("anything.example.net"), true);
+	});
+	await onSite({ env: { PUBLIC_APP_URL: "https://www.example.com" }, settings }, () => {
+		assert.deepEqual(siteOwnHosts()?.sort(), ["example.com", "video.example.com", "www.example.com", "www.video.example.com"]);
+		assert.equal(actionEditorReturnOrigin("https://video.example.com/x", "production"), "https://video.example.com");
+		assert.equal(isActionEditorHost("other.example.org"), false);
+	});
+});
+
+test("in the browser the hosts are the ones the server gave the page, not the ones the build was made with", () => {
+	const browser = globalThis as { window?: unknown };
+	const page = { origin: null, name: "Action Editor", supportEmail: null };
+	withEnv(ADDRESS, () => {
+		browser.window = {};
+		try {
+			setPublicSite({ ...page, hosts: ["video.example.com"] });
+			assert.equal(isActionEditorHost("video.example.com"), true);
+			assert.equal(isActionEditorHost("www.example.com"), false);
+			setPublicSite({ ...page, hosts: null });
+			assert.equal(isActionEditorHost("anything.example.net"), true);
+		} finally {
+			delete browser.window;
+			setPublicSite({ ...page, hosts: null });
+		}
+	});
+});
+
 test("outside production a loopback host is the editor without ?site=; other hosts still need it", () => {
 	withEnv({ ...ADDRESS, PUBLIC_DESKTOP: undefined, ACTION_EDITOR_ANY_HOST: undefined }, () => {
 		for (const host of ["localhost:3000", "localhost", "127.0.0.1:3100", "[::1]:3000", "app.localhost:3000"]) {
@@ -93,6 +126,16 @@ test("sign-in from the bundled copy goes to the live site, without the local pro
 		assert.equal(url.searchParams.get("next"), "/app");
 		assert.equal(href.includes("local_abc"), false);
 		assert.equal(new URL(guestSignInHref({ next: "/app?upgrade=1" })).searchParams.get("next"), "/app?upgrade=1");
+		// The person chose another site on the app's sign-in screen: that site signs them in.
+		const page = globalThis as { window?: unknown };
+		const before = page.window;
+		page.window = { actionEditorDesktop: { site: { current: "https://video.example.com", default: ACTION_EDITOR_SITE } } };
+		try {
+			assert.equal(new URL(guestSignInHref()).origin, "https://video.example.com");
+		} finally {
+			if (before === undefined) delete page.window;
+			else page.window = before;
+		}
 	});
 	withEnv({ PUBLIC_DESKTOP: undefined }, () => {
 		assert.equal(guestSignInHref({ localProjectId: "local_abc" }).startsWith("/login?"), true);

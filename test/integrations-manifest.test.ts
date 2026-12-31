@@ -38,6 +38,8 @@ test("every folder under integrations/ is in the list, and every manifest has it
 		for (const file of ["manifest.ts", "index.ts", "README.md"]) {
 			assert.ok(existsSync(join(root, "integrations", m.id, file)), `integrations/${m.id}/${file}`);
 		}
+		// Its reader sets up a site of his own: an address to enter somewhere is that site's, never the project's.
+		assert.doesNotMatch(read(`integrations/${m.id}/README.md`), /https:\/\/(www\.)?actioneditor\.com/, `integrations/${m.id}/README.md`);
 	}
 });
 

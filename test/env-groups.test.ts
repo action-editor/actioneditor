@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { applyEnvDefaults } from "../lib/env/defaults";
+import { readFileSync } from "node:fs";
+import { applyEnvDefaults, publicEnvAtBuild } from "../lib/env/defaults";
 import { envGroups, expandEnvGroups, groupNameFor } from "../lib/env/groups";
 import { publicEnvScript, publicEnvSnapshot } from "../lib/env/public-env";
 
@@ -63,6 +64,19 @@ const groups = new Map([
 	const env: Record<string, string | undefined> = { A: "own", B: "" };
 	assert.deepEqual(applyEnvDefaults(env, { A: "d", B: "d", C: "d" }), ["B", "C"]);
 	assert.deepEqual(env, { A: "own", B: "d", C: "d" });
+}
+
+// What a build writes into the browser's code is what the server fills in as it starts: a plain `pnpm build` shows what
+// the Docker image does (the link for an AI app on this computer).
+{
+	const env = { SECRET: "x", PUBLIC_APP_URL: "https://a.example", PUBLIC_AGENT_BRIDGE: "" };
+	const built = publicEnvAtBuild(env);
+	assert.deepEqual(built, { PUBLIC_APP_URL: "https://a.example", PUBLIC_AGENT_BRIDGE: "1", PUBLIC_AGENT_BRIDGE_PACKAGE: "action-editor-mcp", PUBLIC_APP_NAME: "Action Editor" });
+	const server: Record<string, string | undefined> = { ...env };
+	applyEnvDefaults(server);
+	assert.deepEqual(built, publicEnvSnapshot(server));
+	assert.equal(publicEnvAtBuild({ PUBLIC_AGENT_BRIDGE: "0" }).PUBLIC_AGENT_BRIDGE, "0", "the install's own value stays");
+	assert.match(readFileSync("vite.config.mts", "utf8"), /const builtPublic = publicEnvAtBuild\(process\.env\);/);
 }
 
 // Only public names reach the page, and a value cannot close the script tag.

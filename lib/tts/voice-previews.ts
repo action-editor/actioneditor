@@ -8,6 +8,9 @@
  * ai_list_voices and the editor's voice picker can link a preview WITHOUT a
  * per-request browser round-trip.
  *
+ * They are the Action Editor project's own files: every site plays them from there and keeps no copy, as
+ * docs/developers/run-your-own-site.md ("What runs where") tells the owner of a site.
+ *
  * Last regenerated 2026-11-25 with the "This is a test of …" line.
  * To regenerate: call ai_preview_voice with all voice ids (no `text`, so each
  * uses its localized default) via a signed-in browser tab, then replace the map

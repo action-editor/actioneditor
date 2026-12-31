@@ -9,7 +9,7 @@ import { salesPageColumnMissing } from "@/lib/access/sales";
 import { SALES_PAGE_MAX } from "@/lib/access/types";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import type { DirectUploadAddress } from "@/lib/storage/direct-upload";
-import { appOrigin, connectionWriter } from "@/lib/storage/output-destination";
+import { connectionWriter, uploadPageOrigin } from "@/lib/storage/output-destination";
 import { destinationConnections } from "@/lib/storage/connections";
 import { COURSE_COLORS, defaultLessonAccess, LESSON_KINDS, type LessonVideo, parseLessonVideo, parseTourSteps } from "./types";
 
@@ -202,7 +202,7 @@ export async function lessonVideoUpload(
 	// by its id, so without this it answered "That Google Drive folder is not set up".
 	const location = await got.writer.checkWrite(got.creds, parsed.location);
 	// The origin is for a storage whose upload address must name the page that sends the file (Drive).
-	const direct = await got.writer.directUpload(got.creds, location, { name: `${lessonId}-${Date.now()}-${name}`, contentType, origin: appOrigin() });
+	const direct = await got.writer.directUpload(got.creds, location, { name: `${lessonId}-${Date.now()}-${name}`, contentType, origin: uploadPageOrigin() });
 	// Whatever shape the storage offers (a PUT, a form, Hugging Face's chunked upload): the tab sends it with sendDirectUpload.
 	return {
 		upload: { upload_url: direct.url, upload_method: direct.method, upload_headers: direct.headers, ...(direct.form ? { upload_form: direct.form } : {}) },

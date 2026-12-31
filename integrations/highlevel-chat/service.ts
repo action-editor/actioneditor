@@ -10,6 +10,7 @@ import { isPlaceholderAuthEmail } from "@/lib/auth/app-user";
 import { sendEmail } from "@/lib/email/send";
 import { getEntitlements } from "@/lib/plan/entitlements-read";
 import { appOrigin } from "@/lib/site/app-origin";
+import { siteName } from "@/lib/site/name";
 import { sharedGhlLocationId, siteSettings } from "@/lib/site/settings";
 import {
 	type SupportAccess,
@@ -207,8 +208,8 @@ async function emailReply(supabase: SupabaseClient, userId: string, messageId: s
 		const { data: user } = await supabase.from("users").select("email").eq("id", userId).maybeSingle();
 		const to = (user as { email?: string | null } | null)?.email?.trim();
 		if (!to || isPlaceholderAuthEmail(to)) return;
-		const site = siteSettings().name ?? "Action Editor";
-		const origin = appOrigin();
+		const site = siteName();
+		const origin = appOrigin({ forOthers: true });
 		const link = origin ? `${origin}/app` : null;
 		const escaped = body.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/\n/g, "<br>");
 		const sent = await sendEmail({

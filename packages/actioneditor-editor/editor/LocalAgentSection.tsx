@@ -254,10 +254,10 @@ function BrowserAgentSection({ guest }: { guest: boolean }) {
 						<>
 							<p className="mt-3 text-11px font-semibold text-text-secondary">{t("browser.step1")}</p>
 							<p className="mt-1 text-11px text-text-muted">{t("setupSteps.bridge.claudeDesktop")}</p>
-							<CopyBlock text={bridgeConfigJson(BRIDGE_PACKAGE)} label={t("copyConfig")} />
+							<CopyBlock text={bridgeConfigJson(BRIDGE_PACKAGE, window.location.origin)} label={t("copyConfig")} />
 							<p className="mt-1.5 text-11px text-text-muted">{t("setupSteps.bridge.cursor")}</p>
 							<p className="mt-1.5 text-11px text-text-muted">{t("setupSteps.bridge.claudeCode")}</p>
-							<CopyBlock text={bridgeClaudeCodeCommand(BRIDGE_PACKAGE)} label={t("copyCommand")} />
+							<CopyBlock text={bridgeClaudeCodeCommand(BRIDGE_PACKAGE, window.location.origin)} label={t("copyCommand")} />
 							<p className="mt-3 text-11px font-semibold text-text-secondary">{t("browser.step2")}</p>
 							<p className="mt-1 text-11px text-text-muted">
 								{t("browser.sayConnect")}

@@ -15,14 +15,18 @@ function normalizeHost(host: string): string {
 }
 
 /**
- * The hosts the site's own address names, with and without `www.`: the build's
- * (`PUBLIC_APP_URL`, `PUBLIC_SITE_URL`), the owner's (/admin → Site → Address), or on a page
- * the one the server handed it (lib/site/public-site.ts). Null: nothing names an address.
+ * The only hosts that are the site, where the install's settings name its address
+ * (`PUBLIC_APP_URL`, `PUBLIC_SITE_URL`): those and the owner's (/admin → Site → Address), each with
+ * and without `www.`. Null when those settings name none: the site is itself on every host it is
+ * reached on, whatever address the owner entered for its links. A page has the answer from the
+ * server (lib/site/public-site.ts), whose settings may be newer than the build.
  */
 export function siteOwnHosts(): string[] | null {
-	const named = [process.env.PUBLIC_APP_URL, process.env.PUBLIC_SITE_URL, siteSettings().address, typeof window === "undefined" ? null : publicSite().origin];
+	if (typeof window !== "undefined") return publicSite().hosts;
+	const set = [process.env.PUBLIC_APP_URL, process.env.PUBLIC_SITE_URL].filter((value) => value?.trim());
+	if (!set.length) return null;
 	const hosts = new Set<string>();
-	for (const raw of named) {
+	for (const raw of [...set, siteSettings().address]) {
 		const value = raw?.trim();
 		if (!value) continue;
 		try {
@@ -34,16 +38,12 @@ export function siteOwnHosts(): string[] | null {
 	return hosts.size ? [...hosts] : null;
 }
 
-/**
- * Whether a host is the site itself. With an address set, that address's host. With none, every
- * host the app is reached on, except the domains that only forward here (`forwardHosts`).
- */
+/** Whether a host is the site itself: one of {@link siteOwnHosts}, or any where those are not limited. */
 export function isActionEditorHost(host: string): boolean {
 	const normalized = normalizeHost(host);
 	if (!normalized) return false;
 	const own = siteOwnHosts();
-	if (own) return own.includes(normalized);
-	return !siteSettings().forwardHosts.includes(normalized);
+	return !own || own.includes(normalized);
 }
 
 /**

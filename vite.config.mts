@@ -7,6 +7,7 @@ import { tanstackStart } from "@tanstack/react-start/plugin/vite";
 import viteReact from "@vitejs/plugin-react";
 import { nitro } from "nitro/vite";
 import { defineConfig, loadEnv, type Plugin } from "vite";
+import { publicEnvAtBuild } from "./lib/env/defaults";
 import { PUBLIC_ENV_GLOBAL } from "./lib/env/public-env";
 import { vendoredWasm } from "./lib/build/vite-vendored-wasm";
 import { browserOnlyCode } from "./src/web/vite-browser-only";
@@ -190,10 +191,7 @@ export default defineConfig(({ mode }) => {
 
 	// Browser code reads `process.env.PUBLIC_*`: each is written into the
 	// bundle. Any other `process.env.X` in the browser is undefined, as before.
-	const builtPublic: Record<string, string> = {};
-	for (const [key, value] of Object.entries(process.env)) {
-		if (key.startsWith("PUBLIC_") && value !== undefined) builtPublic[key] = value;
-	}
+	const builtPublic = publicEnvAtBuild(process.env);
 	const publicEnv: Record<string, string> = { "process.env": "{}" };
 	for (const [key, value] of Object.entries(builtPublic)) publicEnv[`process.env.${key}`] = JSON.stringify(value);
 	// A host whose settings reach the server but not the build (HighLevel AI

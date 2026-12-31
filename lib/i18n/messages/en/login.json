@@ -46,7 +46,8 @@
 		"havePassword": "Already have a password?",
 		"noPasswordYet": "No password yet?",
 		"emailCodeInstead": "Email me a code instead",
-		"confirmBody": "Open the link in that email to finish. Already confirmed?"
+		"confirmBody": "Enter the code from that email to finish. If the email has a link, you can open the link instead.",
+		"alreadyConfirmed": "Already confirmed?"
 	},
 	"desktopSite": {
 		"label": "Site to sign in to",

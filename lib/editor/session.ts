@@ -9,6 +9,7 @@
  * instead of an upgrade prompt (see `requestSignup` in lib/plan/upgrade-offers.ts).
  */
 
+import { desktopBridge } from "../desktop/bridge";
 import { PROJECT_HOME } from "../site/project-home";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import { setEditorHost } from "@/packages/editor-host";
@@ -47,7 +48,7 @@ export function isGuestSession(): boolean {
 	return sessionMode === "guest";
 }
 
-/** The public site: where the desktop app sends someone for anything that needs an account. */
+/** The public site: where the Claude artifact sends someone, and the desktop app until the person chose another site. */
 export const ACTION_EDITOR_SITE = PROJECT_HOME;
 
 /**
@@ -153,12 +154,12 @@ export function guestSignInHref(
 		next: opts.next ?? signInNextPath(opts.localProjectId),
 		site: "action-editor",
 	});
-	// The bundled desktop copy has no login of its own: the live site signs
-	// people in, in the same window. A project on this computer is not in that
-	// site's browser storage, so the hand-off to offer it is left out.
+	// The bundled desktop copy has no login of its own: the site the app signs
+	// in to does it, in the same window. A project on this computer is not in
+	// that site's browser storage, so the hand-off to offer it is left out.
 	if (isDesktopBuild()) {
 		const online = new URLSearchParams({ next: opts.next ?? "/app", site: "action-editor" });
-		return `${ACTION_EDITOR_SITE}/login?${online}`;
+		return `${desktopBridge()?.site?.current ?? ACTION_EDITOR_SITE}/login?${online}`;
 	}
 	return `/login?${params}`;
 }

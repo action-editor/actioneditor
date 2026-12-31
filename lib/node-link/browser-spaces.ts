@@ -19,6 +19,8 @@
  */
 
 import { libraryTextText } from "@/lib/i18n/page-text";
+import { isProjectHome } from "@/lib/site/project-home";
+import { publicSiteOrigin } from "@/lib/site/public-site";
 import { NodeClient, NodeLinkError } from "./client";
 import { encodeNodeKey, formatTrustedKey } from "./env-keys";
 import { generateIdentity, type NodeIdentity, nodeIdOf } from "./identity";
@@ -48,6 +50,16 @@ const ORDER_KEY = "ae.node-link.order";
 
 /** The public Space people duplicate (docs/own-cloud-machines.md). */
 export const EDITOR_SPACE_TO_DUPLICATE = "https://huggingface.co/spaces/actioneditor/action-editor-worker";
+
+/**
+ * This site's address, for a person who sets up that Space or a Modal app by hand: their image is built for the
+ * project's own site, so a copy that is not told another address sends the person's key there and opens the editor
+ * there. Null on the project's site.
+ */
+export function siteToSetByHand(): string | null {
+	const site = publicSiteOrigin();
+	return isProjectHome(site) ? null : site;
+}
 
 export interface LinkedSpace {
 	/** https://<user>-<space>.hf.space */

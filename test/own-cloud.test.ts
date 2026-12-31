@@ -1,7 +1,13 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { createServer } from "node:http";
+import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import ReactModule, { createElement, type ReactElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { IntlProvider } from "use-intl";
 import { ownersHeldToDedicated } from "../lib/fleet/dedicated";
 import {
 	holdArgs,
@@ -24,6 +30,14 @@ import {
 import { OWN_MACHINE_STARTING, ownCloudControlTargets, ownCloudRunnerKind, ownCloudRunpodEnv, startOwnCloudControl } from "../lib/fleet/own-cloud";
 import { RunpodClient, runpodNeedsStart } from "../lib/fleet/providers/runpod";
 import type { MachineView } from "../lib/fleet/types";
+import { LOCALES } from "../lib/i18n/locales";
+import { publicSite, setPublicSite } from "../lib/site/public-site";
+import { ACCOUNT_EDITOR_HOST, setEditorHost } from "../packages/editor-host";
+import { mount } from "./helpers/dom";
+import { installMemoryIndexedDb } from "./helpers/memory-indexeddb";
+
+// tsx compiles packages/actioneditor-editor with the classic JSX transform, which calls the global React.
+(globalThis as Record<string, unknown>).React = ReactModule;
 
 const NOW = 1_800_000_000_000;
 
@@ -133,7 +147,7 @@ test("RunPod pod env is the editor box env plus stop-when-idle, with no RunPod k
 		instanceId: "runpod-u1",
 		controlToken: "tok",
 		idleMinutes: 20,
-		env: { WORKER_APP_BASE_URL: "https://www.actioneditor.com" },
+		env: { WORKER_APP_BASE_URL: "https://www.actioneditor.com", WORKER_TOKEN_SECRET: "worker-secret-for-tests" },
 	});
 	assert.equal(env.WORKER_IMAGE_FAMILY, "browser-editor");
 	assert.equal(env.WORKER_INSTANCE_ID, "runpod-u1");
@@ -330,7 +344,7 @@ test("an export too large for the tab goes to the person's own machine before an
 
 test("with no editor up, an edit, a render or a session start is held for the person's own machine, which is woken", () => {
 	const relay = readFileSync(join(process.cwd(), "lib/mcp/relay.ts"), "utf8");
-	// An edit or render with no tab open: the ready-editor pin first, then the own machine's hold.
+	// An edit or render with no tab open: the ready-editor pin first, then the own machine's hold (first with no plan for ours).
 	assert.match(
 		relay,
 		/readyBrowserEditor\(machines\.filter\(proven\), now\);\n\tif \(!editor\) \{[\s\S]{0,400}?const own = await holdForOwnCloud\(supabase, \{ userId: opts\.userId, tool: opts\.tool, args: opts\.args \?\? \{\} \}\)\.catch\(\(\) => null\);\n\t\tif \(!own \|\| typeof own\.args\.__instanceId !== "string"\) return null;[\s\S]{0,260}?return enqueueForWorker\(supabase, \{ \.\.\.opts, args: own\.args \}/,
@@ -442,4 +456,106 @@ test("a job sent to the person's own cloud machine goes there, whatever box thei
 	assert.equal(other.instanceId, "clore-1");
 	assert.equal(other.args[OWN_CLOUD_WAIT_ARG], undefined);
 	assert.match(other.note, /^Queued on the cloud render worker/);
+});
+
+/** The steps for a machine made by hand, as a person on this site reads them. */
+const handSteps = (locale: string, element: ReactElement) =>
+	createElement(IntlProvider, { locale, timeZone: "UTC", messages: { ownCloud: JSON.parse(readFileSync(new URL(`../lib/i18n/messages/${locale}/ownCloud.json`, import.meta.url), "utf8")) }, onError: (e: Error) => { throw e; } } as never, element);
+const onSite = (origin: string | null) => setPublicSite({ ...publicSite(), origin });
+
+test("a Space or Modal app made by hand on another site is told that site's address, before its key", async () => {
+	const { OwnCloudPanel } = await import("../packages/actioneditor-editor/editor/settings/OwnCloudPanel");
+	const steps = (origin: string, locale = "en") => {
+		onSite(origin);
+		return renderToStaticMarkup(handSteps(locale, createElement(OwnCloudPanel))).replaceAll("&#x27;", "'");
+	};
+	try {
+		for (const locale of LOCALES) {
+			const html = steps("https://video.example.com", locale);
+			const [address, key, modal] = ["AE_APP_URL</p>", "https://video.example.com</code>", "AE_APP_URL=https://video.example.com</code>"].map((words) => html.indexOf(words));
+			assert.ok(address > 0 && key > address, locale);
+			assert.ok(html.lastIndexOf("AE_API_KEY") > key && modal > html.lastIndexOf("AE_API_KEY"), locale);
+			assert.equal(html.match(/www\.actioneditor\.com/g)?.length, 2, `${locale}: where the key goes without it, for each of the two`);
+		}
+		assert.match(steps("https://video.example.com"), /If Hugging Face asks for AE_API_KEY while you duplicate the Space, leave it empty for now\..*Then add a secret named AE_API_KEY with an API key of this site/s);
+		// A site on this computer too: the machine cannot reach it, but it does not send the key to somebody else's either.
+		assert.match(steps("http://localhost:3000"), /<code[^>]*>http:\/\/localhost:3000<\/code>/);
+		// On the project's own site the image knows its address, and the steps are as they were.
+		const home = steps("https://www.actioneditor.com");
+		assert.doesNotMatch(home, /AE_APP_URL|<code/);
+		assert.match(home, /When Hugging Face asks, add a secret named AE_API_KEY with an Action Editor API key \(Settings → Connect AI apps\)\./);
+	} finally {
+		onSite(null);
+	}
+});
+
+test("a guest's own Space is told whose editor to open, on every site but the project's", async (t) => {
+	installMemoryIndexedDb();
+	const { OwnSpacePanel } = await import("../packages/actioneditor-editor/editor/settings/OwnSpacePanel");
+	setEditorHost({ ...ACCOUNT_EDITOR_HOST, compute: { cloud: false } });
+	t.after(() => {
+		setEditorHost(ACCOUNT_EDITOR_HOST);
+		onSite(null);
+	});
+	const three = ["Variable: AE_NODE_MODE", "Secret: AE_NODE_KEY", "Variable: AE_TRUSTED_KEYS"];
+	for (const [origin, words, more] of [
+		["https://video.example.com", "add these four", ["Variable: AE_APP_URL"]],
+		["https://www.actioneditor.com", "add these three", []],
+		// A Space cannot open a site on this computer, and keeps the editor its image names.
+		["http://localhost:3000", "add these three", []],
+	] as const)
+		await t.test(origin, async (t) => {
+			onSite(origin);
+			const page = await mount(t, handSteps("en", createElement(OwnSpacePanel)));
+			assert.ok(page.root.textContent?.includes(words));
+			await page.press(page.button("Make the keys"));
+			// The last field, for another computer, is folded away below them.
+			const lines = [...page.root.querySelectorAll("code")].map((code) => [code.closest("div")?.previousElementSibling?.textContent, code.textContent]);
+			assert.deepEqual(lines.slice(0, 3 + more.length).map(([label]) => label), [...three, ...more]);
+			if (more.length) assert.equal(lines[3][1], origin);
+		});
+});
+
+test("the Space's own page says where it sends the key, and what to do for a site with another address", async () => {
+	const asked: string[] = [];
+	const site = createServer((req, res) => {
+		asked.push(`${req.url} ${req.headers.authorization}`);
+		res.writeHead(401).end();
+	}).listen(0, "127.0.0.1");
+	const free = createServer().listen(0, "127.0.0.1");
+	await Promise.all([site, free].map((s) => new Promise((up) => (s.listening ? up(null) : s.once("listening", up)))));
+	const [address, port] = [`http://127.0.0.1:${(site.address() as AddressInfo).port}`, (free.address() as AddressInfo).port];
+	await new Promise((closed) => free.close(closed));
+	/** What the Space's address shows, started with these settings. */
+	const page = async (env: Record<string, string>) => {
+		const space = spawn("sh", [join(import.meta.dirname, "../workers/browser-editor-space/entry.sh")], { env: { PATH: process.env.PATH, PORT: String(port), AE_APP_URL: address, ...env } as never, stdio: "ignore" });
+		try {
+			for (let tries = 0; tries < 400; tries++) {
+				const answer = await fetch(`http://127.0.0.1:${port}/`).catch(() => null);
+				if (answer) return await answer.text();
+				await new Promise((later) => setTimeout(later, 50));
+			}
+			return assert.fail("the page did not come up");
+		} finally {
+			const gone = new Promise((exit) => space.once("exit", exit));
+			space.kill();
+			await gone;
+		}
+	};
+	try {
+		const setup = await page({});
+		assert.ok(setup.includes(`Your copy sends the key to <code>${address}</code>. If your Action Editor site has another address, first open Settings in your copy and add a variable named <code>AE_APP_URL</code>`));
+		assert.ok(setup.indexOf("AE_APP_URL") < setup.indexOf("AE_API_KEY"), "the address before the key");
+		assert.deepEqual(asked, []);
+		assert.equal(await page({ AE_API_KEY: "ec_example" }), `${address} did not accept this machine. If your Action Editor site has another address, set it as the variable AE_APP_URL. Then make a new API key on your site, set it as the secret AE_API_KEY, and restart.\n`);
+		assert.deepEqual(asked, ["/api/worker/own-cloud-link Bearer ec_example"]);
+	} finally {
+		site.close();
+	}
+});
+
+test("the steps outside the site name the address too, before the key", () => {
+	const read = (path: string) => readFileSync(new URL(`../workers/${path}`, import.meta.url), "utf8");
+	assert.match(read("browser-editor-modal/app.py"), /modal secret create action-editor AE_APP_URL=<[^>]+> AE_API_KEY=<[^>]+> WAKE_SECRET=</);
+	assert.match(read("browser-editor-space/hf-space/README.md"), /If your Action Editor site is not www\.actioneditor\.com, leave `AE_API_KEY` empty while you duplicate\. First add a variable, then the secret:\n\n- `AE_APP_URL`/);
 });

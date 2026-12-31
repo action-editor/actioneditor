@@ -11,5 +11,6 @@ export {
 	guestEditorEnabled,
 	isActionEditorHost,
 	isActionEditorSurface,
+	siteOwnHosts,
 } from "./action-editor/host";
 export { site } from "./action-editor/site";

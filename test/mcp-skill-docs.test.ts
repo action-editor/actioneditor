@@ -10,12 +10,14 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { extractMarkdownSection } from "../lib/mcp/markdown-loader";
+import { extractMarkdownSection, MCP_DOCS, readMcpDocMarkdown } from "../lib/mcp/markdown-loader";
 import { ALL_TOOLS, getTool, listToolDescriptors } from "../lib/mcp/registry";
 import { readResource } from "../lib/mcp/resources";
 import { KIND_DEFS, KIND_BY_SLUG } from "../lib/template/components/catalog";
+import { withAskedOrigin } from "../lib/site/app-origin";
 import { SERVER_COPY_MAX_BYTES } from "../lib/util/url-bytes";
 import { BUNDLE_FEATURE, FIRST_BOOT_BACKGROUND_ORDER } from "../workers/ai-image-video/src/stack-plan.mjs";
+import { onSite } from "./helpers/site-setup";
 
 const doc = (slug: string) => readFileSync(join(process.cwd(), "docs/mcp", `${slug}.md`), "utf8");
 const read = (uri: string) => readResource(uri).contents[0].text ?? "";
@@ -45,6 +47,23 @@ test("a #fragment matches an exact anchor first, then a whole-word prefix, never
 	assert.match(schedule, /^## Schedule\n/, "tool-reference#schedule is the Schedule section");
 	const miss = read("action-editor://skills/overview#x");
 	assert.ok(miss.startsWith("<!-- no section"), "an unknown fragment lists the sections, not a random match");
+});
+
+test("the guide gives the address of the site it is read on, on its pages and to an AI app", async () => {
+	const own = (site: string) => {
+		for (const { slug, resourceUri: uri } of MCP_DOCS) {
+			assert.doesNotMatch(readMcpDocMarkdown(slug), /https:\/\/www\.actioneditor\.com/, `${slug} page`);
+			assert.doesNotMatch(read(uri), /https:\/\/www\.actioneditor\.com/, uri);
+		}
+		for (const text of [readMcpDocMarkdown("overview"), read("action-editor://skills/overview")]) {
+			assert.ok(text.includes(`Endpoint: \`${site}/api/mcp\``), "the address to connect to");
+			assert.ok(text.includes(`"--origin", "${site}"`), "the bridge opens this site");
+		}
+		assert.ok(read("action-editor://skills/chatgpt-setup").includes(`\`${site}/api/mcp?key=`));
+	};
+	await onSite({ env: { PUBLIC_APP_URL: "https://video.example.com" } }, () => own("https://video.example.com"));
+	await onSite({ settings: { address: "https://video.example.com" } }, () => withAskedOrigin("https://evil.example", () => own("https://video.example.com")));
+	await onSite({}, () => withAskedOrigin("https://asked.example", () => own("https://asked.example")));
 });
 
 test("overview: the guided and full catalog sizes match the registry", () => {

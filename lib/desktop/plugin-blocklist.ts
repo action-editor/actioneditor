@@ -1,9 +1,10 @@
 /**
- * The block list: a small file on our
- * site, `public/desktop/plugin-blocklist.json`, that names plugins and tool
- * servers the desktop app must not run. Until installers are signed and the
- * app can update itself it is the only way to stop a bad plugin on other
- * people's computers.
+ * The block list: a small file of the Action Editor project,
+ * `lib/desktop/plugin-blocklist.json`, that names plugins and tool servers no
+ * editor may run. Every site gives it out at {@link PLUGIN_BLOCKLIST_PATH}
+ * (lib/site/project-blocklist.ts keeps it as the project's site has it). Until
+ * installers are signed and the app can update itself it is the only way to
+ * stop a bad plugin on other people's computers.
  *
  *   {
  *     "version": 1,

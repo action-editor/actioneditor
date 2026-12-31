@@ -34,7 +34,7 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { signState, verifyState } from "@/lib/ghl/sso";
-import { appOrigin, connectionWriter, type DestinationRole, outputFileUrl, outputToken, resolveOutputDestination } from "@/lib/storage/output-destination";
+import { connectionWriter, type DestinationRole, outputFileUrl, outputToken, resolveOutputDestination, uploadPageOrigin } from "@/lib/storage/output-destination";
 import type { DirectUploadForm, StorageLocation, StorageObjectRef, StorageWriter, WriterCredentials } from "@/lib/storage/providers/writer";
 import { VECTOR_COPY_MAX_CHARS, VECTOR_COPY_MAX_ROWS } from "./vector-copy";
 
@@ -146,7 +146,7 @@ export async function offerVectorCopy(supabase: SupabaseClient, userId: string, 
 		const up = await place.writer.directUpload(place.creds, place.location, {
 			name: await nameOf(address),
 			contentType: "application/json",
-			origin: (deps.origin ?? appOrigin)(),
+			origin: (deps.origin ?? uploadPageOrigin)(),
 		});
 		const ticket: Ticket = { vc: 1, u: userId, p: address.provider, f: address.fileId, sp: place.provider, c: place.connectionId, r: up.ref, e: (deps.now?.() ?? new Date()).getTime() + TICKET_MS };
 		return {

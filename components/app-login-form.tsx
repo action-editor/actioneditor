@@ -193,6 +193,7 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 			}
 			if (data.pending === "confirm_email") {
 				setNotice(t("confirmEmail"));
+				setCode("");
 				setStage("confirm");
 				return;
 			}
@@ -311,8 +312,9 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 				</form>
 			) : null}
 
-			{stage === "code" ? (
+			{stage === "code" || stage === "confirm" ? (
 				<form onSubmit={verifyCode}>
+					{stage === "confirm" ? <p className={`mb-4 text-2 ${text}`}>{t("confirmBody")}</p> : null}
 					<div className="mb-4">
 						<label htmlFor={ids.code} className={`block text-2 font-semibold mb-1 ${text}`}>
 							{t("codeLabel")}
@@ -336,24 +338,42 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 					<button type="submit" disabled={busy || code.length < 6} className={primary}>
 						{busy ? t("signingIn") : t("signIn")}
 					</button>
-					<p className={`mt-6 text-2 text-center ${muted}`}>
-						{t("noEmail")}{" "}
-						<button type="button" onClick={sendCode} disabled={busy} className={link}>
-							{t("sendAnother")}
-						</button>
-						{" · "}
-						<button
-							type="button"
-							onClick={() => {
-								setError(null);
-								setNotice(null);
-								setStage("email");
-							}}
-							className={link}
-						>
-							{t("changeEmail")}
-						</button>
-					</p>
+					{stage === "code" ? (
+						<p className={`mt-6 text-2 text-center ${muted}`}>
+							{t("noEmail")}{" "}
+							<button type="button" onClick={sendCode} disabled={busy} className={link}>
+								{t("sendAnother")}
+							</button>
+							{" · "}
+							<button
+								type="button"
+								onClick={() => {
+									setError(null);
+									setNotice(null);
+									setStage("email");
+								}}
+								className={link}
+							>
+								{t("changeEmail")}
+							</button>
+						</p>
+					) : (
+						<p className={`mt-6 text-2 text-center ${muted}`}>
+							{t("alreadyConfirmed")}{" "}
+							<button
+								type="button"
+								onClick={() => {
+									setError(null);
+									setNotice(null);
+									setCreateAccount(false);
+									setStage("password");
+								}}
+								className={link}
+							>
+								{t("signIn")}
+							</button>
+						</p>
+					)}
 				</form>
 			) : null}
 
@@ -409,24 +429,6 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 						</button>
 					</p>
 				</form>
-			) : null}
-
-			{stage === "confirm" ? (
-				<p className={`text-2 text-center ${muted}`}>
-					{t("confirmBody")}{" "}
-					<button
-						type="button"
-						onClick={() => {
-							setError(null);
-							setNotice(null);
-							setCreateAccount(false);
-							setStage("password");
-						}}
-						className={link}
-					>
-						{t("signIn")}
-					</button>
-				</p>
 			) : null}
 
 			<DesktopSiteChooser />

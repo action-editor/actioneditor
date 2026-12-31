@@ -344,8 +344,8 @@ export interface SiteSettings {
 	links: SiteLinks | null;
 	/**
 	 * This site's own public address (`https://www.example.com`): what links that leave the app,
-	 * emails and forwarded domains point at (lib/site/app-origin.ts). Null: the address the build
-	 * names (`PUBLIC_APP_URL`), else the one each request came in on.
+	 * emails and forwarded domains point at (lib/site/app-origin.ts). `PUBLIC_APP_URL` comes before
+	 * it. With neither: the address each request came in on.
 	 */
 	address: string | null;
 	/**
@@ -483,7 +483,8 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 		case "name": {
 			if (raw === null) return ok(null);
 			if (typeof raw !== "string") return undefined;
-			const v = raw.trim().slice(0, 80);
+			// One line: it also stands in the subject and the sender of emails.
+			const v = raw.replace(/[\s\p{Cc}]+/gu, " ").trim().slice(0, 80);
 			return ok(v || null);
 		}
 		case "signups":

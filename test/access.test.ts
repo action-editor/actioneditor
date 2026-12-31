@@ -288,4 +288,7 @@ console.log("access: ok");
 	const no = buildClaimEmail({ productName: "Ads <b>", approved: false, reason: "<script>", url: "https://x.test/claim/a" });
 	assert.ok(no.html.includes("Ads &lt;b&gt;") && no.html.includes("&lt;script&gt;") && !no.html.includes("<script>"));
 	assert.ok(buildClaimNotice({ productName: "A", open: true, reviewUrl: "https://x.test/admin" }).text.includes("have access already"));
+	// No address is surely the site's: it links nowhere and says where to look.
+	const noLink = buildClaimNotice({ productName: "A", open: false, reviewUrl: null });
+	assert.ok(noLink.text.includes("open Admin on your site, then Access") && !/href|null/.test(noLink.html + noLink.text));
 }

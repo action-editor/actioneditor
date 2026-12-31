@@ -8,11 +8,13 @@
  *      over what it was built with plus what the install set since;
  *   3. switches every install gets (lib/env/defaults.ts);
  *   4. values worked out from others (derivedEnv), so an install does not
- *      enter them: the site's address from the request, the browser's PayPal
- *      mode from PAYPAL_ENV, the Google button from a Google client.
+ *      enter them: the browser's PayPal mode from PAYPAL_ENV, the Google
+ *      button from a Google client.
  *
  * Cheap and safe to repeat, so it runs on every request: on Workers the
- * environment is only certain once a request has arrived.
+ * environment is only certain once a request has arrived. Nothing of the
+ * request itself goes in here, since all requests share the environment: the
+ * address one came in on is kept with it (lib/site/app-origin.ts).
  */
 
 import { applyEnvDefaults } from "@/lib/env/defaults";
@@ -34,8 +36,6 @@ const filledByDerived = new Map<string, string>();
 
 /**
  * Values an install no longer enters, worked out from what it has:
- *   - PUBLIC_APP_URL: the address this request came in on (an install sets it
- *     only to name one address for every link, such as its own domain);
  *   - PUBLIC_PAYPAL_ENV: PAYPAL_ENV, for the browser's links to PayPal;
  *   - PUBLIC_AUTH_GOOGLE: "1" once a Google client is set (GOOGLE_SIGN_IN_CLIENT_ID
  *     or GOOGLE_DRIVE_CLIENT_ID; lib/auth/google-enabled.ts still checks the secret);
@@ -46,11 +46,9 @@ const filledByDerived = new Map<string, string>();
  */
 export function derivedEnv(
 	env: Record<string, string | undefined>,
-	origin?: string | null,
 	site: Pick<SiteSettings, "hostedPosting" | "hostedPostingUserId"> = siteSettings(),
 ): Record<string, string> {
 	const out: Record<string, string> = {};
-	if (origin && /^https?:\/\/[^/]+$/.test(origin)) out.PUBLIC_APP_URL = origin;
 	const paypal = env.PAYPAL_ENV?.trim();
 	if (paypal) out.PUBLIC_PAYPAL_ENV = paypal;
 	if (env.GOOGLE_SIGN_IN_CLIENT_ID?.trim() || env.GOOGLE_DRIVE_CLIENT_ID?.trim()) out.PUBLIC_AUTH_GOOGLE = "1";
@@ -59,8 +57,8 @@ export function derivedEnv(
 	return out;
 }
 
-function applyDerived(env: Record<string, string | undefined>, origin?: string | null): void {
-	const wanted = derivedEnv(env, origin);
+function applyDerived(env: Record<string, string | undefined>): void {
+	const wanted = derivedEnv(env);
 	for (const [name, value] of Object.entries(wanted)) {
 		const current = env[name];
 		const own = current !== undefined && current !== "" && filledByDerived.get(name) !== current;
@@ -75,7 +73,7 @@ function applyDerived(env: Record<string, string | undefined>, origin?: string |
 	}
 }
 
-export function prepareServerEnv(env: Record<string, string | undefined> = process.env, origin?: string | null): void {
+export function prepareServerEnv(env: Record<string, string | undefined> = process.env): void {
 	groups ??= envGroups();
 	const report = expandEnvGroups(env, groups, filledByGroups);
 	for (const group of report.invalid) warnOnce(`${group}:invalid`, `[env] ${group} is not a JSON object of names and values; it was not used.`);
@@ -86,7 +84,7 @@ export function prepareServerEnv(env: Record<string, string | undefined> = proce
 		if ((env[name] === undefined || env[name] === "") && value) env[name] = value;
 	}
 	applyEnvDefaults(env);
-	applyDerived(env, origin);
+	applyDerived(env);
 }
 
 function warnOnce(key: string, message: string): void {

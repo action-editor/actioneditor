@@ -5,7 +5,7 @@
  *
  *   pnpm exec tsx scripts/highlevel-workflow-modules.ts [https://your.site] [--json]
  *
- * The site defaults to PUBLIC_APP_URL, else https://www.actioneditor.com.
+ * The site defaults to PUBLIC_APP_URL.
  * Admin → Webhooks shows the same list. Every module gets the header X-AE-Workflow-Secret with the value of the
  * site's GHL_WORKFLOW_ACTION_SECRET (not printed: paste it yourself).
  */
@@ -14,7 +14,12 @@ import { workflowModules } from "@/integrations/highlevel-workflows/modules";
 
 const args = process.argv.slice(2);
 const json = args.includes("--json");
-const modules = workflowModules(args.find((a) => a.startsWith("http")) ?? process.env.PUBLIC_APP_URL ?? "https://www.actioneditor.com");
+const address = args.find((a) => a.startsWith("http")) ?? process.env.PUBLIC_APP_URL;
+if (!address) {
+	console.error("Name your site: pnpm exec tsx scripts/highlevel-workflow-modules.ts https://your.site");
+	process.exit(1);
+}
+const modules = workflowModules(address);
 const site = modules.site;
 const header = `${modules.header}: <GHL_WORKFLOW_ACTION_SECRET>`;
 

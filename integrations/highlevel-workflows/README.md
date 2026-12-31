@@ -10,7 +10,7 @@ The 11 triggers and 11 actions, their fields and sample payloads are in `catalog
 with:
 
 ```
-pnpm exec tsx scripts/highlevel-workflow-modules.ts https://www.actioneditor.com [--json]
+pnpm exec tsx scripts/highlevel-workflow-modules.ts https://<your site's address> [--json]
 ```
 
 ## Who runs what (D1, D7, D8)

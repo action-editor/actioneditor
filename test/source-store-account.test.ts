@@ -264,7 +264,7 @@ test("the session cookie is read once the environment is ready: any earlier, a n
 		delete process.env.PUBLIC_SUPABASE_URL;
 		build.__AE_BUILT_PUBLIC_ENV__ = { PUBLIC_SUPABASE_URL: "https://new.supabase.co" };
 		assert.equal(readSessionCookie(cookie), null);
-		prepareServerEnv(process.env, "https://site.test");
+		prepareServerEnv(process.env);
 		assert.equal(readSessionCookie(cookie), "ana");
 	} finally {
 		delete build.__AE_BUILT_PUBLIC_ENV__;
@@ -274,7 +274,7 @@ test("the session cookie is read once the environment is ready: any earlier, a n
 	const server = readFileSync("src/server.ts", "utf8");
 	const answer = server.slice(server.indexOf("async function answer("), server.indexOf("async function route("));
 	const order = [
-		"prepareServerEnv(process.env, url.origin);",
+		"prepareServerEnv(process.env);",
 		"await refreshSiteSettings();",
 		"withSessionStoreAccount(request, () => route(request, url, ...rest));",
 	].map((step) => answer.indexOf(step));

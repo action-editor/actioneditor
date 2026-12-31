@@ -43,6 +43,8 @@
 		"manual": "Oppure fallo a mano:",
 		"duplicate": "Duplica il nostro Space",
 		"secret": "Quando Hugging Face lo chiede, aggiungi un secret chiamato AE_API_KEY con una chiave API di Action Editor (Impostazioni → Collega app IA).",
+		"siteFirst": "Se Hugging Face chiede AE_API_KEY mentre duplichi lo Space, per ora lascialo vuoto. Prima apri le impostazioni della tua copia e aggiungi questa variabile. Senza, la tua copia invia la chiave a {project} invece che a questo sito.",
+		"secretAfter": "Poi aggiungi un secret chiamato AE_API_KEY con una chiave API di questo sito (Impostazioni → Collega app IA).",
 		"address": "Indirizzo del tuo Space",
 		"wakeAccess": "Consenti ad Action Editor di riattivare il mio Space privato",
 		"wakeAccessAbout": "Solo per uno Space privato creato da te; uno creato con Configura il mio Space non ha bisogno di altro. Hugging Face ti chiede di dare ad Action Editor il controllo completo dei tuoi repository, compresa la creazione e l'eliminazione, perché riavviare uno Space in sospensione lo richiede. Action Editor lo usa solo per vedere il tuo Space e riavviarlo.",
@@ -52,6 +54,7 @@
 	"modal": {
 		"about": "Modal offre un credito gratuito mensile e fattura al secondo. La configurazione richiede un computer una volta.",
 		"steps": "Passaggi di configurazione",
+		"site": "Aggiungi questo al comando che crea il secret di Modal. Senza, la tua app invia la chiave a {project} invece che a questo sito.",
 		"wakeUrl": "Indirizzo di risveglio",
 		"wakeSecret": "Secret di risveglio"
 	},
@@ -62,6 +65,7 @@
 		"step1": "1. Duplica il nostro Space su Hugging Face e lascialo pubblico.",
 		"duplicate": "Duplica il nostro Space",
 		"step2": "2. Nelle impostazioni dello Space aggiungi questi tre valori. Copia subito il segreto: viene mostrato una sola volta.",
+		"step2Site": "2. Nelle impostazioni dello Space aggiungi questi quattro valori. Copia subito il segreto: viene mostrato una sola volta.",
 		"makeKeys": "Crea le chiavi",
 		"variable": "Variabile",
 		"secret": "Segreto",
