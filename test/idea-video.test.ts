@@ -133,6 +133,14 @@ test("ten scripts are asked for in two questions, and when one fails what the ot
 	assert.deepEqual([asked.length, (await written()).length], [4, 10], "only what was missing is asked for again");
 });
 
+test("a script is told what people ask where its idea answers that, and of the others nothing", () => {
+	const about = { name: "Jane", website: "", report: null, length: 30 as const, language: "English" };
+	const [asks, plain] = [{ opening: "Can kale live indoors?", style: "Hold it up", asked: "Does kale grow without a garden?" }, { opening: OPENING, style: "Hold both up" }];
+	const [one, none] = [scriptPrompt([asks, plain], about), scriptPrompt([plain], about)];
+	assert.ok(one.includes('Hold it up It answers what people ask: "Does kale grow without a garden?"') && one.includes("the lines answer that"));
+	assert.ok(!none.includes("people ask"));
+});
+
 test("what is said and posted has no Markdown marks", () => {
 	const marked = { ...script(1), title: "**Kale**", caption: "Two *kales*.\n\nWhich **one**?", shots: script(1).shots.map((s) => ({ ...s, line: `**${s.line}**` })) };
 	const of = (video: unknown) => scriptsIn({ videos: [video] }, [{ opening: OPENING, style: "" }], 30).get(OPENING);

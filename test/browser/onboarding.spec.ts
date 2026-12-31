@@ -381,8 +381,8 @@ test("their pipeline is made once, and Make my plan writes its plan after the wi
 	await press(page, "Make my plan");
 	await expect(dialog(page)).toHaveCount(0);
 	await expect.poll(() => messages(page)).toEqual(["Your plan is ready"]);
-	await expect.poll(() => f.steps.at(-1)).toBe("communities");
-	expect([f.steps, f.made, site.saves]).toEqual([["business", "accounts", "study", "campaigns", "plan", "communities"], 1, [{ done: true }]]);
+	await expect.poll(() => f.steps.at(-1)).toBe("questions");
+	expect([f.steps, f.made, site.saves]).toEqual([["business", "accounts", "study", "campaigns", "plan", "questions"], 1, [{ done: true }]]);
 });
 
 test("someone whose pages are about several things says which the plan is for, before it is written", async ({ page }) => {
@@ -402,8 +402,8 @@ test("someone whose pages are about several things says which the plan is for, b
 	await write.click();
 	await expect(dialog(page)).toHaveCount(0);
 	await expect.poll(() => messages(page)).toEqual(["Your plan is ready"]);
-	await expect.poll(() => f.steps.at(-1)).toBe("communities");
-	expect([f.steps, f.chosen, f.words]).toEqual([["business", "accounts", "posts", "study", "plan", "communities"], ["Growing food", "Healthy eating"], "Without a yard"]);
+	await expect.poll(() => f.steps.at(-1)).toBe("questions");
+	expect([f.steps, f.chosen, f.words]).toEqual([["business", "accounts", "posts", "study", "plan", "questions"], ["Growing food", "Healthy eating"], "Without a yard"]);
 });
 
 test("the price goes with what is ticked, before it is saved", async ({ page }) => {
@@ -869,6 +869,8 @@ const REPORT = {
 	ownPosts: POSTS.own.posts,
 	marketPosts: [{ ...POSTS.own.posts[0], account: "nychomes", text: "What $2M buys in Queens", views: 812000, times: 9.6, kind: PLAN.kinds[0].name, built: BUILT }],
 };
+/** An idea that answers what people ask. */
+const ASKED = { opening: "What a home survey costs, and what it finds", style: "Talk to camera", format: "talking-head-captions", platform: "instagram", why: "It comes up every month.", sourceUrl: "https://forum.example/first-homes", asked: { question: "What does a survey cost?", where: "First Homes Forum" } };
 const NAME = "jane-homes";
 const RESEARCH = { name: "Jane Homes", website: "https://homes.com", accounts: [{ platform: "instagram", handle: "janehomes", profileUrl: "https://www.instagram.com/janehomes" }], madeAt: "2026-12-28T10:00:00Z", report: REPORT };
 /** What a plan page's server gives someone who only has the link, and `over`. */
@@ -910,7 +912,7 @@ const json = (body: unknown, status = 200) => ({ status, contentType: "applicati
 /** A plan's research on the server, with Claude's and Apify's parts played. */
 async function research(page: Page, over: Partial<ResearchState> = {}) {
 	const state: ResearchState = { website: "", accounts: [], pages: [], goals: [], offered: [], chosen: [], words: "", area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: "own", free: null, hasApify: true, firstReading: false, usd: over.hasApify === false ? 0 : 0.42, credit: null, campaigns: false, adds: [], addsFree: false, shared: { claude: false, apify: false }, ...over };
-	const done = { state, saved: [] as unknown[], steps: [] as ClientStep[], apify: [] as boolean[], joined: 0, keyWorks: true, /** Communities are found once this is over. */ found: Promise.resolve() };
+	const done = { state, saved: [] as unknown[], steps: [] as ClientStep[], apify: [] as boolean[], joined: 0, keyWorks: true, /** What people ask is found once this is over. */ found: Promise.resolve() };
 	await weekly(page);
 	await page.route(researchOf(NAME), (route) => {
 		if (route.request().method() === "PATCH") {
@@ -926,12 +928,12 @@ async function research(page: Page, over: Partial<ResearchState> = {}) {
 		const { step, apify } = route.request().postDataJSON() as { step: ClientStep; apify: boolean };
 		done.steps.push(step);
 		done.apify.push(apify);
-		if (step === "communities") await done.found;
+		if (step === "questions") await done.found;
 		if (!done.keyWorks) return route.fulfill(json({ error: "Claude did not accept that key.", key: true }, 400));
 		if (step === "accounts") return route.fulfill(json({}, 502));
 		if (step === "business") Object.assign(state, { offered: ["Selling homes", "Renting", "Moving house"] });
-		if (step === "ways" || step === "communities") Object.assign(state, { adds: state.adds.filter((what) => what !== step) });
-		if (step === "plan") Object.assign(state, { madeAt: "2026-12-29T10:00:00Z", adds: ["communities"], ...(state.claude === "free" ? { claude: null, free: "used" } : {}) });
+		if (step === "ways" || step === "questions") Object.assign(state, { adds: state.adds.filter((what) => what !== step) });
+		if (step === "plan") Object.assign(state, { madeAt: "2026-12-29T10:00:00Z", adds: ["questions"], ...(state.claude === "free" ? { claude: null, free: "used" } : {}) });
 		return route.fulfill(json({ ...state, failed: step === "posts" ? ["nychomes"] : [] }));
 	});
 	await page.route(`${HARNESS_ORIGIN}/api/account/newsletter`, (route) => {
@@ -1186,11 +1188,11 @@ for (const theme of ["light", "dark"] as const) {
 			found = resolve;
 		});
 		await form.getByRole("button", { name: "Run the analysis" }).click();
-		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "search", "market", "study", "plan", "communities"]);
+		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "search", "market", "study", "plan", "questions"]);
 		expect(done.saved.at(-1)).toMatchObject({ chosen: ["Selling homes", "Moving house"] });
-		// Nobody waits for its communities either.
+		// Nobody waits for what people ask either.
 		await expect(page.locator("#plan").getByRole("heading", { name: `“${opening}”` })).toBeVisible();
-		await expect(form.getByRole("status")).toContainText("looking for communities to join. Keep this page open.");
+		await expect(form.getByRole("status")).toContainText("looking for what people ask, to find more post ideas. Keep this page open.");
 		await expect(page.locator("[data-plan-adds]")).toHaveCount(0);
 		found();
 		await expect(form.getByRole("status")).toContainText("The analysis is done.");
@@ -1221,7 +1223,7 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(form).not.toContainText("$0.42");
 		await reads(page, `plan-without-apify-${theme}`);
 		await form.getByRole("button", { name: "Run the analysis" }).click();
-		await expect.poll(() => done.steps).toEqual(["accounts", "study", "campaigns", "plan", "communities"]);
+		await expect.poll(() => done.steps).toEqual(["accounts", "study", "campaigns", "plan", "questions"]);
 		expect([...new Set(done.apify)]).toEqual([false]);
 		await expect(form.getByRole("status")).toContainText("The analysis is done.");
 		// Used up: nothing to tick, and it says from when there is new credit. What they buy in another tab is there when they come back.
@@ -1238,30 +1240,42 @@ for (const theme of ["light", "dark"] as const) {
 	test(`what is new since a plan was made is added to it, and the plan is not made again (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);
-		const done = await research(page, { website: "https://homes.com", madeAt: "2026-12-29T10:00:00Z", offered: ["Selling homes"], chosen: ["Selling homes"], campaigns: true, adds: ["ways", "communities"] });
+		const done = await research(page, { website: "https://homes.com", madeAt: "2026-12-29T10:00:00Z", offered: ["Selling homes"], chosen: ["Selling homes"], campaigns: true, adds: ["ways", "questions"] });
 		const seen = { edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null, goals: ["sell-products"] };
-		await page.route(`${HARNESS_ORIGIN}/plan-page`, (route) => route.fulfill(json(planData({ ...seen, research: { ...RESEARCH, report: { ...REPORT, order: { amount: 50, currency: "USD", url: "https://homes.com/shop" } } } }).found)));
+		await page.route(`${HARNESS_ORIGIN}/plan-page`, (route) => route.fulfill(json(planData({ ...seen, research: { ...RESEARCH, report: { ...REPORT, ideas: [REPORT.ideas[0], ASKED, REPORT.ideas[1]], order: { amount: 50, currency: "USD", url: "https://homes.com/shop" } } } }).found)));
+		let asked = 0;
+		await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/scripts`, (route) => {
+			if (route.request().method() === "POST") asked++;
+			return route.fulfill(json({ drafts: {}, key: "own", pipelineId: null }));
+		});
 		await openPlan(page, theme, { ...seen, research: RESEARCH });
 		await page.getByText("Change the assumptions").click();
 		await expect(page.getByLabel("Average order (USD)")).toHaveValue("0");
 		await page.getByRole("button", { name: "Analysis", exact: true }).click();
 		const adds = page.locator("[data-plan-adds]");
-		await expect(adds.getByRole("listitem")).toHaveText([/^Which ways to use this app/, /^Communities where the people/]);
+		await expect(adds.getByRole("listitem")).toHaveText([/^Which ways to use this app/, /^More post ideas: what people ask/]);
 		await expect(adds).toContainText("Adding them changes nothing that is in the plan already");
 		await reads(page, `plan-adds-${theme}`);
 		await adds.getByRole("button", { name: "Add what is new" }).click();
-		await expect.poll(() => done.steps).toEqual(["campaigns", "ways", "communities"]);
-		await expect(page.locator("[data-plan-research]").getByRole("status")).toContainText("Added. The rest of the plan is as it was.");
+		await expect.poll(() => done.steps).toEqual(["campaigns", "ways", "questions"]);
+		await expect(page.locator("[data-plan-research]").getByRole("status")).toContainText("Done. The rest of the plan is as it was.");
+		// The ideas it brought get their scripts, as the others did.
+		await expect(page.locator("[data-plan-research]").getByRole("status")).toContainText("The scripts of the ideas are ready.");
+		expect(asked).toBe(1);
 		await expect(adds).toHaveCount(0);
-		// The calculator on the open page goes on from the price that came with it.
+		// The calculator on the open page goes on from the price that came with it, and the new idea says what people ask.
 		await expect(page.getByLabel("Average order (USD)")).toHaveValue("50");
+		await expect(page.locator("#plan").getByText("People ask: “What does a survey cost?”")).toBeVisible();
+		await expect(page.locator("#plan").getByRole("link", { name: "First Homes Forum" })).toHaveAttribute("href", ASKED.sourceUrl);
+		await page.mouse.move(0, 0);
+		await reads(page, `plan-asked-${theme}`);
 		// What goes with a plan the site gave costs somebody without a key nothing.
-		Object.assign(done.state, { adds: ["communities"], addsFree: true, claude: null, free: "used" });
+		Object.assign(done.state, { adds: ["questions"], addsFree: true, claude: null, free: "used" });
 		await page.locator("[data-plan-research]").getByRole("button", { name: "Save", exact: true }).click();
 		await expect(adds).toContainText("and is free: it goes with your free analysis.");
 		await expect(adds).not.toContainText("costs");
 		await adds.getByRole("button", { name: "Add what is new" }).click();
-		await expect.poll(() => done.steps.at(-1)).toBe("communities");
+		await expect.poll(() => done.steps.at(-1)).toBe("questions");
 		await expect(adds).toHaveCount(0);
 	});
 
@@ -1277,7 +1291,7 @@ for (const theme of ["light", "dark"] as const) {
 		await form.getByLabel("Selling homes").uncheck();
 		await form.getByLabel("Renting").check();
 		await again.click();
-		await expect.poll(() => done.steps).toEqual(["accounts", "study", "plan", "communities"]);
+		await expect.poll(() => done.steps).toEqual(["accounts", "study", "plan", "questions"]);
 	});
 
 	test(`the first analysis is free for whoever joins the newsletter, and one made elsewhere is waited for (${theme})`, async ({ page }) => {
@@ -1293,7 +1307,7 @@ for (const theme of ["light", "dark"] as const) {
 		await form.getByLabel("Send me the newsletter. I can leave it any time.").check();
 		await reads(page, `plan-free-${theme}`);
 		await run.click();
-		await expect.poll(() => done.steps).toEqual(["accounts", "posts", "study", "plan", "communities"]);
+		await expect.poll(() => done.steps).toEqual(["accounts", "posts", "study", "plan", "questions"]);
 		expect(done.joined).toBe(1);
 	});
 

@@ -169,6 +169,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-es-ways input{width:18px;height:18px;margin:0;accent-color:${accent}}
 .ael-c .ael-es-entry{display:flex;flex-direction:column;justify-content:space-between;gap:6px;font-size:14px}
 .ael-c .ael-es-entry input{width:100%;min-height:44px;padding:8px 12px;border:1px solid ${strong};border-radius:10px;background:${page};color:${text};font:inherit;font-size:16px}
+.ael-c .ael-es-sum{display:grid;gap:8px}
 .ael-c .ael-es-posts{font-size:18px;line-height:1.4}
 .ael-c .ael-es table{width:100%;border-collapse:collapse;table-layout:fixed;font-variant-numeric:tabular-nums}
 .ael-c .ael-es th,.ael-c .ael-es td{padding:14px 12px 14px 0;border-top:1px solid ${border};text-align:left;vertical-align:top;font-size:15px;font-weight:400}

@@ -2,10 +2,10 @@
 import { type ClientStep, type ResearchState, needsDirection, stepsFor } from "./client-plan";
 import { ResearchRefused, runResearchStep, writeIdeaScripts } from "./client";
 
-/** Without new accounts, posts, campaigns or communities, or a look at which kinds work, a plan can still be made. */
-const SPARED = ["accounts", "search", "posts", "market", "study", "campaigns", "communities"] as const;
+/** Without new accounts, posts or campaigns, or a look at which kinds work or what people ask, a plan can still be made. */
+const SPARED = ["accounts", "search", "posts", "market", "study", "campaigns", "questions"] as const;
 /** A key that fails at one of these stops nothing: the plan's own question comes next and says so, or the plan is there. */
-const LATE: readonly ClientStep[] = ["study", "campaigns", "communities"];
+const LATE: readonly ClientStep[] = ["study", "campaigns", "questions"];
 type Spared = (typeof SPARED)[number];
 
 export interface ResearchMade {
@@ -45,6 +45,8 @@ export async function makeResearch(plan: string, from: ResearchState, locale: st
 				made.scripts = scriptsOf(plan, locale);
 				on.made?.();
 			}
+			// Those of the ideas this added, and of any still without: after the first, so none is written twice.
+			if (step === "questions") made.scripts = made.scripts.then(() => scriptsOf(plan, locale));
 		} catch (err) {
 			const spared = SPARED.find((s) => s === step);
 			// Without a key that works nothing can be made.
@@ -55,12 +57,13 @@ export async function makeResearch(plan: string, from: ResearchState, locale: st
 	return made;
 }
 
-/** Adds what a plan that is there can be given (`from.adds`); the rest of it stays. Answers the steps that did not work, and throws when nothing was added. */
-export async function addToPlan(plan: string, from: ResearchState, locale: string, on: { step?: (step: ClientStep, n: number, total: number) => void; state?: (state: ResearchState) => void } = {}): Promise<Spared[]> {
+/** Adds what a plan that is there can be given (`from.adds`); the rest of it stays. Answers the steps that did not work, and, where it was given ideas, whether their scripts are written; throws when nothing was added. */
+export async function addToPlan(plan: string, from: ResearchState, locale: string, on: { step?: (step: ClientStep, n: number, total: number) => void; state?: (state: ResearchState) => void } = {}): Promise<Pick<ResearchMade, "skipped"> & Partial<Pick<ResearchMade, "scripts">>> {
 	const { adds } = from;
 	// The ways are picked from the campaigns there are.
 	const steps: ClientStep[] = from.campaigns && adds.includes("ways") ? ["campaigns", ...adds] : [...adds];
 	const skipped: Spared[] = [];
+	let scripts: Promise<boolean> | undefined;
 	let added = false;
 	for (const [i, step] of steps.entries()) {
 		on.step?.(step, i + 1, steps.length);
@@ -68,11 +71,12 @@ export async function addToPlan(plan: string, from: ResearchState, locale: strin
 			const got = await runResearchStep(plan, step, locale);
 			on.state?.(got);
 			added ||= step !== "campaigns";
+			if (step === "questions") scripts = scriptsOf(plan, locale);
 		} catch (err) {
 			const spared = SPARED.find((s) => s === step);
 			if (!spared || (!added && (step !== "campaigns" || (err instanceof ResearchRefused && err.key)))) throw err;
 			skipped.push(spared);
 		}
 	}
-	return skipped;
+	return { skipped, ...(scripts ? { scripts } : {}) };
 }

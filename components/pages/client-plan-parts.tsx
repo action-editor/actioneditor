@@ -2,7 +2,7 @@
 
 /**
  * The parts of a plan's research on a page (lib/pages/blocks/client-plan.ts): their posts, their
- * market's, which kinds of them work, who to learn from, where to join in, the ways to use the app, ideas,
+ * market's, which kinds of them work, who to learn from, the ways to use the app, ideas,
  * what is theirs to do. What it says of posts, pages and campaigns came from the web, so it is shown as text, every
  * address is a plain link, and a post is framed only by its own network (lib/pages/embeds.ts). `page`
  * props (title, sub) are the site owner's words.
@@ -173,28 +173,6 @@ function Watch({ plan, max }: { plan: PlanResearch; max: number }) {
 	);
 }
 
-/** Where the people they want to reach talk with each other, and how to take part there. */
-function Communities({ plan, max }: { plan: PlanResearch; max: number }) {
-	return (
-		<ul className="ael-cp-watch">
-			{(plan.report.communities ?? []).slice(0, max).map((c) => (
-				<li key={c.url}>
-					<div>
-						<h3>
-							<Out href={c.url}>{c.name}</Out>
-						</h3>
-						<p className="ael-cp-small">{hostOf(c.url)}</p>
-					</div>
-					<div>
-						<p>{c.about}</p>
-						<p className="ael-cp-muted">{c.how}</p>
-					</div>
-				</li>
-			))}
-		</ul>
-	);
-}
-
 function Recordings({ all }: { all: readonly Recording[] }) {
 	const t = useTranslations("clientPlans.page.ways");
 	const format = useFormatter();
@@ -354,11 +332,12 @@ function Ideas({ plan, max, helped, addIdea, videos }: { plan: PlanResearch; max
 			{(all ? ideas : ideas.slice(0, max)).map((i) => (
 				<li key={i.opening} className="ael-cp-card">
 					<p className="ael-cp-small">{[i.platform && profilePlatformLabel(i.platform), i.format && business(`formats.${i.format}`), filmBy(i.filmBy)].filter(Boolean).join(" · ")}</p>
+					{i.asked ? <p className="ael-cp-small">{t.rich("asked", { ...i.asked, link: (words) => <Out inText href={i.sourceUrl}>{words}</Out> })}</p> : null}
 					<h3>“{i.opening}”</h3>
 					<p>{i.style}</p>
-					{i.why || i.sourceUrl ? (
+					{i.why || (i.sourceUrl && !i.asked) ? (
 						<p className="ael-cp-muted">
-							{i.why} {i.sourceUrl ? <Out inText href={i.sourceUrl}>{business("plan.source")}</Out> : null}
+							{i.why} {i.sourceUrl && !i.asked ? <Out inText href={i.sourceUrl}>{business("plan.source")}</Out> : null}
 						</p>
 					) : null}
 					{helped ? <p className="ael-cp-help">{help(helpFor(i.format), { site: publicSite().name })}</p> : null}
@@ -415,8 +394,6 @@ export function planHas(plan: PlanResearch, part: string): boolean {
 			return report.marketPosts.length > 0;
 		case "watch":
 			return Boolean(report.watch?.length);
-		case "communities":
-			return Boolean(report.communities?.length);
 		case "ideas":
 			return report.ideas.length > 0;
 		case "rules":
@@ -448,8 +425,6 @@ export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea, vid
 			return <Ways plan={plan} max={max} said={said} />;
 		case "watch":
 			return <Watch plan={plan} max={max} />;
-		case "communities":
-			return <Communities plan={plan} max={max} />;
 		case "ideas":
 			return <Ideas plan={plan} max={max} helped={helped} addIdea={addIdea} videos={videos} />;
 		case "rules":

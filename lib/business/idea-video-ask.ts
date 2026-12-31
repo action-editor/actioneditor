@@ -18,6 +18,8 @@ export interface IdeaToWrite {
 	facts?: string;
 	/** How the video it was taken from is built. */
 	built?: Built;
+	/** What people ask that it answers. */
+	asked?: string;
 }
 
 /** Pure: the question. No web: it may only use what the plan says, so nothing new is claimed. */
@@ -29,9 +31,10 @@ export function scriptPrompt(ideas: readonly IdeaToWrite[], a: { name: string; w
 		r?.summary ? `What its plan says: ${r.summary}` : "",
 		r?.reviews.length ? `What is on its pages: ${r.reviews.map((x) => x.there).filter(Boolean).join(" ")}` : "",
 		r?.rules.length ? `Rules a video must keep:\n${r.rules.map((x) => `- ${x.rule}`).join("\n")}` : "",
-		`The ideas (number: first line; how to film it):\n${ideas.map((i, k) => `${k + 1}: ${JSON.stringify(i.opening)}; ${i.style}${i.why ? ` (${i.why})` : ""}${i.platform ? ` For ${i.platform}.` : ""}${i.facts ? ` Facts it may state: ${i.facts}` : ""}${i.built ? ` Taken from a video built so: ${[i.built.opening, i.built.story, i.built.ask].filter(Boolean).join(" / ")}` : ""}`).join("\n")}`,
+		`The ideas (number: first line; how to film it):\n${ideas.map((i, k) => `${k + 1}: ${JSON.stringify(i.opening)}; ${i.style}${i.why ? ` (${i.why})` : ""}${i.platform ? ` For ${i.platform}.` : ""}${i.asked ? ` It answers what people ask: ${JSON.stringify(i.asked)}` : ""}${i.facts ? ` Facts it may state: ${i.facts}` : ""}${i.built ? ` Taken from a video built so: ${[i.built.opening, i.built.story, i.built.ask].filter(Boolean).join(" / ")}` : ""}`).join("\n")}`,
 		`Write one video of about ${a.length} seconds for each idea. A voice reads it over pictures an image model draws, so nobody has to film.`,
 		ideas.some((i) => i.built) ? "Where it says how another video is built, build this one the same way: the same kind of start, order and ending, about this business and in words of your own." : "",
+		ideas.some((i) => i.asked) ? "Where it says what people ask, the lines answer that, as far as the facts do, for somebody who may never buy." : "",
 		`shots: exactly ${n}. line: what the voice says while that picture is shown, 11 to 14 words, which take ${SHOT_SECONDS} seconds. The first line is the idea's own first line, word for word. Together the lines are one natural text that keeps the promise of the first line and ends by asking for one small thing, such as a comment. Write numbers and symbols the way they are said.`,
 		"prompt: what the picture shows, in English, 25 to 45 words: the subject, the place, the light, how close the camera is. It is a realistic photo that shows exactly what the line talks about, and it is understood without the lines before it. Name only things that are in the picture. Where a person is needed, show hands or someone from behind. The same plant, thing or place looks the same in every prompt it is in. A product the business designs or makes itself, such as a garment, a tool or its package, is never drawn, nor anything a viewer would take for it, since the image model would draw one that looks different. There, and where real is true, the picture shows what is around it instead: the place, the hands, the material or the moment.",
 		"motion: what moves in it, in English, under 15 words, slow and simple.",

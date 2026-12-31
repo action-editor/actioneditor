@@ -10,7 +10,6 @@ export const CLIENT_PLAN_PARTS = [
 	{ value: "kinds", label: "Which kinds of post work" },
 	{ value: "market", label: "Top posts in their market" },
 	{ value: "watch", label: "Account Inspiration" },
-	{ value: "communities", label: "Communities to join" },
 	{ value: "ideas", label: "Ideas to post" },
 	{ value: "rules", label: "Rules to follow" },
 	{ value: "note", label: "Note about the research" },

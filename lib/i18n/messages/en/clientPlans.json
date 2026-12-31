@@ -45,7 +45,7 @@
 	"addNew": "New for this plan:",
 	"adds": {
 		"ways": "Which ways to use this app suit the business best, recordings of its own to cut into clips, and campaigns that pay for clips.",
-		"communities": "Communities where the people it wants to reach already talk with each other."
+		"questions": "More post ideas: what people ask in forums and groups, with a script that answers each question."
 	},
 	"addAbout": "Adding them changes nothing that is in the plan already, and costs far less than running it again.",
 	"addFree": "Adding them changes nothing that is in the plan already, and is free: it goes with your free analysis.",
@@ -59,7 +59,7 @@
 		"plan": "Step {n} of {total}: Claude is writing it up. This can take five minutes.",
 		"business": "Step {n} of {total}: reading the pages to see what they are about. Keep this page open.",
 		"ways": "Step {n} of {total}: looking for recordings to cut and for what suits this business best. Keep this page open.",
-		"communities": "Step {n} of {total}: looking for communities to join. Keep this page open."
+		"questions": "Step {n} of {total}: looking for what people ask, to find more post ideas. Keep this page open."
 	},
 	"skipped": {
 		"accounts": "No new top accounts were looked up.",
@@ -68,7 +68,7 @@
 		"posts": "The posts were not read again.",
 		"market": "The posts of other accounts were not read again.",
 		"study": "The kinds of post were not compared.",
-		"communities": "No communities to join were looked up."
+		"questions": "What people ask was not looked up."
 	},
 	"notRead": "Not read: {names}.",
 	"keyProblem": "Your key could not be used: {problem}",
@@ -102,8 +102,6 @@
 		"accounts": "Your pages today",
 		"watch": "Account Inspiration",
 		"watchAbout": "Active accounts in your market, and what to study on each.",
-		"communities": "Communities to join",
-		"communitiesAbout": "Where the people you want to reach already talk. Read the rules of each before you post.",
 		"rules": "Rules to follow when you post",
 		"audience": "Made for reaching {audience}.",
 		"postsCount": "<b>{count, number}</b> posts to learn from",
@@ -199,6 +197,7 @@
 		},
 		"look": "See what we offer",
 		"packagesMore": "Want us to do more?",
+		"asked": "People ask: “{question}” (<link>{where}</link>)",
 		"moreIdeas": "Show all {count, number} ideas",
 		"move": {
 			"ask": "Ask to move up",
@@ -225,6 +224,8 @@
 			"subscribers": "New subscribers"
 		},
 		"postsMonth": "From <b>{before}</b> to <b>{after}</b> posts a month, counting every place.",
+		"sum": "{posts, plural, one {# post} other {# posts}} {every, select, day {a day} other {a week}} in {places, plural, one {# place} other {each of # places}}, at about {each, plural, one {# view} other {# views}} a post: about <b>{views, number}</b> more views a month.",
+		"sumAds": "Ads bring about <b>{views, number}</b> more.",
 		"assumptions": "Change the assumptions",
 		"known": "Views on the account you have start from what your posts usually get. New places start lower.",
 		"counted": "Counted from your posts of the last four weeks.",
@@ -270,7 +271,7 @@
 	"saving": "Saving…",
 	"saved": "Saved.",
 	"made": "The analysis is done.",
-	"added": "Added. The rest of the plan is as it was.",
+	"added": "Done. The rest of the plan is as it was.",
 	"see": "See the plan",
 	"scripts": {
 		"writing": "Claude is writing a script for each idea. Keep this page open until they are ready.",

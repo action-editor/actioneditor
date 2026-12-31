@@ -45,7 +45,7 @@
 	"addNew": "可以加入这份计划的新内容：",
 	"adds": {
 		"ways": "最适合该业务的应用使用方式、可以剪成短片的自有录像，以及为短片付费的活动。",
-		"communities": "它想触达的人群已经在交流的社区。"
+		"questions": "更多发帖创意：人们在论坛和群组里问的问题，以及回答每个问题的脚本。"
 	},
 	"addAbout": "添加这些不会改变计划中已有的任何内容，费用也远低于重新制作。",
 	"addFree": "添加这些不会改变计划中已有的任何内容，而且免费：已包含在免费分析中。",
@@ -59,7 +59,7 @@
 		"plan": "第 {n} 步（共 {total} 步）：Claude 正在撰写，可能需要五分钟。",
 		"business": "第 {n} 步，共 {total} 步：正在阅读页面以了解其主题。请保持此页面打开。",
 		"ways": "第 {n} 步，共 {total} 步：正在寻找可以剪辑的录像以及最适合该业务的方式。请保持此页面打开。",
-		"communities": "第 {n} 步（共 {total} 步）：正在寻找可以加入的社区。请保持此页面打开。"
+		"questions": "第 {n} 步（共 {total} 步）：正在寻找人们常问的问题，以获得更多发帖创意。请保持此页面打开。"
 	},
 	"skipped": {
 		"accounts": "没有查找新的热门账号。",
@@ -68,7 +68,7 @@
 		"posts": "没有重新读取帖子。",
 		"market": "没有重新读取其他账号的帖子。",
 		"study": "没有比较帖子的类型。",
-		"communities": "没有查找可以加入的社区。"
+		"questions": "没有查找人们常问的问题。"
 	},
 	"notRead": "未读取：{names}。",
 	"keyProblem": "无法使用您的密钥：{problem}",
@@ -102,8 +102,6 @@
 		"accounts": "您目前的主页",
 		"watch": "账号灵感",
 		"watchAbout": "您所在市场中活跃的账号，以及各自值得研究的地方。",
-		"communities": "可以加入的社区",
-		"communitiesAbout": "您想触达的人已经在这些地方交流。发帖前请先阅读各处的规则。",
 		"rules": "发帖时要遵守的规则",
 		"audience": "为触达{audience}而制作。",
 		"postsCount": "<b>{count, number}</b> 条值得学习的帖子",
@@ -199,6 +197,7 @@
 		},
 		"look": "查看我们提供的内容",
 		"packagesMore": "想让我们做得更多？",
+		"asked": "有人问：“{question}”（<link>{where}</link>）",
 		"moreIdeas": "显示全部 {count, number} 个创意",
 		"move": {
 			"ask": "申请升级",
@@ -225,6 +224,8 @@
 			"subscribers": "新订阅者"
 		},
 		"postsMonth": "算上所有平台，每月发帖从 <b>{before}</b> 条增加到 <b>{after}</b> 条。",
+		"sum": "在 {places, number} 个平台{places, plural, =1 {} other {，每个平台}}{every, select, day {每天} other {每周}}发 {posts, number} 条，每条约 {each, number} 次观看：每月约增加 <b>{views, number}</b> 次观看。",
+		"sumAds": "广告再带来约 <b>{views, number}</b> 次。",
 		"assumptions": "更改假设",
 		"known": "现有账号的观看量以您帖子平时的表现为起点，新平台的起点更低。",
 		"counted": "根据您最近四周的帖子统计。",
@@ -270,7 +271,7 @@
 	"saving": "正在保存…",
 	"saved": "已保存。",
 	"made": "分析已完成。",
-	"added": "已添加。计划的其余部分保持不变。",
+	"added": "已完成。计划的其余部分保持不变。",
 	"see": "查看计划",
 	"scripts": {
 		"writing": "Claude 正在为每个创意撰写脚本。在写完之前，请保持此页面打开。",

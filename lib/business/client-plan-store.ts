@@ -24,7 +24,6 @@ import { cutText } from "@/lib/util/cut-text";
 import { type Asker, samePage, WEB, type WebPost } from "./answers";
 import { campaignsDue, campaignsFor, campaignsOf, campaignsSince, fitCampaigns } from "./campaigns";
 import { type ClientReport, type ClientStep, type Credit, MAX_CLIENT_ACCOUNTS, MAX_CLIENT_PAGES, type PlanPackage, type PlanResearch, pageOfSteer, planOfPage, type PostToApprove, MAX_CHOSEN, MAX_WORDS, type Refused, type ResearchState } from "./client-plan";
-import { askForCommunities } from "./communities";
 import { askBusiness, type FoundDirection, findIndustryAccounts, industryAccounts, industryFindings } from "./lookup";
 import { searchMarket } from "./market-search";
 import { studyVideos } from "./market-videos";
@@ -35,6 +34,7 @@ import { type Day, READ_ON, today, turnOf } from "./plan-week";
 import { accountId, keepWeek } from "./plan-week-store";
 import { bestPosts, inTurn, isStrong, marketPosts, marketSample, marketWork, type Nothing, paceOf, postedLately, type PostRow, quietSince, readMarketPosts, readPublicPosts, recentPosts, searchedCost, shownPosts, type Where, withOlder } from "./post-numbers";
 import { type IndustryAccount, mainArea, readPage, readWebsite, WORLD } from "./profile";
+import { askWhatPeopleAsk, mixed } from "./questions";
 import { addIndustry, industryNames, listIndustries, placesById } from "./store";
 import { SAMPLE, studyPosts } from "./study";
 
@@ -133,7 +133,7 @@ export async function claudeFor(db: SupabaseClient, viewer: string | null, row?:
 }
 
 /**
- * Whose key what goes with a plan is made on, once that is there: the scripts of its ideas, and communities. With the
+ * Whose key what goes with a plan is made on, once that is there: ideas from what people ask, and scripts. With the
  * plan the site gave this person they are given too (lib/site-ai SITE_AI_USES.free_plan), and with no other. That one is
  * known by its time: what the site gives is marked right before Claude writes it.
  */
@@ -168,8 +168,8 @@ const NO_ADDS: Pick<ResearchState, "adds" | "addsFree"> = { adds: [], addsFree: 
 async function addsFor(db: SupabaseClient, viewer: string, pageId: string, { report, made_at }: Row, claude: ClaudeKey | null): Promise<Pick<ResearchState, "adds" | "addsFree">> {
 	if (!report || !made_at) return NO_ADDS;
 	const ways = (claude === "own" || claude === "site") && (await waysDue(db, report, made_at));
-	const key = report.communities ? null : await claudeAfterPlan(db, viewer, pageId);
-	return { adds: [...(ways ? ["ways" as const] : []), ...(key ? ["communities" as const] : [])], addsFree: key === "free" && !ways };
+	const key = report.questionsAt ? null : await claudeAfterPlan(db, viewer, pageId);
+	return { adds: [...(ways ? ["ways" as const] : []), ...(key ? ["questions" as const] : [])], addsFree: key === "free" && !ways };
 }
 
 /** What a plan's research starts from, and whose keys it would run on for `viewer`. `picked`: the offered directions, by their number, that it is priced for, before they are saved. */
@@ -315,8 +315,8 @@ export async function runResearchStep(db: SupabaseClient, userId: string, pageId
 		await freshenReport(db, userId, pageId);
 		return failed;
 	}
-	if (step === "communities") {
-		await addCommunities(db, userId, pageId, language);
+	if (step === "questions") {
+		await addQuestions(db, userId, pageId, language);
 		return [];
 	}
 	const { claude: key, free } = await claudeFor(db, userId, row);
@@ -548,15 +548,15 @@ const addWays = (db: SupabaseClient, userId: string, pageId: string, ask: Asker,
 		return (report) => ({ pace: report.pace ?? paceOf(rows), ...usesOf(uses, rows, goals), waysAt: new Date().toISOString() });
 	});
 
-/** Communities, once a plan, since the site may pay for them. */
-const addCommunities = (db: SupabaseClient, userId: string, pageId: string, language: string): Promise<void> =>
+/** Ideas from what people ask, once a plan, since the site may pay for them. */
+const addQuestions = (db: SupabaseClient, userId: string, pageId: string, language: string): Promise<void> =>
 	addToReport(db, pageId, async (row, plan) => {
-		if (plan.communities) return null;
+		if (plan.questionsAt) return null;
 		const key = await claudeAfterPlan(db, userId, pageId);
 		if (!key) throw new SiteAiError("used", 409);
 		const places = row.area === WORLD ? [] : await placesById(db, [row.area]);
-		const communities = await askForCommunities(db, askerOn(db, userId, key), plan, { ...aboutOf(row, language), places: places.map((p) => p.label) });
-		return () => ({ communities });
+		const found = await askWhatPeopleAsk(db, askerOn(db, userId, key), plan, { ...aboutOf(row, language), places: places.map((p) => p.label) });
+		return (report) => ({ ideas: mixed(report.ideas, found), questionsAt: new Date().toISOString() });
 	});
 
 /** What a question that adds to a plan is told of its business. */

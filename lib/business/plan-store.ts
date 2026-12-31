@@ -412,6 +412,30 @@ function usesIn(json: unknown, a: Pick<Ask, "ownPosts" | "page" | "pages" | "oth
 	return { ways: once(ways, (w) => w.way), recordings: once(recordings, (r) => postKey(r.url)).slice(0, FEW), campaigns: once(campaigns, (c) => c.id), ...(order ? { order } : {}) };
 }
 
+interface Networks {
+	/** Those the business is on. */
+	theirs: string[];
+	/** Those an idea can be for: these, else all of them. */
+	platforms: string[];
+}
+export function networksOf(pages: readonly string[]): Networks {
+	const theirs = [...new Set(pages.flatMap((url) => {
+		const profile = readTypedAccount(url);
+		return profile.ok ? [profile.platform] : [];
+	}))];
+	return { theirs, platforms: theirs.length ? theirs : PROFILE_PLATFORMS.map((p) => p.id) };
+}
+/** How an idea for a video is told, in every question that asks for one. */
+export const ideaParts = ({ theirs, platforms }: Networks): string =>
+	`opening: the exact first line to say, under 20 words. It is said word for word, so it holds nothing they think, feel, remember or like that no page states; where their own view makes the video, style asks them to put it in. It is still true months from now: a year by its number, never "this year". style: the kind of video and how to film it, under 30 words. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. platform: where it fits best, one of ${platforms.join(", ")}${theirs.length ? ": the networks they are on, so no idea is made for another" : ""}.`;
+/** Pure: an idea of an answer, checked; null for one without a first line. */
+export function ideaIn(i: Record<string, unknown>, { platforms }: Networks): (Pick<PlanIdea, "opening" | "style" | "format" | "platform"> & { facts: string }) | null {
+	const said = line(i.opening, 200);
+	// Marks around the whole line go; a line that quotes someone keeps its own.
+	const opening = said.match(/^["“]([^"“”]+)["”]$/)?.[1] ?? said;
+	return opening ? { opening, style: line(i.style, 260), format: parseFormatId(line(i.format, 40)) ?? "", platform: platforms.find((p) => p === i.platform) ?? "", facts: line(i.facts, 600) } : null;
+}
+
 /** What a question about a plan that is there starts from. */
 export type PlanThere = Pick<ClientReport, "summary" | "audience" | "reviews" | "rules" | "ideas">;
 export type AboutPlan = Pick<Ask, "industries" | "direction" | "language" | "pages" | "otherPages" | "goals"> & Partial<Pick<Ask, "places">>;
@@ -473,11 +497,7 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 	const dead = new Set((a.known ?? []).filter((k) => k.state === "gone").map((k) => k.url));
 	const otherPages = a.otherPages ?? [];
 	const allPages = [...a.pages, ...otherPages];
-	const theirs = [...new Set(a.pages.filter((url) => !dead.has(url)).flatMap((url) => {
-		const profile = readTypedAccount(url);
-		return profile.ok ? [profile.platform] : [];
-	}))];
-	const platforms = theirs.length ? theirs : PROFILE_PLATFORMS.map((p) => p.id);
+	const networks = networksOf(a.pages.filter((url) => !dead.has(url)));
 	const openings = (vote: Vote) => a.before.filter((i) => i.vote === vote).slice(0, 20).map((i) => `- ${i.opening} (${i.style})`);
 	const mine = a.ownPosts.map((o) => `${o.url || `Their ${o.platform} account`} (read ${o.readAt.slice(0, 10)}):\n${o.posts.map((p) => postLine(p, 100, a.study)).join("\n")}`);
 	const best = a.marketPosts.map((p) => postLine(p, 200, a.study, `${numberOf.has(one(p.accountId)) ? `account ${numberOf.get(one(p.accountId))}, ` : ""}${p.platform}`));
@@ -502,7 +522,7 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 			a.known?.length ? `This is known of some of their pages without opening them. Say it in the review of each, also when you could not read it, and at the end of the summary where it matters most:\n${a.known.map((k) => `- ${k.url} ${KNOWN[k.state](k.lastPostOn ?? "")}`).join("\n")}` : "",
 			others.length ? `watch: up to ${WATCH} of the accounts listed above that this business can learn most from.${byHand ? " Start with those marked picked." : ""}${best.length ? " Those whose posts you use in an idea are among them." : ""} One whose posts next to nobody watches has little to teach. Each is a person or business of its own. id: its number in that list. why: what to study there and how it fits this business, one sentence.` : "watch: an empty list.",
 			others.length ? "colleagues: the numbers in that list of whoever works with this business: the business itself under another name, somebody on the same team, or somebody in the same small firm. Its own page about its people shows that, so open it where there is one, or their own words do. Another office of a large brand is no such case. They are nobody to compare it with: leave them out of watch and the summary, and rest no idea on a post of theirs. An empty list when there are none." : "colleagues: an empty list.",
-			`ideas: ten videos to make, the one to film first at the top, in different formats. opening: the exact first line to say, under 20 words. It is said word for word, so it holds nothing they think, feel, remember or like that no page states; where their own view makes the video, style asks them to put it in. It is still true months from now: a year by its number, never "this year". style: the kind of video and how to film it, under 30 words. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. platform: where it fits best, one of ${platforms.join(", ")}${theirs.length ? ": the networks they are on, so no idea is made for another" : ""}. Build most ideas on something only this business has (one of the things it offers now, a client story, a skill, a place it knows), or on a post or account named here; advice that would suit any business comes last. An idea that takes a listing, a product, an event or an offer names the one it is about, which is on offer now, on a page you opened; where you found none, no idea needs one. thing_urls: for each listing, product, event or offer of theirs that the idea speaks of, the URL of the page that tells of it, which you opened now: a search result does not show whether it is a home or an office, or whether it can still be had. One whose page you did not open is in no idea. An empty list when it speaks of none. why: why to test it, one sentence. source_url: the address of the page that shows it works, or empty when it is your own judgement; then say nothing in why that needs a source. No more than ${PER_PAGE} ideas rest on the same page, unless it is one of their own. No idea breaks a rule you list under rules, in its opening or its style.${a.page ? " facts: everything the video may state besides its opening, in short sentences, under 60 words in all: what the thing is, where it is, what it costs, its dates, the names the page gives. Each is on a page you opened now or in a list you were given, and is still so today. Whoever writes the script sees nothing else and may state nothing else, so leave nothing out that the video needs. Empty for an idea that needs none." : ""}`,
+			`ideas: ten videos to make, the one to film first at the top, in different formats. ${ideaParts(networks)} Build most ideas on something only this business has (one of the things it offers now, a client story, a skill, a place it knows), or on a post or account named here; advice that would suit any business comes last. An idea that takes a listing, a product, an event or an offer names the one it is about, which is on offer now, on a page you opened; where you found none, no idea needs one. thing_urls: for each listing, product, event or offer of theirs that the idea speaks of, the URL of the page that tells of it, which you opened now: a search result does not show whether it is a home or an office, or whether it can still be had. One whose page you did not open is in no idea. An empty list when it speaks of none. why: why to test it, one sentence. source_url: the address of the page that shows it works, or empty when it is your own judgement; then say nothing in why that needs a source. No more than ${PER_PAGE} ideas rest on the same page, unless it is one of their own. No idea breaks a rule you list under rules, in its opening or its style.${a.page ? " facts: everything the video may state besides its opening, in short sentences, under 60 words in all: what the thing is, where it is, what it costs, its dates, the names the page gives. Each is on a page you opened now or in a list you were given, and is still so today. Whoever writes the script sees nothing else and may state nothing else, so leave nothing out that the video needs. Empty for an idea that needs none." : ""}`,
 			`One or two of the ideas are about the news you found, when it matters to the people the videos are for: what it means for them, with the page that says it as source_url; none when nothing you found does. film_by: for an idea that is worth less after a certain day, the last day to have it filmed, as YYYY-MM-DD and no more than ${FILM_WITHIN} days from today; empty for every other idea.`,
 			"todo: up to five things only the owner of this business can do before or while these videos are made, the most pressing first, one sentence each, starting with what to do: such as checking a link that leads nowhere, filming one thing named above, asking a client whether their story may be told, or giving a price or a date that no page states. Where a network they are not on would suit what they sell better than those they are on, one may be to open an account there. Nothing somebody else could do for them, and nothing they have to pay for.",
 			"rules: up to six rules for this industry and place that a video must keep, such as advertising law, licensing or platform rules, only from an official page or a professional body you read now, the ones that matter most to a video first, such as who must be named and what must never be said. rule: one sentence, that of the state or city where it goes further than the country's; one that names what may not be said, or of whom, names all of it. source_url: that page.",
@@ -544,16 +564,14 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 	const colleagues = new Set((Array.isArray(said.colleagues) ? said.colleagues : []).flatMap((n) => others[Number(n) - 1]?.id ?? []));
 	const colleaguePosts = new Set(a.marketPosts.filter((p) => p.url !== "" && colleagues.has(one(p.accountId))).map((p) => postKey(p.url)));
 	const ideas = perPage(rows("ideas", 10).flatMap((i) => {
-		const said = line(i.opening, 200);
-		// Marks around the whole line go; a line that quotes someone keeps its own.
-		const opening = said.match(/^["“]([^"“”]+)["”]$/)?.[1] ?? said;
+		const idea = ideaIn(i, networks);
 		const from = line(i.source_url, 500);
 		const source_url = isListing(from) ? "" : listed.has(from) ? from : source(i.source_url);
 		// What only a search told of a home or a product may be untrue: it may be an office, or sold. And a colleague is no example.
 		if (urls(i.thing_urls).some((url) => !read.has(postKey(url))) || (from && colleaguePosts.has(postKey(from)))) return [];
 		// A reason with a number from such a page goes with it.
 		const why = isListing(from) && statesNumber(line(i.why, 300), []) ? "" : line(i.why, 300);
-		return opening ? [{ opening, style: line(i.style, 260), why, format: parseFormatId(line(i.format, 40)) ?? "", platform: platforms.find((p) => p === i.platform) ?? "", source_url, film_by: (given(source_url) && comingDay(i.film_by, FILM_WITHIN)) || "", facts: line(i.facts, 600) }] : [];
+		return idea ? [{ ...idea, why, source_url, film_by: (given(source_url) && comingDay(i.film_by, FILM_WITHIN)) || "" }] : [];
 	}), PER_PAGE, ownedBy(a));
 	const shown = shownPosts(a.marketPosts.filter((p) => !colleagues.has(one(p.accountId))), ideas.map((i) => i.source_url), off);
 	const teaches = new Set(shown.flatMap((p) => (ideas.some((i) => i.source_url !== "" && i.source_url === p.url) ? [one(p.accountId)] : [])));

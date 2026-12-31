@@ -31,14 +31,11 @@ export interface WatchedAccount {
 	usualViews?: number;
 }
 
-/** Where the people a business wants to reach already talk with each other: a forum, a group, a club. */
-export interface Community {
-	name: string;
-	url: string;
-	/** Who is there and what they talk about. */
-	about: string;
-	/** How the business takes part in a way its members would welcome. */
-	how: string;
+/** What people ask where they talk with each other, answered by an idea whose `sourceUrl` is the page it is asked on. */
+export interface Asked {
+	question: string;
+	/** What that forum, group or site calls itself. */
+	where: string;
 }
 
 /** What one usual order of a business comes to, and the page of theirs that says so. */
@@ -55,7 +52,7 @@ export interface ClientReport {
 	audience: string;
 	reviews: PlanReview[];
 	/** `facts`: what its video may state, from pages read when the plan was made; the script says nothing else as a fact. */
-	ideas: Array<Pick<PlanIdea, "opening" | "style" | "format" | "platform" | "why" | "sourceUrl" | "filmBy"> & { facts?: string }>;
+	ideas: Array<Pick<PlanIdea, "opening" | "style" | "format" | "platform" | "why" | "sourceUrl" | "filmBy"> & { facts?: string; asked?: Asked }>;
 	rules: ContentPlan["rules"];
 	ownPosts: RankedPost[];
 	marketPosts: RankedPost[];
@@ -85,8 +82,8 @@ export interface ClientReport {
 	order?: UsualOrder;
 	/** When the ways, recordings and campaigns were added to a plan that was there. */
 	waysAt?: string;
-	/** Communities to take part in, the best fit first; missing until they were looked for. */
-	communities?: Community[];
+	/** When what people ask was looked for, whether or not an idea came of it; missing until then. */
+	questionsAt?: string;
 }
 
 /** What the client's posts usually get: the middle of what their ranked posts are compared with; null when no post says. */
@@ -154,9 +151,9 @@ export interface ResearchState {
 }
 
 /** The work, a request each: none outlasts what the server gives one. Their own posts are read before a market's: those matter most when credit runs out half way. */
-export const CLIENT_STEPS = ["business", "accounts", "posts", "search", "market", "study", "campaigns", "plan", "communities"] as const;
-/** What a plan that is there gets by a step of its own: the ways to use the app, with recordings and campaigns, and communities to join. Everything else in it stays as it is. */
-export const ADDED = ["ways", "communities"] as const;
+export const CLIENT_STEPS = ["business", "accounts", "posts", "search", "market", "study", "campaigns", "plan", "questions"] as const;
+/** What a plan that is there gets by a step of its own: the ways to use the app, with recordings and campaigns, and ideas from what people ask. Everything else in it stays as it is. */
+export const ADDED = ["ways", "questions"] as const;
 export type Added = (typeof ADDED)[number];
 export type ClientStep = (typeof CLIENT_STEPS)[number] | Added;
 

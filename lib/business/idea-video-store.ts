@@ -69,7 +69,7 @@ export async function writeScripts(db: SupabaseClient, userId: string, pageId: s
 	const report = research?.report ?? null;
 	const ideas = wanted.map(({ opening, style }): IdeaToWrite => {
 		const known = report?.ideas.find((i) => i.opening === opening);
-		return { opening, style, platform: known?.platform, why: known?.why, facts: known?.facts, built: report?.marketPosts.find((p) => p.url !== "" && p.url === known?.sourceUrl)?.built };
+		return { opening, style, platform: known?.platform, why: known?.why, facts: known?.facts, asked: known?.asked?.question, built: report?.marketPosts.find((p) => p.url !== "" && p.url === known?.sourceUrl)?.built };
 	});
 	const ask = askerOn(db, userId, key);
 	const parts = Array.from({ length: Math.ceil(ideas.length / TOGETHER) }, (_, n) => ideas.slice(n * TOGETHER, (n + 1) * TOGETHER));

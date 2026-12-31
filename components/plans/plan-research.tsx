@@ -60,7 +60,7 @@ export function PlanResearch({
 	href: string;
 	/** Opens Settings → Keys, inside the editor. */
 	onKeys?: () => void;
-	/** The plan is there. This page still looks for communities and writes the scripts of its ideas: it must not be left or loaded again. */
+	/** The plan is there. This page still looks for what people ask and writes the scripts of its ideas: it must not be left or loaded again. */
 	onMade: () => void;
 	/** Those scripts are there. */
 	onScripts?: () => void;
@@ -170,6 +170,15 @@ export function PlanResearch({
 		return null;
 	}
 
+	/** Says how the scripts are coming along. */
+	function follow(of: Promise<boolean>) {
+		setScripts({ of, are: "writing" });
+		void of.then((written) => {
+			setScripts((was) => (was?.of === of ? { of, are: written ? "ready" : "failed" } : was));
+			if (written) onScripts?.();
+		});
+	}
+
 	async function make(f: Fields) {
 		let now = await keep(f);
 		if (!now) return;
@@ -197,17 +206,14 @@ export function PlanResearch({
 		if (notRead.length) said.push(t("notRead", { names: notRead.join(", ") }));
 		if (credit?.over && (notRead.length || skipped.length)) said.push(t("creditUsed", { date: format.dateTime(new Date(credit.until), { dateStyle: "medium" }) }));
 		setNotes([t("made"), ...said].join(" "));
-		setScripts({ of, are: "writing" });
+		follow(of);
 		onRead?.();
-		void of.then((written) => {
-			setScripts((was) => (was?.of === of ? { of, are: written ? "ready" : "failed" } : was));
-			if (written) onScripts?.();
-		});
 	}
 
 	async function add(from: ResearchState) {
-		const skipped = await addToPlan(plan, from, locale, { step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })), state: setState });
+		const { skipped, scripts: of } = await addToPlan(plan, from, locale, { step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })), state: setState });
 		setNotes([t("added"), ...skipped.map((step) => t(`skipped.${step}`))].join(" "));
+		if (of) follow(of);
 		onRead?.();
 	}
 

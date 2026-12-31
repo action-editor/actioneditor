@@ -2,9 +2,9 @@
 
 /** The traffic estimator (lib/pages/blocks/estimator.ts, sums in lib/pages/estimate.ts): now against a plan, changed by whoever reads the page. Nothing typed is sent or kept. */
 
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
-import { type Estimate, type EstimateInput, estimateMonth, type NowFrom, together, WAY_RATES, WAYS, type Way, type WayRates } from "@/lib/pages/estimate";
+import { adViews, type Estimate, type EstimateInput, estimateMonth, type NowFrom, postSum, together, WAY_RATES, WAYS, type Way, type WayRates } from "@/lib/pages/estimate";
 
 export interface EstimatorChoice {
 	name: string;
@@ -64,6 +64,9 @@ const STEPS = [
 	["subscribers", ["newsletter"]],
 ] as const satisfies ReadonlyArray<readonly [Exclude<keyof Estimate, "posts" | "income">, readonly Way[]]>;
 
+/** Said with "about" in front. */
+const about = (n: number) => Number(n.toPrecision(3));
+
 function Entry({ label, value, max, step, onChange }: { label: string; value: number; max: number; step: number; onChange: (n: number) => void }) {
 	const id = useId();
 	// What is being typed: an emptied box stays empty, and counts as 0.
@@ -102,7 +105,10 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 	const count = (n: number) => format.number(n, { maximumFractionDigits: n > 0 && n < 10 ? 1 : 0 });
 	const before = estimateMonth({ ...rates, ...now, newPlaces: 0, ads: 0 });
 	// A plan adds its posts to theirs: whoever posts a lot already would else be shown fewer with it.
-	const after = together(before, estimateMonth({ ...rates, posts: plan.posts, ads: plan.ads, accounts: Math.min(plan.accounts, now.accounts), newPlaces: Math.max(0, plan.accounts - now.accounts) + plan.pages }));
+	const added = { ...rates, posts: plan.posts, ads: plan.ads, accounts: Math.min(plan.accounts, now.accounts), newPlaces: Math.max(0, plan.accounts - now.accounts) + plan.pages };
+	const after = together(before, estimateMonth(added));
+	const [sum, fromAds] = [postSum(added), adViews(added)];
+	const bold = (words: ReactNode) => <strong>{words}</strong>;
 	const show = (key: (typeof SLIDERS)[number][0]) => (key !== "ads" && key !== "pages") || start.choices.length === 0 || start.choices.some((c) => c[key] > 0);
 	const used = new Set<string>(ways.flatMap((way) => WAY_RATES[way].rates));
 	const paid = ways.filter((way) => rates[WAY_RATES[way].price] > 0);
@@ -179,9 +185,14 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 				</fieldset>
 			</div>
 			<div className="ael-es-result">
-				<p className="ael-es-posts" aria-live="polite">
-					{t.rich("postsMonth", { before: count(Math.round(before.posts)), after: count(Math.round(after.posts)), b: (words) => <strong>{words}</strong> })}
-				</p>
+				<div className="ael-es-sum" aria-live="polite">
+					<p className="ael-es-posts">{t.rich("postsMonth", { before: count(Math.round(before.posts)), after: count(Math.round(after.posts)), b: bold })}</p>
+					{sum || fromAds ? (
+						<p>
+							{sum ? t.rich("sum", { ...sum, each: about(sum.each), views: about(sum.views), b: bold }) : null} {fromAds ? t.rich("sumAds", { views: about(fromAds), b: bold }) : null}
+						</p>
+					) : null}
+				</div>
 				<table>
 					<thead>
 						<tr>

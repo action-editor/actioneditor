@@ -57,6 +57,7 @@ export const SAMPLE_PLAN: PlanResearch = {
 		],
 		ideas: [
 			{ opening: "This takes us two days to make", style: "Show the steps with the finished loaf first.", format: "before-after", platform: "instagram", why: "Videos of how something is made hold attention.", sourceUrl: "" },
+			{ opening: "Your dough did not rise? Look at these two things first.", style: "Show a flat loaf beside a good one, then the starter.", format: "before-after", platform: "instagram", why: "The question comes back every winter.", sourceUrl: "https://forum.example/sourdough", asked: { question: "Why does my sourdough not rise when it is cold?", where: "Sourdough at Home" } },
 			{ opening: "Three things we never do to bread", style: "Talk to camera at the oven.", format: "talking-head-captions", platform: "tiktok", why: "It shows how you work.", sourceUrl: "" },
 		],
 		rules: [{ rule: "Say when a post is paid for.", sourceUrl: "" }],
@@ -69,10 +70,6 @@ export const SAMPLE_PLAN: PlanResearch = {
 		ownPosts: [post("samplebakery", "Our first tray of the day", 4200, 3.5, { kind: "How it is made" })],
 		marketPosts: [post("anotherbakery", "How we fold 400 croissants", 91_000, 8.2, { kind: "How it is made", built: { opening: "The finished tray, with the number on it.", story: "The dough, the folding and the oven, one shot each.", ask: "Which one would you eat first?" } })],
 		watch: [{ platform: "instagram", name: "Another Bakery", profileUrl: "https://www.instagram.com/anotherbakery", style: "Close shots of the work, no talking.", lastPostOn: "2026-01-02", usualViews: 11_000, why: "Its openings show the result before the steps." }],
-		communities: [
-			{ name: "Sourdough at Home", url: "https://forum.example/sourdough", about: "People who bake at home and show each other their loaves.", how: "Answer a question about a dough that does not rise, and say that you bake for a living." },
-			{ name: "Saturday Market", url: "https://market.example", about: "Neighbors and food makers who meet every Saturday.", how: "Ask the organizers whether you can show how a loaf is shaped." },
-		],
 		order: { amount: 18, currency: "USD", url: "https://bakery.example" },
 	},
 };

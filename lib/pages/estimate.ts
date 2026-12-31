@@ -72,12 +72,14 @@ export interface Estimate {
 
 const amount = (n: number): number => (Number.isFinite(n) && n > 0 ? n : 0);
 const share = (n: number): number => Math.min(amount(n), 100) / 100;
+/** Views a month that ads bring. */
+export const adViews = (i: Pick<EstimateInput, "ads" | "cpm">): number => (amount(i.cpm) ? (amount(i.ads) / amount(i.cpm)) * 1000 : 0);
 
 /** A month of it. Not rounded: small businesses have parts of a sale a month. */
 export function estimateMonth(i: EstimateInput): Estimate {
 	const each = amount(i.posts) * WEEKS;
 	const unpaid = each * (amount(i.accounts) * amount(i.views) + amount(i.newPlaces) * amount(i.newViews));
-	const views = unpaid + (amount(i.cpm) ? (amount(i.ads) / amount(i.cpm)) * 1000 : 0);
+	const views = unpaid + adViews(i);
 	const visits = views * share(i.click);
 	const orders = visits * share(i.buy);
 	const leads = visits * share(i.lead);
@@ -101,6 +103,15 @@ export function estimateMonth(i: EstimateInput): Estimate {
 			newsletter: subscribers * amount(i.emails) * amount(i.perEmail),
 		},
 	};
+}
+
+/** The sum behind it in the words people use: so many posts a day, or a week where that is no whole number, in so many places, with so many views each. Null without a post. */
+export function postSum(i: Pick<EstimateInput, "posts" | "accounts" | "newPlaces" | "views" | "newViews">): { posts: number; every: "day" | "week"; places: number; each: number; views: number } | null {
+	const [posts, places] = [amount(i.posts), amount(i.accounts) + amount(i.newPlaces)];
+	if (!posts || !places) return null;
+	const each = (amount(i.accounts) * amount(i.views) + amount(i.newPlaces) * amount(i.newViews)) / places;
+	const daily = posts % 7 === 0;
+	return { posts: daily ? posts / 7 : posts, every: daily ? "day" : "week", places, each, views: posts * WEEKS * places * each };
 }
 
 /** Two months in one: what someone posts now, and what a plan adds to it. */

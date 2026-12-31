@@ -263,11 +263,14 @@ function Manage({
 	const nothing = mayEdit && !state.said.length && !state.links.length && !state.ideas.length;
 	const part = chosen ?? (nothing ? (reading ? null : "research") : "said");
 	const parts: Array<[Part, string]> = [["said", t("said")], ...(mayEdit ? ([["research", panels("research")], ["link", panels("link")]] as Array<[Part, string]>) : [])];
-	const made = useCallback(() => {
+	const read = useCallback(() => {
 		setChosen("research");
 		void load();
+	}, [load]);
+	const made = useCallback(() => {
+		read();
 		onMade(plan.steerId);
-	}, [load, onMade, plan.steerId]);
+	}, [read, onMade, plan.steerId]);
 
 	return (
 		<>
@@ -300,6 +303,7 @@ function Manage({
 							own
 							href={urlOf(plan.name)}
 							onMade={made}
+							onRead={read}
 							onKeys={() => {
 								onClose();
 								openKeysFor("anthropic");

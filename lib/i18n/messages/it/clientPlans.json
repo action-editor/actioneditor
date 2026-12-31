@@ -45,7 +45,7 @@
 	"addNew": "Novità per questo piano:",
 	"adds": {
 		"ways": "Quali modi di usare questa app si adattano meglio all'attività, sue registrazioni da tagliare in clip e campagne che pagano per le clip.",
-		"communities": "Comunità dove parlano già tra loro le persone che vuole raggiungere."
+		"questions": "Altre idee di post: quello che la gente chiede in forum e gruppi, con un copione che risponde a ogni domanda."
 	},
 	"addAbout": "Aggiungerli non cambia nulla di ciò che è già nel piano e costa molto meno che rifarlo.",
 	"addFree": "Aggiungerli non cambia nulla di ciò che è già nel piano ed è gratis: fa parte della tua analisi gratuita.",
@@ -59,7 +59,7 @@
 		"plan": "Passo {n} di {total}: Claude la sta scrivendo. Può richiedere cinque minuti.",
 		"business": "Passo {n} di {total}: lettura delle pagine per capire di cosa parlano. Tieni aperta questa pagina.",
 		"ways": "Passo {n} di {total}: ricerca di registrazioni da tagliare e di ciò che si adatta meglio a questa attività. Tieni aperta questa pagina.",
-		"communities": "Passo {n} di {total}: ricerca di comunità a cui unirsi. Tieni aperta questa pagina."
+		"questions": "Passo {n} di {total}: ricerca di quello che la gente chiede, per trovare altre idee di post. Tieni aperta questa pagina."
 	},
 	"skipped": {
 		"accounts": "Non sono stati cercati nuovi account di punta.",
@@ -68,7 +68,7 @@
 		"posts": "I post non sono stati riletti.",
 		"market": "I post degli altri account non sono stati riletti.",
 		"study": "I tipi di post non sono stati confrontati.",
-		"communities": "Le comunità a cui unirsi non sono state cercate."
+		"questions": "Non è stato cercato quello che la gente chiede."
 	},
 	"notRead": "Non letti: {names}.",
 	"keyProblem": "Impossibile usare la tua chiave: {problem}",
@@ -102,8 +102,6 @@
 		"accounts": "Le tue pagine oggi",
 		"watch": "Account a cui ispirarsi",
 		"watchAbout": "Account attivi nel tuo mercato, e cosa studiare in ognuno.",
-		"communities": "Comunità a cui unirsi",
-		"communitiesAbout": "Dove parlano già le persone che vuoi raggiungere. Leggi le regole di ognuna prima di pubblicare.",
 		"rules": "Regole da seguire quando pubblichi",
 		"audience": "Pensato per raggiungere {audience}.",
 		"postsCount": "<b>{count, number}</b> post da cui imparare",
@@ -199,6 +197,7 @@
 		},
 		"look": "Guarda cosa offriamo",
 		"packagesMore": "Vuoi che facciamo di più?",
+		"asked": "La gente chiede: “{question}” (<link>{where}</link>)",
 		"moreIdeas": "Mostra tutte le {count, number} idee",
 		"move": {
 			"ask": "Chiedi di passare a questo",
@@ -225,6 +224,8 @@
 			"subscribers": "Nuovi iscritti"
 		},
 		"postsMonth": "Da <b>{before}</b> a <b>{after}</b> post al mese, contando ogni posto.",
+		"sum": "{posts, number} post {every, select, day {al giorno} other {a settimana}} in {places, plural, one {# posto} other {ognuno di # posti}}, con circa {each, plural, one {# visualizzazione} other {# visualizzazioni}} a post: circa <b>{views, number}</b> visualizzazioni in più al mese.",
+		"sumAds": "Gli annunci ne portano circa <b>{views, number}</b> in più.",
 		"assumptions": "Cambia le ipotesi",
 		"known": "Sull'account che hai già si parte da quello che i tuoi post ottengono di solito. I posti nuovi partono più in basso.",
 		"counted": "Contato dai tuoi post delle ultime quattro settimane.",
@@ -270,7 +271,7 @@
 	"saving": "Salvataggio…",
 	"saved": "Salvato.",
 	"made": "L'analisi è pronta.",
-	"added": "Aggiunto. Il resto del piano è rimasto com'era.",
+	"added": "Fatto. Il resto del piano è rimasto com'era.",
 	"see": "Vedi il piano",
 	"scripts": {
 		"writing": "Claude sta scrivendo un copione per ogni idea. Tieni aperta questa pagina finché non sono pronti.",

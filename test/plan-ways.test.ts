@@ -70,12 +70,15 @@ test("a plan shows each way with what it stands on: recordings with their length
 
 const part = (name: string, report: Partial<PlanResearch["report"]> = {}, more: Partial<PlanResearch> = {}) => draw("client-plan", { part: name, title: "Title" }, { clientPlan: { ...SAMPLE_PLAN, ...more, report: { ...SAMPLE_PLAN.report, ...report } } });
 
-test("a plan leads to the communities found for it, and has no such part without one", () => {
-	const [forum] = SAMPLE_PLAN.report.communities ?? [];
-	const html = part("communities");
-	for (const words of [forum.name, forum.about, forum.how, new URL(forum.url).hostname]) assert.ok(html.includes(words), words);
-	assert.match(html.match(new RegExp(`<a[^>]*href="${forum.url}"[^>]*>`))?.[0] ?? "", /target="_blank"/);
-	assert.deepEqual([part("communities", { communities: undefined }), part("communities", { communities: [] })], ["", ""]);
+test("an idea that answers what people ask says what they ask, and leads once to where they do", () => {
+	const [idea] = SAMPLE_PLAN.report.ideas.filter((i) => i.asked);
+	const html = part("ideas", { ideas: [idea] });
+	assert.ok(html.includes(`People ask: “${idea.asked?.question}”`) && html.includes(`“${idea.opening}”`), html);
+	const links = html.match(new RegExp(`<a[^>]*href="${idea.sourceUrl}"[^>]*>[^<]*`, "g")) ?? [];
+	assert.deepEqual([links.length, links[0]?.endsWith(`>${idea.asked?.where}`)], [1, true]);
+	assert.match(links.join(""), /target="_blank"/);
+	const plain = part("ideas", { ideas: [{ ...idea, asked: undefined }] });
+	assert.ok(!plain.includes("People ask") && plain.includes(`href="${idea.sourceUrl}"`));
 });
 
 test("a plan says of kinds of post only what teaches something, and writes no number longer than it is known", () => {
@@ -108,6 +111,11 @@ test("the calculator says where its numbers come from, and never opens a shop wi
 	assert.deepEqual(now({ accounts: [], report: { ...report, pace: undefined } }), ["0", "0", "none"]);
 	assert.deepEqual(now({ report: { ...report, pace: undefined } }), ["2", "1", "guess"]);
 	assert.deepEqual(now({ report: { ...report, pace: { posts: 3, accounts: 2 } } }), ["3", "2", "counted"]);
+	// What the plan adds, as the sum behind it: how often, in how many places, seen how often.
+	const said = (choice: Record<string, unknown>, change: Partial<PlanResearch> = { accounts: [], report: { ...report, pace: undefined } }) => start(change, { cpm: 20, choices: [{ name: "Posting", posts: 5, accounts: 5, pages: 0, ads: 0, ...choice }] }).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
+	assert.ok(said({}).includes("5 posts a week in each of 5 places, at about 100 views a post: about 10,800 more views a month."));
+	assert.ok(said({ posts: 7, accounts: 1, ads: 3000 }).includes("1 post a day in 1 place, at about 100 views a post: about 3,030 more views a month. Ads bring about 150,000 more."));
+	assert.ok(!/views a post:/.test(said({ posts: 0 })));
 	assert.ok(!(["counted", "none", "guess", "priced"] as const).some((key) => draw("estimator", { currency: "USD", order: 9 }, {}).includes(words[key])), "a page that is no plan");
 });
 
