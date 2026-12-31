@@ -67,7 +67,7 @@
 		"saveFailed": "El documento no se guardó. Inténtalo de nuevo.",
 		"reviews": "Tus páginas hoy",
 		"unread": "Claude no pudo leer esta página.",
-		"fix": "Arregla primero: {fix}",
+		"fix": "Vale la pena mirarlo: {fix}",
 		"watch": "Cuentas para observar",
 		"ideas": "Ideas para ti",
 		"start": "Crear con IA",
@@ -110,7 +110,7 @@
 		"reading": "Leyendo publicaciones. Puede tardar unos minutos.",
 		"notRead": "No se leyó: {names}",
 		"failed": "No se leyeron las publicaciones. Inténtalo más tarde.",
-		"web": "Encontrado en la web por Claude. Puede estar desactualizado.",
+		"web": "Encontrado en la web por una IA. Puede estar desactualizado.",
 		"built": {
 			"title": "Cómo está hecho",
 			"opening": "Cómo empieza",

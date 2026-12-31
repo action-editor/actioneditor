@@ -55,6 +55,12 @@ export async function planAccess(db: SupabaseClient, name: string, viewer: strin
 	return { ...found, edit, mine, owner, approve, asks };
 }
 
+/** Whether a plan is one of the site owner's: their pipeline's, or one they made. */
+export async function isOwners(db: SupabaseClient, page: Pick<PlanPage, "pipelineId" | "createdBy">): Promise<boolean> {
+	const owner = page.pipelineId ? (await db.from("pipeline_configs").select("user_id").eq("id", page.pipelineId).maybeSingle<{ user_id: string }>()).data?.user_id : page.createdBy;
+	return owner ? isSiteOwner(db, owner) : false;
+}
+
 /** What someone who may not edit a plan can still change on a post or ad: their answer to it. */
 export const REVIEW_FIELDS: readonly string[] = ["post_status", "ad_status"];
 

@@ -15,7 +15,9 @@
 		"yours": "Tus planes",
 		"pipeline": "en el pipeline {name}",
 		"linkOff": "enlace desactivado",
-		"changed": "cambiado el {date}"
+		"changed": "cambiado el {date}",
+		"has": "tiene {names}",
+		"client": "cliente"
 	},
 	"planClient": {
 		"loading": "Cargando plan…",
@@ -245,7 +247,8 @@
 			"panels": {
 				"research": "Análisis",
 				"link": "Acceso y aprobaciones",
-				"pipeline": "Pipeline"
+				"pipeline": "Pipeline",
+				"deal": "Para quién es"
 			},
 			"signUp": "Regístrate gratis para que este plan siga siendo tuyo, pedir el análisis del negocio y ponerlo en un pipeline.",
 			"signUpButton": "Regístrate gratis",
@@ -345,6 +348,28 @@
 				"accounts": "El pipeline aún no publica en ninguna cuenta.",
 				"sources": "El pipeline aún no tiene vídeos propios.",
 				"numbers": "Aún no se han leído las publicaciones de ninguna semana. Eso se hace en Análisis."
+			}
+		},
+		"deal": {
+			"for": "Esta página es para",
+			"auto": "Decidir según lo que pase",
+			"new": "Alguien nuevo",
+			"client": "Alguien con quien trabajamos",
+			"autoNew": "Ahora: alguien nuevo. Aquí no se ha comprado nada y su pipeline no ha publicado.",
+			"autoClient": "Ahora: alguien con quien trabajamos. Tiene algo que vendes, o su pipeline publica.",
+			"aboutNew": "La página empieza con cómo les va, lo que podrían aportar más publicaciones e ideas.",
+			"aboutClient": "La página empieza con lo que espera respuesta, el calendario y los números.",
+			"offers": "Ofertas en esta página",
+			"untitled": "Oferta sin título",
+			"saved": "Guardado.",
+			"failed": "No funcionó. Inténtalo de nuevo.",
+			"paid": "Pagado fuera de este sitio",
+			"paidNone": "No",
+			"paidAbout": "Para quien te pagó por transferencia, por ejemplo. Entonces cuenta como comprado aquí: esta página ya no lo ofrece, ni tampoco un plan mensual que cueste menos. Vuelve a poner No cuando termine. Solo lo ven los administradores de este sitio. Para abrir la formación o la comunidad en su cuenta, da acceso en Admin, en Access.",
+			"facts": {
+				"bought": "{name}: comprado aquí el {date}",
+				"paid": "{name}: marcado como pagado el {date}",
+				"asked": "{name}: solicitado el {date}"
 			}
 		}
 	},

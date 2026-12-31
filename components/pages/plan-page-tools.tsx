@@ -8,12 +8,14 @@
 
 import { type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslations } from "use-intl";
+import { PlanDealSettings } from "@/components/plans/plan-deal";
 import { PlanLinkSettings } from "@/components/plans/plan-link-settings";
 import { PlanResearch } from "@/components/plans/plan-research";
 import { guestSignInHref } from "@/lib/editor/session";
 import { PROMOTION_KIND } from "@/lib/pages/kinds";
 import type { MyPlans } from "@/lib/pages/my-plans";
 import { changePlan, claimOf, connectPlan, loadMyPlans, type PlanChange, type PlanKept, PlanRefused, pipelineForPlan, pipelineHref, planSignUpHref } from "@/lib/pages/plan-browser";
+import { offerBlocks } from "@/lib/pages/plan-stage";
 import type { PageBlock } from "@/lib/pages/types";
 import type { PlanPageData } from "@/src/screens/shared-plan-server";
 import { PageEditor } from "./page-editor";
@@ -22,7 +24,7 @@ import { usePageEditorLabels } from "./page-editor-labels";
 const BUTTON = "rounded-lg border border-gray-7 bg-gray-1 px-4 py-2 text-2 font-semibold text-gray-12 hover:bg-gray-3 disabled:opacity-50 aria-expanded:border-gray-12";
 const MAIN = "rounded-lg bg-emerald-700 px-4 py-2 text-2 font-semibold text-white hover:bg-emerald-800 disabled:opacity-50";
 
-type Panel = "research" | "link" | "pipeline";
+type Panel = "research" | "deal" | "link" | "pipeline";
 
 /** Who may do what is the server's to say again, for all of the page. */
 const reload = () => window.location.reload();
@@ -53,7 +55,7 @@ export function PlanPageTools({
 	saved: boolean;
 	onDraft: (blocks: PageBlock[] | null) => void;
 	onSaved: (change: PlanKept) => void;
-	/** Its research was made or its numbers read: the page takes them up while its scripts are still being written. */
+	/** Its research was made, its numbers read or whom it is for changed: the page takes that up, with what is going on in it. */
 	onNews: () => void;
 	onScripts: () => void;
 }) {
@@ -94,7 +96,7 @@ export function PlanPageTools({
 		if (claim) void changePlan(planId, { claim }).then(reload, () => undefined);
 	}, [signedIn, unclaimed, planId]);
 
-	const panels: Panel[] = ["research", ...(page.mine ? (["link", ...(page.hasPipeline ? [] : ["pipeline" as const])] as const) : [])];
+	const panels: Panel[] = ["research", ...(page.deal ? (["deal"] as const) : []), ...(page.mine ? (["link", ...(page.hasPipeline ? [] : ["pipeline" as const])] as const) : [])];
 
 	return (
 		<section data-plan-tools aria-label={t("tools")} className="space-y-4 rounded-2xl border border-gray-6 bg-gray-1 p-4 shadow-sm">
@@ -169,14 +171,14 @@ export function PlanPageTools({
 					{open ? (
 						// The pickers and buttons of the editor, in its colours.
 						<div id={`${id}-${open}`} className="openreel-editor max-w-2xl border-t border-gray-5 pt-4">
-							{open === "research" ? <PlanResearch plan={planId} own={page.mine} href={`#${PLAN_ANCHOR}`} onMade={onNews} onScripts={onScripts} onRead={onNews} /> : open === "link" ? <PlanLinkSettings plan={planId} on={page.on} hasPassword={page.hasPassword} approvers={page.approvers} owner={page.owner} hasPipeline={page.hasPipeline} onChanged={(kept) => (kept.name ? window.location.replace(`/plan/${kept.name}`) : onSaved(kept))} onRemoved={() => window.location.assign("/plan")} /> : <PipelineOf plan={planId} />}
+							{open === "research" ? <PlanResearch plan={planId} own={page.mine} href={`#${PLAN_ANCHOR}`} onMade={onNews} onScripts={onScripts} onRead={onNews} /> : open === "deal" && page.deal ? <PlanDealSettings plan={planId} deal={page.deal} offers={offerBlocks(page.blocks ?? usual)} onChanged={onNews} /> : open === "link" ? <PlanLinkSettings plan={planId} on={page.on} hasPassword={page.hasPassword} approvers={page.approvers} owner={page.owner} hasPipeline={page.hasPipeline} onChanged={(kept) => (kept.name ? window.location.replace(`/plan/${kept.name}`) : onSaved(kept))} onRemoved={() => window.location.assign("/plan")} /> : <PipelineOf plan={planId} />}
 						</div>
 					) : null}
 				</>
 			)}
 			<p role="status" className="text-2 text-gray-12 empty:hidden">
-				{/* The link's own panel says it there. */}
-				{saved && open !== "link" ? t("saved") : ""}
+				{/* These panels say it themselves. */}
+				{saved && open !== "link" && open !== "deal" ? t("saved") : ""}
 			</p>
 			{problem ? (
 				<p role="alert" className="text-2 text-red-11">

@@ -14,7 +14,14 @@ export interface PlanReview {
 	/** What does best on it, as far as the page shows. */
 	works: string;
 	fix: string;
+	/** What is known of it without Claude, on a plan page: see PAGE_STATES. */
+	state?: PageState;
+	/** Of one that is quiet: the day of its newest post, YYYY-MM-DD. */
+	lastPostOn?: string;
 }
+/** A page of a business that leads to no profile, one nobody could be shown a post of (it may be private, or empty), and one nothing new is on. */
+export const PAGE_STATES = ["gone", "closed", "quiet"] as const;
+export type PageState = (typeof PAGE_STATES)[number];
 
 export type Vote = -1 | 0 | 1;
 
@@ -47,13 +54,15 @@ export interface RankedPost {
 	likes: number | null;
 	comments: number | null;
 	shares: number | null;
-	/** Times what the account's posts usually get; null for a post Claude found on the web. */
+	/** Times what the account's posts usually get; null where that is not known: too few of its posts were read, or Claude found this one on the web. */
 	times: number | null;
 	/** The page Claude saw the numbers on; empty when they come from a service. */
 	sourceUrl: string;
 	/** The kind of post it is (study.ts), where that is known. */
 	kind?: string;
 	built?: Built;
+	/** How long the video is, where the service says. */
+	seconds?: number;
 }
 
 /** What posts of one kind usually get: the middle of how many times its account's usual each got. */

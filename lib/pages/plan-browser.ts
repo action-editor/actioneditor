@@ -2,6 +2,7 @@
 import { guestSignInHref } from "@/lib/editor/session";
 import type { MyPlans } from "./my-plans";
 import type { Answer, Approvers, PipelinePlan, PlanLink, PlanLinkProblem, Said } from "./plan-items";
+import type { PlanStage } from "./plan-stage";
 import type { PageBlock } from "./types";
 
 /** What the server did not take of a plan: in its own words, and as a code where it has one for it. */
@@ -36,6 +37,12 @@ export interface PlanChange {
 	on?: boolean;
 	password?: string;
 	approvers?: Approvers;
+	/** Whom it is for; null: worked out. */
+	stage?: PlanStage | null;
+	/** Ids of the offers it leaves out. */
+	hide?: string[];
+	/** The product they paid for outside this site; null: none. */
+	paid?: string | null;
 	/** Where the page is from then on: /plan/<name>. */
 	name?: string;
 	claim?: string;
@@ -57,6 +64,8 @@ export const unlockPlan = (name: string, password: string) => ask<unknown>(`${pl
 /** Says something of a video or clip idea on a plan. `by`: who, for people without an account. */
 export const sayOnPlan = (name: string, key: string, said: { status?: Answer | ""; comment?: string }, by: string) => ask<Said>(`${planUrl(name)}/items`, "POST", { key, ...said, name: by });
 export const addPlanLink = (name: string, link: { url: string; note: string }, by: string) => ask<PlanLink>(`${planUrl(name)}/links`, "POST", { ...link, name: by });
+/** Tells the plan that a product is bought from it or, with `move`, the site's owner that they want it in place of the smaller one they pay for. */
+export const buyFromPlan = (name: string, product: string, move = false) => ask<void>(`${planUrl(name)}/buy`, "POST", { product, move });
 export const removePlanLink = (name: string, id: string) => ask<void>(`${planUrl(name)}/links`, "DELETE", { id });
 
 const PIPELINE = "/api/pipeline-plan";

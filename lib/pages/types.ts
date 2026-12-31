@@ -18,9 +18,12 @@ export type PageJson = string | number | boolean | null | PageJson[] | { [key: s
 
 export type PageProps = { [key: string]: PageJson };
 
+/** A block's id. */
+export const BLOCK_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
+
 /** One block in a page, as stored in `pages.blocks`. */
 export interface PageBlock {
-	/** Unique within its page: a–z, 0–9 and hyphens. */
+	/** Unique within its page ({@link BLOCK_ID}). */
 	id: string;
 	type: string;
 	props: PageProps;
@@ -115,6 +118,8 @@ export interface AppViewLabels {
 
 /** On a plan page (/plan/<name>): what it has of its pipeline, the links left there, and what the viewer may do with them. */
 export interface PlanOnPage {
+	/** The page is at /plan/<name>; empty in the sample. */
+	name: string;
 	/** What it is for: the ways of earning its calculator opens with. */
 	goals: Goal[];
 	/** Null: the plan has no pipeline. */
@@ -122,8 +127,10 @@ export interface PlanOnPage {
 	links: PlanLink[];
 	/** The numbers of its accounts, the newest week first. */
 	weeks: PlanWeek[];
-	/** May change the plan, and is told what an empty block waits for. */
+	/** May change the plan. */
 	edit: boolean;
+	/** Is told what an empty block waits for. */
+	waits: boolean;
 	comments: boolean;
 	/** May leave links. */
 	adding: boolean;
@@ -138,6 +145,8 @@ export interface PlanOnPage {
 	say: (key: string, said: { status?: Answer | ""; comment?: string }, name: string) => Promise<void>;
 	addLink: (link: { url: string; note: string }, name: string) => Promise<void>;
 	removeLink: (id: string) => Promise<void>;
+	/** Tells the site's owner that they want this product in place of the smaller one they pay for. */
+	moveUp: (productId: string) => Promise<void>;
 }
 
 /** What a block's view is given besides its own props. */
@@ -154,6 +163,8 @@ export interface BlockViewContext {
 	addIdea?: (idea: { title: string; body: string; platform: string }) => Promise<boolean>;
 	/** On a plan the viewer may edit: the scripts of its ideas, and where their videos are made. */
 	ideaVideos?: IdeaVideos & { plan: string };
+	/** The blocks its buttons lead to, by the word each has after "#" (lib/pages/links.ts linkedBlocks). Missing in the editor: every button is drawn. */
+	linked?: ReadonlyMap<string, string>;
 	/** Where "Sign up" goes (lib/editor/session.ts guestSignInHref). */
 	signUpHref: string;
 	/** Where a feature card that shows the MCP address points AI clients. */

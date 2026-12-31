@@ -35,6 +35,7 @@ export async function fakeRest(db: FakeTables, request: Request): Promise<Respon
 		if (key === "offset") q = q.range(Number(value), Number(value) + Number(most ?? Number.POSITIVE_INFINITY) - 1);
 		else if (key === "or") q = q.or(value.slice(1, -1));
 		else if (value === "not.is.null") q = q.not(key, "is", null);
+		else if (/^not\.like\.[^%]*%$/.test(value)) q = q.not(key, "like", value.slice("not.like.".length));
 		else if (key === "order") {
 			const [col, dir] = value.split(",")[0].split(".");
 			q = q.order(col, { ascending: dir !== "desc" });

@@ -61,7 +61,7 @@ export async function setNewsletterOptIn(
 	supabase: SupabaseClient,
 	user: { id: string; email: string; name?: string | null },
 	optIn: boolean,
-	opts: { source: string },
+	opts: { source: string; bought?: boolean },
 	/** Test seam. */
 	providers?: readonly MarketingProvider[],
 ): Promise<void> {
@@ -73,7 +73,7 @@ export async function setNewsletterOptIn(
 	await announceMarketingEvent(
 		supabase,
 		{ userId: user.id, email: user.email, name: user.name },
-		{ type: "newsletter", optIn, source: opts.source },
+		{ type: "newsletter", optIn, ...opts },
 		providers,
 	);
 	if (!optIn) return;
@@ -145,6 +145,9 @@ export async function reconcileMarketingForUser(
 		if (row) await saveMarketingSubscription(supabase, row);
 	}
 }
+
+/** Whether this site has a newsletter people can be on. */
+export const hasNewsletter = (providers: readonly MarketingProvider[] = activeMarketingProviders()): boolean => providers.some((p) => p.readStatus);
 
 /** The newsletter status Settings shows: the first provider that keeps one (BeeHiiv when on). */
 export async function newsletterStatusForUser(

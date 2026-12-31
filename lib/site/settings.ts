@@ -415,9 +415,11 @@ export interface SiteNewsletter {
 	unpaidAutomationId?: string;
 	graceAutomationId?: string;
 	failedBillingAutomationId?: string;
+	/** The BeeHiiv automation that thanks somebody for a purchase (lib/payments/purchase-email.ts). None: the site sends that email itself. */
+	purchaseAutomationId?: string;
 }
 
-const NEWSLETTER_IDS = ["beehiivPublicationId", "welcomeAutomationId", "unpaidAutomationId", "graceAutomationId", "failedBillingAutomationId"] as const;
+const NEWSLETTER_IDS = ["beehiivPublicationId", "welcomeAutomationId", "unpaidAutomationId", "graceAutomationId", "failedBillingAutomationId", "purchaseAutomationId"] as const;
 
 /** Pure: a clean {@link SiteNewsletter}, null for an empty one, undefined for a bad value. */
 export function sanitizeSiteNewsletter(raw: unknown): SiteNewsletter | null | undefined {

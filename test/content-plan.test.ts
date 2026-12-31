@@ -5,8 +5,9 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { fakeTables } from "./helpers/fake-tables";
+import { isListing } from "../lib/business/answers";
 import { type ContentPlan, goodIdeas, planIdeasLine, planMarkdown, planPostsLine, planSteerId } from "../lib/business/plan";
-import { changeIdea, listIdeas, makePlan, makeStudy, planState, readPlan, watchList } from "../lib/business/plan-store";
+import { changeIdea, listIdeas, makePlan, makeStudy, onePerPerson, planState, readPlan, watchList } from "../lib/business/plan-store";
 import { accountSteerLine } from "../lib/inspiration/libraries";
 import { BROWSER_TOOL_ALLOW_LIST } from "../lib/ai-director/agent-loop";
 import { GUIDED_PRIMITIVE_TOOL_NAMES } from "../lib/mcp/guided-names";
@@ -80,9 +81,9 @@ const said = (over = {}) => ({
 	summary: "Name the brokerage.  Then film tours.",
 	audience: "first-time buyers.",
 	reviews: [
-		{ url: "https://homes.com", there: "Listings.", fix: "Add a contact line." },
-		{ url: "https://www.instagram.com/janehomes", there: "Weekly tours.", works: "Kitchen tours.", fix: "Post more." },
-		{ url: "https://www.tiktok.com/@janehomes", there: "Made up.", fix: "Made up." },
+		{ url: "https://homes.com", there: "Listings.", better: "Add a contact line." },
+		{ url: "https://www.instagram.com/janehomes", there: "Weekly tours.", works: "Kitchen tours.", better: "Post more." },
+		{ url: "https://www.tiktok.com/@janehomes", there: "Made up.", better: "Made up." },
 	],
 	watch: [{ id: "1", why: "Study the hooks." }, { id: "1", why: "Twice" }, { id: "99", why: "Nobody" }],
 	ideas: [
@@ -90,7 +91,7 @@ const said = (over = {}) => ({
 		{ opening: "Three things I check", style: "To camera", format: "made-up", platform: "myspace", why: "Shows care", source_url: "https://remembered.example" },
 	],
 	rules: [{ rule: "Name the brokerage in every ad", source_url: "https://dos.ny.gov/ads" }, { rule: "A rule from memory", source_url: "https://never.example" }],
-	posts: [{ account: "https://www.instagram.com/janehomes", url: "", text: "Kitchen tour", posted_on: "", views: "900", likes: "", comments: "", shares: "", source_url: "https://list.example/top" }],
+	posts: [{ account: "https://www.instagram.com/janehomes", url: "https://www.instagram.com/janehomes/reel/1", text: "Kitchen tour", posted_on: "", views: "900", likes: "", comments: "", shares: "" }],
 	...over,
 });
 const answer = (json: unknown, seen = ["https://www.homes.com/about", "https://www.instagram.com/janehomes/reel/1", "https://list.example/top", "https://dos.ny.gov/ads"], opened: string[] = []) => ({
@@ -138,7 +139,7 @@ test("a plan keeps what Claude was given a page for, and says which page it coul
 	assert.deepEqual(db.tables.own_posts.map((p) => [p.account_id, p.views, p.via]), [["s1", 900, "web"]]);
 	const state = await planState(db.client, U);
 	assert.deepEqual([state.running, Boolean(state.madeAt), state.area], [false, true, "world"]);
-	assert.deepEqual([sent[0].max_tokens, sent[0].output_config.effort], [20000, "medium"]);
+	assert.deepEqual([sent[0].max_tokens, sent[0].output_config.effort], [32000, "medium"]);
 	const prompt = sent[0].messages[0].content;
 	assert.ok(prompt.includes("Write in Spanish") && prompt.includes("sell services") && prompt.includes("2: lahomes"));
 	// Their own account is not one to watch, and nothing private is sent.
@@ -242,6 +243,21 @@ test("votes steer the next ideas and the pipelines, and are the person's own", a
 	assert.match(planIdeasLine(await planOfRow(db)), /"Three things I check", "New one"/);
 });
 
+test("a network's page about many posts is no source: what was found there is not told, and an idea from it says no number", async () => {
+	for (const url of ["https://www.tiktok.com/discover/homes", "https://m.tiktok.com/tag/homes?lang=en", "https://www.instagram.com/explore/tags/homes/", "https://www.youtube.com/results?search_query=homes", "https://www.reddit.com/r/RealEstate/", "https://x.com/search?q=homes"]) assert.ok(isListing(url), url);
+	for (const url of ["", "not an address", "https://www.tiktok.com/@janehomes/video/1", "https://www.instagram.com/music", "https://www.linkedin.com/feed/update/urn:li:activity:1", "https://www.reddit.com/r/RealEstate/comments/1/tour", "https://www.tiktok.com/business/en/blog/homes", "https://news.example/discover/homes"]) assert.ok(!isListing(url), url);
+	const db = world();
+	await on(db);
+	const topic = "https://www.tiktok.com/discover/homes";
+	db.tables.industry_findings.push({ what: "Roof tours with 24.2K likes", format: "", source_url: topic });
+	const idea = (opening: string, why: string) => ({ opening, style: "Tour", why, source_url: topic });
+	reply = () => answer(said({ ideas: [idea("One", "A tour there got 24.2K likes."), idea("Two", "It shows the view first.")] }), ["https://www.homes.com/about", topic]);
+	await makePlan(db.client, U, "English");
+	assert.deepEqual((await planOfRow(db)).ideas.map((i) => [i.opening, i.why, i.sourceUrl]), [["One", "", ""], ["Two", "It shows the view first.", ""]]);
+	const prompt = sent[0].messages[0].content;
+	assert.ok(prompt.includes("Price-first tours") && !prompt.includes("Roof tours"));
+});
+
 test("whoever made a post an idea rests on is watched, and no page carries more than two ideas", async () => {
 	const db = world();
 	await on(db);
@@ -302,14 +318,31 @@ test("a plan goes by which kinds of post work for them, and says what only they 
 test("a number is said only of a page opened now or read with its posts", async () => {
 	const db = world();
 	await on(db);
-	const words = { there: "It has 14.2K followers.", works: "Tours got 900 views.", fix: "Post 3 times a week." };
+	const words = { there: "It has 14.2K followers.", works: "Tours got 900 views.", better: "Post 3 times a week." };
 	reply = () => answer(said({ reviews: [{ url: "https://homes.com", ...words, there: "26 homes from $729,000." }, { url: "https://www.instagram.com/janehomes", ...words }, { url: "https://www.tiktok.com/@janehomes", ...words, there: "One video a week." }] }), ["https://www.instagram.com/janehomes", "https://www.tiktok.com/@janehomes"], ["https://homes.com/listings"]);
 	await makePlan(db.client, U, "English");
 	const reviews = async () => (await planOfRow(db)).reviews.map((r) => [r.there, r.works, r.fix]);
-	assert.deepEqual(await reviews(), [["26 homes from $729,000.", words.works, words.fix], ["", "", words.fix], ["One video a week.", "", words.fix]]);
+	assert.deepEqual(await reviews(), [["26 homes from $729,000.", words.works, words.better], ["", "", words.better], ["One video a week.", "", words.better]]);
 	db.tables.own_posts = [{ user_id: U, account_id: "s1", platform: "instagram", post_id: "o1", url: "https://www.instagram.com/p/o1", text: "Tour", posted_at: `${day(-2)}T09:00:00Z`, views: 900, likes: 1, comments: null, shares: null, via: "highlevel", read_at: `${day(0)}T10:00:00Z` }];
 	await makePlan(db.client, U, "English");
-	assert.deepEqual((await reviews())[1], [words.there, words.works, words.fix]);
+	assert.deepEqual((await reviews())[1], [words.there, words.works, words.better]);
+});
+
+test("a home or product is in an idea only when its page was opened, and whoever works with the business is no example", async () => {
+	const db = world();
+	await on(db);
+	db.tables.industry_posts = ["a1", "a3"].flatMap((id) => [1, 1, 1, 9000].map((views, i) => ({ account_id: id, post_id: `p${i}`, url: `https://www.instagram.com/p/${id}${i}`, text: `Tour ${i}`, posted_at: `${day(-1)}T09:00:00Z`, views, likes: null, comments: null, shares: null, via: "apify", read_at: `${day(0)}T09:00:00Z` })));
+	const idea = (opening: string, thing_urls: unknown, source_url = "") => ({ opening, style: "", why: "", source_url, thing_urls });
+	const flat = "https://homes.com/flat-9";
+	const ideas = [idea("Opened", [`${flat}/`]), idea("Of a search", [flat, "https://homes.com/office-2"]), idea("Of none", []), idea("Not an address", ["the corner flat"]), idea("A colleague's", [], "https://www.instagram.com/p/a33"), idea("A competitor's", [], "https://www.instagram.com/p/a13")];
+	reply = () => answer(said({ ideas, watch: [{ id: "1", why: "Study the hooks." }, { id: "2", why: "On the team" }], colleagues: ["2", "77"] }), [flat, "https://homes.com/office-2"], [flat]);
+	await makePlan(db.client, U, "English");
+	const plan = await planOfRow(db);
+	assert.deepEqual([plan.ideas.map((i) => i.opening), plan.watch.map((w) => w.name)], [["Opened", "Of none", "Not an address", "A competitor's"], ["nychomes"]]);
+	// What they do well comes first, and nobody is told off.
+	const [asked] = sent.at(-1)?.messages ?? [];
+	assert.match(asked.content, /summary: two to four sentences\. The first says what this business does well/);
+	assert.doesNotMatch(asked.content, /what to fix|to be put right|tell a stranger/);
 });
 
 test("an idea about something that passes has a last day, and is not used after it", async () => {
@@ -339,6 +372,13 @@ test("an account nothing could be read of is not offered to learn from", async (
 	reply = () => answer(said());
 	await makePlan(db.client, U, "English");
 	assert.ok(sent[0].messages[0].content.includes("\n1: lahomes,") && !sent[0].messages[0].content.includes("nychomes"));
+});
+
+test("somebody with several accounts is named once, by the first of them", () => {
+	const of = (id: string, handle: string, name: string) => ({ id, handle, name });
+	const { accounts, same } = onePerPerson([of("a", "jane.homes", "Jane Sample | First homes"), of("b", "samplebakery", "Bakery"), of("c", "janehomes", ""), of("d", "jane_on_video", "JANE SAMPLE"), of("e", "otherbakery", "Bakery"), of("f", "janehomestv", "Jané Sample - tours")]);
+	// One word alone is what many are called; the same handle or the same full name is one of them.
+	assert.deepEqual([accounts.map((a) => a.id), [...same]], [["a", "b", "e"], [["c", "a"], ["d", "a"], ["f", "a"]]]);
 });
 
 test("a full list to watch makes room for the best, in Claude's order", () => {

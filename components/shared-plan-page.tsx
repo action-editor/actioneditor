@@ -13,8 +13,9 @@ import { guestSignInHref } from "@/lib/editor/session";
 import { clientPlanSeed, fillWords, usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
 import { PlanRefused, unlockPlan } from "@/lib/pages/plan-browser";
 import { withPipelineBlocks } from "@/lib/pages/plan-items";
+import type { PlanStage } from "@/lib/pages/plan-stage";
 import type { ClientPlanLayout } from "@/lib/pages/site";
-import { CLIENT_PLAN_PATH } from "@/lib/pages/site-paths";
+import { PLAN_LAYOUT_PATHS } from "@/lib/pages/site-paths";
 import { SitePage } from "./pages/site-page";
 
 export function SharedPlanMissing() {
@@ -76,17 +77,17 @@ export function PlanPassword({ planId }: { planId: string }) {
 	);
 }
 
-/** The site owner's layout for their pipelines' plans, with a made-up plan in it. */
-export function SamplePlanPage({ plan, packages, layout }: { plan: PlanResearch; packages: PlanPackage[]; layout: ClientPlanLayout }) {
+/** One of the site owner's layouts for their pipelines' plans, with a made-up plan in it. */
+export function SamplePlanPage({ plan, stage, packages, layout }: { plan: PlanResearch; stage: PlanStage; packages: PlanPackage[]; layout: ClientPlanLayout }) {
 	const t = useTranslations("clientPlans.page");
 	const format = useFormatter();
 	const words = { name: plan.name, date: format.dateTime(new Date(plan.madeAt), { dateStyle: "long" }) };
 	const say = (key: string, values?: Record<string, string>) => t(key as never, values as never);
 	return (
 		<SitePage
-			path={`/${CLIENT_PLAN_PATH}`}
+			path={`/${PLAN_LAYOUT_PATHS[stage]}`}
 			title={fillWords(layout.title || t("title", { name: plan.name }), words)}
-			blocks={fillWords(withPipelineBlocks(layout.blocks ?? clientPlanSeed(say), usualPipelineBlocks(say)), words)}
+			blocks={fillWords(withPipelineBlocks(layout.blocks ?? clientPlanSeed(say, { stage }), usualPipelineBlocks(say)), words)}
 			header={layout.header}
 			footer={layout.footer}
 			draft={layout.draft}

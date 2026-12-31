@@ -46,7 +46,7 @@ import { dayOfPlan } from "@/lib/business/client-plan";
 import { guestSignInHref } from "@/lib/editor/session";
 import { clientPlanSeed, fillWords, usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
 import { PROMOTION_KIND } from "@/lib/pages/kinds";
-import { addPlanLink, keepClaim, removePlanLink, sayOnPlan } from "@/lib/pages/plan-browser";
+import { addPlanLink, buyFromPlan, keepClaim, removePlanLink, sayOnPlan } from "@/lib/pages/plan-browser";
 import { addBefore, withPipelineBlocks } from "@/lib/pages/plan-items";
 import { PLAN_COMMENTS, type PlanVisitorSwitches, planVisitorRules, type SectionPageView, type VisitorRules } from "@/lib/pages/sections";
 import type { BlockViewContext, PageBlock } from "@/lib/pages/types";
@@ -369,6 +369,8 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 	}, [loaded, readVideos]);
 	/** The blocks being edited. */
 	const [draft, setDraft] = useState<PageBlock[] | null>(null);
+	/** Whoever makes the page is told what an empty block waits for, unless it is ready for somebody new: it then reads to them as it does to its reader. */
+	const waits = page.edit && (draft !== null || page.client === null || page.stage === "client" || page.research === null);
 	const [pageSaved, setPageSaved] = useState(false);
 
 	// ---- Save status pip + tracked fetch -------------------------------
@@ -746,7 +748,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 			</section>
 		),
 		"plan-insights": () => <RecommendationsPanel recommendations={recommendations} />,
-		"plan-platforms": () => (
+		"plan-platforms": () => (page.edit ? !waits && detail.platforms.length === 0 : detail.content.length === 0) ? null : (
 			<PlatformsSection
 		detail={detail}
 		objective={plan.objective}
@@ -791,7 +793,8 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 	// ---- The page: its own blocks, a pipeline's usual page, or the sections ----
 	const { client, research, edit } = page;
 	const say = (key: string, values?: Record<string, string>) => seedWords(key as never, values as never);
-	const seed = clientPlanSeed(say);
+	const rules = useContext(VisitorRulesContext);
+	const seed = clientPlanSeed(say, { stage: page.stage, comments: rules.comments });
 	const learned = research !== null || page.weeks.length > 0;
 	const ofResearch = seed.filter((b) => ["client-plan", "plan-numbers", "estimator"].includes(b.type));
 	const usual: PageBlock[] = client
@@ -800,7 +803,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 	const laidOut = draft ?? page.blocks ?? (client || learned ? usual : null);
 	const withResearch = page.build && research && page.blocks && !page.blocks.some((b) => b.type === "client-plan") ? addBefore(page.blocks, ["plan-platforms", "estimator", "packages", PLAN_COMMENTS], ofResearch.filter((b) => !page.blocks?.some((had) => had.type === b.type))) : null;
 	const words = { name: plan.title.trim() || planId, date: format.dateTime(new Date(research ? dayOfPlan(research) : plan.created_at), { dateStyle: "long" }) };
-	const shown = laidOut && fillWords(laidOut.filter((b) => !b.hidden), words);
+	const shown = laidOut && fillWords(laidOut.filter((b) => !b.hidden && !page.hide.includes(b.id)), words);
 	const drawsItself = shown?.some((b) => b.type === "plan-platforms");
 	if (shown && !drawsItself && !draft && detail.platforms.length > 0) {
 		// Posts are never out of sight for want of a block: before what is sold, or last.
@@ -812,16 +815,17 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 	const empty = !edit && client !== null && page.blocks === null && !learned && !page.pipeline?.items.length && !page.pipeline?.dates.length && detail.content.length === 0;
 
 	// ---- What its blocks show of the pipeline, and what is said of it ----
-	const rules = useContext(VisitorRulesContext);
 	const approval = useContext(ApprovalContext);
 	const change = (part: (was: PlanPageData) => Partial<PlanPageData>) => setPage((was) => ({ ...was, ...part(was) }));
 	const onPage: NonNullable<BlockViewContext["plan"]> = {
 		...approval,
+		name: planId,
 		goals: page.goals,
 		pipeline: page.pipeline,
 		links: page.links,
 		weeks: page.weeks,
 		edit,
+		waits,
 		comments: rules.comments,
 		adding: page.adding,
 		say: async (key, said, by) => {
@@ -836,6 +840,7 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 			await removePlanLink(planId, id);
 			change(({ links }) => ({ links: links.filter((l) => l.id !== id) }));
 		},
+		moveUp: (productId) => buyFromPlan(planId, productId, true),
 	};
 
 	const tools = edit ? (

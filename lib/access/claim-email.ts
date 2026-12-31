@@ -5,7 +5,7 @@
 
 import { STANDALONE_FONT, STANDALONE_LIGHT as L } from "@/lib/theme/standalone-page";
 
-interface Message {
+export interface Message {
 	subject: string;
 	text: string;
 	html: string;
@@ -14,7 +14,8 @@ interface Message {
 const escapeHtml = (v: string) =>
 	v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
 
-function message(subject: string, lines: string[], link: { label: string; url: string } | null): Message {
+/** An email in plain words, with at most one link. */
+export function message(subject: string, lines: string[], link: { label: string; url: string } | null): Message {
 	return {
 		subject,
 		text: [...lines, ...(link ? [`${link.label}: ${link.url}`] : [])].join("\n\n"),
@@ -27,7 +28,7 @@ function message(subject: string, lines: string[], link: { label: string; url: s
 	};
 }
 
-const oneLine = (v: string) => v.replace(/[\r\n]+/g, " ").slice(0, 80);
+export const oneLine = (v: string) => v.replace(/[\r\n]+/g, " ").slice(0, 80);
 
 /** To the site's owners: a claim came in. At most one an hour per product, so it does not count them. Without `reviewUrl` (no address is known to be the site's) it says where to look. */
 export function buildClaimNotice(opts: { productName: string; open: boolean; reviewUrl: string | null }): Message {

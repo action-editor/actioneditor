@@ -3,6 +3,7 @@ import { getBeehiivPublicationId } from "@/lib/site/account-pages";
 import type { GhlReferralPhase, GhlReminderKind } from "@/lib/ghl/referral-access";
 import { reminderAutomationKey } from "@/lib/ghl/referral-access";
 import { type GhlSaasLevel, ghlSaasLevelFromReferral } from "@/lib/ghl/referral-level";
+import { startBeehiivAutomation } from "./api";
 
 /**
  * A HighLevel affiliate referral on the BeeHiiv list: tags for its phase and
@@ -147,32 +148,6 @@ async function removeTag(
 	}
 }
 
-async function enrollAutomation(
-	apiKey: string,
-	publicationId: string,
-	automationId: string,
-	email: string,
-	subscriptionId: string | null,
-): Promise<boolean> {
-	const res = await fetch(
-		`https://api.beehiiv.com/v2/publications/${publicationId}/automations/${automationId}/journeys`,
-		{
-			method: "POST",
-			headers: beehiivHeaders(apiKey),
-			body: JSON.stringify({
-				email,
-				subscription_id: subscriptionId ?? undefined,
-				double_opt_override: "off",
-			}),
-		},
-	);
-	if (!res.ok) {
-		console.warn("[beehiiv-ghl] enroll failed", automationId, res.status);
-		return false;
-	}
-	return true;
-}
-
 /**
  * Create or reactivate the BeeHiiv newsletter subscription, apply GHL tags,
  * and optionally enroll in an API-triggered automation. Best-effort; never throws.
@@ -233,13 +208,13 @@ export async function upsertBeehiivGhlSubscriber(opts: {
 		let enrolled = false;
 		if (opts.enroll === "welcome") {
 			enrolled = subscriptionId && welcomeId
-				? await enrollAutomation(apiKey, publicationId, welcomeId, opts.email, subscriptionId)
+				? await startBeehiivAutomation(welcomeId, opts.email, subscriptionId)
 				: false;
 		} else if (opts.enroll) {
 			const automationId = beehiivGhlReminderAutomationId(
 				reminderAutomationKey(opts.enroll),
 			);
-			enrolled = automationId ? await enrollAutomation(apiKey, publicationId, automationId, opts.email, subscriptionId) : false;
+			enrolled = automationId ? await startBeehiivAutomation(automationId, opts.email, subscriptionId) : false;
 		}
 
 		return { subscriptionId, enrolled };

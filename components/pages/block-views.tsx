@@ -21,8 +21,9 @@ import { isShotName, Shot } from "@/components/guest-editor/landing-shot";
 import { usualViews } from "@/lib/business/client-plan";
 import { embedFor, videoFor } from "@/lib/pages/embeds";
 import { downloadFiles } from "@/lib/pages/downloads";
-import { ids, items, lines, num, phoneHref, safeEmail, str } from "@/lib/pages/fields";
-import { linkRel, type TextPart, textParts, textSegments } from "@/lib/pages/links";
+import { linkFromPlan } from "@/lib/access/types";
+import { blockLinked, ids, items, lines, num, phoneHref, safeEmail, str } from "@/lib/pages/fields";
+import { linkedBlocks, linkRel, type TextPart, textParts, textSegments } from "@/lib/pages/links";
 import type { PlanPipeline } from "@/lib/pages/plan-items";
 import { firstWays } from "@/lib/pages/estimate";
 import type { AppBlockData, BlockViewContext, PageBlock, PlanOnPage } from "@/lib/pages/types";
@@ -31,7 +32,7 @@ import { ClientPlanPart, planHas } from "./client-plan-parts";
 import { Downloads } from "./downloads";
 import { Estimator } from "./estimator";
 import { Embedded } from "./frame";
-import { Packages } from "./packages";
+import { packageCards, Packages } from "./packages";
 import { PageMedia } from "./page-media";
 import { PlanNumbers } from "./plan-numbers";
 import { PlanAccounts, PlanCalendar, PlanClips, PlanLinks, PlanSources, PlanWaits } from "./plan-pipeline-parts";
@@ -320,10 +321,12 @@ const image: View = ({ props }) => {
 	);
 };
 
-const button: View = ({ props }) => {
+const button: View = ({ props, context }) => {
 	const label = str(props, "label");
-	const href = str(props, "href");
-	if (!label || !href) return null;
+	const href = linkFromPlan(str(props, "href"), context.plan?.name);
+	const word = blockLinked(href);
+	// To a block that is not on this page: a plan without offers, for one.
+	if (!label || !href || (word && context.linked && !context.linked.has(word))) return null;
 	return (
 		<div className="ael-sec ael-flow ael-button">
 			<a
@@ -395,24 +398,27 @@ function titled(props: Record<string, unknown>, children: ReactNode) {
 	);
 }
 
+const cardsOf = (props: Record<string, unknown>) => items(props, "items").map((i) => ({ name: str(i, "name"), badge: str(i, "badge"), price: str(i, "price"), period: str(i, "period"), line: str(i, "line"), points: lines(i, "points"), note: str(i, "note"), button: str(i, "button"), link: str(i, "link") }));
+
 const packages: View = ({ props, context }) => {
-	const cards = items(props, "items").map((i) => ({ name: str(i, "name"), badge: str(i, "badge"), price: str(i, "price"), period: str(i, "period"), line: str(i, "line"), points: lines(i, "points"), note: str(i, "note"), button: str(i, "button"), link: str(i, "link") }));
-	const products = context.packages ?? [];
-	if (!cards.length && !products.length) return null;
+	const shown = packageCards(cardsOf(props), context.packages);
+	if (!shown.length) return null;
 	return titled(
 		props,
-		<Packages cards={cards} products={products} />,
+		<Packages shown={shown} products={context.packages ?? []} plan={context.plan} />,
 	);
 };
 
 const estimator: View = ({ props, context }) => {
 	const own = context.clientPlan ? usualViews(context.clientPlan.report.ownPosts) : null;
+	const pace = context.clientPlan?.report.pace;
 	const paid = { buy: num(props, "buy"), order: num(props, "order"), lead: num(props, "lead"), sale: num(props, "sale"), value: num(props, "value"), perLead: num(props, "perLead"), perThousand: num(props, "perThousand"), join: num(props, "join"), emails: num(props, "emails"), perEmail: num(props, "perEmail") };
 	return titled(
 		props,
 		<Estimator
 			start={{
-				now: { posts: num(props, "nowPosts"), accounts: num(props, "nowAccounts") },
+				now: pace ?? { posts: num(props, "nowPosts"), accounts: num(props, "nowAccounts") },
+				counted: Boolean(pace),
 				choices: items(props, "choices").map((c) => ({ name: str(c, "name"), posts: num(c, "posts"), accounts: num(c, "accounts"), pages: num(c, "pages"), ads: num(c, "ads") })),
 				rates: { views: own ?? num(props, "views"), newViews: num(props, "newViews"), cpm: num(props, "cpm"), click: num(props, "click"), ...paid },
 				ways: firstWays(context.plan?.goals ?? [], paid),
@@ -430,7 +436,7 @@ const clientPlan: View = ({ id, props, context }) => {
 	if (part === "note") return text({ id, props: { title: str(props, "title"), text: str(props, "sub") }, context });
 	return titled(
 		props,
-		<ClientPlanPart plan={context.clientPlan} part={part} max={num(props, "max") || 10} embedded={str(props, "embed") !== "no"} helped={str(props, "help") !== "no"} addIdea={context.addIdea} videos={context.ideaVideos} />,
+		<ClientPlanPart plan={context.clientPlan} part={part} max={num(props, "max") || 10} embedded={str(props, "embed") !== "no"} helped={str(props, "help") !== "no"} addIdea={context.addIdea} videos={context.ideaVideos} said={(key) => str(props, key)} />,
 	);
 };
 
@@ -460,7 +466,7 @@ const fromPipeline =
 	(what: Parameters<typeof PlanWaits>[0]["what"], part: (pipeline: PlanPipeline, props: Record<string, unknown>, plan: PlanOnPage) => ReactNode): View =>
 	({ props, context: { plan } }) => {
 		const drawn = plan?.pipeline ? part(plan.pipeline, props, plan) : null;
-		return drawn || plan?.edit ? titled(props, drawn || <PlanWaits what={plan?.pipeline ? what : "pipeline"} />) : null;
+		return drawn || plan?.waits ? titled(props, drawn || <PlanWaits what={plan?.pipeline ? what : "pipeline"} />) : null;
 	};
 
 const planVideos = fromPipeline("clips", ({ items: all }, props, plan) => {
@@ -475,7 +481,7 @@ const planCalendar = fromPipeline("calendar", ({ dates }, props) => {
 });
 
 const planNumbers: View = ({ props, context: { plan } }) => {
-	if (!plan?.weeks.length) return plan?.edit ? titled(props, <PlanWaits what="numbers" />) : null;
+	if (!plan?.weeks.length) return plan?.waits ? titled(props, <PlanWaits what="numbers" />) : null;
 	return titled(props, <PlanNumbers weeks={plan.weeks} max={num(props, "max") || 8} />);
 };
 
@@ -688,8 +694,20 @@ export const BLOCK_VIEWS: Record<string, View> = {
 export function BlockView({ block, context }: { block: PageBlock; context: BlockViewContext }) {
 	const View = BLOCK_VIEWS[block.type];
 	if (!View || block.hidden) return null;
-	return <View id={block.id} props={block.props} context={context} />;
+	const words = [...(context.linked ?? [])].filter(([, id]) => id === block.id).map(([word]) => word);
+	return (
+		<>
+			{words.map((word) => (
+				<span key={word} id={word} className="ael-anchor" />
+			))}
+			<View id={block.id} props={block.props} context={context} />
+		</>
+	);
 }
+
+/** The blocks of a page its buttons lead to; a block of offers with none left to show is not one of them. */
+export const linkedOn = (blocks: PageBlock[], products?: BlockViewContext["packages"]): BlockViewContext["linked"] =>
+	linkedBlocks(blocks.filter((b) => !b.hidden && (b.type !== "packages" || packageCards(cardsOf(b.props), products).length > 0)));
 
 /**
  * The homepage's blocks around the live editor: the blocks above it and the
@@ -698,11 +716,12 @@ export function BlockView({ block, context }: { block: PageBlock; context: Block
  * `blocks` holds one shown editor block: a homepage without one is drawn by
  * components/pages/homepage-page.tsx instead.
  */
-export function HomepageBlocks({ blocks: all, context, editor }: { blocks: PageBlock[]; context: BlockViewContext; editor: ReactNode }) {
+export function HomepageBlocks({ blocks: all, context: given, editor }: { blocks: PageBlock[]; context: BlockViewContext; editor: ReactNode }) {
 	// The header and footer are drawn around <main> (HomepageChrome), not in the flow.
 	const blocks = all.filter((b) => b.type !== "header" && b.type !== "footer");
 	const at = blocks.findIndex((b) => b.type === "editor");
 	const frame = blocks[at];
+	const context = { ...given, linked: linkedOn(blocks) };
 	return (
 		<>
 			<div className="ael-c">

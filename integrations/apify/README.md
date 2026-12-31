@@ -53,6 +53,18 @@ only when a person asked for it, never from a cron, and on their own key.
 The one exception is the **first reading** (`lib/site-ai/apify.ts`): a site's owner can add an Apify key of the
 site's in /admin → Site AI and turn on that it pays, once for each new person, for reading that person's own posts.
 
+## What is left of the credit
+
+`GET /v2/users/me/limits` says how much the account may use in its month, how much it did, and when the month
+ends ([docs](https://docs.apify.com/api/v2/users-me-limits-get.md)). A plan's form asks it (`apifyCredit`)
+before somebody presses the button: with nothing left no post is read, and the page says until when, instead
+of naming accounts that "could not be read". A run started without credit is refused with 402. A key with limited
+permissions may not ask; the work then starts as it always did. Whoever uses a shared key is told that its credit is used up, never how
+much there is.
+
+A private Instagram profile gives no error: the run ends well, with nothing of that profile. `readPublicPosts`
+(`lib/business/post-numbers.ts`) keeps that apart from a profile that does not exist, and from a run that was stopped before it came to it.
+
 **Nothing to set up.** The install needs only the secret that seals stored keys (`CREDENTIALS_KEY`,
 or `GHL_SHARED_SECRET` when it is unset).
 

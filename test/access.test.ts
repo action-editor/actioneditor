@@ -201,7 +201,7 @@ const P = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
 	assert.equal(holdsAll(addUnlocks(NO_ACCESS, ["everything"]), ["everything", `board:${B1}`]), true);
 	// The route serves the page, and a signed-out buyer comes back to it.
 	assert.match(readFileSync("src/routes/buy.$product.tsx", "utf8"), /checkoutPage\(/);
-	assert.match(readFileSync("components/checkout-host.tsx", "utf8"), /buyNowPath\(productId\)/);
+	assert.match(readFileSync("components/checkout-host.tsx", "utf8"), /buyNowPath\(productId, planBoughtFor\(window\.location\.search\)\)/);
 	assert.equal(schemaColumn("access_products", "link_name"), '"link_name" "text"');
 }
 

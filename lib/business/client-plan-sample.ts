@@ -12,12 +12,49 @@ const post = (account: string, text: string, views: number, times: number, more:
 export const SAMPLE_PLAN: PlanResearch = {
 	name: "Sample Bakery",
 	website: "https://bakery.example",
-	accounts: [{ platform: "instagram", handle: "samplebakery", profileUrl: "https://www.instagram.com/samplebakery" }],
+	accounts: [
+		{ platform: "instagram", handle: "samplebakery", profileUrl: "https://www.instagram.com/samplebakery" },
+		{ platform: "youtube", handle: "samplebakery", profileUrl: "https://www.youtube.com/@samplebakery" },
+	],
 	madeAt: "2026-01-05T12:00:00Z",
+	campaigns: [
+		{
+			id: "1",
+			url: "https://campaigns.example/bakers-at-work",
+			title: "Bakers at work",
+			brand: "Sample Flour",
+			about: "Clips of a series about small bakeries.",
+			imageUrl: "/landing/short-form-600.webp",
+			takes: ["clips"],
+			platforms: ["instagram", "tiktok"],
+			payModel: "views",
+			payMin: 1.5,
+			payMax: null,
+			budgetLeft: 4200,
+			currency: "USD",
+			apply: false,
+			endsOn: "2026-02-28",
+			readAt: "2026-01-05T12:00:00Z",
+			why: "People who like bread like seeing how other bakers work.",
+		},
+	],
 	report: {
 		summary: "This is a made-up example. Show one thing being made in each video, start with the finished result, and say which days it is on sale.",
 		audience: "people who live nearby",
-		reviews: [{ url: "https://bakery.example", read: true, there: "A menu and opening hours.", works: "The menu shows prices.", fix: "Add a button to order ahead." }],
+		reviews: [
+			{ url: "https://bakery.example", read: true, there: "A menu and opening hours.", works: "The menu shows prices.", fix: "Add a button to order ahead." },
+			{ url: "https://www.youtube.com/@samplebakery", read: true, there: "Two talks about sourdough.", works: "", fix: "Link the menu under each video.", state: "quiet", lastPostOn: "2025-06-14" },
+		],
+		pace: { posts: 3, accounts: 1 },
+		ways: [
+			{ way: "create", why: "You post about three times a week and film little, so new videos add the most." },
+			{ way: "own", why: "Two long talks about sourdough are online already." },
+			{ way: "campaigns", why: "One campaign fits people who love bread." },
+		],
+		recordings: [
+			{ title: "Sourdough from the first day to the oven", url: "https://www.youtube.com/@samplebakery", minutes: 48, publishedOn: "2025-06-14", show: "", about: "Why the dough rests twice, and how to tell when it is ready." },
+			{ title: "Talking bread with a third-generation baker", url: "https://podcast.example/bread", minutes: 62, publishedOn: "2025-04-02", show: "The Sample Food Show", about: "How the bakery began, and what a loaf costs to make." },
+		],
 		ideas: [
 			{ opening: "This takes us two days to make", style: "Show the steps with the finished loaf first.", format: "before-after", platform: "instagram", why: "Videos of how something is made hold attention.", sourceUrl: "" },
 			{ opening: "Three things we never do to bread", style: "Talk to camera at the oven.", format: "talking-head-captions", platform: "tiktok", why: "It shows how you work.", sourceUrl: "" },
@@ -46,6 +83,7 @@ const nothing = async () => undefined;
 
 /** What the sample's pipeline has. Its buttons do nothing. */
 export const SAMPLE_ON_PAGE: PlanOnPage = {
+	name: "",
 	goals: [],
 	pipeline: {
 		items: [
@@ -63,6 +101,7 @@ export const SAMPLE_ON_PAGE: PlanOnPage = {
 	links: [],
 	weeks: [...weeks("instagram", "samplebakery", [9400, 6900, 7300, 5100, 4800], "Our first tray of the day"), ...weeks("tiktok", "samplebakery", [15_200, 17_800, 9900, 11_300, 6100], "How we shape a baguette")].sort((a, b) => b.week.localeCompare(a.week)),
 	edit: false,
+	waits: true,
 	comments: true,
 	adding: true,
 	signedIn: true,
@@ -72,4 +111,5 @@ export const SAMPLE_ON_PAGE: PlanOnPage = {
 	say: nothing,
 	addLink: nothing,
 	removeLink: nothing,
+	moveUp: nothing,
 };

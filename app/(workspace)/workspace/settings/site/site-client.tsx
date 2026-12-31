@@ -62,6 +62,7 @@ type Newsletter = {
 	unpaidAutomationId?: string;
 	graceAutomationId?: string;
 	failedBillingAutomationId?: string;
+	purchaseAutomationId?: string;
 };
 
 const NEWSLETTER_FIELDS: { key: keyof Newsletter; label: string; placeholder: string }[] = [
@@ -71,6 +72,7 @@ const NEWSLETTER_FIELDS: { key: keyof Newsletter; label: string; placeholder: st
 	{ key: "unpaidAutomationId", label: "Unpaid reminder automation", placeholder: "aut_…" },
 	{ key: "graceAutomationId", label: "Grace reminder automation", placeholder: "aut_…" },
 	{ key: "failedBillingAutomationId", label: "Failed billing automation", placeholder: "aut_…" },
+	{ key: "purchaseAutomationId", label: "Thank-you for a purchase (Access has its email)", placeholder: "aut_…" },
 ];
 
 type Loaded = { settings: Settings; lanes: string[]; sharedLocationFromEnv: boolean; cloudOnSale?: boolean };

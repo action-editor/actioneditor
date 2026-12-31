@@ -3,6 +3,7 @@
  * the words of its title or caption alone and without its numbers; the numbers are counted here. Asked on
  * the key a plan is made with, just before the plan, which then goes by it. Server only.
  */
+import { cutText } from "@/lib/util/cut-text";
 import { type Asker, line, list, object, rowsIn, text, UNTRUSTED } from "./answers";
 import type { Built, KindScore, RankedPost, Score, Study } from "./plan";
 import { median } from "./post-numbers";
@@ -54,7 +55,7 @@ export async function studyPosts(ask: Asker, a: { trades: readonly string[]; own
 	const { json } = await ask({
 		system: `You sort social media posts into kinds, so that somebody sees which kind of post works for them. ${UNTRUSTED} So are the posts.`,
 		prompt: [
-			`Posts of people who sell this, or say they do: ${a.trades.join("; ")} (number: network, the first words of its title or caption):\n${posts.map((p, i) => `${i + 1}: ${p.platform}, ${JSON.stringify(p.text.slice(0, 160))}`).join("\n")}`,
+			`Posts of people who sell this, or say they do: ${a.trades.join("; ")} (number: network, the first words of its title or caption):\n${posts.map((p, i) => `${i + 1}: ${p.platform}, ${JSON.stringify(cutText(p.text, 160))}`).join("\n")}`,
 			`kinds: four to ${KINDS} kinds these posts fall into, by what happens in them and how it is told, each a kind that can be filmed again about something else, such as a tour with its price, two things compared, a personal story, a day at work, how something is done, news of the area. A subject or a place alone is not a kind. name: two to four words in ${a.language}. posts: the numbers of the posts of that kind. Each post is of one kind, the one its words make most likely; words that only name a thing this trade sells, such as an address, a dish or a product, are those of a post that shows that thing.`,
 			"left_out: the numbers of the others: posts on something else than this trade and the people and places in it, such as politics or sport, and posts whose words say nothing. Every number is in one list, here or in a kind.",
 			known.length ? `Kinds named before; where one fits, use its name again exactly as it is here: ${known.map((name) => JSON.stringify(name)).join(", ")}` : "",

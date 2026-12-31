@@ -8,11 +8,16 @@
 	"apifyShared": "Posts are read with an Apify key somebody shared with you. They pay Apify for it, about {usd} at most.",
 	"firstReading": "This site pays for the first reading of your own posts.",
 	"needClaude": "To run an analysis, add your own Claude key under <keys>Settings → Keys</keys>.",
-	"needApify": "To include posts with their view counts, add your own Apify key under <keys>Settings → Keys</keys> too.",
+	"needApify": "The plan can be made without Apify. To include posts with their view counts, add your own Apify key under <keys>Settings → Keys</keys>.",
 	"needApifyMarket": "To include other accounts' posts with their view counts, add your own Apify key under <keys>Settings → Keys</keys> too.",
+	"withApify": "Read posts with Apify",
+	"withoutApify": "The plan is then made from the pages Claude can open, without the view counts of most posts.",
+	"creditUsed": "The Apify credit is used up. New credit comes on {date}.",
+	"creditWithout": "Until then the plan is made without reading posts.",
+	"creditLow": "There may not be enough credit left to read every account. New credit comes on {date}.",
 	"website": "Website",
-	"accounts": "Social profiles",
-	"accountsAbout": "One address on each line, {max} at most.",
+	"accounts": "Social profiles and other public pages",
+	"accountsAbout": "One address on each line: up to {max} profiles, and up to {pages} other pages that tell about the business, such as its reviews or a podcast.",
 	"directions": "What should the videos be about?",
 	"directionsAbout": "Claude found these on the pages. Pick one, or {max} at most.",
 	"directionWords": "In your own words (optional)",
@@ -25,7 +30,6 @@
 	"save": "Save",
 	"problems": {
 		"website": "That is not a website address. Try one like example.com.",
-		"accounts": "One of the profiles is not an address of a social profile.",
 		"industry": "Claude could not tell what this is about. Say it in your own words.",
 		"area": "Pick a place from the list.",
 		"pages": "Add a website or at least one profile.",
@@ -33,19 +37,26 @@
 		"used": "Your free analysis is used.",
 		"same": "Pick something else first: the free one is for a new direction."
 	},
+	"refused": "These addresses cannot be used: {lines}. Give the full address of a profile or a public page, {max} profiles and {pages} other pages at most. Correct them or take them out.",
+	"restSaved": "The rest is saved.",
 	"make": "Run the analysis",
 	"update": "Run it again",
+	"add": "Add what is new",
+	"addAbout": "New since this plan was made: which ways to use this app suit the business best, recordings of its own to cut into clips, and campaigns that pay for clips. Adding them changes nothing that is in the plan already, and costs far less than running it again.",
 	"steps": {
 		"accounts": "Step {n} of {total}: finding top accounts in this industry. Keep this page open.",
+		"campaigns": "Step {n} of {total}: looking for campaigns that pay for clips in this industry. Keep this page open.",
 		"search": "Step {n} of {total}: searching for the most watched posts in this industry. Keep this page open.",
 		"posts": "Step {n} of {total}: reading posts. Keep this page open.",
 		"market": "Step {n} of {total}: reading the posts of other accounts in this industry. Keep this page open.",
 		"study": "Step {n} of {total}: working out which kinds of post do well. Keep this page open.",
 		"plan": "Step {n} of {total}: Claude is writing it up. This can take five minutes.",
-		"business": "Step {n} of {total}: reading the pages to see what they are about. Keep this page open."
+		"business": "Step {n} of {total}: reading the pages to see what they are about. Keep this page open.",
+		"ways": "Step {n} of {total}: looking for recordings to cut and for what suits this business best. Keep this page open."
 	},
 	"skipped": {
 		"accounts": "No new top accounts were looked up.",
+		"campaigns": "No campaigns that pay for clips were looked up.",
 		"search": "The most watched posts were not searched for.",
 		"posts": "The posts were not read again.",
 		"market": "The posts of other accounts were not read again.",
@@ -62,21 +73,22 @@
 		"any": "{site} cuts the video, adds captions and schedules the post."
 	},
 	"page": {
-		"title": "Content plan for {name}",
+		"title": "{name}",
 		"madeOn": "Updated {date}",
 		"todo": "What only you can do",
 		"own": "Your posts that did best",
-		"ownAbout": "Each is measured against what that account usually gets.",
+		"ownAbout": "The best first. Where it is known, each says how it did against that account's usual.",
 		"kinds": "Which kinds of post work",
 		"kindsAbout": "What a post of each kind usually gets, against its account's usual. A kind is listed from five posts on.",
 		"market": "Top posts in your market",
-		"marketAbout": "Public posts from accounts in your industry that did best, against what each account usually gets.",
+		"marketAbout": "Public posts from accounts in your industry that did best.",
 		"ideas": "What to post next",
 		"ideasAbout": "Each idea has a first line to say, a way to film it, and how {site} helps.",
 		"packages": "Want it done for you?",
 		"packagesAbout": "Pick a plan.",
 		"choose": "Sign up",
-		"note": "Post numbers are public and were read on or before {date}. Claude, an AI by Anthropic, wrote the plan from public pages, so check it before you film.",
+		"note": "Post numbers are public and were read on or before {date}. This plan was compiled by AI and may or may not have been reviewed by a human yet. There may be inaccuracies, mistakes or errors.",
+		"noteTell": "{how, select, comment {If you notice something, comment on the plan.} email {If you notice something, email us at {email}.} other {If you notice something, comment on the plan or email us at {email}.}}",
 		"missingTitle": "This plan is not available",
 		"missing": "Its link was turned off, or the address is not complete. Ask whoever sent it to you.",
 		"accounts": "Your pages today",
@@ -90,8 +102,14 @@
 		"review": {
 			"there": "What is there",
 			"works": "What works",
-			"fix": "What to fix"
+			"fix": "Worth a look"
 		},
+		"state": {
+			"gone": "No profile was found at this address. The link may be worth checking.",
+			"closed": "No public posts were found here. If the account is private, visitors cannot see what you post.",
+			"quiet": "The newest post seen here is from {date}."
+		},
+		"notOpened": "Not checked, because they could not be opened: {pages}.",
 		"missingPlaces": "No profile was given for: {places}.",
 		"lastPost": "last post seen {date}",
 		"clips": "Videos and clips to approve",
@@ -99,8 +117,54 @@
 		"calendar": "Calendar",
 		"links": "Links for us",
 		"linksAbout": "Footage, photos or a page we should know: add the link here.",
-		"estimate": "What more posts could bring in",
-		"estimateAbout": "Change any number to match your business.",
+		"estimate": "What posting more could bring in",
+		"estimateAbout": "More posts in more places give more people a chance to see you. More views likely bring more visits to your website, and with them more leads and sales. Change any number to match your business.",
+		"ways": {
+			"title": "How to post more with {site}",
+			"about": "The best fit for you comes first.",
+			"best": "Best fit for you",
+			"own": {
+				"title": "Clip your own recordings",
+				"text": "{site} finds moments worth posting in a long recording, cuts them into short videos and adds captions."
+			},
+			"campaigns": {
+				"title": "Clip other people's content and get paid",
+				"titleNew": "Make videos for campaigns that pay",
+				"text": "Brands and creators pay for posts about what they do: clips of their own videos or new ones, as each card says. Make them in {site}, post them on your own pages, and hand in the link of each post on the campaign's page. You have more to post, and accepted posts are paid."
+			},
+			"takes": {
+				"clips": "takes clips",
+				"new": "takes new videos",
+				"both": "takes clips and new videos"
+			},
+			"create": {
+				"title": "Make new videos without filming",
+				"text": "{site} turns an idea into a finished video.",
+				"slideshow": "Slideshow videos: pictures fade into each other, an AI voice reads the script, and each word lights up in the captions as it is said.",
+				"ai": "AI pictures and AI video clips, made on your own Hugging Face account.",
+				"yours": "Your own photos and clips in any shot, in place of an AI picture."
+			},
+			"minutes": "{count, plural, one {# minute} other {# minutes}}",
+			"guest": "you were a guest on {show}, so ask them first",
+			"pay": {
+				"views": "{amount} for 1,000 views",
+				"post": "{amount} for each accepted post",
+				"pool": "{amount} shared by the best posts"
+			},
+			"upTo": "up to {amount}",
+			"left": "{amount} of the budget left",
+			"ends": "ends {date}",
+			"apply": "you apply first",
+			"terms": "As {sites} showed them on {date}. Budgets run out, fees come off the pay, and the campaign's own page has the terms that count. Say in each of these posts that it is paid."
+		},
+		"setup": {
+			"title": "Start with a set-up call",
+			"about": "We set it up with you, and you do the rest yourself.",
+			"name": "Set-up, community and training",
+			"call": "A call to set everything up with you",
+			"community": "Our community",
+			"training": "Our training on making clips"
+		},
 		"numbers": {
 			"title": "Numbers by week",
 			"about": "What was posted in seven days, and what it got.",
@@ -122,6 +186,15 @@
 				"comments": "Comments",
 				"shares": "Shares"
 			}
+		},
+		"look": "See what we offer",
+		"packagesMore": "Want us to do more?",
+		"moreIdeas": "Show all {count, number} ideas",
+		"move": {
+			"ask": "Ask to move up",
+			"about": "Nothing changes until we have talked about it with you.",
+			"asked": "Thank you. We will be in touch, and nothing changes until then.",
+			"failed": "That didn't work. Try again."
 		}
 	},
 	"estimate": {
@@ -144,6 +217,7 @@
 		"postsMonth": "From <b>{before}</b> to <b>{after}</b> posts a month, counting every place.",
 		"assumptions": "Change the assumptions",
 		"known": "Views on the account you have start from what your posts usually get. New places start lower.",
+		"counted": "Counted from your posts of the last four weeks.",
 		"rates": {
 			"views": "Views of a post on an account you have",
 			"newViews": "Views of a post in a new place",
@@ -176,12 +250,14 @@
 			"views": "From views",
 			"newsletter": "From new subscribers",
 			"all": "In all"
-		}
+		},
+		"onTop": "On top of what you post now."
 	},
 	"goals": "What should the posts bring?",
 	"saving": "Saving…",
 	"saved": "Saved.",
 	"made": "The analysis is done.",
+	"added": "Added. The rest of the plan is as it was.",
 	"see": "See the plan",
 	"scripts": {
 		"writing": "Claude is writing a script for each idea. Keep this page open until they are ready.",
@@ -302,6 +378,7 @@
 			"fromSite": "From my website",
 			"fromSiteFor": "Choose a picture from my website for shot {n}",
 			"untilChosen": "Until you choose one, this shot uses an AI picture.",
+			"real": "This line is about something real of yours. Show it with your own photo or clip: an AI picture would show something else.",
 			"opening": "Opening the file…",
 			"startsAt": "Starts at {at} of {of} seconds",
 			"partAcross": "Part that shows, from left to right",

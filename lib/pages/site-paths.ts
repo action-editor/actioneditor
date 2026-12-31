@@ -7,6 +7,8 @@
  * here refuses those up front, instead of saving a page nobody could open.
  */
 
+import { PLAN_STAGES, type PlanStage } from "./plan-stage";
+
 export const SITE_PATH_MAX = 100;
 export const SITE_PATH_PARTS = 3;
 
@@ -14,17 +16,25 @@ export const SITE_PATH_PARTS = 3;
 export const REPLACEABLE_PATHS: readonly string[] = ["privacy"];
 
 /**
- * The address the layout of the plans of the site owner's pipelines is saved at (lib/pages/site.ts
- * clientPlanLayout). The address itself is where plans are found and started, and every address under it
- * is a plan (src/routes/plan).
+ * The addresses the two layouts of the plans of the site owner's pipelines are saved at (lib/pages/site.ts
+ * clientPlanLayout), by whom a plan is for. /plan itself is where plans are found and started, and every
+ * address under it is a plan (src/routes/plan).
  */
-export const CLIENT_PLAN_PATH = "plan";
+export const PLAN_LAYOUT_PATHS: Record<PlanStage, string> = { new: "plan", client: "plan/client" };
 
-/** The plan's name that shows the site's owner the layout with a made-up plan in it. Nobody can start a plan with it. */
-export const CLIENT_PLAN_SAMPLE_TOKEN = "0".repeat(32);
+/** The plans' names that show the site's owner each layout with a made-up plan in it. */
+const SAMPLES: Record<PlanStage, string> = { new: "0".repeat(32), client: "1".repeat(32) };
 
-/** Where a saved page is opened from /admin → Pages: its address, or the sample for the layout of clients' plans. */
-export const openSitePath = (path: string): string => (path === CLIENT_PLAN_PATH ? `/${path}/${CLIENT_PLAN_SAMPLE_TOKEN}` : `/${path}`);
+/** Whom the plans are for whose layout is saved at this path; null for any other page. */
+export const layoutStage = (path: string): PlanStage | null => PLAN_STAGES.find((s) => PLAN_LAYOUT_PATHS[s] === path) ?? null;
+/** The layout a plan's name is the sample of; null for any other name. Nobody can start a plan with one of these. */
+export const sampleStage = (name: string): PlanStage | null => PLAN_STAGES.find((s) => SAMPLES[s] === name) ?? null;
+
+/** Where a saved page is opened from /admin → Pages: its address, or the sample for a layout of plans. */
+export function openSitePath(path: string): string {
+	const stage = layoutStage(path);
+	return stage ? `/plan/${SAMPLES[stage]}` : `/${path}`;
+}
 
 /**
  * First parts of the app's own addresses and of the files under public/.
@@ -65,6 +75,6 @@ export function sitePathProblem(path: string): string | null {
 	if (!parts.every((p) => PART.test(p))) return "An address holds letters, numbers and hyphens, such as /press or /company/team.";
 	if (path.length > SITE_PATH_MAX) return `An address is at most ${SITE_PATH_MAX} characters.`;
 	if (parts.length > SITE_PATH_PARTS) return `An address has at most ${SITE_PATH_PARTS} parts.`;
-	if (path !== CLIENT_PLAN_PATH && RESERVED_PATHS.includes(parts[0])) return `/${parts[0]} is one of the app's own addresses. Choose another.`;
+	if (!layoutStage(path) && RESERVED_PATHS.includes(parts[0])) return `/${parts[0]} is one of the app's own addresses. Choose another.`;
 	return null;
 }

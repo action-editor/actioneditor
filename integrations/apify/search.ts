@@ -6,6 +6,7 @@
 import type { FetchLike } from "@/lib/generators/types";
 import { count, webAddress, words } from "@/lib/posting/post-fields";
 import type { AccountPost } from "@/lib/posting/types";
+import { cutText } from "@/lib/util/cut-text";
 import { SCRAPERS } from "./posts";
 import { type Item, runActor } from "./run";
 
@@ -36,7 +37,7 @@ const author = (i: Item): Item => (i.authorMeta as Item | null) ?? {};
 /** Of a long text its first and last 300 characters: under a video, who made it stands in either. */
 const startAndEnd = (v: unknown): string => {
 	const text = typeof v === "string" ? v.replace(/\s+/g, " ").trim() : "";
-	return text.length > 600 ? `${text.slice(0, 300)} … ${text.slice(-300)}` : text;
+	return text.length > 600 ? `${cutText(text, 300)} … ${cutText(text.slice(-300), 300)}` : cutText(text, 600);
 };
 const SEARCHES: Record<string, Search> = {
 	youtube: {

@@ -286,10 +286,10 @@ function ShotRow({ n, shot, ratio, voice, busy, idle, failed, onChange, onPictur
 	const t = useTranslations("clientPlans.video");
 	const id = useId();
 	const current = hasImage(shot, ratio);
-	const [kind, setKind] = useState<"ai" | Own["kind"]>(shot.own?.kind ?? "ai");
+	const [kind, setKind] = useState<"ai" | Own["kind"]>(shot.own?.kind ?? (shot.real ? "photo" : "ai"));
 	const { own } = shot;
-	const real = photos || (sites?.some((s) => s.pictures.length) ?? false);
-	const kinds = (["ai", "photo", "clip"] as const).toSorted((a, b) => (real ? Number(b === "photo") - Number(a === "photo") : 0));
+	const photoFirst = shot.real || photos || (sites?.some((s) => s.pictures.length) ?? false);
+	const kinds = (["ai", "photo", "clip"] as const).toSorted((a, b) => (photoFirst ? Number(b === "photo") - Number(a === "photo") : 0));
 	return (
 		<li className="flex flex-col gap-3 rounded-lg border border-border p-3 sm:flex-row" data-shot={n}>
 			<div className="flex w-full shrink-0 flex-col gap-2 sm:w-32">
@@ -338,6 +338,7 @@ function ShotRow({ n, shot, ratio, voice, busy, idle, failed, onChange, onPictur
 						</option>
 					))}
 				</select>
+				{shot.real && !own ? <p className="text-1 text-text-primary">{t("own.real")}</p> : null}
 				{kind === "ai" ? null : <OwnShot n={n} kind={kind} shot={shot} ratio={ratio} sites={sites} onSites={onSites} onOwn={(next) => onChange({ own: next })} />}
 				{own ? null : (
 					<>

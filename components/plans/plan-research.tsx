@@ -9,11 +9,11 @@
 
 import { Button, Input } from "@actioneditor/ui";
 import { type FormEvent, type ReactNode, useEffect, useId, useState } from "react";
-import { useLocale, useTranslations } from "use-intl";
+import { useFormatter, useLocale, useTranslations } from "use-intl";
 import { changeResearch, loadResearch, ResearchRefused, searchPlaces } from "@/lib/business/client";
-import { MAX_CLIENT_ACCOUNTS, type ResearchState } from "@/lib/business/client-plan";
+import { addressesIn, canRead, MAX_CLIENT_ACCOUNTS, MAX_CLIENT_PAGES, type ResearchState } from "@/lib/business/client-plan";
 import { type Option, WORLD } from "@/lib/business/profile";
-import { makeResearch } from "@/lib/business/run-research";
+import { addToPlan, makeResearch } from "@/lib/business/run-research";
 import { joinNewsletter } from "@/lib/onboarding/client";
 import { type Goal, GOALS } from "@/lib/onboarding/goals";
 import { KEYS_HREF, planSignUpHref } from "@/lib/pages/plan-browser";
@@ -24,13 +24,13 @@ import { PostsCost } from "./posts-cost";
 
 /** How often a page that did not start the work asks whether it is done. */
 const CHECK_MS = 10_000;
-const PROBLEMS = ["website", "accounts", "industry", "area", "pages", "running", "used", "same"] as const;
+const PROBLEMS = ["industry", "area", "pages", "running", "used", "same"] as const;
 const LINK = "text-(--brand-text) underline underline-offset-2";
 
 interface Fields {
 	goals: Goal[];
 	website: string;
-	/** One address a line. */
+	/** Profiles and other pages, one address a line. */
 	accounts: string;
 	direction: Direction;
 	place: Option[];
@@ -39,7 +39,7 @@ interface Fields {
 const fieldsOf = (s: ResearchState): Fields => ({
 	goals: s.goals,
 	website: s.website,
-	accounts: s.accounts.map((a) => a.profileUrl).join("\n"),
+	accounts: [...s.accounts.map((a) => a.profileUrl), ...s.pages].join("\n"),
 	direction: { chosen: s.chosen, words: s.words },
 	place: s.place ? [{ id: s.area, label: s.place }] : [],
 });
@@ -70,6 +70,7 @@ export function PlanResearch({
 	const t = useTranslations("clientPlans");
 	const goalWords = useTranslations("onboarding.goals");
 	const locale = useLocale();
+	const format = useFormatter();
 	const id = useId();
 	const [state, setState] = useState<ResearchState | null>(null);
 	const [fields, setFields] = useState<Fields | null>(null);
@@ -77,6 +78,7 @@ export function PlanResearch({
 	/** What is being done, in words. */
 	const [doing, setDoing] = useState<string | null>(null);
 	const [join, setJoin] = useState(false);
+	const [apify, setApify] = useState(true);
 	const [notes, setNotes] = useState("");
 	const [ask, setAsk] = useState("");
 	/** Of the plan this page made last. */
@@ -115,14 +117,14 @@ export function PlanResearch({
 		return () => clearInterval(timer);
 	}, [elsewhere, plan, onMade]);
 
-	// A key they add in another tab is one to work with when they come back.
-	const keyless = state !== null && state.signedIn && (state.claude === null || !state.hasApify);
+	// A key they add, or credit they buy, in another tab is there to work with when they come back.
+	const lacking = state !== null && state.signedIn && (state.claude === null || !state.hasApify || Boolean(state.credit?.over));
 	useEffect(() => {
-		if (!keyless) return;
+		if (!lacking) return;
 		const look = () => void loadResearch(plan).then(setState, () => undefined);
 		window.addEventListener("focus", look);
 		return () => window.removeEventListener("focus", look);
-	}, [keyless, plan]);
+	}, [lacking, plan]);
 
 	if (!state || !fields) {
 		return (
@@ -149,30 +151,39 @@ export function PlanResearch({
 		}
 	}
 
-	async function keep(f: Fields): Promise<ResearchState> {
-		const got = await changeResearch(plan, {
+	/** Keeps what was typed. An address that is none stays in its box and is named, and the answer is null: nothing is made from half of it. */
+	async function keep(f: Fields): Promise<ResearchState | null> {
+		const { refused, ...got } = await changeResearch(plan, {
 			goals: f.goals,
 			website: f.website,
-			accounts: f.accounts.split(/[\n,]+/).map((a) => a.trim()).filter(Boolean),
+			accounts: addressesIn(f.accounts),
 			...f.direction,
 			// Without an account there is nothing to search places with: Claude finds it.
 			...(state?.signedIn ? { area: f.place[0]?.id ?? WORLD } : {}),
 		});
 		setState(got);
-		setFields(fieldsOf(got));
-		return got;
+		const kept = fieldsOf(got);
+		setFields({ ...kept, website: refused.website ? f.website : kept.website, accounts: [kept.accounts, ...refused.accounts].filter(Boolean).join("\n") });
+		if (!refused.website && !refused.accounts.length) return got;
+		const lines = refused.accounts.length ? t("refused", { lines: refused.accounts.join(", "), max: MAX_CLIENT_ACCOUNTS, pages: MAX_CLIENT_PAGES }) : "";
+		setProblem([refused.website ? t("problems.website") : "", lines, t("restSaved")].filter(Boolean).join(" "));
+		return null;
 	}
 
 	async function make(f: Fields) {
 		let now = await keep(f);
+		if (!now) return;
 		if (now.free === "newsletter" && join) {
 			await joinNewsletter();
 			now = await loadResearch(plan);
 			setState(now);
 		}
+		let { credit } = now;
 		const { notRead, skipped, choose, scripts: of } = await makeResearch(plan, now, locale, {
+			apify,
 			step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })),
 			state: (got) => {
+				credit = got.credit ?? credit;
 				setState(got);
 				setFields(fieldsOf(got));
 			},
@@ -181,7 +192,9 @@ export function PlanResearch({
 			setAsk(t("choose"));
 			return;
 		}
-		const said = [...skipped.map((step) => t(`skipped.${step}`)), ...(notRead.length ? [t("notRead", { names: notRead.join(", ") })] : [])];
+		const said = skipped.map((step) => t(`skipped.${step}`));
+		if (notRead.length) said.push(t("notRead", { names: notRead.join(", ") }));
+		if (credit?.over && (notRead.length || skipped.length)) said.push(t("creditUsed", { date: format.dateTime(new Date(credit.until), { dateStyle: "medium" }) }));
 		setNotes([t("made"), ...said].join(" "));
 		setScripts({ of, are: "writing" });
 		onMade();
@@ -191,6 +204,12 @@ export function PlanResearch({
 		});
 	}
 
+	async function add(from: ResearchState) {
+		const looked = await addToPlan(plan, from, locale, { step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })), state: setState });
+		setNotes(looked ? t("added") : `${t("added")} ${t("skipped.campaigns")}`);
+		onRead?.();
+	}
+
 	const busy = doing !== null || state.running;
 	const offered = state.free === "newsletter";
 	const turned = fields.direction.words.trim() !== state.words || fields.direction.chosen.join() !== state.chosen.join();
@@ -198,8 +217,7 @@ export function PlanResearch({
 	const save = (e: FormEvent) => {
 		e.preventDefault();
 		void run(t("saving"), async () => {
-			await keep(fields);
-			setNotes(t("saved"));
+			if (await keep(fields)) setNotes(t("saved"));
 		});
 	};
 	const keys = (words: ReactNode) =>
@@ -238,7 +256,7 @@ export function PlanResearch({
 				</label>
 				<textarea id={`${id}-accounts`} aria-describedby={`${id}-accounts-about`} rows={3} spellCheck={false} value={fields.accounts} disabled={busy} placeholder="instagram.com/yourname" onChange={(e) => change({ accounts: e.target.value })} className={input} />
 				<p id={`${id}-accounts-about`} className="text-1 text-text-secondary">
-					{t("accountsAbout", { max: MAX_CLIENT_ACCOUNTS })}
+					{t("accountsAbout", { max: MAX_CLIENT_ACCOUNTS, pages: MAX_CLIENT_PAGES })}
 				</p>
 			</div>
 			<PlanDirection offered={state.offered} value={fields.direction} onChange={(direction) => change({ direction })} disabled={busy} ask={ask} />
@@ -260,12 +278,30 @@ export function PlanResearch({
 				) : null}
 				{state.free === "change" ? <p>{t("freeChange")}</p> : null}
 				{state.claude === "free" ? state.free === "change" ? null : <p>{t("costFree")}</p> : state.claude === "site" ? <p>{t("costSite")}</p> : state.claude === "own" ? <p>{t(state.shared.claude ? "costShared" : "cost")}</p> : null}
-				{state.claude !== null ? <PostsCost state={state} /> : null}
+				{state.claude === null ? null : canRead(state) ? (
+					<>
+						<label className="flex items-start gap-2">
+							<input type="checkbox" className="mt-1 accent-primary" checked={apify} disabled={busy} onChange={(e) => setApify(e.target.checked)} />
+							{t("withApify")}
+						</label>
+						{apify ? <PostsCost state={state} /> : <p>{t("withoutApify")}</p>}
+					</>
+				) : (
+					<PostsCost state={state} />
+				)}
 				{state.claude === null && state.signedIn && !offered && state.free !== "change" ? <p>{t.rich(state.free === "used" ? "usedFree" : "needClaude", { keys })}</p> : null}
 				{state.signedIn && !state.hasApify ? <p className="text-text-secondary">{t.rich(state.firstReading ? "needApifyMarket" : "needApify", { keys })}</p> : null}
 				{state.signedIn ? null : <p>{t(state.free === "account" ? "signUpFree" : "signUpKeys")}</p>}
 			</div>
 
+			{state.adds && (state.claude === "own" || state.claude === "site") ? (
+				<div className="flex flex-col items-start gap-2 rounded-md border border-border p-3 text-2 text-text-primary" data-plan-adds>
+					<p>{t("addAbout")}</p>
+					<Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void run(t("saving"), () => add(state))}>
+						{t("add")}
+					</Button>
+				</div>
+			) : null}
 			<div className="flex flex-wrap gap-2">
 				{state.signedIn ? (
 					<Button type="button" size="sm" disabled={busy || !able} onClick={() => void run(t("saving"), () => make(fields))}>
@@ -274,8 +310,7 @@ export function PlanResearch({
 				) : (
 					<Button type="button" size="sm" disabled={busy} onClick={() => void run(t("saving"), async () => {
 						// What was typed waits for them.
-						await keep(fields);
-						window.location.assign(planSignUpHref(`/plan/${plan}`));
+						if (await keep(fields)) window.location.assign(planSignUpHref(`/plan/${plan}`));
 					})}>
 						{t("signUp")}
 					</Button>

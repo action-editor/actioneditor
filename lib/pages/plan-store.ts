@@ -25,6 +25,7 @@ import { sanitiseUgcData, type UgcPlanData, type UgcPlanRow } from "@/lib/social
 import { tableMissing } from "@/lib/training/types";
 import { PROMOTION_KIND, sanitizePageBlocks, UGC_KIND } from "./kinds";
 import { APPROVERS, type Approvers } from "./plan-items";
+import { type PlanTerms, planTerms } from "./plan-stage";
 import type { PlanVisitorSwitches } from "./sections";
 import type { PageBlock } from "./types";
 
@@ -156,6 +157,8 @@ export interface PlanPage {
 	/** What is kept of its password (plan-passes.ts); it stays on the server. */
 	password: string | null;
 	approvers: Approvers;
+	/** Whom it is for and what it offers, as far as its people set it by hand. */
+	terms: PlanTerms;
 	/** Its own blocks; null: drawn with the site's layout. */
 	blocks: PageBlock[] | null;
 }
@@ -177,6 +180,7 @@ export async function promotionPage(db: SupabaseClient, id: string): Promise<{ p
 			on: row.status !== "hidden",
 			password: typeof password === "string" ? password : null,
 			approvers: approversOf(approvers),
+			terms: planTerms(row.data),
 			blocks: storedBlocks(row.blocks),
 		},
 	};
@@ -196,7 +200,7 @@ function storedBlocks(raw: unknown): PageBlock[] | null {
 }
 
 /** `blocks` null: the site's layout again. `password`: hashed (plan-passes.ts); null takes it off. */
-export interface PlanPageChange {
+export interface PlanPageChange extends Partial<PlanTerms> {
 	blocks?: PageBlock[] | null;
 	locked?: boolean;
 	on?: boolean;
@@ -238,12 +242,13 @@ export interface PlanListed {
 	pipelineId: string | null;
 	on: boolean;
 	approvers: Approvers;
+	terms: PlanTerms;
 	createdAt: string;
 	updatedAt: string;
 }
 
 const LIST_COLUMNS = "id, slug, data, status, pipeline_id, created_at, updated_at";
-const toListed = (r: Omit<PageRow, "blocks" | "created_by">): PlanListed => ({ id: r.slug, pageId: r.id, title: str(r.data?.title), pipelineId: r.pipeline_id, on: r.status !== "hidden", approvers: approversOf(r.data?.approvers), createdAt: r.created_at, updatedAt: r.updated_at });
+const toListed = (r: Omit<PageRow, "blocks" | "created_by">): PlanListed => ({ id: r.slug, pageId: r.id, title: str(r.data?.title), pipelineId: r.pipeline_id, on: r.status !== "hidden", approvers: approversOf(r.data?.approvers), terms: planTerms(r.data), createdAt: r.created_at, updatedAt: r.updated_at });
 
 /** The plans this person made, newest change first: those of no pipeline, and those of `pipelines`. */
 export async function listPlans(db: SupabaseClient, userId: string, pipelines: readonly string[]): Promise<PlanListed[]> {

@@ -2,6 +2,7 @@
 import { config } from "dotenv";
 import { BEEHIIV_API, beehiivHeaders } from "../integrations/beehiiv/api";
 import { PLAN_FIELDS } from "../lib/business/plan-mail";
+import { PURCHASE_FIELDS } from "../lib/payments/purchase-email";
 import { getBeehiivPublicationId } from "../lib/site/account-pages";
 import { accountFields } from "../lib/social/account-fields";
 
@@ -24,7 +25,7 @@ async function main(): Promise<void> {
 		for (const field of data) have.add(field.display.toLowerCase());
 		pages = total_pages ?? 1;
 	}
-	const missing = [...accountFields([]).map((f) => f.name), ...PLAN_FIELDS].filter((name) => !have.has(name.toLowerCase()));
+	const missing = [...accountFields([]).map((f) => f.name), ...PLAN_FIELDS, ...PURCHASE_FIELDS].filter((name) => !have.has(name.toLowerCase()));
 	console.log(missing.length ? `Missing: ${missing.join(", ")}` : "Every field is there.");
 	if (!process.argv.includes("--yes")) return;
 	for (const name of missing) {

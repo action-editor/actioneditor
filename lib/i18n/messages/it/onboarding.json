@@ -49,7 +49,7 @@
 	},
 	"plan": {
 		"title": "La tua pipeline è pronta",
-		"body": "“{name}” contiene ciò che hai aggiunto e una pagina per il suo piano. Claude può scrivere il piano ora: cosa sistemare prima, da chi imparare e cosa filmare.",
+		"body": "“{name}” contiene ciò che hai aggiunto e una pagina per il suo piano. Claude può scrivere il piano ora: cosa funziona sulle tue pagine, da chi imparare e cosa filmare.",
 		"make": "Crea il mio piano",
 		"later": "Non ora",
 		"working": "Claude sta scrivendo il tuo piano",

@@ -219,6 +219,8 @@ export interface AccountPost {
 	likes: number | null;
 	comments: number | null;
 	shares: number | null;
+	/** How long the video is, where the service says. */
+	seconds?: number;
 }
 
 export type CancelResult = "cancelled" | "already_gone" | "failed";

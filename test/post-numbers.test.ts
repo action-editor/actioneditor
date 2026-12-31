@@ -4,14 +4,14 @@
  */
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
-import { apify, type RunInput } from "./helpers/fake-apify";
+import { apify, MONTH_ENDS, type RunInput } from "./helpers/fake-apify";
 import { fakeTables } from "./helpers/fake-tables";
-import { apifyCost, apifyRecent, readApifyPosts } from "../integrations/apify";
+import { apifyCost, apifyCredit, apifyRecent, readApifyPosts } from "../integrations/apify";
 import { highLevelPosts } from "../integrations/highlevel/posts";
 import { readUploadPostPosts } from "../integrations/upload-post/posts";
 import { webPosts } from "../lib/business/answers";
 import type { RankedPost } from "../lib/business/plan";
-import { bestPosts, goneQuiet, inTurn, isStrong, keepWebPosts, marketPosts, postNumbers, postsToLearnFrom, rankPosts, readMarketPosts, readNext, readOwnPosts, readPublicPosts, recentPosts, shownPosts, withOlder } from "../lib/business/post-numbers";
+import { bestPosts, goneQuiet, inTurn, isStrong, keepWebPosts, marketPosts, paceOf, postedLately, postNumbers, postsToLearnFrom, quietSince, rankPosts, readMarketPosts, readNext, readOwnPosts, readPublicPosts, recentPosts, shownPosts, withOlder } from "../lib/business/post-numbers";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 import { seal } from "../lib/credentials/seal";
 import { saveSiteApify, siteApifySettings } from "../lib/site-ai/apify";
@@ -118,14 +118,21 @@ test("Upload-Post's list, then the numbers of each post; one without numbers sta
 const A = { handle: "a", url: "https://www.instagram.com/a" };
 
 test("an Apify run asks for a limited number of posts, with the key in the header only", async () => {
-	const found = [{ id: "1", ownerUsername: "a", url: "https://www.instagram.com/p/1", likesCount: -1, videoPlayCount: 80 }, { error: "not_found" }, { error: "not_found", username: "b" }, { error: "private", username: "c" }];
+	const found = [{ id: "1", ownerUsername: "a", url: "https://www.instagram.com/p/1", likesCount: -1, videoPlayCount: 80 }, { error: "not_found" }, { error: "not_found", username: "b" }, { error: "private", username: "c" }, { error: "no_items", username: "d", requestErrorMessages: ["Error: BLOCKED"] }];
 	const got = await readApifyPosts("apify_api_secret", "instagram", [A], 7, apify((input, url) => {
 		assert.match(url, /\/acts\/apify~instagram-scraper\/runs\?timeout=\d+$/);
 		assert.equal(input.resultsLimit, 7);
 		return found;
 	}));
-	assert.deepEqual([got.posts.map((g) => [g.owner, g.post.views, g.post.likes]), got.gone, got.whole], [[["a", 80, null]], ["b"], true]);
+	assert.deepEqual([got.posts.map((g) => [g.owner, g.post.views, g.post.likes]), got.gone, got.unread, got.whole], [[["a", 80, null]], ["b"], ["d"], true]);
 	assert.ok(apifyCost("facebook", 16) < 0.1 && ["instagram", "tiktok", "youtube", "facebook"].every((p) => apifyRecent(p) >= 30 && apifyCost(p, apifyRecent(p)) < 0.2));
+});
+
+test("a caption cut in the middle of an emoji, or with a sign no database takes, does not lose the posts read with it", async () => {
+	const captions = [`${"a".repeat(299)}😀 more`, "Short 😀", "Half \ud83d and\0 done"];
+	const got = await readApifyPosts("apify_api_x", "instagram", [A], 7, apify(() => captions.map((caption, i) => ({ id: `${i}`, ownerUsername: "a", url: `https://www.instagram.com/p/${i}`, caption, likesCount: 1 }))));
+	assert.deepEqual(got.posts.map((g) => g.post.text), ["a".repeat(299), "Short 😀", "Half  and done"]);
+	assert.ok(got.posts.every((g) => g.post.text.isWellFormed()));
 });
 
 test("a run is waited for until it is over; one that ran out of time gives what it had, and one with nothing is no reading", async () => {
@@ -137,7 +144,7 @@ test("a run is waited for until it is over; one that ran out of time gives what 
 	assert.deepEqual([cut.posts.map((p) => p.owner), cut.whole], [["a", "a", "a", "a"], false]);
 	await assert.rejects(read(["TIMED-OUT"], []), /TIMED-OUT/);
 	await assert.rejects(read(["FAILED"], []), /FAILED/);
-	assert.deepEqual(await read(["SUCCEEDED"], []), { posts: [], gone: [], whole: true });
+	assert.deepEqual(await read(["SUCCEEDED"], []), { posts: [], gone: [], unread: [], whole: true });
 	await assert.rejects(readApifyPosts("apify_api_x", "instagram", [A], 7, apify(() => json({ error: { type: "actor-memory-limit-exceeded" } }, 402))), /402/);
 });
 
@@ -319,17 +326,29 @@ test("the site's Apify key is tried before it is kept, sealed, and never answere
 	assert.deepEqual([(await siteApifySettings(db.client)).keyHint, (await siteApifySettings(db.client)).on], [null, false]);
 });
 
+test("how much of a month's Apify credit is left, and when new credit comes", async () => {
+	const key = "apify_api_0123456789abcdefghij";
+	const left = (used: number | null) => apifyCredit(key, apify(() => [], undefined, undefined, used));
+	const next = new Date(Date.parse(MONTH_ENDS) + 1000).toISOString();
+	assert.deepEqual([await left(1.5), await left(5.09), await left(null)], [{ left: 3.5, until: next }, { left: 0, until: next }, null]);
+	assert.equal(await apifyCredit(key, async () => { throw new Error("offline"); }), null);
+});
+
 test("a profile its network does not know is told from one with nothing to read", async () => {
 	const db = world();
 	await addKey(db);
 	answering((posts) => [...posts.filter((p) => p.ownerUsername === "JANE"), { error: "not_found", username: "Mistyped", url: "https://www.instagram.com/Mistyped" }]);
 	const typed = (platform: string, handle: string, profileUrl: string) => ({ platform, handle, profileUrl });
 	const got = await readPublicPosts(db.client, U, [typed("instagram", "jane", "https://www.instagram.com/jane"), typed("instagram", "mistyped", "https://www.instagram.com/mistyped"), typed("instagram", "quiet", "https://www.instagram.com/quiet"), typed("tiktok", "jane", "https://www.tiktok.com/@jane"), typed("linkedin", "jane", "https://www.linkedin.com/in/jane")]);
-	assert.deepEqual([[...new Set(got.rows.map((r) => r.account_id))], got.failed.sort(), got.gone], [["instagram:jane"], ["jane", "mistyped", "quiet"], ["instagram:mistyped"]]);
+	assert.deepEqual([[...new Set(got.rows.map((r) => r.account_id))], got.failed.sort(), got.gone, got.empty], [["instagram:jane"], ["jane", "mistyped", "quiet"], ["instagram:mistyped"], ["instagram:quiet"]]);
+	// One its network blocked this time is not read, which says nothing of the profile itself.
+	answering((posts) => [...posts.filter((p) => p.ownerUsername === "JANE"), { error: "no_items", inputUrl: "https://www.instagram.com/quiet/", requestErrorMessages: ["Error: BLOCKED"] }]);
+	const blocked = await readPublicPosts(db.client, U, [typed("instagram", "jane", "https://www.instagram.com/jane"), typed("instagram", "quiet", "https://www.instagram.com/quiet")]);
+	assert.deepEqual([blocked.failed, blocked.gone, blocked.empty], [["quiet"], [], []]);
 	// Stopped as it began with the second, whose older posts then stay as they are.
 	answering((posts) => posts.slice(0, 7), ["TIMED-OUT"]);
 	const cut = await readPublicPosts(db.client, U, [typed("instagram", "jane", "https://www.instagram.com/jane"), typed("instagram", "quiet", "https://www.instagram.com/quiet")]);
-	assert.deepEqual([cut.rows.map((r) => r.account_id), cut.failed, cut.gone], [Array(4).fill("instagram:jane"), ["quiet"], []]);
+	assert.deepEqual([cut.rows.map((r) => r.account_id), cut.failed, cut.gone, cut.empty], [Array(4).fill("instagram:jane"), ["quiet"], [], []]);
 });
 
 test("of two industries the strong posts of both come first, and each in turn", async () => {
@@ -349,35 +368,66 @@ test("of two industries the strong posts of both come first, and each in turn", 
 	assert.deepEqual((await marketPosts(db.client, U, [at("real-estate")])).map((p) => p.account).sort(), strong.sort());
 });
 
-const SOURCE = "https://news.example/best";
-const webPost = (over = {}) => ({ account: "https://www.instagram.com/jane", url: "https://www.instagram.com/p/9", text: "A tour", posted_on: "", views: "12,400", likes: "", comments: "", shares: "", source_url: SOURCE, ...over });
+const POST = "https://www.instagram.com/p/9";
+const webPost = (over = {}) => ({ account: "https://www.instagram.com/jane", url: POST, text: "A tour", posted_on: "", views: "12,400", likes: "", comments: "", shares: "", ...over });
 
-test("a number from the web needs a page Claude was given, and is never guessed or led elsewhere", () => {
+test("a number from the web needs the post's own page, and is never guessed or led elsewhere", () => {
+	const [list, elsewhere, words] = ["https://www.instagram.com/explore/tags/homes", "https://evil.example/p/1", "https://www.instagram.com/p/10"];
 	const got = webPosts({ posts: [
 		webPost(),
-		webPost({ url: "https://evil.example/p", text: "Led away" }),
-		webPost({ views: "12.4K", text: "Not digits" }),
-		webPost({ source_url: "https://remembered.example", text: "From memory" }),
+		webPost({ url: elsewhere, text: "Led away" }),
+		webPost({ url: list, text: "A page about many posts" }),
+		webPost({ url: "https://www.instagram.com/jane", text: "The profile's" }),
+		webPost({ url: words, views: "12.4K", text: "Not digits" }),
+		webPost({ url: "https://www.instagram.com/p/11", text: "From memory" }),
 		webPost({ account: "Jane", text: "Nobody" }),
 		null,
-	] }, [`${SOURCE}/`]);
-	assert.deepEqual(got.map((p) => [p.subject, p.url, p.views, p.likes, p.posted_at]), [["instagram:jane", "https://www.instagram.com/p/9", 12400, null, null], ["instagram:jane", "", 12400, null, null]]);
+	] }, [`${POST}/`, list, elsewhere, words, "https://www.instagram.com/jane"]);
+	assert.deepEqual(got.map((p) => [p.subject, p.url, p.source_url, p.views, p.likes, p.posted_at]), [["instagram:jane", POST, POST, 12400, null, null]]);
+	assert.equal(webPosts({ posts: [webPost(), webPost({ url: `${POST}/?igsh=1` })] }, [POST, `${POST}/?igsh=1`]).length, 1, "one post under two addresses");
 	assert.deepEqual([webPosts({}, []), webPosts(null, [])], [[], []]);
 });
 
 test("web numbers stand in only for an account no service gave a number of", () => {
 	const name = (id: string) => ({ name: id, platform: "tiktok" });
-	const web = (id: string, over = {}) => row(id, 9, { via: "web", source_url: SOURCE, views: 900, posted_at: null, ...over });
+	const at = (id: string) => `https://x.example/${id}9`;
+	const web = (id: string, over = {}) => row(id, 9, { via: "web", source_url: at(id), views: 900, posted_at: null, ...over });
 	const measured = [5, 5, 5, 40].map((likes, i) => row("a", i + 1, { likes }));
-	// "b" is read by a service that gave no numbers; "c" is old.
-	const rows = [web("a"), web("b"), web("c", { posted_at: ago(400) }), ...measured, row("b", 1, { likes: null, comments: null })];
-	assert.deepEqual(bestPosts(rows, name, 6, NOW).posts.map((p) => [p.account, p.times, p.sourceUrl]), [["a", 8, ""], ["b", null, SOURCE]]);
+	// "b" is read by a service that gave no numbers; "c" is old; what is said of "d" stands on another page.
+	const rows = [web("a"), web("b"), web("c", { posted_at: ago(400) }), web("d", { source_url: "https://news.example/best" }), ...measured, row("b", 1, { likes: null, comments: null })];
+	assert.deepEqual(bestPosts(rows, name, 6, NOW).posts.map((p) => [p.account, p.times, p.sourceUrl]), [["a", 8, ""], ["b", null, at("b")]]);
+});
+
+test("one account does not fill a list with posts nobody can measure, and a post is there once", () => {
+	const name = (id: string) => ({ name: id, platform: "youtube" });
+	const web = (id: string, n: number, views: number | null, likes: number | null = null) => row(id, n, { via: "web", source_url: `https://x.example/${id}${n}`, views, likes, posted_at: null });
+	// "few" was read, but has too few posts for a usual: those many saw are shown, by their numbers alone.
+	const rows = [web("loud", 1, 6000), web("loud", 2, 5000), web("loud", 3, 4000), web("quiet", 1, 700), web("liked", 1, null, 9000), row("few", 1, { views: 2000 }), row("few", 2, { views: 40 })];
+	const got = bestPosts(rows, name, 6, NOW).posts;
+	assert.deepEqual(got.map((p) => [p.account, p.views ?? p.likes, p.times]), [["loud", 6000, null], ["few", 2000, null], ["quiet", 700, null], ["liked", 9000, null], ["loud", 5000, null], ["loud", 4000, null]]);
+	const twice = ["https://www.tiktok.com/@a/video/1", "https://m.tiktok.com/@a/video/1/"].map((url, i) => row("a", i + 1, { via: "web", url, source_url: url, views: 900 }));
+	assert.equal(bestPosts(twice, name, 6, NOW).posts.length, 1);
+});
+
+test("a profile with nothing new for three months went quiet, and how often a business posts is counted over four weeks", () => {
+	const rows = [row("old", 95), row("old", 400), row("new", 10), row("told", 200, { via: "web" }), row("then", 100, { read_at: ago(100) })];
+	assert.deepEqual(["old", "new", "told", "none"].map((id) => quietSince(rows, id)), [ago(95).slice(0, 10), "", "", ""]);
+	assert.equal(quietSince(rows, "then"), "", "nobody looked since, so nobody knows");
+	assert.deepEqual([postedLately(rows)?.map((url) => url.split("/").at(-1)), postedLately([rows[3]])], [["new10", "then100"], null]);
+	const days = (id: string, ...each: number[]) => each.map((n) => row(id, n));
+	assert.equal(paceOf([row("told", 1, { via: "web" })]), null);
+	// Eight in four weeks; none in them; and one of whom only the posts of ten days were read.
+	assert.deepEqual(paceOf(days("a", 1, 4, 8, 12, 15, 19, 22, 26, 40)), { posts: 2, accounts: 1 });
+	assert.deepEqual(paceOf(days("b", 60, 90)), { posts: 0, accounts: 1 });
+	assert.deepEqual(paceOf(days("c", 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10)), { posts: 7.5, accounts: 1 });
+	assert.deepEqual(paceOf([...days("a", 1, 4, 8, 12, 15, 19, 22, 26, 40), ...days("b", 60, 90)]), { posts: 1, accounts: 2 });
 });
 
 test("what the web says of their posts is theirs alone, replaced by the next, and hidden once Apify has read the account", async () => {
 	const db = world();
-	const found = (over = {}) => webPosts({ posts: [webPost(over), webPost({ account: "https://www.instagram.com/stranger", url: "" })] }, [SOURCE]);
-	await keepWebPosts(db.client, U, found({ url: "https://www.instagram.com/p/8" }));
+	const [older, strangers] = ["https://www.instagram.com/p/8", "https://www.instagram.com/p/7"];
+	const found = (over = {}) => webPosts({ posts: [webPost(over), webPost({ account: "https://www.instagram.com/stranger", url: strangers })] }, [POST, older, strangers]);
+	await keepWebPosts(db.client, U, found({ url: older }));
 	await keepWebPosts(db.client, U, found());
 	assert.deepEqual(db.tables.own_posts.map((p) => [p.user_id, p.account_id, p.url]), [[U, "s1", "https://www.instagram.com/p/9"]]);
 	assert.deepEqual((await postNumbers(db.client, U)).own.posts.map((p) => [p.account, p.times, p.views]), [["My instagram", null, 12400]]);
@@ -399,7 +449,7 @@ test("how a video is built is said in the plan's language, and before there is a
 
 test("a web number does not stop an industry account from being read with Apify", async () => {
 	const db = world();
-	db.tables.industry_posts = [row("a2", 1, { via: "web", views: 700, source_url: SOURCE }), row("a1", 1, { via: "web", views: 500, source_url: SOURCE })];
+	db.tables.industry_posts = [["a2", 700], ["a1", 500]].map(([id, views]) => row(String(id), 1, { via: "web", views, source_url: `https://x.example/${id}1` }));
 	const before = await postNumbers(db.client, U);
 	assert.deepEqual([before.market.posts.map((p) => p.account), before.market.needApify], [["x", "nychomes"], 1]);
 	await addKey(db);

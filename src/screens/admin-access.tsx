@@ -8,10 +8,14 @@
  */
 
 import { useCallback, useEffect, useId, useRef, useState } from "react";
+import type { ThankYou } from "@/lib/access/admin";
 import type { ClaimSettings } from "@/lib/access/claim-rules";
-import { suggestLinkName, toggleUnlock } from "@/lib/access/types";
+import { AFTER_MAX, type AfterPurchase, suggestLinkName, toggleUnlock } from "@/lib/access/types";
+import { emailPage } from "@/lib/business/plan-email";
+import { filledPurchaseEmail, purchaseValues } from "@/lib/payments/purchase-email";
 import { type Claiming, ClaimSetup, ClaimsInbox } from "@/src/screens/admin-claims";
 import { AddRow, DeleteButton, Mover, move } from "@/src/screens/admin-training";
+import { Copy } from "@/src/screens/admin-webhooks";
 import { CARD, INPUT, MUTED, SECONDARY } from "@/src/screens/install-setup";
 
 interface AdminProduct {
@@ -38,6 +42,8 @@ interface AdminProduct {
 	link_name: string | null;
 	/** Its checkout page on this site: /buy/<link name or id>. */
 	path: string;
+	/** What its buyers are told and given after they pay. */
+	after_purchase: AfterPurchase;
 	/** How someone who bought it elsewhere claims it, and the page where they do. */
 	claim: ClaimSettings;
 	claim_path: string;
@@ -65,6 +71,7 @@ interface Loaded {
 	methods: { id: string; label: string }[];
 	/** Proofs of purchase and codes; null until the database has their tables. */
 	claiming: Claiming | null;
+	thanks: ThankYou;
 	tablesMissing?: boolean;
 }
 
@@ -207,6 +214,7 @@ export function AccessSection() {
 							courses={data.courses}
 							boards={data.boards}
 							claiming={data.claiming}
+							thanks={data.thanks}
 							run={run}
 							onSave={(patch) => run("updateProduct", { id: product.id, ...patch })}
 							onDelete={async () => {
@@ -220,6 +228,8 @@ export function AccessSection() {
 					)}
 				</div>
 			</div>
+
+			<ThankYouSetup thanks={data.thanks} />
 
 			<GiveAccess products={data.products} onGive={(body) => run("grant", body)} />
 
@@ -250,6 +260,7 @@ function ProductEditor({
 	courses,
 	boards,
 	claiming,
+	thanks,
 	run,
 	onSave,
 	onDelete,
@@ -258,6 +269,7 @@ function ProductEditor({
 	courses: Item[];
 	boards: Item[];
 	claiming: Claiming | null;
+	thanks: ThankYou;
 	run: (action: string, body: Record<string, unknown>) => Promise<Record<string, unknown> | null>;
 	onSave: (patch: Record<string, unknown>) => Promise<unknown>;
 	onDelete: () => void;
@@ -462,6 +474,7 @@ function ProductEditor({
 				</p>
 			</fieldset>
 			<CheckoutLink key={product.path} product={product} onSave={onSave} />
+			<AfterTheyBuy product={product} thanks={thanks} onSave={onSave} />
 			<ClaimSetup
 				product={product}
 				batches={claiming?.batches.filter((b) => b.product_id === product.id) ?? null}
@@ -562,6 +575,79 @@ function CheckoutLink({ product, onSave }: { product: AdminProduct; onSave: (pat
 				Affiliates get this link with their own code on it (?ref=their-code) under Settings → Earnings, for products paid once.
 			</p>
 		</fieldset>
+	);
+}
+
+/** What a buyer is told and given once they paid, and the email that says it. */
+function AfterTheyBuy({ product, thanks, onSave }: { product: AdminProduct; thanks: ThankYou; onSave: (patch: Record<string, unknown>) => Promise<unknown> }) {
+	const [after, setAfter] = useState(product.after_purchase);
+	const base = useId();
+	const changed = (Object.keys(AFTER_MAX) as Array<keyof AfterPurchase>).some((k) => after[k].trim() !== product.after_purchase[k]);
+	const field = (key: keyof AfterPurchase) => ({ id: `${base}-${key}`, value: after[key], maxLength: AFTER_MAX[key], onChange: (e: { target: { value: string } }) => setAfter((was) => ({ ...was, [key]: e.target.value })) });
+	const email = filledPurchaseEmail(thanks.email, purchaseValues(product.name || "Your product", after, `${window.location.origin}/app`), thanks);
+	return (
+		<form
+			className="flex flex-col gap-2"
+			onSubmit={(e) => {
+				e.preventDefault();
+				void onSave({ after_purchase: after });
+			}}
+		>
+			<fieldset className="flex flex-col gap-2">
+				<legend className="mb-1 text-2 font-medium">After they buy</legend>
+				<p className={MUTED}>Every buyer gets one thank-you email. Say here what to do next, with a link if there is one, such as the page to book a call. Only buyers see it, in that email and on the checkout page.</p>
+				<label htmlFor={`${base}-text`} className="text-2 font-medium">
+					What to do next
+				</label>
+				<textarea className={INPUT} rows={3} {...field("text")} />
+				<label htmlFor={`${base}-link`} className="text-2 font-medium">
+					Link (optional)
+				</label>
+				<input className={INPUT} type="url" pattern="https://.*" title="A whole address that starts with https://" placeholder="https://…" {...field("link")} />
+				<label htmlFor={`${base}-label`} className="text-2 font-medium">
+					Words on its button
+				</label>
+				<input className={`${INPUT} max-w-64`} placeholder="Open it" {...field("label")} />
+				<button type="submit" className={`${SECONDARY} self-start`} disabled={!changed}>
+					Save
+				</button>
+			</fieldset>
+			<details>
+				<summary className="cursor-pointer text-2 font-medium">See the email</summary>
+				<p className="mt-2 break-words text-2">
+					<span className="text-gray-11">Subject:</span> {email.subject}
+				</p>
+				<iframe title="Preview of the thank-you email" sandbox="allow-popups" srcDoc={emailPage(email.html)} className="mt-2 h-[32rem] w-full rounded-md border border-gray-a5 bg-white" />
+			</details>
+		</form>
+	);
+}
+
+/** Who sends the thank-you, and what to paste for the newsletter to do it. */
+function ThankYouSetup({ thanks: { email, automation } }: { thanks: ThankYou }) {
+	return (
+		<div className={`${CARD} flex flex-col gap-3 text-2`} data-testid="access-thanks">
+			<h3 className="text-3 font-semibold">The thank-you email</h3>
+			<p>
+				{automation
+					? "BeeHiiv sends it, with the automation named under Site → Newsletter. While that automation is not live, or for a buyer who had left the newsletter, this site sends the same email itself."
+					: "This site sends it itself. BeeHiiv can send it instead, with an automation of yours: then you see there who got it, opened it and clicked."}
+			</p>
+			<p className={MUTED}>Buyers are put on the newsletter, and the checkout says so before they pay. Someone who had left the newsletter stays off it.</p>
+			<details>
+				<summary className="cursor-pointer font-medium">Set it up in BeeHiiv</summary>
+				<ol className="mt-2 flex list-decimal flex-col gap-2 pl-5">
+					<li>Make its fields once, on a computer with this site's code: pnpm exec tsx scripts/beehiiv-fields.ts --yes</li>
+					<li>Make an automation with the trigger “Added by API”, and let people enter it again: somebody may buy twice.</li>
+					<li>
+						<span className="flex flex-wrap items-center gap-2">
+							Add one email with a custom HTML block. <Copy text={email.subject} label="Copy the subject" /> <Copy text={email.preview} label="Copy the preview text" /> <Copy text={email.html} label="Copy the HTML" />
+						</span>
+					</li>
+					<li>Publish the automation, then put its id (aut_…) under Site → Newsletter.</li>
+				</ol>
+			</details>
+		</div>
 	);
 }
 

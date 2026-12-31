@@ -7,7 +7,7 @@
 import { blockType } from "./blocks";
 import { planPipelineBlocks } from "./blocks/plan-pipeline";
 import { PLAN_COMMENTS, PROMOTION_SECTIONS, type SectionDef, UGC_SECTIONS } from "./sections";
-import { type PageBlock, PageInputError } from "./types";
+import { BLOCK_ID, type PageBlock, PageInputError } from "./types";
 
 export interface PageKind {
 	id: string;
@@ -97,8 +97,6 @@ export const PAGE_KINDS: readonly PageKind[] = [HOMEPAGE_KIND, SITE_KIND, MEMBER
 
 /** A saved page's blocks, all props checked, at most this big as JSON. */
 export const MAX_PAGE_BYTES = 200_000;
-
-const BLOCK_ID = /^[a-z0-9][a-z0-9-]{0,39}$/;
 
 /**
  * What someone sent as a page's blocks, checked against its kind: known types

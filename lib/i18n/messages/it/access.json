@@ -67,7 +67,12 @@
 		"affiliateCopy": "Copia il link a {name}",
 		"claim": "Già acquistato altrove? Ottieni l'accesso",
 		"storage": "{amount} $ di archiviazione di ricerca per il tuo account",
-		"siteStorage": "{amount} $ aggiunti al tuo archivio di ricerca ospitato"
+		"siteStorage": "{amount} $ aggiunti al tuo archivio di ricerca ospitato",
+		"nextByEmail": "Subito dopo il pagamento ti scriviamo per email cosa fare.",
+		"checkEmail": "Controlla la tua email: c'è scritto cosa fare.",
+		"next": "Prossimo passo",
+		"backToPlan": "Torna al tuo piano",
+		"emails": "Cosa fare dopo arriva per email. {site} ti manda per email anche idee per i post e novità, che fanno parte del servizio. Ognuna di queste email ha un link per non riceverle più."
 	},
 	"claim": {
 		"title": "Accedi a {name}",

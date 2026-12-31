@@ -15,7 +15,9 @@
 		"yours": "Seus planos",
 		"pipeline": "no pipeline {name}",
 		"linkOff": "link desativado",
-		"changed": "alterado em {date}"
+		"changed": "alterado em {date}",
+		"has": "tem {names}",
+		"client": "cliente"
 	},
 	"planClient": {
 		"loading": "Carregando plano…",
@@ -245,7 +247,8 @@
 			"panels": {
 				"research": "Análise",
 				"link": "Acesso e aprovações",
-				"pipeline": "Pipeline"
+				"pipeline": "Pipeline",
+				"deal": "Para quem é"
 			},
 			"signUp": "Cadastre-se grátis para manter este plano seu, pedir a análise do negócio e colocá-lo em um pipeline.",
 			"signUpButton": "Cadastre-se grátis",
@@ -345,6 +348,28 @@
 				"accounts": "O pipeline ainda não publica em nenhuma conta.",
 				"sources": "O pipeline ainda não tem vídeos próprios.",
 				"numbers": "As publicações de nenhuma semana foram lidas ainda. Isso se faz em Análise."
+			}
+		},
+		"deal": {
+			"for": "Esta página é para",
+			"auto": "Decidir pelo que acontecer",
+			"new": "Alguém novo",
+			"client": "Alguém com quem trabalhamos",
+			"autoNew": "Agora: alguém novo. Nada foi comprado aqui, e o pipeline dela não publicou.",
+			"autoClient": "Agora: alguém com quem trabalhamos. A pessoa tem algo que você vende, ou o pipeline dela publica.",
+			"aboutNew": "A página começa com como a pessoa está indo, o que mais posts podem trazer, e ideias.",
+			"aboutClient": "A página começa com o que espera resposta, o calendário e os números.",
+			"offers": "Ofertas nesta página",
+			"untitled": "Oferta sem título",
+			"saved": "Salvo.",
+			"failed": "Não funcionou. Tente de novo.",
+			"paid": "Pago fora deste site",
+			"paidNone": "Não",
+			"paidAbout": "Para quem pagou você por transferência, por exemplo. Isso passa a contar como comprado aqui: esta página não oferece mais o item, nem um plano mensal mais barato. Volte para Não quando terminar. Só os administradores deste site veem isto. Para abrir o treinamento ou a comunidade na conta da pessoa, dê acesso em Admin, em Access.",
+			"facts": {
+				"bought": "{name}: comprado aqui em {date}",
+				"paid": "{name}: marcado como pago em {date}",
+				"asked": "{name}: pedido em {date}"
 			}
 		}
 	},

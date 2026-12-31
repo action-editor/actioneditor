@@ -87,12 +87,12 @@ export async function fetchBeehiivSubscriptionByEmail(email: string): Promise<Be
 	return parseSubscription(await res.json());
 }
 
-/** Request body for a sign-up subscribe. */
-export function newsletterSubscribeBody(email: string, utmSource: string) {
+/** Request body for a sign-up subscribe. `bought`: it comes with a purchase, whose thank-you welcomes them, and does not put back who had left. */
+export function newsletterSubscribeBody(email: string, utmSource: string, bought = false) {
 	return {
 		email,
-		reactivate_existing: true,
-		send_welcome_email: true,
+		reactivate_existing: !bought,
+		send_welcome_email: !bought,
 		double_opt_override: "off" as const,
 		utm_source: utmSource,
 		utm_medium: "signup",
@@ -100,14 +100,14 @@ export function newsletterSubscribeBody(email: string, utmSource: string) {
 }
 
 /** Subscribe (or reactivate) this email. Null when BeeHiiv refused or could not be reached. */
-export async function subscribeBeehiivEmail(email: string, utmSource: string): Promise<BeehiivSubscription | null> {
+export async function subscribeBeehiivEmail(email: string, utmSource: string, bought = false): Promise<BeehiivSubscription | null> {
 	const key = beehiivApiKey();
 	const address = email.trim();
 	if (!key || !address) return null;
 	const res = await fetch(publicationUrl("/subscriptions"), {
 		method: "POST",
 		headers: beehiivHeaders(key),
-		body: JSON.stringify(newsletterSubscribeBody(address, utmSource)),
+		body: JSON.stringify(newsletterSubscribeBody(address, utmSource, bought)),
 	});
 	if (!res.ok) {
 		console.warn("[beehiiv] subscribe failed", res.status);
@@ -166,4 +166,28 @@ export async function setBeehiivFields(subscriptionId: string, fields: ReadonlyA
 	if (!res.ok) return console.warn("[beehiiv] set fields failed", res.status);
 	const { warnings } = ((await res.json().catch(() => null)) ?? {}) as { warnings?: unknown[] };
 	if (warnings?.length) console.warn("[beehiiv] fields not on the publication:", warnings.length);
+}
+
+/** Whether an automation sends its emails: BeeHiiv takes people into a draft too, and then sends them nothing. */
+export async function beehiivAutomationIsLive(automationId: string): Promise<boolean> {
+	const key = beehiivApiKey();
+	if (!key || !automationId) return false;
+	const res = await fetch(publicationUrl(`/automations/${automationId}`), { headers: beehiivHeaders(key) });
+	const { data } = ((res.ok && (await res.json().catch(() => null))) || {}) as { data?: { status?: string } };
+	const live = data?.status === "live" || data?.status === "running";
+	if (!live) console.warn("[beehiiv] automation is not live", automationId, data?.status ?? res.status);
+	return live;
+}
+
+/** Starts an automation that is "Added by API" for one address. */
+export async function startBeehiivAutomation(automationId: string, email: string, subscriptionId: string | null): Promise<boolean> {
+	const key = beehiivApiKey();
+	if (!key || !automationId) return false;
+	const res = await fetch(publicationUrl(`/automations/${automationId}/journeys`), {
+		method: "POST",
+		headers: beehiivHeaders(key),
+		body: JSON.stringify({ email, subscription_id: subscriptionId ?? undefined, double_opt_override: "off" }),
+	});
+	if (!res.ok) console.warn("[beehiiv] enroll failed", automationId, res.status);
+	return res.ok;
 }

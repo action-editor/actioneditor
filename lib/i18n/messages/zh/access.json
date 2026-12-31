@@ -67,7 +67,12 @@
 		"affiliateCopy": "复制 {name} 的链接",
 		"claim": "已在别处购买？获取访问权限",
 		"storage": "为您的账户提供 ${amount} 的搜索存储",
-		"siteStorage": "向您的托管搜索存储充值 ${amount}"
+		"siteStorage": "向您的托管搜索存储充值 ${amount}",
+		"nextByEmail": "付款后，我们会立即通过电子邮件告诉你接下来该做什么。",
+		"checkEmail": "请查看你的电子邮件，里面写了接下来该做什么。",
+		"next": "下一步",
+		"backToPlan": "返回你的方案",
+		"emails": "接下来该做什么会通过电子邮件告诉你。作为服务的一部分，{site} 还会通过电子邮件向你发送帖子创意和新消息。每封这类邮件都有停止接收的链接。"
 	},
 	"claim": {
 		"title": "获取 {name} 的访问权限",

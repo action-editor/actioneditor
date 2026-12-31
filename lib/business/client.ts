@@ -1,6 +1,6 @@
 /** The browser's side of /api/account/business, /api/account/business/places, /api/research/* and /api/plan/<name>/research. Each throws when the answer is not a good one. */
 import type { Goal } from "@/lib/onboarding/goals";
-import type { ClientStep, ResearchState } from "./client-plan";
+import type { ClientStep, Refused, ResearchState } from "./client-plan";
 import type { IdeaDraft, Length } from "./idea-video";
 import type { IdeaVideos } from "./idea-video-store";
 import type { WeeklyState } from "./plan-week";
@@ -109,7 +109,7 @@ async function askResearch<T extends object>(url: string, method = "GET", body?:
 }
 export interface ResearchFields {
 	website: string;
-	/** Profile addresses. */
+	/** Addresses of profiles and of other public pages. */
 	accounts: string[];
 	goals: Goal[];
 	chosen: string[];
@@ -117,12 +117,13 @@ export interface ResearchFields {
 	area: string;
 }
 export const loadResearch = (plan: string) => askResearch<ResearchState>(researchOf(plan));
-export const changeResearch = (plan: string, change: Partial<ResearchFields>) => askResearch<ResearchState>(researchOf(plan), "PATCH", change);
+/** What it could not take is in `refused`; the rest is kept. */
+export const changeResearch = (plan: string, change: Partial<ResearchFields>) => askResearch<ResearchState & { refused: Refused }>(researchOf(plan), "PATCH", change);
 /** The weekly readings of its numbers, for the plan's own people. `usd`: the most to use of their Apify credit in 30 days; null: off. */
 export const loadWeekly = (plan: string) => askResearch<WeeklyState>(`${researchOf(plan)}/weekly`, "GET", undefined, "reads");
 export const switchWeekly = (plan: string, usd: number | null) => askResearch<WeeklyState>(`${researchOf(plan)}/weekly`, "PUT", { usd }, "reads");
-/** One step of the work. Takes up to a few minutes. */
-export const runResearchStep = (plan: string, step: ClientStep, locale: string) => askResearch<ResearchState & { failed: string[] }>(`${researchOf(plan)}/run`, "POST", { step, locale });
+/** One step of the work. Takes up to a few minutes. `apify`: false where none of the person's credit is to be used. */
+export const runResearchStep = (plan: string, step: ClientStep, locale: string, apify = true) => askResearch<ResearchState & { failed: string[] }>(`${researchOf(plan)}/run`, "POST", { step, locale, apify });
 
 /** The videos of a plan's ideas, for those who may change the plan. */
 const scriptsOf = (plan: string) => `/api/plan/${encodeURIComponent(plan)}/scripts`;

@@ -17,7 +17,8 @@ import type { AccountPost } from "@/lib/posting/types";
 import { readTypedAccount, type TypedAccount } from "@/lib/social/typed-accounts";
 import { siteAiReady } from "@/lib/site-ai";
 import { FIRST_PROFILES, firstReadingReady, startFirstReading } from "@/lib/site-ai/apify";
-import { subjectOf, WEB, type WebPost } from "./answers";
+import { postKey, samePage, subjectOf, WEB, type WebPost } from "./answers";
+import type { Pace } from "./client-plan";
 import { finishedAt, industryAccounts } from "./lookup";
 import { type Built, type PostNumbers, type RankedPost, type Study, studied } from "./plan";
 import { reactions } from "./plan-week";
@@ -68,6 +69,8 @@ export interface PostRow {
 	read_at: string;
 	/** Of an industry's video that was listened to (market-videos.ts). */
 	built?: Built | null;
+	/** How long the video is; kept only of a plan's own accounts (client-plan-store.ts). */
+	seconds?: number;
 }
 interface MarketAccount {
 	id: string;
@@ -119,15 +122,17 @@ export function usualOf(posts: ReadonlyArray<Pick<AccountPost, "views" | "posted
 	return views.length < ENOUGH ? null : Math.round(median(views));
 }
 
+type Numbers = Pick<PostRow, "views" | "likes" | "comments" | "shares">;
+const manySaw = (p: Numbers): boolean => (p.views === null ? (reactions(p) ?? 0) >= STRONG.reactions : p.views >= STRONG.views);
 /** Pure: whether a post did well by more than chance. A few hundred views can be nine times the usual of a small account. */
-export const isStrong = (p: Pick<RankedPost, "views" | "likes" | "comments" | "shares" | "times">): boolean => (p.times ?? 0) >= STRONG.times && (p.views === null ? (reactions(p) ?? 0) >= STRONG.reactions : p.views >= STRONG.views);
+export const isStrong = (p: Numbers & Pick<RankedPost, "times">): boolean => (p.times ?? 0) >= STRONG.times && manySaw(p);
 
 /** Pure: whether an account's posts are known to be watched by next to nobody. */
 export const isSmall = (usualViews: number | null): boolean => usualViews !== null && usualViews < SMALL;
 
 const toRanked = (p: PostRow, about: (accountId: string) => About, times: number | null): RankedPost => {
 	const { name, platform } = about(p.account_id);
-	return { accountId: p.account_id, account: name, platform, url: p.url, text: p.text, postedAt: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, times, sourceUrl: times === null ? (p.source_url ?? "") : "", ...(p.built ? { built: p.built } : {}) };
+	return { accountId: p.account_id, account: name, platform, url: p.url, text: p.text, postedAt: p.posted_at, views: p.views, likes: p.likes, comments: p.comments, shares: p.shares, times, sourceUrl: times === null ? (p.source_url ?? "") : "", ...(p.built ? { built: p.built } : {}), ...(p.seconds ? { seconds: p.seconds } : {}) };
 };
 
 /**
@@ -164,17 +169,26 @@ export function samplePosts(rows: readonly PostRow[], about: (accountId: string)
 
 const counted = (r: PostRow): boolean => [r.views, r.likes, r.comments, r.shares].some((n) => n !== null);
 
+const isRecent = (r: PostRow, now: number): boolean => !r.posted_at || now - Date.parse(r.posted_at) < COUNTED;
+
 /**
- * Pure: the posts to show. What Claude saw on the web counts only for an account no service gave a
- * number of, comes after the others, and is not compared with a usual: a page names the posts that
- * did well, not the rest.
+ * Pure: the posts to show: first those measured against what their account usually gets, then the others, by
+ * their numbers alone and with every account's best before any account's second. Those are posts many saw of an
+ * account too few were read of to have a usual, and what Claude saw on the web of one no service gave a number of.
+ * Of that only what the post's own page says counts: a page about many posts often puts the numbers of one beside another.
  */
 export function bestPosts(rows: readonly PostRow[], about: (accountId: string) => About, max: number, now = Date.now()): { posts: RankedPost[]; used: PostRow[] } {
 	const real = rows.filter((r) => r.via !== WEB);
 	const known = new Set(real.filter(counted).map((r) => r.account_id));
-	const web = rows.filter((r) => r.via === WEB && !known.has(r.account_id) && (!r.posted_at || now - Date.parse(r.posted_at) < COUNTED));
+	const web = rows.filter((r) => r.via === WEB && !known.has(r.account_id) && samePage(r.url, r.source_url ?? "") && isRecent(r, now));
+	const accounts = [...new Set(rows.map((r) => r.account_id))];
+	const measured = new Set(accounts.filter((id) => against(real.filter((r) => r.account_id === id), now).length > 0));
+	const others = [...real.filter((r) => manySaw(r) && r.url !== "" && !measured.has(r.account_id) && isRecent(r, now)), ...web];
 	const size = (r: PostRow) => r.views ?? reactions(r) ?? 0;
-	const seen = web.sort((a, b) => size(b) - size(a)).map((p) => toRanked(p, about, null));
+	// More people saw a post with a thousand views than one with a thousand likes, but nobody knows how many saw that one.
+	const bySize = (a: PostRow, b: PostRow) => Number(b.views !== null) - Number(a.views !== null) || size(b) - size(a);
+	const each = accounts.map((id) => others.filter((r) => r.account_id === id).sort(bySize)).filter((posts) => posts.length > 0).sort((a, b) => bySize(a[0], b[0]));
+	const seen = inTurn(each, (r) => postKey(r.url)).map((r) => toRanked(r, about, null));
 	return { posts: [...rankPosts(real, about, max, now), ...seen].slice(0, max), used: [...real, ...web] };
 }
 
@@ -239,6 +253,42 @@ export function withOlder(kept: readonly PostRow[], read: readonly PostRow[], no
 			return [...newest, ...older.sort(newestFirst)].slice(0, KEPT_EACH);
 		}),
 	];
+}
+
+/** With nothing new for this long a profile went quiet. */
+const QUIET = 90 * DAY;
+/** Pure: the day (YYYY-MM-DD) of an account's newest kept post when it had gone quiet by the time it was read; empty when it had not, or nothing was read of it. */
+export function quietSince(rows: readonly PostRow[], accountId: string): string {
+	const theirs = rows.filter((r) => r.account_id === accountId && r.via !== WEB);
+	const newest = theirs.flatMap((r) => r.posted_at ?? []).sort().at(-1);
+	return newest && Date.parse(latest(theirs) ?? "") - Date.parse(newest) > QUIET ? new Date(newest).toISOString().slice(0, 10) : "";
+}
+
+/** Pure: the addresses of what each account had posted in the two months before it was read; null when none was. */
+export function postedLately(rows: readonly PostRow[]): string[] | null {
+	const real = rows.filter((r) => r.via !== WEB && r.posted_at);
+	const read = new Map([...new Set(real.map((r) => r.account_id))].map((id) => [id, Date.parse(latest(real.filter((r) => r.account_id === id)) ?? "")]));
+	return real.length ? real.filter((r) => (read.get(r.account_id) ?? 0) - Date.parse(r.posted_at ?? "") < 60 * DAY).map((r) => r.url) : null;
+}
+
+const FOUR_WEEKS = 28 * DAY;
+/** Posts of the last weeks from which on the older ones there are can be those pinned to a profile's top. */
+const MANY = 10;
+/** Pure: the pace of the four weeks before each account was read, in halves; null when none was. */
+export function paceOf(rows: readonly PostRow[]): Pace | null {
+	const real = rows.filter((r) => r.via !== WEB && r.posted_at);
+	const accounts = [...new Set(real.map((r) => r.account_id))];
+	if (!accounts.length) return null;
+	const weekly = accounts.map((id) => {
+		const theirs = real.filter((r) => r.account_id === id);
+		const at = Date.parse(latest(theirs) ?? "");
+		const ages = theirs.map((r) => at - Date.parse(r.posted_at ?? "")).sort((a, b) => a - b);
+		const lately = ages.filter((age) => age < FOUR_WEEKS);
+		// Only so many of the newest are read: of who posts a lot they may be of a few days.
+		const all = ages.length - lately.length > (lately.length < MANY ? 0 : PINNED);
+		return lately.length / ((all ? FOUR_WEEKS : Math.max(7 * DAY, lately.at(-1) ?? 0)) / (7 * DAY));
+	});
+	return { posts: Math.round((weekly.reduce((sum, n) => sum + n, 0) / accounts.length) * 2) / 2, accounts: accounts.length };
 }
 
 export const toRow = (post: AccountPost) => ({ post_id: post.postId, url: post.url, text: post.text, posted_at: post.postedAt, views: post.views, likes: post.likes, comments: post.comments, shares: post.shares, read_at: new Date().toISOString() });
@@ -381,21 +431,29 @@ export async function postsToLearnFrom(db: SupabaseClient, userId: string): Prom
 	return { ownPosts: recentPosts(rows, accounts.map((a) => ({ id: a.id, platform: a.platform ?? "", url: a.profile_url ?? "" }))), marketPosts: market };
 }
 
-/** The newest posts of a business's own public accounts, by Apify, as rows to rank. An account's id is `platform:handle`. `gone`: the ids of those whose network says there is no such profile. */
-export async function readPublicPosts(db: SupabaseClient, userId: string, accounts: readonly TypedAccount[]): Promise<{ rows: PostRow[]; failed: string[]; gone: string[] }> {
+/** A post of a plan's own account, as the plan keeps it. */
+export const ownRow = (accountId: string, post: AccountPost): PostRow => ({ ...toRow(post), account_id: accountId, via: "apify", ...(post.seconds ? { seconds: post.seconds } : {}) });
+
+/** What a reading said of accounts it has no post of: the ids of those whose network knows no such profile, and of those that showed it nothing. */
+export interface Nothing {
+	gone: string[];
+	empty: string[];
+}
+/** The newest posts of a business's own public accounts, by Apify, as rows to rank. An account's id is `platform:handle`. */
+export async function readPublicPosts(db: SupabaseClient, userId: string, accounts: readonly TypedAccount[]): Promise<{ rows: PostRow[]; failed: string[] } & Nothing> {
 	const rows: PostRow[] = [];
-	const missing: string[] = [];
+	const nothing: Nothing = { gone: [], empty: [] };
 	const readable = accounts.filter((a) => apifyReads(a.platform)).map((a) => ({ id: `${a.platform}:${a.handle}`, platform: a.platform, url: a.profileUrl, label: a.handle }));
 	const failed = await ownByApify(db, userId, readable, {
 		limit: apifyRecent,
 		save: async (a, posts) => {
-			rows.push(...posts.map((p) => ({ ...toRow(p), account_id: a.id, via: "apify" })));
+			rows.push(...posts.map((p) => ownRow(a.id, p)));
 		},
 		none: async (a, gone) => {
-			if (gone) missing.push(a.id);
+			nothing[gone ? "gone" : "empty"].push(a.id);
 		},
 	});
-	return { rows, failed, gone: missing };
+	return { rows, failed, ...nothing };
 }
 
 interface Readable {
@@ -446,14 +504,14 @@ async function readWith<A extends Readable>(key: string, accounts: readonly A[],
 		try {
 			const found = await readApifyPosts(key, platform, mine.map((m) => ({ handle: m.handle, url: m.account.url })), limit(platform));
 			await onRun?.(platform);
-			const gone = new Set(found.gone.map((owner) => handleOf(owner, platform)));
+			const [gone, unread] = [found.gone, found.unread].map((owners) => new Set(owners.map((owner) => handleOf(owner, platform))));
 			for (const { account, handle } of mine) {
 				const posts = found.posts.filter((i) => handleOf(i.owner, platform) === handle).map((i) => i.post);
 				if (posts.length) await save(account, posts);
 				else {
 					failed.push(account.label);
 					// A run that was cut short may not have come to it.
-					if (found.whole || gone.has(handle)) await none?.(account, gone.has(handle));
+					if ((found.whole && !unread.has(handle)) || gone.has(handle)) await none?.(account, gone.has(handle));
 				}
 			}
 		} catch (err) {

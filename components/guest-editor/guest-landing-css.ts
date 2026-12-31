@@ -110,6 +110,7 @@ html[${GUEST_LANDING_ATTR}="closed"] .ael-stage{position:fixed;top:0;left:0;widt
 .ael-c .ael-live{display:inline-flex;align-items:center;gap:10px}
 .ael-c .ael-live::before{content:"";width:8px;height:8px;border-radius:50%;background:${M.brand};box-shadow:0 0 0 4px color-mix(in srgb,${M.brand} 18%,transparent)}
 .ael-rest{margin-top:64px}
+.ael-c .ael-anchor{position:absolute}
 .ael-c .ael-sec{padding:56px max(24px,calc((100% - 1032px) / 2));border-top:1px solid ${L.border}}
 .ael-c h2{color:${L.text};font-family:${HEADING_FONT};font-size:clamp(26px,3.2vw,34px);font-weight:700;line-height:1.15;letter-spacing:-.01em}
 .ael-c .ael-sub{max-width:64ch;margin-top:10px;color:${L.muted}}

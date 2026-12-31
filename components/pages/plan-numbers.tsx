@@ -19,6 +19,8 @@ function Network({ weeks, slots }: { weeks: PlanWeek[]; slots: string[] }) {
 	const post = useTranslations("business.posts");
 	const format = useFormatter();
 	const day = (w: PlanWeek) => format.dateTime(new Date(w.readAt), { month: "short", day: "numeric" });
+	// Some versions of the date rules set the dash in thin spaces and some do not: the server's and the browser's have to agree.
+	const range = (from: PlanWeek, to: PlanWeek) => format.dateTimeRange(new Date(from.readAt), new Date(to.readAt), { month: "short", day: "numeric" }).replace(/\s/g, " ");
 	const [last] = weeks;
 	// Not every network says how often a post was seen.
 	const by = weeks.some((w) => w.views !== null) ? "views" : "reactions";
@@ -59,7 +61,7 @@ function Network({ weeks, slots }: { weeks: PlanWeek[]; slots: string[] }) {
 							);
 						})}
 					</ol>
-					<p className="ael-cp-small">{t("byWeek", { dates: format.dateTimeRange(new Date(weeks[weeks.length - 1].readAt), new Date(last.readAt), { month: "short", day: "numeric" }) })}</p>
+					<p className="ael-cp-small">{t("byWeek", { dates: range(weeks[weeks.length - 1], last) })}</p>
 				</div>
 			) : null}
 			{best ? (

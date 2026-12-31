@@ -2,16 +2,19 @@
 
 /**
  * The parts of a plan's research on a page (lib/pages/blocks/client-plan.ts): their posts, their
- * market's, which kinds of them work, who to learn from, ideas, what is theirs to do. What it says of posts and pages came from the web, so it is
- * shown as text, every address is a plain link, and a post is framed only by its own network
- * (lib/pages/embeds.ts). `page` props (title, sub) are the site owner's words.
+ * market's, which kinds of them work, who to learn from, the ways to use the app, ideas, what is theirs
+ * to do. What it says of posts, pages and campaigns came from the web, so it is shown as text, every
+ * address is a plain link, and a post is framed only by its own network (lib/pages/embeds.ts). `page`
+ * props (title, sub) are the site owner's words.
  */
 
 import { useFormatter, useTranslations } from "use-intl";
 import { type ReactNode, useState } from "react";
 import { HowBuilt, KindScores } from "@/components/plans/post-study";
+import { campaignSite, takesClips } from "@/lib/business/clip-campaign";
 import { helpFor, type PlanResearch } from "@/lib/business/client-plan";
 import type { RankedPost } from "@/lib/business/plan";
+import type { Recording, ShownCampaign, WayToUse } from "@/lib/business/plan-ways";
 import { useFilmBy } from "@/lib/i18n/use-film-by";
 import { embedFor } from "@/lib/pages/embeds";
 import { ideaVideoHref } from "@/lib/pages/plan-browser";
@@ -105,12 +108,16 @@ function Summary({ plan }: { plan: PlanResearch }) {
 	);
 }
 
+/** Each of their pages with what is known of it, one a visitor finds nothing on included. */
 function Accounts({ plan }: { plan: PlanResearch }) {
 	const t = useTranslations("clientPlans.page");
+	const format = useFormatter();
 	const have = new Set(plan.accounts.map((a) => a.platform));
 	const missing = PLACES.filter((p) => !have.has(p));
-	const rows = plan.report.reviews.filter((r) => r.read && (r.there || r.works || r.fix));
-	if (!rows.length && !missing.length) return null;
+	const known = (r: PlanResearch["report"]["reviews"][number]) => Boolean(r.state) || (r.read && Boolean(r.there || r.works || r.fix));
+	const rows = plan.report.reviews.filter(known);
+	const unknown = plan.report.reviews.filter((r) => !known(r));
+	if (!plan.report.reviews.length && !missing.length) return null;
 	return (
 		<>
 			{rows.length ? (
@@ -120,6 +127,7 @@ function Accounts({ plan }: { plan: PlanResearch }) {
 							<h3>
 								<Out href={r.url}>{bare(r.url)}</Out>
 							</h3>
+							{r.state ? <p data-state={r.state}>{t(`state.${r.state}`, { date: r.lastPostOn ? format.dateTime(new Date(r.lastPostOn), { dateStyle: "medium", timeZone: "UTC" }) : "" })}</p> : null}
 							<dl>
 								{([["there", r.there], ["works", r.works], ["fix", r.fix]] as const).map(([key, words]) =>
 									words ? (
@@ -134,6 +142,7 @@ function Accounts({ plan }: { plan: PlanResearch }) {
 					))}
 				</ul>
 			) : null}
+			{unknown.length ? <p className="ael-cp-missing">{t("notOpened", { pages: unknown.map((r) => bare(r.url)).join(", ") })}</p> : null}
 			{missing.length ? <p className="ael-cp-missing">{t("missingPlaces", { places: missing.map(profilePlatformLabel).join(", ") })}</p> : null}
 		</>
 	);
@@ -160,6 +169,99 @@ function Watch({ plan, max }: { plan: PlanResearch; max: number }) {
 				</li>
 			))}
 		</ul>
+	);
+}
+
+function Recordings({ all }: { all: readonly Recording[] }) {
+	const t = useTranslations("clientPlans.page.ways");
+	const format = useFormatter();
+	return (
+		<ul className="ael-cp-recs">
+			{all.map((r) => (
+				<li key={r.url}>
+					<p>
+						<Out href={r.url}>{r.title}</Out>
+					</p>
+					<p className="ael-cp-small">
+						{[r.minutes && t("minutes", { count: r.minutes }), r.publishedOn && format.dateTime(new Date(r.publishedOn), { dateStyle: "medium", timeZone: "UTC" }), r.show && t("guest", { show: r.show })].filter(Boolean).join(" · ")}
+					</p>
+					{r.about ? <p className="ael-cp-muted">{r.about}</p> : null}
+				</li>
+			))}
+		</ul>
+	);
+}
+
+function Campaigns({ all }: { all: readonly ShownCampaign[] }) {
+	const t = useTranslations("clientPlans.page.ways");
+	const format = useFormatter();
+	const [noPicture, setNoPicture] = useState<ReadonlySet<string>>(new Set());
+	const pay = (c: ShownCampaign) => {
+		const money = (n: number, digits = 2) => format.number(n, { style: "currency", currency: c.currency, maximumFractionDigits: digits, minimumFractionDigits: n % 1 ? digits : 0 });
+		const amounts = [...new Set([c.payMin, c.payMax].filter((n) => n !== null))].map((n) => money(n));
+		return {
+			per: amounts.length ? t(`pay.${c.payModel}`, { amount: c.payMin === null ? t("upTo", { amount: amounts[0] }) : amounts.join(" – ") }) : "",
+			left: c.budgetLeft === null ? "" : t("left", { amount: money(c.budgetLeft, 0) }),
+		};
+	};
+	const read = all.map((c) => c.readAt).reduce((a, b) => (a < b ? a : b));
+	return (
+		<>
+			<ul className="ael-cp-camps">
+				{all.map((c) => {
+					const { per, left } = pay(c);
+					return (
+						<li key={c.id} className="ael-cp-card">
+							{c.imageUrl && !noPicture.has(c.id) ? (
+								/* biome-ignore lint/a11y/noNoninteractiveElementInteractions: onError only takes out a picture that does not load */
+								<img src={c.imageUrl} alt="" loading="lazy" decoding="async" referrerPolicy="no-referrer" onError={() => setNoPicture((was) => new Set([...was, c.id]))} />
+							) : null}
+							<h4>
+								<Out href={c.url}>{c.title}</Out>
+							</h4>
+							<p className="ael-cp-small">{[c.brand, c.platforms.map(profilePlatformLabel).join(", ")].filter(Boolean).join(" · ")}</p>
+							{per ? <p className="ael-cp-pay">{per}</p> : null}
+							<p className="ael-cp-small">{[c.takes.length > 0 && t(`takes.${c.takes.length > 1 ? "both" : c.takes[0]}`), left, c.endsOn && t("ends", { date: format.dateTime(new Date(c.endsOn), { dateStyle: "medium", timeZone: "UTC" }) }), c.apply && t("apply")].filter(Boolean).join(" · ")}</p>
+							{c.why ? <p>{c.why}</p> : null}
+						</li>
+					);
+				})}
+			</ul>
+			<p className="ael-cp-small">{t("terms", { sites: [...new Set(all.map(campaignSite))].join(", "), date: format.dateTime(new Date(read), { dateStyle: "medium" }) })}</p>
+		</>
+	);
+}
+
+/** The ways there is something to show for: a campaign can end after the plan was made. */
+const shownWays = (plan: PlanResearch): WayToUse[] => (plan.report.ways ?? []).filter((w) => w.way !== "campaigns" || plan.campaigns.length > 0);
+
+/** The ways to use the app that suit them, the best fit first, each with what there is to begin with. */
+function Ways({ plan, max, said }: { plan: PlanResearch; max: number; said: (key: string) => string }) {
+	const t = useTranslations("clientPlans.page.ways");
+	const site = publicSite().name;
+	const ways = shownWays(plan);
+	return (
+		<ol className="ael-cp-ways">
+			{ways.map(({ way, why }, i) => (
+				<li key={way} data-way={way}>
+					{i === 0 && ways.length > 1 ? <p className="ael-cp-next">{t("best")}</p> : null}
+					<h3>{said(`${way}Title`) || t(way === "campaigns" && !takesClips(plan.campaigns.slice(0, max)) ? "campaigns.titleNew" : `${way}.title`)}</h3>
+					{why ? <p>{why}</p> : null}
+					<p className="ael-cp-muted">{said(`${way}Text`) || t(`${way}.text`, { site })}</p>
+					{way === "own" ? (
+						<Recordings all={(plan.report.recordings ?? []).slice(0, max)} />
+					) : way === "campaigns" ? (
+						<Campaigns all={plan.campaigns.slice(0, max)} />
+					) : (
+						<ul className="ael-points">
+							{(["slideshow", "ai", "yours"] as const).map((what) => (
+								<li key={what}>{t(`create.${what}`)}</li>
+							))}
+						</ul>
+					)}
+				</li>
+			))}
+		</ol>
 	);
 }
 
@@ -219,23 +321,35 @@ function IdeaVideo({ opening, videos }: { opening: string; videos: Videos }) {
 function Ideas({ plan, max, helped, addIdea, videos }: { plan: PlanResearch; max: number; helped: boolean; addIdea?: AddIdea; videos?: Videos }) {
 	const business = useTranslations("business");
 	const help = useTranslations("clientPlans.help");
+	const t = useTranslations("clientPlans.page");
 	const filmBy = useFilmBy();
+	const [all, setAll] = useState(false);
+	const { ideas } = plan.report;
 	return (
+		<>
 		<ol className="ael-cp-ideas">
-			{plan.report.ideas.slice(0, max).map((i) => (
+			{(all ? ideas : ideas.slice(0, max)).map((i) => (
 				<li key={i.opening} className="ael-cp-card">
 					<p className="ael-cp-small">{[i.platform && profilePlatformLabel(i.platform), i.format && business(`formats.${i.format}`), filmBy(i.filmBy)].filter(Boolean).join(" · ")}</p>
 					<h3>“{i.opening}”</h3>
 					<p>{i.style}</p>
-					<p className="ael-cp-muted">
-						{i.why} {i.sourceUrl ? <Out inText href={i.sourceUrl}>{business("plan.source")}</Out> : null}
-					</p>
+					{i.why || i.sourceUrl ? (
+						<p className="ael-cp-muted">
+							{i.why} {i.sourceUrl ? <Out inText href={i.sourceUrl}>{business("plan.source")}</Out> : null}
+						</p>
+					) : null}
 					{helped ? <p className="ael-cp-help">{help(helpFor(i.format), { site: publicSite().name })}</p> : null}
 					{addIdea ? <AddToPosts idea={{ title: i.opening, body: i.style, platform: i.platform ? profilePlatformLabel(i.platform) : "" }} add={addIdea} /> : null}
 					{videos ? <IdeaVideo opening={i.opening} videos={videos} /> : null}
 				</li>
 			))}
 		</ol>
+		{!all && ideas.length > max ? (
+			<button type="button" className="ael-btn ael-btn-ghost ael-cp-more" onClick={() => setAll(true)}>
+				{t("moreIdeas", { count: ideas.length })}
+			</button>
+		) : null}
+		</>
 	);
 }
 
@@ -270,6 +384,8 @@ export function planHas(plan: PlanResearch, part: string): boolean {
 			return Boolean(report.todo?.length);
 		case "own":
 			return report.ownPosts.length > 0;
+		case "ways":
+			return shownWays(plan).length > 0;
 		case "kinds":
 			return Boolean(report.kinds?.length);
 		case "market":
@@ -285,7 +401,8 @@ export function planHas(plan: PlanResearch, part: string): boolean {
 	}
 }
 
-export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea, videos }: { plan: PlanResearch; part: string; max: number; embedded: boolean; helped: boolean; addIdea?: AddIdea; videos?: Videos }) {
+/** `said`: the block's own words for a key, or "". */
+export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea, videos, said }: { plan: PlanResearch; part: string; max: number; embedded: boolean; helped: boolean; addIdea?: AddIdea; videos?: Videos; said: (key: string) => string }) {
 	switch (part) {
 		case "todo":
 			return <Todo plan={plan} max={max} />;
@@ -302,6 +419,8 @@ export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea, vid
 					))}
 				</ol>
 			);
+		case "ways":
+			return <Ways plan={plan} max={max} said={said} />;
 		case "watch":
 			return <Watch plan={plan} max={max} />;
 		case "ideas":

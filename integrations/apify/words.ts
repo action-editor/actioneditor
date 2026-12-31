@@ -4,6 +4,7 @@
  */
 import type { FetchLike } from "@/lib/generators/types";
 import { idText } from "@/lib/posting/post-fields";
+import { cutText } from "@/lib/util/cut-text";
 import { SCRAPERS } from "./posts";
 import { capped, fileOf, type Item, runActor } from "./run";
 
@@ -56,7 +57,7 @@ const START = 4000;
 const END = 1000;
 const kept = (said: unknown): string => {
 	const text = typeof said === "string" ? said.replace(/\s+/g, " ").trim() : "";
-	return text.length > START + END ? `${text.slice(0, START)} […] ${text.slice(-END)}` : text;
+	return text.length > START + END ? `${cutText(text, START)} […] ${cutText(text.slice(-END), END)}` : cutText(text, START + END);
 };
 
 /** The words of each video, by its id: empty for one that says nothing, or whose words are not to be had. One that a stopped run did not come to is not among them. */

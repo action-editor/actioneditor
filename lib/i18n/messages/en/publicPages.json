@@ -15,7 +15,9 @@
 		"yours": "Your plans",
 		"pipeline": "on the pipeline {name}",
 		"linkOff": "link off",
-		"changed": "changed {date}"
+		"changed": "changed {date}",
+		"has": "has {names}",
+		"client": "client"
 	},
 	"planClient": {
 		"loading": "Loading plan…",
@@ -245,7 +247,8 @@
 			"panels": {
 				"research": "Analysis",
 				"link": "Access and approvals",
-				"pipeline": "Pipeline"
+				"pipeline": "Pipeline",
+				"deal": "Who it is for"
 			},
 			"signUp": "Sign up free to keep this plan yours, have the business analyzed and put it on a pipeline.",
 			"signUpButton": "Sign up free",
@@ -345,6 +348,28 @@
 				"accounts": "The pipeline posts to no accounts yet.",
 				"sources": "The pipeline has no videos of its own yet.",
 				"numbers": "No week's posts were read yet. That is done under Analysis."
+			}
+		},
+		"deal": {
+			"for": "This page is for",
+			"auto": "Decide by what happens",
+			"new": "Someone new",
+			"client": "Someone we work with",
+			"autoNew": "Now: someone new. Nothing was bought here, and its pipeline has not posted.",
+			"autoClient": "Now: someone we work with. They have something you sell, or its pipeline posts.",
+			"aboutNew": "The page starts with how they are doing, what more posts could bring in, and ideas.",
+			"aboutClient": "The page starts with what waits for an answer, the calendar and the numbers.",
+			"offers": "Offers on this page",
+			"untitled": "Offer without a title",
+			"saved": "Saved.",
+			"failed": "That didn't work. Try again.",
+			"paid": "Paid outside this site",
+			"paidNone": "No",
+			"paidAbout": "For someone who paid you by bank transfer, for example. It then counts as bought here: this page no longer offers it, nor a monthly plan that costs less. Set it back to No when it ends. Only this site's admins see this. To open training or community in their account, give access in Admin, under Access.",
+			"facts": {
+				"bought": "{name}: bought here on {date}",
+				"paid": "{name}: marked as paid on {date}",
+				"asked": "{name}: asked for on {date}"
 			}
 		}
 	},

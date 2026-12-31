@@ -15,7 +15,8 @@ import { SAMPLE_ON_PAGE, SAMPLE_PLAN } from "@/lib/business/client-plan-sample";
 import { guestSignInHref } from "@/lib/editor/session";
 import { clientPlanSeed } from "@/lib/pages/client-plan-seed";
 import { SITE_KIND } from "@/lib/pages/kinds";
-import { CLIENT_PLAN_PATH, normalizeSitePath, openSitePath, sitePathProblem } from "@/lib/pages/site-paths";
+import { PLAN_STAGES, type PlanStage } from "@/lib/pages/plan-stage";
+import { layoutStage, normalizeSitePath, openSitePath, PLAN_LAYOUT_PATHS, sitePathProblem } from "@/lib/pages/site-paths";
 import type { PageBlock } from "@/lib/pages/types";
 import { PuckPageEditor, useVisualEditorChoice, VisualOrForm, VisualSwitch } from "@/src/screens/admin-visual-editor";
 import { CARD, INPUT, MUTED, PRIMARY, SECONDARY } from "@/src/screens/install-setup";
@@ -76,8 +77,8 @@ export function SitePages() {
 	const headingId = useId();
 	const plan = useTranslations("clientPlans.page");
 
-	/** The layout of clients' plans, from the starter they have until one is saved. */
-	const clientPlanDraft = (): Draft => ({ ...NEW_PAGE, path: CLIENT_PLAN_PATH, title: plan("title", { name: "{name}" }), blocks: clientPlanSeed((key, values) => plan(key as never, values as never)) });
+	/** A layout of plans, from the starter they have until one is saved. */
+	const planDraft = (stage: PlanStage): Draft => ({ ...NEW_PAGE, path: PLAN_LAYOUT_PATHS[stage], title: plan("title", { name: "{name}" }), blocks: clientPlanSeed((key, values) => plan(key as never, values as never), { stage }) });
 
 	const load = useCallback(async () => {
 		const out = await ask<{ pages: SitePageRow[]; chrome: Chrome }>(`${ENDPOINT}?section=site`);
@@ -196,10 +197,12 @@ export function SitePages() {
 							<button type="button" className={SECONDARY} onClick={() => open(NEW_PAGE)}>
 								New page
 							</button>
-							{pages.some((p) => p.path === `/${CLIENT_PLAN_PATH}`) ? null : (
-								<button type="button" className={SECONDARY} onClick={() => open(clientPlanDraft())}>
-									Edit how client plans look
-								</button>
+							{PLAN_STAGES.map((stage) =>
+								pages.some((p) => p.path === `/${PLAN_LAYOUT_PATHS[stage]}`) ? null : (
+									<button key={stage} type="button" className={SECONDARY} onClick={() => open(planDraft(stage))}>
+										{PLAN_LAYOUTS[stage].edit}
+									</button>
+								),
 							)}
 						</div>
 					)}
@@ -241,6 +244,19 @@ function Field({ label, help, children }: { label: string; help: ReactNode; chil
 
 const SAMPLE = { clientPlan: SAMPLE_PLAN, plan: SAMPLE_ON_PAGE };
 
+const IN_IT = "with that person's videos, posts and ideas in its blocks, unless a plan was given blocks of its own. {name} and {date} in any text become the plan's title and the day its research was made.";
+/** The two layouts of the plans of the owner's own pipelines (lib/pages/plan-stage.ts). */
+const PLAN_LAYOUTS: Record<PlanStage, { edit: string; help: string }> = {
+	new: {
+		edit: "Edit how plans look to someone new",
+		help: `The plan pages of your own pipelines (Plan link, in a pipeline) look like this page while they are for someone new, ${IN_IT} A plan is for a client once something was bought from it or its pipeline posts, or when you say so on the plan under Who it is for. /plan itself is where people start and find plans.`,
+	},
+	client: {
+		edit: "Edit how plans look to clients",
+		help: `The plan pages of your own pipelines look like this page once they are for someone you work with: something was bought from the plan, its pipeline posts, or you said so on the plan under Who it is for. They look like it ${IN_IT} Without this page they look like the one at /plan.`,
+	},
+};
+
 function SitePageForm({
 	draft,
 	chrome,
@@ -265,9 +281,9 @@ function SitePageForm({
 }) {
 	const [preview, setPreview] = useState(false);
 	const [visual, setVisual] = useVisualEditorChoice();
-	// The layout of clients' plans is edited with a made-up plan in it.
-	const forClients = normalizeSitePath(draft.path) === CLIENT_PLAN_PATH;
-	const sample = forClients ? SAMPLE : undefined;
+	// A layout of plans is edited with a made-up plan in it.
+	const plans = layoutStage(normalizeSitePath(draft.path));
+	const sample = plans ? SAMPLE : undefined;
 	const canvasContext = useMemo(() => {
 		const signUpHref = guestSignInHref();
 		return { signUpHref, mcpUrl: chrome.links?.mcpUrl ?? "/api/mcp", openHref: chrome.links?.openHref ?? signUpHref, homeHref: "/", ...sample };
@@ -294,8 +310,8 @@ function SitePageForm({
 							<span className="text-red-11">{problem}</span>
 						) : moving ? (
 							`The page moves to /${path}. Links to /${savedPath.current} stop working.`
-						) : forClients ? (
-							"The plan pages of your own pipelines (Plan link, in a pipeline) look like this page, with that client's videos, posts and ideas in its blocks, unless a page was given blocks of its own. {name} and {date} in any text become the plan's title and the day its research was made. The address itself is where people start and find plans."
+						) : plans ? (
+							PLAN_LAYOUTS[plans].help
 						) : path ? (
 							`The page is at /${path}.`
 						) : (

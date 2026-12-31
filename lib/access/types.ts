@@ -79,16 +79,34 @@ export const BUY_PATH = "/buy";
 /** On a checkout page: open the payment sheet at once. Where sign-in brings a buyer back. */
 export const BUY_NOW_PARAM = "pay";
 
-/** Pure: the checkout page of a product, by its link name when it has one. `now` opens the payment sheet. */
-export function buyPath(product: { id: string; link_name?: string | null }, opts: { now?: boolean } = {}): string {
-	return `${BUY_PATH}/${product.link_name || product.id}${opts.now ? `?${BUY_NOW_PARAM}=1` : ""}`;
+/** On a checkout page: the plan page (/plan/<name>) its buyer comes from, which then knows of the purchase (lib/pages/plan-sales.ts). */
+export const BUY_PLAN_PARAM = "plan";
+
+/** Pure: the checkout page of a product, by its link name when it has one. `now` opens the payment sheet; `plan`: the plan page it is bought from. */
+export function buyPath(product: { id: string; link_name?: string | null }, opts: { now?: boolean; plan?: string | null } = {}): string {
+	const query = new URLSearchParams({ ...(opts.now ? { [BUY_NOW_PARAM]: "1" } : {}), ...(opts.plan ? { [BUY_PLAN_PARAM]: opts.plan } : {}) }).toString();
+	return `${BUY_PATH}/${product.link_name || product.id}${query ? `?${query}` : ""}`;
 }
 
 /** Pure: the same page from a payment's product id (`access_<id>`), opening the payment sheet; null for any other product. */
-export function buyNowPath(productId: string): string | null {
+export function buyNowPath(productId: string, plan?: string | null): string | null {
 	const id = accessProductUuid(productId);
-	return id ? buyPath({ id }, { now: true }) : null;
+	return id ? buyPath({ id }, { now: true, plan }) : null;
 }
+
+/** Pure: a link on a plan page, with the plan's name on it when it leads to a checkout page. */
+export function linkFromPlan(href: string, plan: string | undefined): string {
+	if (!plan || !href.startsWith(`${BUY_PATH}/`)) return href;
+	const url = new URL(href, "https://site.invalid");
+	url.searchParams.set(BUY_PLAN_PARAM, plan);
+	return url.pathname + url.search + url.hash;
+}
+
+/** Pure: the plan page a checkout was opened from, by the page's own query. */
+export const planBoughtFor = (query: string): string | null => new URLSearchParams(query).get(BUY_PLAN_PARAM) || null;
+
+/** Pure: whether an address on this site is a checkout page's. */
+export const isBuyPath = (path: string): boolean => path.startsWith(`${BUY_PATH}/`);
 
 const LINK_NAME = /^[a-z0-9][a-z0-9-]{1,58}[a-z0-9]$/;
 
@@ -124,6 +142,31 @@ export function linkNameInput(value: unknown): string | null {
 }
 
 /** What a checkout page shows. Never more than a visitor may know: names and prices, no content. */
+/** What the owner wrote for after a product is bought, for its buyers alone (lib/payments/purchase-email.ts); empty: nothing of it. */
+export interface AfterPurchase {
+	text: string;
+	link: string;
+	/** The words on the link's button. */
+	label: string;
+}
+export const NOTHING_AFTER: AfterPurchase = { text: "", link: "", label: "" };
+/** The longest each may be: they are a newsletter's fields too, which hold a line and not a page. */
+export const AFTER_MAX = { text: 400, link: 300, label: 40 } as const;
+
+/** Pure: a product's kept words, whatever is there. */
+export function afterPurchaseOf(kept: unknown): AfterPurchase {
+	const of = (kept && typeof kept === "object" ? kept : {}) as Record<string, unknown>;
+	const words = (key: keyof AfterPurchase) => (typeof of[key] === "string" ? of[key].trim().slice(0, AFTER_MAX[key]) : "");
+	return { text: words("text"), link: words("link"), label: words("label") };
+}
+
+/** Pure: those words as they were typed, or null for none. The link opens from an email, so it is a whole address. */
+export function afterPurchaseInput(v: unknown): AfterPurchase | null {
+	const after = afterPurchaseOf(v);
+	if (after.link && !(URL.canParse(after.link) && new URL(after.link).protocol === "https:")) throw new AccessInputError("The link is a whole address that starts with https://.");
+	return after.text || after.link ? after : null;
+}
+
 export interface CheckoutPageData {
 	/** `setupFee`: paid once with the first month, or null. */
 	product: AccessOffer & { setupFee: string | null };
@@ -131,8 +174,12 @@ export interface CheckoutPageData {
 	canBuy: boolean;
 	/** What it opens, in the order it is shown. */
 	includes: CheckoutInclude[];
-	/** The viewer already opens all of it. Never for a credit pack, which can be bought again. */
+	/** The viewer opens all of it already, or pays for it by the month. Never for a credit pack, which can be bought again. */
 	held: boolean;
+	/** Its buyers are told what to do next, by email. */
+	next: boolean;
+	/** The same words and link, for somebody who has it. */
+	after: AfterPurchase | null;
 	signedIn: boolean;
 	/** The viewer's own address, so they see which account gets it. */
 	email: string | null;

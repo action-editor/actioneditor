@@ -67,7 +67,7 @@
 		"saveFailed": "Il documento non è stato salvato. Riprova.",
 		"reviews": "Le tue pagine oggi",
 		"unread": "Claude non ha potuto leggere questa pagina.",
-		"fix": "Da sistemare subito: {fix}",
+		"fix": "Merita un'occhiata: {fix}",
 		"watch": "Account da osservare",
 		"ideas": "Idee per te",
 		"start": "Crea con l'IA",
@@ -110,7 +110,7 @@
 		"reading": "Lettura dei post. Possono volerci alcuni minuti.",
 		"notRead": "Non letti: {names}",
 		"failed": "I post non sono stati letti. Riprova più tardi.",
-		"web": "Trovato sul web da Claude. Potrebbe non essere aggiornato.",
+		"web": "Trovato sul web da un'IA. Potrebbe non essere aggiornato.",
 		"built": {
 			"title": "Com'è costruito",
 			"opening": "Come inizia",

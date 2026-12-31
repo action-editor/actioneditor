@@ -49,7 +49,7 @@
 	},
 	"plan": {
 		"title": "Your pipeline is ready",
-		"body": "“{name}” has what you added on it, and a page for its plan. Claude can write the plan now: what to fix first, who to learn from and what to film.",
+		"body": "“{name}” has what you added on it, and a page for its plan. Claude can write the plan now: what works on your pages, who to learn from and what to film.",
 		"make": "Make my plan",
 		"later": "Not now",
 		"working": "Claude is writing your plan",

@@ -4,7 +4,7 @@
  * the limit on the cost. One run reads all the profiles of one platform.
  */
 import type { FetchLike } from "@/lib/generators/types";
-import { count, idText, moment, webAddress, words } from "@/lib/posting/post-fields";
+import { count, idText, lasting, moment, webAddress, words } from "@/lib/posting/post-fields";
 import type { AccountPost } from "@/lib/posting/types";
 import { capped, DONE, type Item, itemsOf, lookAt, OVER, runActor, startRun } from "./run";
 
@@ -60,7 +60,7 @@ export const SCRAPERS: Record<string, Scraper> = {
 		input: (p, limit) => ({ startUrls: p.map((x) => ({ url: x.url })), maxResults: Math.floor(limit / 2), maxResultsShorts: Math.ceil(limit / 2), sortVideosBy: "NEWEST" }),
 		owner: (i) => i.input,
 		// A search gives the address with the second it would start at.
-		post: (i) => ({ postId: idText(i.id), url: webAddress(words(i.url).replace(/&.*/, "")), text: words(i.title), postedAt: moment(i.date), views: count(i.viewCount), likes: count(i.likes), comments: count(i.commentsCount), shares: null }),
+		post: (i) => ({ postId: idText(i.id), url: webAddress(words(i.url).replace(/&.*/, "")), text: words(i.title), postedAt: moment(i.date), views: count(i.viewCount), likes: count(i.likes), comments: count(i.commentsCount), shares: null, seconds: lasting(i.duration) }),
 	},
 	facebook: {
 		actor: "apify~facebook-posts-scraper",
@@ -101,6 +101,8 @@ export interface ApifyPosts {
 	posts: OwnedPost[];
 	/** Whose address leads to no profile, written as `owner` is. */
 	gone: string[];
+	/** Whose page could not be read this time, written so too: that it has no post here says nothing of it. */
+	unread: string[];
 	/** False for a run that was stopped before it had them all, at the end of its time or of the person's Apify credit. */
 	whole: boolean;
 }
@@ -108,9 +110,12 @@ export interface ApifyPosts {
 /** The newest posts of each profile, at most `limit` each. */
 export async function readApifyPosts(key: string, platform: string, profiles: readonly Profile[], limit: number, fetchImpl: FetchLike = fetch): Promise<ApifyPosts> {
 	const scraper = SCRAPERS[platform];
-	if (!scraper || profiles.length === 0) return { posts: [], gone: [], whole: true };
+	if (!scraper || profiles.length === 0) return { posts: [], gone: [], unread: [], whole: true };
 	const { items, whole } = await runActor(key, scraper.actor, scraper.input(profiles, limit), {}, fetchImpl);
-	return { posts: postsIn(scraper, items, whole), gone: items.flatMap((item) => words(scraper.gone?.(item)) || []), whole };
+	const named = (of: (item: Item) => unknown) => items.flatMap((item) => words(of(item)) || []);
+	// Apify's own scrapers list the requests that failed beside the error.
+	const unread = named((i) => i.error && Array.isArray(i.requestErrorMessages) && i.requestErrorMessages.length > 0 && (i.username || i.inputUrl || i.url));
+	return { posts: postsIn(scraper, items, whole), gone: named((i) => scraper.gone?.(i)), unread, whole };
 }
 
 /**

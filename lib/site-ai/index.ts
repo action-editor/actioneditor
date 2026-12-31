@@ -27,7 +27,7 @@ export const SITE_AI_USES = {
 	content_plan: { column: "plans_on", perAccount: 10 },
 	/** The research of a plan page, for the site's owner alone (client-plan-store.ts): pressing the button is the switch. */
 	client_plan: { column: null, perAccount: Number.POSITIVE_INFINITY },
-	/** The one plan researched for free for everybody who says yes to the newsletter: about six questions with the scripts of its ideas, 13 at most (two industries nobody searched, and an Apify key of their own), as many again when a step fails or the direction changes, and a few scripts asked for one by one. */
+	/** The one plan researched for free for everybody who says yes to the newsletter: about six questions with the scripts of its ideas, 15 at most (two industries nobody searched or matched with campaigns, and an Apify key of their own), as many again when a step fails or the direction changes, and a few scripts asked for one by one. */
 	free_plan: { column: "free_plans_on", perAccount: 30 },
 } as const;
 export type SiteAiUse = keyof typeof SITE_AI_USES;

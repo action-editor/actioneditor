@@ -53,7 +53,7 @@ const MAX_REQUESTS = 3;
 
 /** `onUsage` hears what each request used, so a failed question is counted too. */
 export async function askTheWeb(key: string, model: string, ask: WebQuestion, onUsage: (used: WebUsage) => void): Promise<WebAnswer> {
-	const messages: unknown[] = [{ role: "user", content: ask.prompt }];
+	const messages: unknown[] = [{ role: "user", content: ask.prompt.toWellFormed() }];
 	// "direct": the model reads results itself, with no code run on the side.
 	const direct = { allowed_callers: ["direct"] };
 	const toolsFor = (searchOnly?: readonly string[]) => [

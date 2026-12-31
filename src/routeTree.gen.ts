@@ -338,6 +338,7 @@ import { Route as ApiSetsInvitesIndexRouteImport } from './routes/api/sets/invit
 import { Route as ApiSetsSharesIndexRouteImport } from './routes/api/sets/shares/index'
 import { Route as ApiShareLinksFilesIndexRouteImport } from './routes/api/share-links/files/index'
 import { Route as ApiSiteAiIndexRouteImport } from './routes/api/site/ai/index'
+import { Route as ApiSiteCampaignsIndexRouteImport } from './routes/api/site/campaigns/index'
 import { Route as ApiSiteDevKeyIndexRouteImport } from './routes/api/site/dev-key/index'
 import { Route as ApiSiteFontIndexRouteImport } from './routes/api/site/font/index'
 import { Route as ApiSiteManifestIndexRouteImport } from './routes/api/site/manifest/index'
@@ -511,6 +512,7 @@ import { Route as ApiPipelineWebsitesIdIngestDocumentIndexRouteImport } from './
 import { Route as ApiPipelineWebsitesIdPagesIndexRouteImport } from './routes/api/pipeline-websites/$id/pages/index'
 import { Route as ApiPipelineWebsitesIdRefreshIndexRouteImport } from './routes/api/pipeline-websites/$id/refresh/index'
 import { Route as ApiPipelinesPipelineIdAvatarCalendarIndexRouteImport } from './routes/api/pipelines/$pipelineId/avatar-calendar/index'
+import { Route as ApiPlanPlanIdBuyIndexRouteImport } from './routes/api/plan/$planId/buy/index'
 import { Route as ApiPlanPlanIdCommentsIndexRouteImport } from './routes/api/plan/$planId/comments/index'
 import { Route as ApiPlanPlanIdContentIndexRouteImport } from './routes/api/plan/$planId/content/index'
 import { Route as ApiPlanPlanIdItemsIndexRouteImport } from './routes/api/plan/$planId/items/index'
@@ -2358,6 +2360,11 @@ const ApiSiteAiIndexRoute = ApiSiteAiIndexRouteImport.update({
   path: '/api/site/ai/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiSiteCampaignsIndexRoute = ApiSiteCampaignsIndexRouteImport.update({
+  id: '/api/site/campaigns/',
+  path: '/api/site/campaigns/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiSiteDevKeyIndexRoute = ApiSiteDevKeyIndexRouteImport.update({
   id: '/api/site/dev-key/',
   path: '/api/site/dev-key/',
@@ -3342,6 +3349,11 @@ const ApiPipelinesPipelineIdAvatarCalendarIndexRoute =
     path: '/api/pipelines/$pipelineId/avatar-calendar/',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPlanPlanIdBuyIndexRoute = ApiPlanPlanIdBuyIndexRouteImport.update({
+  id: '/api/plan/$planId/buy/',
+  path: '/api/plan/$planId/buy/',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPlanPlanIdCommentsIndexRoute =
   ApiPlanPlanIdCommentsIndexRouteImport.update({
     id: '/api/plan/$planId/comments/',
@@ -4190,6 +4202,7 @@ export interface FileRoutesByFullPath {
   '/api/sets/shares/': typeof ApiSetsSharesIndexRoute
   '/api/share-links/files/': typeof ApiShareLinksFilesIndexRoute
   '/api/site/ai/': typeof ApiSiteAiIndexRoute
+  '/api/site/campaigns/': typeof ApiSiteCampaignsIndexRoute
   '/api/site/dev-key/': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font/': typeof ApiSiteFontIndexRoute
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
@@ -4362,6 +4375,7 @@ export interface FileRoutesByFullPath {
   '/api/pipeline-websites/$id/pages/': typeof ApiPipelineWebsitesIdPagesIndexRoute
   '/api/pipeline-websites/$id/refresh/': typeof ApiPipelineWebsitesIdRefreshIndexRoute
   '/api/pipelines/$pipelineId/avatar-calendar/': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
+  '/api/plan/$planId/buy/': typeof ApiPlanPlanIdBuyIndexRoute
   '/api/plan/$planId/comments/': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content/': typeof ApiPlanPlanIdContentIndexRoute
   '/api/plan/$planId/items/': typeof ApiPlanPlanIdItemsIndexRoute
@@ -4778,6 +4792,7 @@ export interface FileRoutesByTo {
   '/api/sets/shares': typeof ApiSetsSharesIndexRoute
   '/api/share-links/files': typeof ApiShareLinksFilesIndexRoute
   '/api/site/ai': typeof ApiSiteAiIndexRoute
+  '/api/site/campaigns': typeof ApiSiteCampaignsIndexRoute
   '/api/site/dev-key': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font': typeof ApiSiteFontIndexRoute
   '/api/site/manifest': typeof ApiSiteManifestIndexRoute
@@ -4950,6 +4965,7 @@ export interface FileRoutesByTo {
   '/api/pipeline-websites/$id/pages': typeof ApiPipelineWebsitesIdPagesIndexRoute
   '/api/pipeline-websites/$id/refresh': typeof ApiPipelineWebsitesIdRefreshIndexRoute
   '/api/pipelines/$pipelineId/avatar-calendar': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
+  '/api/plan/$planId/buy': typeof ApiPlanPlanIdBuyIndexRoute
   '/api/plan/$planId/comments': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content': typeof ApiPlanPlanIdContentIndexRoute
   '/api/plan/$planId/items': typeof ApiPlanPlanIdItemsIndexRoute
@@ -5370,6 +5386,7 @@ export interface FileRoutesById {
   '/api/sets/shares/': typeof ApiSetsSharesIndexRoute
   '/api/share-links/files/': typeof ApiShareLinksFilesIndexRoute
   '/api/site/ai/': typeof ApiSiteAiIndexRoute
+  '/api/site/campaigns/': typeof ApiSiteCampaignsIndexRoute
   '/api/site/dev-key/': typeof ApiSiteDevKeyIndexRoute
   '/api/site/font/': typeof ApiSiteFontIndexRoute
   '/api/site/manifest/': typeof ApiSiteManifestIndexRoute
@@ -5542,6 +5559,7 @@ export interface FileRoutesById {
   '/api/pipeline-websites/$id/pages/': typeof ApiPipelineWebsitesIdPagesIndexRoute
   '/api/pipeline-websites/$id/refresh/': typeof ApiPipelineWebsitesIdRefreshIndexRoute
   '/api/pipelines/$pipelineId/avatar-calendar/': typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
+  '/api/plan/$planId/buy/': typeof ApiPlanPlanIdBuyIndexRoute
   '/api/plan/$planId/comments/': typeof ApiPlanPlanIdCommentsIndexRoute
   '/api/plan/$planId/content/': typeof ApiPlanPlanIdContentIndexRoute
   '/api/plan/$planId/items/': typeof ApiPlanPlanIdItemsIndexRoute
@@ -5963,6 +5981,7 @@ export interface FileRouteTypes {
     | '/api/sets/shares/'
     | '/api/share-links/files/'
     | '/api/site/ai/'
+    | '/api/site/campaigns/'
     | '/api/site/dev-key/'
     | '/api/site/font/'
     | '/api/site/manifest/'
@@ -6135,6 +6154,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id/pages/'
     | '/api/pipeline-websites/$id/refresh/'
     | '/api/pipelines/$pipelineId/avatar-calendar/'
+    | '/api/plan/$planId/buy/'
     | '/api/plan/$planId/comments/'
     | '/api/plan/$planId/content/'
     | '/api/plan/$planId/items/'
@@ -6551,6 +6571,7 @@ export interface FileRouteTypes {
     | '/api/sets/shares'
     | '/api/share-links/files'
     | '/api/site/ai'
+    | '/api/site/campaigns'
     | '/api/site/dev-key'
     | '/api/site/font'
     | '/api/site/manifest'
@@ -6723,6 +6744,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id/pages'
     | '/api/pipeline-websites/$id/refresh'
     | '/api/pipelines/$pipelineId/avatar-calendar'
+    | '/api/plan/$planId/buy'
     | '/api/plan/$planId/comments'
     | '/api/plan/$planId/content'
     | '/api/plan/$planId/items'
@@ -7142,6 +7164,7 @@ export interface FileRouteTypes {
     | '/api/sets/shares/'
     | '/api/share-links/files/'
     | '/api/site/ai/'
+    | '/api/site/campaigns/'
     | '/api/site/dev-key/'
     | '/api/site/font/'
     | '/api/site/manifest/'
@@ -7314,6 +7337,7 @@ export interface FileRouteTypes {
     | '/api/pipeline-websites/$id/pages/'
     | '/api/pipeline-websites/$id/refresh/'
     | '/api/pipelines/$pipelineId/avatar-calendar/'
+    | '/api/plan/$planId/buy/'
     | '/api/plan/$planId/comments/'
     | '/api/plan/$planId/content/'
     | '/api/plan/$planId/items/'
@@ -7711,6 +7735,7 @@ export interface RootRouteChildren {
   ApiSetsSharesIndexRoute: typeof ApiSetsSharesIndexRoute
   ApiShareLinksFilesIndexRoute: typeof ApiShareLinksFilesIndexRoute
   ApiSiteAiIndexRoute: typeof ApiSiteAiIndexRoute
+  ApiSiteCampaignsIndexRoute: typeof ApiSiteCampaignsIndexRoute
   ApiSiteDevKeyIndexRoute: typeof ApiSiteDevKeyIndexRoute
   ApiSiteFontIndexRoute: typeof ApiSiteFontIndexRoute
   ApiSiteManifestIndexRoute: typeof ApiSiteManifestIndexRoute
@@ -7882,6 +7907,7 @@ export interface RootRouteChildren {
   ApiPipelineWebsitesIdPagesIndexRoute: typeof ApiPipelineWebsitesIdPagesIndexRoute
   ApiPipelineWebsitesIdRefreshIndexRoute: typeof ApiPipelineWebsitesIdRefreshIndexRoute
   ApiPipelinesPipelineIdAvatarCalendarIndexRoute: typeof ApiPipelinesPipelineIdAvatarCalendarIndexRoute
+  ApiPlanPlanIdBuyIndexRoute: typeof ApiPlanPlanIdBuyIndexRoute
   ApiPlanPlanIdCommentsIndexRoute: typeof ApiPlanPlanIdCommentsIndexRoute
   ApiPlanPlanIdContentIndexRoute: typeof ApiPlanPlanIdContentIndexRoute
   ApiPlanPlanIdItemsIndexRoute: typeof ApiPlanPlanIdItemsIndexRoute
@@ -10275,6 +10301,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiSiteAiIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/site/campaigns/': {
+      id: '/api/site/campaigns/'
+      path: '/api/site/campaigns'
+      fullPath: '/api/site/campaigns/'
+      preLoaderRoute: typeof ApiSiteCampaignsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/site/dev-key/': {
       id: '/api/site/dev-key/'
       path: '/api/site/dev-key'
@@ -11486,6 +11519,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPipelinesPipelineIdAvatarCalendarIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/plan/$planId/buy/': {
+      id: '/api/plan/$planId/buy/'
+      path: '/api/plan/$planId/buy'
+      fullPath: '/api/plan/$planId/buy/'
+      preLoaderRoute: typeof ApiPlanPlanIdBuyIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/plan/$planId/comments/': {
       id: '/api/plan/$planId/comments/'
       path: '/api/plan/$planId/comments'
@@ -12517,6 +12557,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiSetsSharesIndexRoute: ApiSetsSharesIndexRoute,
   ApiShareLinksFilesIndexRoute: ApiShareLinksFilesIndexRoute,
   ApiSiteAiIndexRoute: ApiSiteAiIndexRoute,
+  ApiSiteCampaignsIndexRoute: ApiSiteCampaignsIndexRoute,
   ApiSiteDevKeyIndexRoute: ApiSiteDevKeyIndexRoute,
   ApiSiteFontIndexRoute: ApiSiteFontIndexRoute,
   ApiSiteManifestIndexRoute: ApiSiteManifestIndexRoute,
@@ -12715,6 +12756,7 @@ const rootRouteChildren: RootRouteChildren = {
     ApiPipelineWebsitesIdRefreshIndexRoute,
   ApiPipelinesPipelineIdAvatarCalendarIndexRoute:
     ApiPipelinesPipelineIdAvatarCalendarIndexRoute,
+  ApiPlanPlanIdBuyIndexRoute: ApiPlanPlanIdBuyIndexRoute,
   ApiPlanPlanIdCommentsIndexRoute: ApiPlanPlanIdCommentsIndexRoute,
   ApiPlanPlanIdContentIndexRoute: ApiPlanPlanIdContentIndexRoute,
   ApiPlanPlanIdItemsIndexRoute: ApiPlanPlanIdItemsIndexRoute,

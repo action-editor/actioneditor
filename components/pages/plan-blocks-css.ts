@@ -34,6 +34,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-pages dd{margin-top:2px;font-size:15px}
 .ael-c .ael-cp-pages [data-part="fix"]{padding:12px 14px;border-radius:10px;background:${tint}}
 .ael-c .ael-cp-pages [data-part="fix"] dt{color:${link}}
+.ael-c .ael-cp-pages [data-state]{font-size:15px;font-weight:600}
 .ael-c .ael-cp-missing{margin-top:16px;padding:14px 18px;border:1px dashed ${strong};border-radius:12px;font-size:15px}
 .ael-c .ael-cp-posts{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:20px;align-items:start;margin:0;padding:0;list-style:none}
 .ael-c .ael-cp-post{display:flex;flex-direction:column;gap:12px;min-width:0;padding:16px;border:1px solid ${border};border-radius:16px;background:${page}}
@@ -43,6 +44,18 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-watch{border-top:1px solid ${border}}
 .ael-c .ael-cp-watch>li{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,5fr);gap:4px 32px;padding:18px 0;border-bottom:1px solid ${border};overflow-wrap:anywhere}
 .ael-c .ael-cp-watch h3{font-size:17px}
+.ael-c .ael-cp-ways{display:grid;gap:56px;margin:0;padding:0;list-style:none}
+.ael-c .ael-cp-ways>li{display:grid;gap:10px;min-width:0;overflow-wrap:anywhere}
+.ael-c .ael-cp-ways h3{font-size:clamp(20px,2.4vw,26px);line-height:1.25}
+.ael-c .ael-cp-ways>li>p{max-width:760px}
+.ael-c .ael-cp-ways>li>ul{margin-top:12px}
+.ael-c .ael-cp-recs{border-top:1px solid ${border}}
+.ael-c .ael-cp-recs>li{display:grid;gap:4px;padding:16px 0;border-bottom:1px solid ${border}}
+.ael-c .ael-cp-camps{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr));gap:16px}
+.ael-c .ael-cp-camps>li{gap:6px;padding:16px;font-size:15px}
+.ael-c .ael-cp-camps img{width:100%;aspect-ratio:16/9;margin-bottom:6px;border-radius:10px;background:${raised};object-fit:cover}
+.ael-c .ael-cp-camps h4{font-size:17px;line-height:1.35}
+.ael-c .ael-cp-pay{font-weight:700}
 .ael-c .ael-cp-ideas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:0;padding:0;list-style:none}
 .ael-c .ael-cp-ideas h3{font-size:20px}
 .ael-c .ael-cp-script summary{min-height:28px;color:${link};font-size:15px;font-weight:600;cursor:pointer}
@@ -118,7 +131,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-letter-body>*+*{margin-top:16px}
 .ael-c .ael-letter-logo{display:block;width:auto;max-width:220px;max-height:88px;object-fit:contain}
 .ael-c .ael-pk{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:20px;align-items:stretch}
-.ael-c .ael-pk[data-count="1"]{max-width:440px}
+.ael-c .ael-pk[data-count="1"]{max-width:560px}
 .ael-c .ael-pk-card{position:relative;display:flex;flex-direction:column;gap:14px;min-width:0;padding:32px 28px;border:1px solid ${border};border-radius:20px;background:${page};overflow-wrap:anywhere}
 .ael-c .ael-pk-best{border:2px solid ${accent};padding:31px 27px;box-shadow:0 18px 44px color-mix(in srgb,${accent} 16%,transparent)}
 .ael-c .ael-pk-badge{position:absolute;top:-14px;left:26px;padding:4px 12px;border-radius:999px;background:${accent};color:${onAccent};font-size:13px;font-weight:700}
@@ -149,6 +162,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-es-slide output{font-weight:700;font-variant-numeric:tabular-nums}
 .ael-c .ael-es-slide input{grid-column:1/-1;width:100%;height:28px;margin:0;accent-color:${accent}}
 .ael-c .ael-es-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.ael-c .ael-es-wide{grid-column:1/-1}
 .ael-c .ael-es-ways{display:flex;flex-wrap:wrap;gap:2px 20px;margin-bottom:12px}
 .ael-c .ael-es-ways label{display:flex;align-items:center;gap:8px;min-height:32px;font-size:15px;cursor:pointer}
 .ael-c .ael-es-ways input{width:18px;height:18px;margin:0;accent-color:${accent}}
@@ -169,7 +183,9 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-es-rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:14px}
 .ael-for-client .ael-c .ael-hero{padding:72px 24px 64px;background:linear-gradient(${tint},${page})}
 .ael-for-client .ael-c .ael-sec{padding-top:72px;padding-bottom:72px;border-top:0}
-.ael-for-client .ael-c .ael-sec:nth-child(odd){background:${page}}
+.ael-for-client .ael-c .ael-sec:nth-child(odd of .ael-sec){background:${page}}
+.ael-for-client .ael-c .ael-hero:has(+.ael-button){padding-bottom:32px}
+.ael-for-client .ael-c .ael-hero+.ael-button{padding-top:0;padding-bottom:64px}
 @media (prefers-reduced-motion:reduce){.ael-c .ael-es-bar span{transition:none}}
 @media (max-width:900px){
 .ael-for-client .ael-c .ael-hero{padding:44px 20px 36px}

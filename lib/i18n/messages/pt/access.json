@@ -67,7 +67,12 @@
 		"affiliateCopy": "Copiar o link de {name}",
 		"claim": "Já comprou em outro lugar? Obtenha o acesso",
 		"storage": "US$ {amount} de armazenamento de pesquisa para a sua conta",
-		"siteStorage": "US$ {amount} adicionados ao seu armazenamento de pesquisa hospedado"
+		"siteStorage": "US$ {amount} adicionados ao seu armazenamento de pesquisa hospedado",
+		"nextByEmail": "Logo após o pagamento, enviamos por e-mail os próximos passos.",
+		"checkEmail": "Veja seu e-mail: os próximos passos estão lá.",
+		"next": "Próximo passo",
+		"backToPlan": "Voltar ao seu plano",
+		"emails": "Os próximos passos chegam por e-mail. {site} também envia por e-mail ideias de posts e novidades, como parte do serviço. Cada um desses e-mails tem um link para deixar de recebê-los."
 	},
 	"claim": {
 		"title": "Acesse {name}",

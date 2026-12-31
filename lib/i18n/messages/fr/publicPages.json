@@ -15,7 +15,9 @@
 		"yours": "Vos plans",
 		"pipeline": "sur le pipeline {name}",
 		"linkOff": "lien désactivé",
-		"changed": "modifié le {date}"
+		"changed": "modifié le {date}",
+		"has": "a {names}",
+		"client": "client"
 	},
 	"planClient": {
 		"loading": "Chargement du plan…",
@@ -245,7 +247,8 @@
 			"panels": {
 				"research": "Analyse",
 				"link": "Accès et approbations",
-				"pipeline": "Pipeline"
+				"pipeline": "Pipeline",
+				"deal": "Pour qui"
 			},
 			"signUp": "Inscrivez-vous gratuitement pour que ce plan reste à vous, faire analyser l'activité et le mettre sur un pipeline.",
 			"signUpButton": "S'inscrire gratuitement",
@@ -345,6 +348,28 @@
 				"accounts": "Le pipeline ne publie encore sur aucun compte.",
 				"sources": "Le pipeline n'a pas encore de vidéos à lui.",
 				"numbers": "Les publications d'aucune semaine n'ont encore été lues. Cela se fait sous Analyse."
+			}
+		},
+		"deal": {
+			"for": "Cette page est pour",
+			"auto": "Décider selon ce qui se passe",
+			"new": "Quelqu'un de nouveau",
+			"client": "Quelqu'un avec qui nous travaillons",
+			"autoNew": "Pour l'instant : quelqu'un de nouveau. Rien n'a été acheté ici et son pipeline n'a rien publié.",
+			"autoClient": "Pour l'instant : quelqu'un avec qui nous travaillons. Cette personne a une de vos offres, ou son pipeline publie.",
+			"aboutNew": "La page commence par leur situation, ce que plus de publications pourraient rapporter, et des idées.",
+			"aboutClient": "La page commence par ce qui attend une réponse, le calendrier et les chiffres.",
+			"offers": "Offres sur cette page",
+			"untitled": "Offre sans titre",
+			"saved": "Enregistré.",
+			"failed": "Cela n'a pas fonctionné. Réessayez.",
+			"paid": "Payé en dehors de ce site",
+			"paidNone": "Non",
+			"paidAbout": "Pour quelqu'un qui vous a payé par virement, par exemple. Cela compte alors comme un achat fait ici : cette page ne propose plus cette offre, ni une formule mensuelle moins chère. Remettez Non quand elle prend fin. Seuls les administrateurs de ce site le voient. Pour ouvrir la formation ou la communauté dans son compte, donnez l'accès dans Admin, sous Access.",
+			"facts": {
+				"bought": "{name} : acheté ici le {date}",
+				"paid": "{name} : marqué comme payé le {date}",
+				"asked": "{name} : demandé le {date}"
 			}
 		}
 	},

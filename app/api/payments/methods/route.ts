@@ -1,6 +1,8 @@
 import type { AppRequest } from "@/src/web/http";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
 import { saleEntry } from "@/lib/access/store";
+import { accessProductUuid } from "@/lib/access/types";
+import { hasNewsletter } from "@/lib/marketing";
 import type { MethodsAnswer } from "@/lib/payments/checkout";
 import { methodsForEntry } from "@/lib/payments/methods";
 import { applyStoredSettings, storedPublicSettings } from "@/lib/settings/store";
@@ -22,6 +24,7 @@ export async function GET(request: AppRequest): Promise<Response> {
 		signedIn,
 		methods: entry ? methodsForEntry(entry).map(({ method, mode }) => ({ id: method.id, label: method.label, mode })) : [],
 	};
+	if (accessProductUuid(productId) && hasNewsletter()) answer.emails = true;
 	const settings = storedPublicSettings();
 	if (Object.keys(settings).length > 0) answer.settings = settings;
 	return Response.json(answer, { headers: { "Cache-Control": "no-store" } });

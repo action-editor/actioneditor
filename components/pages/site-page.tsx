@@ -11,7 +11,7 @@ import { GUEST_LANDING_CSS } from "@/components/guest-editor/guest-landing-css";
 import { guestSignInHref } from "@/lib/editor/session";
 import { isPlanSection } from "@/lib/pages/sections";
 import type { BlockViewContext, PageBlock } from "@/lib/pages/types";
-import { BlockView } from "./block-views";
+import { BlockView, linkedOn } from "./block-views";
 import { PLAN_BLOCKS_CSS } from "./plan-blocks-css";
 
 /** Rules only site pages use, under the same `.ael-c` as the homepage's. */
@@ -81,12 +81,12 @@ export function SitePage({
 }) {
 	const t = useTranslations("publicPages.sitePage");
 	const signUpHref = guestSignInHref();
-	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan, packages, plan, planSections, addIdea, ideaVideos };
+	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan, packages, plan, planSections, addIdea, ideaVideos, linked: linkedOn(blocks, packages) };
 	const runs: { own: boolean; blocks: PageBlock[] }[] = [];
 	for (const block of blocks) {
-		// A plan's working part has the app's own styles, which the copy's rules would undo.
+		// A plan's working part has the app's own styles, which the copy's rules would undo. With nothing to show it takes no room.
 		const own = isPlanSection(block.type);
-		if (own && !planSections?.[block.type]) continue;
+		if (own && !planSections?.[block.type]?.()) continue;
 		const last = runs.at(-1);
 		if (last?.own === own) last.blocks.push(block);
 		else runs.push({ own, blocks: [block] });

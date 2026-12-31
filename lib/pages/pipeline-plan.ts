@@ -13,7 +13,7 @@ import { planLinks, saidOnPlan } from "./plan-answers";
 import type { PipelinePlan, PlanLinkProblem, Said } from "./plan-items";
 import { claims } from "./plan-passes";
 import { createPromotionPlan, listPlans, type PlanPage, planOfPipeline, promotionPage, renamePlan, updatePlanPage } from "./plan-store";
-import { CLIENT_PLAN_SAMPLE_TOKEN } from "./site-paths";
+import { sampleStage } from "./site-paths";
 
 export class PlanLinkError extends Error {
 	readonly status: number;
@@ -53,7 +53,7 @@ export async function pipelinePlan(db: SupabaseClient, viewer: string, pipelineI
 
 const nameOf = (typed: unknown): string => {
 	const parsed = parsePlanId(typed);
-	if (!parsed.ok || parsed.id === CLIENT_PLAN_SAMPLE_TOKEN) throw new PlanLinkError("name");
+	if (!parsed.ok || sampleStage(parsed.id)) throw new PlanLinkError("name");
 	return parsed.id;
 };
 

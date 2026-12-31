@@ -1,11 +1,15 @@
 import type { MarketingContact, MarketingOutcome, MarketingProvider } from "@/lib/marketing/types";
 import { isPlaceholderAuthEmail } from "@/lib/auth/app-user";
 import { goalTag } from "@/lib/onboarding/goals";
+import { siteSettings } from "@/lib/site/settings";
 import {
+	beehiivAutomationIsLive,
+	beehiivOptedIn,
 	beehiivTagsForPaid,
 	fetchBeehiivSubscriptionByEmail,
 	setBeehiivFields,
 	setBeehiivTags,
+	startBeehiivAutomation,
 	subscribeBeehiivEmail,
 	unsubscribeBeehiivSubscription,
 } from "./api";
@@ -18,6 +22,7 @@ import { upsertBeehiivGhlSubscriber } from "./referral";
  * - paid: tag the subscriber `member`, untag `free`
  * - goals: tag `goal:<id>` for each, only for someone who said yes to the newsletter
  * - social_accounts, plans: text fields (docs/marketing-fields.md), under the same rule
+ * - purchase: the fields of its thank-you, and the automation that sends it (/admin → Site), under the same rule
  * - referral: the HighLevel affiliate tags and welcome or reminder automations
  * - signed_up and lifetime_license: nothing (the list is opt-in only)
  *
@@ -49,7 +54,7 @@ export const beehiivMarketingProvider: MarketingProvider = {
 			switch (event.type) {
 				case "newsletter": {
 					if (event.optIn) {
-						const subscription = await subscribeBeehiivEmail(email, event.source);
+						const subscription = await subscribeBeehiivEmail(email, event.source, event.bought);
 						return subscription ? { externalId: subscription.id, status: subscription.status } : null;
 					}
 					const id = stored?.external_id ?? (await fetchBeehiivSubscriptionByEmail(email))?.id ?? null;
@@ -74,6 +79,17 @@ export const beehiivMarketingProvider: MarketingProvider = {
 					const id = stored?.external_id ?? (await fetchBeehiivSubscriptionByEmail(email))?.id ?? null;
 					if (id) await setBeehiivFields(id, event.fields);
 					return null;
+				}
+				case "purchase": {
+					const automationId = siteSettings().newsletter?.purchaseAutomationId;
+					if (!event.newsletter || !automationId) return null;
+					// As it is now: they may have left the list since it was last read.
+					const subscription = await fetchBeehiivSubscriptionByEmail(email);
+					if (!subscription) return null;
+					const { id, status } = subscription;
+					if (!beehiivOptedIn(status) || !(await beehiivAutomationIsLive(automationId))) return { externalId: id, status };
+					await setBeehiivFields(id, event.fields);
+					return { externalId: id, status, enrolled: await startBeehiivAutomation(automationId, email, id) };
 				}
 				case "referral": {
 					const result = await upsertBeehiivGhlSubscriber({

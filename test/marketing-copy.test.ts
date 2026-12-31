@@ -56,7 +56,9 @@ test("the sign-in form asks about the newsletter once, and never puts someone ba
 	assert.ok(form.includes("updates: updatesShown && updates"));
 	assert.ok(form.includes('if (updatesShown && updates) googleParams.set("updates", "1");'));
 	const auth = readFileSync("lib/auth/app.ts", "utf8");
-	assert.ok(auth.includes("applyNewsletterChoiceAtSignIn(service, row, { updates: opts.updates === true, created })"));
+	// Somebody on their way to buy something is shown no box (the payment sheet tells them), so nothing is recorded for them yet.
+	assert.ok(form.includes("const buying = isBuyPath(next);") && form.includes("if (buying || !looksLikeAnEmailSoFar(email)) return;"));
+	assert.ok(auth.includes("applyNewsletterChoiceAtSignIn(service, row, { updates: opts.updates === true, created: created && !isBuyPath(signInRedirect(opts.next)) })"));
 	assert.ok(auth.includes('if (choice === "subscribe") await setNewsletterOptIn(service, row, true, { source: "app" });'));
 });
 

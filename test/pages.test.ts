@@ -49,6 +49,8 @@ test("every block type has a view, and the homepage kind names only real types",
 		assert.ok(b.label && b.summary, `${b.type} has a label and a summary`);
 		// A new block is valid as it comes.
 		assert.deepEqual(Object.keys(b.sanitize(b.empty())).sort(), b.fields.map((f) => f.key).sort(), `${b.type}'s empty props are its fields`);
+		// A number left out is the one a new block begins with, not the least it may be.
+		for (const f of b.fields) if (f.kind === "number") assert.equal(b.sanitize({})[f.key], b.empty()[f.key], `${b.type}: ${f.key}`);
 	}
 	assert.deepEqual(Object.keys(BLOCK_VIEWS).sort(), BLOCK_TYPES.map((b) => b.type).sort());
 	for (const type of HOMEPAGE_KIND.blockTypes) assert.ok(blockType(type), type);

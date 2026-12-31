@@ -9,7 +9,7 @@
  * the same proof again never reopens what the owner took away.
  */
 
-import { adminEmails } from "@/lib/auth/admin";
+import { emailOwners } from "@/lib/email/owners";
 import { sendEmail } from "@/lib/email/send";
 import { guestCheckoutEmail } from "@/lib/payments/guest-checkout";
 import { appOrigin } from "@/lib/site/app-origin";
@@ -299,10 +299,7 @@ export async function claimWithProof(
 async function tellOwners(productName: string, open: boolean, request?: Request): Promise<void> {
 	const origin = appOrigin({ request, forOthers: true });
 	const message = buildClaimNotice({ productName, open, reviewUrl: origin && `${origin}/admin` });
-	const hour = Math.floor(Date.now() / 3_600_000);
-	for (const to of adminEmails()) {
-		if (guestCheckoutEmail(to)) await sendEmail({ to, ...message, idempotencyKey: `access-claim:${productName.slice(0, 80)}:${to}:${hour}` });
-	}
+	await emailOwners(message, `access-claim:${productName.slice(0, 80)}:${Math.floor(Date.now() / 3_600_000)}`);
 }
 
 /** The owner's answer to a claim. Approving gives access, rejecting takes back what the claim gave; either deletes the receipt. */

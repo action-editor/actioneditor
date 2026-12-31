@@ -11,7 +11,7 @@ import {
 import { createPromotionPlan, deletePlan, type PlanFields, promotionPageId, sanitizePlanVisitors, updatePromotionPlan } from "@/lib/pages/plan-store";
 import { openPlan } from "@/lib/pages/plan-access";
 import { signClaim } from "@/lib/pages/plan-passes";
-import { CLIENT_PLAN_SAMPLE_TOKEN } from "@/lib/pages/site-paths";
+import { sampleStage } from "@/lib/pages/site-paths";
 import { guestCheckoutRateLimited } from "@/lib/payments/guest-checkout";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { userCanSeeTemplate } from "@/lib/template/visibility";
@@ -72,8 +72,8 @@ export async function PUT(request: AppRequest, { params }: RouteContext) {
 	const parsed = parsePlanId((await params).planId);
 	if (!parsed.ok) return Response.json({ error: parsed.error }, { status: 400 });
 
-	// Where the site's owner sees the layout on a made-up business.
-	if (parsed.id === CLIENT_PLAN_SAMPLE_TOKEN) return Response.json({ error: "Pick another name." }, { status: 400 });
+	// Where the site's owner sees a layout on a made-up business.
+	if (sampleStage(parsed.id)) return Response.json({ error: "Pick another name." }, { status: 400 });
 
 	const supabase = getServiceSupabase();
 	const viewer = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value) ?? null;

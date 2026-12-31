@@ -49,7 +49,7 @@
 	},
 	"plan": {
 		"title": "Votre pipeline est prêt",
-		"body": "« {name} » contient ce que vous avez ajouté et une page pour son plan. Claude peut rédiger le plan maintenant : quoi corriger d’abord, de qui apprendre et quoi filmer.",
+		"body": "« {name} » contient ce que vous avez ajouté et une page pour son plan. Claude peut rédiger le plan maintenant : ce qui marche sur vos pages, de qui apprendre et quoi filmer.",
 		"make": "Créer mon plan",
 		"later": "Pas maintenant",
 		"working": "Claude rédige votre plan",

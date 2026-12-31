@@ -38,6 +38,8 @@ export interface MethodsAnswer {
 	 * Absent when every key is an environment variable.
 	 */
 	settings?: Record<string, string>;
+	/** Its buyer goes on this site's newsletter (after-purchase.ts): said before they pay. */
+	emails?: boolean;
 }
 
 export const PAYMENT_METHODS_PATH = "/api/payments/methods";

@@ -15,7 +15,9 @@
 		"yours": "I tuoi piani",
 		"pipeline": "sulla pipeline {name}",
 		"linkOff": "link disattivato",
-		"changed": "modificato il {date}"
+		"changed": "modificato il {date}",
+		"has": "ha {names}",
+		"client": "cliente"
 	},
 	"planClient": {
 		"loading": "Caricamento del piano…",
@@ -245,7 +247,8 @@
 			"panels": {
 				"research": "Analisi",
 				"link": "Accesso e approvazioni",
-				"pipeline": "Pipeline"
+				"pipeline": "Pipeline",
+				"deal": "Per chi è"
 			},
 			"signUp": "Registrati gratis per tenere tuo questo piano, far analizzare l'attività e metterlo su una pipeline.",
 			"signUpButton": "Registrati gratis",
@@ -345,6 +348,28 @@
 				"accounts": "La pipeline non pubblica ancora su nessun account.",
 				"sources": "La pipeline non ha ancora video propri.",
 				"numbers": "Non sono ancora stati letti i post di nessuna settimana. Si fa in Analisi."
+			}
+		},
+		"deal": {
+			"for": "Questa pagina è per",
+			"auto": "Decidi in base a ciò che succede",
+			"new": "Qualcuno di nuovo",
+			"client": "Qualcuno con cui lavoriamo",
+			"autoNew": "Ora: qualcuno di nuovo. Qui non è stato acquistato nulla e la sua pipeline non ha pubblicato.",
+			"autoClient": "Ora: qualcuno con cui lavoriamo. Ha qualcosa che vendi, o la sua pipeline pubblica.",
+			"aboutNew": "La pagina inizia con come sta andando, cosa potrebbero portare più post, e le idee.",
+			"aboutClient": "La pagina inizia con ciò che aspetta una risposta, il calendario e i numeri.",
+			"offers": "Offerte in questa pagina",
+			"untitled": "Offerta senza titolo",
+			"saved": "Salvato.",
+			"failed": "Non ha funzionato. Riprova.",
+			"paid": "Pagato fuori da questo sito",
+			"paidNone": "No",
+			"paidAbout": "Per chi ti ha pagato con un bonifico, per esempio. Allora conta come acquistato qui: questa pagina non lo offre più, e nemmeno un piano mensile che costa meno. Rimetti No quando finisce. Lo vedono solo gli amministratori di questo sito. Per aprire la formazione o la community nel suo account, dai l'accesso in Admin, sotto Access.",
+			"facts": {
+				"bought": "{name}: acquistato qui il {date}",
+				"paid": "{name}: segnato come pagato il {date}",
+				"asked": "{name}: richiesto il {date}"
 			}
 		}
 	},

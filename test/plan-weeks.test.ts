@@ -93,9 +93,9 @@ test("a plan is as new as the later of its research and the posts read since", (
 	assert.deepEqual([of("2026-12-20T00:00:00Z"), of("2026-12-20T00:00:00Z", "2026-12-28T00:00:00Z"), of("2026-12-20T00:00:00Z", "2026-12-01T00:00:00Z")], ["2026-12-20T00:00:00Z", "2026-12-28T00:00:00Z", "2026-12-20T00:00:00Z"]);
 });
 
-/** The block as a plan's page draws it, for someone who may change the plan or not. */
-const drawn = (weeks: PlanWeek[], { edit = false, ...props }: Record<string, unknown> = {}) => {
-	const block = () => BLOCK_VIEWS["plan-numbers"]({ id: "n", props: { title: "By week", ...props }, context: { plan: { weeks, edit } } as never }) as ReactNode;
+/** The block as a plan's page draws it. `waits`: for someone who is told what an empty block waits for. */
+const drawn = (weeks: PlanWeek[], { waits = false, ...props }: Record<string, unknown> = {}) => {
+	const block = () => BLOCK_VIEWS["plan-numbers"]({ id: "n", props: { title: "By week", ...props }, context: { plan: { weeks, waits } } as never }) as ReactNode;
 	return renderToStaticMarkup(createElement(IntlProvider, { locale: "en", timeZone: "UTC", messages } as never, createElement(block)));
 };
 
@@ -110,13 +110,15 @@ test("the block shows each network's last week, how it compares and every number
 	const columns = html.match(/<ol>.*?<\/ol>/)?.[0] ?? "";
 	assert.deepEqual([columns.match(/<li/g)?.length, columns.match(/height:/g)?.length, columns.includes("height:100%"), columns.match(/data-last/g)?.length], [5, 3, true, 1]);
 	assert.equal(html.match(/<tr>/g)?.length, 1 + weeks.length);
+	// Dates from the first week to the last, in plain spaces: the server's thin ones would differ from the browser's.
+	assert.match(html, /Week by week, \w{3} \d+ – (\w{3} )?\d+/);
 	assert.ok(html.includes("<td>13,500</td>") && html.includes("<td>–</td>"));
 	// No more weeks than the block is set to, and no columns of a single one.
 	assert.equal(drawn(weeks, { max: 2 }).match(/<tr>/g)?.length, 4);
 	assert.ok(!drawn(weeks, { max: 1 }).includes("<ol>"));
 	// Without a number yet it is there only for whoever can do something about it.
 	assert.equal(drawn([]), "");
-	assert.match(drawn([], { edit: true }), /By week.*Analysis/s);
+	assert.match(drawn([], { waits: true }), /By week.*Analysis/s);
 });
 
 let db: FakeTables;
@@ -143,7 +145,7 @@ beforeEach(async () => {
 		industry_searches: [],
 		content_watch: [],
 		marketing_subscriptions: [MAKER, VIEWER].map((user_id) => ({ user_id, provider: "beehiiv", external_id: `sub-${user_id}`, status: "active", status_at: null })),
-		plan_research: [{ page_id: CLIENT_PAGE, website: "https://homes.com", accounts: [typed("tiktok", "Jane"), typed("facebook", "jane")], goals: [], offered: [], chosen: [], words: "", made_for: null, industry: "real-estate", area: "world", posts: [row("facebook:jane", 2)], report: { ideas: [], ownPosts: [], marketPosts: [] }, made_at: ago(3), started_at: null, weekly_usd: null, weekly_by: null }],
+		plan_research: [{ page_id: CLIENT_PAGE, website: "https://homes.com", accounts: [typed("tiktok", "Jane"), typed("facebook", "jane")], goals: [], offered: [], chosen: [], words: "", made_for: null, industry: "real-estate", area: "world", posts: [row("facebook:jane", 2)], report: { ideas: [], reviews: [], ownPosts: [], marketPosts: [] }, made_at: ago(3), started_at: null, weekly_usd: null, weekly_by: null }],
 	});
 	const user = (id: string) => db.tables.users.find((u) => u.id === id) ?? {};
 	Object.assign(user(MAKER), { email_plans: [CLIENT_PAGE] });

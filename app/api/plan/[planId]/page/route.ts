@@ -1,10 +1,12 @@
 import type { AppRequest } from "@/src/web/http";
+import { isSiteOwner, planPackages } from "@/lib/business/client-plan-store";
 import { promotionVisitorRules } from "@/lib/pages/entries";
 import { PROMOTION_KIND, sanitizePageBlocks } from "@/lib/pages/kinds";
 import { PlanLinkError, renamePlanPage } from "@/lib/pages/pipeline-plan";
 import { NOT_YOURS, openPlan } from "@/lib/pages/plan-access";
 import { APPROVERS } from "@/lib/pages/plan-items";
 import { claims, hashPassword, PASSWORD_MAX } from "@/lib/pages/plan-passes";
+import { PLAN_STAGES, planTerms, productId } from "@/lib/pages/plan-stage";
 import { type PlanPageChange, updatePlanPage } from "@/lib/pages/plan-store";
 import { PageInputError } from "@/lib/pages/types";
 import { guestCheckoutRateLimited } from "@/lib/payments/guest-checkout";
@@ -29,8 +31,15 @@ const sorted = (value: unknown): string =>
  * { name } where the page is: /plan/<name>. The names it had go on leading to it. A refusal answers `problem`:
  *   name (not one) or taken.
  *
+ * Its own people and the site's owner:
+ * { stage } whom it is for: "new", "client", or null: by what was bought from it and what its pipeline posted.
+ * { hide } ids of the offers of its layout that it leaves out (plan-stage.ts).
+ *
  * Its owner alone:
  * { approvers } who may approve what is on it or ask for changes: "link", "pipeline" or "owner" (plan-items.ts).
+ *
+ * The site's owner alone:
+ * { paid } the id of the product they paid for outside this site, which then counts as bought here; null: none.
  */
 export async function PUT(request: AppRequest, { params }: { params: Promise<{ planId: string }> }) {
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
@@ -68,6 +77,19 @@ export async function PUT(request: AppRequest, { params }: { params: Promise<{ p
 		const typed = body.password.trim();
 		if (typed.length > PASSWORD_MAX) return Response.json({ error: `A password is at most ${PASSWORD_MAX} characters.` }, { status: 400 });
 		change.password = typed ? hashPassword(typed) : null;
+	}
+	if (body.stage !== undefined || body.hide !== undefined || body.paid !== undefined) {
+		const admin = open.viewer !== null && (await isSiteOwner(open.db, open.viewer));
+		if (!admin && (body.paid !== undefined || !open.mine)) return Response.json({ error: NOT_YOURS }, { status: 403 });
+		const { stage, hide } = planTerms(body);
+		if (body.stage && !stage) return Response.json({ error: `stage is null or one of: ${PLAN_STAGES.join(", ")}.` }, { status: 400 });
+		if (body.stage !== undefined) change.stage = stage;
+		if (body.hide !== undefined) change.hide = hide;
+		if (body.paid !== undefined) {
+			const product = productId(body.paid);
+			if (body.paid !== null && !(product && (await planPackages(open.db, [product])).length)) return Response.json({ error: "paid is null or a product's id." }, { status: 400 });
+			change.paid = product ? { product, at: new Date().toISOString() } : null;
+		}
 	}
 	try {
 		const name = body.name === undefined ? undefined : await renamePlanPage(open.db, open.page.id, body.name);

@@ -3,6 +3,8 @@
  * and the post's text. Claude writes the first version (idea-video-ask.ts), the plan's people edit it, and
  * the editor makes the video from it (packages/actioneditor-editor/editor/idea-video).
  */
+import { cutText } from "@/lib/util/cut-text";
+
 export const LENGTHS = [15, 30, 60] as const;
 export type Length = (typeof LENGTHS)[number];
 export const RATIOS = ["9:16", "1:1", "16:9"] as const;
@@ -44,6 +46,8 @@ export interface Shot {
 	video?: { url: string; of: string; seconds: number };
 	/** Shown in place of `image`, which is kept for when it is taken off again. */
 	own?: Own;
+	/** Its line tells of a certain real thing of the business, which no drawn picture shows: the person is asked for a photo or clip of it. */
+	real?: true;
 }
 
 export interface IdeaDraft {
@@ -62,8 +66,8 @@ export interface IdeaDraft {
 /** What Claude writes: a draft without the person's settings. */
 export type Script = Pick<IdeaDraft, "shots" | "post">;
 
-const words = (value: unknown, max: number): string => (typeof value === "string" ? value.replace(/\s+/g, " ").trim().slice(0, max) : "");
-const lines = (value: unknown, max: number): string => (typeof value === "string" ? value.replace(/\r/g, "").trim().slice(0, max) : "");
+const words = (value: unknown, max: number): string => (typeof value === "string" ? cutText(value.replace(/\s+/g, " ").trim(), max) : "");
+const lines = (value: unknown, max: number): string => (typeof value === "string" ? cutText(value.replace(/\r/g, "").trim(), max) : "");
 const web = (value: unknown): string => (typeof value === "string" && value.length <= 2000 && /^https?:\/\//.test(value) ? value : "");
 const oneOf = <T>(all: readonly T[], value: unknown, usual: T): T => all.find((x) => x === value) ?? usual;
 const record = (value: unknown): Record<string, unknown> => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
@@ -87,7 +91,7 @@ function ownIn(value: unknown): Own | undefined {
 		height,
 		focus: focus >= 0 && focus <= 1 ? focus : 0.5,
 		...(o.kind === "clip" ? { seconds, from: from > 0 && from < seconds ? from : 0 } : {}),
-		...(o.kind === "photo" && web(cut.url) ? { cut: { url: web(cut.url), of: String(cut.of ?? "").slice(0, 2200) } } : {}),
+		...(o.kind === "photo" && web(cut.url) ? { cut: { url: web(cut.url), of: cutText(String(cut.of ?? ""), 2200) } } : {}),
 	};
 }
 
@@ -102,9 +106,10 @@ function shotIn(value: unknown): Shot {
 		prompt: words(s.prompt, 800),
 		motion: words(s.motion, 300),
 		move: s.move === "ai" ? "ai" : "camera",
-		...(web(image.url) ? { image: { url: web(image.url), of: String(image.of ?? "").slice(0, 900) } } : {}),
-		...(web(video.url) && seconds > 0 && seconds < 120 ? { video: { url: web(video.url), of: String(video.of ?? "").slice(0, 3000), seconds } } : {}),
+		...(web(image.url) ? { image: { url: web(image.url), of: cutText(String(image.of ?? ""), 900) } } : {}),
+		...(web(video.url) && seconds > 0 && seconds < 120 ? { video: { url: web(video.url), of: cutText(String(video.of ?? ""), 3000), seconds } } : {}),
 		...(own ? { own } : {}),
+		...(s.real === true ? { real: true } : {}),
 	};
 }
 

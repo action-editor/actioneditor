@@ -3,10 +3,12 @@
 import { Dialog, DialogContent, DialogTitle } from "@actioneditor/ui";
 import { useCallback, useEffect, useState } from "react";
 import { CHECKOUT_BUTTONS } from "@/components/checkout-methods";
-import { buyNowPath } from "@/lib/access/types";
+import { useTranslations } from "use-intl";
+import { buyNowPath, planBoughtFor } from "@/lib/access/types";
 import { guestSignInHref } from "@/lib/editor/session";
 import { type MethodOffer, type MethodsAnswer, PAYMENT_METHODS_PATH } from "@/lib/payments/checkout";
 import { setPublicSettings } from "@/lib/settings/public";
+import { publicSite } from "@/lib/site/public-site";
 import { OPEN_CHECKOUT_EVENT, type OpenCheckoutDetail } from "@/lib/plan/open-checkout";
 import { ENTITLEMENTS_CHANGED_EVENT } from "@/lib/plan/upgrade-offers";
 import { UPGRADE_PLAN_PARAM, UPGRADE_PLAN_PATH } from "@/lib/plan/upgrade-link";
@@ -19,7 +21,7 @@ type Phase = "loading" | "paying" | "signed-out" | "activating" | "done" | "sign
  * (components/upgrade-plan-from-link.tsx).
  */
 function signInHref(productId: string): string {
-	return guestSignInHref({ next: buyNowPath(productId) ?? `${UPGRADE_PLAN_PATH}?${UPGRADE_PLAN_PARAM}=${productId}` });
+	return guestSignInHref({ next: buyNowPath(productId, planBoughtFor(window.location.search)) ?? `${UPGRADE_PLAN_PATH}?${UPGRADE_PLAN_PARAM}=${productId}` });
 }
 
 /**
@@ -35,6 +37,8 @@ export function CheckoutHost() {
 	const [methods, setMethods] = useState<MethodOffer[]>([]);
 	const [methodId, setMethodId] = useState<string | null>(null);
 	const [payError, setPayError] = useState<string | null>(null);
+	const [emails, setEmails] = useState(false);
+	const t = useTranslations("access.buy");
 	const [phase, setPhase] = useState<Phase>("loading");
 
 	const activate = useCallback(async () => {
@@ -78,6 +82,7 @@ export function CheckoutHost() {
 						window.location.assign("/upgrade");
 						return;
 					}
+					setEmails(answer.emails === true);
 					setMethods(offered);
 					setMethodId(offered[0].id);
 					// Checked before any button is drawn: pressed while signed out, a
@@ -178,6 +183,7 @@ export function CheckoutHost() {
 							/>
 						) : null}
 						{payError ? <p className="mt-3 text-center text-2 text-red-11">{payError}</p> : null}
+						{emails ? <p className="mt-3 text-center text-1 text-gray-11">{t("emails", { site: publicSite().name })}</p> : null}
 					</div>
 				) : (
 					<div className="px-2 py-10 text-center">

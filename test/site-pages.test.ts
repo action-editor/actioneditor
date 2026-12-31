@@ -10,7 +10,7 @@ import * as intlModule from "use-intl";
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { test } from "node:test";
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { SitePage } from "../components/pages/site-page";
 import messages from "../lib/i18n/messages/en";
@@ -50,6 +50,17 @@ function render(blocks: PageBlock[], more: Record<string, unknown> = {}): string
 	const page = createElement(SitePage, { path: "/press", title: "Press", blocks, header: null, footer: null, ...more } as never);
 	return renderToStaticMarkup(createElement(intlModule.IntlProvider, { locale: "en", timeZone: "UTC", messages } as never, page));
 }
+
+test("a plan's working part with nothing to show takes no room, and does not part the blocks around it", () => {
+	const text = (id: string): PageBlock => ({ id, type: "text", props: { title: id, markdown: id } }) as PageBlock;
+	const blocks = [text("before"), { id: "posts", type: "plan-platforms", props: {} } as PageBlock, text("after")];
+	const runs = (shows: ReactNode) => {
+		const html = render(blocks, { planSections: { "plan-platforms": () => shows } });
+		return [html.match(/class="ael-c ael-rest"/g)?.length, html.includes('class="ael-plan-parts"'), html.includes("a post to approve")];
+	};
+	assert.deepEqual(runs("a post to approve"), [2, true, true]);
+	assert.deepEqual(runs(null), [1, false, false]);
+});
 
 test("addresses: free ones, up to three parts, never the app's own", () => {
 	for (const ok of ["press", "about", "press-kit", "company/team", "a/b/c", "contact", "blog", "terms"]) assert.equal(sitePathProblem(ok), null, ok);

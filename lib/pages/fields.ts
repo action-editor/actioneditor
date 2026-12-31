@@ -5,7 +5,7 @@
  */
 
 import { EMBED_SERVICES, embedFor, videoFor } from "./embeds";
-import { type BlockField, PageInputError, type PageJson, type PageProps } from "./types";
+import { BLOCK_ID, type BlockField, PageInputError, type PageJson, type PageProps } from "./types";
 
 const MAX_LINK = 500;
 
@@ -22,6 +22,12 @@ export function safeHref(value: string): boolean {
 	} catch {
 		return false;
 	}
+}
+
+/** Pure: what a link to a block of its own page names ("#packages" → "packages", see links.ts linkedBlocks); null for any other link. */
+export function blockLinked(href: string): string | null {
+	const word = href.startsWith("#") ? href.slice(1) : "";
+	return BLOCK_ID.test(word) ? word : null;
 }
 
 /** An email address a page may link to: one address, nothing that would add to the mailto: link. */
@@ -69,11 +75,11 @@ function sanitizeField(field: BlockField, value: unknown): PageJson {
 		case "image": {
 			const text = asText(value, field.label, MAX_LINK, false);
 			if (!text) return "";
-			const ok = field.kind === "link" ? safeHref(text) : safeImageSrc(text);
+			const ok = field.kind === "link" ? safeHref(text) || blockLinked(text) !== null : safeImageSrc(text);
 			if (!ok) {
 				throw new PageInputError(
 					field.kind === "link"
-						? `${field.label}: use a path on this site (/privacy), an https:// address or mailto:.`
+						? `${field.label}: use a path on this site (/privacy), an https:// address, mailto: or a block of this page (#packages).`
 						: `${field.label}: use a file on this site (/landing/…) or an https:// address.`,
 				);
 			}
@@ -136,10 +142,14 @@ function sanitizeField(field: BlockField, value: unknown): PageJson {
 	}
 }
 
-/** The props, keeping only the fields' keys, each checked. Throws PageInputError. */
-export function sanitizeFields(fields: readonly BlockField[], props: Record<string, unknown>): PageProps {
+/**
+ * The props, keeping only the fields' keys, each checked. Throws PageInputError. `start`: what a new block
+ * begins with. A number left out, as on a page saved before its field was there, is that one and not the
+ * least it may be.
+ */
+export function sanitizeFields(fields: readonly BlockField[], props: Record<string, unknown>, start: PageProps = {}): PageProps {
 	const out: PageProps = {};
-	for (const field of fields) out[field.key] = sanitizeField(field, props[field.key]);
+	for (const field of fields) out[field.key] = sanitizeField(field, props[field.key] ?? (field.kind === "number" ? start[field.key] : undefined));
 	return out;
 }
 

@@ -13,7 +13,8 @@
  *
  * The rules, whatever the method:
  *   - A payment that opens a plan is announced to the marketing providers
- *     (`paid`, with the plan key).
+ *     (`paid`, with the plan key). One for a product of /admin → Access also
+ *     thanks its buyer, once (after-purchase.ts).
  *   - An order for a lifetime plan is a lifetime licence (lib/plan/lifetime.ts),
  *     source = the method, keyed by the order id: paid makes it active, a
  *     refund, reversal or void deactivates it.
@@ -29,9 +30,11 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { accessProductUuid } from "@/lib/access/types";
 import { recordReferralForOrder } from "@/lib/affiliates/store";
 import { applyStorageOrder } from "@/lib/store-billing/orders";
 import { announceMarketingEvent } from "@/lib/marketing";
+import { afterPurchase } from "@/lib/payments/after-purchase";
 import { planKeyForProduct } from "@/lib/payments/catalog";
 import {
 	normalizeOrderStatus,
@@ -49,6 +52,7 @@ import { syncUserEntitlementsById } from "@/lib/plan/entitlements";
 import { clearEntitlementsCache } from "@/lib/plan/entitlements-read";
 import { isLifetimePlanId, recordLifetimeLicense } from "@/lib/plan/lifetime";
 import { applyLifetimePlanStorage } from "@/lib/plan/lifetime-activation";
+import { waitUntil } from "@/lib/util/wait-until";
 
 export type { PaymentOrderRow, PaymentSubscriptionRow } from "@/lib/payments/status";
 
@@ -186,6 +190,19 @@ export async function announcePaidPlan(supabase: SupabaseClient, userId: string,
 	}
 }
 
+/**
+ * A payment that opened something: the marketing providers hear of it, and the buyer of a product of
+ * /admin → Access is thanked, once: the checkout and the webhook may both bring the news. The payment does
+ * not wait for those emails. Never throws.
+ */
+async function announceBought(supabase: SupabaseClient, paid: { provider: string; id: string; userId: string; productId: string }): Promise<void> {
+	await announcePaidPlan(supabase, paid.userId, paid.productId);
+	const productId = accessProductUuid(paid.productId);
+	if (!productId) return;
+	const news = await logPaymentEvent(supabase, { provider: paid.provider, eventId: `bought:${paid.id}`, eventType: "bought", resourceId: paid.id, signatureValid: true, payload: { product: productId } });
+	if (news === "logged") waitUntil(afterPurchase(supabase, { paymentId: paid.id, userId: paid.userId, productId }));
+}
+
 /** Resync the account's plan from its rows and drop the cached read. Never throws. */
 export async function resyncUser(supabase: SupabaseClient, userId: string): Promise<void> {
 	try {
@@ -255,7 +272,7 @@ export async function reportSubscription(
 		.from("payment_subscriptions")
 		.upsert({ ...row, raw: report.raw ?? null, updated_at: new Date().toISOString() }, { onConflict: "id" });
 	if (error) throw new Error(`payment_subscriptions write failed: ${error.message}`);
-	if (opts.opened) await announcePaidPlan(supabase, row.user_id, row.product_id);
+	if (opts.opened) await announceBought(supabase, { provider: row.provider, id: row.id, userId: row.user_id, productId: row.product_id });
 	await resyncUser(supabase, row.user_id);
 	return row;
 }
@@ -288,7 +305,7 @@ export async function reportSubscriptionPayment(
 				.eq("id", sub.id);
 			if (error) throw new Error(`payment_subscriptions write failed: ${error.message}`);
 		}
-		if (payment.opening) await announcePaidPlan(supabase, sub.user_id, sub.product_id);
+		if (payment.opening) await announceBought(supabase, { provider: sub.provider, id: sub.id, userId: sub.user_id, productId: sub.product_id });
 	} else {
 		const { error } = await supabase
 			.from("payment_subscriptions")
@@ -497,7 +514,7 @@ export async function reportOrder(
 
 	const nowPaid = report.status === "paid" && !str(report.reversedAt ?? null);
 	const wasPaid = existing ? normalizeOrderStatus(existing.status) === "paid" : false;
-	if (nowPaid && !wasPaid) await announcePaidPlan(supabase, report.userId, report.productId);
+	if (nowPaid && !wasPaid) await announceBought(supabase, report);
 	// An affiliate's share of a paid access purchase (lib/affiliates). Once per
 	// order, and on every delivery so a missed one is made up; never throws.
 	if (nowPaid) {

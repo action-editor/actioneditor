@@ -24,17 +24,23 @@ const script = (idea: number, shots = 6) => ({ idea, shots: Array.from({ length:
 let db: FakeTables;
 let asked: Array<{ key: string; body: Record<string, unknown> }>;
 let reply: unknown;
+/** Whether Claude answers a question with an error. */
+let failing: (prompt: string) => boolean;
 let restore: () => void;
 beforeEach(() => {
 	db = planWorld();
 	asked = [];
 	reply = { videos: [script(1)] };
+	failing = () => false;
 	restore = useSite(
 		() => db,
 		async (request) => {
 			if (request.url.includes("/v1/models")) return Response.json({ data: [{ id: "claude-opus-9", type: "model" }] });
-			asked.push({ key: request.headers.get("x-api-key") ?? "", body: (await request.json()) as Record<string, unknown> });
-			return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(reply) }], usage: { input_tokens: 1, output_tokens: 1 } });
+			const body = (await request.json()) as Record<string, unknown>;
+			asked.push({ key: request.headers.get("x-api-key") ?? "", body });
+			const prompt = JSON.stringify(body);
+			if (failing(prompt)) return Response.json({ error: { message: "down" } }, { status: 500 });
+			return Response.json({ stop_reason: "end_turn", content: [{ type: "text", text: JSON.stringify(typeof reply === "function" ? reply(prompt) : reply) }], usage: { input_tokens: 1, output_tokens: 1 } });
 		},
 	);
 	// Sealing needs the site's settings, which are there from here on.
@@ -102,6 +108,24 @@ test("asked for all, only ideas without a script get one; asked for one, it take
 	assert.equal((await scripts(MAKER, "GET")).body.drafts[OPENING].shots.length, 3);
 });
 
+test("ten scripts are asked for in two questions, and when one fails what the other wrote stays", async () => {
+	db.tables.users.forEach((u) => Object.assign(u, u.id === MAKER ? { free_plan_at: "2026-12-29T00:00:00Z" } : {}));
+	const { report } = db.tables.plan_research[0] as { report: { ideas: Array<{ opening: string }> } };
+	report.ideas = Array.from({ length: 10 }, (_, i) => ({ ...report.ideas[0], opening: `Idea ${i}` }));
+	const half = [1, 2, 3, 4, 5].map((n) => script(n));
+	reply = (prompt: string) => (prompt.includes("Idea 7") ? { videos: [] } : { videos: half });
+	const written = async () => Object.keys((await scripts(MAKER, "GET")).body.drafts).sort();
+	await scripts(MAKER, "POST", { locale: "en" });
+	assert.deepEqual([asked.length, await written()], [2, [0, 1, 2, 3, 4].map((i) => `Idea ${i}`)]);
+	failing = (prompt) => prompt.includes("Idea 7");
+	assert.equal((await scripts(MAKER, "POST", { locale: "en" })).status, 502);
+	assert.equal((await written()).length, 5);
+	failing = () => false;
+	reply = { videos: half };
+	assert.equal((await scripts(MAKER, "POST", { locale: "en" })).status, 200);
+	assert.deepEqual([asked.length, (await written()).length], [4, 10], "only what was missing is asked for again");
+});
+
 test("what is said and posted has no Markdown marks", () => {
 	const marked = { ...script(1), title: "**Kale**", caption: "Two *kales*.\n\nWhich **one**?", shots: script(1).shots.map((s) => ({ ...s, line: `**${s.line}**` })) };
 	const of = (video: unknown) => scriptsIn({ videos: [video] }, [{ opening: OPENING, style: "" }], 30).get(OPENING);
@@ -118,6 +142,20 @@ test("the question holds only what the plan says, and asks for one line every fi
 	const alike = scriptPrompt([{ ...ideas[0], built }], { name: "garden", website: "", report: null, length: 60, language: "English" });
 	assert.match(alike, /For tiktok\. Taken from a video built so: Starts with the question \/ Two pots, one tasted\n/);
 	assert.match(alike, /build this one the same way.*in words of your own\./);
+});
+
+test("a script is given what the plan found on a page, and marks a line about a real thing, which no drawn picture can show", async () => {
+	const words = scriptPrompt([{ opening: OPENING, style: "Hold both up", facts: "Two pots at $4 each." }], { name: "garden", website: "", report: null, length: 30, language: "English" });
+	assert.match(words, /Hold both up Facts it may state: Two pots at \$4 each\./);
+	const report = (db.tables.plan_research[0] as { report: { ideas: Array<{ facts?: string }> } }).report;
+	report.ideas[0].facts = "Two pots at $4 each.";
+	await saveOwnKey(db.client, EDITOR, "anthropic", "sk-ant-own-0123456789abcdefghij");
+	const marked = script(1);
+	reply = { videos: [{ ...marked, shots: marked.shots.map((s, i) => ({ ...s, real: i === 1 })) }] };
+	const got = (await scripts(EDITOR, "POST", { opening: OPENING, length: 30, locale: "en" })).body.drafts[OPENING];
+	assert.ok(JSON.stringify(asked[0].body.messages).includes("Two pots at $4 each."));
+	assert.deepEqual(got.shots.map((s) => s.real), [undefined, true, undefined, undefined, undefined, undefined]);
+	assert.deepEqual(readDraft({ shots: [{ ...shot(1), real: "yes" }, { ...shot(2), real: true }] })?.shots.map((s) => s.real), [undefined, true]);
 });
 
 test("a draft from anywhere is checked, and says what is still to be made", () => {
@@ -179,11 +217,11 @@ test("the template opens in the editor with each shot as long as its line, and c
 	const draft: IdeaDraft = { length: 15, ratio: "9:16", voice: "af_heart", captions: "default", shots: [{ ...shots[0], move: "ai", video: { url: "https://f.example/1.mp4", of: "", seconds: 5 } }, shots[1]], post: { title: "", caption: "", hashtags: [] } };
 	const spoken = draft.shots.map((s, i) => ({ url: `https://f.example/${i}.wav`, seconds: 5.8 - i, words: spokenTimes(s.line, 5.8 - i) }));
 	const edit = ideaEdit(draft, spoken) as { timeline: { tracks: Array<{ clips: Array<{ start: number; length: number; effect?: string; asset: Record<string, unknown> }> }> }; merge: Array<{ find: string; replace: string }> };
-	const [captions, pictures, voice] = edit.timeline.tracks.map((t) => t.clips);
+	const [captions, above, below, voice] = edit.timeline.tracks.map((t) => t.clips);
 	assert.equal(captions.length, 1);
-	assert.deepEqual(pictures.map((c) => [c.start, c.length, c.asset.type, c.effect]), [[0, 5.8 + GAP, "video", undefined], [6, 4.8 + GAP, "image", "kenBurnsOut"]]);
-	assert.equal(pictures[0].asset.volume, 0);
-	assert.ok(Number(pictures[0].asset.speed) >= SLOWEST && Number(pictures[0].asset.speed) < 1);
+	assert.deepEqual([...below, ...above].map((c) => [c.start, c.length, c.asset.type, c.effect]), [[0, 5.8 + GAP, "video", undefined], [5.5, 5.5, "image", "kenBurnsOut"]]);
+	assert.equal(below[0].asset.volume, 0);
+	assert.ok(Number(below[0].asset.speed) >= SLOWEST && Number(below[0].asset.speed) < 1);
 	assert.deepEqual(voice.map((c) => [c.start, c.length]), [[0, 5.8], [6, 4.8]]);
 	assert.equal(edit.merge[0].find, captionMetaKey(0, 0));
 
@@ -194,7 +232,33 @@ test("the template opens in the editor with each shot as long as its line, and c
 	assert.ok(project.timeline.subtitles.every((s) => s.animationStyle === "karaoke"));
 	assert.ok(Math.abs(project.timeline.duration - 11) < 0.3);
 
-	assert.equal((ideaEdit({ ...draft, captions: "" }, spoken) as typeof edit).timeline.tracks.length, 2);
+	assert.equal((ideaEdit({ ...draft, captions: "" }, spoken) as typeof edit).timeline.tracks.length, 3);
+});
+
+test("each picture fades into the next with neither of them gone before the other is there; clips are cut, and so is a shot too short", () => {
+	type Clip = { start: number; length: number; transition?: { in?: string; out?: string } };
+	const still = (n: number) => ({ ...shot(n), move: "camera" as const, image: { url: `https://f.example/${n}.png`, of: "" } });
+	const clip = (n: number) => ({ ...still(n), move: "ai" as const, video: { url: `https://f.example/${n}.mp4`, of: "", seconds: 9 } });
+	const made = (shots: object[], seconds = 3.8) => {
+		const draft = { ...(readDraft({ shots: [still(1)], captions: "" }) as IdeaDraft), shots } as IdeaDraft;
+		return ideaEdit(draft, shots.map((_, i) => ({ url: `https://f.example/${i}.wav`, seconds, words: [] })));
+	};
+	const pictures = (edit: Record<string, unknown>) => {
+		const [above, below] = (edit.timeline as { tracks: Array<{ clips: Clip[] }> }).tracks.map((t) => t.clips);
+		return Array.from({ length: above.length + below.length }, (_, i) => (i % 2 ? above : below)[Math.floor(i / 2)]);
+	};
+	const stills = made([1, 2, 3, 4].map(still));
+	const all = pictures(stills);
+	// Half of each fade lies before the next line begins, half after it.
+	assert.deepEqual(all.map((c) => [c.start, Math.round((c.start + c.length) * 100) / 100]), [[0, 4.25], [3.75, 8.25], [7.75, 12.25], [11.75, 16]]);
+	assert.deepEqual(all.map((c) => c.transition), [undefined, { in: "fadeFast", out: "fadeFast" }, undefined, { in: "fadeFast" }], "the upper one fades, over one that is wholly there");
+	const [upper] = shotstackToOpenReel(stills as never).timeline.tracks.map((t) => t.clips);
+	const opacity = (upper[0].keyframes ?? []).filter((k) => k.property === "opacity").map((k) => [Math.round(k.time * 100) / 100, k.value]);
+	assert.deepEqual(opacity, [[0, 0], [0.5, 1], [4, 1], [4.5, 0]]);
+	// A clip is shown for as long as its line and no longer, so the fade beside one lies in its own time.
+	const mixed = pictures(made([clip(1), still(2), clip(3), clip(4)]));
+	assert.deepEqual(mixed.map((c) => [c.start, c.length, c.transition]), [[0, 4, undefined], [3.5, 5, { in: "fadeFast", out: "fadeFast" }], [8, 4, undefined], [12, 4, undefined]]);
+	assert.ok(pictures(made([still(1), still(2)], 0.6)).every((c) => !c.transition), "no time to fade in and out");
 });
 
 const WIDE: Own = { kind: "clip", url: "https://files.example/garden.mp4", name: "garden.mp4", width: 1920, height: 1080, seconds: 20, from: 4, focus: 0.5 };
@@ -235,7 +299,7 @@ test("the person's clip plays silently from where it starts, moved so its chosen
 	const draft = readDraft({ captions: "", shots: [{ ...shot(1), own: { ...WIDE, focus: 0 } }, { ...shot(2), own: { ...WIDE, from: 17 } }, { ...shot(3), own: { ...PHOTO, cut } }] }) as IdeaDraft;
 	const said = { url: "https://x.example/v.wav", seconds: 3.8, words: [] };
 	const { tracks } = ideaEdit(draft, [said, said, said]).timeline as { tracks: Array<{ clips: Array<{ asset: Record<string, unknown>; offset?: { x: number; y: number }; effect?: string }> }> };
-	const [first, second, third] = tracks[0].clips;
+	const [[second], [first, third]] = tracks.map((t) => t.clips);
 	assert.deepEqual(first.asset, { type: "video", src: WIDE.url, volume: 0, fit: "cover", trim: 4 });
 	// 16:9 over 9:16 is 3.16 times as wide as the canvas: its left edge shows when it is moved right by half of what is over.
 	assert.deepEqual(first.offset, { x: 1.08, y: 0 });

@@ -9,14 +9,16 @@ import { usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
 import { promotionPageView, promotionVisitorRules } from "@/lib/pages/entries";
 import type { MyPlan } from "@/lib/pages/my-plans";
 import { myPlans } from "@/lib/pages/my-plans-store";
-import { planAccess } from "@/lib/pages/plan-access";
+import { isOwners, planAccess } from "@/lib/pages/plan-access";
 import { planLinks } from "@/lib/pages/plan-answers";
 import { ALL_PARTS, type Approvers, type PlanLink, type PlanPipeline, pipelineParts, withPipelineBlocks } from "@/lib/pages/plan-items";
 import { planPipeline } from "@/lib/pages/plan-pipeline";
-import { type PlanPage, promotionPageId } from "@/lib/pages/plan-store";
+import { heldNames, planDeal } from "@/lib/pages/plan-deal";
+import type { PlanDeal, PlanStage } from "@/lib/pages/plan-stage";
+import { promotionPageId } from "@/lib/pages/plan-store";
 import { planVisitorRules } from "@/lib/pages/sections";
 import { type ClientPlanLayout, clientPlanLayout } from "@/lib/pages/site";
-import { CLIENT_PLAN_SAMPLE_TOKEN } from "@/lib/pages/site-paths";
+import { sampleStage } from "@/lib/pages/site-paths";
 import type { PageBlock } from "@/lib/pages/types";
 import { getPlanWithDetails, type PromotionPlanDetail } from "@/lib/social/promotion-plan";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -49,8 +51,14 @@ export interface PlanPageData {
 	goals: Goal[];
 	/** The research its blocks show. */
 	research: PlanResearch | null;
-	/** What the site's owner sells, on a plan of theirs. */
+	/** Whom it is for, which says how it is laid out. */
+	stage: PlanStage;
+	/** What the site's owner sells and they do not have yet, on a plan of the owner's. */
 	packages: PlanPackage[];
+	/** Ids of the offers this plan leaves out. */
+	hide: string[];
+	/** What was bought and what can be set of it, for its own people and the site's owner. */
+	deal: PlanDeal | null;
 	pipeline: PlanPipeline | null;
 	links: PlanLink[];
 	/** The numbers of its accounts, the newest week first. */
@@ -78,26 +86,28 @@ export async function startOffer(): Promise<StartOffer> {
 	return { signedIn: viewer !== null, free: claude === "free" || free === "account" || free === "newsletter" };
 }
 
+/** `held`: the names of what is had on it. */
+export type PlanInIndex = MyPlan & { held: string[] };
+
 /** What /plan shows whoever opens it: what starting a plan comes with, and the plans they have. */
-export async function planIndex(): Promise<{ offer: StartOffer; plans: MyPlan[] }> {
+export async function planIndex(): Promise<{ offer: StartOffer; plans: PlanInIndex[] }> {
 	const viewer = await readFirstPartyInternalUserId().catch(() => null);
-	const [offer, mine] = await Promise.all([startOffer(), viewer && myPlans(getServiceSupabase(), viewer)]);
-	return { offer, plans: mine ? mine.plans : [] };
+	const db = getServiceSupabase();
+	const [offer, mine] = await Promise.all([startOffer(), viewer && myPlans(db, viewer)]);
+	const plans = mine ? mine.plans : [];
+	// Only its own people are told what was bought.
+	const held = await heldNames(db, plans.filter((p) => p.edit));
+	return { offer, plans: plans.map((p) => ({ ...p, held: held.get(p.pageId) ?? [] })) };
 }
 
-/** The sample's address shows the site's owner a made-up plan in their layout. */
-export async function samplePlanPage(name: string): Promise<{ plan: PlanResearch; packages: PlanPackage[]; layout: ClientPlanLayout } | null> {
-	if (name !== CLIENT_PLAN_SAMPLE_TOKEN) return null;
+/** A sample's address shows the site's owner a made-up plan in that layout of theirs. */
+export async function samplePlanPage(name: string): Promise<{ plan: PlanResearch; stage: PlanStage; packages: PlanPackage[]; layout: ClientPlanLayout } | null> {
+	const stage = sampleStage(name);
+	if (!stage) return null;
 	const viewer = await readFirstPartyInternalUserId().catch(() => null);
 	const db = getServiceSupabase();
 	if (!viewer || !(await isSiteOwner(db, viewer))) return null;
-	return { plan: SAMPLE_PLAN, packages: await planPackages(db), layout: await clientPlanLayout(viewer) };
-}
-
-/** Whether a plan is one of the site owner's: their pipeline's, or one they made. */
-async function isOwners(db: ReturnType<typeof getServiceSupabase>, page: PlanPage): Promise<boolean> {
-	const owner = page.pipelineId ? (await db.from("pipeline_configs").select("user_id").eq("id", page.pipelineId).maybeSingle<{ user_id: string }>()).data?.user_id : page.createdBy;
-	return owner ? isSiteOwner(db, owner) : false;
+	return { plan: SAMPLE_PLAN, stage, packages: await planPackages(db), layout: await clientPlanLayout(viewer, stage) };
 }
 
 export type PlanFound = { detail: PromotionPlanDetail; page: PlanPageData };
@@ -110,13 +120,18 @@ export async function planPage(name: string): Promise<PlanFound | "off" | "passw
 	if (!access) return (await promotionPageId(db, name)) ? "off" : null;
 	if (access.asks) return "password";
 	const { page, edit, mine, owner, approve } = access;
-	const [detail, owners, rules, layout] = await Promise.all([getPlanWithDetails(db, name), isOwners(db, page), promotionVisitorRules(access.plan.visitors), page.client ? clientPlanLayout(viewer) : null]);
+	const dealt = Promise.all([isOwners(db, page), viewer !== null && isSiteOwner(db, viewer)]).then(async ([owners, admin]) => ({ owners, admin, ...(await planDeal(db, page, { sells: owners, admin })) }));
+	const [detail, rules, { owners, admin, stage, offers, deal }, layout] = await Promise.all([
+		getPlanWithDetails(db, name),
+		promotionVisitorRules(access.plan.visitors),
+		dealt,
+		page.client ? dealt.then((d) => clientPlanLayout(viewer, d.stage)) : null,
+	]);
 	if (!detail) return null;
 	const client = layout && { ...layout, blocks: owners ? layout.blocks : null, draft: owners && layout.draft };
 	const parts = edit ? ALL_PARTS : pipelineParts(page.blocks ?? (client?.blocks ? withPipelineBlocks(client.blocks, usualPipelineBlocks()) : null));
-	const [shown, packages, pipeline, links, weeks] = await Promise.all([
+	const [shown, pipeline, links, weeks] = await Promise.all([
 		shownResearch(db, page.id, detail.plan.title.trim() || name),
-		owners ? planPackages(db) : [],
 		planPipeline(db, page, name, parts),
 		parts.links ? planLinks(db, page.id, viewer) : [],
 		parts.numbers ? planWeeks(db, page.id) : [],
@@ -139,7 +154,10 @@ export async function planPage(name: string): Promise<PlanFound | "off" | "passw
 			adding: edit || rules.contentRows,
 			blocks: page.blocks,
 			...shown,
-			packages,
+			stage,
+			packages: offers,
+			hide: page.terms.hide,
+			deal: mine || admin ? deal : null,
 			pipeline,
 			links,
 			weeks,

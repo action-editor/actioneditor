@@ -17,6 +17,8 @@ export interface FakeTables {
 	defaults: Record<string, Row>;
 	/** Table names whose next insert fails (once), to play a write that does not land. */
 	failInsert: Set<string>;
+	/** Tables an older database does not have yet: whatever is asked of them fails. */
+	missing: Set<string>;
 	/** Database functions by name; one that throws answers with its error, and one that is not here answers as an older database does. */
 	rpc: Record<string, (args: Row) => unknown>;
 	// biome-ignore lint/suspicious/noExplicitAny: stands in for SupabaseClient
@@ -91,6 +93,9 @@ function orFilter(expr: string): Filter {
 		if (op === "lt") return (row: Row) => row[col] != null && String(row[col]) < value;
 		if (op === "gt") return (row: Row) => row[col] != null && String(row[col]) > value;
 		if (op === "lte") return (row: Row) => row[col] != null && String(row[col]) <= value;
+		if (op === "gte") return (row: Row) => row[col] != null && String(row[col]) >= value;
+		// With a % at both ends: somewhere in it.
+		if (op === "ilike" && /^%[^%_\\]*%$/.test(value)) return (row: Row) => row[col] != null && String(row[col]).toLowerCase().includes(value.slice(1, -1).toLowerCase());
 		throw new Error(`fake-tables: unsupported or() part "${part}"`);
 	});
 	return (row) => parts.some((f) => f(row));
@@ -151,6 +156,11 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 			this.filters.push((r) => cell(r, col) != null && !values.includes(String(cell(r, col))));
 			return this;
 		}
+		if (op === "like" && value !== null) {
+			const start = value.replace(/%$/, "");
+			this.filters.push((r) => cell(r, col) != null && !String(cell(r, col)).startsWith(start));
+			return this;
+		}
 		if (op !== "is" || value !== null) throw new Error(`fake-tables: unsupported not("${col}", "${op}")`);
 		this.filters.push((r) => cell(r, col) != null);
 		return this;
@@ -168,6 +178,7 @@ class Query implements PromiseLike<{ data: unknown; error: { message: string; co
 	maybeSingle() { this.one = "maybe"; return this; }
 
 	private run(): { data: unknown; error: { message: string; code?: string } | null; count?: number } {
+		if (this.db.missing.has(this.table)) return { data: null, error: { message: `Could not find the table 'public.${this.table}' in the schema cache`, code: "PGRST205" } };
 		if (!this.db.tables[this.table]) this.db.tables[this.table] = [];
 		const rows = this.db.tables[this.table];
 		let out: Row[];
@@ -245,6 +256,7 @@ export function fakeTables(seed: Record<string, Row[]> = {}, unique: Record<stri
 		unique,
 		defaults,
 		failInsert: new Set(),
+		missing: new Set(),
 		rpc: {},
 		client: null,
 	};

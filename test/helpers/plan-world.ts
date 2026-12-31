@@ -70,10 +70,13 @@ export function planWorld(): FakeTables {
 			plan_research: [],
 			page_kinds: [],
 			access_products: [],
+			plan_sales: [],
+			payment_orders: [],
+			payment_subscriptions: [],
 		},
 		{ pages: ["slug", "pipeline_id"] },
 	);
-	db.client.rpc = async (fn: string, args: { p_page: string; p_name: string }) => (fn === "rename_plan" ? { data: renamePlan(db, args), error: null } : { data: null, error: { message: `no function ${fn}` } });
+	db.rpc.rename_plan = (args) => renamePlan(db, args as { p_page: string; p_name: string });
 	return db;
 }
 

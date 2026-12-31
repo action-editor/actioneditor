@@ -4,7 +4,7 @@
 
 import { useId, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
-import { type Estimate, type EstimateInput, estimateMonth, WAY_RATES, WAYS, type Way, type WayRates } from "@/lib/pages/estimate";
+import { type Estimate, type EstimateInput, estimateMonth, together, WAY_RATES, WAYS, type Way, type WayRates } from "@/lib/pages/estimate";
 
 export interface EstimatorChoice {
 	name: string;
@@ -17,6 +17,8 @@ type Rates = WayRates & Pick<EstimateInput, "views" | "newViews" | "cpm" | "clic
 
 export interface EstimatorStart {
 	now: { posts: number; accounts: number };
+	/** That was counted from the client's own posts. */
+	counted: boolean;
 	choices: EstimatorChoice[];
 	rates: Rates;
 	/** The ways of earning that are ticked. */
@@ -97,7 +99,8 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 	const money = (n: number) => format.number(n, { style: "currency", currency: start.currency, maximumFractionDigits: n > 0 && n < 100 ? 2 : 0 });
 	const count = (n: number) => format.number(n, { maximumFractionDigits: n > 0 && n < 10 ? 1 : 0 });
 	const before = estimateMonth({ ...rates, ...now, newPlaces: 0, ads: 0 });
-	const after = estimateMonth({ ...rates, posts: plan.posts, ads: plan.ads, accounts: Math.min(plan.accounts, now.accounts), newPlaces: Math.max(0, plan.accounts - now.accounts) + plan.pages });
+	// A plan adds its posts to theirs: whoever posts a lot already would else be shown fewer with it.
+	const after = together(before, estimateMonth({ ...rates, posts: plan.posts, ads: plan.ads, accounts: Math.min(plan.accounts, now.accounts), newPlaces: Math.max(0, plan.accounts - now.accounts) + plan.pages }));
 	const show = (key: (typeof SLIDERS)[number][0]) => (key !== "ads" && key !== "pages") || start.choices.length === 0 || start.choices.some((c) => c[key] > 0);
 	const used = new Set<string>(ways.flatMap((way) => WAY_RATES[way].rates));
 	const paid = ways.filter((way) => rates[WAY_RATES[way].price] > 0);
@@ -140,6 +143,7 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 				) : null}
 				<fieldset>
 					<legend>{t("withPlan")}</legend>
+					<p className="ael-cp-small">{t("onTop")}</p>
 					{SLIDERS.map(([key, max, step]) =>
 						show(key) ? (
 							<div key={key} className="ael-es-slide">
@@ -152,8 +156,9 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 				</fieldset>
 				<fieldset className="ael-es-pair">
 					<legend>{t("now")}</legend>
-					<Entry label={t("posts")} value={now.posts} max={21} step={1} onChange={(posts) => setNow({ ...now, posts })} />
+					<Entry label={t("posts")} value={now.posts} max={21} step={0.5} onChange={(posts) => setNow({ ...now, posts })} />
 					<Entry label={t("accounts")} value={now.accounts} max={10} step={1} onChange={(accounts) => setNow({ ...now, accounts })} />
+					{start.counted ? <p className="ael-cp-small ael-es-wide">{t("counted")}</p> : null}
 				</fieldset>
 				<fieldset>
 					<legend>{t("earn")}</legend>

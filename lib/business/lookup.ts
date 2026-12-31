@@ -8,7 +8,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { askSiteAi, SiteAiError } from "@/lib/site-ai";
 import { PROFILE_PLATFORMS, readTypedAccount } from "@/lib/social/typed-accounts";
 import { FORMAT_IDS, parseFormatId } from "@/lib/inspiration/format-taxonomy";
-import { type Asker, line, list, object, pagesSeen, pastDay, rowsIn, text, UNTRUSTED, WEB_POSTS, webPosts, webPostsAsk } from "./answers";
+import { type Asker, isListing, line, list, MANY_POSTS, object, pagesSeen, pastDay, rowsIn, text, UNTRUSTED, WEB_POSTS, webPosts, webPostsAsk } from "./answers";
 import type { Finding } from "./plan";
 import { type IndustryAccount, isReach, MAX_INDUSTRIES, MAX_PLACES, type Reach, WORLD } from "./profile";
 import { addIndustry, endLookup, findPlace, isCity, largestNear, listIndustries, placesById, readProfile, startLookup } from "./store";
@@ -47,13 +47,14 @@ export interface FoundBusiness {
  * Asks what a business does and where, from its website and profiles. `about`: also what its videos can be
  * about, named in `language`, what the person said themselves first. Nothing is kept but an industry the list did not have.
  */
-export async function askBusiness(db: SupabaseClient, ask: Asker, website: string, accounts: readonly string[], about?: { words: string; language: string }): Promise<FoundBusiness> {
+export async function askBusiness(db: SupabaseClient, ask: Asker, website: string, accounts: readonly string[], about?: { words: string; language: string; pages: readonly string[] }): Promise<FoundBusiness> {
 	const industries = await listIndustries(db);
 	const { json } = await ask({
 		system: `You work out what a business does and where from its public pages. ${UNTRUSTED} Say only what the pages show; leave out what they do not.`,
 		prompt: [
 			website ? `Website: ${website}` : "",
 			accounts.length ? `Social profiles:\n${accounts.slice(0, 10).join("\n")}` : "",
+			about?.pages.length ? `Other pages that tell of it:\n${about.pages.join("\n")}` : "",
 			"Read the website first. Read one more of its pages, such as About or Contact, only if the first does not say what it does and where. Search for a social profile only if there is no website or it could not be read.",
 			"industries: the ids from the list below that fit, the closest first, five at most.",
 			"new_industry: when none of them says what the business does, a general name of one to four words in English for its industry; otherwise empty.",
@@ -151,7 +152,7 @@ export async function industryFindings(db: SupabaseClient, industry: string, are
 	for (const box of NEAR) {
 		const { data, error } = await db.rpc("industry_findings_in", { p_industry: industry, p_area: area, p_box: box });
 		if (error) throw new Error(error.message);
-		const rows = (data ?? []) as Array<{ what: string; format: string; source_url: string }>;
+		const rows = ((data ?? []) as Array<{ what: string; format: string; source_url: string }>).filter((r) => !isListing(r.source_url));
 		if (rows.length > 0) return rows.map((r) => ({ what: r.what, format: parseFormatId(r.format) ?? "", sourceUrl: r.source_url }));
 	}
 	return [];
@@ -165,8 +166,8 @@ export async function inWords(db: SupabaseClient, industry: string, area: string
 	return { label, place };
 }
 
-/** Searches made once for everyone in an industry and area: of its accounts, and of its most watched posts (market-search.ts). */
-export type SearchTable = "industry_searches" | "industry_post_searches";
+/** Searches made once for everyone in an industry and area: of its accounts, of its most watched posts (market-search.ts), and of the campaigns it could post for (campaigns.ts). */
+export type SearchTable = "industry_searches" | "industry_post_searches" | "clip_campaign_fits";
 export interface Claim {
 	table: SearchTable;
 	industry: string;
@@ -270,7 +271,7 @@ async function findWhatWorks(db: SupabaseClient, ask: Asker, a: { industry: stri
 		system: `You find out what kinds of social media video work for a kind of business. ${UNTRUSTED}`,
 		prompt: [
 			`Industry: ${a.label}. Area: ${a.place}.`,
-			`working: up to six kinds of video or post that a page you read says are doing well in this industry now. what: one sentence in English on what it is and why it works, naming no private person. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. source_url: that page. An empty list when no page says so.`,
+			`working: up to six kinds of video or post that a page you read says are doing well in this industry now. what: one sentence in English on what it is and why it works, naming no private person. format: the closest of ${FORMAT_IDS.join(", ")}, or empty. source_url: that page. ${MANY_POSTS} An empty list when no page says so.`,
 			"Prefer pages from the past year that name real posts or numbers over general advice.",
 		].join("\n\n"),
 		schema: FINDINGS_SCHEMA,
@@ -281,7 +282,7 @@ async function findWhatWorks(db: SupabaseClient, ask: Asker, a: { industry: stri
 	const findings = rowsIn(json, "working", 6).flatMap((w): Finding[] => {
 		const sourceUrl = typeof w?.source_url === "string" ? w.source_url : "";
 		const what = line(w?.what, 240);
-		return what && pages(sourceUrl) ? [{ what, format: parseFormatId(line(w?.format, 40)) ?? "", sourceUrl }] : [];
+		return what && pages(sourceUrl) && !isListing(sourceUrl) ? [{ what, format: parseFormatId(line(w?.format, 40)) ?? "", sourceUrl }] : [];
 	});
 	await keepFindings(db, a.industry, a.area, findings);
 }

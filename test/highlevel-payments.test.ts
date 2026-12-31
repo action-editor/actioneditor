@@ -205,10 +205,11 @@ test("a purchase: pending order, draft invoice marked sent, then paid on read-ba
 		assert.equal((await read()).result, "paid");
 		assert.equal(tables.payment_orders[0].status, "paid");
 		assert.equal(tables.payment_orders[0].paid_at, "2026-12-12T10:00:00.000Z");
-		assert.equal(tables.payment_events.length, 1);
+		// The payment, and that its buyer was thanked for the product.
+		assert.deepEqual(tables.payment_events.map((e) => e.event_type).sort(), ["bought", "invoice.paid"]);
 		// Reading it again changes nothing.
 		assert.equal((await read()).result, "paid");
-		assert.equal(tables.payment_events.length, 1);
+		assert.equal(tables.payment_events.length, 2);
 		// A refund in HighLevel reverses it.
 		Object.assign(hl.invoices[0], { status: "refunded", updatedAt: "2026-12-13T09:00:00.000Z" });
 		assert.equal((await read()).result, "refunded");

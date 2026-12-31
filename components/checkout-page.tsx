@@ -12,13 +12,14 @@
 
 import { Check } from "lucide-react";
 import { useFormatter, useTranslations } from "use-intl";
-import { useEffect, useState } from "react";
-import { BUY_NOW_PARAM, buyNowPath, type CheckoutInclude, type CheckoutPageData } from "@/lib/access/types";
+import { useEffect, useRef, useState } from "react";
+import { accessProductUuid, BUY_NOW_PARAM, buyNowPath, type CheckoutInclude, type CheckoutPageData, planBoughtFor } from "@/lib/access/types";
 import { guestSignInHref } from "@/lib/editor/session";
+import { buyFromPlan } from "@/lib/pages/plan-browser";
 import { openCheckoutForProduct } from "@/lib/plan/open-checkout";
 import { ENTITLEMENTS_CHANGED_EVENT } from "@/lib/plan/upgrade-offers";
 
-export const PRIMARY = "block w-full rounded-xl bg-indigo-9 px-5 py-3 text-center text-3 font-bold text-white hover:bg-indigo-10";
+export const PRIMARY = "block w-full rounded-xl bg-indigo-9 px-5 py-3 text-center text-3 font-bold text-white hover:bg-indigo-10 dark:hover:bg-indigo-8";
 
 /** The logo and the column every checkout and claim page sits in. */
 export function CheckoutShell({ children }: { children: React.ReactNode }) {
@@ -79,21 +80,38 @@ export function IncludesList({ includes }: { includes: CheckoutInclude[] }) {
 	);
 }
 
-export function CheckoutPage({ data }: { data: CheckoutPageData }) {
+/** Opens the payment sheet, and tells the plan page somebody came from, if any, beside it: the payment never waits for that. */
+function pay(productId: string) {
+	const plan = planBoughtFor(window.location.search);
+	const id = accessProductUuid(productId);
+	if (plan && id) void buyFromPlan(plan, id).catch(() => {});
+	openCheckoutForProduct(productId);
+}
+
+/** `onPaid`: read `data` again. */
+export function CheckoutPage({ data, onPaid }: { data: CheckoutPageData; onPaid?: () => void }) {
 	const t = useTranslations("access.buy");
 	const tSales = useTranslations("access.sales");
 	const format = useFormatter();
-	const { product, canBuy, includes, signedIn, email } = data;
+	const { product, canBuy, includes, signedIn, email, after } = data;
 	const [paid, setPaid] = useState(false);
+	/** The plan page it is bought from, once the page is in a browser. */
+	const [plan, setPlan] = useState<string | null>(null);
+	const reload = useRef(onPaid);
+	reload.current = onPaid;
 	const monthly = product.billing === "monthly";
 	const usd = (amount: number) => format.number(amount, { style: "currency", currency: product.currency });
 	const price = usd(Number(product.amount));
 	const payable = canBuy && !data.held && !paid;
 
 	useEffect(() => {
-		const onPaid = () => setPaid(true);
-		window.addEventListener(ENTITLEMENTS_CHANGED_EVENT, onPaid);
-		return () => window.removeEventListener(ENTITLEMENTS_CHANGED_EVENT, onPaid);
+		setPlan(planBoughtFor(window.location.search));
+		const changed = () => {
+			setPaid(true);
+			reload.current?.();
+		};
+		window.addEventListener(ENTITLEMENTS_CHANGED_EVENT, changed);
+		return () => window.removeEventListener(ENTITLEMENTS_CHANGED_EVENT, changed);
 	}, []);
 
 	// Back from signing in: open the payment sheet, once (a reload does not open it again).
@@ -103,7 +121,7 @@ export function CheckoutPage({ data }: { data: CheckoutPageData }) {
 		if (!signedIn || !payable) return;
 		// The checkout host (root layout) starts listening in its own effect; give it a moment.
 		const timer = window.setTimeout(() => {
-			openCheckoutForProduct(product.productId);
+			pay(product.productId);
 			url.searchParams.delete(BUY_NOW_PARAM);
 			window.history.replaceState(window.history.state, "", url);
 		}, 400);
@@ -132,27 +150,35 @@ export function CheckoutPage({ data }: { data: CheckoutPageData }) {
 				{paid || data.held ? (
 					<div className="flex flex-col gap-3" role="status">
 						<p className="text-3 font-semibold text-gray-12">{paid ? t("done") : t("held")}</p>
-						<a href="/app" className={PRIMARY}>
-							{t("open")}
+						{after?.text ? <p className="whitespace-pre-line text-3 text-gray-11">{after.text}</p> : null}
+						{data.next && !after ? <p className="text-3 text-gray-11">{t("checkEmail")}</p> : null}
+						{after?.link ? (
+							<a href={after.link} target="_blank" rel="noopener noreferrer" className={PRIMARY}>
+								{after.label || t("next")}
+							</a>
+						) : null}
+						<a href={plan ? `/plan/${encodeURIComponent(plan)}` : "/app"} className={after?.link ? "text-center text-2 font-semibold text-indigo-11 underline" : PRIMARY}>
+							{plan ? t("backToPlan") : t("open")}
 						</a>
 					</div>
 				) : !canBuy ? (
 					<p className="text-3 text-gray-11">{tSales("notOnSale")}</p>
 				) : signedIn ? (
 					<div className="flex flex-col gap-2">
-						<button type="button" onClick={() => openCheckoutForProduct(product.productId)} className={PRIMARY}>
+						<button type="button" onClick={() => pay(product.productId)} className={PRIMARY}>
 							{monthly ? t("payMonthly", { price }) : t("pay", { price })}
 						</button>
 						{email ? <p className="break-words text-center text-1 text-gray-11">{t("buyingAs", { email })}</p> : null}
 					</div>
 				) : (
 					<div className="flex flex-col gap-2">
-						<a href={guestSignInHref({ next: buyNowPath(product.productId) ?? "/app" })} className={PRIMARY}>
+						<a href={guestSignInHref({ next: buyNowPath(product.productId, plan) ?? "/app" })} className={PRIMARY}>
 							{t("signInToPay")}
 						</a>
 						<p className="text-center text-1 text-gray-11">{t("signInNote")}</p>
 					</div>
 				)}
+				{data.next && payable ? <p className="text-center text-2 text-gray-11">{t("nextByEmail")}</p> : null}
 				{data.claimPath && !paid && !data.held ? (
 					<a href={data.claimPath} className="text-center text-2 font-semibold text-indigo-11 underline">
 						{t("claim")}

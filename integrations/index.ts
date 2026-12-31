@@ -8,6 +8,7 @@ import agentcash from "./agentcash/manifest";
 import anthropic from "./anthropic/manifest";
 import apify from "./apify/manifest";
 import beehiiv from "./beehiiv/manifest";
+import contentRewards from "./content-rewards/manifest";
 import dropbox from "./dropbox/manifest";
 import firstpromoter from "./firstpromoter/manifest";
 import fredirect from "./fredirect/manifest";
@@ -40,6 +41,7 @@ export const INTEGRATIONS: readonly IntegrationManifest[] = [
 	anthropic,
 	apify,
 	beehiiv,
+	contentRewards,
 	dropbox,
 	firstpromoter,
 	fredirect,

@@ -67,7 +67,12 @@
 		"affiliateCopy": "Copy the link to {name}",
 		"claim": "Already bought it elsewhere? Get access",
 		"storage": "${amount} of search storage for your account",
-		"siteStorage": "${amount} added to your hosted search store"
+		"siteStorage": "${amount} added to your hosted search store",
+		"nextByEmail": "Right after you pay, we email you what to do next.",
+		"checkEmail": "Check your email: it says what to do next.",
+		"next": "Next step",
+		"backToPlan": "Back to your plan",
+		"emails": "What to do next comes by email. {site} also sends you post ideas and news by email, as part of the service. Every one of those has a link that stops them."
 	},
 	"claim": {
 		"title": "Get access to {name}",

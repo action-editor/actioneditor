@@ -9,5 +9,5 @@ export function defineBlock(input: {
 	fields: readonly BlockField[];
 	empty: () => PageProps;
 }): BlockDefinition {
-	return { ...input, sanitize: (props) => sanitizeFields(input.fields, props) };
+	return { ...input, sanitize: (props) => sanitizeFields(input.fields, props, input.empty()) };
 }

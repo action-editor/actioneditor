@@ -73,7 +73,8 @@ export function PlanWeekly({ plan, keys, onRead, onSwitch }: { plan: string; /**
 			show(await loadWeekly(plan));
 			onRead?.();
 			const failed = [...own.failed, ...(market?.failed ?? [])];
-			return [t("done"), failed.length ? all("notRead", { names: failed.join(", ") }) : "", market ? "" : all("skipped.market")].filter(Boolean).join(" ");
+			const credit = (market ?? own).credit;
+			return [t("done"), failed.length ? all("notRead", { names: failed.join(", ") }) : "", market ? "" : all("skipped.market"), credit?.over ? all("creditUsed", { date: format.dateTime(new Date(credit.until), { dateStyle: "medium" }) }) : ""].filter(Boolean).join(" ");
 		});
 
 	const busy = doing !== null;

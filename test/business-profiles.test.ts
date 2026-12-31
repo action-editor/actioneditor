@@ -171,19 +171,23 @@ test("a new industry joins the list only as a short plain name", async () => {
 	assert.equal(db.tables.site_industries.length, 3);
 });
 
+const TOPIC = "https://www.tiktok.com/discover/homes-for-sale";
 const listed = (over = {}) => ({ name: "NYC Homes", profile_url: "https://www.instagram.com/nychomes", about: "Tours", source_url: "https://list.example/top/", city: "New York", state: "New York", country: "United States", ...over });
 
-const post = (handle: string) => ({ account: `https://www.instagram.com/${handle}`, url: "", text: `By ${handle}`, posted_on: "2026-12-01", views: "5000", likes: "", comments: "", shares: "", source_url: "https://list.example/top" });
+const postOf = (handle: string) => `https://www.instagram.com/${handle}/reel/1`;
+const post = (handle: string) => ({ account: `https://www.instagram.com/${handle}`, url: postOf(handle), text: `By ${handle}`, posted_on: "2026-12-01", views: "5000", likes: "", comments: "", shares: "" });
 
 test("accounts are searched once for an area and its neighbours, and kept under their own city", async () => {
 	const db = world();
 	await on(db);
-	replies = [answer({ accounts: [listed(), listed({ profile_url: "https://www.instagram.com/remembered", source_url: "https://never-seen.example" }), listed({ profile_url: "https://evil.example/x" })], posts: [post("nychomes"), post("remembered"), post("someone")] }, ["https://list.example/top"]), answer({ working: [{ what: "Price-first tours", format: "pov", source_url: "https://news.example/a" }, { what: "Made up", format: "", source_url: "https://never-seen.example" }] }, ["https://news.example/a"])];
+	replies = [answer({ accounts: [listed(), listed({ profile_url: "https://www.instagram.com/remembered", source_url: "https://never-seen.example" }), listed({ profile_url: "https://evil.example/x" })], posts: [post("nychomes"), post("remembered"), post("someone")] }, ["https://list.example/top", ...["nychomes", "remembered", "someone"].map(postOf)]), answer({ working: [{ what: "Price-first tours", format: "pov", source_url: "https://news.example/a" }, { what: "Made up", format: "", source_url: "https://never-seen.example" }, { what: "Tours with 24K likes", format: "", source_url: TOPIC }] }, ["https://news.example/a", TOPIC])];
 	await findIndustryAccounts(db.client, U, "real-estate", HOBOKEN);
 	// Accounts are looked for on the platforms only; what works is said by articles, so that question is open.
 	const searches = sent.map((s) => s.tools.find((t) => t.name === "web_search")?.allowed_domains as string[] | undefined);
 	assert.deepEqual([searches.length, searches[0]?.includes("instagram.com"), searches[1]], [2, true, undefined]);
+	// A page about many posts puts one post's numbers beside another: it is asked for none, and is no source.
 	assert.deepEqual(db.tables.industry_findings.map((f) => f.what), ["Price-first tours"]);
+	for (const s of sent) assert.match(String(s.messages[0].content), /take no number of a post from it/);
 	assert.deepEqual(db.tables.industry_accounts.map((a) => [a.handle, a.areas]), [["nychomes", [MANHATTAN]]]);
 	// Numbers a page gave are kept for the accounts that were, and do not say who asked.
 	assert.deepEqual(db.tables.industry_posts.map((p) => [p.account_id, p.views, p.via]), [[db.tables.industry_accounts[0].id, 5000, "web"]]);

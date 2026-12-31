@@ -18,10 +18,12 @@ import {
 	type AccessOffer,
 	type AccessProductRow,
 	type AccessSet,
+	type AfterPurchase,
 	type ProductStorage,
 	accessProductId,
 	accessProductUuid,
 	addUnlocks,
+	afterPurchaseOf,
 	boughtCreditsTotal,
 	catalogEntryForProduct,
 	NO_ACCESS,
@@ -69,6 +71,14 @@ export async function productCredits(ids?: readonly string[]): Promise<Map<strin
 		// No credits known.
 	}
 	return out;
+}
+
+/** What the owner wrote for after each product is bought, by id: only those with a text or a link. Read apart from {@link PRODUCT_COLS}, as credits are. */
+export async function productAfter(ids?: readonly string[], db: SupabaseClient = getServiceSupabase()): Promise<Map<string, AfterPurchase>> {
+	const q = db.from("access_products").select("id, after_purchase").not("after_purchase", "is", null);
+	const { data } = await (ids ? q.in("id", [...ids]) : q);
+	const all = ((data ?? []) as Array<{ id: string; after_purchase: unknown }>).map((r) => [String(r.id).toLowerCase(), afterPurchaseOf(r.after_purchase)] as const);
+	return new Map(all.filter(([, after]) => after.text || after.link));
 }
 
 /**

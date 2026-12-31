@@ -10,6 +10,7 @@ import {
 	updatesBoxShown,
 } from "@/lib/marketing/copy";
 import { useFieldLeft } from "@/components/email-hint";
+import { isBuyPath } from "@/lib/access/types";
 import { emailFieldProblemCode, suggestEmailFix } from "@/lib/email/hints";
 import { publicSite } from "@/lib/site/public-site";
 
@@ -67,6 +68,8 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 
+	// Somebody on their way to buy something is not asked about the newsletter: it comes with what they buy, which the checkout says.
+	const buying = isBuyPath(next);
 	// The newsletter box is asked once per person. When a complete address is typed the form
 	// asks the server whether that address has already answered; the box shows only when it
 	// has not. It counts only when it was on screen: nobody is subscribed by a box they never saw.
@@ -101,7 +104,7 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 	// Look up shortly after typing stops; leaving the field looks up at once.
 	// biome-ignore lint/correctness/useExhaustiveDependencies: lookUp only reads refs
 	useEffect(() => {
-		if (!looksLikeAnEmailSoFar(email)) return;
+		if (buying || !looksLikeAnEmailSoFar(email)) return;
 		const timer = setTimeout(() => void lookUp(email), 600);
 		return () => clearTimeout(timer);
 	}, [email]);
@@ -113,7 +116,7 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 	 * screen yet (Enter pressed before the lookup came back), show it and hold this one submit.
 	 */
 	const boxWasOffered = async (): Promise<boolean> => {
-		if (updatesShown || !looksLikeAnEmailSoFar(email)) return true;
+		if (buying || updatesShown || !looksLikeAnEmailSoFar(email)) return true;
 		if (!(await lookUp(email))) return true;
 		setHeld(true);
 		return false;
@@ -247,7 +250,7 @@ export function AppLoginForm({ next, site, initialUpdates, showGoogle }: Props) 
 				}}
 				onBlur={() => {
 					emailHints.onLeave();
-					if (looksLikeAnEmailSoFar(email)) void lookUp(email);
+					if (!buying && looksLikeAnEmailSoFar(email)) void lookUp(email);
 				}}
 				placeholder="you@example.com"
 				aria-invalid={emailProblem ? true : undefined}

@@ -1,4 +1,4 @@
-/** Browser bundle entry for onboarding.spec.ts: the first-visit question, the Welcome tour that waits for it, the goals in Settings, Research, and the plan pages. */
+/** Browser bundle entry for onboarding.spec.ts: the first-visit question, the Welcome tour that waits for it, the goals in Settings, Research, the plan pages, and the checkout and sign-in they lead to. */
 import { TooltipProvider } from "@actioneditor/ui";
 import React from "react";
 import { createRoot } from "react-dom/client";
@@ -8,6 +8,8 @@ import messages from "../../lib/i18n/messages/en";
 import { GoalsSetting } from "../../packages/actioneditor-editor/editor/GoalsPicker";
 import { SocialAccountsPanel } from "../../packages/actioneditor-editor/editor/SocialAccountsPanel";
 import { PlanClient } from "../../app/(shared)/plan/[planId]/plan-client";
+import { AppLoginForm } from "../../components/app-login-form";
+import { CheckoutPage } from "../../components/checkout-page";
 import { loadPlan } from "../../lib/business/client";
 import type { PlanState } from "../../lib/business/plan";
 import { ContentPlanTab } from "../../packages/actioneditor-editor/editor/ContentPlanTab";
@@ -111,6 +113,25 @@ function mountPlan(theme: "light" | "dark", props: React.ComponentProps<typeof P
 	createRoot(host).render(React.createElement(IntlProvider, { locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>, React.createElement(PlanAt, props)));
 }
 
+/** Paid for, its server gives what the test answers at /buy-page. */
+function BuyAt({ data: first }: { data: React.ComponentProps<typeof CheckoutPage>["data"] }): React.ReactElement {
+	const [data, setData] = React.useState(first);
+	return React.createElement(CheckoutPage, { data, onPaid: () => void fetch("/buy-page").then(async (res) => setData(await res.json())) });
+}
+
+/** The page at `path`: a product's checkout with what its server gave, or without that the sign-in form that leads there. */
+function mountBuy(theme: "light" | "dark", path: string, data: React.ComponentProps<typeof CheckoutPage>["data"] | null): void {
+	document.documentElement.lang = "en";
+	document.documentElement.classList.add(theme);
+	document.documentElement.style.colorScheme = theme;
+	document.body.replaceChildren();
+	if (data) history.replaceState(null, "", path);
+	const host = document.createElement(data ? "div" : "main");
+	document.body.appendChild(host);
+	const page = data ? React.createElement(BuyAt, { data }) : React.createElement(AppLoginForm, { next: path, site: null, initialUpdates: false, showGoogle: true });
+	createRoot(host).render(React.createElement(IntlProvider, { locale: "en", messages, timeZone: "UTC" } as React.ComponentProps<typeof IntlProvider>, page));
+}
+
 /** A pipeline's Plan link, as its drawer shows it. */
 function PlanLinkOf({ pipelineId }: { pipelineId: string }): React.ReactElement {
 	const [steer, setSteer] = React.useState("");
@@ -160,7 +181,7 @@ function mountPage(theme: "light" | "dark", page: keyof typeof PAGES): void {
 
 declare global {
 	interface Window {
-		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage; mountPlan: typeof mountPlan; messages: () => string[] };
+		__onboarding: { mount: typeof mount; mountWelcome: typeof mountWelcome; mountAccounts: typeof mountAccounts; mountPage: typeof mountPage; mountPlan: typeof mountPlan; mountBuy: typeof mountBuy; messages: () => string[] };
 	}
 }
-window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage, mountPlan, messages: () => useNotificationStore.getState().notifications.map((n) => n.title) };
+window.__onboarding = { mount, mountWelcome, mountAccounts, mountPage, mountPlan, mountBuy, messages: () => useNotificationStore.getState().notifications.map((n) => n.title) };

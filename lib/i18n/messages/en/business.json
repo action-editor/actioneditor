@@ -67,7 +67,7 @@
 		"saveFailed": "The document was not saved. Try again.",
 		"reviews": "Your pages today",
 		"unread": "Claude could not read this page.",
-		"fix": "Fix first: {fix}",
+		"fix": "Worth a look: {fix}",
 		"watch": "Accounts to watch",
 		"ideas": "Ideas for you",
 		"start": "Make with AI",
@@ -110,7 +110,7 @@
 		"reading": "Reading posts. This can take a few minutes.",
 		"notRead": "Not read: {names}",
 		"failed": "The posts were not read. Try again later.",
-		"web": "Found on the web by Claude. It may be out of date.",
+		"web": "Found on the web by AI. It may be out of date.",
 		"built": {
 			"title": "How it is built",
 			"opening": "How it starts",

@@ -6,6 +6,7 @@ import { waitUntil } from "@/lib/util/wait-until";
 import { SignupsClosedError, ensureInternalUserFromAuth, linkedInternalUserId } from "@/lib/auth/app-user";
 import { announceMarketingEvent, type MarketingEvent, setNewsletterOptIn } from "@/lib/marketing";
 import { newsletterChoiceAtSignIn } from "@/lib/marketing/copy";
+import { isBuyPath } from "@/lib/access/types";
 import { safeNextPath } from "@/lib/site/account-pages";
 import { AppOriginUnsetError, linkOrigin } from "@/lib/site/app-origin";
 import { serializeSessionCookie, signSessionCookie } from "@/lib/ghl/sso";
@@ -264,7 +265,8 @@ export async function completeSignIn(opts: {
 			// Then the consent. The form asks about the newsletter once: an account
 			// with a choice on record is left alone, so a later sign-in neither
 			// cancels a subscription nor restores one the person ended.
-			await applyNewsletterChoiceAtSignIn(service, row, { updates: opts.updates === true, created });
+			// Somebody on their way to buy something saw no box, so a new account of theirs has not said no.
+			await applyNewsletterChoiceAtSignIn(service, row, { updates: opts.updates === true, created: created && !isBuyPath(signInRedirect(opts.next)) });
 		})(),
 	);
 	waitUntil(

@@ -15,7 +15,7 @@ import { tableMissing } from "@/lib/training/types";
 import { claimPath } from "./claim-rules";
 import { claimable } from "./claims";
 import type { ProductStorage } from "./types";
-import { accessForUser, PRODUCT_COLS, productCredits, productStorage, toProduct } from "./store";
+import { accessForUser, heldProductIds, PRODUCT_COLS, productAfter, productCredits, productStorage, toProduct } from "./store";
 import {
 	type AccessProductRow,
 	accessProductId,
@@ -83,12 +83,14 @@ export async function checkoutPage(raw: string, userId: string | null): Promise<
 	await applyStoredSettings();
 	const credits = (await productCredits([product.id])).get(product.id) ?? 0;
 	const storage = (await productStorage([product.id])).get(product.id.toLowerCase()) ?? { account: 0, site: 0 };
-	const [includes, access, user, canClaim, names] = await Promise.all([
+	const [includes, access, user, canClaim, names, after, has] = await Promise.all([
 		includesOf(product, credits, storage),
 		accessForUser(userId),
 		userId ? getServiceSupabase().from("users").select("email").eq("id", userId).maybeSingle() : null,
 		claimable(product.id),
 		productLinkNames(),
+		productAfter([product.id]).then((all) => all.get(product.id.toLowerCase()) ?? null),
+		userId ? heldProductIds(userId).then((ids) => ids.includes(product.id.toLowerCase()), () => false) : false,
 	]);
 	return {
 		product: {
@@ -103,7 +105,9 @@ export async function checkoutPage(raw: string, userId: string | null): Promise<
 		canBuy: product.on_sale && methodsForEntry(catalogEntryForProduct(product)).length > 0,
 		includes,
 		// Credits and search storage are used up, so a product that adds either can be bought again.
-		held: credits === 0 && storage.account + storage.site === 0 && holdsAll(access, product.unlocks),
+		held: credits === 0 && storage.account + storage.site === 0 && (holdsAll(access, product.unlocks) || (has && product.billing === "monthly")),
+		next: after !== null,
+		after: has ? after : null,
 		signedIn: userId !== null,
 		email: guestCheckoutEmail((user?.data as { email?: string | null } | null)?.email),
 		claimPath: canClaim ? claimPath({ id: product.id, link_name: names.get(product.id.toLowerCase()) }) : null,

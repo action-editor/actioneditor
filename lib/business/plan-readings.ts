@@ -20,7 +20,7 @@ import { freshenReport, keepPosts } from "./client-plan-store";
 import { announcePlans } from "./plan-mail";
 import { type Day, MOST_USD, READ_ON, type WeeklyState } from "./plan-week";
 import { accountId } from "./plan-week-store";
-import { dueInMarket, handleOf, keepMarketPosts, markRead, toRow, WEEKLY_POSTS } from "./post-numbers";
+import { dueInMarket, handleOf, keepMarketPosts, markRead, ownRow, WEEKLY_POSTS } from "./post-numbers";
 
 const PLANS = "plan_research";
 const NUMBERS = "plan_numbers";
@@ -174,7 +174,7 @@ async function keepRun(db: SupabaseClient, payer: string, platform: string, week
 	}
 	for (const plan of await plansOf(db, rows.map((r) => r.page_id))) {
 		const own = plan.accounts.filter((a) => a.platform === platform);
-		await keepPosts(db, plan.page_id, week, own.flatMap((a) => of(a.profileUrl).map((post) => ({ ...toRow(post), account_id: accountId(a), via: "apify" }))));
+		await keepPosts(db, plan.page_id, week, own.flatMap((a) => of(a.profileUrl).map((post) => ownRow(accountId(a), post))));
 		await freshenReport(db, payer, plan.page_id);
 	}
 }

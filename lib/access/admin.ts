@@ -4,18 +4,21 @@
  */
 
 import { activePaymentMethods } from "@/lib/payments/methods";
+import { type PurchaseEmail, purchaseEmail } from "@/lib/payments/purchase-email";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { tableMissing } from "@/lib/training/types";
-import { refreshSiteSettings } from "@/lib/site/settings";
+import { siteName } from "@/lib/site/name";
+import { refreshSiteSettings, siteSettings } from "@/lib/site/settings";
 import { productLinkNames } from "./checkout-page";
 import { adminClaims, CLAIMS_NEED_UPDATE, claimSettings, closeClaimOfGrant } from "./claims";
 import { claimPath, claimSettingsInput, NO_CLAIMS } from "./claim-rules";
-import { heldProductIds, productCredits, productStorage, toProduct } from "./store";
+import { heldProductIds, productAfter, productCredits, productStorage, toProduct } from "./store";
 import {
 	ACCESS_PRODUCT_PREFIX,
 	AccessInputError,
 	accessProductId,
 	accessProductUuid,
+	afterPurchaseInput,
 	amountInput,
 	billingInput,
 	buyPath,
@@ -26,6 +29,7 @@ import {
 	GRANT_NOTE_MAX,
 	linkNameInput,
 	nameInput,
+	NOTHING_AFTER,
 	setupFeeInput,
 	orderGrants,
 	subscriptionGrants,
@@ -107,7 +111,7 @@ export async function adminAccess(): Promise<Record<string, unknown>> {
 		if (tableMissing(products.error)) return { tablesMissing: true, products: [], grants: [], courses: [], boards: [], methods };
 		throw new Error(products.error.message);
 	}
-	const [counts, credits, storage, linkNames, claiming, claims, onPlans] = await Promise.all([
+	const [counts, credits, storage, linkNames, claiming, claims, onPlans, after] = await Promise.all([
 		holdings(),
 		productCredits(),
 		productStorage(),
@@ -115,6 +119,7 @@ export async function adminAccess(): Promise<Record<string, unknown>> {
 		claimSettings(),
 		adminClaims(),
 		clientPlanProducts(),
+		productAfter(),
 	]);
 	const grantRows = (grants.data ?? []) as Array<{ id: string; user_id: string; product_id: string; note: string; created_at: string }>;
 	const userIds = [...new Set(grantRows.map((g) => g.user_id))];
@@ -131,6 +136,7 @@ export async function adminAccess(): Promise<Record<string, unknown>> {
 				...p,
 				cloud_credits: credits.get(p.id) ?? 0,
 				on_client_plans: onPlans.has(p.id.toLowerCase()),
+				after_purchase: after.get(p.id.toLowerCase()) ?? NOTHING_AFTER,
 				store_dollars: storage.get(p.id.toLowerCase())?.account ?? 0,
 				store_site_dollars: storage.get(p.id.toLowerCase())?.site ?? 0,
 				productId: accessProductId(p.id),
@@ -154,7 +160,21 @@ export async function adminAccess(): Promise<Record<string, unknown>> {
 		methods,
 		// Null until the database has the claim tables.
 		claiming: claims,
+		thanks: thankYou(),
 	};
+}
+
+/** The email a buyer gets, for the page to show and for the newsletter's automation. */
+export interface ThankYou {
+	email: PurchaseEmail;
+	support: string | null;
+	/** The newsletter sends it (Site → Newsletter), once its automation is live; else this site does. */
+	automation: boolean;
+}
+function thankYou(): ThankYou {
+	const { design, supportEmail, newsletter } = siteSettings();
+	const support = supportEmail ?? process.env.SUPPORT_EMAIL?.trim() ?? null;
+	return { email: purchaseEmail({ site: siteName(), support, design }), support, automation: Boolean(newsletter?.purchaseAutomationId) };
 }
 
 /** Whether credit packs on sale changed: the sold check (lib/site/settings.ts cloudSoldNow) reads them with the settings. */
@@ -200,6 +220,7 @@ export async function createProduct(ownerId: string, body: Record<string, unknow
 	return String((data as { id: string }).id);
 }
 
+const AFTER_NEEDS_UPDATE = "What buyers get after they pay needs a database update first: Database → Check database → Update database.";
 const LINKS_NEED_UPDATE = "Link names need a database update first: Database → Check database → Update database. The link with the id works already.";
 const FEES_NEED_UPDATE = "Setup fees need a database update first: Database → Check database → Update database.";
 const STORAGE_NEEDS_UPDATE = "Search storage products need a database update first: Database → Check database → Update database.";
@@ -216,6 +237,7 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 	if (body.store_dollars !== undefined) changes.store_dollars = storageDollarsInput(body.store_dollars);
 	if (body.store_site_dollars !== undefined) changes.store_site_dollars = storageDollarsInput(body.store_site_dollars);
 	if (body.link_name !== undefined) changes.link_name = linkNameInput(body.link_name);
+	if (body.after_purchase !== undefined) changes.after_purchase = afterPurchaseInput(body.after_purchase);
 	const claim = claimSettingsInput(body);
 	Object.assign(changes, claim);
 	if (body.on_sale !== undefined) {
@@ -278,6 +300,7 @@ export async function updateProduct(productId: unknown, body: Record<string, unk
 	if (error && Object.keys(claim).length > 0 && /claim_/.test(error.message)) throw new AccessInputError(CLAIMS_NEED_UPDATE);
 	if (error && /store_(site_)?dollars/.test(error.message)) throw new AccessInputError(STORAGE_NEEDS_UPDATE);
 	if (error && /setup_fee/.test(error.message)) throw new AccessInputError(FEES_NEED_UPDATE);
+	if (error && /after_purchase/.test(error.message)) throw new AccessInputError(AFTER_NEEDS_UPDATE);
 	if (error) throw new Error(changes.cloud_credits !== undefined && /cloud_credits/.test(error.message) ? CREDITS_NEED_UPDATE : error.message);
 	if (changes.on_sale !== undefined || changes.cloud_credits !== undefined) await packsChanged();
 	return (data ?? []).length > 0;

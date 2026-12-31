@@ -67,7 +67,12 @@
 		"affiliateCopy": "Copier le lien vers {name}",
 		"claim": "Déjà acheté ailleurs ? Obtenir l'accès",
 		"storage": "{amount} $ de stockage de recherche pour votre compte",
-		"siteStorage": "{amount} $ ajoutés à votre index de recherche hébergé"
+		"siteStorage": "{amount} $ ajoutés à votre index de recherche hébergé",
+		"nextByEmail": "Juste après le paiement, nous vous envoyons par e-mail la marche à suivre.",
+		"checkEmail": "Consultez vos e-mails : vous y trouverez la marche à suivre.",
+		"next": "Étape suivante",
+		"backToPlan": "Revenir à votre plan",
+		"emails": "La marche à suivre arrive par e-mail. {site} vous envoie aussi par e-mail des idées de publications et des nouvelles, qui font partie du service. Chacun de ces e-mails contient un lien pour ne plus les recevoir."
 	},
 	"claim": {
 		"title": "Accéder à {name}",

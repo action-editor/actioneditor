@@ -14,6 +14,8 @@ import { askForScripts, type IdeaToWrite } from "./idea-video-ask";
 const TABLE = "idea_videos";
 /** Ideas in one question. */
 const AT_ONCE = 10;
+/** Ideas in one question: the scripts of ten filled the longest answer, and are longer still in other languages. */
+const TOGETHER = 5;
 
 export type ScriptKey = "own" | "site" | "free" | null;
 export interface IdeaVideos {
@@ -78,11 +80,15 @@ export async function writeScripts(db: SupabaseClient, userId: string, pageId: s
 	const report = research?.report ?? null;
 	const ideas = wanted.map(({ opening, style }): IdeaToWrite => {
 		const known = report?.ideas.find((i) => i.opening === opening);
-		return { opening, style, platform: known?.platform, why: known?.why, built: report?.marketPosts.find((p) => p.url !== "" && p.url === known?.sourceUrl)?.built };
+		return { opening, style, platform: known?.platform, why: known?.why, facts: known?.facts, built: report?.marketPosts.find((p) => p.url !== "" && p.url === known?.sourceUrl)?.built };
 	});
 	const use = key === "site" ? "client_plan" : "free_plan";
 	const ask: Asker = (question) => (key === "own" ? askWebForUser(db, userId, "client_plan", question) : askSiteAi(db, userId, use, question));
-	const made = await askForScripts(ask, ideas, { name, website: research?.website ?? "", report, length: a.length, language: a.language });
-	if (!made.size) throw new Error("Claude wrote no script that can be used.");
-	await keep(db, pageId, [...made].map(([opening, script]) => [opening, draftOf(script, a.length, was[opening])]), a.opening !== undefined);
+	const parts = Array.from({ length: Math.ceil(ideas.length / TOGETHER) }, (_, n) => ideas.slice(n * TOGETHER, (n + 1) * TOGETHER));
+	const answers = await Promise.allSettled(parts.map((part) => askForScripts(ask, part, { name, website: research?.website ?? "", report, length: a.length, language: a.language })));
+	const made = answers.flatMap((one) => (one.status === "fulfilled" ? [...one.value] : []));
+	await keep(db, pageId, made.map(([opening, script]) => [opening, draftOf(script, a.length, was[opening])]), a.opening !== undefined);
+	// What was written stays; asked again, only the others are.
+	for (const one of answers) if (one.status === "rejected") throw one.reason;
+	if (!made.length) throw new Error("Claude wrote no script that can be used.");
 }

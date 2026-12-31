@@ -3,15 +3,14 @@
 import { type FormEvent, useId, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { PlanOffer } from "@/components/plans/plan-offer";
-import type { MyPlan } from "@/lib/pages/my-plans";
 import { planName } from "@/lib/pages/plan-browser";
 import { parsePlanId } from "@/lib/social/promotion-plan";
-import type { StartOffer } from "@/src/screens/shared-plan-server";
+import type { PlanInIndex, StartOffer } from "@/src/screens/shared-plan-server";
 import { useRouter } from "@/src/web/navigation";
 
 const CARD = "w-full rounded-2xl border border-gray-6 bg-gray-1 p-8 shadow-sm";
 
-export function PlanIndexClient({ brand, offer, plans }: { brand: string; offer: StartOffer; plans: MyPlan[] }) {
+export function PlanIndexClient({ brand, offer, plans }: { brand: string; offer: StartOffer; plans: PlanInIndex[] }) {
 	const t = useTranslations("publicPages.planIndex");
 	const router = useRouter();
 	const [typed, setTyped] = useState("");
@@ -78,7 +77,7 @@ export function PlanIndexClient({ brand, offer, plans }: { brand: string; offer:
 	);
 }
 
-function YourPlans({ plans }: { plans: MyPlan[] }) {
+function YourPlans({ plans }: { plans: PlanInIndex[] }) {
 	const t = useTranslations("publicPages.planIndex");
 	const format = useFormatter();
 	return (
@@ -93,7 +92,7 @@ function YourPlans({ plans }: { plans: MyPlan[] }) {
 							{plan.title || plan.id}
 						</a>
 						<p className="break-words text-1 text-gray-11">
-							{[`/plan/${plan.id}`, plan.pipeline && t("pipeline", { name: plan.pipeline }), plan.on ? "" : t("linkOff"), t("changed", { date: format.dateTime(new Date(plan.updatedAt), { dateStyle: "medium" }) })].filter(Boolean).join(" · ")}
+							{[`/plan/${plan.id}`, plan.held.length ? t("has", { names: plan.held.join(", ") }) : plan.terms.stage === "client" && t("client"), plan.pipeline && t("pipeline", { name: plan.pipeline }), plan.on ? "" : t("linkOff"), t("changed", { date: format.dateTime(new Date(plan.updatedAt), { dateStyle: "medium" }) })].filter(Boolean).join(" · ")}
 						</p>
 					</li>
 				))}

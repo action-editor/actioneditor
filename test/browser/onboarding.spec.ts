@@ -4,6 +4,7 @@ import path from "node:path";
 import AxeBuilder from "@axe-core/playwright";
 import { expect, type Page, test } from "@playwright/test";
 import { build } from "esbuild";
+import type { ClientStep, Refused, ResearchState } from "../../lib/business/client-plan";
 import { type PlanEmail, planEmail, previewOf } from "../../lib/business/plan-email";
 import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, type SpecBundle, specBundle, specBundleOutput, specResolve } from "./harness";
 
@@ -322,6 +323,8 @@ interface FirstPlanSite {
 	apify?: boolean;
 	/** The site pays for the first reading of their posts. */
 	firstReading?: boolean;
+	/** Nobody looked yet which of the campaigns that pay for clips fit this industry. */
+	campaigns?: boolean;
 	/** What Claude finds the videos can be about, what is picked and what is typed. */
 	finds: string[];
 	offered: string[];
@@ -329,10 +332,11 @@ interface FirstPlanSite {
 	words: string;
 }
 
+const NONE_REFUSED: Refused = { website: false, accounts: [] };
 /** The pipeline a person gets from signing up, and its plan's research. */
 async function firstPlan(page: Page, over: Partial<FirstPlanSite> = {}): Promise<FirstPlanSite> {
 	const f: FirstPlanSite = { claude: "free", free: null, steps: [], made: 0, finds: ["Selling plants"], offered: [], chosen: [], words: "", ...over };
-	const state = () => ({ website: "https://garden.example", accounts: [], goals: [], offered: f.offered, chosen: f.chosen, words: f.words, area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: f.claude, free: f.free, hasApify: f.apify === true, firstReading: f.firstReading === true, usd: f.apify ? 0.42 : 0, shared: { claude: false, apify: f.apify === true } });
+	const state = (): ResearchState => ({ website: "https://garden.example", accounts: [], pages: [], goals: [], offered: f.offered, chosen: f.chosen, words: f.words, area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: f.claude, free: f.free, hasApify: f.apify === true, firstReading: f.firstReading === true, usd: f.apify ? 0.42 : 0, credit: null, campaigns: f.campaigns === true, adds: false, shared: { claude: false, apify: f.apify === true } });
 	const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 	await page.route(`${HARNESS_ORIGIN}/api/account/onboarding/pipeline`, (route) => {
 		f.made++;
@@ -344,7 +348,7 @@ async function firstPlan(page: Page, over: Partial<FirstPlanSite> = {}): Promise
 	});
 	await page.route(`${HARNESS_ORIGIN}/api/plan/indoorgarden-abcde/research`, (route) => {
 		if (route.request().method() === "PATCH") Object.assign(f, route.request().postDataJSON());
-		return route.fulfill(json(state()));
+		return route.fulfill(json({ ...state(), refused: NONE_REFUSED }));
 	});
 	await page.route(`${HARNESS_ORIGIN}/api/plan/indoorgarden-abcde/research/run`, (route) => {
 		const { step } = route.request().postDataJSON() as { step: string };
@@ -363,14 +367,14 @@ const messages = (page: Page) => page.evaluate(() => window.__onboarding.message
 
 test("their pipeline is made once, and Make my plan writes its plan after the window has closed", async ({ page }) => {
 	const site = await stage(page, atSocial);
-	const f = await firstPlan(page);
+	const f = await firstPlan(page, { campaigns: true });
 	await toPlan(page);
 	await expect(dialog(page)).toContainText("indoorgarden");
 	expect(f.steps).toEqual([]);
 	await press(page, "Make my plan");
 	await expect(dialog(page)).toHaveCount(0);
 	await expect.poll(() => messages(page)).toEqual(["Your plan is ready"]);
-	expect([f.steps, f.made, site.saves]).toEqual([["business", "accounts", "study", "plan"], 1, [{ done: true }]]);
+	expect([f.steps, f.made, site.saves]).toEqual([["business", "accounts", "study", "campaigns", "plan"], 1, [{ done: true }]]);
 });
 
 test("someone whose pages are about several things says which the plan is for, before it is written", async ({ page }) => {
@@ -746,7 +750,7 @@ for (const theme of ["light", "dark"] as const) {
 		const own = page.getByRole("region", { name: "What works for you" });
 		await expect(own).toContainText("4.2× this account's usual");
 		await expect(own).toContainText("Instagram · janehomes · 12K views · 310 likes · 12 comments");
-		await expect(own).toContainText("Found on the web by Claude. It may be out of date. Source");
+		await expect(own).toContainText("Found on the web by AI. It may be out of date. Source");
 		await expect(own.locator('a[href="https://list.example/top"]')).toHaveCount(1);
 		await expect(own).toContainText("Tours of kitchens get the most replies.");
 		const market = page.getByRole("region", { name: "What works in your market" });
@@ -858,7 +862,7 @@ function planData(over: Record<string, unknown> = {}) {
 				template: null,
 			},
 			view: { layout: { main: [], side: [], full: [] }, visitors: { comments: true, contentRows: false, blocks: [] }, entries: [] },
-			page: { edit: false, mine: false, locked: true, on: true, hasPassword: false, approvers: "link", owner: false, approve: true, hasPipeline: true, unclaimed: false, signedIn: false, build: false, adding: true, blocks: null, goals: [], research: null, weeks: [], packages: [], pipeline: null, links: [], client: { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks: null }, report: false, ...over },
+			page: { edit: false, mine: false, locked: true, on: true, hasPassword: false, approvers: "link", owner: false, approve: true, hasPipeline: true, unclaimed: false, signedIn: false, build: false, adding: true, blocks: null, goals: [], research: null, weeks: [], packages: [], pipeline: null, links: [], client: { title: "", description: "", image: "", header: null, footer: null, links: { openHref: null, mcpUrl: "/api/mcp" }, draft: false, blocks: null }, stage: "new", hide: [], deal: null, report: false, ...over },
 		},
 	};
 }
@@ -881,25 +885,28 @@ async function reads(page: Page, shot: string): Promise<void> {
 const json = (body: unknown, status = 200) => ({ status, contentType: "application/json", body: JSON.stringify(body) });
 
 /** A plan's research on the server, with Claude's and Apify's parts played. */
-async function research(page: Page, over: Record<string, unknown> = {}) {
-	const state: Record<string, unknown> = { website: "", accounts: [] as unknown[], goals: [], offered: [], chosen: [], words: "", area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: "own", free: null, hasApify: true, firstReading: false, usd: over.hasApify === false ? 0 : 0.42, shared: { claude: false, apify: false }, ...over };
-	const done = { state, saved: [] as unknown[], steps: [] as string[], joined: 0, keyWorks: true };
+async function research(page: Page, over: Partial<ResearchState> = {}) {
+	const state: ResearchState = { website: "", accounts: [], pages: [], goals: [], offered: [], chosen: [], words: "", area: "world", place: "", madeAt: null, running: false, signedIn: true, claude: "own", free: null, hasApify: true, firstReading: false, usd: over.hasApify === false ? 0 : 0.42, credit: null, campaigns: false, adds: false, shared: { claude: false, apify: false }, ...over };
+	const done = { state, saved: [] as unknown[], steps: [] as ClientStep[], apify: [] as boolean[], joined: 0, keyWorks: true };
 	await weekly(page);
 	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/research`, (route) => {
 		if (route.request().method() === "PATCH") {
-			const change = route.request().postDataJSON() as { accounts?: string[] };
+			const change = route.request().postDataJSON() as { accounts: string[] };
 			done.saved.push(change);
-			if (change.accounts?.includes("nonsense")) return route.fulfill(json({ problem: "accounts" }, 400));
-			Object.assign(state, change, change.accounts ? { accounts: change.accounts.map((profileUrl) => ({ platform: "instagram", handle: "janehomes", profileUrl })) } : {});
+			const profiles = change.accounts.filter((a) => a.includes("instagram.com"));
+			Object.assign(state, change, { accounts: profiles.map((profileUrl) => ({ platform: "instagram", handle: "janehomes", profileUrl })), pages: change.accounts.filter((a) => a.startsWith("https://") && !profiles.includes(a)) });
+			return route.fulfill(json({ ...state, refused: { website: false, accounts: change.accounts.filter((a) => !a.startsWith("https://")) } }));
 		}
 		return route.fulfill(json(state));
 	});
 	await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/research/run`, (route) => {
-		const { step } = route.request().postDataJSON() as { step: string };
+		const { step, apify } = route.request().postDataJSON() as { step: ClientStep; apify: boolean };
 		done.steps.push(step);
+		done.apify.push(apify);
 		if (!done.keyWorks) return route.fulfill(json({ error: "Claude did not accept that key.", key: true }, 400));
 		if (step === "accounts") return route.fulfill(json({}, 502));
 		if (step === "business") Object.assign(state, { offered: ["Selling homes", "Renting", "Moving house"] });
+		if (step === "ways") Object.assign(state, { adds: false });
 		if (step === "plan") Object.assign(state, { madeAt: "2026-12-29T10:00:00Z", ...(state.claude === "free" ? { claude: null, free: "used" } : {}) });
 		return route.fulfill(json({ ...state, failed: step === "posts" ? ["nychomes"] : [] }));
 	});
@@ -1010,10 +1017,11 @@ for (const theme of ["light", "dark"] as const) {
 			sent.push(body);
 			return route.fulfill(json({ id: "l1", url: `https://${body.url}`, note: body.note, by: body.name, at: "2026-12-29T10:00:00Z", mine: false }, 201));
 		});
-		await openPlan(page, theme, { pipeline: PIPELINE });
+		// Something is scheduled, so it is the page of a client.
+		await openPlan(page, theme, { pipeline: PIPELINE, stage: "client" });
 
 		// What waits is first, with nothing of the page's tools.
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Content plan for Jane Homes");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jane Homes");
 		await expect(page.locator("[data-plan-tools]")).toHaveCount(0);
 		await expect(page.getByText("2 wait for your answer.")).toBeVisible();
 		const cards = page.locator(".ael-cp-clip");
@@ -1093,10 +1101,19 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(form.getByRole("link", { name: "Settings → Keys" })).toHaveAttribute("href", "/app/media?settings=api-keys");
 		await form.getByLabel("Get more leads").check();
 		await form.getByLabel("Website").fill("homes.com");
-		await form.getByLabel("Social profiles").fill("nonsense");
+		const addresses = form.getByLabel("Social profiles and other public pages");
+		await addresses.fill("https://www.instagram.com/janehomes\nnonsense\nhttps://reviews.example/jane");
 		await form.getByRole("button", { name: "Save", exact: true }).click();
-		await expect(form.getByRole("alert")).toBeVisible();
-		await form.getByLabel("Social profiles").fill("https://www.instagram.com/janehomes\n");
+		// What cannot be used is named and stays to be corrected; the rest is saved, and nothing is made before that.
+		await expect(form.getByRole("alert")).toContainText("These addresses cannot be used: nonsense.");
+		await expect(form.getByRole("alert")).toContainText("The rest is saved.");
+		await expect(addresses).toHaveValue("https://www.instagram.com/janehomes\nhttps://reviews.example/jane\nnonsense");
+		await reads(page, `plan-refused-${theme}`);
+		await form.getByRole("button", { name: "Run the analysis" }).click();
+		await expect.poll(() => done.saved.length).toBe(2);
+		await expect(form.getByRole("alert")).toContainText("nonsense");
+		expect(done.steps).toEqual([]);
+		await addresses.fill("https://www.instagram.com/janehomes\nhttps://reviews.example/jane\n");
 		await reads(page, `plan-research-${theme}`);
 		await expect(form).toContainText("on your own Claude key. Claude charges your account for it.");
 		await expect(form).not.toContainText("Posts are read");
@@ -1104,7 +1121,7 @@ for (const theme of ["light", "dark"] as const) {
 		done.keyWorks = false;
 		await form.getByRole("button", { name: "Run the analysis" }).click();
 		await expect(form.getByRole("alert")).toHaveText("Your key could not be used: Claude did not accept that key.");
-		expect(done.saved.at(-1)).toEqual({ goals: ["get-leads"], website: "homes.com", accounts: ["https://www.instagram.com/janehomes"], chosen: [], words: "", area: "world" });
+		expect(done.saved.at(-1)).toEqual({ goals: ["get-leads"], website: "homes.com", accounts: ["https://www.instagram.com/janehomes", "https://reviews.example/jane"], chosen: [], words: "", area: "world" });
 		expect(done.steps).toEqual(["business"]);
 		// With an Apify key added in another tab posts are read too; a lookup that fails stops nothing.
 		done.keyWorks = true;
@@ -1139,7 +1156,7 @@ for (const theme of ["light", "dark"] as const) {
 			return route.fulfill(json({ drafts, key: "own", pipelineId: null }));
 		});
 		await form.getByRole("button", { name: "Run the analysis" }).click();
-		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "search", "posts", "market", "study", "plan"]);
+		await expect.poll(() => done.steps).toEqual(["business", "business", "accounts", "posts", "search", "market", "study", "plan"]);
 		expect(done.saved.at(-1)).toMatchObject({ chosen: ["Selling homes", "Moving house"] });
 		await expect(form.getByRole("status")).toContainText("The analysis is done.");
 		await expect(form.getByRole("status")).toContainText("Claude is writing a script for each idea. Keep this page open");
@@ -1153,6 +1170,56 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(form.getByRole("status")).toContainText("The scripts of the ideas are ready.");
 		await expect(page.locator("#plan").getByText("Script", { exact: true })).toHaveCount(1);
 		await expect(page.locator(".ael-cp-script ol")).toHaveCSS("list-style-type", "decimal");
+	});
+
+	test(`an analysis leaves Apify out where the person says so, and while its credit is used up (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const done = await research(page, { website: "https://homes.com", offered: ["Selling homes"], chosen: ["Selling homes"], campaigns: true });
+		await openPlan(page, theme, { edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null });
+		const form = page.locator("[data-plan-research]");
+		const reading = form.getByLabel("Read posts with Apify");
+		await expect(reading).toBeChecked();
+		await expect(form).toContainText("Posts are read with your own Apify key. Apify charges your account for it, about $0.42 at most.");
+		await reading.uncheck();
+		await expect(form).toContainText("The plan is then made from the pages Claude can open, without the view counts of most posts.");
+		await expect(form).not.toContainText("$0.42");
+		await reads(page, `plan-without-apify-${theme}`);
+		await form.getByRole("button", { name: "Run the analysis" }).click();
+		await expect.poll(() => done.steps).toEqual(["accounts", "study", "campaigns", "plan"]);
+		expect([...new Set(done.apify)]).toEqual([false]);
+		await expect(form.getByRole("status")).toContainText("The analysis is done.");
+		// Used up: nothing to tick, and it says from when there is new credit. What they buy in another tab is there when they come back.
+		const until = "2027-01-24T20:00:00Z";
+		Object.assign(done.state, { credit: { over: true, enough: false, until } });
+		await form.getByRole("button", { name: "Save", exact: true }).click();
+		await expect(form).toContainText("The Apify credit is used up. New credit comes on Jan 24, 2027. Until then the plan is made without reading posts.");
+		await expect(reading).toHaveCount(0);
+		Object.assign(done.state, { credit: { over: false, enough: true, until } });
+		await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+		await expect(reading).toBeVisible();
+	});
+
+	test(`what is new since a plan was made is added to it, and the plan is not made again (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const done = await research(page, { website: "https://homes.com", madeAt: "2026-12-29T10:00:00Z", offered: ["Selling homes"], chosen: ["Selling homes"], campaigns: true, adds: true });
+		await openPlan(page, theme, { edit: true, mine: true, signedIn: true, build: true, hasPipeline: false, client: null });
+		const adds = page.locator("[data-plan-adds]");
+		await expect(adds).toContainText("Adding them changes nothing that is in the plan already");
+		await reads(page, `plan-adds-${theme}`);
+		await adds.getByRole("button", { name: "Add what is new" }).click();
+		await expect.poll(() => done.steps).toEqual(["campaigns", "ways"]);
+		await expect(page.locator("[data-plan-research]").getByRole("status")).toContainText("Added. The rest of the plan is as it was.");
+		await expect(adds).toHaveCount(0);
+		// It is offered again once there are newer campaigns, and not to somebody without a key to pay for it with.
+		const save = page.locator("[data-plan-research]").getByRole("button", { name: "Save", exact: true });
+		Object.assign(done.state, { adds: true });
+		await save.click();
+		await expect(adds).toBeVisible();
+		Object.assign(done.state, { claude: null });
+		await save.click();
+		await expect(adds).toHaveCount(0);
 	});
 
 	test(`a free plan can be made once more for another direction, and not for the same (${theme})`, async ({ page }) => {
@@ -1485,20 +1552,23 @@ for (const theme of ["light", "dark"] as const) {
 	test(`a plan shows the posts, the ideas with how the app helps, what is sold, and what each way of earning brings, past axe (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);
-		const pack = (name: string, amount: string, summary: string) => ({ name, amount, summary, currency: "USD", monthly: true, setupFee: null, path: `/buy/${amount}` });
+		const pack = (name: string, amount: string, summary: string) => ({ id: `product-${amount}`, linkName: amount, listed: true, name, amount, summary, currency: "USD", monthly: true, setupFee: null, path: `/buy/${amount}` });
 		const packages = [
 			pack("Posting", "500", "We post for you on your main accounts."),
 			pack("Posting and fan pages", "1000", "Posting on your main accounts, and clips of your own content on up to 5 fan pages on each of up to 5 platforms."),
 			pack("Posting, fan pages and ads", "2000", "Everything in Posting, fan pages that we run, and management of up to $3,000 a month in ads. The ad budget is paid separately."),
 		];
 		const watch = [{ platform: "instagram", name: "NYC Homes", profileUrl: "https://www.instagram.com/nychomes", style: "Price first", lastPostOn: "2026-12-20", why: "Openings.", usualViews: 21_400 }];
-		const found = { research: { ...RESEARCH, report: { ...REPORT, watch } }, packages, goals: ["sell-products", "monetize-social"] };
+		const ways = [{ way: "own", why: "A long talk of yours is online." }, { way: "campaigns", why: "One campaign is about homes." }, { way: "create", why: "" }];
+		const recordings = [{ title: "Buying a first home", url: "https://podcast.example/1", minutes: 48, publishedOn: "2026-11-02", show: "The Homes Show", about: "What closing costs." }];
+		const campaigns = [{ id: "c1", url: "https://campaigns.example/tiny-homes", title: "Tiny homes", brand: "Homes Inc", about: "", imageUrl: "", takes: ["clips", "new"], platforms: ["instagram", "tiktok"], payModel: "views", payMin: 1.5, payMax: null, budgetLeft: 4200, currency: "USD", apply: true, endsOn: "2027-02-28", readAt: "2026-12-31T12:00:00Z", why: "Your followers look at homes." }];
+		const found = { research: { ...RESEARCH, campaigns, report: { ...REPORT, watch, ways, recordings } }, packages, goals: ["sell-products", "monetize-social"] };
 		// The starter: no page saved, so the site's own products and nobody's sales copy.
 		await openPlan(page, theme, found);
-		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Content plan for Jane Homes");
+		await expect(page.getByRole("heading", { level: 1 })).toHaveText("Jane Homes");
 		await expect(page.getByText("9.6× this account's usual")).toBeVisible();
 		await expect(page.getByText("Action Editor writes the captions from what you say")).toHaveCount(2);
-		await expect(page.getByRole("link", { name: "Sign up: Posting", exact: true })).toHaveAttribute("href", "/buy/500");
+		await expect(page.getByRole("link", { name: "Sign up: Posting", exact: true })).toHaveAttribute("href", `/buy/500?plan=${NAME}`);
 		await expect(page.getByText("$1,000")).toBeVisible();
 		await expect(page.getByRole("link", { name: "NYC Homes" })).toBeVisible();
 		await expect(page.getByText("No profile was given for: Facebook, TikTok, YouTube, LinkedIn.")).toBeVisible();
@@ -1508,6 +1578,20 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(block("What only you can do").getByRole("listitem")).toHaveText(PLAN.todo);
 		await expect(block("What only you can do").getByRole("list")).toHaveCSS("list-style-type", "decimal");
 		await expect(page.getByText("usually 21K views a post")).toBeVisible();
+		// The ways to post more, the best fit first, each with what there is to begin with.
+		const uses = block("How to post more with Action Editor");
+		await expect(uses.getByRole("heading", { level: 3 })).toHaveText(["Clip your own recordings", "Clip other people's content and get paid", "Make new videos without filming"]);
+		await expect(uses.getByText("Best fit for you", { exact: true })).toHaveCount(1);
+		await expect(uses.locator('[data-way="own"]')).toContainText("Best fit for you");
+		await expect(uses.getByRole("link", { name: "Buying a first home" })).toHaveAttribute("href", "https://podcast.example/1");
+		await expect(uses).toContainText("48 minutes · Nov 2, 2026 · you were a guest on The Homes Show, so ask them first");
+		await expect(uses.getByRole("link", { name: "Tiny homes" })).toHaveAttribute("href", "https://campaigns.example/tiny-homes");
+		await expect(uses).toContainText("$1.50 for 1,000 views");
+		await expect(uses).toContainText("takes clips and new videos · $4,200 of the budget left · ends Feb 28, 2027 · you apply first");
+		await expect(uses).toContainText("Say in each of these posts that it is paid.");
+		// Who made it, and what to do about a mistake.
+		await expect(page.getByText("This plan was compiled by AI and may or may not have been reviewed by a human yet.")).toBeVisible();
+		await expect(page.getByText("If you notice something, comment on the plan.")).toBeVisible();
 		await page.getByText("How it is built").click();
 		await expect(page.getByText(BUILT.opening)).toBeVisible();
 		await reads(page, `plan-starter-${theme}`);
@@ -1517,8 +1601,8 @@ for (const theme of ["light", "dark"] as const) {
 		expect(scheme).toBe("light");
 		expect((await looks("[data-plan-light]"))[1]).toBe(ink);
 		expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--gray-12").trim() === getComputedStyle(document.querySelector("[data-plan-light]") as Element).getPropertyValue("--gray-12").trim())).toBe(theme === "light");
-		// Pages that Claude could not read are not shown as reviewed.
-		await expect(page.getByText("tiktok.com/@janehomes")).toHaveCount(0);
+		// A page that Claude could not read is named as one it did not check, and not shown as reviewed.
+		await expect(page.getByText("tiktok.com/@janehomes")).toHaveText("Not checked, because they could not be opened: tiktok.com/@janehomes.");
 		// The calculator opens with what the plan's goals earn by.
 		for (const [way, on] of [["Products", true], ["Services", false], ["Paid per lead", false], ["Paid for views", true], ["Newsletter ads", true]] as const) await expect(page.getByLabel(way, { exact: true })).toBeChecked({ checked: on });
 
@@ -1535,38 +1619,39 @@ for (const theme of ["light", "dark"] as const) {
 		await expect(page.getByRole("heading", { level: 1 })).toHaveText("What Jane Homes should post");
 		await expect(page.getByText("$500")).toBeVisible();
 		await expect(page.getByText("$1", { exact: true })).toHaveCount(0);
-		await expect(page.getByRole("link", { name: "Start: Posting plan" })).toHaveAttribute("href", "/buy/500");
+		await expect(page.getByRole("link", { name: "Start: Posting plan" })).toHaveAttribute("href", `/buy/500?plan=${NAME}`);
 		await page.getByText("Change the assumptions").click();
 		await page.getByLabel("Views of a post on an account you have").fill("1000");
 		const row = (name: RegExp) => page.getByRole("row", { name }).getByRole("cell");
 		const views = row(/^Views/);
-		await expect(views).toHaveText(["13,000", "16,900"]);
+		// The plan's posts come on top of theirs.
+		await expect(views).toHaveText(["13,000", "29,900"]);
 		await expect(page.getByLabel("Ads a month")).toHaveValue("0");
 		await page.getByLabel("Fan pages", { exact: true }).first().check();
-		// 13 posts a month: the account they have at 1,000, 3 new ones and 20 pages at 100, and $2,000 of ads at $20 for 1,000.
-		await expect(views).toHaveText(["13,000", "142,900"]);
+		// 13 posts a month more: the account they have at 1,000, 3 new ones and 20 pages at 100, and $2,000 of ads at $20 for 1,000.
+		await expect(views).toHaveText(["13,000", "155,900"]);
 		await page.getByRole("slider", { name: "Ads a month" }).fill("0");
-		await expect(views).toHaveText(["13,000", "42,900"]);
+		await expect(views).toHaveText(["13,000", "55,900"]);
 		// Each way of earning asks for its own numbers, and they are added up.
 		await expect(page.getByRole("row", { name: /^From/ })).toHaveCount(0);
 		await page.getByLabel("Services", { exact: true }).uncheck();
 		await page.getByLabel("Paid per lead", { exact: true }).check();
 		await page.getByLabel("Pay for one lead or sign-up (USD)").fill("5");
-		await expect(row(/^From leads/)).toHaveText(["$65.00", "$215"]);
+		await expect(row(/^From leads/)).toHaveText(["$65.00", "$280"]);
 		await page.getByLabel("Paid for views", { exact: true }).check();
 		await page.getByLabel("Pay for 1,000 views of your posts (USD)").fill("2");
-		await expect(row(/^From views/)).toHaveText(["$26.00", "$85.80"]);
+		await expect(row(/^From views/)).toHaveText(["$26.00", "$112"]);
 		await page.getByLabel("Newsletter ads", { exact: true }).check();
 		await page.getByLabel("Visitors who join your newsletter (%)").fill("10");
 		await page.getByLabel("Emails you send a month").fill("4");
 		await page.getByLabel("Ad pay for each email, per subscriber (USD)").fill("0.05");
-		await expect(row(/^New subscribers/)).toHaveText(["13", "43"]);
-		await expect(row(/^From new subscribers/)).toHaveText(["$2.60", "$8.58"]);
+		await expect(row(/^New subscribers/)).toHaveText(["13", "56"]);
+		await expect(row(/^From new subscribers/)).toHaveText(["$2.60", "$11.18"]);
 		await page.getByLabel("Products", { exact: true }).check();
 		await page.getByLabel("Visitors who buy (%)").fill("1");
 		await page.getByLabel("Average order (USD)").fill("40");
-		await expect(row(/^From products/)).toHaveText(["$52.00", "$172"]);
-		await expect(row(/^In all/)).toHaveText(["$146", "$480"]);
+		await expect(row(/^From products/)).toHaveText(["$52.00", "$224"]);
+		await expect(row(/^In all/)).toHaveText(["$146", "$626"]);
 		if (process.env.SHOTS) {
 			await page.setViewportSize({ width: 1100, height: 900 });
 			await page.screenshot({ path: `${process.env.SHOTS}/shared-wide-${theme}.png`, fullPage: true });
@@ -1575,6 +1660,112 @@ for (const theme of ["light", "dark"] as const) {
 		await reads(page, `shared-${theme}`);
 	});
 }
+
+const SETUP = "00000000-0000-4000-8000-0000000000f1";
+const OFFER = { id: SETUP, name: "Set-up", amount: "97.00", currency: "USD", monthly: false };
+const AFTER = { text: "It comes with one call. Pick a time that suits you.", link: "https://calls.example/book", label: "Book your call" };
+/** Expects these headings of a plan in this order, whatever stands between them. */
+async function inOrder(page: Page, names: string[]): Promise<void> {
+	await expect.poll(async () => (await page.getByRole("heading", { level: 2 }).allInnerTexts()).filter((h) => names.includes(h))).toEqual(names);
+}
+
+for (const theme of ["light", "dark"] as const) {
+	test(`a plan is a story for somebody new and starts with what waits for a client, and its people say which it is (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const sent: unknown[] = [];
+		await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/page`, (route) => {
+			sent.push(route.request().postDataJSON());
+			return route.fulfill(json({ blocks: null }));
+		});
+		const terms = { stage: null, paid: null, hide: [] };
+		const packages = [{ ...OFFER, id: "product-500", linkName: "500", listed: true, name: "Posting", amount: "500", summary: "We post for you.", monthly: true, setupFee: null, path: "/buy/500" }];
+		const research = { ...RESEARCH, report: { ...REPORT, ways: [{ way: "create", why: "" }] } };
+		const seen = { edit: true, mine: true, owner: true, signedIn: true, research, packages, stage: "new", deal: { terms, usual: "new", facts: [], products: null } };
+		const next = { ...seen, stage: "client", deal: { terms, usual: "client", facts: [{ what: "bought", name: "Set-up", at: "2026-12-30T10:00:00Z" }], products: [OFFER, { ...OFFER, id: "product-500", name: "Posting", amount: "500.00", monthly: true }] } };
+		await page.route(`${HARNESS_ORIGIN}/plan-page`, (route) => route.fulfill(json(planData(next).found)));
+		await openPlan(page, theme, seen);
+		await inOrder(page, ["Your pages today", "How to post more with Action Editor", "What to post next", "Want it done for you?", "Top posts in your market", "What only you can do"]);
+
+		await page.getByRole("button", { name: "Who it is for" }).click();
+		const deal = page.locator("[data-plan-deal]");
+		const who = deal.getByLabel("This page is for");
+		await expect(who).toHaveValue("");
+		// What was paid for elsewhere is the site owner's to say.
+		await expect(deal.getByLabel("Paid outside this site")).toHaveCount(0);
+		await expect(deal.getByRole("listitem")).toHaveCount(0);
+		await reads(page, `plan-deal-${theme}`);
+		await who.selectOption({ index: 2 });
+		await expect(deal.getByRole("status")).toHaveText("Saved.");
+		await expect(deal.getByRole("listitem")).toHaveText("Set-up: bought here on Dec 30, 2026");
+		await inOrder(page, ["What only you can do", "What to post next", "How to post more with Action Editor", "Your pages today", "Top posts in your market", "Want us to do more?"]);
+		await deal.getByLabel("Paid outside this site").selectOption({ label: "Posting, $500.00 a month" });
+		await expect.poll(() => sent).toEqual([{ stage: "client" }, { paid: "product-500" }]);
+		await reads(page, `plan-deal-owner-${theme}`);
+	});
+
+	test(`a product bought from a plan says what comes next and leads back to the plan (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const told: unknown[] = [];
+		await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/buy`, (route) => {
+			told.push(route.request().postDataJSON());
+			return route.fulfill({ status: 204 });
+		});
+		const product = { ...OFFER, productId: `access_${SETUP}`, summary: "A call and our training.", billing: "one_time", setupFee: null, unlocks: ["training"] };
+		const data = { product, canBuy: true, includes: [{ kind: "training" }], held: false, next: true, after: null, signedIn: false, email: null, claimPath: null };
+		const open = (over: object) => page.evaluate(([t, d]) => window.__onboarding.mountBuy(t, `/buy/${d.product.productId.slice(7)}?plan=jane-homes`, d as never), [theme, { ...data, ...over }] as const);
+		await page.addStyleTag({ content: css });
+		await addSpecBundle(page, bundle);
+		await open({});
+		// The plan is kept through signing in.
+		await expect(page.getByRole("link", { name: "Continue to payment" })).toHaveAttribute("href", new RegExp(encodeURIComponent(`/buy/${SETUP}?pay=1&plan=${NAME}`)));
+		await expect(page.getByText("Right after you pay, we email you what to do next.")).toBeVisible();
+
+		await open({ signedIn: true, email: "jane@homes.example" });
+		await page.evaluate(() => window.addEventListener("ec:open-checkout", (e) => document.body.setAttribute("data-opened", (e as CustomEvent).detail.productId)));
+		await page.getByRole("button", { name: "Pay $97.00" }).click();
+		await expect(page.locator("body")).toHaveAttribute("data-opened", `access_${SETUP}`);
+		await expect.poll(() => told).toEqual([{ product: SETUP, move: false }]);
+		await reads(page, `buy-${theme}`);
+
+		await page.route(`${HARNESS_ORIGIN}/buy-page`, (route) => route.fulfill(json({ ...data, signedIn: true, held: true, after: AFTER })));
+		await page.evaluate(() => window.dispatchEvent(new CustomEvent("ec:entitlements-changed")));
+		await expect(page.getByRole("status")).toContainText(AFTER.text);
+		await expect(page.getByRole("link", { name: AFTER.label })).toHaveAttribute("href", AFTER.link);
+		await expect(page.getByRole("link", { name: "Back to your plan" })).toHaveAttribute("href", `/plan/${NAME}`);
+		await expect(page.getByRole("button", { name: /^Pay/ })).toHaveCount(0);
+		await reads(page, `bought-${theme}`);
+	});
+}
+
+test("somebody on their way to buy something is shown no newsletter box, and nothing is said for them", async ({ page }) => {
+	await gotoHarness(page);
+	const asked: string[] = [];
+	const sent: Array<Record<string, unknown>> = [];
+	await page.route(`${HARNESS_ORIGIN}/api/auth/**`, (route) => {
+		const path = new URL(route.request().url()).pathname;
+		if (path.endsWith("/newsletter-choice")) asked.push(path);
+		else sent.push(route.request().postDataJSON());
+		return route.fulfill(json({ ask: true, ok: true }));
+	});
+	await addSpecBundle(page, bundle);
+	const signIn = async (next: string) => {
+		await page.evaluate((path) => window.__onboarding.mountBuy("light", path, null), next);
+		await page.getByLabel("Email", { exact: false }).first().fill("jane@homes.example");
+	};
+	const box = page.getByRole("checkbox");
+	await signIn("/app");
+	await expect(box).toBeVisible();
+	await expect(box).not.toBeChecked();
+	expect(asked).toHaveLength(1);
+	await signIn(`/buy/${SETUP}?pay=1&plan=${NAME}`);
+	await page.keyboard.press("Enter");
+	await expect.poll(() => sent.length).toBe(1);
+	expect(sent[0]).toMatchObject({ email: "jane@homes.example", updates: false });
+	await expect(box).toHaveCount(0);
+	expect(asked).toHaveLength(1);
+});
 
 test("an address without a plan can be started without an account, and says what signing up is good for", async ({ page }) => {
 	await page.setViewportSize({ width: 375, height: 800 });

@@ -1,4 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
+import type { Refused } from "@/lib/business/client-plan";
 import { changeResearch, type ResearchChange, researchState } from "@/lib/business/client-plan-store";
 import { openPlan } from "@/lib/pages/plan-access";
 import { SiteAiError } from "@/lib/site-ai";
@@ -9,22 +10,24 @@ type Context = { params: Promise<{ planId: string }> };
 async function handle(request: AppRequest, { params }: Context, change?: ResearchChange): Promise<Response> {
 	const open = await openPlan(request, (await params).planId, "edit");
 	if (open instanceof Response) return open;
+	let refused: Refused | undefined;
 	try {
-		if (change) await changeResearch(open.db, open.page.id, change);
+		if (change) refused = await changeResearch(open.db, open.page.id, change);
 	} catch (err) {
 		if (err instanceof SiteAiError) return Response.json({ error: "Not a valid value.", problem: err.message }, { status: err.status });
 		throw err;
 	}
-	return Response.json(await researchState(open.db, open.viewer, open.page.id));
+	return Response.json({ ...(await researchState(open.db, open.viewer, open.page.id)), refused });
 }
 
 /**
  * What the research on a plan page starts from (lib/business/client-plan.ts).
  *
  * GET → ResearchState
- * PATCH { website?, accounts?, goals?, industry?, area? } → ResearchState
+ * PATCH { website?, accounts?, goals?, chosen?, words?, industry?, area? } → ResearchState with `refused`:
+ * the addresses it could not take, while the rest is kept. `accounts`: profiles and other public pages.
  *
- * A refused value answers 400 with `problem`: website, accounts, industry or area.
+ * Another value that is not one answers 400 with `problem`: industry or area.
  */
 export const GET = (request: AppRequest, context: Context) => handle(request, context);
 

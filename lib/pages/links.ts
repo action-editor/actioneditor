@@ -9,12 +9,34 @@
  * (textSegments). Anything else, HTML included, is shown as typed.
  */
 
-import { safeEmail, safeHref } from "./fields";
+import { blockLinked, safeEmail, safeHref } from "./fields";
+import type { PageBlock, PageJson } from "./types";
 
 export interface TextPart {
 	text: string;
 	bold?: boolean;
 	href?: string;
+}
+
+/**
+ * The blocks of a page its own buttons lead to, by what each has after "#": the first block of that type or,
+ * without one, the block with that id. A word that names nothing on the page is left out.
+ */
+export function linkedBlocks(blocks: readonly PageBlock[]): Map<string, string> {
+	const words = new Set<string>();
+	const look = (value: PageJson): void => {
+		if (typeof value === "string") {
+			const word = blockLinked(value);
+			if (word) words.add(word);
+		} else if (value && typeof value === "object") Object.values(value).forEach(look);
+	};
+	for (const block of blocks) look(block.props);
+	return new Map(
+		[...words].flatMap((word) => {
+			const block = blocks.find((b) => b.type === word) ?? blocks.find((b) => b.id === word);
+			return block ? [[word, block.id] as const] : [];
+		}),
+	);
 }
 
 /** Endings an address written without https:// is recognized by: "file.js" and "e.g." stay words. */

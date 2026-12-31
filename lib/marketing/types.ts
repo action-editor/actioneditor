@@ -35,8 +35,10 @@ export type MarketingEvent =
 			/** The person said yes or no to the newsletter (sign-in box, Settings). */
 			type: "newsletter";
 			optIn: boolean;
-			/** Where they said it, for attribution (`app`, `settings`). */
+			/** Where they said it, for attribution (`app`, `settings`, `purchase`). */
 			source: string;
+			/** It came with something they bought: its thank-you is their welcome, and somebody who had left the list stays off it. */
+			bought?: boolean;
 	  }
 	| {
 			/** The person said what they want from the app, or changed it. A list keeps a `goal:<id>` tag for each. */
@@ -65,6 +67,13 @@ export type MarketingEvent =
 			/** A payment for a plan. `planKey` is `STARTER` or `TEAM`; a retired product sends its old key (`CREATOR_AI`, `CONTENT_REWARDS`). */
 			type: "paid";
 			planKey: string;
+	  }
+	| {
+			/** They bought a product (lib/payments/after-purchase.ts). `fields`: what its thank-you email says. A provider that has a sequence for it starts that and reports `enrolled`. */
+			type: "purchase";
+			fields: ReadonlyArray<{ name: string; value: string }>;
+			/** As for goals. */
+			newsletter: boolean;
 	  }
 	| {
 			/** A lifetime licence went on the account (lib/plan/lifetime.ts). `source` is the seller. */

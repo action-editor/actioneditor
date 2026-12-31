@@ -99,6 +99,21 @@ export function estimateMonth(i: EstimateInput): Estimate {
 	};
 }
 
+/** Two months in one: what someone posts now, and what a plan adds to it. */
+export function together(a: Estimate, b: Estimate): Estimate {
+	const sum = (key: Exclude<keyof Estimate, "income">) => a[key] + b[key];
+	return {
+		posts: sum("posts"),
+		views: sum("views"),
+		visits: sum("visits"),
+		orders: sum("orders"),
+		leads: sum("leads"),
+		sales: sum("sales"),
+		subscribers: sum("subscribers"),
+		income: Object.fromEntries(WAYS.map((way) => [way, a.income[way] + b.income[way]])) as Record<Way, number>,
+	};
+}
+
 const GOAL_WAYS: Partial<Record<Goal, readonly Way[]>> = { "sell-products": ["products"], "sell-services": ["services"], "get-leads": ["leads"], "monetize-social": ["views", "newsletter"] };
 
 /** The ways a calculator opens with: those of the plan's goals, else those its owner gave a price, else sales to leads. */

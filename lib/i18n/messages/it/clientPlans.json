@@ -8,11 +8,16 @@
 	"apifyShared": "I post vengono letti con una chiave Apify che qualcuno ha condiviso con te. È quella persona a pagare Apify, circa {usd} al massimo.",
 	"firstReading": "La prima lettura dei tuoi post la paga questo sito.",
 	"needClaude": "Per avviare un'analisi, aggiungi la tua chiave Claude in <keys>Impostazioni → Chiavi</keys>.",
-	"needApify": "Per includere i post con le loro visualizzazioni, aggiungi anche la tua chiave Apify in <keys>Impostazioni → Chiavi</keys>.",
+	"needApify": "Il piano si può fare anche senza Apify. Per includere i post con le loro visualizzazioni, aggiungi la tua chiave Apify in <keys>Impostazioni → Chiavi</keys>.",
 	"needApifyMarket": "Per includere i post di altri account con le loro visualizzazioni, aggiungi anche la tua chiave Apify in <keys>Impostazioni → Chiavi</keys>.",
+	"withApify": "Leggi i post con Apify",
+	"withoutApify": "Il piano viene allora fatto dalle pagine che Claude può aprire, senza le visualizzazioni della maggior parte dei post.",
+	"creditUsed": "Il credito Apify è esaurito. Il nuovo credito arriva il {date}.",
+	"creditWithout": "Fino ad allora il piano viene fatto senza leggere i post.",
+	"creditLow": "Il credito rimasto potrebbe non bastare per leggere tutti gli account. Il nuovo credito arriva il {date}.",
 	"website": "Sito web",
-	"accounts": "Profili social",
-	"accountsAbout": "Un indirizzo per riga, al massimo {max}.",
+	"accounts": "Profili social e altre pagine pubbliche",
+	"accountsAbout": "Un indirizzo per riga: fino a {max} profili e fino a {pages} altre pagine che parlano dell'attività, come le sue recensioni o un podcast.",
 	"directions": "Di cosa devono parlare i video?",
 	"directionsAbout": "Claude ha trovato questi sulle pagine. Scegline uno, o {max} al massimo.",
 	"directionWords": "Con parole tue (facoltativo)",
@@ -25,7 +30,6 @@
 	"save": "Salva",
 	"problems": {
 		"website": "Questo non è l'indirizzo di un sito web. Prova con uno come example.com.",
-		"accounts": "Uno dei profili non è l'indirizzo di un profilo social.",
 		"industry": "Claude non è riuscito a capire di cosa si tratta. Dillo con parole tue.",
 		"area": "Scegli un luogo dall'elenco.",
 		"pages": "Aggiungi un sito web o almeno un profilo.",
@@ -33,19 +37,26 @@
 		"used": "Hai già usato la tua analisi gratuita.",
 		"same": "Scegli prima qualcos'altro: l'analisi gratuita è per un nuovo argomento."
 	},
+	"refused": "Questi indirizzi non si possono usare: {lines}. Scrivi l'indirizzo completo di un profilo o di una pagina pubblica, al massimo {max} profili e {pages} altre pagine. Correggili o toglili.",
+	"restSaved": "Il resto è salvato.",
 	"make": "Avvia l'analisi",
 	"update": "Rifalla",
+	"add": "Aggiungi le novità",
+	"addAbout": "Nuovo da quando è stato fatto questo piano: quali modi di usare questa app si adattano meglio all'attività, sue registrazioni da tagliare in clip e campagne che pagano per le clip. Aggiungerli non cambia nulla di ciò che è già nel piano e costa molto meno che rifarlo.",
 	"steps": {
 		"accounts": "Passo {n} di {total}: ricerca dei migliori account del settore. Tieni aperta questa pagina.",
+		"campaigns": "Passo {n} di {total}: ricerca di campagne che pagano per le clip in questo settore. Tieni aperta questa pagina.",
 		"search": "Passo {n} di {total}: ricerca dei post più visti del settore. Tieni aperta questa pagina.",
 		"posts": "Passo {n} di {total}: lettura dei post. Tieni aperta questa pagina.",
 		"market": "Passo {n} di {total}: lettura dei post di altri account del settore. Tieni aperta questa pagina.",
 		"study": "Passo {n} di {total}: analisi dei tipi di post che funzionano. Tieni aperta questa pagina.",
 		"plan": "Passo {n} di {total}: Claude la sta scrivendo. Può richiedere cinque minuti.",
-		"business": "Passo {n} di {total}: lettura delle pagine per capire di cosa parlano. Tieni aperta questa pagina."
+		"business": "Passo {n} di {total}: lettura delle pagine per capire di cosa parlano. Tieni aperta questa pagina.",
+		"ways": "Passo {n} di {total}: ricerca di registrazioni da tagliare e di ciò che si adatta meglio a questa attività. Tieni aperta questa pagina."
 	},
 	"skipped": {
 		"accounts": "Non sono stati cercati nuovi account di punta.",
+		"campaigns": "Le campagne che pagano per le clip non sono state cercate.",
 		"search": "I post più visti non sono stati cercati.",
 		"posts": "I post non sono stati riletti.",
 		"market": "I post degli altri account non sono stati riletti.",
@@ -62,21 +73,22 @@
 		"any": "{site} taglia il video, aggiunge i sottotitoli e programma il post."
 	},
 	"page": {
-		"title": "Piano di contenuti per {name}",
+		"title": "{name}",
 		"madeOn": "Aggiornato il {date}",
 		"todo": "Quello che puoi fare solo tu",
 		"own": "I tuoi post andati meglio",
-		"ownAbout": "Ognuno è confrontato con il solito di quell'account.",
+		"ownAbout": "Prima i migliori. Quando si sa, ognuno indica com'è andato rispetto al solito di quell'account.",
 		"kinds": "Quali tipi di post funzionano",
 		"kindsAbout": "Cosa ottiene di solito un post di ogni tipo, rispetto al solito del suo account. Un tipo compare da cinque post in su.",
 		"market": "I migliori post del tuo mercato",
-		"marketAbout": "Post pubblici di account del tuo settore andati meglio, rispetto al solito di ogni account.",
+		"marketAbout": "Post pubblici di account del tuo settore andati meglio.",
 		"ideas": "Cosa pubblicare ora",
 		"ideasAbout": "Ogni idea ha una prima frase, un modo per girarla e come aiuta {site}.",
 		"packages": "Vuoi che lo facciamo noi?",
 		"packagesAbout": "Scegli un piano.",
 		"choose": "Iscriviti",
-		"note": "I numeri dei post sono pubblici e sono stati letti il {date} o prima. Claude, un'IA di Anthropic, ha scritto il piano da pagine pubbliche: controllalo prima di girare.",
+		"note": "I numeri dei post sono pubblici e sono stati letti il {date} o prima. Questo piano è stato preparato da un'IA e potrebbe non essere ancora stato rivisto da una persona. Può contenere imprecisioni, sviste o errori.",
+		"noteTell": "{how, select, comment {Se noti qualcosa, commenta il piano.} email {Se noti qualcosa, scrivici a {email}.} other {Se noti qualcosa, commenta il piano o scrivici a {email}.}}",
 		"missingTitle": "Questo piano non è disponibile",
 		"missing": "Il link è stato disattivato o l'indirizzo è incompleto. Chiedi a chi te lo ha mandato.",
 		"accounts": "Le tue pagine oggi",
@@ -90,8 +102,14 @@
 		"review": {
 			"there": "Cosa c'è",
 			"works": "Cosa funziona",
-			"fix": "Cosa sistemare"
+			"fix": "Merita un'occhiata"
 		},
+		"state": {
+			"gone": "A questo indirizzo non è stato trovato nessun profilo. Forse vale la pena controllare il link.",
+			"closed": "Qui non sono stati trovati post pubblici. Se l'account è privato, chi lo visita non vede quello che pubblichi.",
+			"quiet": "Il post più recente visto qui è del {date}."
+		},
+		"notOpened": "Non controllate, perché non è stato possibile aprirle: {pages}.",
 		"missingPlaces": "Nessun profilo indicato per: {places}.",
 		"lastPost": "ultimo post visto il {date}",
 		"clips": "Video e clip da approvare",
@@ -99,8 +117,54 @@
 		"calendar": "Calendario",
 		"links": "Link per noi",
 		"linksAbout": "Riprese, foto o una pagina da farci conoscere: aggiungi qui il link.",
-		"estimate": "Cosa potrebbero portare più post",
-		"estimateAbout": "Cambia qualsiasi numero per adattarlo alla tua attività.",
+		"estimate": "Cosa potrebbe portare pubblicare di più",
+		"estimateAbout": "Con più post in più posti, più persone possono vederti. Più visualizzazioni portano probabilmente più visite al tuo sito web e, con loro, più contatti e vendite. Cambia qualsiasi numero per adattarlo alla tua attività.",
+		"ways": {
+			"title": "Come pubblicare di più con {site}",
+			"about": "Prima viene quello più adatto a te.",
+			"best": "Il più adatto a te",
+			"own": {
+				"title": "Crea clip dalle tue registrazioni",
+				"text": "{site} trova in una registrazione lunga i momenti che vale la pena pubblicare, li taglia in video brevi e aggiunge i sottotitoli."
+			},
+			"campaigns": {
+				"title": "Crea clip dai contenuti di altri e fatti pagare",
+				"titleNew": "Crea video per campagne che pagano",
+				"text": "Marchi e creator pagano per i post su quello che fanno: clip dei loro video o video nuovi, come indica ogni scheda. Creali in {site}, pubblicali sulle tue pagine e consegna il link di ogni post sulla pagina della campagna. Hai più cose da pubblicare e i post accettati vengono pagati."
+			},
+			"takes": {
+				"clips": "accetta clip",
+				"new": "accetta video nuovi",
+				"both": "accetta clip e video nuovi"
+			},
+			"create": {
+				"title": "Crea nuovi video senza filmare",
+				"text": "{site} trasforma un'idea in un video finito.",
+				"slideshow": "Video con immagini: ogni immagine sfuma nella successiva, una voce IA legge il testo e ogni parola si illumina nei sottotitoli mentre viene detta.",
+				"ai": "Immagini e clip video IA, create sul tuo account Hugging Face.",
+				"yours": "Le tue foto e clip in qualsiasi inquadratura, al posto di un'immagine IA."
+			},
+			"minutes": "{count, plural, one {# minuto} other {# minuti}}",
+			"guest": "eri ospite di {show}: chiedi prima il permesso",
+			"pay": {
+				"views": "{amount} per 1.000 visualizzazioni",
+				"post": "{amount} per ogni post accettato",
+				"pool": "{amount} da dividere tra i post migliori"
+			},
+			"upTo": "fino a {amount}",
+			"left": "{amount} di budget rimasto",
+			"ends": "termina il {date}",
+			"apply": "prima bisogna candidarsi",
+			"terms": "Come le mostrava {sites} il {date}. I budget finiscono, dal pagamento si tolgono le commissioni e valgono le condizioni sulla pagina di ogni campagna. In ognuno di questi post scrivi che è pagato."
+		},
+		"setup": {
+			"title": "Inizia con una chiamata di configurazione",
+			"about": "Lo configuriamo insieme a te, e il resto lo fai tu.",
+			"name": "Configurazione, community e formazione",
+			"call": "Una chiamata per configurare tutto insieme a te",
+			"community": "La nostra community",
+			"training": "La nostra formazione per creare clip"
+		},
 		"numbers": {
 			"title": "Numeri per settimana",
 			"about": "Cosa è stato pubblicato in sette giorni e che risultati ha avuto.",
@@ -122,6 +186,15 @@
 				"comments": "Commenti",
 				"shares": "Condivisioni"
 			}
+		},
+		"look": "Guarda cosa offriamo",
+		"packagesMore": "Vuoi che facciamo di più?",
+		"moreIdeas": "Mostra tutte le {count, number} idee",
+		"move": {
+			"ask": "Chiedi di passare a questo",
+			"about": "Non cambia nulla finché non ne abbiamo parlato con te.",
+			"asked": "Grazie. Ti contatteremo, e fino ad allora non cambia nulla.",
+			"failed": "Non ha funzionato. Riprova."
 		}
 	},
 	"estimate": {
@@ -144,6 +217,7 @@
 		"postsMonth": "Da <b>{before}</b> a <b>{after}</b> post al mese, contando ogni posto.",
 		"assumptions": "Cambia le ipotesi",
 		"known": "Sull'account che hai già si parte da quello che i tuoi post ottengono di solito. I posti nuovi partono più in basso.",
+		"counted": "Contato dai tuoi post delle ultime quattro settimane.",
 		"rates": {
 			"views": "Visualizzazioni di un post su un account che hai già",
 			"newViews": "Visualizzazioni di un post in un posto nuovo",
@@ -176,12 +250,14 @@
 			"views": "Dalle visualizzazioni",
 			"newsletter": "Dai nuovi iscritti",
 			"all": "In tutto"
-		}
+		},
+		"onTop": "In aggiunta a quello che pubblichi ora."
 	},
 	"goals": "Cosa devono portare i post?",
 	"saving": "Salvataggio…",
 	"saved": "Salvato.",
 	"made": "L'analisi è pronta.",
+	"added": "Aggiunto. Il resto del piano è rimasto com'era.",
 	"see": "Vedi il piano",
 	"scripts": {
 		"writing": "Claude sta scrivendo un copione per ogni idea. Tieni aperta questa pagina finché non sono pronti.",
@@ -302,6 +378,7 @@
 			"fromSite": "Dal mio sito web",
 			"fromSiteFor": "Scegli un’immagine dal mio sito web per l’inquadratura {n}",
 			"untilChosen": "Finché non ne scegli una, questa inquadratura usa un’immagine IA.",
+			"real": "Questa frase parla di qualcosa di reale che ti riguarda. Mostralo con una tua foto o clip: un'immagine IA mostrerebbe un'altra cosa.",
 			"opening": "Apertura del file…",
 			"startsAt": "Inizia al secondo {at} di {of}",
 			"partAcross": "Parte visibile, da sinistra a destra",

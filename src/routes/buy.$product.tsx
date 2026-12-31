@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { CheckoutPage, CheckoutPageMissing } from "@/components/checkout-page";
 import { checkoutPage } from "@/lib/access/checkout-page";
@@ -8,7 +8,7 @@ import "@/app/theme/marketing.css";
 /**
  * /buy/<link name or id>: one access product's checkout page, for links from
  * anywhere (lib/access/checkout-page.ts). `?ref=<code>` is an affiliate's
- * (proxy.ts keeps it).
+ * (proxy.ts keeps it), `?plan=<name>` the plan page it is bought from.
  */
 const getCheckoutPage = createServerFn({ method: "GET" })
 	.validator((data: { product: string }) => data)
@@ -32,5 +32,6 @@ export const Route = createFileRoute("/buy/$product")({
 
 function BuyPage() {
 	const data = Route.useLoaderData();
-	return data ? <CheckoutPage data={data} /> : <CheckoutPageMissing />;
+	const router = useRouter();
+	return data ? <CheckoutPage data={data} onPaid={() => void router.invalidate()} /> : <CheckoutPageMissing />;
 }

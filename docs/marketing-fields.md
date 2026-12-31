@@ -8,7 +8,7 @@ none (`lib/social/account-fields.ts`). Accounts others shared with them are left
 Both services drop a value whose field does not exist. Make the fields once:
 
 - **BeeHiiv** (needs `BEEHIIV_API_KEY` with `custom_fields:write`): `pnpm exec tsx scripts/beehiiv-fields.ts`
-  lists what is missing, `--yes` makes it. It makes the plan fields below too.
+  lists what is missing, `--yes` makes it. It makes the plan and purchase fields below too.
 - **HighLevel**: Settings → Custom Fields on the shared location → Add field, type Single line, object Contact. Use the
   names below exactly: HighLevel makes the key (`contact.instagram_profile`) from the name. The app
   does not ask for `locations/customFields.write`, which would make every customer connect again.
@@ -84,3 +84,28 @@ The steps, as the tab lists them:
 6. After both sides, **Enroll in automation**: a second automation that waits 12 hours and enrolls them in
    this one again. BeeHiiv has both steps but does not say that they may go round, so try it with a segment
    that holds only you.
+
+## A thank-you for a purchase (BeeHiiv)
+
+After the first payment for a product (/admin → Access), by any method, its buyer gets one email: thanks, what they
+bought, and what the owner wrote for that product under **After they buy**, such as a link to book a call
+(`lib/payments/after-purchase.ts`). Its fields:
+
+| Field | Holds |
+|---|---|
+| `purchase_name` | the product's name |
+| `purchase_note` | what to do next, in the owner's words; that it is on their account when there are none |
+| `purchase_link`, `purchase_link_label` | the owner's link and the words on its button; the buyer's account when there is none |
+
+The email to paste, with a preview for each product, is in /admin → Access, under **The thank-you email**.
+
+1. Make the fields (above).
+2. An automation with the trigger **Added by API** that people may enter again, with one email: a custom HTML block.
+3. Publish it, and put its `aut_…` id in /admin → Site → Newsletter.
+
+The site sends the same email itself where no automation is named, while the one named is not live, and to a buyer
+who is not on the list.
+
+**Who goes on the list.** Buying puts a person on the newsletter, without BeeHiiv's own welcome email. The payment
+sheet says so before they pay, and the sign-in form shows no newsletter box to somebody on their way to a checkout.
+Somebody who had left the list stays off it.

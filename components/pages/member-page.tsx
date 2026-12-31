@@ -11,7 +11,7 @@ import { GUEST_LANDING_CSS } from "@/components/guest-editor/guest-landing-css";
 import { guestSignInHref } from "@/lib/editor/session";
 import type { MemberVisitorView } from "@/lib/pages/member";
 import type { AppBlockData, AppViewLabels, BlockViewContext, PageBlock } from "@/lib/pages/types";
-import { BlockView } from "./block-views";
+import { BlockView, linkedOn } from "./block-views";
 import { PageViewBeacon } from "./page-view-beacon";
 import { ReportPage } from "./report-page";
 import { VisitorBlocks } from "./visitor-blocks";
@@ -92,7 +92,7 @@ export function MemberPage({
 		storylineGone: t("app.storylineGone"),
 		scene: (n) => t("app.scene", { n }),
 	};
-	const context: BlockViewContext = { signUpHref: guestSignInHref(), mcpUrl: "", app: { data: app, labels, handle, signedIn } };
+	const context: BlockViewContext = { signUpHref: guestSignInHref(), mcpUrl: "", app: { data: app, labels, handle, signedIn }, linked: linkedOn(blocks) };
 	return (
 		<Frame footer={draft || paused ? null : <ReportPage handle={handle} />}>
 			{draft || paused ? null : <PageViewBeacon handle={handle} />}

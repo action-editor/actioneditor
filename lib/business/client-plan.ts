@@ -7,8 +7,17 @@ import type { FormatId } from "@/lib/inspiration/format-taxonomy";
 import type { Goal } from "@/lib/onboarding/goals";
 import type { TypedAccount } from "@/lib/social/typed-accounts";
 import type { ContentPlan, KindScore, PlanIdea, PlanReview, RankedPost, Vote } from "./plan";
+import type { PickedCampaign, Recording, ShownCampaign, WayToUse } from "./plan-ways";
 
 export const MAX_CLIENT_ACCOUNTS = 8;
+/** Other public pages of a business that are read for its plan, such as its reviews. */
+export const MAX_CLIENT_PAGES = 4;
+
+/** How often a business posts: posts a week on each of its accounts that were read, and how many those are. */
+export interface Pace {
+	posts: number;
+	accounts: number;
+}
 
 /** An account in the market worth learning from, and why. */
 export interface WatchedAccount {
@@ -27,12 +36,15 @@ export interface ClientReport {
 	summary: string;
 	audience: string;
 	reviews: PlanReview[];
-	ideas: Array<Pick<PlanIdea, "opening" | "style" | "format" | "platform" | "why" | "sourceUrl" | "filmBy">>;
+	/** `facts`: what its video may state, from pages read when the plan was made; the script says nothing else as a fact. */
+	ideas: Array<Pick<PlanIdea, "opening" | "style" | "format" | "platform" | "why" | "sourceUrl" | "filmBy"> & { facts?: string }>;
 	rules: ContentPlan["rules"];
 	ownPosts: RankedPost[];
 	marketPosts: RankedPost[];
 	/** Addresses of the market's posts that teach nothing, such as family news: not shown when posts are read again either. */
 	offSubject?: string[];
+	/** Accounts of its industry that work with this business: not shown as others in its market, when posts are read again either. */
+	colleagues?: string[];
 	/** When the posts were read again after the report was made. */
 	postsAt?: string;
 	/** Missing from a report made before this was kept. */
@@ -43,6 +55,16 @@ export interface ClientReport {
 	kinds?: KindScore[];
 	/** What only the business's owner can do, the most pressing first. */
 	todo?: string[];
+	/** How this app can be used for what they are after, the best fit first; missing from a report made before this was kept, like the next three. */
+	ways?: WayToUse[];
+	/** Long recordings of theirs to cut, while the ways hold "own". */
+	recordings?: Recording[];
+	/** Campaigns that pay for clips their followers would watch, the best fit first. */
+	campaigns?: PickedCampaign[];
+	/** Null while none of their posts were read. */
+	pace?: Pace | null;
+	/** When the ways, recordings and campaigns were added to a plan that was there. */
+	waysAt?: string;
 }
 
 /** What the client's posts usually get: the middle of what their ranked posts are compared with; null when no post says. */
@@ -51,10 +73,30 @@ export function usualViews(posts: readonly RankedPost[]): number | null {
 	return usual.length ? Math.round(usual[Math.floor((usual.length - 1) / 2)]) : null;
 }
 
+/** The Apify credit posts are read with, where Apify says how it stands. */
+export interface Credit {
+	/** US dollars left; null for a key somebody shared, who alone is told. */
+	left: number | null;
+	/** As much is left as the work may use. */
+	enough: boolean;
+	/** Nothing can be read with what is left. */
+	over: boolean;
+	/** When there is new credit, ISO. */
+	until: string;
+}
+
+/** What of a change was not taken, while the rest is kept: whether its website, and which addresses, as they were typed. */
+export interface Refused {
+	website: boolean;
+	accounts: string[];
+}
+
 /** What a plan's research starts from, for whoever may edit the plan. */
 export interface ResearchState {
 	website: string;
 	accounts: TypedAccount[];
+	/** Their other public pages. */
+	pages: string[];
 	goals: Goal[];
 	/** What the videos can be about, as Claude found it on the business's own pages; empty before it looked. */
 	offered: string[];
@@ -77,13 +119,21 @@ export interface ResearchState {
 	firstReading: boolean;
 	/** About the most US dollars of their Apify credit an analysis uses now. */
 	usd: number;
+	/** Null without a key, and where Apify does not say. */
+	credit: Credit | null;
+	/** There are campaigns nobody looked through for its industry. */
+	campaigns: boolean;
+	/** The plan was made before the ways to use the app were, or before the newest campaigns: they can be added (ADD_STEPS). */
+	adds: boolean;
 	/** The key is one somebody shared with them, who pays for the work: beside `claude: "own"` and `hasApify`. */
 	shared: { claude: boolean; apify: boolean };
 }
 
-/** The work, a request each: none outlasts what the server gives one. */
-export const CLIENT_STEPS = ["business", "accounts", "search", "posts", "market", "study", "plan"] as const;
-export type ClientStep = (typeof CLIENT_STEPS)[number];
+/** The work, a request each: none outlasts what the server gives one. Their own posts are read before a market's: those matter most when credit runs out half way. */
+export const CLIENT_STEPS = ["business", "accounts", "posts", "search", "market", "study", "campaigns", "plan"] as const;
+/** What adds the ways to use the app, with recordings and campaigns, to a plan that is there. Everything else in it stays as it is. */
+export const ADD_STEPS = ["campaigns", "ways"] as const;
+export type ClientStep = (typeof CLIENT_STEPS)[number] | (typeof ADD_STEPS)[number];
 
 /** Of the directions Claude found, the most a plan is made for. */
 export const MAX_CHOSEN = 2;
@@ -92,9 +142,21 @@ export const MAX_WORDS = 200;
 /** There is more than one thing the videos can be about, and nobody said which. */
 export const needsDirection = (s: Pick<ResearchState, "offered" | "chosen" | "words">): boolean => s.offered.length > 1 && s.chosen.length === 0 && !s.words;
 
-/** The steps that are left to do. Claude looks once at what the videos can be about, and only Apify searches a market and reads posts. */
-export function stepsFor(state: Pick<ResearchState, "offered" | "hasApify" | "firstReading">): ClientStep[] {
-	const left: Partial<Record<ClientStep, boolean>> = { business: state.offered.length === 0, search: state.hasApify, posts: state.hasApify || state.firstReading, market: state.hasApify };
+/** Pure: whether posts can be read with Apify now: with credit of theirs, or the first time with the site's. */
+export const canRead = (s: Pick<ResearchState, "hasApify" | "firstReading" | "credit">): boolean => (s.hasApify && !s.credit?.over) || s.firstReading;
+
+/** Pure: the addresses typed in one box: a line each, or several with commas between them. A comma that is part of an address, as on a map, stays. */
+export const addressesIn = (typed: string): string[] =>
+	typed
+		.split(/\n|,(?=\s|https?:|(?:[\w-]+\.)+[a-z]{2,}\b)/i)
+		.map((a) => a.trim().replace(/,$/, ""))
+		.filter(Boolean);
+
+/** The steps that are left to do. Claude looks once at what the videos can be about, and once for each industry at the campaigns there are. Only Apify searches a market and reads posts; a plan is made without it too (`withApify`). */
+export function stepsFor(state: Pick<ResearchState, "offered" | "hasApify" | "firstReading" | "credit" | "campaigns">, withApify = true): ClientStep[] {
+	const posts = withApify && canRead(state);
+	const market = posts && state.hasApify;
+	const left: Partial<Record<ClientStep, boolean>> = { business: state.offered.length === 0, campaigns: state.campaigns, posts, search: market, market };
 	return CLIENT_STEPS.filter((step) => left[step] ?? true);
 }
 
@@ -107,7 +169,14 @@ export interface PlanPackage {
 	monthly: boolean;
 	/** Paid once with the first month; null: none. */
 	setupFee: string | null;
+	id: string;
+	/** What its page's address has in place of its id; null: none. */
+	linkName: string | null;
 	path: string;
+	/** On every client plan (/admin → Access); another is on one only where a block of the layout names it. */
+	listed: boolean;
+	/** They pay for a smaller one each month: this one is asked for, not bought beside it (lib/pages/plan-stage.ts). */
+	move?: boolean;
 }
 
 /** The research as everyone who sees the plan sees it. */
@@ -118,6 +187,8 @@ export interface PlanResearch {
 	accounts: TypedAccount[];
 	madeAt: string;
 	report: ClientReport;
+	/** Those of the report's campaigns that can still be posted for. */
+	campaigns: ShownCampaign[];
 }
 
 /** The day its page says it is of: when it was made, or its posts were read again. */

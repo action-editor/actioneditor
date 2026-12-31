@@ -75,8 +75,25 @@ export const slugOf = (text: string): string => searchKey(text.replaceAll("&", "
  * one. The query and fragment go: they can hold something private.
  */
 export function readWebsite(text: string): string | null {
+	return publicAddress(text, 200)?.address ?? null;
+}
+
+/** What says which page an address is of, where a site keeps that in the query: a place on a map, a video, an episode. */
+const WHICH = ["cid", "place_id", "id", "v", "list", "i"];
+/** Another public page of a business, such as its reviews, as typed: null when it is not one, as a search is not. Of the query only what says which page it is stays. */
+export function readPage(text: string): string | null {
+	const page = publicAddress(text, 600);
+	const which = WHICH.flatMap((name) => {
+		const value = page?.query.get(name);
+		return value && /^[\w.:-]{1,120}$/.test(value) ? [`${name}=${value}`] : [];
+	});
+	if (!page || (!which.length && /\/search\/?$/i.test(page.address))) return null;
+	return `${page.address}${which.length ? `?${which.join("&")}` : ""}`;
+}
+
+function publicAddress(text: string, max: number): { address: string; query: URLSearchParams } | null {
 	const typed = text.trim();
-	if (!typed || typed.length > 300) return null;
+	if (!typed || typed.length > 2 * max) return null;
 	let url: URL;
 	try {
 		url = new URL(/^[a-z][a-z0-9+.-]*:/i.test(typed) ? typed : `https://${typed}`);
@@ -89,7 +106,7 @@ export function readWebsite(text: string): string | null {
 	// A name with a real ending: no IP address, no machine on a private network.
 	if (!/^([a-z0-9-]+\.)+([a-z]{2,}|xn--[a-z0-9-]+)$/.test(host) || /\.(local|internal|localhost|test|example|invalid|lan|home|corp)$/.test(host)) return null;
 	const address = `${url.protocol}//${host}${url.pathname === "/" ? "" : url.pathname}`;
-	return address.length <= 200 ? address : null;
+	return address.length <= max ? { address, query: url.searchParams } : null;
 }
 
 /** The areas a person's top accounts can be searched in: each place, its country, and the world. */

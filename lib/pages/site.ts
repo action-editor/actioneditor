@@ -16,7 +16,8 @@ import { type PageDetails, pageDetailsOf, sanitizePageDetails } from "./details"
 import { type HomepageSite, siteMcpUrl } from "./homepage-identity";
 import { homepageHasEditor, SITE_KIND, sanitizePageBlocks } from "./kinds";
 import { MEMBER_LANGUAGE, sanitizeStored } from "./member";
-import { CLIENT_PLAN_PATH, normalizeSitePath, RESERVED_PATHS, sitePathProblem } from "./site-paths";
+import type { PlanStage } from "./plan-stage";
+import { normalizeSitePath, PLAN_LAYOUT_PATHS, RESERVED_PATHS, sitePathProblem } from "./site-paths";
 import { homepageSeedFor, homepageSiteForRequest, requestLocale, savedHomepage } from "./store";
 import { type PageBlock, PageInputError } from "./types";
 
@@ -146,12 +147,14 @@ export async function publicSitePage(input: string, viewerId: () => Promise<stri
 export type ClientPlanLayout = SitePageDetails & SiteChrome & { links: SiteLinks; blocks: PageBlock[] | null; draft: boolean };
 
 /**
- * How a client's plan looks (/plan/<token>): the page the owner saved at CLIENT_PLAN_PATH in
- * /admin → Pages. `blocks` null: none is published, and the starter is shown
- * (lib/pages/client-plan-seed.ts). An owner of the site sees their draft.
+ * How a plan of the site owner's looks (/plan/<name>) by whom it is for: the page they saved for that in
+ * /admin → Pages (PLAN_LAYOUT_PATHS), and for a client without one the page for somebody new. `blocks` null:
+ * neither is published, and the starter is shown (lib/pages/client-plan-seed.ts). An owner of the site sees
+ * their draft.
  */
-export async function clientPlanLayout(viewerId: string | null): Promise<ClientPlanLayout> {
-	const [row, chrome] = [await visibleRow(CLIENT_PLAN_PATH, viewerId), await siteChrome(await requestLocale(), await homepageSiteForRequest())];
+export async function clientPlanLayout(viewerId: string | null, stage: PlanStage): Promise<ClientPlanLayout> {
+	const saved = async () => (stage === "client" ? await visibleRow(PLAN_LAYOUT_PATHS.client, viewerId) : null) ?? (await visibleRow(PLAN_LAYOUT_PATHS.new, viewerId));
+	const [row, chrome] = [await saved(), await siteChrome(await requestLocale(), await homepageSiteForRequest())];
 	return { ...detailsOf(row?.data), ...shownParts(row ? sanitizeStored(row.blocks, SITE_KIND) : [], chrome), ...(row ? {} : { blocks: null }), draft: row ? row.status !== "published" : false, links: chrome.links };
 }
 
