@@ -461,20 +461,27 @@ const RECIPES: Record<string, (ctx: Ctx) => void> = {
 		const n = Math.max(2, Math.min(5, Math.max(items.length, media.length)));
 		const dir = option(ctx, "direction") === "tb" || isPortraitRatio(ctx.ratio) ? "tb" : "lr";
 		const bottom = bottomLimit(ctx);
-		const size = dir === "lr" ? Math.min(0.16, 0.8 / n - 0.03) : Math.min(0.24, (bottom - 0.1) / n - 0.04);
+		// Downwards on a wide or square video the height is what is short: it is shared out first, a
+		// picture's words go beside it, and words alone get a wide plate.
+		const low = dir === "tb" && !isPortraitRatio(ctx.ratio);
+		const share = Math.min(0.2, (bottom - 0.12 - (n - 1) * 0.08) / n);
+		const size = dir === "lr" ? Math.min(0.16, 0.8 / n - 0.03) : low ? share * (ctx.H / ctx.W) : Math.min(0.24, (bottom - 0.1) / n - 0.04);
 		const boxH = size * (ctx.W / ctx.H);
 		const step = round(((ctx.duration - 1) / n) * 0.9);
 		for (let i = 0; i < n; i++) {
 			const u = n === 1 ? 0.5 : i / (n - 1);
 			const p = dir === "lr" ? { x: 0.1 + size / 2 + u * (0.8 - size), y: bottom * 0.45 } : { x: 0.5, y: 0.06 + boxH / 2 + u * (bottom - 0.12 - boxH) };
-			const z: ZoneRect = { x: p.x - size / 2, y: p.y - boxH / 2, w: size, h: boxH, align: "center" };
+			const w = low && !media[i] ? 0.3 : size;
+			const z: ZoneRect = { x: p.x - w / 2, y: p.y - boxH / 2, w, h: boxH, align: "center" };
 			const start = i * step;
 			const s = spec(ctx, { enter: dir === "lr" ? "fly-left" : "fly-top", exit: "fade", idle: "none", frame: "rounded", sound: true });
 			if (media[i]) ctx.clips.push(mediaClip(ctx, `MEDIA_${i + 1}`, media[i], z, start, ctx.duration - start, s));
 			else ctx.clips.push(shapeClip(ctx, `NODE_${i + 1}`, z, start, ctx.duration - start, s, { type: "rectangle", fill: ctx.style.plateColor, stroke: ctx.style.accentColor, strokeWidth: 6, cornerRadius: 24 }));
 			const label = items[i] ?? "";
 			if (label) {
-				const lz: ZoneRect = media[i] ? { x: z.x - 0.04, y: z.y + z.h + 0.005, w: z.w + 0.08, h: 0.06, align: "center" } : { ...z };
+				const under: ZoneRect = { x: z.x - 0.04, y: z.y + z.h + 0.005, w: z.w + 0.08, h: 0.06, align: "center" };
+				const beside: ZoneRect = { x: z.x + z.w + 0.015, y: z.y, w: 0.3, h: z.h, align: "left" };
+				const lz: ZoneRect = !media[i] ? { ...z } : low ? beside : under;
 				ctx.clips.push(textClip(ctx, `ITEMS_${i + 1}`, label, lz, start + 0.15, ctx.duration - start - 0.15, spec(ctx, { enter: "fade", exit: "fade", idle: "none", frame: "none", sound: false }), { maxLines: 2 }));
 			}
 			ctx.clips.push(...sounds(ctx, s, start, ctx.duration - start));
@@ -486,7 +493,7 @@ const RECIPES: Record<string, (ctx: Ctx) => void> = {
 				let az: ZoneRect = { x: mx - aw / 2, y: my - (aw * (ctx.W / ctx.H)) / 2, w: aw, h: aw * (ctx.W / ctx.H) };
 				if (dir === "tb") {
 					// In the room between the two, below the words under a picture.
-					const top = p.y + boxH / 2 + (media[i] && label ? 0.065 : 0);
+					const top = p.y + boxH / 2 + (media[i] && label && !low ? 0.065 : 0);
 					const next = q.y - boxH / 2;
 					const ah = Math.max(0.03, Math.min(0.09, (next - top) * 0.75));
 					const w = ah * 0.4 * (ctx.H / ctx.W);

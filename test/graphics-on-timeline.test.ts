@@ -229,6 +229,31 @@ test("an exported picture moves along the same curve as its frame, whichever cur
 	}
 });
 
+test("a flow that runs down a wide or square video has nothing on top of anything else", () => {
+	for (const ratio of ["16:9", "1:1"] as ComponentRatio[]) {
+		for (const count of [2, 3, 4, 5]) {
+			for (const captionBand of [false, true]) {
+				for (const pictures of [false, true]) {
+					const ITEMS = ["Plan", "Film", "Edit", "Post", "Rest"].slice(0, count);
+					const MEDIA = pictures ? Array.from({ length: count }, (_, i) => LINKS[i % LINKS.length]) : [];
+					const { clips } = compileGraphic({ kind: "flow", values: { ITEMS, MEDIA, direction: "tb" } }, ratio, { captionBand });
+					const what = `${ratio}, ${count} ${pictures ? "pictures" : "words"}${captionBand ? " above captions" : ""}`;
+					// Words alone lie on their own plate; everything else has a place to itself.
+					const own = clips.filter((clip) => clip.kind !== "sound" && (pictures || clip.kind !== "text"));
+					assert.equal(own.length, pictures ? count * 3 - 1 : count * 2 - 1, what);
+					for (const [i, a] of own.entries()) {
+						assert.ok(a.zone.x >= 0 && a.zone.x + a.zone.w <= 1 && a.zone.y >= 0 && a.zone.y + a.zone.h <= (captionBand ? 0.78 : 0.94) + 1e-6, `${what}: ${a.slotKey} in the picture`);
+						for (const b of own.slice(i + 1)) {
+							const apart = a.zone.x + a.zone.w <= b.zone.x + 1e-6 || b.zone.x + b.zone.w <= a.zone.x + 1e-6 || a.zone.y + a.zone.h <= b.zone.y + 1e-6 || b.zone.y + b.zone.h <= a.zone.y + 1e-6;
+							assert.ok(apart, `${what}: ${a.slotKey} and ${b.slotKey}`);
+						}
+					}
+				}
+			}
+		}
+	}
+});
+
 test("a flow's arrows are whole, large enough to see and between the things they join", () => {
 	for (const [ratio, W, H] of [["9:16", 1080, 1920], ["4:5", 1080, 1350], ["16:9", 1920, 1080]] as Array<[ComponentRatio, number, number]>) {
 		for (const count of [2, 3, 5]) {
