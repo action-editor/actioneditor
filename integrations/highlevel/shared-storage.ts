@@ -12,6 +12,7 @@
  */
 
 import { getSharedGhlToken, getValidLocationToken, getValidTokenForLocation } from "@/lib/ghl";
+import { uploadLocations } from "@/lib/ghl/location-access";
 
 // The shared location's token is core's (lib/ghl): tokens and sign-in stay there.
 export { getSharedGhlToken };
@@ -84,8 +85,8 @@ export function shadowSharedUpload(
 // ═══════════════════════════════════════════════════════════════════════════════
 
 /**
- * Resolve the user's own GHL location (if they connected one via the
- * Integrations page). Returns null if they have no GHL connection.
+ * The user's own GHL location that their files go to: the newest of those
+ * `uploadLocations` answers (lib/ghl/location-access.ts). Null if they have none.
  *
  * Exported so the social-connections loader can also check for user locations.
  */
@@ -94,44 +95,8 @@ export async function resolveUserGhlLocation(internalUserId: string): Promise<{
 	locationDbId: string;
 	companyId: string | null;
 } | null> {
-	const supabase = getServiceSupabase();
-
-	// Find connections the user has access to
-	const { data: access } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", internalUserId);
-
-	const connIds = (access ?? []).map((a) => a.connection_id).filter(Boolean);
-	if (connIds.length === 0) return null;
-
-	// Find active locations for those connections, excluding the shared one
-	const { data: locs } = await supabase
-		.from("ghl_locations")
-		.select("id, location_id, connection_id")
-		.in("connection_id", connIds)
-		.eq("is_active", true)
-		.neq("location_id", requireSharedGhlLocationId())
-		.neq("access_token", "pending")
-		.neq("access_token", "pending-link")
-		.order("created_at", { ascending: false })
-		.limit(1);
-
-	if (!locs || locs.length === 0) return null;
-	const loc = locs[0];
-
-	// Get companyId
-	const { data: conn } = await supabase
-		.from("ghl_connections")
-		.select("company_id")
-		.eq("id", loc.connection_id)
-		.maybeSingle();
-
-	return {
-		locationId: loc.location_id as string,
-		locationDbId: loc.id as string,
-		companyId: (conn?.company_id as string | null) ?? null,
-	};
+	const [loc] = await uploadLocations(getServiceSupabase(), internalUserId);
+	return loc ? { locationId: loc.location_id, locationDbId: loc.id, companyId: loc.company_id } : null;
 }
 
 /**

@@ -58,6 +58,8 @@ interface ConnectedUser {
 	email: string | null;
 	linkedAt: string;
 	isSelf: boolean;
+	/** It has been signed in inside this very place: a viewer here may switch to it. */
+	pickable: boolean;
 }
 
 interface SocialConnection {
@@ -229,10 +231,11 @@ function GhlSettingsPageBody() {
 	// GHL context, read from URL params (primary) — GHL substitutes
 	// {{location.id}} / {{company.id}} at iframe load. SSO (when available)
 	// can upgrade/verify these, but the UI works without it.
-	const urlLocationId =
-		searchParams.get("location_id") || searchParams.get("locationId");
-	const urlCompanyId =
-		searchParams.get("company_id") || searchParams.get("companyId");
+	// A placeholder it had nothing for (the agency's own view has no location) is no id.
+	const urlId = (...names: string[]) =>
+		names.map((name) => searchParams.get(name)).find((id) => id && !id.includes("{{")) || null;
+	const urlLocationId = urlId("location_id", "locationId");
+	const urlCompanyId = urlId("company_id", "companyId");
 	const urlLocationName = searchParams.get("location_name");
 
 	const [ctx, setCtx] = useState<PageContext | null>(null);
@@ -601,14 +604,14 @@ function GhlSettingsPageBody() {
 		setCurrentUserId(null);
 		setUnlinkedUserId(null);
 		// Intentionally KEEP the connectedUsers snapshot so the picker can
-		// still offer every account linked to this GHL subaccount —
+		// still offer the accounts connected at this GHL subaccount —
 		// even ones that were never OAuthed in this browser.
 		setNeedsLink(true);
 	}, []);
 
 	/**
-	 * Quick-switch to an already-linked account without signing in again.
-	 * Access is verified server-side via ghl_connection_users.
+	 * Quick-switch without signing in again to an account that has been signed
+	 * in inside this very place before. The server checks it (lib/ghl/subaccount-links.ts).
 	 */
 	const handleQuickSwitch = useCallback(
 		async (userId: string) => {
@@ -669,19 +672,53 @@ function GhlSettingsPageBody() {
 		[ghlCompanyId, ghlLocationId, ghlSsoPayload, loadPageContext, t],
 	);
 
+	// Load who is connected at this GHL location, or in the agency's own view
+	// at the agency. The server gives it to a signed-in account that may use
+	// the place, or, shorter, to a viewer HighLevel vouches for (its payload,
+	// sent as a header), so this runs again when the payload arrives or
+	// someone signs in; until then the answer is 403 and the list stays as it was.
+	const loadConnectedUsers = useCallback(async () => {
+		if (!ghlCompanyId && !ghlLocationId) return null;
+
+		const qs = new URLSearchParams();
+		if (currentUserId) qs.set("userId", currentUserId);
+		if (ghlCompanyId) qs.set("companyId", ghlCompanyId);
+		if (ghlLocationId) qs.set("locationId", ghlLocationId);
+		const res = await fetch(`/api/ghl/connected-users?${qs.toString()}`, {
+			headers: ghlSsoPayload ? { "x-ghl-sso": ghlSsoPayload } : {},
+		});
+		if (!res.ok) return null;
+		return ((await res.json()) as { users?: ConnectedUser[] }).users ?? [];
+	}, [currentUserId, ghlCompanyId, ghlLocationId, ghlSsoPayload]);
+
+	useEffect(() => {
+		let cancelled = false;
+		loadConnectedUsers()
+			.then((users) => {
+				if (users && !cancelled) setConnectedUsers(users);
+			})
+			.catch(() => {
+				/* ignore */
+			});
+		return () => {
+			cancelled = true;
+		};
+	}, [loadConnectedUsers]);
+
 	/**
-	 * Remove an account from this GHL subaccount's linked-users list.
-	 * Any teammate who is already linked can remove any other teammate
-	 * (or themselves). If the viewer removes themselves, the backend
-	 * clears the ae_session cookie and we fall back to the picker.
+	 * Take an account off this GHL location, or in the agency's own view off
+	 * the agency and all of its locations. The location's people and the
+	 * agency's may, and everybody may take off themselves
+	 * (lib/ghl/disconnect-account.ts). If the viewer removes themselves, the
+	 * backend clears the ae_session cookie and we fall back to the picker.
 	 */
 	const handleDisconnectUser = useCallback(
 		async (userId: string, displayName: string) => {
 			const isSelf = userId === currentUserId;
-			const confirmMessage = isSelf
-				? t("confirmDisconnectSelf", { name: displayName })
-				: t("confirmRemoveUser", { name: displayName });
-			if (!window.confirm(confirmMessage)) return;
+			const confirmation = ghlLocationId
+				? isSelf ? "confirmDisconnectSelf" : "confirmRemoveUser"
+				: isSelf ? "confirmDisconnectSelfAgency" : "confirmRemoveUserAgency";
+			if (!window.confirm(t(confirmation, { name: displayName }))) return;
 
 			try {
 				const res = await fetch("/api/ghl/disconnect-user", {
@@ -701,54 +738,24 @@ function GhlSettingsPageBody() {
 					return;
 				}
 
-				// Optimistically drop from the list so the UI updates
-				// immediately, even before the next refetch.
-				setConnectedUsers((prev) => prev.filter((u) => u.userId !== userId));
-
 				if (isSelf) {
+					setConnectedUsers((prev) => prev.filter((u) => u.userId !== userId));
 					setCtx(null);
 					setCurrentUserId(null);
 					setNeedsLink(true);
+					return;
 				}
+				// Read again: somebody of the agency stays on the list of a location.
+				const users = await loadConnectedUsers();
+				if (users) setConnectedUsers(users);
 			} catch (err) {
 				setFetchError(
 					err instanceof Error ? err.message : t("failedDisconnect"),
 				);
 			}
 		},
-		[currentUserId, ghlCompanyId, ghlLocationId, t],
+		[currentUserId, ghlCompanyId, ghlLocationId, loadConnectedUsers, t],
 	);
-
-	// Load all accounts linked to this GHL location (or company): shared
-	// data for the subaccount's team. The server gives it to a viewer
-	// HighLevel vouches for (its payload, sent as a header) or to a
-	// signed-in account linked here, so this runs again when the payload
-	// arrives or someone signs in; until then the answer is 403 and the
-	// list stays as it was.
-	useEffect(() => {
-		if (!ghlCompanyId && !ghlLocationId) return;
-
-		const qs = new URLSearchParams();
-		if (currentUserId) qs.set("userId", currentUserId);
-		if (ghlCompanyId) qs.set("companyId", ghlCompanyId);
-		else if (ghlLocationId) qs.set("locationId", ghlLocationId);
-
-		let cancelled = false;
-		fetch(`/api/ghl/connected-users?${qs.toString()}`, {
-			headers: ghlSsoPayload ? { "x-ghl-sso": ghlSsoPayload } : {},
-		})
-			.then(async (res) => {
-				if (!res.ok) return;
-				const data = (await res.json()) as { users?: ConnectedUser[] };
-				if (!cancelled) setConnectedUsers(data.users ?? []);
-			})
-			.catch(() => {
-				/* ignore */
-			});
-		return () => {
-			cancelled = true;
-		};
-	}, [currentUserId, ghlCompanyId, ghlLocationId, ghlSsoPayload]);
 
 	// Load social connections for the current user.
 	useEffect(() => {
@@ -1089,9 +1096,9 @@ function GhlSettingsPageBody() {
 						<span style={styles.countBadge}>{connectedUsers.length}</span>
 					</h2>
 					<p style={{ ...styles.muted, marginBottom: 12 }}>
-						{ghlCompanyId
-							? t("connectedAccountsHelpCompany")
-							: t("connectedAccountsHelpLocation")}
+						{ghlLocationId
+							? t("connectedAccountsHelpLocation")
+							: t("connectedAccountsHelpCompany")}
 					</p>
 					<ul style={styles.userList}>
 						{connectedUsers.map((u) => (
@@ -1099,7 +1106,7 @@ function GhlSettingsPageBody() {
 								<div style={styles.userAvatar}>
 									{(u.name?.[0] || u.email?.[0] || "?").toUpperCase()}
 								</div>
-								<div style={{ flex: 1, minWidth: 0 }}>
+								<div style={{ flex: "1 1 180px", minWidth: 0 }}>
 									<p style={{ ...styles.body, fontWeight: 500 }}>
 										{u.name || u.email || u.userId}
 										{u.isSelf && (
@@ -1135,7 +1142,7 @@ function GhlSettingsPageBody() {
 								<span style={styles.muted}>
 									{new Date(u.linkedAt).toLocaleDateString()}
 								</span>
-								{!u.isSelf && (
+								{!u.isSelf && u.pickable && (
 									<button
 										type="button"
 										onClick={() => handleQuickSwitch(u.userId)}
@@ -1660,6 +1667,8 @@ function GhlSettingsPageBody() {
 const styles: Record<string, React.CSSProperties> = {
 	container: {
 		fontFamily: "var(--font-ui)",
+		// Without it the page is as wide as its widest table or list, and cut off on a phone.
+		width: "100%",
 		maxWidth: 800,
 		margin: "0 auto",
 		padding: "24px 16px",
@@ -1903,6 +1912,8 @@ const styles: Record<string, React.CSSProperties> = {
 	},
 	userItem: {
 		display: "flex",
+		// On a phone the date and buttons go under the name.
+		flexWrap: "wrap" as const,
 		alignItems: "center",
 		gap: 12,
 		padding: "10px 12px",

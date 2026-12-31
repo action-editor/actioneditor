@@ -308,7 +308,7 @@
 		"momentsIn": "Moments in {name}",
 		"title": "Cloud Sources",
 		"refreshTitle": "Refresh accounts and the open folder",
-		"reconnectGhl": "<strong>Reconnect HighLevel.</strong> Location media needs a real API token (not pending-link).",
+		"reconnectGhl": "<strong>Reconnect HighLevel.</strong> This location is not connected to Action Editor.",
 		"reauthorizeGhl": "Re-authorize in HighLevel →",
 		"myAccounts": "My accounts",
 		"noAccounts": "No connected accounts yet.",

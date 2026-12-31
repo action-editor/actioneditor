@@ -154,6 +154,28 @@ export async function ledgerLocationsByUrl(
 	return found;
 }
 
+/**
+ * True when what a browser says of an upload is not to be recorded for this
+ * account: a row at this URL, or for this HighLevel file id, is another
+ * account's, the row at this URL names another file, or that cannot be read.
+ * Rows are written by URL, so the report would take that row over.
+ */
+export async function ledgerHeldByAnother(userId: string, url: string, mediaId: string | null): Promise<boolean> {
+	const supabase = getServiceSupabase();
+	const byUrl = await supabase.from("storage_objects").select("user_id, ghl_media_id").eq("url", url).limit(1).maybeSingle();
+	if (byUrl.error || (byUrl.data && byUrl.data.user_id !== userId)) return true;
+	if (!mediaId) return false;
+	if (byUrl.data?.ghl_media_id && byUrl.data.ghl_media_id !== mediaId) return true;
+	const byId = await supabase
+		.from("storage_objects")
+		.select("user_id")
+		.eq("ghl_media_id", mediaId)
+		.neq("user_id", userId)
+		.limit(1)
+		.maybeSingle();
+	return !!byId.error || !!byId.data;
+}
+
 /** Record an upload. Never throws: see the module note on best-effort. */
 export async function recordStorageObject(
 	record: StorageObjectRecord,

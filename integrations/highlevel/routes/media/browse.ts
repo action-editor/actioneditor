@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { listFolderThroughIndex, locationFolderScope } from "../../folder-index";
 import { listGhlFolderChildren } from "../../media-list";
+import { usableLocation } from "@/lib/ghl/location-access";
 import { fromRecorderLink, resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
@@ -49,40 +50,18 @@ export async function GET(request: AppRequest) {
 
 	const supabase = getServiceSupabase();
 
-	// Verify the user has access to this location
-	const { data: access } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", userId);
-
-	const connIds = (access ?? []).map((a) => a.connection_id);
-	if (connIds.length === 0) {
-		return Response.json(
-			{ error: "No GHL connections found" },
-			{ status: 404 },
-		);
-	}
-
-	const { data: loc } = await supabase
-		.from("ghl_locations")
-		.select("id, location_id")
-		.eq("location_id", locationId)
-		.in("connection_id", connIds)
-		.eq("is_active", true)
-		.limit(1)
-		.maybeSingle();
-
-	if (!loc) {
-		return Response.json(
-			{ error: "Location not found or not accessible" },
-			{ status: 404 },
-		);
-	}
-
-	const { getValidLocationToken } = await import("@/lib/ghl");
-	const token = await getValidLocationToken(loc.id);
-
 	try {
+		const loc = await usableLocation(supabase, userId, locationId);
+		if (!loc) {
+			return Response.json(
+				{ error: "Location not found or not accessible" },
+				{ status: 404 },
+			);
+		}
+
+		const { getValidLocationToken } = await import("@/lib/ghl");
+		const token = await getValidLocationToken(loc.id);
+
 		const listed = query
 			? {
 					...(await listGhlFolderChildren({ token, locationId, parentId, query })),

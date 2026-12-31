@@ -6,6 +6,7 @@
 import { createClient } from "@supabase/supabase-js";
 import { supabaseFetch } from "@/lib/supabase/fetch";
 import { serviceRoleKey } from "@/lib/supabase/service-role-key";
+import { usableLocation } from "@/lib/ghl/location-access";
 import { isSharedGhlLocation, requireSharedGhlLocationId, sharedGhlLocationId } from "@/lib/ghl/shared-location";
 
 const GHL_API_BASE =
@@ -195,8 +196,8 @@ export async function getLocationTokenFromAgency(
 // ---------------------------------------------------------------------------
 
 /**
- * Placeholder values inserted by `webhooks` when a
- * `ghl_locations` row is created before the actual GHL OAuth install completes.
+ * Placeholder values of a `ghl_locations` row that a first visit made (`link.ts`)
+ * before the actual GHL OAuth install completes.
  * Sending these to /oauth/token returns a 401 ("Invalid refresh token") that
  * looks like a generic auth failure but actually means "this connection was
  * never finished".
@@ -261,11 +262,13 @@ async function releaseRefreshLease(
 /**
  * Wait for the lease holder to publish a fresh access_token. Returns the token
  * if one becomes available, or null if the holder released the lease without a
- * usable token (caller should then refresh itself) or we timed out.
+ * usable token (caller should then refresh itself) or we timed out. The `old`
+ * token does not count, though it has not run out.
  */
 async function waitForFreshToken(
 	supabase: ReturnType<typeof getSupabase>,
 	id: string,
+	old?: string,
 ): Promise<string | null> {
 	const start = Date.now();
 	while (Date.now() - start < REFRESH_WAIT_MAX_MS) {
@@ -280,7 +283,7 @@ async function waitForFreshToken(
 		const stillLocked =
 			!!data.token_refreshing_until &&
 			new Date(data.token_refreshing_until).getTime() > Date.now();
-		if (Date.now() < exp - REFRESH_EXPIRY_BUFFER_MS) {
+		if (data.access_token !== old && Date.now() < exp - REFRESH_EXPIRY_BUFFER_MS) {
 			return data.access_token;
 		}
 		// Lease released but token still stale → let the caller refresh.
@@ -296,6 +299,7 @@ async function waitForFreshToken(
  * did on 2026-10-20 under a healthy agency connection); minting replaces it.
  * Returns null when there is no usable agency token or HighLevel refuses the
  * mint too — the location really is gone, and the caller deactivates it.
+ * `renewLocationToken` mints this way too, for a permission allowed since.
  *
  * Like deactivateRevokedLocation, the write only lands if the row still holds
  * the refused refresh_token.
@@ -349,8 +353,31 @@ async function remintFromAgency(
 		.select("id")
 		.maybeSingle();
 	if (!saved) return null;
-	console.log(`[ghl] location ${locationId}'s refresh_token was refused — reconnected it from its agency connection`);
+	console.log(`[ghl] location ${locationId} was given a new token from its agency connection`);
 	return minted.access_token;
+}
+
+/**
+ * A new token for a location from its agency's connection, for a permission the agency allowed when it
+ * installed the app again: refreshing a token never adds one. Null when the agency's connection does not
+ * hold the permission either, or gave no token.
+ */
+export async function renewLocationToken(ghlLocationDbId: string, permission: string): Promise<string | null> {
+	const supabase = getSupabase();
+	const { data: loc } = await supabase
+		.from("ghl_locations")
+		.select("connection_id, location_id, access_token, refresh_token")
+		.eq("id", ghlLocationDbId)
+		.eq("is_active", true)
+		.maybeSingle();
+	if (!loc?.connection_id) return null;
+	const { data: conn } = await supabase.from("ghl_connections").select("scopes").eq("id", loc.connection_id).maybeSingle();
+	if (!String(conn?.scopes ?? "").split(/\s+/).includes(permission)) return null;
+	// Another request is at the same row: what it leaves there is as good.
+	if (!(await acquireRefreshLease(supabase, ghlLocationDbId))) return waitForFreshToken(supabase, ghlLocationDbId, loc.access_token);
+	const minted = await remintFromAgency(supabase, ghlLocationDbId, loc.connection_id, loc.location_id, loc.refresh_token);
+	if (!minted) await releaseRefreshLease(supabase, ghlLocationDbId);
+	return minted;
 }
 
 /**
@@ -452,7 +479,9 @@ export async function getValidLocationToken(
 		.eq("id", ghlLocationDbId)
 		.single();
 
-	if (error || !loc) throw new Error("GHL location not found");
+	// A read that failed does not mean that the location is gone (PGRST116 does): callers give it up for that.
+	if (error && error.code !== "PGRST116") throw new Error(`The HighLevel location could not be read: ${error.message}`);
+	if (!loc) throw new Error("GHL location not found");
 	if (!loc.is_active) throw new Error("GHL location is inactive");
 
 	const expiresAt = new Date(loc.token_expires_at).getTime();
@@ -574,37 +603,15 @@ export async function getValidLocationToken(
 }
 
 /**
- * Looks up an active ghl_locations row for a user + GHL locationId, checking
- * access via the many-to-many ghl_connection_users join table, then returns a
- * valid token. Multiple accounts can share access to the same GHL company.
+ * A valid token for a location the user may use (lib/ghl/location-access.ts),
+ * switched on. One they may not use is answered like one that is not there.
  */
 export async function getValidTokenForLocation(
 	userId: string,
 	locationId: string,
 ): Promise<{ token: string; ghlLocationDbId: string }> {
-	const cleanLocationId = sanitizeLocationId(locationId);
-	const supabase = getSupabase();
-
-	// Find the location record and verify the user has access via the
-	// connection-level join table (many-to-many).
-	const { data: loc, error } = await supabase
-		.from("ghl_locations")
-		.select("id, connection_id")
-		.eq("location_id", cleanLocationId)
-		.eq("is_active", true)
-		.limit(1)
-		.maybeSingle();
-
-	if (error || !loc) throw new Error("GHL location not found");
-
-	const { data: access } = await supabase
-		.from("ghl_connection_users")
-		.select("id")
-		.eq("connection_id", loc.connection_id)
-		.eq("user_id", userId)
-		.maybeSingle();
-
-	if (!access) throw new Error("User does not have access to this GHL location");
+	const loc = await usableLocation(getSupabase(), userId, sanitizeLocationId(locationId));
+	if (!loc) throw new Error("GHL location not found");
 
 	const token = await getValidLocationToken(loc.id);
 	return { token, ghlLocationDbId: loc.id };
@@ -639,13 +646,13 @@ function fetchWithGhlToken(token: string, path: string, options?: RequestInit): 
 /**
  * This site's shared HighLevel location (null: none): social accounts that
  * paid plans connect through the site live there (app/api/social-connections).
- * Users are not members of its HighLevel connection, so ghlFetch refuses them on it.
+ * It is none of the users' own locations, so ghlFetch refuses them on it.
  */
 export { isSharedGhlLocation, requireSharedGhlLocationId, sharedGhlLocationId };
 
 /**
  * Pure: which token a Social Planner posting call uses. The shared location's
- * own token, or the user's link to the location (their own HighLevel).
+ * own token, or that of a location the user may use (their own HighLevel).
  */
 export function postingTokenSource(locationId: string): "shared" | "user-link" {
 	return sanitizeLocationId(locationId) === sharedGhlLocationId() ? "shared" : "user-link";
@@ -662,8 +669,8 @@ export function isCreatePostCall(path: string, options?: RequestInit): boolean {
  * rows of theirs, or ghl_scheduled_posts rows we created for them).
  *
  * On the shared location it uses the location's own token, as connecting does,
- * because users are never members of its HighLevel connection. Everywhere else
- * it is ghlFetch: the user must be linked to the location.
+ * because it is none of the users' own locations. Everywhere else it is
+ * ghlFetch: the user must be one who may use the location.
  *
  * Never call it with an account id or post id taken from a request: the shared
  * token can post to every account on the shared location, not only this user's.
@@ -714,9 +721,9 @@ export async function ghlFetchForPosting(
 /**
  * Get a valid access token for the shared GHL location.
  *
- * Deliberately does *not* go through `getValidTokenForLocation`, which requires
- * a `ghl_connection_users` row: the shared location is app-owned and every user
- * is allowed to upload into their own folder within it. Core (a token), used by
+ * Deliberately does *not* go through `getValidTokenForLocation`, which asks
+ * whose location it is: the shared location is app-owned and every user is
+ * allowed to upload into their own folder within it. Core (a token), used by
  * HighLevel's account store (integrations/highlevel/shared-storage.ts) and the
  * CRM contact mirror.
  */

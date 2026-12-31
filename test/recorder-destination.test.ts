@@ -199,6 +199,7 @@ test("a link's folder picker is shown folders, and none of the files beside them
 	places[0].user_id = LOCATION_INDEX_USER;
 	restDatabase({
 		users: [{ id: ANA, ghl_shared_folder_id: "anas-root", ghl_shared_folder_checked_at: now, ghl_shared_folder_copies: [] }],
+		ghl_connections: [{ id: "c1", company_id: "loc:anasLocation", user_id: ANA, user_type: "Location", access_token: "t" }],
 		ghl_connection_users: [{ user_id: ANA, connection_id: "c1" }],
 		ghl_locations: [
 			{ id: "row-1", location_id: "anasLocation", connection_id: "c1", ...token },

@@ -1,6 +1,7 @@
 import { deleteHighLevelMedia } from "../../my-files";
 import { markGhlStorageChanged } from "@/lib/storage/provider-file-index";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
+import { usableLocation } from "@/lib/ghl/location-access";
 import { forgetFileQuietly } from "@/lib/source/store/forget";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { MyFilesError, myFilesStoreFor } from "@/lib/storage/account";
@@ -16,7 +17,7 @@ const SHARED_STORAGE_SOURCE_ID = "__shared_storage__";
  *   Files by the store that holds it (lib/storage/account; on HighLevel, the
  *   shared location with its token). An id outside the caller's own tree is
  *   refused (403).
- * - Otherwise the user must have access to the location.
+ * - Otherwise the location must be one the user may use.
  *
  * GHL only deletes a folder when it is empty.
  *
@@ -56,25 +57,7 @@ export async function POST(request: Request) {
 			});
 		} else {
 			const supabase = getServiceSupabase();
-			const { data: access } = await supabase
-				.from("ghl_connection_users")
-				.select("connection_id")
-				.eq("user_id", userId);
-
-			const connIds = (access ?? []).map((a) => a.connection_id);
-			if (connIds.length === 0) {
-				return Response.json({ error: "No GHL connections found" }, { status: 404 });
-			}
-
-			const { data: loc } = await supabase
-				.from("ghl_locations")
-				.select("id, location_id")
-				.eq("location_id", locationId)
-				.in("connection_id", connIds)
-				.eq("is_active", true)
-				.limit(1)
-				.maybeSingle();
-
+			const loc = await usableLocation(supabase, userId, locationId);
 			if (!loc) {
 				return Response.json({ error: "Location not found or not accessible" }, { status: 404 });
 			}

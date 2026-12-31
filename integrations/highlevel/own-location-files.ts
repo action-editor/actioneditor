@@ -3,8 +3,8 @@
  * HighLevel itself answers now.
  *
  * The caller hands in the locations and the ids. The locations are server
- * rows: an active location on a connection the person is a member of, never
- * the shared location, never one a request, a manifest or a file URL named
+ * rows: an active location the person may use, never the shared location,
+ * never one a request, a manifest or a file URL named
  * (`ownHighLevelLocations`). Each is asked with its own token, so HighLevel
  * answers for that location alone, and an id counts only when the answer
  * lists it as a file there. Nothing else is taken: not a name, not a URL, not

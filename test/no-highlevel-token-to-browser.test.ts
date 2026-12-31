@@ -108,8 +108,10 @@ test("the routes that tell a browser where to upload never look a token up", () 
 	// A linked location's target: a ticket for that location, after the grant check.
 	const own = code("integrations/highlevel/routes/media/upload-target.ts");
 	assert.match(own, /upload_url: ghlUploadRelayUrl\(\{ userId, locationId, folderId: null, maxBytes: null \}\)/);
-	assert.ok(own.indexOf('.from("ghl_connection_users")') < own.indexOf("ghlUploadRelayUrl({"), "the grant is checked before a ticket is signed");
-	assert.ok(!/@\/lib\/ghl["/]/.test(own), "and lib/ghl (the tokens) is not imported at all");
+	const checked = own.indexOf("await usableLocation(");
+	assert.ok(checked > 0 && checked < own.indexOf("ghlUploadRelayUrl({"), "the grant is checked before a ticket is signed");
+	assert.deepEqual(own.match(/@\/lib\/ghl[^"]*/g), ["@/lib/ghl/location-access"], "of lib/ghl (the tokens) only the rule of who may use a location is imported");
+	assert.doesNotMatch(code("lib/ghl/location-access.ts").split("export interface UsableLocation")[1].split("}")[0], /token/, "which answers no token");
 });
 
 test("the handoff a HighLevel offer is made of has no token in it", () => {

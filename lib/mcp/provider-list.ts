@@ -17,6 +17,7 @@
 
 import { listHighLevelFolder, moveHighLevelFile } from "@/integrations/highlevel";
 import { getValidLocationToken } from "@/lib/ghl";
+import { usableLocation } from "@/lib/ghl/location-access";
 import {
 	fileInTreeThroughIndex,
 	folderInTreeThroughIndex,
@@ -101,29 +102,11 @@ async function ghlLocationToken(
 	userId: string,
 	locationId: string,
 ): Promise<string> {
-	const { data: access } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", userId);
-	const connIds = (access ?? []).map((a) => a.connection_id as string);
-	if (connIds.length === 0) {
-		throw new ProviderListError(
-			"No HighLevel connections for this account",
-			404,
-		);
-	}
-	const { data: loc } = await supabase
-		.from("ghl_locations")
-		.select("id")
-		.eq("location_id", locationId)
-		.in("connection_id", connIds)
-		.eq("is_active", true)
-		.limit(1)
-		.maybeSingle();
+	const loc = await usableLocation(supabase, userId, locationId);
 	if (!loc) {
 		throw new ProviderListError("Location not found or not accessible", 404);
 	}
-	return getValidLocationToken(loc.id as string);
+	return getValidLocationToken(loc.id);
 }
 
 async function sharedLocationToken(supabase: Supabase): Promise<string> {

@@ -3,10 +3,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
-import {
-	ghlContextQs,
-	ghlLocationAccessDecision,
-} from "../lib/ghl/ext-helpers";
+import { ghlContextQs } from "../lib/ghl/ext-helpers";
 import { isPlaceholderGhlToken } from "../lib/ghl/location-activation";
 import { serializeSessionCookie } from "../lib/ghl/sso";
 
@@ -27,31 +24,7 @@ test("canConnectSocialAccounts is the plan's social limit — never has_upgraded
 	);
 });
 
-test("GHL session gate: cookie + access; location only when rows exist", () => {
-	assert.equal(
-		ghlLocationAccessDecision({
-			hasContextIds: true,
-			connectionCount: 0,
-			userHasAccess: false,
-		}),
-		"ok",
-	);
-	assert.equal(
-		ghlLocationAccessDecision({
-			hasContextIds: true,
-			connectionCount: 2,
-			userHasAccess: false,
-		}),
-		"forbidden_location",
-	);
-	assert.equal(
-		ghlLocationAccessDecision({
-			hasContextIds: true,
-			connectionCount: 2,
-			userHasAccess: true,
-		}),
-		"ok",
-	);
+test("the pages with the editor in HighLevel ask the session gate; the settings page, which signs people in, does not", () => {
 	const media = read("src/routes/ext/media/index.tsx");
 	const editor = read("src/routes/ext/media/editor/$templateId.tsx");
 	const settings = read("app/(embeds)/ext/settings/page.tsx");

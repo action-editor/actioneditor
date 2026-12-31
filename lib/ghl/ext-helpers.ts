@@ -1,12 +1,3 @@
-export function ghlLocationAccessDecision(opts: {
-	hasContextIds: boolean;
-	connectionCount: number;
-	userHasAccess: boolean;
-}): "ok" | "forbidden_location" {
-	if (!opts.hasContextIds || opts.connectionCount === 0) return "ok";
-	return opts.userHasAccess ? "ok" : "forbidden_location";
-}
-
 export function ghlContextQs(sp: {
 	location_id?: string | null;
 	locationId?: string | null;

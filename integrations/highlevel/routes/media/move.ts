@@ -1,6 +1,7 @@
 import { relocateGhlMedia } from "../../media-relocate";
 import { markGhlStorageChanged } from "@/lib/storage/provider-file-index";
 import { getCookieUserId } from "@/lib/auth/user-cookie";
+import { usableLocation } from "@/lib/ghl/location-access";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { MyFilesError, myFilesStoreFor } from "@/lib/storage/account";
 
@@ -21,7 +22,7 @@ const SHARED_STORAGE_SOURCE_ID = "__shared_storage__";
  *   integrations/highlevel/my-files.ts). Both the file and the destination
  *   must sit inside the caller's own folder. An empty parent_id means that
  *   user's folder, not the shared location root.
- * - Otherwise the user must have access to the location. An empty parent_id
+ * - Otherwise the location must be one the user may use. An empty parent_id
  *   means that location's root.
  *
  * Request: JSON { location_id, media_id, name, parent_id?, current_folder_id? }
@@ -90,29 +91,7 @@ export async function POST(request: Request) {
 		let parentId: string | null;
 		let fromFolderId: string;
 		{
-			const supabase = getServiceSupabase();
-			const { data: access } = await supabase
-				.from("ghl_connection_users")
-				.select("connection_id")
-				.eq("user_id", userId);
-
-			const connIds = (access ?? []).map((a) => a.connection_id);
-			if (connIds.length === 0) {
-				return Response.json(
-					{ error: "No GHL connections found" },
-					{ status: 404 },
-				);
-			}
-
-			const { data: loc } = await supabase
-				.from("ghl_locations")
-				.select("id, location_id")
-				.eq("location_id", locationId)
-				.in("connection_id", connIds)
-				.eq("is_active", true)
-				.limit(1)
-				.maybeSingle();
-
+			const loc = await usableLocation(getServiceSupabase(), userId, locationId);
 			if (!loc) {
 				return Response.json(
 					{ error: "Location not found or not accessible" },

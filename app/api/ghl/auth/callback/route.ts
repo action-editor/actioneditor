@@ -1,11 +1,20 @@
 import { createClient } from "@supabase/supabase-js";
 import type { AppRequest } from "@/src/web/http";
 import { checkOAuthBinding, clearOAuthBindingCookie, redirectWithCookies } from "@/lib/auth/oauth-browser-binding";
-import { exchangeCodeForToken } from "@/lib/ghl";
+import { exchangeCodeForToken, type GhlTokenResponse } from "@/lib/ghl";
+import { type AgencyConnection, connectAgencyLocations, listInstalledLocations, notConnectedHere, saveLocation } from "@/lib/ghl/installed-locations";
+import { isPlaceholderGhlToken, PLACEHOLDER_TOKENS } from "@/lib/ghl/location-activation";
 import { readGhlOAuthState } from "@/lib/ghl/oauth-state";
 import { importAfterLink } from "@/lib/ghl/own-accounts";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { agencyAccount, belongsToAgency, keepLocationAccounts, recordInstaller } from "@/lib/ghl/subaccount-links";
 import { serviceRoleKey } from "@/lib/supabase/service-role-key";
+import { waitUntil } from "@/lib/util/wait-until";
+
+/** The most locations one install from the marketplace connects while the browser waits for the success page. */
+const MARKETPLACE_LOCATIONS = 50;
+/** The browser waits at most this long for them: what is left goes on after the answer. */
+const MARKETPLACE_WAIT_MS = 20_000;
 
 function getSupabase() {
 	const url = process.env.PUBLIC_SUPABASE_URL;
@@ -28,7 +37,8 @@ function getSupabase() {
  *      sent to somebody else would link their HighLevel to the sender's account.
  *   2. GHL app installation: no state param, we exchange tokens and store them,
  *      linked to no account (HighLevel's marketplace starts these; nothing here
- *      can ask for a cookie).
+ *      can ask for a cookie). An agency's install brings the agency's token only:
+ *      its locations that have the app get theirs from it here.
  */
 export async function GET(request: AppRequest) {
 	const { searchParams } = request.nextUrl;
@@ -93,47 +103,41 @@ export async function GET(request: AppRequest) {
 	const supabase = getSupabase();
 	const origin = request.nextUrl.origin;
 
-	const now = new Date().toISOString();
-	const expiresAt = new Date(
-		Date.now() + tokenData.expires_in * 1000,
-	).toISOString();
-
-	// Upsert connection (one per company_id). userId may be null for
-	// GHL-initiated installs — it gets set later via Connection Key linking.
-	const { data: connection, error: connErr } = await supabase
-		.from("ghl_connections")
-		.upsert(
-			{
-				...(userId ? { user_id: userId } : {}),
-				company_id: tokenData.companyId,
-				user_type: userType,
-				access_token: tokenData.access_token,
-				refresh_token: tokenData.refresh_token,
-				token_expires_at: expiresAt,
-				scopes: tokenData.scope,
-				ghl_user_id: tokenData.userId ?? null,
-				revoked_at: null,
-				updated_at: now,
-			},
-			{ onConflict: "company_id", ignoreDuplicates: false },
-		)
-		.select("id")
-		.single();
-
-	if (connErr || !connection) {
-		console.error("[ghl-callback] DB error:", connErr);
+	const locationId = userType === "Location" ? tokenData.locationId : undefined;
+	let connection: StoredConnection;
+	try {
+		connection = await storeConnection(supabase, tokenData, userId);
+		if (userId) {
+			// Grant this user access to the connection (many-to-many), and to what they connected of it.
+			const { error: linkErr } = await supabase.from("ghl_connection_users").upsert(
+				{
+					connection_id: connection.id,
+					user_id: userId,
+				},
+				{ onConflict: "connection_id,user_id" },
+			);
+			if (linkErr) throw new Error(linkErr.message);
+			if (locationId) await recordInstaller(supabase, userId, locationId);
+		}
+		if (locationId) {
+			await saveLocation(
+				supabase,
+				{
+					connection_id: connection.id,
+					location_id: locationId,
+					access_token: tokenData.access_token,
+					refresh_token: tokenData.refresh_token,
+					token_expires_at: expiresAt(tokenData),
+					is_active: true,
+					updated_at: new Date().toISOString(),
+				},
+				userId,
+				{ agencys: agencyAccount(connection) },
+			);
+		}
+	} catch (err) {
+		console.error("[ghl-callback] DB error:", err);
 		return text("Failed to store connection", 500, clear);
-	}
-
-	// Grant this user access to the connection (many-to-many).
-	if (userId) {
-		await supabase.from("ghl_connection_users").upsert(
-			{
-				connection_id: connection.id,
-				user_id: userId,
-			},
-			{ onConflict: "connection_id,user_id" },
-		);
 	}
 
 	if (!userId) {
@@ -143,22 +147,12 @@ export async function GET(request: AppRequest) {
 			"— no userId in state; user will be linked on Custom Page load.",
 		);
 
-		if (userType === "Location" && tokenData.locationId) {
-			const expiresAt = new Date(
-				Date.now() + tokenData.expires_in * 1000,
-			).toISOString();
-			await supabase.from("ghl_locations").upsert(
-				{
-					connection_id: connection.id,
-					location_id: tokenData.locationId,
-					access_token: tokenData.access_token,
-					refresh_token: tokenData.refresh_token,
-					token_expires_at: expiresAt,
-					is_active: true,
-					updated_at: new Date().toISOString(),
-				},
-				{ onConflict: "location_id" },
-			);
+		if (userType === "Company") {
+			const connecting = connectInstalled(supabase, connection);
+			waitUntil(connecting);
+			let timer: ReturnType<typeof setTimeout> | undefined;
+			await Promise.race([connecting, new Promise((resolve) => { timer = setTimeout(resolve, MARKETPLACE_WAIT_MS); })]);
+			clearTimeout(timer);
 		}
 
 		const successUrl = new URL("/api/ghl/auth/success", origin);
@@ -167,69 +161,106 @@ export async function GET(request: AppRequest) {
 		return Response.redirect(successUrl.toString());
 	}
 
-	return handlePostConnection(
-		request,
-		connection.id,
-		userId,
-		tokenData,
-		userType,
-		supabase,
-		clear,
-	);
+	if (locationId) {
+		// Its Social Planner accounts become postable here (any plan, no limit).
+		await importAfterLink(supabase, userId, [locationId]);
+
+		const successUrl = new URL("/api/ghl/auth/success", origin);
+		successUrl.searchParams.set("locationId", locationId);
+		return redirectWithCookies(successUrl.toString(), [clear]);
+	}
+
+	// Agency install: redirect to location selection
+	const selectUrl = new URL("/api/ghl/auth/select-locations", origin);
+	selectUrl.searchParams.set("connectionId", connection.id);
+	return redirectWithCookies(selectUrl.toString(), [clear]);
+}
+
+const expiresAt = (token: GhlTokenResponse) => new Date(Date.now() + token.expires_in * 1000).toISOString();
+
+type StoredConnection = AgencyConnection & { user_type: string };
+
+/** A row that another install writes at every try is given up. */
+const TRIES = 5;
+
+/**
+ * Store an install's tokens in the company's one connection, and say how it stands then. The row is written only as it
+ * was read: of two installs at the same moment, the later one decides on what the first left. Throws when it cannot.
+ * `userId` is null for an install from HighLevel's marketplace.
+ */
+async function storeConnection(supabase: ReturnType<typeof getSupabase>, token: GhlTokenResponse, userId: string | null): Promise<StoredConnection> {
+	const COLUMNS = "id, user_id, company_id, user_type, access_token";
+	const byAgency = token.userType === "Company";
+	for (let attempt = 0; attempt < TRIES; attempt++) {
+		const { data: standing, error } = await supabase
+			.from("ghl_connections")
+			.select(`${COLUMNS}, revoked_at`)
+			.eq("company_id", token.companyId)
+			.maybeSingle();
+		if (error) throw new Error(error.message);
+		// The agency's own install holds the agency's token, which gives each of its locations a new one when theirs is
+		// refused (lib/ghl/index.ts). An install on one location leaves it as it is, unless HighLevel has revoked it: only
+		// the location's row is written. A row with placeholder tokens (lib/ghl/link.ts) is no install.
+		const pending = isPlaceholderGhlToken(standing?.access_token);
+		const agencys = standing?.user_type === "Company" && !pending;
+		if (standing && agencys && !byAgency && !standing.revoked_at) return standing;
+		// The account on a row that one location's install or first visitor made is that location's. An agency's install
+		// that names nobody does not make it the agency's, unless it belongs to the agency.
+		let account = userId ?? standing?.user_id ?? null;
+		if (standing && account && !userId && byAgency && !(await belongsToAgency(account, standing))) account = null;
+		const row = {
+			user_id: account,
+			company_id: token.companyId,
+			user_type: token.userType,
+			access_token: token.access_token,
+			refresh_token: token.refresh_token,
+			token_expires_at: expiresAt(token),
+			scopes: token.scope,
+			ghl_user_id: token.userId ?? null,
+			revoked_at: null,
+			updated_at: new Date().toISOString(),
+		};
+		if (!standing) {
+			const { data: added, error: notAdded } = await supabase.from("ghl_connections").upsert(row, { onConflict: "company_id", ignoreDuplicates: true }).select(COLUMNS);
+			if (notAdded) throw new Error(notAdded.message);
+			if (added.length) return added[0];
+			continue;
+		}
+		if (standing.user_id && (account !== standing.user_id || (agencys && !byAgency))) {
+			// The connection gets another account, or is no longer the agency's. Locations that ran as the former account keep
+			// it as their own, and somebody who installed the app for the agency stays one of its people.
+			await keepLocationAccounts(supabase, standing);
+			if (agencys) await recordInstaller(supabase, standing.user_id, token.companyId);
+		}
+		let write = supabase.from("ghl_connections").update(row).eq("id", standing.id).eq("user_type", standing.user_type);
+		write = standing.user_id ? write.eq("user_id", standing.user_id) : write.is("user_id", null);
+		write = standing.revoked_at ? write.not("revoked_at", "is", null) : write.is("revoked_at", null);
+		// Whether it held a token, and never which: a filter is part of the address, and addresses are logged.
+		write = pending ? write.in("access_token", [...PLACEHOLDER_TOKENS]) : [...PLACEHOLDER_TOKENS].reduce((q, placeholder) => q.neq("access_token", placeholder), write);
+		const { data: written, error: notWritten } = await write.select(COLUMNS);
+		if (notWritten) throw new Error(notWritten.message);
+		if (written.length) return written[0];
+	}
+	throw new Error("the connection changed at every try");
+}
+
+/**
+ * Give the agency's locations that have the app, and are not connected here, their tokens. Never throws: the
+ * install itself is done, and HighLevel's INSTALL event for a location (app/api/ghl/webhooks) connects it too.
+ */
+async function connectInstalled(supabase: ReturnType<typeof getSupabase>, conn: AgencyConnection): Promise<void> {
+	try {
+		const missing = await notConnectedHere(supabase, await listInstalledLocations(conn.access_token, conn.company_id));
+		const results = await connectAgencyLocations(supabase, conn, missing.slice(0, MARKETPLACE_LOCATIONS), { keep: "all" });
+		for (const r of results) if (!r.ok) console.warn(`[ghl-callback] location ${r.locationId} not connected: ${r.error}`);
+		if (missing.length > MARKETPLACE_LOCATIONS) console.warn(`[ghl-callback] ${missing.length - MARKETPLACE_LOCATIONS} more locations of company ${conn.company_id} are not connected`);
+	} catch (err) {
+		console.error("[ghl-callback] the agency's locations were not connected:", err);
+	}
 }
 
 function text(message: string, status: number, clear: string | null): Response {
 	const headers = new Headers({ "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" });
 	if (clear) headers.append("Set-Cookie", clear);
 	return new Response(message, { status, headers });
-}
-
-async function handlePostConnection(
-	request: AppRequest,
-	connectionId: string,
-	userId: string,
-	tokenData: {
-		access_token: string;
-		refresh_token: string;
-		expires_in: number;
-		companyId: string;
-		locationId?: string;
-		scope: string;
-	},
-	userType: "Company" | "Location",
-	supabase: ReturnType<typeof getSupabase>,
-	clear: string | null,
-) {
-	const origin = request.nextUrl.origin;
-
-	if (userType === "Location" && tokenData.locationId) {
-		const expiresAt = new Date(
-			Date.now() + tokenData.expires_in * 1000,
-		).toISOString();
-
-		await supabase.from("ghl_locations").upsert(
-			{
-				connection_id: connectionId,
-				user_id: userId,
-				location_id: tokenData.locationId,
-				access_token: tokenData.access_token,
-				refresh_token: tokenData.refresh_token,
-				token_expires_at: expiresAt,
-				is_active: true,
-				updated_at: new Date().toISOString(),
-			},
-			{ onConflict: "location_id" },
-		);
-		// Its Social Planner accounts become postable here (any plan, no limit).
-		await importAfterLink(supabase, userId, [tokenData.locationId]);
-
-		const successUrl = new URL("/api/ghl/auth/success", origin);
-		successUrl.searchParams.set("locationId", tokenData.locationId);
-		return redirectWithCookies(successUrl.toString(), [clear]);
-	}
-
-	// Agency install: redirect to location selection
-	const selectUrl = new URL("/api/ghl/auth/select-locations", origin);
-	selectUrl.searchParams.set("connectionId", connectionId);
-	return redirectWithCookies(selectUrl.toString(), [clear]);
 }

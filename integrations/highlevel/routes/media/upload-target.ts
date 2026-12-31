@@ -1,3 +1,4 @@
+import { usableLocation } from "@/lib/ghl/location-access";
 import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { ghlUploadRelayUrl } from "../../upload-relay";
@@ -6,7 +7,7 @@ import { ghlUploadRelayUrl } from "../../upload-relay";
  * POST /api/ghl/media/upload-target
  *
  * Where the browser sends a file for a HighLevel location the current user
- * has access to: our upload relay, with a signed ticket for that location
+ * may use: our upload relay, with a signed ticket for that location
  * (../../upload-relay.ts). The location's token is never answered; the relay
  * looks it up when the bytes arrive and streams them on.
  *
@@ -31,36 +32,13 @@ export async function POST(request: Request) {
 		return Response.json({ error: "location_id is required" }, { status: 400 });
 	}
 
-	const supabase = getServiceSupabase();
-
-	// Verify the user has access to this location (same check as the browse route)
-	const { data: access } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", userId);
-
-	const connIds = (access ?? []).map((a) => a.connection_id);
-	if (connIds.length === 0) {
-		return Response.json({ error: "No GHL connections found" }, { status: 404 });
-	}
-
-	const { data: loc } = await supabase
-		.from("ghl_locations")
-		.select("id, location_id")
-		.eq("location_id", locationId)
-		.in("connection_id", connIds)
-		.eq("is_active", true)
-		.limit(1)
-		.maybeSingle();
-
-	if (!loc) {
-		return Response.json(
-			{ error: "Location not found or not accessible" },
-			{ status: 404 },
-		);
-	}
-
 	try {
+		if (!(await usableLocation(getServiceSupabase(), userId, locationId))) {
+			return Response.json(
+				{ error: "Location not found or not accessible" },
+				{ status: 404 },
+			);
+		}
 		// No folder of its own: the upload names one of this location's (`parent_id`).
 		return Response.json({
 			upload_url: ghlUploadRelayUrl({ userId, locationId, folderId: null, maxBytes: null }),

@@ -31,6 +31,7 @@ import { addAlias, type SourceAddress } from "../lib/source/identity";
 import { identitySplitParts, provePartsHeld } from "../lib/source/identity-write";
 import { type TranscriptWrite, type TranscriptWriteDeps, transcriptWriteVerdict } from "../lib/transcript/write-reach";
 import { unprovenJoins } from "../scripts/split-parts-proof-report";
+import { fakeTables } from "./helpers/fake-tables";
 import { identityDb, SHARED_LOCATION } from "./helpers/identity-db";
 
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
@@ -370,44 +371,33 @@ test("the route reads the row, asks the rule before writing, claims an unclaimed
 	assert.doesNotMatch(patch, /manifestOfFile|ownSupabaseAddress/, "the rule lives in lib/transcript/write-reach.ts alone");
 });
 
-test("holdsProviderSource: a HighLevel location owned or reached through a connection; nothing else", async () => {
-	const rows: Record<string, Array<Record<string, unknown>>> = {
-		ghl_locations: [
-			{ id: "loc-1", user_id: "owner", connection_id: "conn-1", location_id: "L1" },
-			{ id: "loc-2", user_id: null, connection_id: "conn-2", location_id: "L2" },
+test("holdsProviderSource: a HighLevel location the account may use; nothing else", async () => {
+	const { client } = fakeTables({
+		ghl_connections: [
+			{ id: "conn-1", company_id: "agency", user_id: null, user_type: "Company", access_token: "at" },
+			{ id: "conn-gone", company_id: "loc:gone", user_id: null, user_type: "Location", access_token: "at" },
 		],
+		ghl_locations: [{ id: "loc-1", user_id: "taken-off", connection_id: "conn-1", location_id: "L1" }],
 		ghl_connection_users: [
-			{ connection_id: "conn-2", user_id: "member" },
+			{ connection_id: "conn-1", user_id: "member" },
+			{ connection_id: "conn-1", user_id: "never-there" },
 			{ connection_id: "conn-gone", user_id: "stale" },
 		],
-	};
+		ghl_subaccount_users: [{ company_id: "", location_id: "L1", user_id: "member" }],
+	});
 	const reads: string[] = [];
 	const from = (table: string) => {
 		reads.push(table);
-		const filters: Array<(r: Record<string, unknown>) => boolean> = [];
-		const q = {
-			select: () => q,
-			eq: (c: string, v: unknown) => {
-				filters.push((r) => r[c] === v);
-				return q;
-			},
-			in: (c: string, v: unknown[]) => {
-				filters.push((r) => v.includes(r[c]));
-				return q;
-			},
-			limit: () => q,
-			// biome-ignore lint/suspicious/noThenProperty: PostgREST builders are thenable.
-			then: (resolve: (v: unknown) => unknown) => resolve({ data: (rows[table] ?? []).filter((r) => filters.every((f) => f(r))), error: null }),
-		};
-		return q;
+		return client.from(table);
 	};
 	const db = { from } as unknown as SupabaseClient;
-	assert.equal(await holdsProviderSource(db, "owner", HL), true);
 	assert.equal(await holdsProviderSource(db, "member", HL), true);
+	assert.equal(await holdsProviderSource(db, "never-there", HL), false, "on the agency's connection, and signed in at none of its locations");
+	assert.equal(await holdsProviderSource(db, "taken-off", HL), false, "a location's workflows run as an account that may not be on its connection any more");
 	assert.equal(await holdsProviderSource(db, "stale", HL), false, "a connection with no location holds none");
 	assert.equal(await holdsProviderSource(db, "stranger", HL), false);
 	reads.length = 0;
-	assert.equal(await holdsProviderSource(db, "owner", SS), false);
+	assert.equal(await holdsProviderSource(db, "member", SS), false);
 	assert.equal(await holdsProviderSource(db, "", HL), false);
 	assert.deepEqual(reads, [], "nothing read for My Files or for no account");
 });

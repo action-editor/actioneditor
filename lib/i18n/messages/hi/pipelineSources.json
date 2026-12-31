@@ -308,7 +308,7 @@
 		"momentsIn": "{name} के पल",
 		"title": "क्लाउड स्रोत",
 		"refreshTitle": "अकाउंट और खुला फ़ोल्डर रीफ़्रेश करें",
-		"reconnectGhl": "<strong>HighLevel फिर से कनेक्ट करें।</strong> लोकेशन मीडिया के लिए असली API टोकन चाहिए (pending-link नहीं)।",
+		"reconnectGhl": "<strong>HighLevel फिर से कनेक्ट करें।</strong> यह लोकेशन Action Editor से कनेक्ट नहीं है।",
 		"reauthorizeGhl": "HighLevel में फिर से अधिकृत करें →",
 		"myAccounts": "मेरे अकाउंट",
 		"noAccounts": "अभी कोई कनेक्टेड अकाउंट नहीं।",

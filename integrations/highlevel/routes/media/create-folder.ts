@@ -1,3 +1,4 @@
+import { usableLocation } from "@/lib/ghl/location-access";
 import { markGhlStorageChanged } from "@/lib/storage/provider-file-index";
 import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -15,7 +16,7 @@ const SHARED_STORAGE_SOURCE_ID = "__shared_storage__";
  *   Files, by the store that holds it (lib/storage/account; on HighLevel,
  *   inside the user's folder in the shared location, parent defaulting to it;
  *   a parent outside the caller's own tree is refused, 403).
- * - Otherwise the user must have access to the location.
+ * - Otherwise the location must be one the user may use.
  *
  * Request: JSON { location_id, parent_id?, name }
  * Response: { folder_id, name }
@@ -51,25 +52,7 @@ export async function POST(request: Request) {
 
 		// ── User-accessible GHL location ─────────────────────────────────
 		const supabase = getServiceSupabase();
-		const { data: access } = await supabase
-			.from("ghl_connection_users")
-			.select("connection_id")
-			.eq("user_id", userId);
-
-		const connIds = (access ?? []).map((a) => a.connection_id);
-		if (connIds.length === 0) {
-			return Response.json({ error: "No GHL connections found" }, { status: 404 });
-		}
-
-		const { data: loc } = await supabase
-			.from("ghl_locations")
-			.select("id, location_id")
-			.eq("location_id", locationId)
-			.in("connection_id", connIds)
-			.eq("is_active", true)
-			.limit(1)
-			.maybeSingle();
-
+		const loc = await usableLocation(supabase, userId, locationId);
 		if (!loc) {
 			return Response.json(
 				{ error: "Location not found or not accessible" },

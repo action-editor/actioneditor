@@ -89,7 +89,7 @@ test("only one thing on record is enough: a transcript, an index, a shared file 
 });
 
 test("naming a location of one's own does not open a file of somebody else's location", async () => {
-	const w = world().location("L-ana", ANA).location("L-ben", BEN).inLocation("L-ben", FILE).transcribed(FILE, BEN, HL);
+	const w = world().location("L-ana", [ANA]).location("L-ben", [BEN]).inLocation("L-ben", FILE).transcribed(FILE, BEN, HL);
 	assert.deepEqual(await opened(w, ANA, HL, "L-ana"), NOTHING);
 	assert.deepEqual(await opened(w, ANA, HL, "L-ben"), NOTHING);
 	w.pipeline("p-ana", ANA, [FILE], { provider: HL });
@@ -98,6 +98,56 @@ test("naming a location of one's own does not open a file of somebody else's loc
 	const both = await listReadableTranscriptFileIds(w.db(), ANA, HL, [FILE, "her-own"], "L-ana");
 	assert.deepEqual([...both], ["her-own"]);
 	assert.deepEqual(await opened(w, BEN, HL, "L-ben"), { words: true, file: true, listed: false });
+});
+
+test("somebody taken off a location reaches nothing there, though its workflows may still run as them", async () => {
+	const w = world().location("L", [ANA], BEN).inLocation("L", FILE).transcribed(FILE, ANA, HL);
+	assert.deepEqual(await opened(w, BEN, HL, "L"), NOTHING);
+	w.pipeline("p-ben", BEN, [FILE], { provider: HL });
+	assert.deepEqual(await opened(w, BEN, HL), NOTHING);
+	// Nor do they count as somebody the others work with.
+	assert.equal((await judgeNamedFiles(w.db(), CARA, [{ fileId: FILE, accounts: [BEN] }])).get(FILE), "others");
+	assert.deepEqual(await opened(w, ANA, HL, "L"), { words: true, file: true, listed: false });
+});
+
+test("two clients of one HighLevel agency do not have each other's files, though both are on its connection", async () => {
+	const agency = () => world().agency({ "L-ana": [ANA], "L-ben": [BEN] }, [CARA]);
+	for (const [what, w] of [
+		["listed in his location", agency().inLocation("L-ben", FILE).transcribed(FILE, BEN, HL)],
+		["in no listing of ours yet", agency().transcribed(FILE, BEN, HL)],
+	] as const) {
+		assert.deepEqual(await opened(w, ANA, HL, "L-ben"), NOTHING, what);
+		assert.equal((await fileStanding(w.db(), ANA, [FILE])).get(FILE), "others", what);
+		// Neither by naming it on a pipeline of hers, nor by naming her own location.
+		w.pipeline("p-ana", ANA, [FILE], { provider: HL });
+		assert.deepEqual([await opened(w, ANA, HL), await opened(w, ANA, HL, "L-ana")], [NOTHING, NOTHING], what);
+		assert.deepEqual(await opened(w, BEN, HL, "L-ben"), { words: true, file: true, listed: false }, what);
+		// Somebody of the agency has the files of all its locations.
+		assert.deepEqual(await opened(w, CARA, HL, "L-ben"), { words: true, file: true, listed: false }, what);
+		assert.equal((await fileStanding(w.db(), CARA, [FILE])).get(FILE), "linked", what);
+	}
+	// Worked on by somebody who may use several locations, and in no listing: nothing says whose it is, until it is listed.
+	const several = () => world().agency({ "L-ana": [ANA], "L-ben": [BEN, DAN], "L-dan": [DAN] }, [CARA]);
+	for (const [maker, without] of [[CARA, [ANA, BEN, DAN]], [DAN, [ANA, BEN]]] as const) {
+		const w = several().transcribed(FILE, maker, HL);
+		for (const who of without) assert.deepEqual([(await fileStanding(w.db(), who, [FILE])).get(FILE), await opened(w, who, HL, who === ANA ? "L-ana" : "L-ben")], ["others", NOTHING]);
+		assert.deepEqual(await opened(w, CARA, HL, "L-ben"), { words: true, file: true, listed: false });
+		w.inLocation("L-ben", FILE);
+		assert.deepEqual([await opened(w, ANA, HL, "L-ana"), await opened(w, BEN, HL, "L-ben")], [NOTHING, { words: true, file: true, listed: false }]);
+	}
+	// He was taken off, and nobody else is at his location: the agency is still connected, so the file is nobody's to pick up.
+	const left = () => world().agency({ "L-ana": [ANA], "L-ben": [] }).inLocation("L-ben", FILE).pipeline("p-ana", ANA, [FILE], { provider: HL });
+	for (const w of [left(), left().transcribed(FILE, BEN, HL)]) assert.deepEqual(await opened(w, ANA, HL), NOTHING);
+	// Asked for together with one of her own location.
+	const hers = "0f9e8d7c-1111-4222-8333-444455557777";
+	const both = agency().inLocation("L-ben", FILE).inLocation("L-ana", hers).transcribed(FILE, BEN, HL).transcribed(hers, CARA, HL);
+	assert.deepEqual([...(await fileStanding(both.db(), ANA, [FILE, hers]))].sort(), [[FILE, "others"], [hers, "linked"]]);
+	// What cannot be read opens nothing.
+	const w = agency().inLocation("L-ben", FILE).transcribed(FILE, BEN, HL);
+	for (const down of ["ghl_connections", "ghl_connection_users", "ghl_locations", "ghl_subaccount_users"]) {
+		assert.equal(await resolveMediaAccess(w.db(down), BEN, { provider: HL, sourceId: "L-ben", fileId: FILE }), null, down);
+		assert.equal((await listReadableTranscriptFileIds(w.db(down), CARA, HL, [FILE], "L-ben").catch(() => new Set())).size, 0, down);
+	}
 });
 
 // ─── Working together ────────────────────────────────────────────────────────
@@ -212,22 +262,27 @@ test("an id an AI app made up is its first user's; one that looks like storage's
 });
 
 test("colleagues in one HighLevel account have each other's work", async () => {
-	const office = () => world().location("L", null, [ANA, BEN]).transcribed(FILE, BEN, HL);
+	const office = () => world().location("L", [ANA, BEN]).transcribed(FILE, BEN, HL);
 	// Listed in the location they share, or a file no listing of ours has yet.
 	assert.deepEqual(await opened(office().inLocation("L", FILE), ANA, HL, "L"), { words: true, file: true, listed: false });
 	assert.equal((await fileStanding(office().inLocation("L", FILE).db(), ANA, [FILE])).get(FILE), "linked", "the row stays the colleague's");
 	assert.deepEqual(await opened(office(), ANA, HL, "L"), { words: true, file: true, listed: false });
 	assert.deepEqual(await opened(office().pipeline("p-ana", ANA, [FILE], { provider: HL }), ANA, HL), { words: true, file: true, listed: true });
 	// A colleague of the pipeline's owner did the work.
-	const outside = world().location("L", null, [BEN, CARA]).inLocation("L", FILE).transcribed(FILE, CARA, HL).pipeline("p-ben", BEN, [FILE], { provider: HL, with: [ANA] });
-	assert.deepEqual(await opened(outside, ANA, HL), { words: true, file: true, listed: true });
-	assert.equal((await judgeNamedFiles(outside.db(), ANA, [{ fileId: FILE, accounts: [BEN] }])).get(FILE), "linked", "with nobody else asked");
-	// Work by somebody who has left the account: the file is in a location one still reaches.
-	const left = world().location("L", null, [ANA]).inLocation("L", FILE).transcribed(FILE, BEN, HL).pipeline("p-ana", ANA, [FILE], { provider: HL });
+	const unlisted = () => world().location("L", [BEN, CARA]).transcribed(FILE, CARA, HL).pipeline("p-ben", BEN, [FILE], { provider: HL, with: [ANA] });
+	for (const outside of [unlisted().inLocation("L", FILE), unlisted()]) {
+		assert.deepEqual(await opened(outside, ANA, HL), { words: true, file: true, listed: true });
+		assert.equal((await judgeNamedFiles(outside.db(), ANA, [{ fileId: FILE, accounts: [BEN] }])).get(FILE), "linked", "with nobody else asked");
+	}
+	// Work by somebody who has left the account: with no listing, nothing says that it was done here.
+	const alone = world().location("L", [ANA]).transcribed(FILE, BEN, HL).pipeline("p-ana", ANA, [FILE], { provider: HL });
+	assert.deepEqual(await opened(alone, ANA, HL, "L"), NOTHING);
+	// Or the file is in a location one still reaches.
+	const left = world().location("L", [ANA]).inLocation("L", FILE).transcribed(FILE, BEN, HL).pipeline("p-ana", ANA, [FILE], { provider: HL });
 	assert.deepEqual(await opened(left, ANA, HL, "L"), { words: true, file: true, listed: true });
 	assert.equal((await fileStanding(left.db(), ANA, [FILE])).get(FILE), "held");
 	// An upload of theirs to a location one reaches, which no listing has yet.
-	const uploaded = world().location("L", null, [ANA]).transcribed(FILE, BEN, HL).pipeline("p-ana", ANA, [FILE], { provider: HL });
+	const uploaded = world().location("L", [ANA]).transcribed(FILE, BEN, HL).pipeline("p-ana", ANA, [FILE], { provider: HL });
 	uploaded.tables.storage_objects.push({ id: "so", ghl_media_id: FILE, ghl_location_id: "L", user_id: BEN });
 	assert.deepEqual(await opened(uploaded, ANA, HL), { words: true, file: true, listed: true });
 });
@@ -318,7 +373,7 @@ test("search leaves somebody else's file out, by a pipeline and by an index row 
 		);
 		return [found.fileIds.includes(FILE), one];
 	};
-	const bens = () => world().location("L-ben", BEN).inLocation("L-ben", FILE).transcribed(FILE, BEN, HL);
+	const bens = () => world().location("L-ben", [BEN]).inLocation("L-ben", FILE).transcribed(FILE, BEN, HL);
 	assert.deepEqual(await searched(indexed(bens().pipeline("p-ana", ANA, [FILE], { provider: HL }), "p-ana")), [false, false]);
 	// Indexed once on a pipeline it was taken off again.
 	assert.deepEqual(await searched(indexed(bens().pipeline("p-ana", ANA, []), "p-ana")), [false, false]);

@@ -5,7 +5,7 @@ import {
 	selectedFileCompositeKey,
 } from "@/lib/pipeline/selected-files";
 import { verifyRecorderToken } from "@/lib/recorder/auth";
-import { recordStorageObject } from "@/lib/storage/object-ledger";
+import { ledgerHeldByAnother, recordStorageObject } from "@/lib/storage/object-ledger";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 /**
@@ -58,8 +58,9 @@ export async function POST(request: AppRequest) {
 	const attached: string[] = [];
 
 	// Re-record with the kind this take actually is, so a voice-clone reference is
-	// findable later without trawling every recording the user ever made.
-	await recordStorageObject(
+	// findable later without trawling every recording the user ever made. The address
+	// and the file id are the browser's word: another account's upload stays as recorded.
+	if (!(await ledgerHeldByAnother(claims.userId, url, body.fileId || null))) await recordStorageObject(
 		{
 			userId: claims.userId,
 			provider: "ghl",

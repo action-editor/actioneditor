@@ -1,4 +1,5 @@
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { type UsableLocation, uploadLocations, usableLocations } from "@/lib/ghl/location-access";
 import { requireSharedGhlLocationId, sharedGhlLocationId } from "@/lib/ghl/shared-location";
 
 /**
@@ -90,68 +91,30 @@ export async function resolveHighLevelTarget(
 	return { type: "ghl", locationId: location.locationId, companyId: location.companyId };
 }
 
+/**
+ * The first of the page's location and the saved one that the account may use, or when neither was chosen the one its
+ * files go to (`uploadLocations`): with several of those, or none, null.
+ */
 async function resolveGhlLocation(params: {
 	internalUserId: string;
 	activeGhlContext?: { locationId?: string | null; companyId?: string | null } | null;
 	savedLocationId: string | null;
 }): Promise<{ locationId: string; companyId: string | null } | null> {
 	const supabase = getServiceSupabase();
-
-	const candidateIds: string[] = [];
-	const pushCandidate = (id: string | null | undefined) => {
-		if (!id) return;
-		if (!candidateIds.includes(id)) candidateIds.push(id);
-	};
-	pushCandidate(params.activeGhlContext?.locationId ?? null);
-	pushCandidate(params.savedLocationId);
-
-	// If neither of the above are set, try auto-picking: if the user has exactly
-	// one linked GHL connection with at least one active location, use its first.
-	if (candidateIds.length === 0) {
-		const { data: links } = await supabase
-			.from("ghl_connection_users")
-			.select("connection_id")
-			.eq("user_id", params.internalUserId);
-		const connIds = (links ?? []).map((r) => r.connection_id).filter(Boolean);
-		if (connIds.length === 0) return null;
-		const { data: locs } = await supabase
-			.from("ghl_locations")
-			.select("location_id, connection_id")
-			.in("connection_id", connIds)
-			.eq("is_active", true)
-			.limit(2);
-		if ((locs?.length ?? 0) !== 1) return null;
-		pushCandidate(locs?.[0]?.location_id);
+	const chosen = [params.activeGhlContext?.locationId, params.savedLocationId].filter((id): id is string => !!id);
+	let location: UsableLocation | undefined;
+	try {
+		if (chosen.length > 0) {
+			const usable = await usableLocations(supabase, params.internalUserId, { only: chosen, state: "on" });
+			location = chosen.flatMap((id) => usable.filter((l) => l.location_id === id))[0];
+		} else {
+			const own = await uploadLocations(supabase, params.internalUserId);
+			if (own.length === 1) location = own[0];
+		}
+	} catch (err) {
+		console.error("[storage] an account's HighLevel locations:", err instanceof Error ? err.message : err);
 	}
-
-	// Verify each candidate is actually linked to this user and pull companyId.
-	for (const locationId of candidateIds) {
-		const { data: loc } = await supabase
-			.from("ghl_locations")
-			.select("id, connection_id")
-			.eq("location_id", locationId)
-			.eq("is_active", true)
-			.maybeSingle();
-		if (!loc) continue;
-
-		const { data: access } = await supabase
-			.from("ghl_connection_users")
-			.select("id")
-			.eq("connection_id", loc.connection_id)
-			.eq("user_id", params.internalUserId)
-			.maybeSingle();
-		if (!access) continue;
-
-		const { data: conn } = await supabase
-			.from("ghl_connections")
-			.select("company_id")
-			.eq("id", loc.connection_id)
-			.maybeSingle();
-
-		return { locationId, companyId: (conn?.company_id as string | null) ?? null };
-	}
-
-	return null;
+	return location ? { locationId: location.location_id, companyId: location.company_id } : null;
 }
 
 /**
@@ -182,41 +145,17 @@ async function userHasAnyGhlConnection(internalUserId: string): Promise<boolean>
 }
 
 /**
- * Public helper: return the list of GHL locations linked to this user that
- * could be used as `preferred_ghl_location_id`. Powers the settings dropdown.
+ * Public helper: return the list of GHL locations this user may use and so
+ * could choose as `preferred_ghl_location_id`. Powers the settings dropdown.
  */
 export async function listLinkedGhlLocationsForUser(internalUserId: string): Promise<
 	Array<{ locationId: string; name: string | null; companyId: string | null }>
 > {
-	const supabase = getServiceSupabase();
-	const { data: links } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", internalUserId);
-	const connIds = (links ?? []).map((r) => r.connection_id).filter(Boolean);
-	if (connIds.length === 0) return [];
-
-	// The column is location_name: asking for `name` failed the whole query,
-	// and the error was dropped, so every account read as "no locations linked".
-	const { data: locs, error: locsError } = await supabase
-		.from("ghl_locations")
-		.select("location_id, location_name, connection_id")
-		.in("connection_id", connIds)
-		.eq("is_active", true);
-	if (locsError) console.error("[storage] linked HighLevel locations:", locsError.message);
-
-	const { data: conns } = await supabase
-		.from("ghl_connections")
-		.select("id, company_id")
-		.in("id", connIds);
-	const companyMap = new Map<string, string | null>();
-	for (const c of conns ?? []) companyMap.set(c.id as string, (c.company_id as string | null) ?? null);
-
-	return (locs ?? []).map((l) => ({
-		locationId: l.location_id as string,
-		name: (l.location_name as string | null) ?? null,
-		companyId: companyMap.get(l.connection_id as string) ?? null,
-	}));
+	const locations = await usableLocations(getServiceSupabase(), internalUserId, { state: "on" }).catch((err): UsableLocation[] => {
+		console.error("[storage] linked HighLevel locations:", err instanceof Error ? err.message : err);
+		return [];
+	});
+	return locations.map((l) => ({ locationId: l.location_id, name: l.location_name, companyId: l.company_id }));
 }
 
 /** `storage_full`: the account's storage cap was reached, and a folder of the person's own kept the file. */

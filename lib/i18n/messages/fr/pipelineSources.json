@@ -308,7 +308,7 @@
 		"momentsIn": "Moments dans {name}",
 		"title": "Sources cloud",
 		"refreshTitle": "Actualiser les comptes et le dossier ouvert",
-		"reconnectGhl": "<strong>Reconnectez HighLevel.</strong> Les médias de l’emplacement nécessitent un vrai jeton d’API (pas pending-link).",
+		"reconnectGhl": "<strong>Reconnectez HighLevel.</strong> Cet emplacement n’est pas connecté à Action Editor.",
 		"reauthorizeGhl": "Réautoriser dans HighLevel →",
 		"myAccounts": "Mes comptes",
 		"noAccounts": "Aucun compte connecté pour l’instant.",

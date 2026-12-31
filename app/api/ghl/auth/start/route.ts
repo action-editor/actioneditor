@@ -12,8 +12,8 @@ import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
  *
  * This is a fallback path — the primary "Connect GoHighLevel" button on the
  * app side first tries our own location picker (backed by an existing
- * Company-level token) and only opens this OAuth flow when no Company
- * connection exists yet. Once the app goes Live in the HL Marketplace, this
+ * Company-level token) and only opens this OAuth flow when there is no Company
+ * connection the account may pick from. Once the app goes Live in the HL Marketplace, this
  * page will work for all users. While it's still in Draft, only whitelisted
  * locations can complete the flow.
  *

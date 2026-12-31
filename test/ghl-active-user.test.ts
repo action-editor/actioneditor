@@ -9,6 +9,8 @@ import assert from "node:assert/strict";
 import { createCipheriv, createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { fakeRest } from "./helpers/fake-rest";
+import { fakeTables } from "./helpers/fake-tables";
 
 process.env.GHL_SHARED_SECRET ||= "active-user-test-secret";
 
@@ -82,6 +84,12 @@ test("HighLevel's payload names the subaccount; what the body says about it is n
 		"hl-7",
 	);
 	assert.equal(activeUserProof({ userId: "u1", sso: highLevelPayload({ userName: "x" }) }), null, "names no subaccount");
+	// A HighLevel user of one location is never in the agency's own view: a payload of theirs without a location names nothing.
+	const place = (context: Record<string, unknown>) => {
+		const proof = activeUserProof({ userId: "u1", sso: highLevelPayload({ companyId: "co-1", ...context }) });
+		return proof?.kind === "highlevel" ? [proof.companyId, proof.locationId] : proof;
+	};
+	assert.deepEqual([place({ type: "account" }), place({ type: "agency" }), place({ type: "AGENCY" }), place({ type: "account", activeLocation: "loc-1" })], [null, ["co-1", null], ["co-1", null], ["co-1", "loc-1"]]);
 	assert.equal(activeUserProof({ userId: "u1", sso: highLevelPayload({ activeLocation: "loc-1" }, "someone-else") }), null, "not HighLevel's");
 	assert.equal(activeUserProof({ userId: "u1", sso: "bG9jLTE=" }), null, "not a payload");
 });
@@ -181,16 +189,33 @@ test("an account's settings data: an id in the address is not enough, and anothe
 	const src = read("app/api/ghl/page-context/route.ts");
 	// The refusal comes before the database is opened or anything about the account is read.
 	assert.ok(src.indexOf('{ error: "proof_required" }') < src.indexOf("getServiceSupabase()"));
-	// HighLevel's proof names the subaccount, and then a subaccount with no connection is "not linked".
+	// HighLevel's proof names the subaccount, and then a subaccount with no connection is "not linked" (test/ghl-sso-hardening.test.ts).
 	assert.match(src, /if \(proof\?\.kind === "highlevel"\) \{\s*companyId = proof\.companyId;\s*locationId = proof\.locationId;/);
-	assert.match(src, /if \(connectionIds\.size > 0 \|\| viaHighLevel\) \{/);
 });
 
-test("the linked-accounts list: a location id anyone could type gets nothing", async () => {
+test("the linked-accounts list: a location id anyone could type gets nothing", async (t) => {
 	const { AppRequest } = await import("@/src/web/http");
 	const { GET } = await import("../app/api/ghl/connected-users/route");
 	const get = (query: string, headers: Record<string, string> = {}) =>
 		GET(new AppRequest(`https://app.test/api/ghl/connected-users?${query}`, { headers }));
+	// What is asked is there; who sees which accounts of it is in test/ghl-sso-hardening.test.ts.
+	process.env.PUBLIC_SUPABASE_URL = "https://sb.test";
+	process.env.SUPABASE_SERVICE_ROLE_KEY = "service-role";
+	const db = fakeTables({
+		ghl_connections: [{ id: "conn-1", company_id: "co-1", user_id: null, user_type: "Company", access_token: "at" }],
+		ghl_locations: [{ id: "row-1", connection_id: "conn-1", location_id: "loc-1", user_id: "u1", is_active: true, created_at: "2026-01-01" }],
+		ghl_connection_users: [{ id: "l1", connection_id: "conn-1", user_id: "u1", created_at: "2026-01-01" }],
+		users: [{ id: "u1", name: "One", email: "one@x.test" }],
+	});
+	const real = globalThis.fetch;
+	t.after(() => {
+		globalThis.fetch = real;
+	});
+	let asked = 0;
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+		asked++;
+		return fakeRest(db, new Request(input, init));
+	}) as typeof fetch;
 
 	for (const res of [
 		await get("locationId=loc-1"),
@@ -202,14 +227,13 @@ test("the linked-accounts list: a location id anyone could type gets nothing", a
 		assert.deepEqual(await res.json(), { error: "proof_required" });
 	}
 	assert.equal((await get("")).status, 400);
-
-	const src = read("app/api/ghl/connected-users/route.ts");
-	// With HighLevel's payload the subaccount is HighLevel's, not the address's; otherwise the
-	// signed-in account must itself be linked to the subaccount asked about.
-	assert.match(src, /if \(vouched\) \{\s*companyId = vouched\.companyId;\s*locationId = vouched\.locationId;/);
-	assert.match(src, /else if \(!sessionUserId \|\| !\(await linkedToSubaccount\(sessionUserId, companyId, locationId\)\)\) \{\s*return Response\.json\(\{ error: "proof_required" \}, \{ status: 403 \}\);/);
-	// The viewer id from the address only marks a row; it is never what lets the list out.
-	assert.doesNotMatch(src, /linkedToSubaccount\(viewerId/);
+	// The account id in the address marks a row; it is never what lets the list out.
+	assert.equal((await get("locationId=loc-1&userId=u1")).status, 403);
+	assert.equal(asked, 0, "refused before the database is asked");
+	const { signSessionCookie } = await import("../lib/ghl/sso");
+	const res = await get("locationId=loc-1&userId=someone", { cookie: `ae_session=${signSessionCookie("u1")}` });
+	assert.equal(res.status, 200);
+	assert.deepEqual(await res.json(), { users: [{ userId: "u1", name: "One", email: "one@x.test", linkedAt: "2026-01-01", isSelf: false, pickable: false }] });
 });
 
 test("a subaccount we hold no connection for has no linked accounts", () => {

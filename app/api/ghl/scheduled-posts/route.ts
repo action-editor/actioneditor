@@ -1,6 +1,7 @@
 import { listDirectPosts, markReceipt, receiptById } from "@/lib/posting/receipts";
 import { cookies } from "@/src/web/request";
 import type { AppRequest } from "@/src/web/http";
+import { mayUseLocation } from "@/lib/ghl/location-access";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { ghlDeleteCountsAsCancelled } from "@/lib/ghl/schedule-decisions";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -13,8 +14,9 @@ async function requireCookieUser(): Promise<string | null> {
 /**
  * GET /api/ghl/scheduled-posts?locationId=...[&status=...]
  *
- * Lists the signed-in user's scheduled posts. The query `userId` is ignored —
- * identity comes from the `ae_session` cookie.
+ * Lists the signed-in user's scheduled posts at a location they may use
+ * (lib/ghl/location-access.ts). The query `userId` is ignored — identity comes
+ * from the `ae_session` cookie.
  */
 export async function GET(request: AppRequest) {
 	const userId = await requireCookieUser();
@@ -30,26 +32,8 @@ export async function GET(request: AppRequest) {
 
 	const supabase = getServiceSupabase();
 
-	const { data: loc } = await supabase
-		.from("ghl_locations")
-		.select("connection_id")
-		.eq("location_id", locationId)
-		.maybeSingle();
-
-	if (!loc) return Response.json({ posts: [] });
-
-	const { data: access } = await supabase
-		.from("ghl_connection_users")
-		.select("id")
-		.eq("connection_id", loc.connection_id)
-		.eq("user_id", userId)
-		.maybeSingle();
-
-	if (!access) {
-		return Response.json({ error: "Forbidden" }, { status: 403 });
-	}
-
 	try {
+		if (!(await mayUseLocation(supabase, userId, locationId))) return Response.json({ posts: [] });
 		const posts = await listDirectPosts(supabase, userId, { workspaceId: locationId, status, limit: 50 });
 		return Response.json({ posts });
 	} catch (e) {

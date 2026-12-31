@@ -18,8 +18,8 @@
  * inside their own folder (lib/my-files/held.ts: its folders, live rows of
  * that index, chain up to users.ghl_shared_folder_id or one of
  * ghl_shared_folder_copies), or a HighLevel media id our own listing of a
- * location the author holds through a connection of their own lists
- * (ownHighLevelLocations). Every other joined part is listed, with why:
+ * location the author may use lists (ownHighLevelLocations). Every other
+ * joined part is listed, with why:
  *
  *   no manifest lists it   a copy of a part the app made in the same account
  *                          keeps its part's start too (identityCopied): check
@@ -35,8 +35,8 @@
  *                          scripts/join-split-parts.ts --prove-joined --live
  *   part 1: own HighLevel location, needs a live check
  *   own HighLevel location: needs a live check
- *                          a HighLevel part of an author with a location of
- *                          their own that our listing of it does not hold:
+ *                          a HighLevel part of an author with a location they
+ *                          may use that our listing of it does not hold:
  *                          HighLevel can still say it is there
  *                          (scripts/join-split-parts.ts --prove-joined --live
  *                          asks it). Said only when nothing else stands in
@@ -91,15 +91,26 @@ const PAGE = 500;
 const ID_CHUNK = 50;
 
 /**
- * ownHighLevelLocations in SQL: the location row `g` is one `author` (text)
- * holds through a connection of their own: active, not the shared location,
- * installed, on a connection they are a member of.
+ * ownHighLevelLocations in SQL: the location row `g` is active, installed,
+ * not the shared location, and one `author` (text) may use. The last is the
+ * rule of lib/ghl/location-access.ts: linked to the location's own
+ * connection, or linked to the one it is on and named by its row, the account
+ * of the agency's own install, or signed in at the location or in the
+ * agency's own view (or connected one of the two: `install:`).
  */
 function ownLocationSql(author: string, g: string): string {
 	return `${g}.is_active and ${g}.location_id <> '${SHARED_GHL_LOCATION_ID}'
                      and ${g}.access_token not in ('pending', 'pending-link')
-                     and exists (select 1 from public.ghl_connection_users c
-                                  where c.connection_id = ${g}.connection_id and c.user_id::text = ${author})`;
+                     and exists (select 1 from public.ghl_connections c
+                                  join public.ghl_connection_users u on u.connection_id = c.id and u.user_id::text = ${author}
+                                 where c.company_id = 'loc:' || ${g}.location_id
+                                    or (c.id = ${g}.connection_id
+                                        and (${g}.user_id = u.user_id
+                                          or (c.user_id = u.user_id and c.user_type = 'Company' and c.access_token not in ('pending', 'pending-link'))
+                                          or exists (select 1 from public.ghl_subaccount_users s
+                                                      where s.user_id = u.user_id
+                                                        and (s.location_id = ${g}.location_id
+                                                          or s.company_id in (c.company_id, 'install:' || c.company_id, 'install:' || ${g}.location_id))))))`;
 }
 
 /**
@@ -155,8 +166,8 @@ function heldSql(author: string, provider: string, id: string, roots: string): s
 
 /**
  * A part HighLevel can still prove (the "location unasked" of
- * provePartsHeld): a HighLevel media id of an author with a location of
- * their own. Read only where heldSql said no.
+ * provePartsHeld): a HighLevel media id of an author with a location they may
+ * use. Read only where heldSql said no.
  */
 function liveCheckSql(author: string, provider: string, id: string): string {
 	return `(${author} is not null and ${provider} = 'HighLevel' and ${id} <> '' and strpos(${id}, '/') = 0

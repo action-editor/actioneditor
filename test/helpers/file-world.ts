@@ -41,7 +41,9 @@ export function world() {
 		pipeline_configs: [],
 		shotstack_templates: [],
 		ghl_locations: [],
+		ghl_connections: [],
 		ghl_connection_users: [],
+		ghl_subaccount_users: [],
 		storage_objects: [],
 		library_items: [],
 		provider_file_walks: [ANA, BEN, CARA, DAN].map((id) => ({ user_id: id, provider: MY, location_id: SHARED_GHL_LOCATION_ID, confirmed_at: new Date().toISOString(), dirty_at: null })),
@@ -124,10 +126,21 @@ export function world() {
 			tables.provider_file_index.push(indexRow(owner, MY, SHARED_GHL_LOCATION_ID, fileId, `root-of-${owner}`));
 			return w;
 		},
-		/** A HighLevel location, its owner, and the people on its connection. */
-		location(id: string, owner: string | null, people: string[] = []) {
-			tables.ghl_locations.push({ id: `row-${id}`, location_id: id, user_id: owner, connection_id: `connection-${id}` });
-			for (const userId of people) tables.ghl_connection_users.push({ connection_id: `connection-${id}`, user_id: userId });
+		/** A HighLevel location with a connection of its own, the people on it, and the account its workflows run as. */
+		location(id: string, people: string[], account: string | null = null) {
+			tables.ghl_connections.push({ id: `connection-${id}`, company_id: `loc:${id}`, user_id: null, user_type: "Location", access_token: "at" });
+			tables.ghl_locations.push({ id: `row-${id}`, location_id: id, user_id: account, connection_id: `connection-${id}`, created_at: "2026-01-01T00:00:00Z" });
+			for (const userId of people) tables.ghl_connection_users.push({ id: `${userId}-${id}`, connection_id: `connection-${id}`, user_id: userId });
+			return w;
+		},
+		/** An agency's connection with these locations, the people who were signed in at each, and the agency's own. */
+		agency(locations: Record<string, string[]>, own: string[] = []) {
+			tables.ghl_connections.push({ id: "connection-agency", company_id: "agency", user_id: null, user_type: "Company", access_token: "at" });
+			for (const userId of new Set([...Object.values(locations).flat(), ...own])) tables.ghl_connection_users.push({ id: `${userId}-agency`, connection_id: "connection-agency", user_id: userId });
+			for (const [id, people] of Object.entries({ ...locations, "": own })) {
+				if (id) tables.ghl_locations.push({ id: `row-${id}`, location_id: id, user_id: null, connection_id: "connection-agency", created_at: "2026-01-01T00:00:00Z" });
+				for (const userId of people) tables.ghl_subaccount_users.push({ id: `${userId}@${id}`, company_id: id ? "" : "agency", location_id: id, user_id: userId, created_at: "2026-01-02T00:00:00Z" });
+			}
 			return w;
 		},
 		inLocation(location: string, fileId: string) {

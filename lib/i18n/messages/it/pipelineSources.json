@@ -308,7 +308,7 @@
 		"momentsIn": "Momenti in {name}",
 		"title": "Fonti cloud",
 		"refreshTitle": "Aggiorna gli account e la cartella aperta",
-		"reconnectGhl": "<strong>Ricollega HighLevel.</strong> I media della location richiedono un vero token API (non pending-link).",
+		"reconnectGhl": "<strong>Ricollega HighLevel.</strong> Questa location non è collegata ad Action Editor.",
 		"reauthorizeGhl": "Autorizza di nuovo in HighLevel →",
 		"myAccounts": "I miei account",
 		"noAccounts": "Ancora nessun account collegato.",

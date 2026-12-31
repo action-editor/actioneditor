@@ -25,10 +25,14 @@ export async function refreshExpiringGhlTokens(supabase: SupabaseClient, opts: {
 	let left = 0;
 
 	// Agency connections (skip placeholders, and connections HighLevel already
-	// refused: those wait for a reinstall to clear revoked_at).
+	// refused: those wait for a reinstall to clear revoked_at). Only an agency's own
+	// install: after an install on one location the connection holds that location's
+	// refresh_token, which can be used once. Used here, the location's own refresh
+	// below is refused, and the location is marked inactive.
 	const { data: connections } = await supabase
 		.from("ghl_connections")
 		.select("id, refresh_token, user_type, token_expires_at")
+		.eq("user_type", "Company")
 		.lt("token_expires_at", sixHoursFromNow)
 		.neq("access_token", "pending-link")
 		.is("revoked_at", null)

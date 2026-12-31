@@ -35,7 +35,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { OwnLocation, OwnLocationsAnswer } from "@/integrations/highlevel/browser";
-import { isSharedGhlLocation, sharedGhlLocationId } from "@/lib/ghl/shared-location";
+import { usableLocations } from "@/lib/ghl/location-access";
+import { isSharedGhlLocation } from "@/lib/ghl/shared-location";
 import { myFilesHeld } from "@/lib/my-files/held";
 import { LOCATION_INDEX_USER } from "@/lib/storage/provider-file-index";
 import {
@@ -339,8 +340,6 @@ export async function identityStored(
 const FILE_INDEX = "provider_file_index";
 /** Part ids, or locations, in one read of the index. */
 const PROOF_IDS_PER_READ = 100;
-/** Location rows in one read, as PostgREST pages them. */
-const LOCATION_ROWS = 1000;
 /** An account id as ghl_connection_users holds it. */
 const ACCOUNT_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /**
@@ -403,8 +402,8 @@ export interface ProofDeps {
 	 */
 	walk?: ((userId: string) => Promise<ReadonlySet<string>>) | null;
 	/**
-	 * HighLevel parts in a location the author holds through a connection of
-	 * their own (ownHighLevelLocations; never the shared location). Absent,
+	 * HighLevel parts in a location the author may use
+	 * (ownHighLevelLocations; never the shared location). Absent,
 	 * or `ask` null: only our own listing of those locations is read, and a
 	 * part it does not list is "location unasked". `ask`: HighLevel is asked
 	 * for the rest. Null leaves this rule out altogether.
@@ -413,61 +412,18 @@ export interface ProofDeps {
 }
 
 /**
- * The HighLevel locations `userId` holds through a connection of their own,
- * newest first: each active location (not the shared one, not one whose
- * install never finished) on a connection they are a member of
- * (ghl_connection_users). It is the rule that lets them browse, upload into
- * and search a location (app/api/ghl/media/browse, app/api/ghl/media/upload-target,
- * app/api/media/search). Everyone on a connection holds its locations alike:
- * an agency's team members each read every file there already. Server rows
- * only: a location a request, a manifest or a file URL names is never one.
- * Throws when they cannot be read.
+ * The HighLevel locations `userId` may use, newest first: active ones, not the
+ * shared one, not one whose install never finished. It is the rule that lets
+ * them browse, upload into and search a location (lib/ghl/location-access.ts).
+ * Server rows only: a location a request, a manifest or a file URL names is
+ * never one. Throws when they cannot be read.
  */
 export async function ownHighLevelLocations(db: Pick<SupabaseClient, "from">, userId: string): Promise<OwnLocation[]> {
 	const user = userId.trim();
 	// ghl_connection_users.user_id is a uuid: anything else is on no connection (and PostgREST would refuse the read).
 	if (!ACCOUNT_ID.test(user)) return [];
-	const { data: access, error } = await db.from("ghl_connection_users").select("connection_id").eq("user_id", user);
-	if (error) throw new Error(`the HighLevel connections could not be read: ${error.message}`);
-	const connections = [
-		...new Set(
-			((access ?? []) as Array<{ connection_id?: unknown }>).flatMap((r) =>
-				typeof r.connection_id === "string" && r.connection_id ? [r.connection_id] : [],
-			),
-		),
-	];
-	const rows: Array<{ id: string; location: string; created: string }> = [];
-	for (let i = 0; i < connections.length; i += PROOF_IDS_PER_READ) {
-		for (let from = 0; ; from += LOCATION_ROWS) {
-			const { data, error: readError } = await db
-				.from("ghl_locations")
-				.select("id, location_id, created_at")
-				.in("connection_id", connections.slice(i, i + PROOF_IDS_PER_READ))
-				.eq("is_active", true)
-				.neq("location_id", sharedGhlLocationId() ?? "")
-				.neq("access_token", "pending")
-				.neq("access_token", "pending-link")
-				.order("created_at", { ascending: false })
-				.order("id", { ascending: true })
-				.range(from, from + LOCATION_ROWS - 1);
-			if (readError) throw new Error(`the HighLevel locations could not be read: ${readError.message}`);
-			const page = (data ?? []) as Array<Record<string, unknown>>;
-			for (const r of page) {
-				if (typeof r.id !== "string" || typeof r.location_id !== "string" || !r.location_id) continue;
-				rows.push({ id: r.id, location: r.location_id, created: String(r.created_at ?? "") });
-			}
-			if (page.length < LOCATION_ROWS) break;
-		}
-	}
-	rows.sort((a, b) => (a.created !== b.created ? (a.created < b.created ? 1 : -1) : a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
-	const out: OwnLocation[] = [];
-	const seen = new Set<string>([sharedGhlLocationId() ?? ""]);
-	for (const r of rows) {
-		if (seen.has(r.location)) continue;
-		seen.add(r.location);
-		out.push({ rowId: r.id, locationId: r.location });
-	}
-	return out;
+	const locations = (await usableLocations(db, user, { state: "connected" })).filter((l) => !isSharedGhlLocation(l.location_id));
+	return locations.map((l) => ({ rowId: l.id, locationId: l.location_id }));
 }
 
 /**
@@ -512,8 +468,8 @@ async function locationIndexedIds(
  * (ownSupabaseAddress). A media id holds when, in this order:
  *   1. the author's My Files index lists it as a live file inside their own
  *      folder (myFilesHeld: its folders chain up to that folder);
- *   2. a HighLevel part only: our own listing of a location the author holds
- *      through a connection of their own (ownHighLevelLocations) lists it;
+ *   2. a HighLevel part only: our own listing of a location the author may
+ *      use (ownHighLevelLocations) lists it;
  *   3. a HighLevel part only, given `ownLocations.ask`: HighLevel, asked
  *      with that location's own token, lists it as a file there;
  *   4. given `walk`: a walk of the author's own My Files lists it now.

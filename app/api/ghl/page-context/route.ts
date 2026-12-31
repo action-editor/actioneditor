@@ -7,6 +7,7 @@ import {
 } from "@/lib/ghl/active-user";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { linkedToSubaccount, pickableFromSubaccount, recordSubaccountUser } from "@/lib/ghl/subaccount-links";
+import { mayUseSubaccount } from "@/lib/ghl/location-access";
 import { getGhlLocationActivation } from "@/lib/ghl/location-activation";
 import { canConnectSocialAccounts } from "@/lib/posting/connect-entitlement";
 import { internalUserHasEditorAccess } from "@/lib/plan/entitlements";
@@ -23,7 +24,8 @@ import { visibleTemplateOrFilter } from "@/lib/editor/template-routes";
  * With only a company or location, it says whether any account is linked there (so the page
  * can offer its sign-in), and nothing about any account. That too needs proof: HighLevel's
  * payload (`x-ghl-sso`, whose subaccount replaces the address's), or a session for an account
- * already linked to the subaccount asked about. A location id alone gets 403.
+ * that may use the subaccount asked about (lib/ghl/location-access.ts). A location id alone
+ * gets 403.
  *
  * With `userId`, it returns that account's data, so the id alone is never enough: the request
  * must carry proof (lib/ghl/active-user.ts). That is a session for that account, the sign-in
@@ -33,9 +35,10 @@ import { visibleTemplateOrFilter } from "@/lib/editor/template-routes";
  * (`pickableFromSubaccount`), not merely linked somewhere in the agency. Without proof the
  * answer is 403.
  *
- * When the account proved itself (session or grant) and HighLevel's payload came too, the
- * route notes that the account was signed in inside that place (`recordSubaccountUser`),
- * which is what the picker there reads.
+ * An account that proved itself (session or grant) must be one that may use the location, or
+ * be linked to the company; at a place we hold nothing of, there is nothing to check. When
+ * HighLevel's payload came too, the route first notes that the account was signed in inside
+ * that place (`recordSubaccountUser`), which lets it use the place and be picked there.
  */
 export async function GET(request: AppRequest) {
 	let companyId = request.nextUrl.searchParams.get("companyId");
@@ -62,6 +65,7 @@ export async function GET(request: AppRequest) {
 	if (directUserId && !proof) {
 		return Response.json({ error: "proof_required" }, { status: 403 });
 	}
+	const supabase = getServiceSupabase();
 	// HighLevel vouches for a subaccount, not for an account: the subaccount is the one it
 	// names, and the account must be linked to it (checked below, strictly).
 	const viaHighLevel = proof?.kind === "highlevel";
@@ -71,7 +75,7 @@ export async function GET(request: AppRequest) {
 	}
 
 	// Without an account, a subaccount's name and link state still go only to a viewer
-	// HighLevel vouches for, or to an account already linked there: ids are not secrets.
+	// HighLevel vouches for, or to an account that may use it: ids are not secrets.
 	if (!directUserId) {
 		const vouched = highLevelSubaccount(request.headers.get(HIGHLEVEL_SSO_HEADER), request.headers);
 		if (vouched) {
@@ -79,26 +83,17 @@ export async function GET(request: AppRequest) {
 			locationId = vouched.locationId;
 		} else {
 			const sessionUserId = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value);
-			if (!sessionUserId || !(await linkedToSubaccount(sessionUserId, companyId, locationId))) {
+			if (!sessionUserId || !(await mayUseSubaccount(supabase, sessionUserId, companyId, locationId))) {
 				return Response.json({ error: "proof_required" }, { status: 403 });
 			}
 		}
 	}
 
-	const supabase = getServiceSupabase();
 	let locationName: string | null = null;
 
 	// Reauthorization status: when we know a locationId we look up its
-	// tokens and surface a per-location HighLevel reauth URL if NO row
-	// holds real (non-placeholder) credentials.
-	//
-	// We deliberately list ALL rows for this location_id rather than using
-	// `.maybeSingle()` because earlier flows could produce two rows for the
-	// same location_id: a synthetic placeholder created by `auto-link` and
-	// a real one created later by the OAuth callback (they live under
-	// different `connection_id`s, so the per-connection unique constraint
-	// doesn't dedupe them). If even one real row exists, the location has
-	// usable credentials and we don't show the banner.
+	// tokens and surface a per-location HighLevel reauth URL if its row
+	// holds no real (non-placeholder) credentials.
 	const activation = locationId
 		? await getGhlLocationActivation(locationId)
 		: null;
@@ -162,71 +157,33 @@ export async function GET(request: AppRequest) {
 
 	const userId = directUserId;
 
-	// If companyId or locationId was also provided, verify this user actually
-	// has access via the join table. Collect every connection_id that matches
-	// the given GHL context (historical data may have split teammates across
-	// multiple rows) and check for access against any of them.
-	if (companyId || locationId) {
-		const connectionIds = new Set<string>();
-
-		if (companyId) {
-			const { data: byCompany } = await supabase
-				.from("ghl_connections")
-				.select("id")
-				.eq("company_id", companyId);
-			for (const c of byCompany ?? []) connectionIds.add(c.id);
-		}
-
-		if (locationId) {
-			const { data: byLocation } = await supabase
-				.from("ghl_locations")
-				.select("connection_id, location_name")
-				.eq("location_id", locationId);
-			for (const l of byLocation ?? []) {
-				if (l.connection_id) connectionIds.add(l.connection_id);
-				if (l.location_name) locationName = l.location_name;
-			}
-			const { data: bySynthetic } = await supabase
-				.from("ghl_connections")
-				.select("id")
-				.eq("company_id", `loc:${locationId}`);
-			for (const c of bySynthetic ?? []) connectionIds.add(c.id);
-		}
-
-		if (connectionIds.size > 0 || viaHighLevel) {
-			const { data: access } = connectionIds.size === 0 ? { data: null } : await supabase
-				.from("ghl_connection_users")
-				.select("id")
-				.in("connection_id", Array.from(connectionIds))
-				.eq("user_id", userId)
-				.limit(1);
-
-			// HighLevel's word alone opens only an account that was signed in inside this very
-			// location (or agency view), not every account linked to the agency.
-			const strangerHere =
-				viaHighLevel && !!access && access.length > 0 && !(await pickableFromSubaccount(userId, companyId, locationId));
-
-			if (!access || access.length === 0 || strangerHere) {
-				// The subaccount's name and reauth state are not this account's to read,
-				// unless HighLevel says the viewer is in it.
-				return Response.json({
-					accountLinked: false,
-					hasAnyLink: true,
-					companyId: companyId ?? null,
-					locationId: locationId ?? null,
-					locationName: viaHighLevel ? locationName : null,
-					activation: viaHighLevel ? activation : null,
-				});
-			}
+	// The account proved itself and HighLevel says where the frame is: note that it was signed
+	// in there, so that it may use the place, and a viewer of that same place may pick it later.
+	// Not for a worker box's session.
+	if (proof && proof.kind !== "highlevel" && !proof.fromBox) {
+		const here = highLevelSubaccount(request.headers.get(HIGHLEVEL_SSO_HEADER), request.headers);
+		if (here && (await linkedToSubaccount(userId, here.companyId, here.locationId, "highlevel"))) {
+			await recordSubaccountUser({ userId, ...here });
 		}
 	}
 
-	// The account proved itself and HighLevel says where the frame is: note that it was signed
-	// in there, so a viewer of that same place may pick it later. Not for a worker box's session.
-	if (proof && proof.kind !== "highlevel" && !proof.fromBox) {
-		const here = highLevelSubaccount(request.headers.get(HIGHLEVEL_SSO_HEADER), request.headers);
-		if (here && (await linkedToSubaccount(userId, here.companyId, here.locationId))) {
-			await recordSubaccountUser({ userId, ...here });
+	if (companyId || locationId) {
+		// HighLevel's word alone opens only an account that was signed in inside this very
+		// location (or agency view), not every account that may use it.
+		const may = viaHighLevel
+			? await pickableFromSubaccount(userId, companyId, locationId)
+			: (await mayUseSubaccount(supabase, userId, companyId, locationId)) !== false;
+		if (!may) {
+			// The subaccount's name and reauth state are not this account's to read,
+			// unless HighLevel says the viewer is in it.
+			return Response.json({
+				accountLinked: false,
+				hasAnyLink: true,
+				companyId: companyId ?? null,
+				locationId: locationId ?? null,
+				locationName: viaHighLevel ? locationName : null,
+				activation: viaHighLevel ? activation : null,
+			});
 		}
 	}
 

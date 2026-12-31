@@ -16,6 +16,7 @@ import {
 } from "./media-upload";
 import { getValidLocationToken } from "@/lib/ghl";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { mayUseLocation } from "@/lib/ghl/location-access";
 import { highLevelMyFiles, isOwnSharedFile } from "./my-files";
 import type {
 	AccountFile,
@@ -199,9 +200,9 @@ export const highLevelAccountStore: AccountStore = {
 	},
 };
 
-/** Whether an account could delete this file by hand, as far as that can be told here: one in its own folder of the shared location. */
+/** Whether an account could delete this file by hand: one in its own folder of the shared location, or in a location it may use. */
 async function mayDeleteFile(userId: string, locationId: string, mediaId: string): Promise<boolean> {
-	return locationId === sharedGhlLocationId() && (await isOwnSharedFile(userId, mediaId));
+	return locationId === sharedGhlLocationId() ? isOwnSharedFile(userId, mediaId) : mayUseLocation(getServiceSupabase(), userId, locationId);
 }
 
 /**

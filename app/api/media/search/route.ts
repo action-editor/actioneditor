@@ -1,5 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { cookies } from "@/src/web/request";
+import { type UsableLocation, usableLocations } from "@/lib/ghl/location-access";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { searchTranscripts } from "@/lib/source/transcript-search";
@@ -425,28 +426,12 @@ async function loadSourceNames(
 	supabase: ReturnType<typeof getServiceSupabase>,
 	userId: string,
 ): Promise<Map<string, string>> {
-	const out = new Map<string, string>();
-
-	const { data: access } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", userId);
-
-	const connIds = (access ?? []).map((a) => a.connection_id);
-	if (connIds.length > 0) {
-		const { data: locations } = await supabase
-			.from("ghl_locations")
-			.select("location_id, location_name")
-			.in("connection_id", connIds);
-		for (const loc of locations ?? []) {
-			out.set(
-				`HighLevel:${loc.location_id}`,
-				(loc.location_name as string) || (loc.location_id as string),
-			);
-		}
-	}
-
-	return out;
+	// Without the names the results are still right.
+	const locations = await usableLocations(supabase, userId).catch((err): UsableLocation[] => {
+		console.warn("[media-search] HighLevel locations not read:", err);
+		return [];
+	});
+	return new Map(locations.map((loc) => [`HighLevel:${loc.location_id}`, loc.location_name || loc.location_id]));
 }
 
 // ── GoHighLevel locations (owned + shared) ──────────────────────────────────
@@ -458,30 +443,10 @@ async function searchGhlLocations(
 	/** The Refresh press: ask HighLevel whatever our index says. */
 	fresh = false,
 ): Promise<MediaSearchResult[]> {
-	const { data: access } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", userId);
-	const connIds = (access ?? []).map((a) => a.connection_id);
-	if (connIds.length === 0) return [];
-
-	// Which connections does the user own (original connector)?
-	const { data: ownerRows } = await supabase
-		.from("ghl_connections")
-		.select("id, user_id")
-		.in("id", connIds);
-	const ownedConnIds = new Set(
-		(ownerRows ?? []).filter((c) => c.user_id === userId).map((c) => c.id),
-	);
-
-	const { data: locations } = await supabase
-		.from("ghl_locations")
-		.select("id, location_id, location_name, connection_id")
-		.in("connection_id", connIds)
-		.eq("is_active", true);
+	const locations = await usableLocations(supabase, userId, { state: "on" });
 
 	const hasPlaceholder = (s: string) => s.includes("{{") && s.includes("}}");
-	const valid = (locations ?? []).filter((l) => {
+	const valid = locations.filter((l) => {
 		if (l.location_id === sharedGhlLocationId()) return false;
 		if (hasPlaceholder(l.location_id || "")) return false;
 		if (hasPlaceholder(l.location_name || "")) return false;
@@ -495,7 +460,7 @@ async function searchGhlLocations(
 	const perLocation = await Promise.all(
 		valid.map(async (loc) => {
 			try {
-				const owned = ownedConnIds.has(loc.connection_id);
+				const { owned } = loc;
 				const accountName = loc.location_name || loc.location_id;
 				// Our own index answers when it can vouch for the whole
 				// location (every folder listed in the last few minutes, and

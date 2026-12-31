@@ -1,8 +1,10 @@
 import { createClient } from "@supabase/supabase-js";
 import type { AppRequest } from "@/src/web/http";
 import { type AgencyConnection, connectAgencyLocations, listInstalledLocations } from "@/lib/ghl/installed-locations";
+import { isPlaceholderGhlToken } from "@/lib/ghl/location-activation";
 import { importAfterLink } from "@/lib/ghl/own-accounts";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { AGENCY_PICKER_REFUSAL, mayPickAgencyLocations } from "@/lib/ghl/subaccount-links";
 import { standaloneCss } from "@/lib/theme/standalone-page";
 import { serviceRoleKey } from "@/lib/supabase/service-role-key";
 
@@ -30,8 +32,10 @@ const HTML_HEADERS = {
 } as const;
 
 /**
- * The signed-in account, if it owns this agency connection or is linked to
- * it. Both handlers use the connection's agency token, so nobody else may.
+ * The signed-in account, if it is linked to this agency connection and may
+ * pick from it (`mayPickAgencyLocations`). Both handlers use the connection's
+ * agency token, so nobody else may: also not the account on a connection that
+ * one location's install or first visitor made.
  */
 async function connectionViewer(
 	request: AppRequest,
@@ -40,17 +44,16 @@ async function connectionViewer(
 ): Promise<{ userId: string } | { response: Response }> {
 	const userId = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value);
 	if (!userId) return { response: new Response("Sign in to Action Editor first, then connect HighLevel again.", { status: 401 }) };
-	const { data: conn } = await supabase.from("ghl_connections").select("user_id").eq("id", connectionId).maybeSingle();
+	const { data: conn } = await supabase.from("ghl_connections").select("user_id, company_id, user_type, access_token").eq("id", connectionId).maybeSingle();
 	if (!conn) return { response: new Response("Connection not found", { status: 404 }) };
-	if (conn.user_id === userId) return { userId };
 	const { data: link } = await supabase
 		.from("ghl_connection_users")
 		.select("id")
 		.eq("connection_id", connectionId)
 		.eq("user_id", userId)
 		.limit(1);
-	if (link?.length) return { userId };
-	return { response: new Response("This HighLevel connection belongs to another account.", { status: 403 }) };
+	if (link?.length && (await mayPickAgencyLocations(userId, conn))) return { userId };
+	return { response: new Response(AGENCY_PICKER_REFUSAL, { status: 403 }) };
 }
 
 /**
@@ -80,7 +83,7 @@ export async function GET(request: AppRequest) {
 	}
 
 	const listed = (
-		await supabase.from("ghl_locations").select("location_id, location_name, is_active").eq("connection_id", connectionId)
+		await supabase.from("ghl_locations").select("location_id, is_active, access_token").eq("connection_id", connectionId)
 	).data;
 
 	// The sub-accounts ticked on HighLevel's install screen are connected here,
@@ -88,7 +91,8 @@ export async function GET(request: AppRequest) {
 	let autoNote = "";
 	try {
 		const installed = await listInstalledLocations(conn.access_token as string, conn.company_id as string);
-		const active = new Set((listed ?? []).filter((l) => l.is_active).map((l) => l.location_id as string));
+		// A row that somebody's visit made before any install is on, but has no token.
+		const active = new Set((listed ?? []).filter((l) => l.is_active && !isPlaceholderGhlToken(l.access_token)).map((l) => l.location_id as string));
 		const todo = installed.filter((l) => !active.has(l.id));
 		if (todo.length) {
 			const results = await connectAgencyLocations(supabase, conn as AgencyConnection, todo);

@@ -5,6 +5,8 @@
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { sharedGhlLocationId } from "@/lib/ghl/shared-location";
+import { peopleOfLocations } from "@/lib/ghl/location-access";
+import { workflowAccount } from "@/lib/ghl/subaccount-links";
 import type { SubscriptionChange, SubscriptionFilter } from "./logic";
 
 export interface LocationAccounts {
@@ -12,9 +14,9 @@ export interface LocationAccounts {
 	/** ghl_locations.id, for the location's token. */
 	locationRowId: string | null;
 	companyId: string | null;
-	/** The account the location acts as: whoever connected it. */
+	/** The account its workflows run as: its own, else the one of its agency's own install, else the first signed in there (workflowAccount). */
 	primaryUserId: string | null;
-	/** Every account with access to the location's connection. */
+	/** Whose events start its workflows: that account, and with `people` those signed in at this location. Not the agency's other clients. */
 	userIds: Set<string>;
 	/** The site's shared location, open to every account's events (when allowed). */
 	shared: boolean;
@@ -31,10 +33,11 @@ export function isSharedLocation(locationId: string): boolean {
 	return !!shared && shared === locationId;
 }
 
-/** The accounts behind each location (active installs only). Unknown locations are left out. */
+/** The accounts behind each location (active installs only). Unknown locations are left out. `people`: read also who else its triggers listen to. */
 export async function loadLocationAccounts(
 	supabase: SupabaseClient,
 	locationIds: readonly string[],
+	{ people = false }: { people?: boolean } = {},
 ): Promise<Map<string, LocationAccounts>> {
 	const out = new Map<string, LocationAccounts>();
 	const ids = [...new Set(locationIds)];
@@ -48,15 +51,15 @@ export async function loadLocationAccounts(
 	if (error) throw new Error(`ghl_locations read failed: ${error.message}`);
 	const rows = (locs ?? []) as Array<{ id: string; location_id: string; connection_id: string; user_id: string | null }>;
 	const connectionIds = [...new Set(rows.map((r) => r.connection_id).filter(Boolean))];
-	const [{ data: members }, { data: conns }] = await Promise.all([
+	const [{ data: conns, error: noConns }, linked] = await Promise.all([
 		connectionIds.length
-			? supabase.from("ghl_connection_users").select("connection_id, user_id").in("connection_id", connectionIds)
-			: Promise.resolve({ data: [] as Array<{ connection_id: string; user_id: string }> }),
-		connectionIds.length
-			? supabase.from("ghl_connections").select("id, user_id, company_id").in("id", connectionIds)
-			: Promise.resolve({ data: [] as Array<{ id: string; user_id: string | null; company_id: string }> }),
+			? supabase.from("ghl_connections").select("id, user_id, company_id, user_type, access_token").in("id", connectionIds)
+			: { data: [], error: null },
+		people ? peopleOfLocations(supabase, ids) : null,
 	]);
-	const connById = new Map(((conns ?? []) as Array<{ id: string; user_id: string | null; company_id: string }>).map((c) => [c.id, c]));
+	if (noConns) throw new Error(`ghl_connections read failed: ${noConns.message}`);
+	type Conn = { id: string; user_id: string | null; company_id: string; user_type: string; access_token: string };
+	const connById = new Map(((conns ?? []) as Conn[]).map((c) => [c.id, c]));
 	for (const r of rows) {
 		const entry = out.get(r.location_id) ?? {
 			locationId: r.location_id,
@@ -68,12 +71,10 @@ export async function loadLocationAccounts(
 		};
 		const conn = connById.get(r.connection_id);
 		if (!entry.companyId && conn?.company_id && !conn.company_id.startsWith("loc:")) entry.companyId = conn.company_id;
-		entry.primaryUserId = entry.primaryUserId ?? r.user_id ?? conn?.user_id ?? null;
-		if (r.user_id) entry.userIds.add(r.user_id);
-		if (conn?.user_id) entry.userIds.add(conn.user_id);
-		for (const m of (members ?? []) as Array<{ connection_id: string; user_id: string }>) {
-			if (m.connection_id === r.connection_id) entry.userIds.add(m.user_id);
-		}
+		const account = await workflowAccount(supabase, conn, r);
+		entry.primaryUserId = entry.primaryUserId ?? account;
+		if (account) entry.userIds.add(account);
+		for (const [userId, tie] of linked?.get(r.location_id) ?? []) if (tie !== "agency") entry.userIds.add(userId);
 		out.set(r.location_id, entry);
 	}
 	return out;

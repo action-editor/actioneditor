@@ -3,7 +3,7 @@ import { resolveRecorderRequestUser } from "@/lib/recorder/request-user";
 import { sampledContentFrom } from "@/lib/source/identity-write";
 import { waitUntil } from "@/lib/util/wait-until";
 import { confirmAccountUpload, copyToUploadsFolder, OWN_STORE_ID } from "@/lib/storage/account";
-import { recordStorageObject, reportedKind } from "@/lib/storage/object-ledger";
+import { ledgerHeldByAnother, recordStorageObject, reportedKind } from "@/lib/storage/object-ledger";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { roleForMadeFile } from "@/lib/storage/output-destination";
 
@@ -149,21 +149,3 @@ function copyLater(userId: string, url: string, filename: unknown, contentType: 
 		})(),
 	);
 }
-
-/** True when a ledger row at this URL, or for this HighLevel file id, is another account's, when the row at this URL names another file, and when that cannot be read. */
-async function ledgerHeldByAnother(userId: string, url: string, mediaId: string | null): Promise<boolean> {
-	const supabase = getServiceSupabase();
-	const byUrl = await supabase.from("storage_objects").select("user_id, ghl_media_id").eq("url", url).limit(1).maybeSingle();
-	if (byUrl.error || (byUrl.data && byUrl.data.user_id !== userId)) return true;
-	if (!mediaId) return false;
-	if (byUrl.data?.ghl_media_id && byUrl.data.ghl_media_id !== mediaId) return true;
-	const byId = await supabase
-		.from("storage_objects")
-		.select("user_id")
-		.eq("ghl_media_id", mediaId)
-		.neq("user_id", userId)
-		.limit(1)
-		.maybeSingle();
-	return !!byId.error || !!byId.data;
-}
-

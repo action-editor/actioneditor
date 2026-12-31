@@ -56,7 +56,7 @@ export const highLevelConnect: PublisherConnect = {
 		},
 		connectPlatforms: HIGHLEVEL_CONNECT_PLATFORMS,
 
-		/** The person's own linked locations: active, with a real token, not the shared one. */
+		/** The locations the person may use: active, with a real token, not the shared one. */
 		async workspaces(ctx, onlyIds) {
 			const locations = await ownHighLevelLocations(getServiceSupabase(), ctx.userId, onlyIds);
 			return locations.map((l) => ({ id: l.location_id, name: l.location_name || l.location_id }));

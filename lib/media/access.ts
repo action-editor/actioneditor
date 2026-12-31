@@ -14,8 +14,8 @@
  *
  *   1. you own the catalogued file, or hold a media_shares grant on it;
  *   2. the catalogued file is project-visible and you are in that project;
- *   3. you can reach it at the provider — a HighLevel location granted to you, or your own subtree of the shared My Files
- *      location;
+ *   3. you can reach it at the provider — a HighLevel location you may use (lib/ghl/location-access.ts), or your own
+ *      subtree of the shared My Files location;
  *   4. it sits in a project you belong to, is selected in a pipeline you own
  *      or collaborate on, or is placed on a template that pipeline uses.
  *      Template placement does not open the rest of that owner's library.
@@ -44,6 +44,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { emailLikePattern, isPlaceholderAuthEmail } from "@/lib/auth/app-user";
 import { type OwnSharedStorageWalk, type SharedWalkDeps, walkOwnSharedStorage } from "@/integrations/highlevel/browser";
+import { mayUseLocation, type UsableLocation, usableLocations } from "@/lib/ghl/location-access";
 import { isLibraryItemId, judgeNamedFiles, LIBRARY_ITEM_SOURCES, type NamedFile, type NameVerdict } from "@/lib/media/named-files";
 import { myFilesHeld } from "@/lib/my-files/held";
 import {
@@ -190,42 +191,13 @@ async function reachesGhlLocation(
 	locationId: string,
 ): Promise<boolean> {
 	if (!locationId) return false;
-
-	// Directly owned.
-	const { data: owned } = await supabase
-		.from("ghl_locations")
-		.select("id")
-		.eq("location_id", locationId)
-		.eq("user_id", userId)
-		.limit(1)
-		.maybeSingle();
-	if (owned) return true;
-
-	// Or granted through a connection this user is on.
-	const { data: memberships } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", userId);
-	const connectionIds = (memberships ?? [])
-		.map((m) => m.connection_id as string)
-		.filter(Boolean);
-	if (connectionIds.length === 0) return false;
-
-	const { data: granted } = await supabase
-		.from("ghl_locations")
-		.select("id")
-		.eq("location_id", locationId)
-		.in("connection_id", connectionIds)
-		.limit(1)
-		.maybeSingle();
-	return !!granted;
+	return mayUseLocation(supabase, userId, locationId).catch(() => false);
 }
 
 /**
  * Whether `userId` holds any source of `provider` that a transcript read takes
  * when a caller names it (listReadableTranscriptFileIds with a sourceId, whose
- * probe is reachesGhlLocation): a HighLevel location they own or reach
- * through a connection.
+ * probe is reachesGhlLocation): a HighLevel location they may use.
  * Like that probe, it does not look for any file in it. False for any other
  * provider. A transcript save that names no source asks this
  * (lib/transcript/write-reach.ts).
@@ -237,20 +209,10 @@ export async function holdsProviderSource(
 ): Promise<boolean> {
 	if (!userId) return false;
 	if (provider !== "HighLevel") return false;
-	const { data: owned } = await supabase.from("ghl_locations").select("id").eq("user_id", userId).limit(1);
-	if ((owned ?? []).length > 0) return true;
-	const { data: memberships } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", userId);
-	const connectionIds = (memberships ?? []).map((m) => m.connection_id as string).filter(Boolean);
-	if (connectionIds.length === 0) return false;
-	const { data: granted } = await supabase
-		.from("ghl_locations")
-		.select("id")
-		.in("connection_id", connectionIds)
-		.limit(1);
-	return (granted ?? []).length > 0;
+	return usableLocations(supabase, userId).then(
+		(locations) => locations.length > 0,
+		() => false,
+	);
 }
 
 /**
@@ -1055,26 +1017,9 @@ export async function listReadableTranscriptFileIds(
 	}
 
 	if (byLocation.size > 0) {
-		const { data: reachableLocations } = await supabase
-			.from("ghl_locations")
-			.select("location_id, connection_id, user_id")
-			.in("location_id", Array.from(byLocation.keys()));
-
-		const { data: connectionMemberships } = await supabase
-			.from("ghl_connection_users")
-			.select("connection_id")
-			.eq("user_id", userId);
-		const myConnections = new Set(
-			(connectionMemberships ?? []).map((m) => m.connection_id as string),
-		);
-
-		for (const loc of reachableLocations ?? []) {
-			const mineDirectly = loc.user_id === userId;
-			const viaConnection = myConnections.has(loc.connection_id as string);
-			if (!mineDirectly && !viaConnection) continue;
-			for (const id of byLocation.get(loc.location_id as string) ?? []) {
-				named.add(id);
-			}
+		const reached = await usableLocations(supabase, userId, { only: Array.from(byLocation.keys()) }).catch((): UsableLocation[] => []);
+		for (const loc of reached) {
+			for (const id of byLocation.get(loc.location_id) ?? []) named.add(id);
 		}
 	}
 

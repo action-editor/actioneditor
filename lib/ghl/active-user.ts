@@ -150,12 +150,17 @@ export type HighLevelSubaccount = { companyId: string | null; locationId: string
  * payload of HighLevel's or it names neither. What a route may trust about "which subaccount
  * is this viewer in"; an id from the address is only a claim. `headers` are the request's, so
  * bad payloads are counted against the caller (lib/ghl/sso-attempts.ts).
+ *
+ * A payload with only a company stands for the agency's own view, which opens all of the
+ * agency's locations (lib/ghl/location-access.ts). A sub-account's user has no such view, so
+ * one that says its viewer is of another `type` than "agency" names no place.
  */
 export function highLevelSubaccount(sso: unknown, headers: Headers = new Headers()): HighLevelSubaccount | null {
 	const context = typeof sso === "string" && sso ? verifyGhlSsoFrom(sso, headers) : null;
 	if (!context) return null;
 	const companyId = context.companyId ?? null;
 	const locationId = context.activeLocation ?? null;
+	if (!locationId && context.type && context.type.toLowerCase() !== "agency") return null;
 	return companyId || locationId ? { companyId, locationId, hlUserId: context.userId ?? null } : null;
 }
 

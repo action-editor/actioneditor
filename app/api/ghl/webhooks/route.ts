@@ -1,6 +1,8 @@
 import { createClient } from "@supabase/supabase-js";
 import type { AppRequest } from "@/src/web/http";
 import { sanitizeLocationId } from "@/lib/ghl";
+import { type AgencyConnection, connectAgencyLocations, notConnectedHere } from "@/lib/ghl/installed-locations";
+import { isPlaceholderGhlToken } from "@/lib/ghl/location-activation";
 import { checkGhlWebhookEvent, firstSightOfGhlWebhook, ghlAppId } from "@/lib/ghl/webhook-event";
 import { GHL_SIGNATURE_HEADER, verifyGhlWebhook } from "@/lib/ghl/webhook-signature";
 import { serviceRoleKey } from "@/lib/supabase/service-role-key";
@@ -31,13 +33,35 @@ function closeWorkflowBackends(supabase: ReturnType<typeof getSupabase>, scope: 
 	);
 }
 
+/**
+ * Connect a location the app was just installed on, when its agency's own install stands here with a token that
+ * works. Otherwise nothing is written: the install's sign-in brings the location's token (app/api/ghl/auth/callback).
+ */
+async function connectInstalledLocation(supabase: ReturnType<typeof getSupabase>, companyId: string, locationId: string): Promise<void> {
+	try {
+		const { data: conn, error } = await supabase
+			.from("ghl_connections")
+			.select("id, user_id, company_id, access_token")
+			.eq("company_id", companyId)
+			.eq("user_type", "Company")
+			.is("revoked_at", null)
+			.gt("token_expires_at", new Date().toISOString())
+			.maybeSingle();
+		if (error) throw new Error(error.message);
+		if (!conn || isPlaceholderGhlToken(conn.access_token)) return;
+		const [result] = await connectAgencyLocations(supabase, conn as AgencyConnection, await notConnectedHere(supabase, [{ id: locationId }]), { keep: "all" });
+		if (result && !result.ok) throw new Error(result.error);
+	} catch (e) {
+		console.warn(`[ghl-webhook] location ${locationId} not connected:`, e);
+	}
+}
+
 interface GhlWebhookPayload {
 	type: "INSTALL" | "UNINSTALL";
 	appId: string;
 	locationId?: string;
 	companyId?: string;
 	userId?: string;
-	companyName?: string;
 	installType?: string;
 	timestamp?: string;
 	webhookId?: string;
@@ -51,7 +75,7 @@ interface GhlWebhookPayload {
  * reach this address, and an UNINSTALL switches a location off. The key is
  * HighLevel's one key for every app, so the body must also name our app
  * (`appId`, from GHL_CLIENT_ID) and be recent (lib/ghl/webhook-event.ts).
- * - INSTALL: records the locationId for later token minting
+ * - INSTALL: connects the location when its agency's install can (connectInstalledLocation)
  * - UNINSTALL: deactivates the location
  * - OutboundMessage / InboundMessage: handed to "Ask our team" (integrations/highlevel-chat)
  */
@@ -94,31 +118,7 @@ export async function POST(request: AppRequest) {
 			return Response.json({ received: true, action: "skipped" });
 		}
 
-		// Find matching connection by companyId, insert a placeholder location
-		const { data: connections } = await supabase
-			.from("ghl_connections")
-			.select("id, user_id")
-			.eq("company_id", companyId);
-
-		if (connections?.length) {
-			for (const conn of connections) {
-				await supabase.from("ghl_locations").upsert(
-					{
-						connection_id: conn.id,
-						user_id: conn.user_id,
-						location_id: locationId,
-						location_name: payload.companyName ?? null,
-						access_token: "pending",
-						refresh_token: "pending",
-						token_expires_at: new Date().toISOString(),
-						is_active: false,
-						updated_at: new Date().toISOString(),
-					},
-					{ onConflict: "connection_id,location_id", ignoreDuplicates: true },
-				);
-			}
-		}
-
+		waitUntil(connectInstalledLocation(supabase, companyId, locationId));
 		console.log(
 			`[ghl-webhook] INSTALL: location=${locationId} company=${companyId}`,
 		);

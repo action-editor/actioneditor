@@ -26,3 +26,14 @@ What the app does with HighLevel once it is connected (account storage, posting,
 4. Set Redirect URL to `GHL_REDIRECT_URI`
 5. Set Webhook URL to `https://your-domain.com/api/ghl/webhooks`
 6. Generate Client Keys and store in `.env.local`
+
+## Who can use which location
+
+An agency's install gives the app all of its locations (sub-accounts), and its clients each have an account of their own here. The clients of one agency do not see each other's locations, files, posts or accounts. An account can use:
+
+- a location it was signed in at (it opened the app's page inside that location in HighLevel), one it connected itself with this site's link, and one whose workflows run as it;
+- all of the agency's locations, if it belongs to the agency: it installed the app for the agency, or was signed in in the agency's own view in HighLevel.
+
+A person's uploads and videos go to a location of the first kind, or to this site's shared location. They never go to a location the person can use only because they belong to the agency.
+
+The settings page inside HighLevel lists the accounts connected to a location and can disconnect them. The people of that location, the agency's people and the account itself can do that. The rule is `lib/ghl/location-access.ts`.

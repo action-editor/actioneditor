@@ -102,6 +102,8 @@ for (const locale of LOCALES) {
 			// Braces quoted on purpose ('{{KEY}}' in a tour) come out as text; any other brace is a placeholder left unformatted.
 			const quotedBraces = (message.match(/'[^']*\{[^']*'/g) ?? []).join("").split("{").length - 1;
 			assert.ok(text && text.split("{").length - 1 <= quotedBraces, `${locale} ${key} did not format: ${text}`);
+			// A straight apostrophe right before a tag quotes it, and the tag is shown as text: type ’ there.
+			for (const tag of tags) assert.ok(!text.includes(`<${tag}>`), `${locale} ${key} shows <${tag}> as text: ${text}`);
 		}
 		assert.deepEqual(errors, []);
 	});

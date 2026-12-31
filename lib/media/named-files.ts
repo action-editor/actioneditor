@@ -22,10 +22,10 @@
  *   clear   nobody else is on record for it (having worked on it does not make
  *           a file theirs that is in somebody else's folder or location);
  *   linked  somebody on record is on a pipeline it was chosen on, owns the
- *           pipeline or the template that has it, or shares the HighLevel
- *           connection it is kept in, or a location of it;
+ *           pipeline or the template that has it, or may use the HighLevel
+ *           location it is kept in, and so may the person (lib/ghl/location-access.ts);
  *   held    the file is an item of the person's own, or our listing of their
- *           My Files folder or of a location they reach has it, and somebody
+ *           My Files folder or of a location they may use has it, and somebody
  *           they are not linked to is on record as well;
  *   others  none of these: it is somebody else's file.
  *
@@ -35,6 +35,7 @@
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
+import { locationsOfAccounts, peopleOfLocations } from "@/lib/ghl/location-access";
 import { isSharedGhlLocation } from "@/lib/ghl/shared-location";
 import { myFilesHeld } from "@/lib/my-files/held";
 import { LOCATION_INDEX_USER } from "@/lib/storage/provider-file-index";
@@ -190,13 +191,15 @@ async function rowsOfIds(
 	return parts.flat();
 }
 
-/** `myFilesHeld`, asked again like the reads here. */
-async function inOwnFolder(db: Db, userId: string, ids: readonly string[]): Promise<Set<string>> {
-	return myFilesHeld(db, userId, ids).catch(async () => {
+/** Another module's reads, asked again like the reads here. */
+async function askedAgain<T>(read: () => Promise<T>): Promise<T> {
+	return read().catch(async () => {
 		await pause();
-		return myFilesHeld(db, userId, ids);
+		return read();
 	});
 }
+
+const inOwnFolder = (db: Db, userId: string, ids: readonly string[]): Promise<Set<string>> => askedAgain(() => myFilesHeld(db, userId, ids));
 
 async function recordsOf(db: Db, fileIds: readonly string[]): Promise<Map<string, FileRecord>> {
 	const out = new Map<string, FileRecord>();
@@ -278,44 +281,18 @@ async function rowsWhere(db: Db, what: string, table: string, columns: string, c
 	return out;
 }
 
-/** Everybody on each of these HighLevel connections. */
-async function membersOfConnections(db: Db, connectionIds: Iterable<string>): Promise<Map<string, Set<string>>> {
-	const out = new Map<string, Set<string>>();
-	for (const row of await rowsWhere(db, "the HighLevel connections", "ghl_connection_users", "connection_id, user_id", "connection_id", connectionIds)) {
-		const id = text(row.connection_id);
-		out.set(id, (out.get(id) ?? new Set<string>()).add(text(row.user_id)));
-	}
-	return out;
+/** Everybody who may use each of these locations. */
+async function usersOfLocations(db: Db, locationIds: Iterable<string>): Promise<Map<string, Set<string>>> {
+	const people = await askedAgain(() => peopleOfLocations(db, [...locationIds]));
+	return new Map([...people].map(([id, ties]) => [id, new Set(ties.keys())]));
 }
 
-/** Everybody who reaches each of these locations, as lib/media/access.ts reachesGhlLocation has it: its owner, or anybody on its connection. */
-async function peopleOfLocations(db: Db, locationIds: Iterable<string>): Promise<Map<string, Set<string>>> {
-	const rows = await rowsWhere(db, "the HighLevel locations", "ghl_locations", "location_id, user_id, connection_id", "location_id", locationIds);
-	const members = await membersOfConnections(db, rows.map((row) => text(row.connection_id)).filter(Boolean));
-	const out = new Map<string, Set<string>>();
-	for (const row of rows) {
-		const id = text(row.location_id);
-		const people = out.get(id) ?? new Set<string>();
-		if (text(row.user_id)) people.add(text(row.user_id));
-		for (const member of members.get(text(row.connection_id)) ?? []) people.add(member);
-		out.set(id, people);
-	}
-	return out;
-}
-
-/** The HighLevel connections each of these accounts is on, or owns a location of. */
-async function connectionsOfAccounts(db: Db, accountIds: Iterable<string>): Promise<Map<string, Set<string>>> {
-	const accounts = [...new Set(accountIds)].filter((id) => UUID.test(id));
-	const out = new Map<string, Set<string>>();
-	const [on, own] = await Promise.all([
-		rowsWhere(db, "the HighLevel connections", "ghl_connection_users", "user_id, connection_id", "user_id", accounts),
-		rowsWhere(db, "the HighLevel locations", "ghl_locations", "user_id, connection_id", "user_id", accounts),
-	]);
-	for (const row of [...on, ...own]) {
-		if (!text(row.connection_id)) continue;
-		out.set(text(row.user_id), (out.get(text(row.user_id)) ?? new Set<string>()).add(text(row.connection_id)));
-	}
-	return out;
+/** Which of these locations have a connection that somebody is still linked to, whether they may use the location or not. */
+async function connectedLocations(db: Db, locationIds: Iterable<string>): Promise<Set<string>> {
+	const rows = await rowsWhere(db, "the HighLevel locations", "ghl_locations", "location_id, connection_id", "location_id", locationIds);
+	const links = await rowsWhere(db, "the HighLevel connections", "ghl_connection_users", "connection_id", "connection_id", rows.map((row) => text(row.connection_id)).filter(Boolean));
+	const linked = new Set(links.map((row) => text(row.connection_id)));
+	return new Set(rows.filter((row) => linked.has(text(row.connection_id))).map((row) => text(row.location_id)));
 }
 
 const meets = (a: Iterable<string>, b: ReadonlySet<string>): boolean => {
@@ -403,18 +380,20 @@ async function judge(
 		settle("linked", linkedToOneOnRecord);
 	}
 
-	// The HighLevel locations it is listed in, and who reaches them.
+	// The HighLevel locations it is listed in, and who may use them.
 	const locationIds = new Set(open.flatMap((file) => [...file.record.locations]));
 	if (locationIds.size > 0) {
-		const people = await peopleOfLocations(db, locationIds);
+		const people = await usersOfLocations(db, locationIds);
 		const reach = (file: OpenFile) => [...file.record.locations].map((id) => people.get(id) ?? new Set<string>());
 		settle("linked", (file) =>
 			reach(file).some((at) => meets(file.linkedTo, at) || (at.has(userId) && [...file.makers].every((maker) => at.has(maker)))),
 		);
 		settle("held", (file) => reach(file).some((at) => at.has(userId)));
 		// A location nobody is connected to any more is nobody's: a file of it that its owner still uses.
+		const empty = new Set(open.flatMap((file) => [...file.record.locations]).filter((id) => !people.get(id)?.size));
+		const connected = await connectedLocations(db, empty);
 		for (const file of open) {
-			for (const id of [...file.record.locations]) if (!people.get(id)?.size) file.record.locations.delete(id);
+			for (const id of empty) if (!connected.has(id)) file.record.locations.delete(id);
 		}
 		settle("clear", (file) => onlyInAFolder(file) && ![...file.record.listedFor].some((account) => account !== userId));
 	}
@@ -438,7 +417,8 @@ async function judge(
 	}
 	if (open.length === 0) return verdicts;
 
-	// A HighLevel file no listing of ours has: whoever works in the same HighLevel account may have it.
+	// A HighLevel file no listing of ours has is in one of the locations of whoever worked on it, and nothing says in
+	// which: it is for people who may use all of those. Somebody of an agency may use the locations of all its clients.
 	const colleaguesOn = (file: OpenFile) =>
 		file.record.locations.size > 0
 			? []
@@ -446,13 +426,13 @@ async function judge(
 	const unlisted = open.filter((file) => colleaguesOn(file).length > 0);
 	if (unlisted.length > 0) {
 		const accounts = new Set<string>([userId, ...unlisted.flatMap((file) => [...file.linkedTo, ...colleaguesOn(file)])]);
-		const connections = await connectionsOfAccounts(db, accounts);
+		const usable = await askedAgain(() => locationsOfAccounts(db, [...accounts].filter((id) => UUID.test(id))));
 		const shares = (file: OpenFile, maker: string) => {
-			const theirs = connections.get(maker);
-			return !!theirs && [userId, ...file.linkedTo].some((account) => meets(connections.get(account) ?? [], theirs));
+			const theirs = [...(usable.get(maker) ?? [])];
+			return theirs.length > 0 && [userId, ...file.linkedTo].some((account) => theirs.every((at) => usable.get(account)?.has(at)));
 		};
 		settle("linked", (file) => colleaguesOn(file).some((maker) => shares(file, maker)));
-		// Or it was uploaded to a location the asker reaches, by one of those on record for it.
+		// Or it was uploaded to a location the asker may use, by one of those on record for it.
 		const left = open.filter((file) => colleaguesOn(file).length > 0);
 		if (left.length > 0) {
 			const uploads = new Map<string, Set<string>>();
@@ -463,7 +443,7 @@ async function judge(
 				uploads.set(file.id, (uploads.get(file.id) ?? new Set<string>()).add(at));
 			}
 			if (uploads.size > 0) {
-				const people = await peopleOfLocations(db, [...uploads.values()].flatMap((at) => [...at]));
+				const people = await usersOfLocations(db, [...uploads.values()].flatMap((at) => [...at]));
 				settle("linked", (file) =>
 					[...(uploads.get(file.id) ?? [])].some((at) => {
 						const reach = people.get(at) ?? new Set<string>();

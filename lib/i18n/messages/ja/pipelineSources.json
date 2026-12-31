@@ -308,7 +308,7 @@
 		"momentsIn": "{name} のシーン",
 		"title": "クラウドソース",
 		"refreshTitle": "アカウントと開いているフォルダーを更新",
-		"reconnectGhl": "<strong>HighLevel を再接続してください。</strong>ロケーションのメディアには実際の API トークン（pending-link ではないもの）が必要です。",
+		"reconnectGhl": "<strong>HighLevel を再接続してください。</strong>このロケーションは Action Editor に接続されていません。",
 		"reauthorizeGhl": "HighLevel で再認証 →",
 		"myAccounts": "マイアカウント",
 		"noAccounts": "接続済みのアカウントはまだありません。",

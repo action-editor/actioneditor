@@ -8,8 +8,8 @@
  * parts manifests, the file index a split upload's parts are proven against
  * (provider_file_index: My Files rows, and our listings of people's own
  * HighLevel locations), each account's own My Files folders (users), and
- * who is connected to which HighLevel location (ghl_connection_users,
- * ghl_locations). The storage ledger (storage_objects) can also be written,
+ * who may use which HighLevel location (ghl_connection_users,
+ * ghl_connections, ghl_subaccount_users, ghl_locations). The storage ledger (storage_objects) can also be written,
  * as a move or a delete writes it.
  *
  * The model reads each function's parameter and column names from
@@ -72,6 +72,8 @@ const TRANSCRIPT_COLUMNS = ["id", "provider", "provider_file_id", "created_by", 
 for (const c of TRANSCRIPT_COLUMNS) schemaColumn("external_media_transcripts", c);
 const LOCATION_COLUMNS = schemaColumns("ghl_locations");
 const MEMBER_COLUMNS = schemaColumns("ghl_connection_users");
+const CONNECTION_COLUMNS = schemaColumns("ghl_connections");
+const SIGN_IN_COLUMNS = schemaColumns("ghl_subaccount_users");
 /** The users columns that name an account's own My Files folders. */
 const USER_COLUMNS = (() => {
 	assert.match(schemaColumn("users", "id"), /^"id" "uuid" /);
@@ -411,7 +413,8 @@ function ledgerTable(rows: Row[], mint: () => Row, fail: () => string | null) {
  * own root folder, which users records); `folder()` adds a folder row there
  * and `myFolders()` sets which folders users records as theirs. `connect()` makes an account a member of the
  * connection that holds a HighLevel location (ghl_connection_users,
- * ghl_locations); `listLocation()` puts files in our own listing of a
+ * ghl_connections, ghl_locations), and notes that it was signed in there
+ * (ghl_subaccount_users); `listLocation()` puts files in our own listing of a
  * location (provider_file_index under LOCATION_LISTING, as a folder listing
  * with the location's token writes it). `failures` makes the next call of a
  * function fail with a code; `failTables` makes every read of a table fail.
@@ -425,6 +428,8 @@ export function identityDb(opts: { derived?: string[]; failures?: Array<{ fn: st
 	const index: Row[] = [];
 	const locations: Row[] = [];
 	const members: Row[] = [];
+	const connections: Row[] = [];
+	const signIns: Row[] = [];
 	const users: Row[] = [];
 	const ledger: Row[] = [];
 	const tableReads: string[] = [];
@@ -704,6 +709,8 @@ export function identityDb(opts: { derived?: string[]; failures?: Array<{ fn: st
 		if (table === "external_media_transcripts") return tableRead(table, transcriptRows, TRANSCRIPT_COLUMNS, failure(table));
 		if (table === "ghl_locations") return tableRead(table, () => locations, LOCATION_COLUMNS, failure(table));
 		if (table === "ghl_connection_users") return tableRead(table, () => members, MEMBER_COLUMNS, failure(table));
+		if (table === "ghl_connections") return tableRead(table, () => connections, CONNECTION_COLUMNS, failure(table));
+		if (table === "ghl_subaccount_users") return tableRead(table, () => signIns, SIGN_IN_COLUMNS, failure(table));
 		if (table === "users") return tableRead(table, () => users, USER_COLUMNS, failure(table));
 		if (table === "storage_objects") return ledgerTable(ledger, ledgerDefaults, failure(table));
 		// Whose a file is, asked of the search indexes and the shared files' catalogue too: the model has none.
@@ -741,13 +748,17 @@ export function identityDb(opts: { derived?: string[]; failures?: Array<{ fn: st
 		});
 	}
 
-	/** The connection that holds a location: one ghl_locations row per location id, as its unique index keeps it. */
-	function locationRow(locationId: string, o: { active?: boolean; token?: string; connection?: string } = {}): Row {
+	/** The connection that holds a location, its own or that of `agency`: one ghl_locations row per location id, as its unique index keeps it. */
+	function locationRow(locationId: string, o: { active?: boolean; token?: string; agency?: string } = {}): Row {
 		let row = locations.find((r) => r.location_id === locationId);
 		if (!row) {
+			const company = o.agency ?? `loc:${locationId}`;
+			if (!connections.some((c) => c.company_id === company)) {
+				connections.push({ id: `connection-of-${company}`, company_id: company, user_id: null, user_type: o.agency ? "Company" : "Location", access_token: "token" });
+			}
 			row = {
 				id: `location-row-${locations.length + 1}`,
-				connection_id: o.connection ?? `connection-of-${locationId}`,
+				connection_id: `connection-of-${company}`,
 				user_id: null,
 				location_id: locationId,
 				location_name: null,
@@ -826,16 +837,19 @@ export function identityDb(opts: { derived?: string[]; failures?: Array<{ fn: st
 			return row.ghl_shared_folder_id as string | null;
 		},
 		/**
-		 * `userId` becomes a member of the connection that holds `locationId`
-		 * (made on first use: active, with a real token, unless told). Returns
-		 * the location's row id, whose token asks HighLevel about it.
+		 * `userId` was signed in at `locationId`, and so is a member of the
+		 * connection that holds it (made on first use: active, with a real
+		 * token, and the location's own unless `agency` names one that holds
+		 * others too). Returns the location's row id, whose token asks HighLevel
+		 * about it.
 		 */
-		connect: (userId: string, locationId: string, o: { active?: boolean; token?: string; connection?: string } = {}): string => {
+		connect: (userId: string, locationId: string, o: { active?: boolean; token?: string; agency?: string } = {}): string => {
 			const row = locationRow(locationId, o);
 			const connection = row.connection_id as string;
 			if (!members.some((m) => m.connection_id === connection && m.user_id === userId)) {
 				members.push({ id: `member-${members.length + 1}`, connection_id: connection, user_id: userId, created_at: now() });
 			}
+			signIns.push({ id: `sign-in-${signIns.length + 1}`, company_id: "", location_id: locationId, user_id: userId, hl_user_id: "", created_at: now() });
 			return row.id as string;
 		},
 		/** `fileIds` in our own listing of `locationId`, as a folder listing made with its token writes them. */

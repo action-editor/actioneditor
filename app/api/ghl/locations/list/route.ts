@@ -1,5 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { mayPickAgencyLocations } from "@/lib/ghl/subaccount-links";
 import { getServiceSupabase } from "@/lib/supabase/service";
 
 const GHL_API_BASE =
@@ -16,6 +17,9 @@ const GHL_API_BASE =
  *
  * This powers the app-side "Connect GoHighLevel" flow, letting users pick
  * which locations to activate without going through HL's chooselocation page.
+ * `connections` are the agencies this account may pick from
+ * (`mayPickAgencyLocations`): with none, the page opens the install link
+ * instead, where a person connects a sub-account of their own.
  */
 export async function GET(request: AppRequest) {
 	const userId = readSessionCookie(request.cookies.get(SESSION_COOKIE)?.value);
@@ -41,23 +45,25 @@ export async function GET(request: AppRequest) {
 
 	const { data: connections } = await supabase
 		.from("ghl_connections")
-		.select("id, company_id, user_type, access_token, token_expires_at")
+		.select("id, user_id, company_id, user_type, access_token, token_expires_at")
 		.in("id", connIds);
 
 	const PLACEHOLDER = new Set(["pending", "pending-link"]);
-	const companyConns = (connections ?? []).filter(
-		(c) =>
-			c.user_type === "Company" &&
-			c.access_token &&
-			!PLACEHOLDER.has(c.access_token),
-	);
+	const companyConns: NonNullable<typeof connections> = [];
+	for (const c of connections ?? []) {
+		if (c.user_type !== "Company" || !c.access_token || PLACEHOLDER.has(c.access_token)) continue;
+		if (await mayPickAgencyLocations(userId, c)) companyConns.push(c);
+	}
+	if (companyConns.length === 0) {
+		return Response.json({ connections: [], locations: [] });
+	}
 
 	const { data: existingLocs } = await supabase
 		.from("ghl_locations")
 		.select("location_id, location_name, is_active, access_token")
 		.in(
 			"connection_id",
-			(connections ?? []).map((c) => c.id),
+			companyConns.map((c) => c.id),
 		);
 
 	const activatedSet = new Map<
@@ -68,7 +74,8 @@ export async function GET(request: AppRequest) {
 		activatedSet.set(loc.location_id, {
 			name: loc.location_name,
 			active: loc.is_active,
-			hasRealToken: !PLACEHOLDER.has(loc.access_token ?? ""),
+			// The page offers "Activate" where this is false, also for a location an uninstall switched off.
+			hasRealToken: loc.is_active && !PLACEHOLDER.has(loc.access_token ?? ""),
 		});
 	}
 
@@ -124,11 +131,11 @@ export async function GET(request: AppRequest) {
 	}
 
 	return Response.json({
-		connections: (connections ?? []).map((c) => ({
+		connections: companyConns.map((c) => ({
 			id: c.id,
 			companyId: c.company_id,
 			userType: c.user_type,
-			hasRealToken: !PLACEHOLDER.has(c.access_token ?? ""),
+			hasRealToken: true,
 		})),
 		locations: availableLocations,
 	});

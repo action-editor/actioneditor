@@ -1,21 +1,22 @@
 /**
  * A split upload's parts in the uploader's own HighLevel location. A part
- * there is the author's when a location they hold through a connection of
- * their own lists it: our own listing of that location, or HighLevel asked
- * with that location's own token (lib/source/identity-write.ts
+ * there is the author's when a location they may use
+ * (lib/ghl/location-access.ts) lists it: our own listing of that location, or
+ * HighLevel asked with that location's own token (lib/source/identity-write.ts
  * provePartsHeld, integrations/highlevel/own-location-files.ts askOwnLocations). HighLevel
  * is played by a fake that answers a location only for its own token.
  *
  *   - Own-location parts join, from our listing or from HighLevel's answer.
- *   - A part in a location the author has no connection to is refused, and
+ *   - A part in a location the author may not use is refused, and
  *     that location is never asked; a location the client names is ignored,
  *     and a pipeline selection's index row is no proof.
  *   - A 429 leaves the manifest unjoined and retryable, at the save and in the
  *     join script, whose run stops asking after it.
  *   - The shared location keeps its own rule.
  *   - The store gate does not open a foreign part.
- *   - Everyone on a connection holds its locations alike; an inactive
- *     location or an unfinished install holds nothing.
+ *   - Everyone signed in at a location holds its files alike, and the other
+ *     clients of its agency do not; an inactive location or an unfinished
+ *     install holds nothing.
  *   - askOwnLocations: newest first, breadth first, bounded, reads only.
  *   - scripts/join-split-parts.ts: the run's lookups and --prove-joined.
  *   - scripts/split-parts-proof-report.ts: "needs a live check" apart from
@@ -64,7 +65,7 @@ import { identityDb, SHARED_LOCATION } from "./helpers/identity-db";
 const read = (p: string) => readFileSync(join(process.cwd(), p), "utf8");
 const HL = "HighLevel";
 const hl = (fileId: string): SourceAddress => ({ provider: HL, fileId });
-/** The uploader, a teammate on the uploader's agency connection, a forger, the forger's victim, and a member of the shared location's connection. */
+/** The uploader, a teammate at the uploader's location, a forger, the forger's victim, and a member of the shared location's connection. */
 const U = "11111111-2222-4333-8444-555555555555";
 const T = "22222222-3333-4444-8555-666666666666";
 const F = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
@@ -232,7 +233,7 @@ test("a split upload in the uploader's own location joins: our listing of it, or
 	listed.listLocation(OWN, ["l-1", "l-2"]);
 	const fromIndex = await provePartsHeld(listed.db, U, [{ part: 1, provider: HL, fileId: "l-1" }, { part: 2, provider: HL, fileId: "l-2" }], { walk: null, ownLocations: asking(quiet) });
 	assert.deepEqual([held(fromIndex), quiet.requests.length], [{ 1: "location index", 2: "location index" }, 0]);
-	assert.deepEqual(listed.tableReads, ["provider_file_index", "ghl_connection_users", "ghl_locations", "provider_file_index"]);
+	assert.deepEqual([listed.tableReads[0], listed.tableReads.at(-1), listed.tableReads.filter((t) => t === "provider_file_index").length], ["provider_file_index", "provider_file_index", 2]);
 
 	// A row our listing marked gone, or a folder of that id, proves nothing; HighLevel's answer has the last word.
 	listed.listLocation(OWN, ["g-1"], { gone: true });
@@ -410,11 +411,11 @@ test("the store gate never opens a part a forger's own location does not hold", 
 	assert.deepEqual([held(rechecked), rechecked.unproven], [{ 1: "location index" }, [{ part: 2, why: "not listed" }]]);
 });
 
-test("everyone on a connection holds its locations alike, newest first; an inactive location or an unfinished install holds nothing", async () => {
+test("everyone signed in at a location holds its files alike, newest location first; another client of its agency, an inactive location or an unfinished install holds nothing", async () => {
 	const model = identityDb();
 	const older = model.connect(U, "locOlder000000000001");
-	const own = model.connect(U, OWN);
-	model.connect(T, OWN); // a teammate on the same agency connection
+	const own = model.connect(U, OWN, { agency: "the-agency" });
+	model.connect(T, OWN); // a teammate at the same location
 	model.listLocation(OWN, ["team-1", "team-2"]);
 	assert.deepEqual(await ownHighLevelLocations(model.db, U), [
 		{ rowId: own, locationId: OWN },
@@ -422,6 +423,13 @@ test("everyone on a connection holds its locations alike, newest first; an inact
 	]);
 	const teammate = await provePartsHeld(model.db, T, [{ part: 1, provider: HL, fileId: "team-1" }, { part: 2, provider: HL, fileId: "team-2" }], { walk: null, ownLocations: { ask: null } });
 	assert.deepEqual(held(teammate), { 1: "location index", 2: "location index" }, "the teammate can already open both files in that location");
+	// Another client of that agency is on the same connection, for a location of their own.
+	const theirs = model.connect(V, OTHER, { agency: "the-agency" });
+	assert.deepEqual(await ownHighLevelLocations(model.db, V), [{ rowId: theirs, locationId: OTHER }]);
+	const fake = fakeHighLevel(model);
+	fake.add(OWN, "file", "team-1");
+	const client = await provePartsHeld(model.db, V, [{ part: 1, provider: HL, fileId: "team-1" }], { walk: null, ownLocations: asking(fake) });
+	assert.deepEqual([client.unproven, fake.asked()], [[{ part: 1, why: "not listed" }], [OTHER]]);
 
 	model.connect(T, "locInactive000000001", { active: false });
 	model.connect(T, "locPending0000000001", { token: "pending" });
@@ -441,11 +449,11 @@ test("everyone on a connection holds its locations alike, newest first; an inact
 	// Null leaves the rule out; a non-account id is on no connection; a failed read throws rather than proving or refusing.
 	assert.deepEqual((await provePartsHeld(model.db, T, [{ part: 1, provider: HL, fileId: "team-1" }], { walk: null, ownLocations: null })).unproven, [{ part: 1, why: "not listed" }]);
 	assert.deepEqual(await ownHighLevelLocations(model.db, "location"), []);
-	const down = identityDb({ failTables: ["ghl_connection_users"] });
-	await assert.rejects(provePartsHeld(down.db, U, [{ part: 1, provider: HL, fileId: "x" }], { walk: null }), /the HighLevel connections could not be read/);
-	const locationsDown = identityDb({ failTables: ["ghl_locations"] });
-	locationsDown.connect(U, OWN);
-	await assert.rejects(provePartsHeld(locationsDown.db, U, [{ part: 1, provider: HL, fileId: "x" }], { walk: null }), /the HighLevel locations could not be read/);
+	for (const table of ["ghl_connection_users", "ghl_connections", "ghl_subaccount_users", "ghl_locations"]) {
+		const down = identityDb({ failTables: [table] });
+		down.connect(U, OWN);
+		await assert.rejects(provePartsHeld(down.db, U, [{ part: 1, provider: HL, fileId: "x" }], { walk: null }), new RegExp(`could not be read: injected: ${table} is down`));
+	}
 
 	// An answer that fails proves nothing, and the walk of My Files still runs after it.
 	const walked = await provePartsHeld(model.db, U, [{ part: 1, provider: HL, fileId: "w-1" }, { part: 2, provider: HL, fileId: "w-2" }], {
@@ -770,11 +778,19 @@ test("the report tells a part HighLevel can still prove from one nothing can, in
 		["no author", "not held", "part 1 not held", LIVE_CHECK_PART_1, LIVE_CHECK, "not held", null],
 	);
 
-	// The SQL: the same listing rule, the same members-of-a-connection rule, the two reasons after the ones nothing can prove.
+	// The SQL: the same listing rule, the same rule of whose locations these are, the two reasons after the ones nothing can prove.
 	assert.match(UNPROVEN_JOINS_SQL, /o\.user_id = 'location' and o\.provider = 'HighLevel'\s+and o\.type = 'file' and o\.gone_at is null and o\.file_id = j\.file_id/);
 	assert.match(UNPROVEN_JOINS_SQL, /join public\.ghl_locations g on g\.location_id = o\.location_id/);
 	assert.match(UNPROVEN_JOINS_SQL, new RegExp(String.raw`g\.is_active and g\.location_id <> '${SHARED_LOCATION}'\s+and g\.access_token not in \('pending', 'pending-link'\)`));
-	assert.match(UNPROVEN_JOINS_SQL, /where c\.connection_id = g\.connection_id and c\.user_id::text = l\.author\)/);
+	const [, rule = ""] = /exists \(select 1 from public\.ghl_connections c\s+join public\.ghl_connection_users u on u\.connection_id = c\.id and u\.user_id::text = l\.author\s+([\s\S]*?)\)\)\)\)\)\)/.exec(UNPROVEN_JOINS_SQL) ?? [];
+	for (const reason of [
+		"where c.company_id = 'loc:' || g.location_id or (c.id = g.connection_id and (",
+		"(g.user_id = u.user_id or",
+		"(c.user_id = u.user_id and c.user_type = 'Company' and c.access_token not in ('pending', 'pending-link')) or",
+		"where s.user_id = u.user_id and (s.location_id = g.location_id or s.company_id in (c.company_id, 'install:' || c.company_id, 'install:' || g.location_id",
+	]) {
+		assert.ok(rule.replace(/\s+/g, " ").includes(reason), reason);
+	}
 	const order = ["'part 1 not held'", "'not held'", `'${LIVE_CHECK_PART_1}'`, `'${LIVE_CHECK}'`].map((w) => UNPROVEN_JOINS_SQL.indexOf(w));
 	assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), "nothing-can-prove first, then needs-a-live-check");
 	assert.doesNotMatch(UNPROVEN_JOINS_SQL, /information_schema|\b(insert|update|delete|create|alter|drop|grant|truncate)\b/i);

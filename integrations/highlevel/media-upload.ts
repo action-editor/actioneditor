@@ -128,8 +128,8 @@ export interface GhlUploadHandoff {
  * looked up here only to learn now whether the location can take an upload
  * (a caller passes to its next store when it cannot); it is not answered.
  *
- * Callers must not call `getValidTokenForLocation` themselves: it requires a
- * `ghl_connection_users` grant that no user has for the shared location.
+ * Callers must not call `getValidTokenForLocation` themselves: it answers only
+ * for a location the account may use, which the shared one is for nobody.
  */
 export async function resolveGhlUploadHandoff(
 	params: {

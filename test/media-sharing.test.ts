@@ -24,6 +24,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { fakeTables } from "./helpers/fake-tables";
 import { schemaHasRls, schemaTableStatements } from "./helpers/schema-sql";
 import {
 	catalogFileForShare,
@@ -57,7 +58,6 @@ interface Write {
  * other reachability branch behaves as "nothing there".
  */
 function fakeSupabase(tables: Record<string, Rows>) {
-	const calls: string[] = [];
 	const writes: Write[] = [];
 
 	const from = (table: string) => {
@@ -80,10 +80,7 @@ function fakeSupabase(tables: Record<string, Rows>) {
 			// with `.limit(1).maybeSingle()`, which the real builder allows.
 			"limit",
 		]) {
-			q[method] = (...args: unknown[]) => {
-				calls.push(`${table}.${method}:${JSON.stringify(args[0] ?? null)}`);
-				return q;
-			};
+			q[method] = () => q;
 		}
 		for (const op of ["insert", "upsert", "update", "delete"]) {
 			q[op] = (payload?: unknown) => {
@@ -100,7 +97,7 @@ function fakeSupabase(tables: Record<string, Rows>) {
 		return q;
 	};
 
-	return { client: { from } as never, calls, writes };
+	return { client: { from } as never, writes };
 }
 
 const LOCATION_FILE = { provider: "HighLevel", sourceId: "c0000000-0000-4000-8000-000000000001", fileId: "file-1" };
@@ -141,23 +138,23 @@ test("a grant reaches the file at the granted role, and no higher", async () => 
 	assert.equal(access?.ownerId, "user-1");
 });
 
-test("owning the HighLevel location reaches an uncatalogued file", async () => {
+test("being one of the HighLevel location's people reaches an uncatalogued file", async () => {
 	// Nothing has ever been shared, so there is no media_files row at all. This is
 	// the pre-existing rule and by far the common case; losing it would break
 	// browsing for everyone.
-	const { client, calls } = fakeSupabase({
-		ghl_locations: [{ id: "loc-row-1" }],
+	const { client } = fakeTables({
+		ghl_connections: [{ id: "conn-1", company_id: "agency", user_id: null, user_type: "Company", access_token: "at" }],
+		ghl_connection_users: ["user-1", "user-2"].map((user_id) => ({ connection_id: "conn-1", user_id })),
+		ghl_locations: [{ id: "loc-row-1", connection_id: "conn-1", location_id: LOCATION_FILE.sourceId, user_id: "user-3" }],
+		ghl_subaccount_users: [{ company_id: "", location_id: LOCATION_FILE.sourceId, user_id: "user-1" }],
 	});
 	const access = await resolveMediaAccess(client, "user-1", LOCATION_FILE);
 	assert.equal(access?.via, "provider");
 	assert.equal(access?.role, "editor");
 	assert.equal(access?.catalogId, null, "and it is still not catalogued");
-	// The fake ignores filters, so assert the query was scoped: without the
-	// user_id predicate this branch would admit anyone naming a connection id.
-	assert.ok(
-		calls.includes('ghl_locations.eq:"location_id"') && calls.includes('ghl_locations.eq:"user_id"'),
-		"the location is matched to this user, not just to the id",
-	);
+	assert.equal(await resolveMediaAccess(client, "user-2", LOCATION_FILE), null, "another client of the same agency is on its connection too");
+	// The account in the location's own row is the one its workflows run as, which may have been taken off the connection.
+	assert.equal(await resolveMediaAccess(client, "user-3", LOCATION_FILE), null);
 });
 
 const ON_TEMPLATE = "d48821a7-a419-439c-9147-59cc176584f0";

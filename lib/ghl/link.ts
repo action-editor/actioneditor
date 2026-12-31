@@ -1,5 +1,6 @@
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { sanitizeLocationId } from "@/lib/ghl";
+import { giveLocationAccount } from "@/lib/ghl/subaccount-links";
 
 /**
  * Resolve / create the single `ghl_connections` row that represents a
@@ -14,6 +15,13 @@ import { sanitizeLocationId } from "@/lib/ghl";
  *   3. Fall back to a synthetic company id derived from the location
  *      (`loc:<locationId>`) so a brand-new location still gets exactly one
  *      stable row.
+ *
+ * A location that was connected on its own before its agency was keeps the connection of that time
+ * (`loc:<locationId>`), and whoever uses it must be linked to that one (lib/ghl/location-access.ts): the
+ * account is linked there too. Never to another company's connection, which holds other locations.
+ *
+ * The location's workflows run as its account (`ghl_locations.user_id`), and an install from HighLevel's
+ * marketplace names none: the first account linked at the location becomes it.
  *
  * Idempotent: safe to call multiple times for the same (user, company,
  * location) tuple. Used by the Custom Page auto-link endpoint.
@@ -116,12 +124,18 @@ export async function linkUserToGhl(args: {
 		);
 	}
 
+	const linkTo = new Set([connectionId]);
+	if (companyId && locationId) {
+		const { data: own } = await supabase.from("ghl_connections").select("id").eq("company_id", `loc:${locationId}`).maybeSingle();
+		if (own?.id) linkTo.add(own.id);
+	}
 	await supabase
 		.from("ghl_connection_users")
 		.upsert(
-			{ connection_id: connectionId, user_id: userId },
+			[...linkTo].map((id) => ({ connection_id: id, user_id: userId })),
 			{ onConflict: "connection_id,user_id" },
 		);
+	if (locationId) await giveLocationAccount(userId, locationId);
 
 	return { connectionId, created };
 }

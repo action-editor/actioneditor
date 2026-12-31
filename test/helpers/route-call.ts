@@ -12,6 +12,9 @@ export const TEST_SUPABASE_URL = "https://sb.test";
 export type DbRow = Record<string, unknown>;
 export type Asked = { url: URL; method: string; body: Record<string, unknown> | null };
 
+/** A column, or a value inside a json one (`args->stamp->>instance`). */
+const valueAt = (row: DbRow, path: string): unknown => path.split(/->>?/).reduce<unknown>((value, key) => (value as DbRow | null | undefined)?.[key], row);
+
 /** The tables a route reads and writes. Answers what was asked, in order; any other host fails the test. */
 export function restDatabase(tables: Record<string, DbRow[]>): Asked[] {
 	const asked: Asked[] = [];
@@ -25,9 +28,9 @@ export function restDatabase(tables: Record<string, DbRow[]>): Asked[] {
 		const table = url.pathname.replace("/rest/v1/", "");
 		let hit = (tables[table] ?? []).filter((r) =>
 			[...url.searchParams].every(([key, raw]) => {
-				if (raw.startsWith("eq.")) return String(r[key]) === raw.slice(3);
-				if (raw.startsWith("neq.")) return String(r[key]) !== raw.slice(4);
-				if (raw.startsWith("in.(")) return raw.slice(4, -1).split(",").map((v) => v.replace(/^"|"$/g, "")).includes(String(r[key]));
+				if (raw.startsWith("eq.")) return String(valueAt(r, key)) === raw.slice(3);
+				if (raw.startsWith("neq.")) return String(valueAt(r, key)) !== raw.slice(4);
+				if (raw.startsWith("in.(")) return raw.slice(4, -1).split(",").map((v) => v.replace(/^"|"$/g, "")).includes(String(valueAt(r, key)));
 				return true;
 			}),
 		);

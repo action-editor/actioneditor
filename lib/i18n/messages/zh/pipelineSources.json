@@ -308,7 +308,7 @@
 		"momentsIn": "{name} 中的时刻",
 		"title": "云端素材源",
 		"refreshTitle": "刷新账户和当前打开的文件夹",
-		"reconnectGhl": "<strong>重新连接 HighLevel。</strong>位置媒体需要真实的 API 令牌（而非 pending-link）。",
+		"reconnectGhl": "<strong>重新连接 HighLevel。</strong>此位置未连接到 Action Editor。",
 		"reauthorizeGhl": "在 HighLevel 中重新授权 →",
 		"myAccounts": "我的账户",
 		"noAccounts": "还没有已连接的账户。",

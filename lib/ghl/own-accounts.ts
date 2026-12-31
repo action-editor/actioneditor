@@ -5,8 +5,8 @@
  * Posting now, auto-posting and the Social page pick accounts from
  * `user_social_connections`. Connecting through our shared location writes
  * those rows (app/api/social-connections); this writes them for every other
- * location the user has linked by signing in to HighLevel, with
- * `ghl_location_id` set to that location. They post with the user's own link
+ * location the user may use (lib/ghl/location-access.ts), with
+ * `ghl_location_id` set to that location. They post with that location's token
  * (ghlFetch), never count toward the plan's social limit
  * (lib/posting/connect-quota.ts counts the shared location only), and are
  * imported after HighLevel sign-in and whenever Social Accounts asks.
@@ -18,6 +18,7 @@
 import { socialAccountsChanged } from "@/lib/social/accounts-changed";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { ghlFetch, sharedGhlLocationId, sanitizeLocationId } from "@/lib/ghl";
+import { usableLocations } from "@/lib/ghl/location-access";
 
 export interface GhlSocialAccount {
 	id: string;
@@ -125,40 +126,14 @@ export interface OwnLocationImport {
 	error?: string;
 }
 
-/** The user's own linked locations: active, with a real token, not our shared one. */
+/** The locations the user may use: active, with a real token, not our shared one. */
 export async function ownHighLevelLocations(
 	supabase: SupabaseClient,
 	userId: string,
 	onlyLocationIds?: readonly string[],
 ): Promise<Array<{ location_id: string; location_name: string | null }>> {
-	return ownLocations(supabase, userId, onlyLocationIds);
-}
-
-async function ownLocations(
-	supabase: SupabaseClient,
-	userId: string,
-	onlyLocationIds?: readonly string[],
-): Promise<Array<{ location_id: string; location_name: string | null }>> {
-	const { data: access, error } = await supabase
-		.from("ghl_connection_users")
-		.select("connection_id")
-		.eq("user_id", userId);
-	if (error) throw new Error(error.message);
-	const connIds = (access ?? []).map((a) => a.connection_id as string);
-	if (connIds.length === 0) return [];
-	let query = supabase
-		.from("ghl_locations")
-		.select("location_id, location_name")
-		.in("connection_id", connIds)
-		.eq("is_active", true)
-		.neq("access_token", "pending")
-		.neq("access_token", "pending-link");
-	if (onlyLocationIds?.length) query = query.in("location_id", onlyLocationIds.map((id) => sanitizeLocationId(id)));
-	const { data: locs, error: locErr } = await query;
-	if (locErr) throw new Error(locErr.message);
-	return ((locs ?? []) as Array<{ location_id: string; location_name: string | null }>).filter((l) =>
-		isOwnLocation(l.location_id),
-	);
+	const only = onlyLocationIds?.length ? onlyLocationIds.map((id) => sanitizeLocationId(id)) : undefined;
+	return (await usableLocations(supabase, userId, { only, state: "connected" })).filter((l) => isOwnLocation(l.location_id));
 }
 
 /**
@@ -171,7 +146,7 @@ export async function importOwnHighLevelAccounts(
 	opts: { locationIds?: readonly string[] } = {},
 ): Promise<OwnLocationImport[]> {
 	const results: OwnLocationImport[] = [];
-	for (const loc of await ownLocations(supabase, userId, opts.locationIds)) {
+	for (const loc of await ownHighLevelLocations(supabase, userId, opts.locationIds)) {
 		const locationId = sanitizeLocationId(loc.location_id);
 		const result: OwnLocationImport = {
 			locationId,

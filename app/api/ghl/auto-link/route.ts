@@ -17,12 +17,12 @@ import { recordSubaccountUser } from "@/lib/ghl/subaccount-links";
  *
  * The subaccount comes only from HighLevel's payload, which only HighLevel and
  * we can make. A company or location id in the body or address is ignored: ids
- * are not secrets, and linking to one opens every /api/ghl/* route that
- * authorises on `ghl_connection_users`.
+ * are not secrets.
  *
  * It also notes that the account was signed in inside that very location (or
- * agency view), which is what later lets a viewer there pick it without signing
- * in (lib/ghl/subaccount-links.ts).
+ * agency view). That lets the account use the location, or all of the agency's
+ * (lib/ghl/location-access.ts), and lets a viewer there pick it later without
+ * signing in (lib/ghl/subaccount-links.ts).
  */
 export async function POST(request: AppRequest) {
 	const raw = request.cookies.get(SESSION_COOKIE)?.value;
@@ -44,8 +44,10 @@ export async function POST(request: AppRequest) {
 	if (!result.connectionId) {
 		return Response.json({ error: "link_failed" }, { status: 500 });
 	}
-	// The account is signed in here, inside the place HighLevel names: it may be picked there.
-	await recordSubaccountUser({ userId, ...vouched });
+	// The account is signed in here, inside the place HighLevel names: it may use it, and be picked there.
+	if (!(await recordSubaccountUser({ userId, ...vouched }))) {
+		return Response.json({ error: "link_failed" }, { status: 500 });
+	}
 
 	return Response.json({
 		linked: true,

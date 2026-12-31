@@ -308,7 +308,7 @@
 		"momentsIn": "Momentos em {name}",
 		"title": "Fontes na nuvem",
 		"refreshTitle": "Atualizar as contas e a pasta aberta",
-		"reconnectGhl": "<strong>Reconecte o HighLevel.</strong> A mídia da location precisa de um token de API real (não pending-link).",
+		"reconnectGhl": "<strong>Reconecte o HighLevel.</strong> Esta location não está conectada ao Action Editor.",
 		"reauthorizeGhl": "Autorizar de novo no HighLevel →",
 		"myAccounts": "Minhas contas",
 		"noAccounts": "Nenhuma conta conectada ainda.",

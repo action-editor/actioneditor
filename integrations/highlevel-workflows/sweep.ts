@@ -321,6 +321,7 @@ export async function sweepWorkflowTriggers(supabase: SupabaseClient, nowDate = 
 	const locations = await loadLocationAccounts(
 		supabase,
 		subs.map((s) => s.location_id),
+		{ people: true },
 	);
 	const users = watchedUsers(subs, locations);
 	if (users !== "all" && users.size === 0) return 0;
@@ -379,6 +380,7 @@ export async function fireEventNow(supabase: SupabaseClient, event: WorkflowEven
 	const locations = await loadLocationAccounts(
 		supabase,
 		subs.map((s) => s.location_id),
+		{ people: true },
 	);
 	await fillEmails(supabase, [event]);
 	let sent = 0;

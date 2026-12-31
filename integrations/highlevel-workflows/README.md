@@ -15,8 +15,20 @@ pnpm exec tsx scripts/highlevel-workflow-modules.ts https://<your site's address
 
 ## Who runs what (D1, D7, D8)
 
-- A location that installed this site's HighLevel app uses them for the account(s) linked to it.
-  An action runs as the account linked to the location (the first one, else the install's owner).
+- A location that installed this site's HighLevel app uses them for the account(s) signed in there.
+  An action runs as the location's own account (`ghl_locations.user_id`): the one that connected it,
+  or the first one signed in there. Where it has none, it runs as the one of its agency's own install, or
+  as the first account that was signed in there and is still linked.
+  Triggers fire for that account and for the others that were signed in at the location.
+- The clients of one agency do not see each other: which account may use which location is one rule
+  (`lib/ghl/location-access.ts`; `docs/highlevel-app.md` says it in words), for workflows, files, posting
+  and the settings page alike. The agency's own people may use all of its locations. That alone does
+  not make a location's triggers fire for them.
+- Disconnecting an account at a location takes it off that location, not off the agency's others; in
+  the agency's own view it takes it off all of them (`lib/ghl/disconnect-account.ts`). The locations whose
+  workflows ran as that account get the next one at once: the one of the agency's own install, else the
+  person who removed it, else another account that was signed in there. Where there is none, the steps
+  fail until somebody signs in at the location.
 - The site's shared location uses them only with `GHL_WORKFLOWS_ON_SHARED_LOCATION=1`. There an
   action runs as the contact's account (`users.ghl_contact_id`) and triggers fire for every
   account, so its workflows should filter on the contact.

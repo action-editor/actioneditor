@@ -251,7 +251,7 @@ test("more rows than one answer holds hide nobody's work", async () => {
 });
 
 test("having worked on a file does not make somebody else's folder, library or location one's own", async () => {
-	for (const elsewhere of [world().inMyFiles(BEN, FILE), world().item(BEN, FILE), world().location("L", null, [BEN]).inLocation("L", FILE)]) {
+	for (const elsewhere of [world().inMyFiles(BEN, FILE), world().item(BEN, FILE), world().location("L", [BEN]).inLocation("L", FILE)]) {
 		elsewhere.tables.source_vision_index.push({ provider: elsewhere.tables.library_items.length ? "url" : MY, provider_file_id: FILE, user_id: ANA, status: "done" });
 		elsewhere.pipeline("p-ana", ANA, [FILE]);
 		assert.equal((await fileStanding(elsewhere.db(), ANA, [FILE])).get(FILE), "others");

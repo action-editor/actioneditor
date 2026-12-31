@@ -2,7 +2,7 @@ import { ensureAccountLibraryId } from "@/lib/account/library";
 import { confirmAccountUpload, MyFilesError, offerAccountUpload } from "@/lib/storage/account";
 import { StorageQuotaError } from "@/lib/storage/quota";
 import { StorageFullError } from "@/lib/storage/usage";
-import { recordStorageObject, reportedKind } from "@/lib/storage/object-ledger";
+import { ledgerHeldByAnother, recordStorageObject, reportedKind } from "@/lib/storage/object-ledger";
 import { confirmDestinationUpload, describeDestinationFallback, destinationUploadFor } from "@/lib/storage/output-destination";
 import { confirmWorkflowUpload, offerWorkflowUpload, requireWorkflowSave, WorkflowSaveError, workflowSaveFolder } from "@/lib/storage/workflow-save";
 import { getServiceSupabase } from "@/lib/supabase/service";
@@ -523,7 +523,8 @@ export async function handleConfirmUpload(
 		projectId: project_id ?? null,
 		templateId: template_id ?? null,
 	});
-	else if (storageType === "ghl") await recordStorageObject({
+	// The address and the file id are the tab's word: another account's upload stays as recorded.
+	else if (storageType === "ghl" && !(await ledgerHeldByAnother(owner_id, finalFileUrl, (storageMeta.ghl_media_id as string) || null))) await recordStorageObject({
 		userId: owner_id,
 		provider: storageType,
 		url: finalFileUrl,

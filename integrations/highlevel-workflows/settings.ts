@@ -14,6 +14,8 @@ import { disableWorkflowMachine, prepareWorkflowSpace } from "./space";
 import { closeScopePoolsForUninstall, poolSettingsInput, prepareSaladGroup, readPoolSettings, saladApi, saladGroupName } from "./pool";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { GhlSsoContext } from "@/lib/ghl/sso";
+import { mayUseLocation, peopleOfLocations } from "@/lib/ghl/location-access";
+import { linkedToSubaccount } from "@/lib/ghl/subaccount-links";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import {
 	type BackendScope,
@@ -115,16 +117,19 @@ export async function loadWorkflowSettings(
 	for (const s of (subs.data ?? []) as Array<{ trigger_key: string }>) subCounts.set(s.trigger_key, (subCounts.get(s.trigger_key) ?? 0) + 1);
 	const runCounts = new Map<string, number>();
 	for (const r of (monthRuns.data ?? []) as Array<{ key: string }>) runCounts.set(r.key, (runCounts.get(r.key) ?? 0) + 1);
-	const limitRows = ((limits.data ?? []) as Array<{ company_id: string | null; location_id: string | null; user_id: string | null; monthly_runs: number | null }>).filter(
+	const rights = editRights(sso, locationId, companyId);
+	const applying = ((limits.data ?? []) as Array<{ company_id: string | null; location_id: string | null; user_id: string | null; monthly_runs: number | null }>).filter(
 		(l) => l.location_id === locationId || (!l.location_id && l.company_id === companyId),
 	);
+	// The agency's limit for one account carries its email: at a client, only for the accounts of that client.
+	const here = !rights.company && applying.some((l) => !l.location_id && l.user_id) ? (await peopleOfLocations(supabase, [locationId])).get(locationId) : null;
+	const limitRows = applying.filter((l) => l.location_id || !l.user_id || rights.company || here?.has(l.user_id));
 	const userIds = [...new Set(limitRows.map((l) => l.user_id).filter((x): x is string => !!x))];
 	const emails = new Map<string, string>();
 	if (userIds.length) {
 		const { data } = await supabase.from("users").select("id, email").in("id", userIds);
 		for (const u of (data ?? []) as Array<{ id: string; email: string | null }>) emails.set(u.id, u.email ?? "");
 	}
-	const rights = editRights(sso, locationId, companyId);
 	return {
 		configured: !!process.env.GHL_WORKFLOW_ACTION_SECRET,
 		pauses: resumeUrl() !== null,
@@ -454,11 +459,17 @@ export async function saveWorkflowLimit(
 	const runs = change.monthlyRuns;
 	if (runs !== null && (!Number.isInteger(runs) || runs < 0 || runs > 10_000_000)) return "The limit must be a whole number of runs.";
 	let userId: string | null = null;
+	let unlinked: string | null = null;
 	const email = change.userEmail?.trim().toLowerCase();
 	if (email) {
 		const { data } = await supabase.from("users").select("id").ilike("email", email).limit(1).maybeSingle();
 		userId = (data as { id?: string } | null)?.id ?? null;
-		if (!userId || !location.userIds.has(userId)) return "No account with that email is linked to this location.";
+		// The agency's limit may be for an account of any of its locations.
+		const agencys = change.scope === "company";
+		const linked = !!userId && ((await mayUseLocation(supabase, userId, locationId)) || (agencys && (await linkedToSubaccount(userId, location.companyId, null, "address"))));
+		if (!linked) unlinked = `No account with that email is linked to this ${agencys ? "agency" : "location"}.`;
+		// A limit can still be taken from an account that has left.
+		if (unlinked && (!userId || runs !== null)) return unlinked;
 	}
 	const scope =
 		change.scope === "company"
@@ -469,9 +480,9 @@ export async function saveWorkflowLimit(
 	let del = supabase.from("ghl_workflow_limits").delete();
 	del = scope.location_id ? del.eq("location_id", scope.location_id) : del.eq("company_id", scope.company_id as string).is("location_id", null);
 	del = userId ? del.eq("user_id", userId) : del.is("user_id", null);
-	const { error: delError } = await del;
+	const { data: removed, error: delError } = await del.select("id");
 	if (delError) return delError.message;
-	if (runs === null) return null;
+	if (runs === null) return removed?.length ? null : unlinked;
 	const { error } = await supabase.from("ghl_workflow_limits").insert({ ...scope, user_id: userId, monthly_runs: runs, set_by: setBy });
 	return error ? error.message : null;
 }
