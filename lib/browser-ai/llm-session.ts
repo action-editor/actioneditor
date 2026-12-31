@@ -173,7 +173,8 @@ function taskCategory(scope: LlmScope | undefined): TaskCategory {
 }
 
 /**
- * The models to try, in order: the choice, the worker's fallback, the scope default.
+ * The models to try, in order: the choice, the worker's fallback, the scope default (not with
+ * `noDefault`: a model forced for one job has only the stand-in named beside it).
  *
  * A registered backend (a plugin's model) is in this list only as `chosen`,
  * when the person picked it. The fallbacks pushed after it are built-in
@@ -182,7 +183,7 @@ function taskCategory(scope: LlmScope | undefined): TaskCategory {
 export function candidateChoices(
 	scope: LlmScope,
 	chosen: LlmChoice,
-	opts: { noFallback?: boolean; workerFallback?: LlmChoice | null; salad?: boolean } = {},
+	opts: { noFallback?: boolean; workerFallback?: LlmChoice | null; noDefault?: boolean; salad?: boolean } = {},
 ): LlmChoice[] {
 	const out: LlmChoice[] = [chosen];
 	// Remote Qwen on the Salad worker, and SVG anywhere, must not fall through
@@ -193,7 +194,7 @@ export function candidateChoices(
 		if (c && !out.some((x) => x.modelId === c.modelId && x.backendId === c.backendId)) out.push(c);
 	};
 	push(opts.workerFallback);
-	push(scopeDefault(scope));
+	if (!opts.noDefault) push(scopeDefault(scope));
 	return out;
 }
 
@@ -287,6 +288,17 @@ export async function acquireOwnKeyLlm(
 
 /** Load (or join) the model a task wants and hold it. */
 export async function acquireLlm(opts: AcquireLlmOptions): Promise<LlmLease> {
+	try {
+		return await acquireWanted(opts);
+	} catch (err) {
+		// The one job a model is forced for here hears that there is none.
+		const forced = opts.modelId ? undefined : getWorkerTaskModel(taskCategory(opts.task));
+		if (!(opts.signal ?? forced?.signal)?.aborted) forced?.onAnswer?.("gone");
+		throw err;
+	}
+}
+
+async function acquireWanted(opts: AcquireLlmOptions): Promise<LlmLease> {
 	const scope: LlmScope = opts.task ?? "contentWriting";
 	// The Claude artifact: Claude answers, never a downloaded model.
 	await (await import("@/lib/llm/backends/claude-plan-backend")).requireClaudeInArtifact(15_000, opts.signal);
@@ -317,8 +329,10 @@ export async function acquireLlm(opts: AcquireLlmOptions): Promise<LlmLease> {
 		taskModelPreferences: snapshot.taskModelPreferences,
 		explicit,
 	});
+	const forced = !opts.modelId && workerOverride?.noFallback === true;
 	const candidates = candidateChoices(scope, chosen, {
-		noFallback: opts.noFallback || (!opts.modelId && workerOverride?.noFallback === true),
+		noFallback: opts.noFallback || (forced && !workerOverride?.fallbackModelId),
+		noDefault: forced,
 		salad: isSaladWorkerPage(),
 		workerFallback: workerOverride?.fallbackModelId
 			? {

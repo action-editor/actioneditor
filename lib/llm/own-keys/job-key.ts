@@ -14,7 +14,7 @@
 
 import { publicSite } from "@/lib/site/public-site";
 import { OwnKeyError } from "./client";
-import { hasWorkflowKeyArg, isHouseKeyRef, OWN_KEY_JOB_USES, WORKFLOW_KEY_ARG, type WorkflowKeyRef, workflowKeyNote } from "./job-tools";
+import { hasWorkflowKeyArg, houseAiNote, isHouseKeyRef, OWN_KEY_JOB_USES, WORKFLOW_KEY_ARG, type WorkflowKeyRef, workflowKeyNote } from "./job-tools";
 import { isOwnKeyProviderId, isOwnKeyUse, type OwnKeyChoice, type OwnKeyRequest, type OwnKeyUse } from "./uses";
 
 export interface JobKey extends OwnKeyChoice {
@@ -68,7 +68,7 @@ export function workflowJobWithoutKey(args: Record<string, unknown> | null | und
 	if (key?.workflow) return null;
 	// Read as it is: a page cannot check a stamp, and this only picks the words.
 	const stamp = args?.[WORKFLOW_KEY_ARG] as WorkflowKeyRef | null | undefined;
-	if (typeof stamp?.id === "string" && isHouseKeyRef(stamp)) return `${publicSite().name}'s AI could not be used. Nothing was charged.`;
+	if (typeof stamp?.id === "string" && isHouseKeyRef(stamp)) return houseAiNote();
 	return `The AI key connected for this HighLevel workflow could not be used. Check it in ${publicSite().name}'s HighLevel settings, then run the step again.`;
 }
 

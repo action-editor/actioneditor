@@ -54,6 +54,7 @@ import {
 	visionWaitJobId,
 } from "@/lib/fleet/vision-wait";
 import { writeWorkerHeartbeat } from "@/lib/fleet/worker-heartbeat";
+import { isMachineTranslateJob } from "@/lib/fleet/machine-translate";
 import { assignedJobMessage } from "@/lib/mcp/job-progress";
 import { workerRuntimePendingFields } from "@/lib/fleet/worker-runtime-pack";
 import { isPinnedToRealm, liveOnOtherBox, pinnedToOtherBox } from "@/lib/mcp/editor-session";
@@ -214,7 +215,7 @@ async function scanPendingBacklog(
 	// Whom it may serve (lib/fleet/machine-owner.ts machineMayServeUser). A workflow's Space is nobody's own: its jobs name it.
 	const people = userOwned && !isWorkflowMachineId(owner.instanceId) ? [owner.dedicatedUserId ?? "", ...(owner.sharedWith ?? [])].filter(Boolean) : null;
 	if (people?.length === 0) return { data: [], error: null };
-	const scans = pendingScansForMachine(machine, { userOwned });
+	const scans = pendingScansForMachine(machine, { userOwned, workflow: isWorkflowMachineId(owner?.instanceId) });
 	const backlog = (lastFirst: boolean) => pendingBacklog(supabase, opts.instanceId ?? "", people, lastFirst);
 	const bring = async (scan: (rows: ReturnType<typeof backlog>) => ReturnType<typeof backlog>, limit: number): Promise<PendingRow[]> => {
 		const read = async (lastFirst: boolean) => {
@@ -545,9 +546,12 @@ export async function GET(req: AppRequest) {
 		return {};
 	};
 
+	// A controller from before translations were jobs would take one for a ComfyUI job. This answer names the
+	// site's code (runtimeRev): the machine takes that first, and the translation with its next ask.
+	const translates = req.nextUrl.searchParams.get("translate") === "1";
 	const liveJobs = await dropClipsWaitingOnVision(
 		supabase,
-		(jobs ?? []).filter((j) => j.tool !== "look_plan_ideas"),
+		(jobs ?? []).filter((j) => j.tool !== "look_plan_ideas" && (translates || !isMachineTranslateJob(j.tool, (j.args ?? {}) as Record<string, unknown>))),
 	);
 
 	const isBackgroundJob = (tool: string, args: Record<string, unknown>) =>

@@ -159,7 +159,48 @@ test("a slow model reads the talk once, is asked for the picks the count needs, 
 	assert.ok(usual.calls.includes("cards"));
 	const page = readFileSync("packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "utf8");
 	assert.match(page, /const slowModel = isOwnMachineLanguageJob\("clip_generate_ideas", args\) && \(await stillsTakeMinutesHere\(\)\.catch\(\(\) => false\)\);/);
-	assert.match(page, /pairs\.length === 0 \|\| slowModel \|\| jobKeyFor\("clipping"\)\?\.house\)/);
+	assert.match(page, /pairs\.length === 0 \|\| slowModel \|\| paidWriting\("clipping", workflow\)\)/);
+});
+
+test("a paid run whose machine's model failed saves no ideas cut at the pauses, and asks nothing once its ideas are saved", async () => {
+	const { runWithLlmComplete } = await import("../lib/llm/complete-slot");
+	const { forceWorkerTaskModel } = await import("../lib/llm/engine");
+	const { modelThatMustAnswer } = await import("../lib/llm/workflow-writer");
+	// With a pause after every sentence, where clips can be cut without a model.
+	const words = talkOf(300).map((w, i) => ({ ...w, start: w.start + Math.floor(i / 10) * 0.6, end: w.end + Math.floor(i / 10) * 0.6 }));
+	const talk = { ...source, words, durationSec: 140 };
+	const mix = { maxClipsBrand: 2, minDurationSec: 8, maxDurationSec: 40 };
+	const run = async (how: "answered" | "failed" | "gone", over: { workflow: boolean }) => {
+		const calls: string[] = [];
+		const writer = modelThatMustAnswer("Nothing was charged.");
+		const restore = forceWorkerTaskModel(["clipping"], { modelId: "m", backendId: "wllama", ...(over.workflow ? writer : {}) });
+		const picks = pickingModel([]);
+		try {
+			const out = await runWithLlmComplete(
+				async (prompt: string, opts?: { schema?: Record<string, unknown> }) => {
+					writer.onAnswer(how);
+					if (how !== "answered") throw new Error("the engine died");
+					return picks(prompt, opts);
+				},
+				8192,
+				() => runClipIdeasOnTranscript({ ...base, ...over, source: talk, mix, port: fakePort(calls) }),
+			);
+			return { count: out.count, calls };
+		} catch (e) {
+			return { failed: (e as Error).message, calls };
+		} finally {
+			restore();
+		}
+	};
+	const fine = await run("answered", { workflow: true });
+	assert.deepEqual([fine.count, fine.calls.filter((c) => /^(save|links|cards)/.test(c))], [2, ["save:2:none", "links"]], "no labels for the cards");
+	for (const how of ["failed", "gone"] as const) {
+		const { failed, calls } = await run(how, { workflow: true });
+		assert.deepEqual([failed, calls.some((c) => c.startsWith("save"))], ["Nothing was charged.", false], how);
+	}
+	// A person's own run goes on with the ideas cut at the pauses, as before.
+	const own = await run("failed", { workflow: false });
+	assert.ok(Number(own.count) > 0 && own.calls.some((c) => c.startsWith("save")), JSON.stringify(own));
 });
 
 test("a timeline it waited on is read and kept; one it gave up on is used if it finished", async () => {

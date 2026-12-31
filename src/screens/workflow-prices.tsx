@@ -5,7 +5,7 @@ import { elided, useSiteTexts } from "@/lib/i18n/use-site-texts";
 import { siteName } from "@/lib/site/name";
 import { siteSettings } from "@/lib/site/settings";
 import { workflowUsd } from "@/lib/site/workflow-paid";
-import { type WorkflowPriceLine, wholeRunParts, workflowPriceLines } from "@/lib/site/workflow-price-table";
+import { stepHasPlace, type WorkflowPriceLine, workflowPriceLines, WRITTEN_STEPS } from "@/lib/site/workflow-price-table";
 import { getLocale, getTranslations } from "@/src/web/intl-server";
 
 /**
@@ -23,12 +23,12 @@ export interface WorkflowPricesData {
 }
 
 export const loadWorkflowPrices = createServerOnlyFn(async (): Promise<WorkflowPricesData> => {
-	const { workflowPaid, workflowPaidPrices } = siteSettings();
+	const { workflowPaid, workflowPaidPrices, workflowPaidAiSteps } = siteSettings();
 	const t = await getTranslations("workflowPrices");
 	const site = siteName();
 	return {
 		site,
-		lines: workflowPriceLines(workflowPaid ? workflowPaidPrices : null),
+		lines: workflowPriceLines(workflowPaid ? workflowPaidPrices : null, workflowPaidAiSteps),
 		tabTitle: t("tabTitle", { site }),
 		description: elided(t("description", { site }), site, await getLocale()),
 	};
@@ -51,9 +51,11 @@ function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) 
 	// The names of the steps, and how one is chosen, are the texts of the settings page in HighLevel.
 	const tSettings = useSiteTexts(useTranslations("highLevelWorkflows"), site);
 	const format = useFormatter();
-	const machine = lines.some((line) => line.machine !== null);
-	const ai = lines.some((line) => line.ai !== null);
-	const both = lines.filter((line) => line.machine !== null && line.ai !== null).map((line) => tSettings(`paidPrice_${line.step}`));
+	const machine = lines.some((line) => line.machine !== null && stepHasPlace(line.step));
+	const ai = lines.some((line) => line.ai !== null || line.own);
+	const named = (which: (line: WorkflowPriceLine) => boolean) => lines.filter(which).map((line) => tSettings(`paidPrice_${line.step}`));
+	const both = named((line) => line.machine !== null && line.ai !== null);
+	const own = named((line) => line.own && stepHasPlace(line.step));
 	const byMinute = lines.some((line) => line.machine !== null && typeof line.machine !== "number");
 	return (
 		<div className="flex flex-col gap-8 text-gray-11 leading-relaxed">
@@ -99,18 +101,19 @@ function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) 
 				<p>{t("turnOn", { section: tSettings("title"), card: tSettings("paidHeading") })}</p>
 				<p>{tSettings(machine && ai ? "paidChoose" : machine ? "paidChooseMachine" : "paidChooseAi")}</p>
 				{both.length > 0 && <p>{tSettings("paidBoth", { steps: format.list(both) })}</p>}
+				{own.length > 0 && <p>{tSettings("paidOwn", { steps: format.list(own) })}</p>}
 			</Part>
 		</div>
 	);
 }
 
-/** What one run of a step costs: by the minute, or one price; for a step that also writes, with the reader's own AI key and with this site's AI. */
-function Price({ site, line: { step, machine, ai } }: { site: string; line: WorkflowPriceLine }) {
+/** What one run of a step costs: by the minute, or one price; for one that an AI account writes, with the reader's own AI key and with this site's. */
+function Price({ site, line: { step, machine, ai, own } }: { site: string; line: WorkflowPriceLine }) {
 	const t = useSiteTexts(useTranslations("workflowPrices"), site);
 	const tSettings = useSiteTexts(useTranslations("highLevelWorkflows"), site);
 	if (machine === null) return <>{workflowUsd(ai ?? 0)}</>;
 	if (typeof machine !== "number") return <>{tSettings("paidPriceMinute", { price: workflowUsd(machine.minute), least: workflowUsd(machine.least), most: workflowUsd(machine.most) })}</>;
-	if (!wholeRunParts(step).ai) return <>{workflowUsd(machine)}</>;
+	if (own || !(WRITTEN_STEPS as readonly string[]).includes(step)) return <>{workflowUsd(machine)}</>;
 	return (
 		<>
 			<div>{t("withOwnKey", { price: workflowUsd(machine) })}</div>

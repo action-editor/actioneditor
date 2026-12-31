@@ -49,6 +49,7 @@ import {
 	QWEN38_TEXT_TOOLS,
 } from "@/lib/fleet/features";
 import { machineFamily } from "@/lib/fleet/image-family";
+import { TRANSLATE_TOOL } from "@/lib/fleet/machine-translate";
 import { OWN_GPU_PROVIDER } from "@/lib/fleet/own-gpu";
 import {
 	BROWSER_EDITOR_NAMED_EDIT_TOOLS,
@@ -86,8 +87,6 @@ export type Lane = (typeof LANES)[number];
 const SPEAKERS_TOOL = "source_index_speakers";
 const COMPARE_TOOL = "editor_compare_media";
 const BLENDER_TOOLS = ["object_bake_blender", "object_edit_mesh", "set_generate_room"] as const;
-/** Language work only the user's tab runs (its local model): no box scan lists it. */
-const TRANSLATE_TOOL = "translate";
 
 /**
  * The encodes: every tool lib/mcp/device-capability-routing.ts calls a render
@@ -221,15 +220,16 @@ const SIDECAR_LANES: ReadonlySet<Lane> = new Set<Lane>([
  * v2 claim: lib/fleet/claim-v2-flags.ts machineLoopLanes).
  *
  * On a box, language jobs go to the controller, which answers in the editor
- * page: only a full editor's loop is handed one (lib/fleet/scheduler.ts:1281-1293
- * textOnThisLlm, then pushComfy at 1300-1318), and
- * workers/ai-image-video/src/controller.mjs:515-528 runs it. A user's own GPU machine
+ * page: a full editor's loop is handed one (lib/fleet/scheduler.ts
+ * textOnThisLlm, then pushComfy), a light editor's only one held for its owner
+ * or stamped for its HighLevel workflows (keyedPageLanguageJob), and
+ * workers/ai-image-video/src/controller.mjs runs it. A user's own GPU machine
  * has no page: its loop takes its owner's Comfy and compare jobs.
  */
 export function pageClaims(kind: RunnerKind, lane: Lane): boolean {
 	if (kind === "tab") return true;
 	// A person's own light editor Space runs Blender in its loop (studio-space-blender.md stage 4).
-	if (kind === "box_chrome_light") return lane !== "blender";
+	if (kind === "box_chrome_light") return lane !== "blender" && lane !== "language";
 	if (kind === "box_chrome") return lane !== "language";
 	return false;
 }
@@ -253,8 +253,9 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 	// its page (scheduler.ts ownLightTakesTranscript, keyedPageLanguageJob). The database's copy of this
 	// table (mcp_job_runner_kinds_for) does not list these: box pages claim by the stamps today.
 	const heldForOwnCloud = typeof args[OWN_CLOUD_WAIT_ARG] === "number";
-	// Queued by a HighLevel workflow for its agency's or location's own machine, a CPU Space included
-	// (scheduler.ts): it transcribes and makes built-in voices there. Not in the database's copy either.
+	// Queued by a HighLevel workflow for its agency's or location's own machine, or for this site's in a
+	// paid run, a CPU Space included (scheduler.ts): it transcribes, makes built-in voices, writes and
+	// translates there. Not in the database's copy either.
 	const forWorkflowMachine = hasWorkflowMachineArg(args);
 	switch (lane) {
 		case "transcribe":
@@ -317,13 +318,15 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 			kinds.add("box_chrome_light");
 			break;
 		case "language":
-			// The lanes migration's translate arm: the tab alone.
+			// A workflow's is its machine's loop's (lib/fleet/machine-translate.ts); any other the tab's alone, as
+			// in the lanes migration's translate arm.
 			if (tool === TRANSLATE_TOOL) {
-				kinds.add("tab");
+				if (forWorkflowMachine) kinds.add("box_chrome").add("box_chrome_light");
+				else kinds.add("tab");
 				break;
 			}
 			kinds.add("box_chrome");
-			if (heldForOwnCloud && (tool === "clip_generate_ideas" || tool === "generate_social_meta")) kinds.add("box_chrome_light");
+			if ((heldForOwnCloud || forWorkflowMachine) && (tool === "clip_generate_ideas" || tool === "generate_social_meta")) kinds.add("box_chrome_light");
 			// The tab has no director_ask handler; the editor box answers it.
 			if (tool !== DIRECTOR_ASK_TOOL) kinds.add("tab");
 			break;

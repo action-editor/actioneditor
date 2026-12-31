@@ -26,7 +26,7 @@ import {
 	withRule,
 } from "../lib/site/paid-accounts";
 import { WORKFLOW_PRICE_KEYS } from "../lib/site/workflow-paid";
-import { workflowPriceLines } from "../lib/site/workflow-price-table";
+import { WRITTEN_STEPS, workflowPriceLines } from "../lib/site/workflow-price-table";
 
 const A = "aaaaaaaaaa";
 const B = "bbbbbbbbbb";
@@ -44,12 +44,12 @@ test("an account's name: the provider for its first, and its key's id with it fo
 
 test("every priced part of a step is done by one kind of account, and a kind is sold in the ways that need it", () => {
 	// The column of the price list each part's price stands in.
-	const lines = workflowPriceLines(Object.fromEntries(WORKFLOW_PRICE_KEYS.map((key, n) => [key, n + 1])));
+	const lines = [WRITTEN_STEPS, []].flatMap((aiSteps) => workflowPriceLines(Object.fromEntries(WORKFLOW_PRICE_KEYS.map((key, n) => [key, n + 1])), aiSteps));
 	WORKFLOW_PRICE_KEYS.forEach((key, n) => {
 		const [inAi, inMachine] = [lines.some((l) => l.ai === n + 1), lines.some((l) => l.machine === n + 1)];
 		assert.deepEqual([inAi, inMachine], kindOfJob(key) === "ai" ? [true, false] : [false, true], key);
 	});
-	assert.deepEqual([waysOf("machine").map((w) => w.id), waysOf("ai").map((w) => w.id)], [["highlevel"], ["highlevel", "x402"]]);
+	assert.deepEqual([waysOf("machine").map((w) => w.id), waysOf("ai").map((w) => w.id)], [["highlevel", "x402"], ["highlevel", "x402"]]);
 });
 
 test("the setting is taken as a whole or not at all", () => {

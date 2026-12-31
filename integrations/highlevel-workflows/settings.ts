@@ -103,7 +103,7 @@ export async function loadWorkflowSettings(
 	if (!location) return null;
 	const companyId = location.companyId;
 	const since = monthStart(now);
-	const runsHere = () => supabase.from("ghl_workflow_runs").select("id, kind, key, status, error, created_at, charge:result->>charge").eq("location_id", locationId);
+	const runsHere = () => supabase.from("ghl_workflow_runs").select("id, kind, key, status, error, created_at, charge:result->>charge, unresumed:result->>resumeError").eq("location_id", locationId);
 	const [subs, monthRuns, limits, recent, backends] = await Promise.all([
 		supabase.from("ghl_workflow_subscriptions").select("trigger_key").eq("location_id", locationId),
 		supabase
@@ -144,7 +144,7 @@ export async function loadWorkflowSettings(
 		console.warn("[highlevel-workflows] paid runs not read:", e instanceof Error ? e.message : e);
 		return undefined;
 	});
-	type RunRow = { id: string; kind: string; key: string; status: string; error: string | null; created_at: string; charge?: string | null };
+	type RunRow = { id: string; kind: string; key: string; status: string; error: string | null; created_at: string; charge?: string | null; unresumed?: string | null };
 	// Paid runs that gave nothing are listed also when many newer ones were refused for them, with what each run's own
 	// row does not say: it is Done when a file had no speech in it.
 	const day = new Date(now.getTime() - 24 * 3600_000).toISOString();
@@ -170,7 +170,7 @@ export async function loadWorkflowSettings(
 			kind: r.kind,
 			key: r.key,
 			status: r.status,
-			error: r.error ?? fruitless.get(r.charge ?? "") ?? null,
+			error: [r.error ?? fruitless.get(r.charge ?? ""), r.unresumed && `Resume failed: ${r.unresumed}`].filter(Boolean).join(" ") || null,
 			createdAt: r.created_at,
 			paid: !!r.charge,
 		})),

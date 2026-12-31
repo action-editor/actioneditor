@@ -1,11 +1,11 @@
 /**
- * Runs on this site's own AI, sold to AI agents in USDC over x402. Which ones is the list in ./runs.ts. Whether each
- * is sold, and for how much, the site's owner sets in /admin → Paid workflow runs beside the price of the same run
- * in HighLevel's workflows (lib/site/paid-ways.ts).
+ * Runs of this site's own models and AI, sold to AI agents in USDC over x402. Which ones is the list in ./runs.ts.
+ * Whether each is sold, and for how much, the site's owner sets in /admin → Paid workflow runs beside the price of the
+ * same run in HighLevel's workflows (lib/site/paid-ways.ts).
  *
- * The order: the payment is checked, the run is written down, the AI works, and only then is the payment collected.
- * So a run that gives nothing costs its buyer nothing, and one that is not paid for has cost this site its AI. How
- * many of those a wallet, and all wallets together, may leave is in the way's `limits` (lib/site/paid-ways.ts).
+ * The order: the payment is checked, the run is written down and made, and only then is the payment collected. So a run
+ * that gives nothing costs its buyer nothing, and one that is not paid for has cost this site its machine's time or its
+ * AI. How many of those a wallet, and all wallets together, may leave is in the way's `limits` (lib/site/paid-ways.ts).
  */
 
 import { HttpError, type ServiceRouter } from "@agentcash/router";
@@ -15,14 +15,17 @@ import { type NotSold, waySale } from "@/integrations/highlevel-workflows";
 import { dropPaidRun, type HoldRefusal, holdPaidRun, limitsOf, notePaid, notePaymentSent, notePaymentUnknown, type PaidRunStanding, paidRunOf } from "@/lib/site/paid-runs";
 import { X402_WAY } from "@/lib/site/paid-ways";
 import { WORKFLOW_PRICE_MAX_MICROS } from "@/lib/site/workflow-paid";
+import { siteSettings } from "@/lib/site/settings";
 import { type PricedStep, stepAction, wholeRunParts } from "@/lib/site/workflow-price-table";
 import { getServiceSupabase } from "@/lib/supabase/service";
+import { endInOrder } from "@/lib/util/wait-until";
 import { collected, noteAnswers, paymentKey, paymentOf } from "./payment";
 import { usdcFromMicros } from "./pricing";
 import { type Made, RUN_ROUTES, type RunRoute } from "./runs";
 
 const STOPPED = "This site starts no more runs right now: too many are going on, or too many in the last 24 hours gave nothing or were not paid for. Try again later. Nothing was charged.";
 const OLDER: [number, string] = [503, "Runs are not set up on this site. Nothing was charged."];
+const NOTHING_WORKS: [number, string] = [503, "This site has nothing that works to make this run with right now. Try again later. Nothing was charged."];
 
 /** Why a run cannot be ordered right now, and the status that is answered with. */
 const NOT_SOLD: Record<NotSold, [number, string]> = {
@@ -30,7 +33,8 @@ const NOT_SOLD: Record<NotSold, [number, string]> = {
 	unread: [503, "What this site sells could not be read. Send this again in a minute. Nothing was charged."],
 	payment: [503, "This site cannot take a payment over x402 right now. Nothing was charged."],
 	older: OLDER,
-	house: [503, "This site has nothing that works to make this run with right now. Try again later. Nothing was charged."],
+	secret: NOTHING_WORKS,
+	house: NOTHING_WORKS,
 	closed: [503, STOPPED],
 	busy: [503, STOPPED],
 };
@@ -54,6 +58,10 @@ const USED: Record<PaidRunStanding, [string, string]> = {
 };
 /** For one that was collected as this site's owner found out later: the answer may never have been sent. */
 const FOUND_OUT = "This payment was used for a run already, and it was collected. If no answer reached you, ask this site's owner for the money back and name the run.";
+
+/** Why a run is let go that its buyer did not wait for, and what the request is answered then. */
+const BUYER_GONE = "The buyer's connection ended before the payment was collected.";
+const NOBODY_THERE = "The connection ended before the payment was collected. Nothing was charged.";
 
 /** What a test puts in place of the database, and of what makes the runs. */
 export interface RunRouteDeps {
@@ -169,8 +177,8 @@ export function registerRunRoutes(router: ServiceRouter, deps: RunRouteDeps = {}
 					}
 					// The answer would reach nobody, and it is not kept.
 					if (request.signal.aborted) {
-						await letGo(id, "The buyer's connection ended before the payment was collected.");
-						throw new HttpError("The connection ended before the payment was collected. Nothing was charged.", 408);
+						await letGo(id, BUYER_GONE);
+						throw new HttpError(NOBODY_THERE, 408);
 					}
 					noteAnswers(paymentKey(request) as string);
 				},
@@ -196,7 +204,7 @@ export function registerRunRoutes(router: ServiceRouter, deps: RunRouteDeps = {}
 				const units = route.units(order);
 				// The price may have changed since: what is written down is what is paid.
 				const unitMicros = Math.round((Number(payment?.amount) * 1_000_000) / units);
-				const refusal = await holdPaidRun(database(), { id, way: X402_WAY, payer: wallet as string, action: stepAction(route.run), ...wholeRunParts(route.run), unitMicros, units, payment: key }).catch((e: unknown) => {
+				const refusal = await holdPaidRun(database(), { id, way: X402_WAY, payer: wallet as string, action: stepAction(route.run), ...wholeRunParts(route.run, siteSettings().workflowPaidAiSteps), unitMicros, units, payment: key }).catch((e: unknown) => {
 					console.error("[agentcash-runs] not started:", e instanceof Error ? e.message : e);
 					throw new HttpError("This run could not be written down. Send it again in a minute. Nothing was charged.", 503);
 				});
@@ -207,14 +215,18 @@ export function registerRunRoutes(router: ServiceRouter, deps: RunRouteDeps = {}
 					if (refusal === "stopped") await waySale(X402_WAY, database, true);
 					throw new HttpError(REFUSALS[refusal][1], REFUSALS[refusal][0]);
 				}
-				const made = await route.make(database(), id, order).catch((e: unknown): Made => {
-					console.error("[agentcash-runs] run failed:", id, e);
-					return { refusal: "The run failed. Nothing was charged." };
-				});
-				if (made.refusal !== undefined) {
-					await letGo(id, made.refusal, made.aiDown && "nobody");
-					throw new HttpError(made.refusal, 503);
-				}
+				const make = async (): Promise<Made> => {
+					let made = await route.make(database(), id, order, request.signal).catch((e: unknown): Made => {
+						console.error("[agentcash-runs] run failed:", id, e);
+						return { refusal: "The run failed. Nothing was charged." };
+					});
+					if (made.refusal === undefined && request.signal.aborted) made = { refusal: BUYER_GONE };
+					if (made.refusal !== undefined) await letGo(id, made.refusal, made.countsFor);
+					return made;
+				};
+				// A buyer who hangs up is not worked for any longer, and the run no longer counts as going on.
+				const made = await endInOrder(make(), request.signal);
+				if (made.refusal !== undefined) throw request.signal.aborted ? new HttpError(NOBODY_THERE, 408) : new HttpError(made.refusal, 503);
 				return { runId: id, ...made };
 			});
 	}

@@ -90,6 +90,11 @@ export function workflowKeyArgs(ref: WorkflowKeyRef, userId: string): Record<str
 	return stamp ? { [WORKFLOW_KEY_ARG]: stamp, __workerOnly: true } : null;
 }
 
+/** What a paid run's clip ideas or captions end with when nothing of this site's could write them: its AI key, or the model on its machine. */
+export function houseAiNote(site: string = publicSite().name): string {
+	return `${site}'s AI could not be used. Nothing was charged.`;
+}
+
 /** The end of a failed job's error, when this site's own AI had taken all one paid run may ask it. */
 const HOUSE_LIMIT = "'s AI reached its limit. Nothing was charged.";
 

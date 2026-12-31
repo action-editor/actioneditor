@@ -25,7 +25,8 @@ import {
 } from "@/lib/clip/segment-detection-llm";
 import { titleLanguage } from "@/lib/clip/title-language";
 import { isLlmPause } from "@/lib/llm/complete-slot";
-import { asExtra, jobKeyFor, workflowKeyFailed } from "@/lib/llm/own-keys/job-key";
+import { asExtra } from "@/lib/llm/own-keys/job-key";
+import { paidWriting, workflowWriterFailed } from "@/lib/llm/workflow-writer";
 import {
 	coarseSampleTimes,
 	ideasFromSceneLines,
@@ -117,19 +118,19 @@ export interface ClipIdeasRunInput {
 	gaveUp: string | null;
 	videoUrl: string;
 	/**
-	 * The model writes only a few words a second (a person's own machine with no graphics card): the run
-	 * asks it for the ideas and ends. The file's topics are sorted when something asks for them.
+	 * The model writes only a few words a second (a machine with no graphics card): the run asks it for
+	 * the ideas and ends. The file's topics are sorted when something asks for them.
 	 */
 	slowModel?: boolean;
 }
 
 /**
- * A HighLevel workflow's job whose key failed on a prompt stops here with the key's line
- * (lib/llm/own-keys/job-key.ts): ideas cut at pauses in place of the key's answer are never
+ * A HighLevel workflow's job whose key failed on a prompt, or whose machine's model did, stops here
+ * with that line (lib/llm/workflow-writer.ts): ideas cut at pauses in place of an answer are never
  * saved for a workflow. Every other run goes on with what it has, as before.
  */
-function stopOnWorkflowKeyFailure(): void {
-	const failed = workflowKeyFailed("clipping");
+function stopOnWorkflowWriterFailure(ideas?: readonly Pick<Segment, "detection_method">[]): void {
+	const failed = workflowWriterFailed("clipping", ideas?.every((idea) => idea.detection_method === "heuristic"));
 	if (failed) throw failed;
 }
 
@@ -190,7 +191,7 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 		} catch (err) {
 			// A pause asks the language box for this prompt; swallowing it would skip card ideas on every resume.
 			if (isLlmPause(err)) throw err;
-			stopOnWorkflowKeyFailure();
+			stopOnWorkflowWriterFailure();
 			console.warn("[clip ideas] card ideas skipped, reading the transcript instead", err);
 		}
 		for (const segment of fromCards) tagged.push(segment);
@@ -231,12 +232,11 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 	}
 	// A later pass keeps the file's earlier ideas and links them with the new ones; its result is the new ones.
 	const kept = morePass ? [...((source.priorIdeas ?? []) as Segment[]), ...tagged] : tagged;
-	stopOnWorkflowKeyFailure();
+	stopOnWorkflowWriterFailure(tagged);
 	await port.saveAnalysis(kept, sceneFrames.length > 0 ? sceneFrames : undefined);
 	const links = await port.rebuildLinks(kept);
-	// The ideas are saved; the next request finds the cards labelled. A paid run asks this site's own key
-	// nothing more once they are.
-	if (!cardsRead && !input.slowModel && !jobKeyFor("clipping")?.house) {
+	// The ideas are saved; the next request finds the cards labelled. A paid run asks nothing more once they are.
+	if (!cardsRead && !input.slowModel && !paidWriting("clipping", input.workflow)) {
 		await asExtra("clipping", () => port.labelCards(words)).catch((err) => {
 			if (isLlmPause(err)) throw err;
 			console.warn("[clip ideas] card labels skipped", err);
@@ -307,7 +307,7 @@ export async function runSpeechlessClipIdeas(
 		planned = ideasFromSceneLines(frames, { minDurationSec, maxDurationSec, maxSegments: brandCount, durationSec: source.durationSec });
 	}
 	planned = planned.filter((segment) => !repeatsTakenMoment(segment, taken));
-	stopOnWorkflowKeyFailure();
+	stopOnWorkflowWriterFailure(planned as unknown as Segment[]);
 	const kept = morePass ? [...((source.priorIdeas ?? []) as Segment[]), ...(planned as unknown as Segment[])] : (planned as unknown as Segment[]);
 	await port.saveAnalysis(kept, frames);
 	return {

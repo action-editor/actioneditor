@@ -15,6 +15,7 @@ import { type PendingScan, pendingScansForMachine, rowInScans } from "@/lib/flee
 import { softPinReleased } from "@/lib/fleet/retry-pin";
 import { isSaladTranscribeTool } from "@/lib/fleet/transcribe-replica";
 import type { MachineView } from "@/lib/fleet/types";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { isPinnedToDevice, isPinnedToRealm, pinnedToOtherBox } from "@/lib/mcp/editor-session";
 import { BOX_GRACE_MS, runnerKindForMachine, runnerKindsFor, TAB_OFFER_GRACE_MS } from "@/lib/mcp/job-lanes";
 
@@ -92,7 +93,7 @@ export function tabsTurnIsOver(row: JobRow, now: number): boolean {
 /** The scans of the waiting jobs this machine makes when it asks (lib/fleet/pending-scan.ts). */
 export function scansOf(machine: QuietMachine): PendingScan[] {
 	const { imageTag, imageFamily, llmTier } = machine;
-	return pendingScansForMachine({ imageTag, imageFamily, llmTier }, { userOwned: isUserOwnedMachine(machine) });
+	return pendingScansForMachine({ imageTag, imageFamily, llmTier }, { userOwned: isUserOwnedMachine(machine), workflow: isWorkflowMachineId(machine.instanceId) });
 }
 
 /**

@@ -579,6 +579,17 @@ export function list(v: unknown): string[] {
 		.filter(Boolean);
 }
 
+/** The languages a Translate step asks for, each once. */
+export function languagesOf(data: Record<string, unknown>): string[] {
+	return [...new Set(list(data.languages).map((code) => code.toLowerCase()))];
+}
+
+/** What is to be translated in such a step. Not into the language the text is in: that one is given back as it is (actionOutput). */
+export function translationWork(data: Record<string, unknown>): { text: string; source: string; languages: string[] } {
+	const source = text(data.source).toLowerCase();
+	return { text: text(data.text), source, languages: languagesOf(data).filter((code) => code !== source) };
+}
+
 function toggle(v: unknown): boolean {
 	return v === true || v === "true" || v === "1" || v === 1 || v === "yes" || v === "on";
 }
@@ -659,10 +670,9 @@ export function planToolSteps(key: string, data: Record<string, unknown>): ToolS
 			];
 		}
 		case "translate": {
-			const t = need("text", "Text");
-			const languages = list(data.languages);
-			if (languages.length === 0) throw new ActionInputError("Pick at least one language.");
-			const source = text(data.source);
+			need("text", "Text");
+			if (languagesOf(data).length === 0) throw new ActionInputError("Pick at least one language.");
+			const { text: t, source, languages } = translationWork(data);
 			return languages.map((target) => ({ tool: "translate", args: { text: t, target, ...(source ? { source } : {}) } }));
 		}
 		case "run_saved_call":
@@ -711,6 +721,13 @@ export function spokenUrl(result: Record<string, unknown>): string {
 	return sample ? text(sample.previewUrl) : readFileUrl(result);
 }
 
+/** The translations in a result: of the job that makes all of a step's, or of the calls that each made one. */
+export function translationsOf(result: unknown): Array<{ language: string; text: string }> {
+	const given = (result as { results?: unknown } | null)?.results;
+	if (!Array.isArray(given)) return [];
+	return given.map((r: { language?: unknown; text?: unknown } | null) => ({ language: text(r?.language), text: text(r?.text) })).filter((r) => r.language && r.text);
+}
+
 /** What a tool's result answers on a step, by action. */
 export function actionOutput(key: string, result: unknown, data: Record<string, unknown>): Record<string, unknown> {
 	const r = (result && typeof result === "object" ? result : {}) as Record<string, unknown>;
@@ -745,6 +762,12 @@ export function actionOutput(key: string, result: unknown, data: Record<string, 
 		}
 		case "narrate":
 			return { audioUrl: spokenUrl(r) };
+		case "translate": {
+			const made = new Map(translationsOf(r).map((t) => [t.language, t.text]));
+			// In the order the step names them. One that was not made is the language the text is in: it is given back as it was.
+			const results = languagesOf(data).map((language) => ({ language, text: made.get(language) ?? text(data.text) }));
+			return { results, text: results[0]?.text ?? "" };
+		}
 		case "run_saved_call":
 			return { result: r };
 		default:
@@ -763,6 +786,19 @@ export function answer(branchId: ActionBranch, fields: Record<string, unknown> =
 	return { ...fields, ok: branchId === "done", branchId, reason };
 }
 
+/** What the list of runs (ghl_workflow_runs) calls a step that has ended, by the branch it answered. */
+export const RUN_STATUS = { done: "done", limit_reached: "limit", failed: "failed" } as const satisfies Record<ActionBranch, string>;
+
+export function branchOfRun(status: string): ActionBranch {
+	return status === "done" ? "done" : status === "limit" ? "limit_reached" : "failed";
+}
+
+/**
+ * HighLevel holds the contact at a step that can take long whatever the step's answer says, so one that was answered at
+ * once is sent on too (resume.ts), this long after its answer: HighLevel has to have read that first.
+ */
+export const ANSWERED_WAIT_MS = 5_000;
+
 /**
  * The branch id HighLevel moves the contact along. Each predefined branch in
  * the marketplace app gets an id HighLevel makes up, and every action call
@@ -778,6 +814,11 @@ export function highLevelBranchId(ours: ActionBranch, data: unknown): string {
 	const list = branches.filter((b): b is { id: unknown; name?: unknown } => !!b && typeof b === "object" && "id" in b);
 	const hit = list.find((b) => b.id === ours) ?? list.find((b) => norm(b.name) === name || norm(b.name) === norm(ours));
 	return hit && (typeof hit.id === "string" || typeof hit.id === "number") ? String(hit.id) : ours;
+}
+
+/** The branch such an id is, in what another site answered to the same call. Null when it is none of ours. */
+export function branchOfId(id: unknown, data: unknown): ActionBranch | null {
+	return ACTION_BRANCHES.find((b) => id === b.id || id === highLevelBranchId(b.id, data))?.id ?? null;
 }
 
 /** How invokeToolForUser's outcome reads for a workflow step. */

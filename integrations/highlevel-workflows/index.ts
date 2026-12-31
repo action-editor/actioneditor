@@ -10,8 +10,9 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isHouseMachineId, isWorkflowPoolId } from "@/lib/fleet/workflow-stamp";
 import { aiServiceFailed } from "./backend-store";
 import { rejectionEvent } from "./logic";
-import { resumeFinishedRuns } from "./resume";
+import { resumeAnsweredRuns, resumeFinishedRuns } from "./resume";
 import type { WaySale } from "./sale";
+import type { Sold, SoldText } from "./sold-translation";
 import { sweepWorkflowSpaceJobs, wakeWorkflowSpace } from "./space";
 import { fireEventNow, sweepWorkflowTriggers } from "./sweep";
 
@@ -43,14 +44,11 @@ export async function translateWithKey(
 }
 
 /**
- * A text translated with this site's own AI, for a run sold in another way than HighLevel's workflows
- * (lib/site/paid-ways.ts, ./actions.ts). `aiDown`: every language that is missing is missing because the AI's
- * service did not work. Loaded on the call, like the one above.
+ * A text translated by this site, for a run sold in another way than HighLevel's workflows (lib/site/paid-ways.ts,
+ * ./actions.ts). It counts for nobody when each language that is missing is missing because an AI's service did not
+ * work. Loaded on the call, like the one above.
  */
-export async function translateOnHouse(
-	supabase: SupabaseClient,
-	run: { id: string; way: string; text: string; languages: readonly string[]; source?: string },
-): Promise<{ results: Array<{ language: string; text: string }> } | { refusal: string; aiDown?: true }> {
+export async function translateOnHouse(supabase: SupabaseClient, run: SoldText): Promise<Sold> {
 	const actions = await import("./actions");
 	/** For each language that gave no text. */
 	const down: boolean[] = [];
@@ -60,7 +58,7 @@ export async function translateOnHouse(
 			throw e;
 		}),
 	);
-	return "refusal" in done && down.length > 0 && down.every(Boolean) ? { ...done, aiDown: true } : done;
+	return "refusal" in done && down.length > 0 && down.every(Boolean) ? { ...done, countsFor: "nobody" } : done;
 }
 
 /** Whether the runs of a way other than HighLevel's can be sold right now, and for how much (./sale.ts). Loaded on the call: it reaches every payment method. */
@@ -114,8 +112,13 @@ export async function runWorkflowUpkeep(supabase: SupabaseClient, began = Date.n
 	await sweepWorkflowTriggers(supabase).catch((e) => console.warn("[highlevel-workflows] triggers not read:", e instanceof Error ? e.message : e));
 	// Side by side: the host ends a pass after 30 seconds, and a contact does not wait for a machine to be rented.
 	await Promise.all([
-		resumeFinishedRuns(supabase, Date.now(), undefined, began).catch((e) => console.warn("[highlevel-workflows] paused steps not read:", e instanceof Error ? e.message : e)),
+		...[resumeFinishedRuns, resumeAnsweredRuns].map((resume) =>
+			resume(supabase, Date.now(), undefined, began).catch((e) => console.warn("[highlevel-workflows] held steps not read:", e instanceof Error ? e.message : e)),
+		),
 		keepMachines(supabase),
+		import("./sold-translation")
+			.then((m) => m.clearSoldJobs(supabase))
+			.catch((e) => console.warn("[highlevel-workflows] jobs of sold runs not cleared:", e instanceof Error ? e.message : e)),
 	]);
 }
 

@@ -19,6 +19,7 @@
 import { isOwnMachineStudioJob } from "./own-machine-studio";
 import { namesExternalProvider } from "../generators/external-marker";
 import { type ImageFamily, machineFamily } from "./image-family";
+import { isMachineTranslateJob } from "./machine-translate";
 import { PRESENCE_WINDOW_MS, type FeatureStatus, type JobClass, type MachineView } from "./types";
 
 export const CHROME_FEATURES = [
@@ -340,7 +341,7 @@ export function isBlenderObjectTool(tool: string): boolean {
 
 export function isSidecarTool(
 	tool: string,
-	_args: Record<string, unknown> = {},
+	args: Record<string, unknown> = {},
 ): boolean {
 	return (
 		tool === "queue_qc_render" ||
@@ -355,7 +356,9 @@ export function isSidecarTool(
 		// SQL). No box takes one: a card job is a tab's alone (lib/mcp/relay.ts).
 		tool === "source_embed_cards" ||
 		tool === "set_generate_room" ||
-		isBlenderObjectTool(tool)
+		isBlenderObjectTool(tool) ||
+		// A HighLevel workflow's: the loop of its machine makes it, and no page (machine-translate.ts).
+		isMachineTranslateJob(tool, args)
 	);
 }
 

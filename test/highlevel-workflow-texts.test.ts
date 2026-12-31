@@ -18,7 +18,7 @@ import { WORKFLOW_PRICE_KEYS, type WorkflowPrices } from "@/lib/site/workflow-pa
 const PRICES = Object.fromEntries(WORKFLOW_PRICE_KEYS.map((key) => [key, 100_000])) as WorkflowPrices;
 
 function canBePaid(action: ActionDef): boolean {
-	const offer = paidOffer(action.key, PRICES);
+	const offer = paidOffer(action.key, PRICES, []);
 	return offer.machine || offer.ai;
 }
 
@@ -82,12 +82,12 @@ test("what workflow steps answer and settings say takes this site's name from th
 	assert.deepEqual(named, []);
 });
 
-test("a step pauses the workflow when its work is queued; a translation is answered in the call", () => {
+test("a step pauses the workflow when its work can be queued, a translation too: this site's own machine may make it", () => {
 	const modules = workflowModules("https://site.test");
 	assert.deepEqual([modules.triggers.length, modules.actions.length], [11, 11]);
 	assert.deepEqual(
 		modules.actions.filter((a) => a.pauseExecution).map((a) => a.key),
-		["render_template", "generate_pipeline_videos", "add_source", "write_social_copy", "generate_clip_ideas", "narrate", "run_saved_call"],
+		["render_template", "generate_pipeline_videos", "add_source", "write_social_copy", "generate_clip_ideas", "narrate", "translate", "run_saved_call"],
 	);
 });
 

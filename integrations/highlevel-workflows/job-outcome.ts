@@ -9,7 +9,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resultRefOf } from "@/lib/mcp/job-results";
 import { readJobFollowingRetries, runsAgainSoon } from "@/lib/mcp/retry-chain";
-import { list, readClipIdeas, readFileUrl, spokenSample, spokenUrl, text } from "./logic";
+import { list, readClipIdeas, readFileUrl, spokenSample, spokenUrl, translationsOf } from "./logic";
 
 /** `jobId` is the job that does the work now: a failed one may have been run again under a new id. */
 export type JobOutcome =
@@ -34,6 +34,12 @@ function waiting(row: Pick<JobRow, "user_id" | "started_at" | "progress">, jobId
 	const started = row.started_at ? Date.parse(row.started_at) : Number.NaN;
 	const pieces = Number(row.progress?.chunksTotal);
 	return { state: "waiting", jobId, userId: row.user_id, startedAt: Number.isFinite(started) ? started : null, pieces: Number.isFinite(pieces) ? pieces : 0 };
+}
+
+/** What a job failed with, for a person: a page's error comes with the browser driver's own words before it and the lines of code it went through after it. */
+export function failureText(error: unknown): string {
+	const lines = (typeof error === "string" ? error : "").split("\n").filter((line) => !/^\s+at\s/.test(line));
+	return lines.join("\n").replace(/^page\.evaluate:\s*/, "").replace(/^(?:[A-Z]\w*)?Error:\s*/, "").trim();
 }
 
 /** Where each of these jobs stands, by the id it was asked for. At most about 100 ids. */
@@ -66,7 +72,7 @@ async function endedOutcome(supabase: SupabaseClient, first: JobRow, now: number
 		return resultRefOf(row.result) ? { state: "unread" } : { state: "done", jobId, result: row.result };
 	}
 	if (row.status !== "error" || runsAgainSoon(row, now)) return waiting(row, jobId);
-	return { state: "failed", jobId, error: text(row.error) || "The job failed.", started: jobId !== first.id || !!row.started_at };
+	return { state: "failed", jobId, error: failureText(row.error) || "The job failed.", started: jobId !== first.id || !!row.started_at };
 }
 
 /** The longest length that is believed: a run goes on for a day at most (settle.ts). */
@@ -103,6 +109,9 @@ export function worthCharging(action: string, result: unknown): { ok: true; seco
 			return readFileUrl(r) ? good(lengthOf(r)) : nothing("The render gave no file.");
 		case "narrate":
 			return spokenUrl(r) ? good(lengthOf(spokenSample(r) ?? r)) : nothing("The voice gave no audio file.");
+		case "translate":
+			// The machine answers every language it was asked for, or fails (translate-box.mjs runTranslateJob).
+			return translationsOf(r).length > 0 ? good() : nothing("The translation came back empty.");
 		default:
 			return nothing("This step is not one that is charged.");
 	}

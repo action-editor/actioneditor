@@ -210,6 +210,7 @@ interface Init {
 	headers?: Record<string, string>;
 	body?: string | Uint8Array;
 	signal?: AbortSignal;
+	onOpen?: () => void;
 }
 
 function target(port: number): PinnedTarget {
@@ -403,6 +404,32 @@ describe("pinned-http1: answers node:http would not write", () => {
 			assert.equal(err.message, "fetch failed");
 			assert.ok(err.cause instanceof Error);
 		}
+	});
+});
+
+describe("a request says when it goes out", () => {
+	test("on an open connection, whatever comes of it; not when nobody could be connected to", async () => {
+		const gone = createNetServer();
+		await new Promise<void>((resolve) => gone.listen(0, "127.0.0.1", resolve));
+		const { port: closedPort } = gone.address() as AddressInfo;
+		await new Promise<void>((resolve) => gone.close(() => resolve()));
+		for (const over of [overNodeHttp, overSocket]) {
+			let out = 0;
+			const onOpen = () => void out++;
+			await (await over(httpPort, "/length", { onOpen })).text();
+			await failure(over(rawPort, "/not-http", { onOpen }));
+			assert.equal(out, 2);
+			await failure(over(closedPort, "/length", { onOpen }));
+			assert.equal(out, 2, over.name);
+		}
+	});
+
+	test("https: not before the server has shown its certificate", async () => {
+		let out = 0;
+		const signal = AbortSignal.timeout(150);
+		// This server takes the connection and says nothing.
+		const err = await failure(requestPinned(new URL("https://site.example/"), { ...target(rawPort), tls: true }, { signal, onOpen: () => void out++ }));
+		assert.deepEqual([(err as Error).name, out], ["TimeoutError", 0]);
 	});
 });
 

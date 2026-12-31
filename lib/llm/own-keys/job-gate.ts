@@ -43,7 +43,10 @@ type GateJob = { userId: string; tool: string; args: Record<string, unknown> };
  * (`__workflowMachine`: its scope's own or, for a paid run, this site's; the
  * fleet gate then lets only that machine take it), and is always keyed: that
  * machine's page gets the workflow key's one-job pass, and fails the job
- * without one (W2). One with no machine stamp is offered to nobody. A job a
+ * without one (W2). One with no machine stamp is offered to nobody. One with a
+ * machine stamp and no key is offered and never keyed: that machine's own model
+ * writes it (lib/fleet/own-machine-language.ts), not the key of the person whose
+ * account the job is in. A job a
  * person's key answers is offered like any other: the box runs it in the
  * person's page and sends each prompt through a one-job pass, so it is
  * neither refused nor charged: no plan is checked and no credit is spent. A
@@ -58,7 +61,7 @@ export async function splitOwnKeyJobs<T extends GateJob>(jobs: T[], db?: Supabas
 	const workflow = (job: T) => hasWorkflowKeyArg(job.args);
 	const offered = jobs.filter((job) => !workflow(job) || (ownKeyUseForTool(job.tool) !== null && hasWorkflowMachineArg(job.args)));
 	const workflowJobs = offered.filter(workflow);
-	const keyed = offered.filter((job) => !workflow(job) && ownKeyUseForTool(job.tool) !== null);
+	const keyed = offered.filter((job) => !workflow(job) && !hasWorkflowMachineArg(job.args) && ownKeyUseForTool(job.tool) !== null);
 	if (keyed.length === 0 || !canSeal()) return { offered, keyed: new Set(workflowJobs) };
 	const now = Date.now();
 	const ask = new Map<OwnKeyUse, Set<string>>();

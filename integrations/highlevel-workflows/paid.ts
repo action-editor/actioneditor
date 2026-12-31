@@ -3,7 +3,9 @@
  * for each minute of what it made, charged to the wallet HighLevel bills for the location.
  *
  * Only a step that says so is paid: `paid` in Where it runs (this site's machines), in AI key (this
- * site's AI), or in both. Automatic never becomes paid, and neither does a missing connection. The site's
+ * site's AI), or in both. Automatic never becomes paid, and neither does a missing connection. This site's
+ * AI is the open models on that same machine, at no price of their own, unless the site's owner gave the step
+ * to an AI account (lib/site/workflow-price-table.ts AiSteps). The site's
  * owner sets the prices and connects what the runs use (the `workflowPaid…` settings, and rows of
  * ghl_workflow_backends under the company id WORKFLOW_HOUSE); the agency turns paid runs on, with a
  * monthly cap (paid-store.ts). A run's price, or the most it can cost, is put aside before it starts, and
@@ -15,11 +17,13 @@
 import { WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
 import { DEFAULT_MODEL_DETAIL } from "@/lib/llm/own-keys/workflow-models";
 import { siteName } from "@/lib/site/name";
-import { accountRef, accountsFor, accountTakes, PAID_AI_PROVIDERS, PAID_MACHINE_PROVIDERS, type PaidAccounts, waysOf } from "@/lib/site/paid-accounts";
-import { lengthInWords, type MinutePrice, priceEnds, type WorkflowMeter, type WorkflowPriceKey, type WorkflowPrices } from "@/lib/site/workflow-paid";
+import { accountRef, accountsFor, accountTakes, kindOfJob, PAID_AI_PROVIDERS, PAID_MACHINE_PROVIDERS, type PaidAccounts, waysOf } from "@/lib/site/paid-accounts";
+import { lengthInWords, type MinutePrice, priceEnds, WORKFLOW_PRICE_KEYS, type WorkflowMeter, type WorkflowPriceKey, type WorkflowPrices } from "@/lib/site/workflow-paid";
+import { type AiSteps, PRICED_STEPS, stepAction, stepHasPlace, stepOfAction, stepParts, type StepParts } from "@/lib/site/workflow-price-table";
+import { hasWords, textLanguage } from "@/lib/translate/text-language";
 import { type BackendProvider, type KindPick, RUNNABLE, type WorkKind } from "./backends";
 import { LANGUAGE_CHOICES } from "./catalog";
-import { list, NARRATION_CHARACTERS, text } from "./logic";
+import { languagesOf, NARRATION_CHARACTERS, text } from "./logic";
 
 /** What a step's Where it runs and AI key fields hold for a paid run. */
 export const PAID_CHOICE = "paid";
@@ -57,54 +61,70 @@ export function isPaidChoice(v: unknown): boolean {
 	return typeof raw === "string" && raw.trim().toLowerCase() === PAID_CHOICE;
 }
 
-/** What of a run is this site's: the machine it runs on, the AI that writes, or both. */
+/** What of a run is this site's. */
 export interface PaidParts {
+	/** The machine it runs on. */
 	machine: boolean;
+	/** The AI account that writes it. */
 	ai: boolean;
-}
-
-/** What a step asks to pay for, out of what its action needs: `paid` in a field the action does not use counts for nothing. Null: nothing. */
-export function paidParts(kinds: readonly WorkKind[], data: Record<string, unknown>): PaidParts | null {
-	const machine = needsMachine(kinds) && isPaidChoice(data.runOn);
-	const ai = kinds.includes("writing") && isPaidChoice(data.aiKey);
-	return machine || ai ? { machine, ai } : null;
+	/** This site's own models write it on that machine, for no more than the machine's price. */
+	own?: true;
 }
 
 const needsMachine = (kinds: readonly WorkKind[]) => kinds.some((k) => k !== "writing");
 
-/** What each action's parts are priced as, and the kind of work its machine does. An action that is not here is never paid. */
-const ACTION_PRICES: Readonly<Record<string, { machine?: WorkflowPriceKey; does?: WorkKind; ai?: WorkflowPriceKey }>> = {
-	render_template: { machine: "render", does: "render" },
-	add_source: { machine: "transcribe", does: "render" },
-	narrate: { machine: "voice", does: "voice" },
-	write_social_copy: { machine: "copyMachine", does: "render", ai: "copyAi" },
-	generate_clip_ideas: { machine: "clipsMachine", does: "render", ai: "clipsAi" },
-	translate: { ai: "translateAi" },
-};
-
-/** Which parts of an action the site offers: the ones it set a price for. */
-export function paidOffer(action: string, prices: WorkflowPrices | null): PaidParts {
-	const priced = ACTION_PRICES[action];
-	const has = (key: WorkflowPriceKey | undefined) => !!key && prices?.[key] !== undefined;
-	const machine = has(priced?.machine);
-	// Our AI writes captions and clip ideas only in a page on our own machine; a translation needs none.
-	return { machine, ai: has(priced?.ai) && (machine || !priced?.machine) };
+/** The prices of an action's parts. None for an action that is never paid. */
+function pricedParts(action: string, aiSteps: AiSteps): StepParts {
+	const step = stepOfAction(action);
+	return step ? stepParts(step, aiSteps) : {};
 }
 
-/** What can be chosen of all actions together. */
-export interface PaidOffers extends PaidParts {
+/**
+ * What a step asks to pay for, out of what its action needs: `paid` in a field the action does not use counts for
+ * nothing. Null: nothing. `theirKey`: whether an AI key of theirs writes it. Where none does, a step on this site's
+ * machine is written by this site's own models, which cost nothing on top.
+ */
+export function paidParts(action: string, kinds: readonly WorkKind[], data: Record<string, unknown>, aiSteps: AiSteps, theirKey = true): PaidParts | null {
+	const runsHere = needsMachine(kinds) && isPaidChoice(data.runOn);
+	const writes = kinds.includes("writing") && (isPaidChoice(data.aiKey) || (runsHere && !theirKey));
+	const own = writes && pricedParts(action, aiSteps).own === true;
+	const ai = writes && !own && isPaidChoice(data.aiKey);
+	// A step that only writes has no field for where it runs: with this site's own models that is a machine of this site's.
+	const machine = runsHere || (own && !needsMachine(kinds));
+	return machine || ai || own ? { machine, ai, ...(own ? { own } : {}) } : null;
+}
+
+/** Which parts of an action the site offers: those with a price and, as far as `ready` says, an account of the site's to run on (houseReady). */
+export function paidOffer(action: string, prices: WorkflowPrices | null, aiSteps: AiSteps, ready: (part: WorkflowPriceKey) => boolean = () => true): PaidParts {
+	const priced = pricedParts(action, aiSteps);
+	const has = (key: WorkflowPriceKey | undefined) => !!key && prices?.[key] !== undefined && ready(key);
+	const machine = has(priced.machine);
+	// An account writes captions and clip ideas only in a page on this site's own machine; a translation needs none.
+	return { machine, ai: has(priced.ai) && (machine || !priced.machine), ...(machine && priced.own ? { own: true } : {}) };
+}
+
+/** What can be chosen in the steps, of all actions together. */
+export interface PaidOffers {
+	/** This site's machines, under Where it runs. */
+	machine: boolean;
+	/** This site's AI, under AI key. */
+	ai: boolean;
 	/** The kinds of work it covers. */
 	kinds: WorkKind[];
-	/** The actions that take the site's AI only together with its machine: captions, clip ideas. */
+	/** The actions that an AI account of the site's writes only on its machines, so that both have to be chosen: captions, clip ideas. */
 	both: string[];
+	/** Those that the site's own models write there, so that they need no AI key. */
+	own: string[];
 }
 
-/** What the site offers for any action at all: what has a price and, as far as `ready` says, an account of the site's to run on (houseReady). */
-export function anyPaidOffer(prices: WorkflowPrices | null, ready: (part: WorkflowPriceKey) => boolean = () => true): PaidOffers {
-	const offers = Object.entries(ACTION_PRICES).map(([action, priced]) => {
-		const offer = paidOffer(action, prices);
-		const machine = offer.machine && !!priced.machine && ready(priced.machine);
-		return { action, machine, ai: offer.ai && !!priced.ai && ready(priced.ai) && (machine || !priced.machine), does: priced.does, needsMachine: !!priced.machine };
+/** What the site offers for any action at all, as paidOffer says for one. */
+export function anyPaidOffer(prices: WorkflowPrices | null, aiSteps: AiSteps, ready?: (part: WorkflowPriceKey) => boolean): PaidOffers {
+	const offers = PRICED_STEPS.map((step) => {
+		const action = stepAction(step);
+		const { machine, ai, own } = paidOffer(action, prices, aiSteps, ready);
+		const machinePart = stepParts(step, aiSteps).machine;
+		const placed = stepHasPlace(step);
+		return { action, machine: machine && placed, ai: ai || own === true, does: machinePart && PART_WORK[machinePart], both: ai && placed, own: own === true && placed };
 	});
 	const ai = offers.some((o) => o.ai);
 	const does = offers.flatMap((o) => (o.machine && o.does ? [o.does] : []));
@@ -112,7 +132,8 @@ export function anyPaidOffer(prices: WorkflowPrices | null, ready: (part: Workfl
 		machine: does.length > 0,
 		ai,
 		kinds: [...new Set<WorkKind>([...(ai ? (["writing"] as const) : []), ...does])],
-		both: offers.flatMap((o) => (o.ai && o.needsMachine ? [o.action] : [])),
+		both: offers.flatMap((o) => (o.both ? [o.action] : [])),
+		own: offers.flatMap((o) => (o.own ? [o.action] : [])),
 	};
 }
 
@@ -164,7 +185,7 @@ export interface PaidQuote {
 	meterId: string;
 	/** What one unit costs; by the minute, the most it can. */
 	unitMicros: number;
-	/** 1, or the number of languages. */
+	/** 1, or the number of languages. 0: nothing is left to do, and the step's text is its answer. */
 	units: number;
 	/** Set when the run is priced by the minute: what it costs is known when it has ended. */
 	minute: MinutePrice | null;
@@ -172,34 +193,36 @@ export interface PaidQuote {
 
 /** This site's AI writes on this site's machines alone: why a step that asks for it on another cannot run, whatever is connected. */
 export function partsRefusal(kinds: readonly WorkKind[], parts: PaidParts): string | null {
-	return parts.ai && !parts.machine && needsMachine(kinds) ? PAID_REFUSALS.aiNeedsMachine : null;
+	return (parts.ai || parts.own) && !parts.machine && needsMachine(kinds) ? PAID_REFUSALS.aiNeedsMachine : null;
 }
 
-/** The price of a step's paid parts and the input it runs with, or why it cannot be a paid run. `meter`: the step's own (meterOfAction). */
-export function paidQuote(
-	action: string,
-	kinds: readonly WorkKind[],
-	parts: PaidParts,
-	data: Record<string, unknown>,
-	site: { prices: WorkflowPrices | null; meter: WorkflowMeter | null },
-): PaidQuote | { refusal: string } {
-	const offer = paidOffer(action, site.prices);
-	if (!site.meter || (parts.machine && !offer.machine) || (parts.ai && !offer.ai)) return { refusal: PAID_REFUSALS.notOffered };
+/** What the site's owner set, as the price of one step goes by it. */
+export interface PaidTerms {
+	prices: WorkflowPrices | null;
+	aiSteps: AiSteps;
+	/** The step's own (meterOfAction). */
+	meter: WorkflowMeter | null;
+}
+
+/** The price of a step's paid parts and the input it runs with, or why it cannot be a paid run. */
+export function paidQuote(action: string, kinds: readonly WorkKind[], parts: PaidParts, data: Record<string, unknown>, site: PaidTerms): PaidQuote | { refusal: string } {
+	const offer = paidOffer(action, site.prices, site.aiSteps);
+	if (!site.meter || (parts.machine && !offer.machine) || (parts.ai && !offer.ai) || (parts.own && !pricedParts(action, site.aiSteps).own)) return { refusal: PAID_REFUSALS.notOffered };
 	const mixed = partsRefusal(kinds, parts);
 	if (mixed) return { refusal: mixed };
-	const input = paidInput(action, data);
+	const input = paidInput(action, parts, data);
 	if ("refusal" in input) return input;
-	const priced = ACTION_PRICES[action];
+	const priced = pricedParts(action, site.aiSteps);
 	const price = (key: WorkflowPriceKey | undefined) => (key && site.prices?.[key]) || 0;
-	const machine = parts.machine ? price(priced?.machine) : 0;
-	const ai = priceEnds(parts.ai ? price(priced?.ai) : 0);
+	const machine = parts.machine ? price(priced.machine) : 0;
+	const ai = priceEnds(parts.ai ? price(priced.ai) : 0);
 	const { least, most } = priceEnds(machine);
 	if (least + ai.least < site.meter.minMicros || most + ai.most > site.meter.maxMicros) return { refusal: PAID_REFUSALS.price };
 	return { ...input, meterId: site.meter.id, unitMicros: most + ai.most, minute: typeof machine === "number" ? null : machine };
 }
 
 /** A step's input as one price covers it: how long a text, how many ideas, which languages. */
-function paidInput(action: string, data: Record<string, unknown>): Pick<PaidQuote, "data" | "units"> | { refusal: string } {
+function paidInput(action: string, parts: PaidParts, data: Record<string, unknown>): Pick<PaidQuote, "data" | "units"> | { refusal: string } {
 	if (action === "generate_clip_ideas") {
 		const typed = Number(text(data.count));
 		const count = Number.isFinite(typed) && typed >= 1 ? Math.floor(typed) : PAID_LIMITS.clipIdeasUnsaid;
@@ -212,15 +235,21 @@ function paidInput(action: string, data: Record<string, unknown>): Pick<PaidQuot
 		if (words.length > PAID_LIMITS.translateCharacters) {
 			return { refusal: `A paid translation takes at most ${PAID_LIMITS.translateCharacters.toLocaleString("en-US")} characters, and this text has ${words.length.toLocaleString("en-US")}. Shorten it, or use an AI key of your own. ${NOTHING}` };
 		}
-		const languages = [...new Set(list(data.languages).map((code) => code.toLowerCase()))];
-		if (languages.length === 0) return { refusal: `Pick at least one language. ${NOTHING}` };
-		// Both are written into the question to the AI: what is not in the list is refused, or a step could ask it anything.
-		const source = text(data.source).toLowerCase();
+		const into = languagesOf(data);
+		if (into.length === 0) return { refusal: `Pick at least one language. ${NOTHING}` };
+		// Both are written into the question to an AI: what is not in the list is refused, or a step could ask it anything.
+		const from = text(data.source).toLowerCase();
 		const listed = (code: string) => LANGUAGE_CHOICES.some((c) => c.value === code);
 		const names = LANGUAGE_CHOICES.map((c) => c.label).join(", ");
-		if (!languages.every(listed)) return { refusal: `A paid translation is into ${names} only. ${NOTHING}` };
-		if (source && !listed(source)) return { refusal: `A paid translation is from ${names} only. Pick one of them, or leave From empty. ${NOTHING}` };
-		return { data: { ...data, languages, source }, units: languages.length };
+		if (!into.every(listed)) return { refusal: `A paid translation is into ${names} only. ${NOTHING}` };
+		if (from && !listed(from)) return { refusal: `A paid translation is from ${names} only. Pick one of them, or leave From empty. ${NOTHING}` };
+		// An emoji, a number or an address is the same in every language: it comes back as it is, and is not charged.
+		if (!hasWords(words)) return { data: { ...data, languages: into }, units: 0 };
+		// An AI account sees by itself what language a text is in. The models that only translate have to be told it.
+		const source = from || (parts.own ? textLanguage(words) : "");
+		if (!source && parts.own) return { refusal: `Which language this text is in could not be told for certain. Choose it under From in the step. ${NOTHING}` };
+		// Nor is a text translated into its own language, or charged for that.
+		return { data: { ...data, languages: into, source }, units: into.filter((code) => code !== source).length };
 	}
 	// A free run speaks the first of a longer text; a paid one would charge the whole price for a part of it.
 	if (action === "narrate" && text(data.text).length > NARRATION_CHARACTERS) {
@@ -288,19 +317,19 @@ export function atMonthlyCap(details: Readonly<Record<string, string>> | null | 
 export const HOUSE_MACHINES: readonly BackendProvider[] = PAID_MACHINE_PROVIDERS;
 export const HOUSE_AI: readonly BackendProvider[] = PAID_AI_PROVIDERS;
 
-/** The kind of work each priced part is. */
-const PART_WORK = new Map<WorkflowPriceKey, WorkKind>(
-	Object.values(ACTION_PRICES).flatMap(({ machine, does, ai }) => [...(machine && does ? [[machine, does] as const] : []), ...(ai ? [[ai, "writing"] as const] : [])]),
-);
+/** The kind of work each priced part is, for the account that does it. A machine writes with this site's own models where it renders: in its page, or beside it. */
+const PART_WORK = Object.fromEntries(WORKFLOW_PRICE_KEYS.map((key) => [key, kindOfJob(key) === "ai" ? "writing" : key === "voice" ? "voice" : "render"])) as Record<WorkflowPriceKey, WorkKind>;
+const MACHINE_PARTS = WORKFLOW_PRICE_KEYS.filter((key) => PART_WORK[key] !== "writing");
 
-/** What a run of an action pays its machine for. Null: it needs none, or is never paid. */
+/** What a run of an action that is on one of this site's machines pays that machine for. Null: it is never paid. */
 export function machinePart(action: string): WorkflowPriceKey | null {
-	return ACTION_PRICES[action]?.machine ?? null;
+	const step = stepOfAction(action);
+	return (step && stepParts(step, []).machine) ?? null;
 }
 
 /** The accounts that can do a priced part of a run, in the order they are tried. `toStart`: for a run that starts now, so none that takes no more this month. */
 export function houseAccounts(part: WorkflowPriceKey, house: House, toStart = false, runnable: ReadonlySet<string> = RUNNABLE): HouseRow[] {
-	const work = PART_WORK.get(part);
+	const work = PART_WORK[part];
 	return accountsFor(part, house.rows, house.saved).filter(
 		(a) =>
 			runnable.has(`${a.provider}:${work}`) &&
@@ -318,29 +347,29 @@ export function houseReady(house: House, now = false, runnable: ReadonlySet<stri
 
 /** Whether this site has a machine account for any part that needs a machine, whatever has a price. */
 export function houseHasMachines(house: House, now = false): boolean {
-	return [...PART_WORK].some(([part, work]) => work !== "writing" && houseReady(house, now)(part));
+	return MACHINE_PARTS.some(houseReady(house, now));
 }
 
 /** The machine accounts at which a run of any kind can start now, by their names (accountRef). */
 export function startableAccounts(house: House): Set<string> {
-	const parts = [...PART_WORK].flatMap(([part, work]) => (work === "writing" ? [] : [part]));
-	return new Set(waysOf("machine").flatMap(({ id: way }) => parts.flatMap((part) => houseAccounts(part, { ...house, way }, true).map((a) => accountRef(a.provider, a.keyId)))));
+	return new Set(waysOf("machine").flatMap(({ id: way }) => MACHINE_PARTS.flatMap((part) => houseAccounts(part, { ...house, way }, true).map((a) => accountRef(a.provider, a.keyId)))));
 }
 
 /** This site's own accounts for the paid parts of a run, in the order they are tried, or why it cannot run. None for a part that is not paid. */
-export function pickHouse(action: string, parts: PaidParts, house: House, runnable: ReadonlySet<string> = RUNNABLE): { machines: HouseRow[]; ai: HouseRow[] } | { refusal: string } {
-	const priced = ACTION_PRICES[action];
+export function pickHouse(action: string, parts: PaidParts, aiSteps: AiSteps, house: House, runnable: ReadonlySet<string> = RUNNABLE): { machines: HouseRow[]; ai: HouseRow[] } | { refusal: string } {
+	const priced = pricedParts(action, aiSteps);
 	const of = (part: WorkflowPriceKey | undefined) => (part ? houseAccounts(part, house, true, runnable) : []);
-	const machines = parts.machine ? of(priced?.machine) : [];
-	const ai = parts.ai ? of(priced?.ai) : [];
+	const machines = parts.machine ? of(priced.machine) : [];
+	const ai = parts.ai ? of(priced.ai) : [];
 	if (parts.ai && ai.length === 0) return { refusal: PAID_REFUSALS.noAi };
 	if (parts.machine && machines.length === 0) return { refusal: PAID_REFUSALS.noMachines };
 	return { machines, ai };
 }
 
-/** What a step runs on when its paid parts are done by these accounts of this site's. */
+/** What a step runs on when its paid parts are done by these accounts of this site's. What no AI account writes is work for the machine (PART_WORK). */
 export function housePicks(kinds: readonly WorkKind[], machine: HouseRow | null, ai: HouseRow | null): KindPick[] {
-	return kinds.flatMap((kind) => {
+	const work = new Set(kinds.map((kind) => (kind === "writing" && !ai ? "render" : kind)));
+	return [...work].flatMap((kind) => {
 		const account = kind === "writing" ? ai : machine;
 		return account ? [{ kind, provider: account.provider, scope: "company" as const, ownerId: WORKFLOW_HOUSE, ...(account.keyId ? { keyId: account.keyId } : {}) }] : [];
 	});
@@ -348,7 +377,7 @@ export function housePicks(kinds: readonly WorkKind[], machine: HouseRow | null,
 
 /** The kinds of work a paid part covers; the rest runs on the location's or its agency's connections, as in any step. */
 export function paidKinds(kinds: readonly WorkKind[], parts: PaidParts): WorkKind[] {
-	return kinds.filter((k) => (k === "writing" ? parts.ai : parts.machine));
+	return kinds.filter((k) => (k === "writing" ? parts.ai || parts.own : parts.machine));
 }
 
 /** What the charge says in HighLevel's wallet: "Write a caption: machine and AI", and by the minute also how long it was: "Render a template: machine, 1 min 32 s". */

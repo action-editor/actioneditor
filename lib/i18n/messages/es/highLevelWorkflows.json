@@ -100,6 +100,7 @@
 	"paidIntro": "Un paso de un flujo de trabajo también puede ejecutarse en las máquinas y la IA propias de {site}, a un precio por cada ejecución terminada. HighLevel lo cobra a la billetera que paga por esta ubicación. Una ejecución que falla o no encuentra nada no se cobra.",
 	"paidChoose": "Un paso se ejecuta así solo si lo eliges en el propio paso: {site}'s machines en Where it runs, o {site}'s AI en AI key. Automatic nunca es una ejecución de pago.",
 	"paidBoth": "{steps}: {site}'s AI necesita también {site}'s machines, así que elige los dos.",
+	"paidOwn": "{steps}: {site}'s AI está incluida en el precio de {site}'s machines. El paso la usa si la eliges en AI key, o si no tienes conectada ninguna clave de IA.",
 	"paidChooseMachine": "Un paso se ejecuta así solo si eliges {site}'s machines en el campo Where it runs del paso. Automatic nunca es una ejecución de pago.",
 	"paidChooseAi": "Ahora mismo solo la traducción puede ejecutarse así, si eliges {site}'s AI en el campo AI key del paso. Automatic nunca es una ejecución de pago.",
 	"paidNothingNow": "Ahora mismo {site} no tiene máquinas ni IA listas para ejecuciones de pago, así que un paso que elige una toma Limit reached.",

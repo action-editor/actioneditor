@@ -260,6 +260,19 @@ test("rooms and bakes get the long step window: a wall fix may wait for a studio
 	assert.equal(toolStaleAfterMs("editor_add_text", "hfspace-u1"), JOB_STALE_AFTER_MS, "editing keeps two minutes");
 });
 
+test("a machine that was started for a translation has the time to fetch its program; a page that translates keeps two minutes", async () => {
+	const { isStepStuck, TRANSLATE_STALE_AFTER_MS, toolStaleAfterMs, JOB_STALE_AFTER_MS } = await import("../lib/mcp/job-staleness");
+	assert.equal(toolStaleAfterMs("translate", "hfspace-c-house"), TRANSLATE_STALE_AFTER_MS);
+	for (const claimedBy of ["dev_tab", null]) assert.equal(toolStaleAfterMs("translate", claimedBy), JOB_STALE_AFTER_MS);
+	// The machine gives up by itself first, with its own reason.
+	const [, minutes] = /const PROGRAM_WAIT = \{ forMs: (\d+) \* 60_000,/.exec(read("workers/ai-image-video/src/translate-box.mjs")) ?? [];
+	assert.ok(Number(minutes) >= 10 && Number(minutes) * 60_000 < TRANSLATE_STALE_AFTER_MS);
+	const now = 10_000_000_000;
+	const row = { status: "running", tool: "translate", claimed_by: "hfspace-c-house", progress: { progress: 5, message: "Loading the translation model…", stepAt: now - 9 * 60_000 } };
+	assert.ok(!isStepStuck(row, now));
+	assert.ok(isStepStuck({ ...row, progress: { ...row.progress, stepAt: now - TRANSLATE_STALE_AFTER_MS - 1 } }, now));
+});
+
 test("the job list carries who checks in and how often", async () => {
 	const { checkInFor } = await import("../lib/mcp/job-queue-server");
 	const base = { status: "running", tool: "source_transcribe", args: {}, progress: {} };

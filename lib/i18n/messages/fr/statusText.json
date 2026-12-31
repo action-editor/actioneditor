@@ -144,6 +144,8 @@
 		"activityTranscribingVideo": "Transcription d’une vidéo",
 		"downloadWait": "En attente de votre réponse concernant le téléchargement…",
 		"loadingTranslationModel": "Chargement du modèle de traduction…",
+		"translating": "Traduction en cours…",
+		"translatingLanguage": "Traduction en cours : langue {n} sur {total}…",
 		"findingClipIdeas": "Recherche d’idées de clips",
 		"loadingWritingModel": "Chargement du modèle de langage 4B sur le processeur de cette machine (environ 2,7 Go la première fois)…",
 		"readingFile": "Lecture du fichier…",

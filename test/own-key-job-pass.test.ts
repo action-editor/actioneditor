@@ -120,7 +120,7 @@ test("a HighLevel workflow's job runs on a box page only through its key's pass,
 	// A key that stops answering fails the step with the HighLevel wording, never a fallback.
 	assert.match(read("lib/browser-ai/own-key-route.ts"), /if \(choice\.workflow\) return new OwnKeyError\(workflowKeyNote\(err\.code, choice\.house \? null : provider\), err\.code, err\.status\);/);
 	// Nobody is at a computer: a file without a transcript fails the step on the page too.
-	assert.match(read("packages/actioneditor-editor/services/clip-ideas-browser-run.ts"), /if \(gate === "missing" && hasWorkflowKeyArg\(args\)\) \{\s*throw new Error\("This file has no completed transcript yet/);
+	assert.match(read("packages/actioneditor-editor/services/clip-ideas-browser-run.ts"), /const workflow = hasWorkflowKeyArg\(args\) \|\| hasWorkflowMachineArg\(args\);\s*if \(gate === "missing" && workflow\) \{\s*throw new Error\("This file has no completed transcript yet/);
 });
 
 test("a HighLevel workflow's job: every prompt goes to its key, and a failed key fails the job", async () => {
@@ -207,8 +207,8 @@ test("a HighLevel workflow's job: every prompt goes to its key, and a failed key
 
 	const read = (path: string) => readFileSync(path, "utf8");
 	// Captions and clip ideas stop before saving stock copy or pause-cut ideas for a workflow.
-	assert.match(read("lib/social/meta-llm.ts"), /const keyFailed = workflowKeyFailed\("contentWriting"\);\s*if \(keyFailed\) throw keyFailed;\s*console\.error\(`\[SocialMetaLLM\] Failed to generate \$\{platform\}:`, err\);\s*platforms\.push\(getDefaultPlatformMeta\(platform\)\);/);
-	assert.match(read("lib/clip/ideas-run.ts"), /stopOnWorkflowKeyFailure\(\);\s*await port\.saveAnalysis\(/);
+	assert.match(read("lib/social/meta-llm.ts"), /const writerFailed = workflowWriterFailed\("contentWriting"\);\s*if \(writerFailed\) throw writerFailed;\s*console\.error\(`\[SocialMetaLLM\] Failed to generate \$\{platform\}:`, err\);\s*platforms\.push\(getDefaultPlatformMeta\(platform\)\);/);
+	assert.match(read("lib/clip/ideas-run.ts"), /stopOnWorkflowWriterFailure\(tagged\);\s*await port\.saveAnalysis\(/);
 	// A rate-limited key resumes the paused step on Limit reached.
 	assert.match(read("integrations/highlevel-workflows/resume.ts"), /isWorkflowKeyLimitNote\(job\.error\) \? "limit_reached" : "failed"/);
 });
@@ -262,6 +262,37 @@ test("the forwarding route refuses this site's own key to any other machine that
 		for (const machine of OTHER_MACHINES) assert.deepEqual(await ask(machine), { status: 403, code: "invalid", read: ["mcp_jobs"] }, machine);
 		// On its own machine the key is looked for. This database has none.
 		for (const machine of PAID_MACHINES) assert.equal((await ask(machine)).code, "no_key", machine);
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});
+
+test("a workflow's step that its machine's own model writes is never answered by the key of the person whose account it is in", async () => {
+	Object.assign(process.env, { PUBLIC_SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service-role", GHL_WORKFLOW_ACTION_SECRET: "workflow-secret-for-tests" });
+	process.env.CREDENTIALS_KEY ??= "credentials-key-for-tests";
+	const { workflowMachineArgs } = await import("../lib/fleet/workflow-stamp");
+	const { splitOwnKeyJobs } = await import("../lib/llm/own-keys/job-gate");
+	const { POST } = await import("../app/api/llm/own-key/job-complete/route");
+	const [machine] = PAID_MACHINES.slice(-1);
+	const person = { user_llm_key_uses: [{ user_id: "u1", uses: { clipping: { provider: "anthropic", model: "m" }, contentWriting: { provider: "anthropic", model: "m" } } }], user_llm_keys: [{ user_id: "u1", provider: "anthropic", status: "ok" }] };
+	const db = fakeTables(person).client;
+	const step = { ...workflowMachineArgs(machine, "u1"), __ownMachineLanguage: true };
+	for (const tool of ["generate_social_meta", "clip_generate_ideas"]) {
+		const grant = (args: Record<string, unknown>) => ownKeyGrantForJob(db, { userId: "u1", jobId: "j1", tool, instanceId: machine, args });
+		assert.deepEqual([(await grant({}))?.provider, await grant(step)], ["anthropic", null], tool);
+		const [theirs, workflows] = [{ userId: "u1", tool, args: {} }, { userId: "u1", tool, args: step }];
+		const { offered, keyed } = await splitOwnKeyJobs([theirs, workflows], db);
+		assert.deepEqual([offered, [...keyed]], [[theirs, workflows], [theirs]], `${tool} is still handed over`);
+	}
+	// Nor through the route, with a pass that was made for the job all the same.
+	const realFetch = globalThis.fetch;
+	try {
+		const asked = restDatabase({ ...person, mcp_jobs: [{ id: "j1", user_id: "u1", tool: "generate_social_meta", status: "running", instance_id: machine, args: step }] });
+		const pass = mintOwnKeyJobPass({ userId: "u1", jobId: "j1", instanceId: machine });
+		const { status, json } = await callRoute(POST, "/api/llm/own-key/job-complete", { method: "POST", headers: { authorization: `Bearer ${pass}` }, body: { prompt: "Write a caption." } });
+		assert.deepEqual([status, json.code], [403, "invalid"]);
+		assert.match(String(json.error), /written by the machine it runs on/);
+		assert.deepEqual([...new Set(asked.map((a) => a.url.pathname.split("/").pop()))], ["mcp_jobs"], "no key is read");
 	} finally {
 		globalThis.fetch = realFetch;
 	}

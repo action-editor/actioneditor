@@ -50,6 +50,7 @@ import {
 	TRANSCRIBE_STALE_AFTER_MS,
 } from "./transcribe-job-tools";
 import { isComfyTool, isSidecarTool, shouldStampComfyJob } from "../fleet/features";
+import { TRANSLATE_TOOL } from "../fleet/machine-translate";
 import {
 	jobExpireNoRunnerMs,
 	jobExpiryV2Enabled,
@@ -170,6 +171,13 @@ export const COMFY_STALE_AFTER_MS = 30 * 60_000;
 /** FFmpeg + the nudity check + Qwen layout can sit quiet longer than a Chrome render. */
 export const QC_STALE_AFTER_MS = 10 * 60_000;
 
+/**
+ * A machine's own translation (lib/fleet/machine-translate.ts). A machine that was started for it waits up to ten
+ * minutes for the program that runs the models (PROGRAM_WAIT in workers/ai-image-video/src/translate-box.mjs), and
+ * says the same thing all that time. After that each sentence moves it.
+ */
+export const TRANSLATE_STALE_AFTER_MS = 15 * 60_000;
+
 /** Never-claimed `pending` row. Long enough for a busy fleet; short enough
  * that one stuck export cannot starve later Comfy work all afternoon. */
 export const PENDING_UNCLAIMED_MS = 60 * 60_000;
@@ -263,6 +271,8 @@ export function toolStaleAfterMs(tool?: string | null, claimedBy?: string | null
 	// Rooms and bakes: a wall fix on a person's own Space waits for their studio Space, which may first
 	// start up and load its model (up to 15 min, studio-edit.mjs). Two minutes held a working Space (2026-12-22).
 	if (laneForTool(tool) === "blender") return COMFY_STALE_AFTER_MS;
+	// A page that translates keeps the two minutes.
+	if (tool === TRANSLATE_TOOL && claimedByMachine(claimedBy)) return TRANSLATE_STALE_AFTER_MS;
 	return JOB_STALE_AFTER_MS;
 }
 

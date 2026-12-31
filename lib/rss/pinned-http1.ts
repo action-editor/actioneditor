@@ -35,6 +35,7 @@ export interface Http1RequestInit {
 	headers?: Record<string, string>;
 	body?: string | Uint8Array;
 	signal?: AbortSignal;
+	onOpen?: () => void;
 }
 
 /** The headers fetch sends when not told otherwise (Node 22 and 24). */
@@ -424,6 +425,7 @@ export function requestOverDuplex(
 				duplex.close();
 				return;
 			}
+			init.onOpen?.();
 			let headText = `${method} ${path} HTTP/1.1\r\n`;
 			for (const [name, value] of Object.entries(headers)) headText += `${name}: ${value}\r\n`;
 			headText += "\r\n";

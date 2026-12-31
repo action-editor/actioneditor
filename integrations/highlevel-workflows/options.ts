@@ -11,7 +11,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadBackendRows } from "./backend-store";
 import { type BackendRow, choiceLabel, choicesFor, choiceValue, payerRows } from "./backends";
 import type { Choice, OptionsSource } from "./catalog";
-import { PAID_CHOICE, type PaidParts } from "./paid";
+import { PAID_CHOICE, type PaidOffers } from "./paid";
 import { paidChoicesAt } from "./paid-run";
 import { loadPayer } from "./policy";
 import { accountForAction, loadLocationAccounts, sharedLocationAllowed } from "./store";
@@ -36,7 +36,7 @@ const paidChoice = (source: Exclude<BackendSource, "save_to">, site = siteName()
  * first, then each connection by whose it is, then a paid run when this location may choose one. A
  * location whose agency bills the sub-account never sees the agency's. Pure.
  */
-export function backendChoices(source: BackendSource, rows: readonly BackendRow[], paid: PaidParts | null = null): Choice[] {
+export function backendChoices(source: BackendSource, rows: readonly BackendRow[], paid: Pick<PaidOffers, "machine" | "ai"> | null = null): Choice[] {
 	if (source === "save_to") {
 		const buckets = choicesFor("machine", rows)
 			.filter((c) => c.provider === "huggingface")

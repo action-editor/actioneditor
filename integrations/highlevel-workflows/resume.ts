@@ -9,6 +9,9 @@
  *
  * How a job ended is read where a paid run's charge reads it (job-outcome.ts), so a contact that goes on
  * as failed is never charged for. One whose job ended with nothing useful goes on as done, uncharged.
+ *
+ * A step that can take long but had its answer at once (refused, failed, or with nothing to wait for) is
+ * held by HighLevel all the same: such a contact is sent on a few seconds after that answer.
  */
 
 import { randomUUID } from "node:crypto";
@@ -16,9 +19,10 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { isWorkflowKeyLimitNote } from "@/lib/llm/own-keys/job-tools";
 import { cancelOwnedMcpJob } from "@/lib/mcp/job-cancel";
 import { isMcpJobCancelled } from "@/lib/mcp/job-cancelled";
+import { getServiceSupabase } from "@/lib/supabase/service";
 import { type PostAs, type PostOutcome, postToHighLevel, resumeUrl } from "./fire";
 import { type JobOutcome, jobOutcomes } from "./job-outcome";
-import { type ActionAnswer, actionOutput, answer, highLevelBranchId } from "./logic";
+import { type ActionAnswer, ANSWERED_WAIT_MS, actionOutput, answer, branchOfRun, highLevelBranchId, RUN_STATUS } from "./logic";
 import { unpaidReason } from "./paid-run";
 import { readCharge } from "./paid-store";
 import { RUN_LIMIT_MS, stopPaidRun } from "./settle";
@@ -163,8 +167,7 @@ async function untilAnswered<T>(ask: () => PromiseLike<{ data: T; error: { messa
  */
 async function claimRun(supabase: SupabaseClient, run: PausedRun, step: ActionAnswer): Promise<boolean> {
 	const mark = randomUUID();
-	const status = step.ok ? "done" : step.branchId === "limit_reached" ? "limit" : "failed";
-	const ended = { status, error: step.ok ? null : step.reason, updated_at: new Date().toISOString(), result: { ...(run.result ?? {}), resuming: mark } };
+	const ended = { status: RUN_STATUS[step.branchId], error: step.ok ? null : step.reason, updated_at: new Date().toISOString(), result: { ...(run.result ?? {}), resuming: mark } };
 	const written = await untilAnswered(() => supabase.from("ghl_workflow_runs").update(ended).eq("id", run.id).eq("status", "paused").select("id"));
 	if (written?.length) return true;
 	const row = await untilAnswered(() => supabase.from("ghl_workflow_runs").select("result").eq("id", run.id).maybeSingle());
@@ -185,6 +188,57 @@ async function resumeRun(supabase: SupabaseClient, url: string, run: PausedRun, 
 	const refused = { error: `Resume failed: ${outcome.error}`, attempts: tries + 1, result: run.result, ...(again ? { status: "paused" } : {}) };
 	await untilAnswered(() => supabase.from("ghl_workflow_runs").update(refused).eq("id", run.id));
 	return false;
+}
+
+/** A step that was answered at once, whose contact HighLevel holds. */
+type AnsweredRun = Pick<PausedRun, "id" | "location_id" | "extras" | "attempts"> & {
+	status: string;
+	/** Why, unless it is done. */
+	error: string | null;
+	result: (NonNullable<PausedRun["result"]> & { resumeError?: string }) | null;
+};
+
+/** Send on the contacts of steps that were answered at once. `only`: the row of one of them. Returns how many HighLevel took. */
+export async function resumeAnsweredRuns(supabase: SupabaseClient, now = Date.now(), post: Post = postToHighLevel, began = Date.now(), only?: string): Promise<number> {
+	const url = resumeUrl();
+	if (!url) return 0;
+	let q = supabase.from("ghl_workflow_runs").select("id, location_id, status, error, extras, result, attempts").lte("resume_at", new Date(now).toISOString());
+	if (only) q = q.eq("id", only);
+	const { data } = await q.order("resume_at", { ascending: true }).limit(PAGE);
+	const runs = (data ?? []) as AnsweredRun[];
+	const locations = runs.length ? await loadLocationAccounts(supabase, [...new Set(runs.map((r) => r.location_id))]) : null;
+	let resumed = 0;
+	for (const run of runs) {
+		if (Date.now() - began > PASS_MS) break;
+		try {
+			if (await resumeAnswered(supabase, url, run, now, locations?.get(run.location_id)?.locationRowId ?? null, post)) resumed += 1;
+		} catch (e) {
+			console.warn("[highlevel-workflows] step", run.id, "not sent on:", e instanceof Error ? e.message : e);
+		}
+	}
+	return resumed;
+}
+
+async function resumeAnswered(supabase: SupabaseClient, url: string, run: AnsweredRun, now: number, locationRowId: string | null, post: Post): Promise<boolean> {
+	const row = () => supabase.from("ghl_workflow_runs");
+	const tries = (run.attempts ?? 0) + 1;
+	// Written before the call, so that no second server makes it too. Due again later until HighLevel has taken it: also
+	// when this server ends in between.
+	const later = tries < RESUME_TRIES ? new Date(now + tries * RESUME_WAIT_MS).toISOString() : null;
+	const mine = await untilAnswered(() => row().update({ attempts: tries, resume_at: later }).eq("id", run.id).lte("resume_at", new Date(now).toISOString()).select("id"));
+	if (!mine?.length) return false;
+	const { resumeError: _before, ...result } = run.result ?? {};
+	const step = answer(branchOfRun(run.status), result.fields, run.error ?? "");
+	const outcome = await sendResume(url, resumeBody(step, run.extras ?? {}, result.data ?? {}), locationRowId, post);
+	const said = outcome.ok ? { resumedAs: outcome.as } : { resumeError: outcome.error };
+	await untilAnswered(() => row().update({ result: { ...result, ...said }, ...(resumeAgain(outcome) ? {} : { resume_at: null }) }).eq("id", run.id));
+	return outcome.ok;
+}
+
+/** One of them, by its row, as soon as its time has come. Upkeep does it when this did not. */
+export async function resumeSoon(id: string): Promise<void> {
+	await new Promise((done) => setTimeout(done, ANSWERED_WAIT_MS + 100));
+	await resumeAnsweredRuns(getServiceSupabase(), Date.now(), undefined, undefined, id);
 }
 
 /**

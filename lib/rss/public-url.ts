@@ -246,6 +246,8 @@ export interface PublicRequestInit {
 	body?: string | Uint8Array;
 	/** Covers the lookup, the connection, the answer and the body. Nothing else times the request out. */
 	signal?: AbortSignal;
+	/** Called when the connection is open and the request goes out. One that fails without it has reached nobody. */
+	onOpen?: () => void;
 }
 
 /** Stand-ins for the network, for tests. */

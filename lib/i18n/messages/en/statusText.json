@@ -144,6 +144,8 @@
 		"activityTranscribingVideo": "Transcribing a video",
 		"downloadWait": "Waiting for your answer about the download…",
 		"loadingTranslationModel": "Loading the translation model…",
+		"translating": "Translating…",
+		"translatingLanguage": "Translating: language {n} of {total}…",
 		"findingClipIdeas": "Finding clip ideas",
 		"loadingWritingModel": "Loading the 4B language model on this machine's processor (about 2.7 GB the first time)…",
 		"readingFile": "Reading the file…",

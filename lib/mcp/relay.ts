@@ -242,6 +242,8 @@ export interface DispatchOptions {
 	claimTimeoutMs?: number;
 	/** Told the job id as soon as the row exists (dispatchWithinClientWindow). */
 	onEnqueued?: (jobId: string) => void;
+	/** The id its row is to have, for a caller that notes it before the row is there. */
+	jobId?: string;
 	/**
 	 * Which MCP connection sent this call (lib/mcp/mcp-client.ts). Editor routing
 	 * binds sessions per connection, so without this two agents on one API key
@@ -837,6 +839,7 @@ async function enqueueJob(
 			attempts: attempt,
 			instance_id:
 				typeof args.__instanceId === "string" ? args.__instanceId : null,
+			...(opts.jobId ? { id: opts.jobId } : {}),
 		})
 		.select("id")
 		.single();

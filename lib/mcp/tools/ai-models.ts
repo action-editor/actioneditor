@@ -25,6 +25,7 @@ import {
 } from "@/lib/llm/backends/task-model-registry";
 import { detectScriptLang, kokoroVoiceLang } from "@/lib/speech/script-lang";
 import { planTranslation } from "@/lib/browser-ai/translate-models";
+import { isMachineTranslateJob, machineTranslateArgs, TRANSLATE_TOOL } from "@/lib/fleet/machine-translate";
 import { translateOnFleet } from "@/lib/translate/on-fleet";
 import { hasWorkflowKeyArg, isHouseKeyRef, workflowKeyNote, workflowKeyRef } from "@/lib/llm/own-keys/job-tools";
 import { siteName } from "@/lib/site/name";
@@ -739,6 +740,11 @@ export const aiModelTools: ToolDef[] = [
 			required: [],
 		},
 		async handler(args, ctx) {
+			// A paid HighLevel step: one of this site's own machines makes all its languages, as one job. Its stamp is
+			// checked where the job is put in line (relay.ts).
+			if (isMachineTranslateJob(TRANSLATE_TOOL, args)) {
+				return dispatchBrowserJob({ userId: ctx.userId, tool: TRANSLATE_TOOL, args: machineTranslateArgs(args), handoff: true, claimTimeoutMs: 0 });
+			}
 			const text = (optString(args, "text") ?? "").trim().slice(0, 8000);
 			const graphicsIn = Array.isArray(args.graphics)
 				? (args.graphics as Array<{ kind?: unknown; values?: unknown }>)

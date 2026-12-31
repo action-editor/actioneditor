@@ -13,6 +13,7 @@
  */
 
 import { isOwnMachineLanguageJob, OWN_MACHINE_LANGUAGE_MODEL } from "@/lib/fleet/own-machine-language";
+import { hasWorkflowMachineArg } from "@/lib/fleet/workflow-stamp";
 import type { McpProgress, McpRelayHandler } from "@/packages/actioneditor-editor/services/mcp-relay-client";
 
 type RelayLookup = (name: string) => McpRelayHandler | undefined;
@@ -296,26 +297,44 @@ export function installWorkerBridge({
 			const stop = new AbortController();
 			running.set(job.jobId, stop);
 			let restore = () => {};
+			let writer: ReturnType<typeof import("@/lib/llm/workflow-writer").modelThatMustAnswer> | null = null;
 			// Clip ideas or social copy sent to the person's own machine with no key (lib/fleet/
 			// own-machine-language.ts): this page answers with the 4B on the processor, for this job
 			// only, and then has its own choices back. No smaller model stands in, as its writing is
 			// not usable: when the 4B will not load, social copy fails with the reason, and clip ideas
 			// are cut at the pauses and say so (lib/clip/segment-detection-llm.ts clipIdeasProvenance).
 			if (!job.ownKey && isOwnMachineLanguageJob(job.tool, job.args ?? {})) {
-				const { forceWorkerTaskModel } = await import("@/lib/llm/engine");
-				restore = forceWorkerTaskModel(["clipping", "contentWriting"], {
-					modelId: OWN_MACHINE_LANGUAGE_MODEL,
-					backendId: "wllama",
-					noFallback: true,
-					signal: stop.signal,
-					onWork,
+				const { forceWorkerTaskModel, getWorkerTaskModel } = await import("@/lib/llm/engine");
+				const onProcessor = { modelId: OWN_MACHINE_LANGUAGE_MODEL, backendId: "wllama" as const };
+				let model: Parameters<typeof forceWorkerTaskModel>[1] = onProcessor;
+				// A HighLevel workflow's paid run: a machine with a graphics card writes with the model its page
+				// keeps there (worker-boot.tsx), and the job ends when no model answers (workflow-writer.ts).
+				if (hasWorkflowMachineArg(job.args)) {
+					const kept = getWorkerTaskModel("contentWriting");
+					if (kept?.backendId === "webllm") {
+						model = { modelId: kept.modelId, backendId: kept.backendId, fallbackModelId: onProcessor.modelId, fallbackBackendId: onProcessor.backendId };
+					}
+					const [{ modelThatMustAnswer }, { houseAiNote }] = await Promise.all([import("@/lib/llm/workflow-writer"), import("@/lib/llm/own-keys/job-tools")]);
+					writer = modelThatMustAnswer(houseAiNote());
+				}
+				restore = forceWorkerTaskModel(["clipping", "contentWriting"], { ...model, noFallback: true, signal: stop.signal, onWork, ...writer });
+				report({
+					phase: "model",
+					message:
+						model === onProcessor
+							? "Loading the 4B language model on this machine's processor (about 2.7 GB the first time)…"
+							: "Loading the language model on this machine's graphics card…",
 				});
-				report({ phase: "model", message: "Loading the 4B language model on this machine's processor (about 2.7 GB the first time)…" });
 			}
 			const run = () => withRelayJob(job.jobId, () => withJobKeyRoute(job.ownKey ?? null, () => handler(job.args ?? {}, report, stop.signal)));
 			try {
 				// A HighLevel workflow job's save stamp rides on this page's uploads while its handler runs (lib/storage/workflow-save.ts).
 				return await withActiveRelayJob(() => withJobSave(job.args, run));
+			} catch (err) {
+				const noModel = stop.signal.aborted ? null : writer?.mustStop();
+				if (!noModel) throw err;
+				console.warn(`[worker] ${job.tool} ${job.jobId}: the writing model failed`, err);
+				throw noModel;
 			} finally {
 				restore();
 				running.delete(job.jobId);

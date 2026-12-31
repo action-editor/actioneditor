@@ -12,7 +12,7 @@ export const MICROS_PER_USD = 1_000_000;
 export const WORKFLOW_PRICE_MAX_MICROS = 200 * MICROS_PER_USD;
 
 /** What has a price: each part of a job this site can do. One without a price is not offered. */
-export const WORKFLOW_PRICE_KEYS = ["render", "transcribe", "voice", "copyMachine", "copyAi", "clipsMachine", "clipsAi", "translateAi"] as const;
+export const WORKFLOW_PRICE_KEYS = ["render", "transcribe", "voice", "copyMachine", "copyAi", "clipsMachine", "clipsAi", "translateMachine", "translateAi"] as const;
 export type WorkflowPriceKey = (typeof WORKFLOW_PRICE_KEYS)[number];
 
 /**
@@ -29,7 +29,7 @@ export interface MinutePrice {
 	most: number;
 }
 
-/** Micros for one finished run, whatever its length (for `translateAi`: for each language), or a price by the minute. */
+/** Micros for one finished run, whatever its length (a translation: for each language), or a price by the minute. */
 export type WorkflowPrice = number | MinutePrice;
 export type WorkflowPrices = Partial<Record<MinutePriceKey, WorkflowPrice> & Record<Exclude<WorkflowPriceKey, MinutePriceKey>, number>>;
 

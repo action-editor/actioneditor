@@ -46,7 +46,7 @@ import { isUserOwnedMachine, machineMayServeUser, machineOwnedOrShared, sharesWo
 import { isOwnMachineCardsJob } from "./own-machine-index";
 import { isOwnMachineLanguageJob } from "./own-machine-language";
 import { isOwnMachineStudioJob } from "./own-machine-studio";
-import { isWorkflowMachineId, WORKFLOW_MACHINE_ARG, workflowJobAllowed } from "./workflow-stamp";
+import { hasWorkflowMachineArg, isWorkflowMachineId, WORKFLOW_MACHINE_ARG, workflowJobAllowed } from "./workflow-stamp";
 import {
 	isSaladTranscribeTool,
 	isTranscribeReplica,
@@ -733,19 +733,25 @@ function socialCopyRunnableOnMachine(
  * Clip ideas or social copy whose prompts a key answers through a one-job
  * pass, so the machine needs no model and an editor page runs it, a CPU
  * Space's light tier included:
- * - a HighLevel workflow's job on an agency's or a location's key, only on the
- *   machine of that scope its `__workflowMachine` stamp names (never one of this
- *   site's boxes, never the linked person's own machine; with no such stamp, nowhere);
+ * - a HighLevel workflow's job, on an agency's or a location's key, or with the
+ *   machine's own model for a paid run (own-machine-language.ts), only on the
+ *   machine its `__workflowMachine` stamp names: of that scope, or this site's for
+ *   paid runs (never a box this site runs for everybody, never the linked person's
+ *   own machine; with no such stamp, nowhere);
  * - a person's job their own key answers (`ownKeyAnswers`), only on a machine
  *   that person owns (their Space, RunPod pod or Modal app) or a Space shared with them. Our boxes keep
  *   needing the 9B for these, and nobody else's machine ever sees the job.
  */
 function keyedPageLanguageJob(job: Pick<PendingJob, "tool" | "args" | "userId" | "ownKeyAnswers">, machine: MachineView): boolean {
 	if (!isPageLanguageTool(job.tool)) return false;
-	if (hasWorkflowKeyArg(job.args)) return workflowHereFor(machine, job.args, job.userId);
+	const ownModel = isOwnMachineLanguageJob(job.tool, job.args);
+	// A workflow's with neither a key nor that word has nothing to be written with.
+	if (hasWorkflowKeyArg(job.args) || hasWorkflowMachineArg(job.args)) {
+		return (hasWorkflowKeyArg(job.args) || ownModel) && workflowHereFor(machine, job.args, job.userId);
+	}
 	// Or one sent there to answer with the page's own model (own-machine-language.ts).
-	const ownModel = isOwnMachineLanguageJob(job.tool, job.args) && pinnedInstanceId(job.args) === machine.instanceId;
-	return (job.ownKeyAnswers === true || ownModel) && isUserOwnedMachine(machine) && machineOwnedOrShared(machine, job.userId);
+	const sentHere = ownModel && pinnedInstanceId(job.args) === machine.instanceId;
+	return (job.ownKeyAnswers === true || sentHere) && isUserOwnedMachine(machine) && machineOwnedOrShared(machine, job.userId);
 }
 
 /** Language jobs. No box runs Qwen 3.8 27B, whatever its capability row says. */

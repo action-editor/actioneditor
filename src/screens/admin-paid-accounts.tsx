@@ -25,7 +25,7 @@ import {
 	withRule,
 } from "@/lib/site/paid-accounts";
 import type { WorkflowPriceKey } from "@/lib/site/workflow-paid";
-import { PRICED_STEPS, stepPriceKeys } from "@/lib/site/workflow-price-table";
+import { type AiSteps, PRICED_STEPS, stepPriceKeys } from "@/lib/site/workflow-price-table";
 import { Field, type FocusNext, KeyField, LABEL, type PaidActions, type Run, useWork, when } from "@/src/screens/admin-paid-parts";
 import { RUNS } from "@/src/screens/admin-paid-prices";
 import { CODE, INPUT, LINK, MUTED, PRIMARY, SECONDARY } from "@/src/screens/install-setup";
@@ -154,7 +154,7 @@ const KINDS: Record<AccountKind, { title: string; one: string; providers: readon
 		providers: PAID_MACHINE_PROVIDERS,
 		about: (
 			<p className={MUTED}>
-				Every run but a translation needs one. A Clore account rents one for a run when no account before it has a free one. While machines are only busy, a run waits 10 minutes before another is rented for it.
+				Every run needs one, except a translation that an AI account writes. A Clore account rents one for a run when no account before it has a free one. While machines are only busy, a run waits 10 minutes before another is rented for it.
 			</p>
 		),
 	},
@@ -164,7 +164,9 @@ const KINDS: Record<AccountKind, { title: string; one: string; providers: readon
 		providers: PAID_AI_PROVIDERS,
 		about: (
 			<>
-				<p className={MUTED}>Writes captions, clip ideas and translations. An account is used once you pick its model.</p>
+				<p className={MUTED}>
+					Not needed: this site's own models write captions, clip ideas and translations on the machines above. An account here writes only the steps that you give to an AI account in step 1, once you have picked its model.
+				</p>
 				<p className="text-2 text-amber-12">What a model costs is this site's cost: its provider bills you for all it reads and writes. Pick one that costs less for a run than what you charge for it in step 1.</p>
 			</>
 		),
@@ -230,7 +232,7 @@ function Kind({ kind, view, actions }: { kind: AccountKind; view: PaidAdminView;
 				</ol>
 			)}
 			{line}
-			<Add kind={kind} label={one} open={rows.length === 0} busy={busy} run={run} view={view} actions={actions} />
+			<Add kind={kind} label={one} open={rows.length === 0 && (kind === "machine" || view.aiSteps.length > 0)} busy={busy} run={run} view={view} actions={actions} />
 		</div>
 	);
 }
@@ -443,7 +445,9 @@ function About({ provider, usdPerDay }: { provider: string; usdPerDay: number })
 			<p className={MUTED}>
 				Makes a private copy of the worker Space in the token's account, on Hugging Face's free machine (CPU Basic). Hugging Face allows that for PRO and team accounts only, and the token needs write access. Each account has one such machine, which does one run at a time.
 			</p>
-			<p className="text-2 text-amber-12">That machine is slow and has no graphics card. A step with a cloned voice cannot run on it.</p>
+			<p className="text-2 text-amber-12">
+				That machine is slow and has no graphics card: a caption takes about 3 minutes there, and three clip ideas from a short talk about 15. A step with a cloned voice cannot run on it.
+			</p>
 		</>
 	);
 }
@@ -590,19 +594,21 @@ function Model({ row, actions, busy: saving }: { row: BackendView; actions: Paid
 
 // ── One job on accounts of its own ──────────────────────────────────────────
 
-/** The jobs that are priced, in the order step 1 names them: a step's machine and its AI are two. */
-const JOBS = PRICED_STEPS.flatMap((step) => stepPriceKeys(step).map((job, _i, both) => ({ job, name: `${RUNS[step].name}${both.length < 2 ? "" : kindOfJob(job) === "ai" ? ": the AI" : ": the machine"}` })));
+/** The jobs that are priced, in the order step 1 names them: a step's machine and the AI account that writes it are two. */
+const jobsOf = (aiSteps: AiSteps) =>
+	PRICED_STEPS.flatMap((step) => stepPriceKeys(step, aiSteps).map((job, _i, both) => ({ job, name: `${RUNS[step].name}${both.length < 2 ? "" : kindOfJob(job) === "ai" ? ": the AI" : ": the machine"}` })));
 
 /** Shown once there is something to choose: two accounts of a kind, or a job that keeps to some. */
 function JobOrders({ view, actions }: { view: PaidAdminView; actions: PaidActions }) {
 	const id = useId();
 	const { busy, run, line } = useWork();
 	const accounts = (job: WorkflowPriceKey) => inOrder(kindOfJob(job), view.house, view.accounts?.order);
-	const own = JOBS.flatMap(({ job, name }) => {
+	const jobs = jobsOf(view.aiSteps);
+	const own = jobs.flatMap(({ job, name }) => {
 		const refs = ownAccountsOf(job, view.house, view.accounts);
 		return refs ? [{ job, name, refs }] : [];
 	});
-	const free = JOBS.filter(({ job }) => accounts(job).length > 1);
+	const free = jobs.filter(({ job }) => accounts(job).length > 1);
 	const [job, setJob] = useState<WorkflowPriceKey | "">("");
 	const [picks, setPicks] = useState<string[]>([]);
 	if (free.length === 0 && own.length === 0) return null;

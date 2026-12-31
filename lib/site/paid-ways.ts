@@ -27,19 +27,19 @@
  * name a run in `runs` whose request cannot bring all it needs: a HighLevel step works on its location's
  * templates, files and keys, and a buyer without an account has none.
  *
- * Not on the seam: HighLevel's own runs. They have a price for the machine and one for the AI, and their
+ * Not on the seam: HighLevel's own runs. They have a price for the machine and one for an AI account, and their
  * charges are made and settled in integrations/highlevel-workflows. Their entry is here for its name.
  *
  * Pure, and safe in a browser.
  */
 
 import { isWorkflowPrice, type WorkflowPrices } from "@/lib/site/workflow-paid";
-import { PRICED_STEPS, type PricedStep, wholeRunPrice } from "@/lib/site/workflow-price-table";
+import { type AiSteps, PRICED_STEPS, type PricedStep, wholeRunPrice } from "@/lib/site/workflow-price-table";
 
 /**
  * How much a way may lose. A payment is collected after its run, so a run that gave nothing, whose buyer went
- * away, or whose payment did not go through, has cost this site its AI. No further run starts once there are
- * that many in 24 hours, unless more were paid for.
+ * away, or whose payment did not go through, has cost this site its AI or a machine's time. No further run starts
+ * once there are that many in 24 hours, unless more were paid for.
  */
 export interface PaidRunLimits {
 	/** Runs of one payer that go on at the same time. */
@@ -116,7 +116,7 @@ export function parseWayPrices(raw: unknown): WayPrices | null | undefined {
 }
 
 /** Micros for one run sold this way (a translation: for each language). Null: it is not sold there, or is to cost what HighLevel's does and that has no price. */
-export function wayPrice(way: string, run: PricedStep, site: { ways: WayPrices | null; prices: WorkflowPrices | null }): number | null {
+export function wayPrice(way: string, run: PricedStep, site: { ways: WayPrices | null; prices: WorkflowPrices | null; aiSteps: AiSteps }): number | null {
 	const own = site.ways?.[way]?.[run];
-	return own === null ? wholeRunPrice(run, site.prices) : (own ?? null);
+	return own === null ? wholeRunPrice(run, site.prices, site.aiSteps) : (own ?? null);
 }

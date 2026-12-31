@@ -25,11 +25,12 @@ import {
 	workflowMachineId,
 	workflowPoolId,
 } from "@/lib/fleet/workflow-stamp";
-import { accountRef, chooseMachineAccount, kindOfProvider, type MachineAccountLoad } from "@/lib/site/paid-accounts";
+import { accountRef, chooseMachineAccount, hasFreeMachine, kindOfJob, kindOfProvider, type MachineAccountLoad } from "@/lib/site/paid-accounts";
+import type { WorkflowPriceKey } from "@/lib/site/workflow-paid";
 import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
 import { houseScope, loadHouse } from "./backend-store";
 import { text } from "./logic";
-import { atMonthlyCap, type HouseRow, houseAccounts, machinePart } from "./paid";
+import { atMonthlyCap, type House, type HouseRow, houseAccounts, machinePart } from "./paid";
 import { paidAccountLoad } from "./paid-store";
 import { changePoolDetails, GROW_AFTER_MS, machinesNow, type PoolMachine, RENT_RETRY_MS } from "./pool";
 import { failJobs, noMachineText, SPACE_QUIET_MS, spaceNow } from "./space";
@@ -97,11 +98,31 @@ async function placesOf(supabase: SupabaseClient, rows: readonly HouseRow[], now
 	});
 }
 
-/** The account whose machine a new run gets, out of those that may do it, in their order. Null when there is none. */
-export async function chooseHouseMachine(supabase: SupabaseClient, accounts: readonly HouseRow[], now = Date.now()): Promise<HouseRow | null> {
-	if (accounts.length < 2) return accounts[0] ?? null;
-	const [load, places] = await Promise.all([paidAccountLoad(supabase), placesOf(supabase, accounts, now)]);
-	return chooseMachineAccount(places.map((p) => ({ ...p, open: load.get(p.ref)?.open ?? 0 })))?.row ?? null;
+/** Whether a run can begin there while its buyer waits for the answer: a Space wakes up within minutes, and a rented machine has to be up. */
+const beginsSoon = (p: Place) => p.space || p.awake > 0;
+
+/**
+ * The account whose machine a new run gets, out of those that may do it, in their order. Null when there is none.
+ * `waits`: its buyer waits for the answer, so no machine is rented for it, and one that is awake with nothing to do comes first.
+ */
+export async function chooseHouseMachine(supabase: SupabaseClient, accounts: readonly HouseRow[], now = Date.now(), waits = false): Promise<HouseRow | null> {
+	if (accounts.length < 2 && !waits) return accounts[0] ?? null;
+	const [load, all] = await Promise.all([paidAccountLoad(supabase), placesOf(supabase, accounts, now)]);
+	const places = all.map((p) => ({ ...p, open: load.get(p.ref)?.open ?? 0 }));
+	if (!waits) return chooseMachineAccount(places)?.row ?? null;
+	const soon = places.filter(beginsSoon);
+	return (soon.find((p) => p.awake > 0 && hasFreeMachine(p)) ?? chooseMachineAccount(soon))?.row ?? null;
+}
+
+/** Which of these parts of a run this site can begin now for a buyer who waits for the answer. It only looks: no machine is called or woken. Throws when that cannot be read. */
+export async function partsBegunSoon(supabase: SupabaseClient, house: House, parts: readonly WorkflowPriceKey[], now = Date.now()): Promise<Set<WorkflowPriceKey>> {
+	const out = new Set<WorkflowPriceKey>();
+	for (const part of parts) {
+		const accounts = houseAccounts(part, house, true);
+		if (accounts.length === 0) continue;
+		if (kindOfJob(part) === "ai" || (await placesOf(supabase, accounts, now)).some(beginsSoon)) out.add(part);
+	}
+	return out;
 }
 
 /** A step that waits for one of these accounts, or runs there. */

@@ -53,8 +53,8 @@ async function asPage<T>(page: Record<string, unknown>, fn: () => Promise<T>): P
 	}
 }
 
-/** Fake models: each records what was asked of it, `cannotLoad` fails, `waits` answers only when stopped, and a load says `loadSays`. */
-function fakeModels({ cannotLoad = [], waits = false, loadSays = [] }: { cannotLoad?: string[]; waits?: boolean; loadSays?: [number, string][] } = {}) {
+/** Fake models: each records what was asked of it, `cannotLoad` fails, `waits` answers only when stopped, a load says `loadSays`, and the next prompts fail with `failsWith`. */
+function fakeModels({ cannotLoad = [], waits = false, loadSays = [], failsWith = [] }: { cannotLoad?: string[]; waits?: boolean; loadSays?: [number, string][]; failsWith?: string[] } = {}) {
 	const loads: string[] = [];
 	const prompts: string[] = [];
 	BrowserLLMEngine._resetForTests();
@@ -75,6 +75,8 @@ function fakeModels({ cannotLoad = [], waits = false, loadSays = [] }: { cannotL
 			},
 			complete(prompt: string, options?: { signal?: AbortSignal }) {
 				prompts.push(prompt);
+				const failure = failsWith.shift();
+				if (failure) return Promise.reject(new Error(failure));
 				if (!waits) return Promise.resolve(`written by ${loaded}`);
 				return new Promise<string>((_, reject) => {
 					const stopped = () => reject(new Error("Stopped"));
@@ -225,6 +227,141 @@ test("the page answers such a job with the 4B, counts it as work, and stops it o
 		assert.equal(getMcpRelayActiveCount(), 0);
 		assert.deepEqual(getWorkerTaskModel("contentWriting"), BOOT);
 	});
+});
+
+/** A paid run of a HighLevel workflow, as its machine gets it: no key, and the machine is the workflow's (lib/fleet/workflow-stamp.ts). */
+const PAID_STEP = { __ownMachineLanguage: true, __workerOnly: true, __workflowMachine: { instance: "wf-hfspace-c-house", exp: 1, sig: "x" } };
+/** A page on a machine with a graphics card, which keeps this model there (worker-boot.tsx). */
+const ON_CARD = { modelId: "Qwen3.5-9B-q4f16_1-MLC", backendId: "webllm" as const, fallbackModelId: "qwen3-0.6b", fallbackBackendId: "wllama" as const };
+const NOT_CHARGED = /'s AI could not be used\. Nothing was charged\.$/;
+
+/** Other fake models, once the ones before them are gone. */
+async function otherModels(how?: Parameters<typeof fakeModels>[0]) {
+	await unload("llm").catch(() => {});
+	return fakeModels(how);
+}
+
+/** Runs `handler` as the job of a machine's page, and answers with how it went. */
+async function pageJob(args: Record<string, unknown>, handler: () => Promise<unknown>): Promise<unknown> {
+	return asPage({ __isSaladWorker: true, __workerInstanceId: "wf-hfspace-c-house" }, async () => {
+		installWorkerBridge({ getRelayHandler: () => handler as never, loadRelayHandlers: async () => {} });
+		const bridge = (globalThis as unknown as { window: { __worker: WorkerBridge } }).window.__worker;
+		return bridge.runJob({ jobId: "paid", tool: "generate_social_meta", args });
+	});
+}
+
+test("a paid run is written with the model its machine's graphics card has, or the 4B on the processor", async () => {
+	bootChoices();
+	const { workflowWriterFailed } = await import("../lib/llm/workflow-writer");
+	const forced = async (args: Record<string, unknown>) => {
+		let model: Record<string, unknown> = {};
+		await pageJob(args, async () => void (model = { ...getWorkerTaskModel("contentWriting") }));
+		const { modelId, backendId, fallbackModelId, fallbackBackendId, noFallback, mustStop } = model;
+		return { model: [modelId, backendId, fallbackModelId, fallbackBackendId, noFallback], stops: typeof mustStop === "function" };
+	};
+	const processor = [OWN_MACHINE_LANGUAGE_MODEL, "wllama", undefined, undefined, true];
+	assert.deepEqual(await forced(PAID_STEP), { model: processor, stops: true });
+	setWorkerTaskModel("contentWriting", ON_CARD);
+	assert.deepEqual(await forced(PAID_STEP), { model: [ON_CARD.modelId, "webllm", OWN_MACHINE_LANGUAGE_MODEL, "wllama", true], stops: true });
+	// A person's own job on their own machine is as it was.
+	assert.deepEqual(await forced({ __ownMachineLanguage: true }), { model: processor, stops: false });
+	assert.deepEqual(getWorkerTaskModel("contentWriting"), ON_CARD, "and the page has its own choice back");
+	assert.equal(workflowWriterFailed("contentWriting", true), null, "outside such a job there is nothing to stop");
+});
+
+test("a paid run ends when no model of its machine answers, with nothing in its place", async () => {
+	const { workflowWriterFailed } = await import("../lib/llm/workflow-writer");
+	/** One question to the writing model, as a caption's field asks it. */
+	const ask = async () => {
+		const lease = await acquireLlm({ task: "contentWriting", reason: "test" });
+		try {
+			return await lease.complete("a caption");
+		} finally {
+			lease.release();
+		}
+	};
+	// The one on the card does not load: the 4B writes, and nothing under it is tried.
+	bootChoices();
+	setWorkerTaskModel("contentWriting", ON_CARD);
+	const { loads } = await otherModels({ cannotLoad: [ON_CARD.modelId] });
+	assert.equal(await pageJob(PAID_STEP, ask), `written by ${OWN_MACHINE_LANGUAGE_MODEL}`);
+	const none = await otherModels({ cannotLoad: [ON_CARD.modelId, OWN_MACHINE_LANGUAGE_MODEL] });
+	await assert.rejects(pageJob(PAID_STEP, ask), NOT_CHARGED);
+	assert.ok(![...loads, ...none.loads].includes(ON_CARD.fallbackModelId));
+
+	// Code that goes on without an answer can see that it must not, and when it does all the same its own words are kept.
+	bootChoices();
+	await otherModels({ cannotLoad: [OWN_MACHINE_LANGUAGE_MODEL] });
+	let seen: Error | null = null;
+	const stock = await pageJob(PAID_STEP, async () => {
+		await ask().catch(() => {});
+		seen = workflowWriterFailed("contentWriting");
+		return "stock copy";
+	});
+	assert.equal(stock, "stock copy");
+	assert.match((seen as Error | null)?.message ?? "", NOT_CHARGED);
+	// On a person's own machine the job hears the model's own reason.
+	await otherModels({ cannotLoad: [OWN_MACHINE_LANGUAGE_MODEL] });
+	await assert.rejects(pageJob({ __ownMachineLanguage: true }, ask), /out of memory/);
+});
+
+test("one question that failed ends a paid run only when what it was for is not there; a cancel is no failure of the model", async () => {
+	const { workflowWriterFailed } = await import("../lib/llm/workflow-writer");
+	bootChoices();
+	fakeModels({ failsWith: ["the answer was cut"] });
+	const said: Array<string | undefined> = [];
+	await pageJob(PAID_STEP, async () => {
+		const lease = await acquireLlm({ task: "contentWriting", reason: "test" });
+		said.push(workflowWriterFailed("contentWriting", true)?.message);
+		await lease.complete("one").catch(() => {});
+		said.push(workflowWriterFailed("contentWriting")?.message, workflowWriterFailed("contentWriting", true)?.message);
+		await lease.complete("two");
+		said.push(workflowWriterFailed("contentWriting")?.message, workflowWriterFailed("clipping", true)?.message);
+		lease.release();
+	});
+	assert.deepEqual(said.map((line) => (line === undefined ? "goes on" : NOT_CHARGED.test(line) ? "ends" : line)), ["goes on", "goes on", "ends", "goes on", "ends"]);
+	// What the job itself fails with stays, as long as the model is there.
+	await otherModels();
+	await assert.rejects(pageJob(PAID_STEP, async () => Promise.reject(new Error("This file has no completed transcript yet."))), /no completed transcript/);
+	await otherModels({ waits: true });
+	const cancelled = pageJob(PAID_STEP, async () => {
+		const lease = await acquireLlm({ task: "contentWriting", reason: "test" });
+		const writing = lease.complete("one").finally(() => lease.release());
+		setTimeout(() => (globalThis as unknown as { window: { __worker: WorkerBridge } }).window.__worker.cancelJob("paid"), 5);
+		return writing;
+	});
+	await assert.rejects(cancelled, /Stopped/);
+});
+
+test("a caption the machine's model could not write for one platform ends the paid run instead of leaving it blank", async () => {
+	const { generateSocialMeta } = await import("../lib/social/meta-llm");
+	const { runWithLlmComplete } = await import("../lib/llm/complete-slot");
+	const write = (fails: RegExp, args: Record<string, unknown>) =>
+		pageJob(args, async () =>
+			runWithLlmComplete(
+				async (prompt) => {
+					const lease = await acquireLlm({ task: "contentWriting", reason: "test" });
+					try {
+						if (fails.test(prompt)) failing.push("no answer");
+						await lease.complete(prompt);
+						return "Grind the beans just before you brew them.";
+					} finally {
+						lease.release();
+					}
+				},
+				8192,
+				() => generateSocialMeta({ transcript: "Your coffee tastes bitter because it is ground too early.", durationSec: 12, targetPlatforms: ["threads", "bluesky"] }),
+			),
+		) as Promise<{ platforms: Array<{ platform: string; description: string }> }>;
+	const failing: string[] = [];
+	bootChoices();
+	await otherModels({ failsWith: failing });
+	const whole = await write(/never/, PAID_STEP);
+	assert.deepEqual(whole.platforms.map((p) => [p.platform, p.description !== ""]), [["threads", true], ["bluesky", true]]);
+	await assert.rejects(write(/bluesky/i, PAID_STEP), NOT_CHARGED);
+	// A person reads what was written and asks again for the rest.
+	const own = await write(/bluesky/i, { __ownMachineLanguage: true });
+	assert.deepEqual(own.platforms.map((p) => [p.platform, p.description !== ""]), [["threads", true], ["bluesky", false]]);
 });
 
 test("a model at work moves the job's line, and one that stands still does not", async (t) => {
@@ -422,7 +559,7 @@ test("the machine writes one job at a time and polls on meanwhile", async () => 
 	assert.equal(line.jobId, null, "a failure frees the line too");
 
 	const controller = read("workers/ai-image-video/src/controller.mjs");
-	assert.match(controller, /if \(process\.env\.OWN_CLOUD_HOST && runsInPage\(job\)\) writingLine\.start\(job\.jobId, run\);\n\t\telse await run\(\);/);
+	assert.match(controller, /if \(job\.tool === TRANSLATE_JOB_TOOL \|\| \(process\.env\.OWN_CLOUD_HOST && runsInPage\(job\)\)\) writingLine\.start\(job\.jobId, run\);\n\t\telse await run\(\);/);
 	// Neither a restart onto new code nor an idle exit happens under it.
 	assert.match(controller, /const packChromeJobs = Math\.max\(await pool\.totalActiveJobs\(\), writingLine\.jobId === null \? 0 : 1\);/);
 	assert.match(controller, /const busy =\n\t\t[^\n]*writingLine\.jobId !== null/);

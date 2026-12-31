@@ -1,4 +1,5 @@
 import type { AppRequest } from "@/src/web/http";
+import { hasWorkflowMachineArg } from "@/lib/fleet/workflow-stamp";
 import { completeForUser, ownKeyFailure, parseOwnKeyCompleteBody } from "@/lib/llm/own-keys";
 import { jobPassAnswers, verifyOwnKeyJobPass, workflowJobForUse, workflowKeyAnswersOn } from "@/lib/llm/own-keys/job-pass";
 import { hasWorkflowKeyArg, workflowKeyRef } from "@/lib/llm/own-keys/job-tools";
@@ -63,6 +64,12 @@ export async function POST(request: AppRequest) {
 			}
 			const { completeWithWorkflowKey } = await import("@/integrations/highlevel-workflows");
 			answer = await completeWithWorkflowKey(db, ref, question, request.signal, { job: workflowJobForUse(check.use), jobId: claims.jobId });
+		} else if (hasWorkflowMachineArg(args)) {
+			// Its machine's own model writes it: the key of the person whose account the job is in never answers a workflow.
+			return Response.json(
+				{ error: "This HighLevel workflow step is written by the machine it runs on, with no AI key.", code: "invalid" },
+				{ status: 403, headers: NO_STORE },
+			);
 		} else {
 			answer = await completeForUser(db, check.userId, check.use, question, request.signal);
 		}

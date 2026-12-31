@@ -64,6 +64,7 @@ export function PaidWorkflowsSection() {
 								meter: now.workflowPaidMeter,
 								meters: now.workflowPaidMeters,
 								prices: now.workflowPaidPrices,
+								aiSteps: now.workflowPaidAiSteps,
 								ways: now.workflowPaidWays,
 								unpaidMicros: now.workflowPaidUnpaidMicros,
 								accounts: now.workflowPaidAccounts,
@@ -162,16 +163,16 @@ const MISSING: Record<PaidMissing, ReactNode> = {
 			<code className={CODE}>WORKER_TOKEN_SECRET</code> is not set, so no machine can sign in to this site. Add it in the Keys tab: any long random string, different from <code className={CODE}>GHL_SHARED_SECRET</code>. Until then no machine can be connected or used.
 		</>
 	),
-	machine: "This site has no machine account that runs the steps. Connect Clore or Hugging Face in step 4, or turn on one that is there. Without one only Translate text can be a paid run, with this site's AI.",
+	machine: "This site has no machine account that runs the steps. Connect Clore or Hugging Face in step 4, or turn on one that is there. Without one only Translate text can be a paid run, and only when an AI account writes it (step 1).",
 };
 
 /** What a run can cost that its meter does not take, by the step whose own meter that is; "all" is the meter of the others. */
-function refusedByMeter({ prices, meter, meters }: PaidAdminView): Array<{ step: PricedStep | "all"; cost: string; takes: string }> {
-	const steps = workflowPriceLines(prices).map((line) => line.step);
+function refusedByMeter({ prices, aiSteps, meter, meters }: PaidAdminView): Array<{ step: PricedStep | "all"; cost: string; takes: string }> {
+	const steps = workflowPriceLines(prices, aiSteps).map((line) => line.step);
 	const own = steps.filter((step) => meters?.[step]);
 	const shared = steps.filter((step) => !meters?.[step]);
 	return [{ step: "all" as const, on: meter, runs: shared }, ...own.map((step) => ({ step, on: meters?.[step] ?? null, runs: [step] }))].flatMap(({ step, on, runs }) => {
-		const refused = on ? runs.flatMap((s) => workflowRunPrices(prices, s)).filter((micros) => micros < on.minMicros || micros > on.maxMicros) : [];
+		const refused = on ? runs.flatMap((s) => workflowRunPrices(prices, aiSteps, s)).filter((micros) => micros < on.minMicros || micros > on.maxMicros) : [];
 		return on && refused.length > 0 ? [{ step, cost: range(refused.sort((a, b) => a - b)), takes: range([on.minMicros, on.maxMicros]) }] : [];
 	});
 }
@@ -179,11 +180,12 @@ function refusedByMeter({ prices, meter, meters }: PaidAdminView): Array<{ step:
 const quoted = (steps: readonly PricedStep[]) => new Intl.ListFormat("en").format(steps.map((step) => `“${RUNS[step].name}”`));
 
 function State({ view }: { view: PaidAdminView }) {
-	const { on, missing, prices, meter, meters } = view;
-	const runs = workflowRunPrices(prices);
-	const unmetered = workflowPriceLines(prices).flatMap(({ step }) => (meterOfStep(step, { workflowPaidMeter: meter, workflowPaidMeters: meters }) ? [] : [step]));
-	/** The ways that sell something this site's AI writes. */
-	const aiPriced = [...(workflowPriceLines(prices).some((line) => line.ai !== null) ? [HIGHLEVEL_WAY] : []), ...OTHER_WAYS.filter((way) => way.runs.some((step) => wholeRunParts(step).ai && wayPrice(way.id, step, view) !== null)).map((way) => way.id)];
+	const { on, missing, prices, aiSteps, meter, meters } = view;
+	const runs = workflowRunPrices(prices, aiSteps);
+	const lines = workflowPriceLines(prices, aiSteps);
+	const unmetered = lines.flatMap(({ step }) => (meterOfStep(step, { workflowPaidMeter: meter, workflowPaidMeters: meters }) ? [] : [step]));
+	/** The ways that sell something an AI account writes. */
+	const aiPriced = [...(lines.some((line) => line.ai !== null) ? [HIGHLEVEL_WAY] : []), ...OTHER_WAYS.filter((way) => way.runs.some((step) => wholeRunParts(step, aiSteps).ai && wayPrice(way.id, step, view) !== null)).map((way) => way.id)];
 	const aiReady = (way: string) => view.house.some((b) => b.status !== "needs_reconnect" && !!b.details.model && accountTakes(b, way, view.accounts));
 	return (
 		<Section title="Paid workflow runs">
@@ -207,7 +209,11 @@ function State({ view }: { view: PaidAdminView }) {
 					))}
 				</ul>
 			)}
-			{!aiPriced.every(aiReady) && <p className="text-2 text-amber-12">There is a price for this site's AI, but no AI key that works with a model picked and is used for those runs, so the AI is not offered. Set that in step 4.</p>}
+			{!aiPriced.every(aiReady) && (
+				<p className="text-2 text-amber-12">
+					An AI account is to write {quoted(aiSteps)}, but there is no AI key that works, has a model picked and is used for those runs, so that is not offered. Connect one in step 4, or let this site's own models write it in step 1.
+				</p>
+			)}
 			{unmetered.length > 0 && !missing.includes("meter") && (
 				<p className="text-2 text-amber-12">
 					{quoted(unmetered)} {unmetered.length > 1 ? "have" : "has"} a price but no meter to charge on, so HighLevel does not offer {unmetered.length > 1 ? "them" : "it"} as a paid run. Save a meter for {unmetered.length > 1 ? "them" : "it"} in step 3.

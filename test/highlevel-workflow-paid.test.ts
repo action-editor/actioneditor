@@ -39,14 +39,16 @@ import {
 import { beginAiCall, callKeyOf, endAiCall, finishCharge, loadPaidRule, type PaidCharge, releaseCharge } from "../integrations/highlevel-workflows/paid-store";
 import { cancelPaidCharge, retryPaidCharge, type SettleDeps, settlePaidRuns, stopPaidRun } from "../integrations/highlevel-workflows/settle";
 import type { LocationAccounts } from "../integrations/highlevel-workflows/store";
+import { TRANSLATE_LANGUAGES_ARG } from "../lib/fleet/machine-translate";
+import { OWN_MACHINE_LANGUAGE_ARG } from "../lib/fleet/own-machine-language";
 import { isHouseMachineId, WORKFLOW_HOUSE, WORKFLOW_MACHINE_ARG, WORKFLOW_RUN_ARG, workflowMachineArgs, workflowMachineId, workflowMachineOf, workflowPoolId } from "../lib/fleet/workflow-stamp";
-import { isHouseKeyRef, WORKFLOW_KEY_ARG, workflowKeyArgs, workflowKeyRef } from "../lib/llm/own-keys/job-tools";
+import { isHouseKeyRef, isWorkflowKeyLimitNote, WORKFLOW_KEY_ARG, workflowKeyArgs, workflowKeyRef } from "../lib/llm/own-keys/job-tools";
 import { DEFAULT_MODEL_DETAIL } from "../lib/llm/own-keys/workflow-models";
 import { SITE_SETTING_DEFAULTS, type SiteSettings, setSiteSettingsSnapshot } from "../lib/site/settings";
 import { type AccountKind, accountRef, kindOfJob, type PaidAccounts } from "../lib/site/paid-accounts";
 import { HIGHLEVEL_WAY } from "../lib/site/paid-ways";
 import { lengthInWords, microsFromUsd, parseWorkflowMeter, parseWorkflowPrices, priceOfLength, type WorkflowPriceKey, type WorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
-import { meterOfAction, parseWorkflowMeters, pricesWithMeter, wholeRunPrice, workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
+import { type AiSteps, meterOfAction, parseAiSteps, parseWorkflowMeters, pricesInUse, WRITTEN_STEPS, wholeRunPrice, workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
 import { fakeRest } from "./helpers/fake-rest";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
 import { paidRun, playPaidRuns } from "./helpers/paid-runs-db";
@@ -60,7 +62,9 @@ process.env.WORKER_TOKEN_SECRET = "worker-secret-for-tests";
 const APP = "app123";
 const METER = { id: "meter-1234567", minMicros: 10_000, maxMicros: 5_000_000 };
 const PRICES = { render: 100_000, transcribe: 200_000, voice: 50_000, copyMachine: 60_000, copyAi: 40_000, clipsMachine: 300_000, clipsAi: 700_000, translateAi: 20_000 };
-const SITE: Partial<SiteSettings> = { workflowPaid: true, workflowPaidMeter: METER, workflowPaidPrices: PRICES };
+/** Who writes captions, clip ideas and translations: an AI account all of them, or this site's own models. */
+const [ACCOUNT, OWN]: [AiSteps, AiSteps] = [WRITTEN_STEPS, []];
+const SITE: Partial<SiteSettings> = { workflowPaid: true, workflowPaidMeter: METER, workflowPaidPrices: PRICES, workflowPaidAiSteps: [...ACCOUNT] };
 const settings = (over: Partial<SiteSettings> = {}) => setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, ...SITE, ...over });
 
 const LOCATION: LocationAccounts = { locationId: "loc1", locationRowId: "row1", companyId: "co1", primaryUserId: "u1", userIds: new Set(["u1"]), shared: false };
@@ -203,11 +207,11 @@ test("what a run costs by the minute: every second counts, up to a whole cent, b
 
 test("a price by the minute among the others: both its ends are what a run can cost, and it is no price of a whole run", () => {
 	const prices: WorkflowPrices = { render: BY_MINUTE, voice: 50_000, copyMachine: 60_000, copyAi: 40_000 };
-	assert.deepEqual(workflowRunPrices(prices), [50_000, 60_000, 100_000, 2_000_000]);
-	assert.deepEqual([workflowRunPrices(prices, "render"), workflowRunPrices(prices, "copy"), workflowRunPrices(prices, "clips")], [[50_000, 2_000_000], [60_000, 100_000], []]);
-	assert.deepEqual(workflowPriceLines(prices).map((l) => [l.step, l.machine, l.ai]), [["render", BY_MINUTE, null], ["voice", 50_000, null], ["copy", 60_000, 40_000]]);
-	assert.deepEqual([wholeRunPrice("render", prices), wholeRunPrice("copy", prices), wholeRunPrice("translate", prices)], [null, 100_000, null], "asked before the run, when its length is not known");
-	assert.deepEqual(anyPaidOffer({ render: BY_MINUTE, voice: BY_MINUTE }), { machine: true, ai: false, kinds: ["render", "voice"], both: [] });
+	assert.deepEqual(workflowRunPrices(prices, ACCOUNT), [50_000, 60_000, 100_000, 2_000_000]);
+	assert.deepEqual([workflowRunPrices(prices, ACCOUNT, "render"), workflowRunPrices(prices, ACCOUNT, "copy"), workflowRunPrices(prices, ACCOUNT, "clips")], [[50_000, 2_000_000], [60_000, 100_000], []]);
+	assert.deepEqual(workflowPriceLines(prices, ACCOUNT).map((l) => [l.step, l.machine, l.ai]), [["render", BY_MINUTE, null], ["voice", 50_000, null], ["copy", 60_000, 40_000]]);
+	assert.deepEqual([wholeRunPrice("render", prices, ACCOUNT), wholeRunPrice("copy", prices, ACCOUNT), wholeRunPrice("translate", prices, ACCOUNT)], [null, 100_000, null], "asked before the run, when its length is not known");
+	assert.deepEqual(anyPaidOffer({ render: BY_MINUTE, voice: BY_MINUTE }, ACCOUNT), { machine: true, ai: false, kinds: ["render", "voice"], both: [], own: [] });
 });
 
 test("meters of single steps: theirs before the one for all, and a step with neither has no price to be offered at", () => {
@@ -215,60 +219,115 @@ test("meters of single steps: theirs before the one for all, and a step with nei
 	assert.deepEqual(parseWorkflowMeters({ render: { ...own, note: "x" } }), { render: own });
 	assert.equal(parseWorkflowMeters({}), null);
 	for (const bad of [{ rent: own }, { render_template: own }, { render: { ...own, id: "x" } }, { render: null }, [], "render"]) assert.equal(parseWorkflowMeters(bad), undefined, JSON.stringify(bad));
-	const both = { workflowPaidMeter: METER, workflowPaidMeters: { render: own } };
+	const both = { workflowPaidMeter: METER, workflowPaidMeters: { render: own }, workflowPaidAiSteps: ACCOUNT };
 	assert.deepEqual(["render_template", "narrate", "run_saved_call"].map((action) => meterOfAction(action, both)?.id), [own.id, METER.id, undefined]);
-	const single = { workflowPaidMeter: null, workflowPaidMeters: { render: own, copy: { ...METER, id: "meter-copy-1" } } };
-	assert.deepEqual(pricesWithMeter(PRICES, single), { render: PRICES.render, copyMachine: PRICES.copyMachine, copyAi: PRICES.copyAi });
-	assert.deepEqual([pricesWithMeter(PRICES, both), pricesWithMeter(null, both), pricesWithMeter(PRICES, { workflowPaidMeter: null, workflowPaidMeters: null })], [PRICES, null, null]);
-	assert.equal(pricesWithMeter({ voice: 1 }, single), null);
+	const single = { workflowPaidMeter: null, workflowPaidMeters: { render: own, copy: { ...METER, id: "meter-copy-1" } }, workflowPaidAiSteps: ACCOUNT };
+	assert.deepEqual(pricesInUse(PRICES, single), { render: PRICES.render, copyMachine: PRICES.copyMachine, copyAi: PRICES.copyAi });
+	assert.deepEqual([pricesInUse(PRICES, both), pricesInUse(null, both), pricesInUse(PRICES, { ...both, workflowPaidMeter: null, workflowPaidMeters: null })], [PRICES, null, null]);
+	assert.equal(pricesInUse({ voice: 1 }, single), null);
+	// A price of whoever does not write the step stays saved, and counts for nothing.
+	assert.deepEqual(pricesInUse(PRICES, { ...single, workflowPaidAiSteps: OWN }), { render: PRICES.render, copyMachine: PRICES.copyMachine });
+	assert.deepEqual(pricesInUse({ translateMachine: 1, translateAi: 2 }, { ...both, workflowPaidAiSteps: OWN }), { translateMachine: 1 });
+	assert.deepEqual(pricesInUse({ translateMachine: 1, translateAi: 2 }, both), { translateAi: 2 });
+});
+
+test("who writes a step: this site's own models unless its owner gave it to an AI account", () => {
+	assert.deepEqual(SITE_SETTING_DEFAULTS.workflowPaidAiSteps, []);
+	assert.deepEqual([parseAiSteps([]), parseAiSteps(["translate", "copy", "copy"])], [[], ["copy", "translate"]]);
+	for (const bad of [null, "copy", ["render"], ["copy", 1], { copy: true }]) assert.equal(parseAiSteps(bad), undefined, JSON.stringify(bad));
+	const prices: WorkflowPrices = { copyMachine: 50_000, copyAi: 40_000, translateMachine: 10_000, translateAi: 20_000 };
+	assert.deepEqual(workflowPriceLines(prices, OWN), [
+		{ step: "copy", machine: 50_000, ai: null, own: true },
+		{ step: "translate", machine: 10_000, ai: null, own: true },
+	]);
+	assert.deepEqual(workflowPriceLines(prices, ["copy"]), [
+		{ step: "copy", machine: 50_000, ai: 40_000, own: false },
+		{ step: "translate", machine: 10_000, ai: null, own: true },
+	]);
+	assert.deepEqual([workflowRunPrices(prices, OWN), workflowRunPrices(prices, ACCOUNT)], [[10_000, 50_000], [20_000, 50_000, 90_000]]);
+	assert.deepEqual([wholeRunPrice("copy", prices, OWN), wholeRunPrice("translate", prices, OWN), wholeRunPrice("translate", prices, ACCOUNT)], [50_000, 10_000, 20_000]);
 });
 
 test("only a step that says so is paid, and only for what its action needs", () => {
 	assert.ok(isPaidChoice("paid") && isPaidChoice(" Paid ") && isPaidChoice({ value: "paid" }));
 	for (const not of ["auto", "", null, undefined, "company:clore", ["paid"]]) assert.equal(isPaidChoice(not), false, String(not));
-	assert.deepEqual(paidParts(["render"], { runOn: "paid", aiKey: "paid" }), { machine: true, ai: false }, "a render asks no AI");
-	assert.deepEqual(paidParts(["writing"], { runOn: "paid", aiKey: "paid" }), { machine: false, ai: true }, "a translation needs no machine");
-	assert.deepEqual(paidParts(["writing", "render"], { runOn: "paid" }), { machine: true, ai: false });
-	assert.equal(paidParts([], { runOn: "paid", aiKey: "paid" }), null);
-	assert.equal(paidParts(["render"], { runOn: "auto" }), null);
+	const both = { runOn: "paid", aiKey: "paid" };
+	for (const aiSteps of [ACCOUNT, OWN]) {
+		assert.deepEqual(paidParts("render_template", ["render"], both, aiSteps), { machine: true, ai: false }, "a render asks no AI");
+		assert.equal(paidParts("account_status", [], both, aiSteps), null);
+		assert.equal(paidParts("render_template", ["render"], { runOn: "auto" }, aiSteps), null);
+		assert.deepEqual(paidParts("write_social_copy", ["writing", "render"], { runOn: "paid" }, aiSteps, true), { machine: true, ai: false }, "written with a key of theirs");
+	}
+	assert.deepEqual(paidParts("translate", ["writing"], both, ACCOUNT), { machine: false, ai: true }, "an account needs no machine for a translation");
+	assert.deepEqual(paidParts("write_social_copy", ["writing", "render"], both, ACCOUNT), { machine: true, ai: true });
+	assert.deepEqual(paidParts("write_social_copy", ["writing", "render"], { runOn: "paid" }, ACCOUNT, false), { machine: true, ai: false }, "Automatic never asks an account that costs more");
+});
+
+test("this site's own models write on its own machine, chosen as its AI or left to it when no key of theirs is there", () => {
+	const own = { machine: true, ai: false, own: true } as const;
+	const caption = (data: Row, theirKey: boolean) => paidParts("write_social_copy", ["writing", "render"], data, OWN, theirKey);
+	assert.deepEqual([caption({ runOn: "paid", aiKey: "paid" }, true), caption({ runOn: "paid" }, false)], [own, own]);
+	assert.deepEqual(caption({ runOn: "auto", aiKey: "paid" }, true), { machine: false, ai: false, own: true }, "on a machine of theirs they cannot: refused below");
+	assert.equal(caption({ runOn: "auto" }, false), null, "nothing is paid by itself");
+	// A translation's step has no field for a machine: choosing this site's AI is choosing its machine.
+	assert.deepEqual([paidParts("translate", ["writing"], { aiKey: "paid" }, OWN), paidParts("translate", ["writing"], { runOn: "paid" }, OWN, false)], [own, null]);
+	const site = { prices: { copyMachine: 50_000, translateMachine: 20_000 }, meter: METER, aiSteps: OWN };
+	const quote = (action: string, kinds: Parameters<typeof paidQuote>[1], parts: Parameters<typeof paidQuote>[2], data: Row = {}) => paidQuote(action, kinds, parts, data, site) as { data: Row; units: number; unitMicros: number; refusal?: string };
+	assert.equal(quote("write_social_copy", ["writing", "render"], own).unitMicros, 50_000, "the machine's price is all");
+	assert.deepEqual(quote("write_social_copy", ["writing", "render"], { machine: false, ai: false, own: true }), { refusal: PAID_REFUSALS.aiNeedsMachine });
+	assert.deepEqual(quote("write_social_copy", ["writing", "render"], { machine: true, ai: true }), { refusal: PAID_REFUSALS.notOffered }, "no account writes here");
+	const translate = (data: Row) => quote("translate", ["writing"], own, data);
+	const english = "Our new menu starts on Monday, and every table gets a free dessert this week.";
+	const three = translate({ text: english, languages: ["es", "en", "fr"] });
+	assert.deepEqual([three.data.source, three.units, three.unitMicros], ["en", 2, 20_000], "found, and nothing is made or charged for its own language");
+	assert.deepEqual([translate({ text: english, languages: "en" }).units, translate({ text: english, languages: "en", source: "es" }).data.source], [0, "es"]);
+	assert.match(translate({ text: "OK", languages: "es" }).refusal ?? "", /^Which language this text is in could not be told for certain\. Choose it under From in the step\. Nothing was run or charged\.$/);
+	assert.equal(translate({ text: "OK", languages: "es", source: "en" }).units, 1);
 });
 
 test("the offer is what has a price; AI for captions and ideas only with a machine", () => {
-	assert.deepEqual(paidOffer("write_social_copy", { copyAi: 1 }), { machine: false, ai: false });
-	assert.deepEqual(paidOffer("write_social_copy", { copyAi: 1, copyMachine: 1 }), { machine: true, ai: true });
-	assert.deepEqual(paidOffer("translate", { translateAi: 1 }), { machine: false, ai: true });
-	assert.deepEqual(paidOffer("run_saved_call", PRICES), { machine: false, ai: false });
-	assert.deepEqual(paidOffer("generate_pipeline_videos", PRICES), { machine: false, ai: false });
-	assert.deepEqual(anyPaidOffer(null), { machine: false, ai: false, kinds: [], both: [] });
-	assert.deepEqual(anyPaidOffer({ translateAi: 1 }), { machine: false, ai: true, kinds: ["writing"], both: [] });
-	assert.deepEqual(anyPaidOffer({ render: 1 }), { machine: true, ai: false, kinds: ["render"], both: [] }, "a voice has no price");
-	assert.deepEqual(anyPaidOffer({ voice: 1 }), { machine: true, ai: false, kinds: ["voice"], both: [] });
-	assert.deepEqual(anyPaidOffer(PRICES), { machine: true, ai: true, kinds: ["writing", "render", "voice"], both: ["write_social_copy", "generate_clip_ideas"] });
-	assert.deepEqual(anyPaidOffer({ copyMachine: 1, clipsMachine: 1, clipsAi: 1 }).both, ["generate_clip_ideas"], "captions have no price for the AI");
-	// Without a machine ready, our AI does what needs none: a translation, when it has a price.
+	assert.deepEqual(paidOffer("write_social_copy", { copyAi: 1 }, ACCOUNT), { machine: false, ai: false });
+	assert.deepEqual(paidOffer("write_social_copy", { copyAi: 1, copyMachine: 1 }, ACCOUNT), { machine: true, ai: true });
+	assert.deepEqual(paidOffer("translate", { translateAi: 1 }, ACCOUNT), { machine: false, ai: true });
+	assert.deepEqual(paidOffer("run_saved_call", PRICES, ACCOUNT), { machine: false, ai: false });
+	assert.deepEqual(paidOffer("generate_pipeline_videos", PRICES, ACCOUNT), { machine: false, ai: false });
+	const none = { machine: false, ai: false, kinds: [], both: [], own: [] };
+	assert.deepEqual(anyPaidOffer(null, ACCOUNT), none);
+	assert.deepEqual(anyPaidOffer({ translateAi: 1 }, ACCOUNT), { ...none, ai: true, kinds: ["writing"] });
+	assert.deepEqual(anyPaidOffer({ render: 1 }, ACCOUNT), { ...none, machine: true, kinds: ["render"] }, "a voice has no price");
+	assert.deepEqual(anyPaidOffer({ voice: 1 }, ACCOUNT), { ...none, machine: true, kinds: ["voice"] });
+	assert.deepEqual(anyPaidOffer(PRICES, ACCOUNT), { machine: true, ai: true, kinds: ["writing", "render", "voice"], both: ["write_social_copy", "generate_clip_ideas"], own: [] });
+	assert.deepEqual(anyPaidOffer({ copyMachine: 1, clipsMachine: 1, clipsAi: 1 }, ACCOUNT).both, ["generate_clip_ideas"], "captions have no price for the AI");
+	// Without a machine ready, an account does what needs none: a translation, when it has a price.
 	const only = (kind: AccountKind) => (part: WorkflowPriceKey) => kindOfJob(part) === kind;
-	assert.deepEqual(anyPaidOffer(PRICES, only("ai")), { machine: false, ai: true, kinds: ["writing"], both: [] });
-	assert.deepEqual(anyPaidOffer({ copyMachine: 1, copyAi: 1 }, only("ai")), { machine: false, ai: false, kinds: [], both: [] });
-	assert.deepEqual(anyPaidOffer(PRICES, only("machine")), { machine: true, ai: false, kinds: ["render", "voice"], both: [] });
+	assert.deepEqual(anyPaidOffer(PRICES, ACCOUNT, only("ai")), { ...none, ai: true, kinds: ["writing"] });
+	assert.deepEqual(anyPaidOffer({ copyMachine: 1, copyAi: 1 }, ACCOUNT, only("ai")), none);
+	assert.deepEqual(anyPaidOffer(PRICES, ACCOUNT, only("machine")), { ...none, machine: true, kinds: ["render", "voice"] });
 	// An account that does one job alone: that job is what is offered.
-	assert.deepEqual(anyPaidOffer(PRICES, (part) => part === "voice"), { machine: true, ai: false, kinds: ["voice"], both: [] });
-	const site = { prices: PRICES, meter: METER };
+	assert.deepEqual(anyPaidOffer(PRICES, ACCOUNT, (part) => part === "voice"), { ...none, machine: true, kinds: ["voice"] });
+	// This site's own models need its machine alone. A translation is chosen as the site's AI: it has no field for a machine.
+	assert.deepEqual(paidOffer("write_social_copy", { copyMachine: 1 }, OWN), { machine: true, ai: false, own: true });
+	assert.deepEqual(paidOffer("write_social_copy", { copyAi: 1 }, OWN), { machine: false, ai: false }, "an account's price is none of theirs");
+	assert.deepEqual(anyPaidOffer({ copyMachine: 1, clipsMachine: 1, translateMachine: 1 }, OWN), { machine: true, ai: true, kinds: ["writing", "render"], both: [], own: ["write_social_copy", "generate_clip_ideas"] });
+	assert.deepEqual(anyPaidOffer({ translateMachine: 1 }, OWN), { ...none, ai: true, kinds: ["writing"] });
+	assert.deepEqual(anyPaidOffer({ copyMachine: 1, translateMachine: 1 }, OWN, only("ai")), none, "without a machine they write nothing");
+	const site = { prices: PRICES, meter: METER, aiSteps: ACCOUNT };
 	const quote = (action: string, kinds: Parameters<typeof paidQuote>[1], parts: { machine: boolean; ai: boolean }, data: Row = {}, on = site) => paidQuote(action, kinds, parts, data, on);
 	assert.equal((quote("write_social_copy", ["writing", "render"], { machine: true, ai: true }) as { unitMicros: number }).unitMicros, 100_000);
 	assert.equal((quote("write_social_copy", ["writing", "render"], { machine: true, ai: false }) as { unitMicros: number }).unitMicros, 60_000);
 	assert.deepEqual(quote("write_social_copy", ["writing", "render"], { machine: false, ai: true }), { refusal: PAID_REFUSALS.aiNeedsMachine });
-	assert.deepEqual(quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: { render: 9_999 }, meter: METER } as never), { refusal: PAID_REFUSALS.price });
-	assert.deepEqual(quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: PRICES, meter: null } as never), { refusal: PAID_REFUSALS.notOffered });
+	assert.deepEqual(quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: { render: 9_999 }, meter: METER, aiSteps: ACCOUNT } as never), { refusal: PAID_REFUSALS.price });
+	assert.deepEqual(quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: PRICES, meter: null, aiSteps: ACCOUNT } as never), { refusal: PAID_REFUSALS.notOffered });
 	assert.deepEqual(quote("render_template", ["render"], { machine: true, ai: false }), { data: {}, units: 1, meterId: METER.id, unitMicros: 100_000, minute: null });
 	// By the minute: the most is put aside, and the meter has to take both ends.
-	const timed = (over: Partial<typeof BY_MINUTE> = {}, meter = METER) => quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: { render: { ...BY_MINUTE, ...over } }, meter } as never);
+	const timed = (over: Partial<typeof BY_MINUTE> = {}, meter = METER) => quote("render_template", ["render"], { machine: true, ai: false }, {}, { prices: { render: { ...BY_MINUTE, ...over } }, meter, aiSteps: ACCOUNT } as never);
 	assert.deepEqual(timed(), { data: {}, units: 1, meterId: METER.id, unitMicros: 2_000_000, minute: BY_MINUTE });
 	assert.deepEqual([timed({ least: 9_999 }), timed({ most: 5_000_001 })], [{ refusal: PAID_REFUSALS.price }, { refusal: PAID_REFUSALS.price }]);
 	assert.ok("unitMicros" in timed({}, { ...METER, minMicros: 50_000, maxMicros: 2_000_000 }), "a meter of just that range");
 });
 
 test("a paid step's input: how many ideas, how long a text, which languages", () => {
-	const site = { prices: PRICES, meter: METER };
+	const site = { prices: PRICES, meter: METER, aiSteps: ACCOUNT };
 	const ideas = (count: unknown) => paidQuote("generate_clip_ideas", ["writing", "render"], { machine: true, ai: true }, { count }, site) as { data: Row; units: number; refusal?: string };
 	assert.deepEqual([ideas("").data.count, ideas("7").data.count, ideas(10).units], [5, 7, 1]);
 	assert.match(ideas(11).refusal ?? "", /at most 10 clip ideas/);
@@ -293,11 +352,11 @@ test("this site's own machines: Clore before Hugging Face until its owner says o
 	const house = (rows: HouseRow[], saved: PaidAccounts | null = null, way = HIGHLEVEL_WAY): House => ({ rows, saved, way });
 	/** The accounts a render, or a translation, goes to in turn. */
 	const machines = (...of: Parameters<typeof house>) => {
-		const picked = pickHouse("render_template", { machine: true, ai: false }, house(...of));
+		const picked = pickHouse("render_template", { machine: true, ai: false }, ACCOUNT, house(...of));
 		return "refusal" in picked ? picked.refusal : picked.machines.map((r) => accountRef(r.provider, r.keyId));
 	};
 	const ai = (...of: Parameters<typeof house>) => {
-		const picked = pickHouse("translate", { machine: false, ai: true }, house(...of));
+		const picked = pickHouse("translate", { machine: false, ai: true }, ACCOUNT, house(...of));
 		return "refusal" in picked ? picked.refusal : picked.ai.map((r) => accountRef(r.provider, r.keyId));
 	};
 	assert.deepEqual(machines([row("huggingface"), row("clore")]), ["clore", "huggingface"]);
@@ -540,6 +599,101 @@ test("captions: their own AI key on our machine pays for the machine only; our A
 	assert.equal(charges(none).length, 0);
 });
 
+const OWN_PRICES = { copyMachine: 50_000, clipsMachine: 100_000, translateMachine: 20_000 };
+const ENGLISH = "Our new menu starts on Monday, and every table gets a free dessert this week.";
+/** The tables of a site whose own models write, on a machine of its own. It has no AI account. */
+function ownModels(tables: Record<string, Row[]> = {}) {
+	settings({ workflowPaidAiSteps: [...OWN], workflowPaidPrices: OWN_PRICES });
+	return world({ ghl_workflow_backends: [HOUSE_CLORE], library_items: [{ id: "s1", user_id: "u1", source: "project", source_id: "f1", url: "https://f/a.mp4", media_type: "video", name: "A" }], ...tables });
+}
+
+test("this site's own models: a caption, clip ideas and a translation are each one job on its machine, for one price and with nobody's key", async () => {
+	const steps: Array<[string, Row, string, number, number]> = [
+		["write_social_copy", { videoId: "v1", runOn: "paid", aiKey: "paid" }, "generate_social_meta", 50_000, 1],
+		["write_social_copy", { videoId: "v1", runOn: "paid" }, "generate_social_meta", 50_000, 1],
+		["generate_clip_ideas", { sourceId: "f1", runOn: "paid", aiKey: "paid" }, "clip_generate_ideas", 100_000, 1],
+		["generate_clip_ideas", { sourceId: "f1", runOn: "paid", aiKey: "auto", count: "3" }, "clip_generate_ideas", 100_000, 1],
+		["translate", { text: ENGLISH, languages: ["es", "en", "fr"], aiKey: "paid" }, "translate", 20_000, 2],
+	];
+	for (const [action, data, tool, price, units] of steps) {
+		const db = ownModels();
+		const { answer, calls } = await step(db, action, data);
+		const what = `${action} ${JSON.stringify(data)}`;
+		assert.deepEqual([answer.branchId, answer.status, answer.jobId, calls.length], ["done", "running", "j1", 1], what);
+		const [{ args, opts }] = calls;
+		const [row] = charges(db);
+		assert.deepEqual([calls[0].tool, workflowMachineOf(args, "u1"), args[WORKFLOW_RUN_ARG], opts.claimTimeoutMs], [tool, "wf-clore-c-house-editor", row.id, 0], what);
+		assert.deepEqual([WORKFLOW_KEY_ARG in args, args[OWN_MACHINE_LANGUAGE_ARG]], [false, tool === "translate" ? undefined : true], what);
+		assert.deepEqual([row.status, row.job_id, row.unit_micros, row.units, row.machine, row.ai], ["held", "j1", price, units, true, false], what);
+		assert.deepEqual([runs(db)[0].job_id, runs(db)[0].result?.charge], ["j1", row.id], what);
+	}
+});
+
+test("a translation by this site's own models is one job for all its languages, told the language it is from", async () => {
+	const job = async (data: Row) => (await step(ownModels(), "translate", { text: ` ${ENGLISH}\n`, aiKey: "paid", ...data })).calls.map(({ args }) => [args.text, args.source, args.target, args[TRANSLATE_LANGUAGES_ARG]]);
+	assert.deepEqual(await job({ languages: ["fr", "en", "es"] }), [[ENGLISH, "en", "fr", ["fr", "es"]]]);
+	assert.deepEqual(await job({ languages: "ja", source: "EN" }), [[ENGLISH, "en", "ja", ["ja"]]]);
+	// Only into the language it is in already: given back as it is, with no job and nothing charged.
+	const same = ownModels();
+	const { answer, calls, hl } = await step(same, "translate", { text: ENGLISH, languages: ["en"], aiKey: "paid" });
+	assert.deepEqual([answer.branchId, answer.text, answer.results, answer.status], ["done", ENGLISH, [{ language: "en", text: ENGLISH }], undefined]);
+	assert.deepEqual([calls.length, charges(same).length, hl.asked.length, runs(same).map((r) => r.status)], [0, 0, 0, ["done"]]);
+	// So is a text without a word in it: a contact's thumbs up is no failed step, and no machine is asked about it.
+	const wordless = ownModels();
+	const thumb = await step(wordless, "translate", { text: "👍", languages: ["es", "fr"], aiKey: "paid" });
+	assert.deepEqual([thumb.answer.branchId, thumb.answer.results, thumb.calls.length, charges(wordless).length], ["done", ["es", "fr"].map((language) => ({ language, text: "👍" })), 0, 0]);
+	// Where that is not certain, nothing is run: with a wrong one the models write nonsense.
+	const unsure = ownModels();
+	const refused = await step(unsure, "translate", { text: "Zumba", languages: ["es"], aiKey: "paid" });
+	assert.deepEqual([refused.answer.branchId, refused.calls.length, charges(unsure).length], ["limit_reached", 0, 0]);
+	assert.match(refused.answer.reason, /Choose it under From in the step/);
+});
+
+test("with a key of theirs the machine asks that key, chosen or on Automatic, and the site's own models write nothing", async () => {
+	for (const aiKey of ["company:anthropic", "auto", undefined]) {
+		const db = ownModels();
+		const { calls } = await step(db, "write_social_copy", { videoId: "v1", runOn: "paid", aiKey }, { rows: [OWN_CLAUDE] });
+		assert.deepEqual(workflowKeyRef(calls[0].args, "u1"), { scope: "company", id: "co1", provider: "anthropic" }, String(aiKey));
+		assert.ok(!(OWN_MACHINE_LANGUAGE_ARG in calls[0].args));
+		assert.deepEqual([charges(db)[0].unit_micros, charges(db)[0].machine, charges(db)[0].ai], [50_000, true, false]);
+	}
+	// A translation has no field for a machine, so Automatic runs it on their key, unpaid.
+	const db = ownModels();
+	const auto = await step(db, "translate", { text: ENGLISH, languages: ["es"], aiKey: "auto" }, { rows: [OWN_CLAUDE], translate: async () => "Hola" });
+	assert.deepEqual([auto.answer.text, auto.calls.length, charges(db).length], ["Hola", 0, 0]);
+});
+
+test("this site's own models write only on its own machine: nothing is run on one of theirs, or while it has none", async () => {
+	const theirs: BackendRow = { scope: "company", provider: "clore", status: "ok" };
+	for (const runOn of ["company:clore", "auto", undefined]) {
+		const db = ownModels();
+		const { answer, calls } = await step(db, "write_social_copy", { videoId: "v1", runOn, aiKey: "paid" }, { rows: [theirs] });
+		assert.deepEqual([answer.branchId, answer.reason, calls.length, charges(db).length], ["limit_reached", PAID_REFUSALS.aiNeedsMachine, 0, 0], String(runOn));
+	}
+	for (const [action, data] of [["write_social_copy", { videoId: "v1", runOn: "paid" }], ["translate", { text: ENGLISH, languages: "es", aiKey: "paid" }]] as const) {
+		const none = ownModels({ ghl_workflow_backends: [HOUSE_CLAUDE] });
+		const { answer, calls } = await step(none, action, data);
+		assert.deepEqual([answer.branchId, answer.reason, calls.length, charges(none).length], ["limit_reached", PAID_REFUSALS.noMachines, 0, 0], action);
+	}
+});
+
+test("a translation the machine finished is charged once for every language it made, and one that failed is not", async () => {
+	const made = { results: [{ language: "es", text: "Hola" }, { language: "fr", text: "Bonjour" }] };
+	for (const [over, status, sent] of [
+		[{ status: "done", result: made }, "charged", [[0.02, 2, "Translate text: machine"]]],
+		[{ status: "done", result: { results: [] } }, "released", []],
+		[{ status: "error", error: "The translation model could not be loaded" }, "released", []],
+	] as const) {
+		const db = ownModels();
+		await step(db, "translate", { text: ENGLISH, languages: ["es", "fr"], aiKey: "paid" });
+		db.tables.mcp_jobs.push(job({ tool: "translate", ...over }));
+		const hl = highLevel();
+		await settler(db, hl).run();
+		assert.equal(charges(db)[0].status, status, JSON.stringify(over));
+		assert.deepEqual(hl.of("POST").map(({ body }) => [body?.price, body?.units, body?.description]), sent);
+	}
+});
+
 test("Automatic is never paid, and a paid choice in a field the action does not use counts for nothing", async () => {
 	const auto = world();
 	const a = await step(auto, "render_template", { templateId: "t1", runOn: "auto" });
@@ -636,7 +790,7 @@ test("while no machine could reach this site or sign in to it, its machines are 
 			const offers = await paidChoicesAt(db.client, "co1", "loc1", []);
 			assert.deepEqual([offers?.machine, offers?.ai], [false, true], `${name}: no step lists them`);
 			const card = await loadPaidView(db.client, { companyId: "co1", locationId: "loc1", admin: false, forwards: false });
-			assert.deepEqual(card?.offers, { machine: false, ai: true, kinds: ["writing"], both: [] }, `${name}: nor does the agency's card`);
+			assert.deepEqual(card?.offers, { machine: false, ai: true, kinds: ["writing"], both: [], own: [] }, `${name}: nor does the agency's card`);
 			// This site's AI needs no machine to translate.
 			assert.equal((await step(db, "translate", { text: "Hello", languages: ["es"], aiKey: "paid" }, { translate: spanish })).answer.text, "Hello (es)");
 		});
@@ -1155,6 +1309,8 @@ test("a run is charged only for something useful", () => {
 	assert.equal(worthCharging("render_template", {}).ok, false);
 	assert.deepEqual(worthCharging("narrate", { samples: [{ previewUrl: "https://f/a.wav" }] }), ok);
 	assert.equal(worthCharging("narrate", { samples: [] }).ok, false);
+	assert.deepEqual(worthCharging("translate", { results: [{ language: "es", text: "Hola" }] }), ok);
+	for (const results of [undefined, [], [{ language: "es", text: "" }]]) assert.deepEqual(worthCharging("translate", { results }), { ok: false, why: "The translation came back empty.", ran: true });
 	assert.equal(worthCharging("run_saved_call", { url: "https://f/a.mp4" }).ok, false);
 });
 
@@ -1204,6 +1360,21 @@ test("a job run again under a new id is one job; one not answered for is unread"
 	const then = { from: (table: string) => (++reads === 1 ? db.client.from(table) : silent) } as never;
 	assert.deepEqual((await jobOutcomes(then, ["b"], at)).get("b"), { state: "unread" });
 	assert.equal(reads, 2);
+});
+
+test("a page's error is told without the lines of code it went through, and a key's limit is still seen in it", async () => {
+	const code = "\n    at Object.mustStop (https://example.test/assets/writer.js:1:327)\n    at async <anonymous>:329:30";
+	const told = async (error: string) => {
+		const outcome = (await jobOutcomes(world({ mcp_jobs: [job({ id: "f", status: "error", error })] }).client, ["f"])).get("f");
+		return outcome?.state === "failed" ? outcome.error : outcome;
+	};
+	assert.equal(await told(`page.evaluate: Error: Action Editor's AI could not be used. Nothing was charged.${code}`), "Action Editor's AI could not be used. Nothing was charged.");
+	assert.equal(await told(`page.evaluate: TypeError: clip.words is not iterable${code}`), "clip.words is not iterable");
+	assert.equal(await told("Error in scene 2: the picture is missing.\nLook at scene 2."), "Error in scene 2: the picture is missing.\nLook at scene 2.");
+	assert.equal(await told(code), "The job failed.");
+	const limit = "The Claude key connected for HighLevel workflows reached its limit.";
+	assert.equal(await told(`page.evaluate: Error: ${limit}${code}`), limit);
+	assert.equal(isWorkflowKeyLimitNote(limit), true, "so the step takes Limit reached, not Failed");
 });
 
 // ── Settling ────────────────────────────────────────────────────────────────
@@ -1841,7 +2012,7 @@ test("the paid choices are listed only where a step may use them, and without a 
 	const capped = world({ ghl_workflow_backends: [{ ...HOUSE_CLORE, details: { cap: "10", spendUsd: "10", spendMonth: spendMonthOf(Date.now()) } }, HOUSE_CLAUDE] });
 	assert.deepEqual(await choices(capped.client, "co1", "loc1", []), { machine: true, ai: true });
 	const full = await loadPaidView(capped.client, { ...at, admin: false });
-	assert.deepEqual(full?.offers, { machine: false, ai: true, kinds: ["writing"], both: [] });
+	assert.deepEqual(full?.offers, { machine: false, ai: true, kinds: ["writing"], both: [], own: [] });
 	const other = await loadPaidView(db.client, { ...at, admin: false });
 	assert.ok(other && !("money" in other), "a location's own admin sees no amounts");
 	assert.equal(await loadPaidView(db.client, { ...at, admin: true, forwards: true }), null, "nor on the settings page, where its steps run on a site of their own");
@@ -2331,7 +2502,7 @@ test("a translation sold in another way says when only the AI's service is to bl
 		}) as never;
 		const done = await translateOnHouse(db.client, { id: "c-1", way: "x402", text: "Hello", languages: ["es", "fr"], source: "en" });
 		assert.ok("refusal" in done, `${es}, ${fr}: whole or nothing`);
-		return done.aiDown ?? false;
+		return done.countsFor === "nobody";
 	};
 	try {
 		for (const down of [402, 429, 500, 503, 529, 401, "away", "spent"] as const) {
@@ -2376,12 +2547,12 @@ test("an AI account that cannot be reached leaves a run room for the next one, h
 			return new Response(JSON.stringify({ content: [{ type: "text", text: "Hola" }], stop_reason: "end_turn", usage: { input_tokens: 1_000, output_tokens: 900 } }), { status: 200 });
 		}) as never;
 		const done = await translateOnHouse(db.client, { id: "run-1", way: "x402", text: "a".repeat(PAID_LIMITS.translateCharacters), languages });
-		return "results" in done ? [done.results.length, run.ai_on] : [done.aiDown, run.ai_calls];
+		return "results" in done ? [done.results.length, run.ai_on] : [done.countsFor, run.ai_calls];
 	};
 	try {
 		assert.deepEqual([await translated(1), await translated(2), await translated(3)], [[languages.length, "anthropic"], [languages.length, "anthropic:1111111111"], [languages.length, "anthropic:2222222222"]]);
 		assert.ok(PAID_AI_LIMITS.output / PAID_AI_LOST_ANSWER > 2 * languages.length, "two accounts that are away leave room for a third");
-		assert.deepEqual([await translated(2, false), await translated(4, false)], [[true, 2 * languages.length], [true, 3 * languages.length]], "none can be reached: the AI is to blame, also when it is the run that may ask no more");
+		assert.deepEqual([await translated(2, false), await translated(4, false)], [["nobody", 2 * languages.length], ["nobody", 3 * languages.length]], "none can be reached: the AI is to blame, also when it is the run that may ask no more");
 	} finally {
 		globalThis.fetch = realFetch;
 		forgetFailedAccounts();

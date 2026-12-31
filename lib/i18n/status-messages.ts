@@ -178,6 +178,9 @@ export const STATUS_MESSAGE_TEMPLATES: Template[] = [
 	// In-browser models (lib/browser-ai): lines other code compares, so they stay English.
 	{ re: /^Waiting for your answer about the download…$/, key: "downloadWait", example: "Waiting for your answer about the download…" },
 	{ re: /^Loading the translation model…$/, key: "loadingTranslationModel", example: "Loading the translation model…" },
+	// A HighLevel workflow's translation on a machine (workers/ai-image-video/src/controller.mjs, lib/mcp/job-progress.ts).
+	{ re: /^Translating…$/, key: "translating", example: "Translating…" },
+	{ re: /^Translating: language (?<n>\d+) of (?<total>\d+)…$/, key: "translatingLanguage", example: "Translating: language 2 of 3…" },
 	{ re: /^Finding clip ideas$/, key: "findingClipIdeas", example: "Finding clip ideas" },
 	// A clip-ideas run on a page (clip-ideas-browser-run.ts, worker-bridge.ts).
 	{

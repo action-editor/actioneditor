@@ -102,7 +102,7 @@ test("a retry is held for the person's own machine, and the hold covers a transc
 	assert.match(ownCloud, /keyedPage \|\|\s*ownTranscript \|\|/);
 });
 
-test("a publish mid-job does not count toward holding a machine's lane", async () => {
+test("a publish mid-job, or a job with nothing to work with, does not count toward holding a machine's lane", async () => {
 	const { failureCountsAgainstMachine } = await import("../lib/fleet/lane-holds");
 	assert.equal(
 		failureCountsAgainstMachine(
@@ -111,6 +111,8 @@ test("a publish mid-job does not count toward holding a machine's lane", async (
 		false,
 	);
 	assert.equal(failureCountsAgainstMachine("page.evaluate: Execution context was destroyed, most likely because of a navigation."), false);
+	const itsOwnFault = ["Translation came back empty.", "page.evaluate: Error: This file has no speech, and its scenes have not been read yet. Open it in Action Editor and read its scenes, then run this step again."];
+	for (const error of itsOwnFault) assert.equal(failureCountsAgainstMachine(error), false, error);
 	assert.equal(failureCountsAgainstMachine("Whisper ran out of memory"), true);
 	assert.equal(failureCountsAgainstMachine(null), true);
 	const route = readFileSync("app/api/worker/jobs/route.ts", "utf8");

@@ -88,8 +88,8 @@ const WORKFLOWS = {
 		agencyOn: true,
 		here: null,
 		pricesUrl: `${HARNESS_ORIGIN}/ext/workflow-prices`,
-		offers: { machine: true, ai: true, kinds: ["writing", "render", "voice"], both: ["write_social_copy", "generate_clip_ideas"] },
-		money: { capMicros: 50_000_000, spentMicros: 12_340_000, owedMicros: 1_500_000, prices: [{ key: "render", micros: 100_000 }, { key: "copyMachine", micros: 60_000 }, { key: "copyAi", micros: 40_000 }] },
+		offers: { machine: true, ai: true, kinds: ["writing", "render", "voice"], both: ["write_social_copy"], own: ["generate_clip_ideas"] },
+		money: { capMicros: 50_000_000, spentMicros: 12_340_000, owedMicros: 1_500_000, prices: { render: 100_000, copyMachine: 60_000, copyAi: 40_000, clipsMachine: 100_000, translateMachine: 20_000 }, aiSteps: ["copy"] },
 	},
 };
 

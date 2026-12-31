@@ -114,6 +114,8 @@ export interface PinnedRequestInit {
 	 */
 	body?: string | Uint8Array | Readable;
 	signal?: AbortSignal;
+	/** Called when the connection is open and the request goes out. One that fails without it has reached nobody. */
+	onOpen?: () => void;
 }
 
 async function bodyInMemory(body: PinnedRequestInit["body"]): Promise<string | Uint8Array | undefined> {
@@ -185,7 +187,12 @@ export function requestPinned(
 				path: `${url.pathname}${url.search}`,
 				headers,
 				// No agent: a socket of its own, closed after the answer.
-				createConnection: () => open(target),
+				createConnection: () => {
+					const socket = open(target);
+					// A TLS socket is open once the server's certificate has been checked.
+					if (init.onOpen) socket.once("encrypted" in socket ? "secureConnect" : "connect", init.onOpen);
+					return socket;
+				},
 			});
 		} catch (err) {
 			fail(err);

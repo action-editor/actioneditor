@@ -13,7 +13,7 @@
 
 import { PAID_WAYS, type PaidWay } from "@/lib/site/paid-ways";
 import { WORKFLOW_PRICE_KEYS, type WorkflowPriceKey } from "@/lib/site/workflow-paid";
-import { stepPriceKeys } from "@/lib/site/workflow-price-table";
+import { stepJobs } from "@/lib/site/workflow-price-table";
 
 /** Whose machines and whose AI a paid run can use, in the order they are tried until the owner sets another. SaladCloud is not among them: its machines share one link code. */
 export const PAID_MACHINE_PROVIDERS = ["clore", "huggingface"] as const;
@@ -40,9 +40,9 @@ export function kindOfJob(job: WorkflowPriceKey): AccountKind {
 	return AI_JOBS.has(job) ? "ai" : "machine";
 }
 
-/** The ways to sell a run that takes an account of this kind. */
+/** The ways to sell a run that can take an account of this kind. */
 export function waysOf(kind: AccountKind): PaidWay[] {
-	return PAID_WAYS.filter((way) => way.runs.some((run) => stepPriceKeys(run).some((job) => kindOfJob(job) === kind)));
+	return PAID_WAYS.filter((way) => way.runs.some((run) => stepJobs(run).some((job) => kindOfJob(job) === kind)));
 }
 
 /** An account's name in the setting. */

@@ -327,6 +327,145 @@ test("a box answers /control/translate with the tab's models, and an older image
 	assert.doesNotMatch(vision, /translate produced no JSON/);
 });
 
+test("a HighLevel workflow's translation is one job of a machine: every language once, in its order, or none", async () => {
+	const { runTranslateJob, TRANSLATE_JOB_TOOL } = await import("../workers/ai-image-video/src/translate-box.mjs");
+	const { machineTranslateArgs, TRANSLATE_LANGUAGES_ARG, TRANSLATE_TOOL } = await import("../lib/fleet/machine-translate");
+	assert.equal(TRANSLATE_JOB_TOOL, TRANSLATE_TOOL);
+	// As the site hands over what the step queued.
+	const args = machineTranslateArgs({ text: "Good morning. Sit down.", source: "en", target: "es", [TRANSLATE_LANGUAGES_ARG]: ["es", "fr", "es"] });
+	assert.deepEqual(args, { text: "Good morning. Sit down.", source: "en", languages: ["es", "fr", "es"] });
+	const asked: unknown[] = [];
+	const said: unknown[] = [];
+	const exists = () => true;
+	const out = await runTranslateJob(args, {
+		exists,
+		translate: async (input: { target: string }, _env: unknown, before?: (part: number) => unknown) => (before?.(0.5), asked.push(input), ` in ${input.target}\n`),
+		before: (at) => said.push(at),
+	});
+	assert.deepEqual(out, { results: [{ language: "es", text: "in es" }, { language: "fr", text: "in fr" }] });
+	assert.deepEqual(asked, ["es", "fr"].map((target) => ({ text: "Good morning. Sit down.", source: "en", target })));
+	assert.deepEqual(said, [0, 1].flatMap((done) => [0, 0.5].map((part) => ({ done, total: 2, part }))), "before each language, and as far as it has come");
+	const half = async ({ target }: { target: string }) => {
+		if (target === "fr") throw new Error("Translation came back empty.");
+		return "Hola";
+	};
+	await assert.rejects(runTranslateJob(args, { exists, translate: half }), /came back empty/);
+	await assert.rejects(runTranslateJob({ text: "Hi", source: "en" }), /names no language/);
+	for (const missing of [{ text: " " }, { source: "" }]) await assert.rejects(runTranslateJob({ ...args, ...missing }, { exists, translate: half }), /missing its text or a language/);
+});
+
+test("a machine that was started for a translation waits for its program, and fetches the models that translation needs itself", async () => {
+	const { runTranslateJob } = await import("../workers/ai-image-video/src/translate-box.mjs");
+	const env = { EC_TRANSFORMERS_DIR: "/js", EC_TRANSLATE_MODELS: "/m", EC_TRANSLATE_OFFLINE: "1" };
+	const job = { text: "Good morning.", source: "es", languages: ["en", "fr"] };
+	const wait = { forMs: 60, everyMs: 1 };
+	const packageFile = "/js/node_modules/@huggingface/transformers/package.json";
+	const disk = new Set([packageFile]);
+	const exists = (p: string) => disk.has(p);
+	const weights = ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/encoder_model_quantized.onnx", "onnx/decoder_model_merged_quantized.onnx"];
+	const holds = (model: string, files = weights) => {
+		for (const file of files) disk.add(`/m/Xenova/${model}/${file}`);
+	};
+	const offline: Array<[string, string | undefined]> = [];
+	const translate = async (input: { target: string }, at: Record<string, string | undefined>) => {
+		offline.push([input.target, at.EC_TRANSLATE_OFFLINE]);
+		return "text";
+	};
+
+	// npm lists what it installed when all of it is there: half an install is not one.
+	let waited = 0;
+	const settingUp = () => {
+		if (++waited === 3) disk.add("/js/node_modules/.package-lock.json");
+	};
+	assert.equal((await runTranslateJob(job, { env, exists, translate, settingUp, wait })).results.length, 2);
+	assert.equal(waited, 3);
+	assert.deepEqual(offline.splice(0), [["en", "0"], ["fr", "0"]], "no model is on disk yet");
+
+	// Spanish to French goes through English: both its models have to be whole.
+	holds("opus-mt-es-en");
+	holds("opus-mt-en-fr", weights.slice(0, 4));
+	await runTranslateJob(job, { env, exists, translate, settingUp, wait });
+	assert.deepEqual(offline.splice(0), [["en", "1"], ["fr", "0"]]);
+	holds("opus-mt-en-fr");
+	await runTranslateJob(job, { env, exists, translate, settingUp, wait });
+	assert.deepEqual(offline.splice(0), [["en", "1"], ["fr", "1"]]);
+	assert.equal(waited, 3, "nothing to wait for");
+
+	// A cancelled job stops waiting, and one whose machine never gets the program ends.
+	disk.delete("/js/node_modules/.package-lock.json");
+	const cancelled = () => {
+		throw new Error("cancelled");
+	};
+	await assert.rejects(runTranslateJob(job, { env, exists, translate, settingUp: cancelled, wait }), /^Error: cancelled$/);
+	await assert.rejects(runTranslateJob(job, { env, exists, translate, wait }), /cannot translate yet/);
+	assert.deepEqual(offline, []);
+});
+
+test("the machine translates sentence by sentence, through English where it has to, and a cancelled job stops before the next sentence", async (t) => {
+	const { mkdirSync, mkdtempSync, rmSync, writeFileSync } = await import("node:fs");
+	const { tmpdir } = await import("node:os");
+	const { join } = await import("node:path");
+	const { runTranslateJob } = await import("../workers/ai-image-video/src/translate-box.mjs");
+	const { cancelJob, isJobCancelledError, runWithJobCancel, throwIfJobCancelled } = await import("../workers/ai-image-video/src/job-cancel.mjs");
+	// A transformers.js of our own in the folder the machine looks in: it tells what each model was asked.
+	const dir = mkdtempSync(join(tmpdir(), "translate-"));
+	t.after(() => rmSync(dir, { recursive: true, force: true }));
+	const pkg = join(dir, "node_modules", "@huggingface", "transformers");
+	mkdirSync(pkg, { recursive: true });
+	writeFileSync(join(dir, "node_modules", ".package-lock.json"), "{}");
+	writeFileSync(join(pkg, "package.json"), JSON.stringify({ name: "@huggingface/transformers", version: "0.0.0", type: "module", main: "index.js" }));
+	writeFileSync(
+		join(pkg, "index.js"),
+		`export const env = {};
+		export const pipeline = async (_task, model) => async (text) => {
+			const said = await globalThis.__translated(model, text);
+			return [{ translation_text: said ?? "<" + text + ">" }];
+		};`,
+	);
+	const asked: Array<[string, string]> = [];
+	let onAsk = () => {};
+	(globalThis as Record<string, unknown>).__translated = async (model: string, text: string) => {
+		asked.push([model.split("/").pop() as string, text]);
+		onAsk();
+		return text.startsWith("Hm") ? "" : undefined;
+	};
+	t.after(() => void delete (globalThis as Record<string, unknown>).__translated);
+	const env = { EC_TRANSFORMERS_DIR: dir, EC_TRANSLATE_MODELS: join(dir, "models") };
+	const job = { text: "One. Two. Three.", source: "en", languages: ["es", "fr"] };
+	const parts: Array<{ done: number; total: number; part: number }> = [];
+	const run = () => runWithJobCancel("job-1", () => runTranslateJob(job, { env, before: (at) => (throwIfJobCancelled(), parts.push(at)) }));
+	const whole: { results: { language: string; text: string }[] } = await run();
+	assert.deepEqual(whole.results.map((r) => r.language), ["es", "fr"]);
+	assert.equal(new Set(asked.map(([model]) => model)).size, 2, "a model for each language");
+	const sentences = asked.length / 2;
+	assert.ok(sentences >= 1 && Number.isInteger(sentences));
+	for (const { text } of whole.results) assert.match(text, /One\..*Two\..*Three\./s);
+	assert.equal(parts.length, asked.length + 2, "told before each language, and before each sentence");
+
+	// A line without a word stays as it is, and no model is asked about it. So does a sentence that a model has no answer for.
+	asked.length = 0;
+	const lines: typeof whole = await runTranslateJob({ ...job, text: "One.\n👍\n12:30\nHmm. Two.", languages: ["es"] }, { env });
+	assert.deepEqual([lines.results[0].text, asked.map(([, text]) => text)], ["<One.>\n👍\n12:30\nHmm. <Two.>", ["One.", "Hmm.", "Two."]]);
+	await assert.rejects(runTranslateJob({ ...job, text: "Hmm. Hm!" }, { env }), /^Error: Translation came back empty\.$/);
+
+	asked.length = 0;
+	const long = { ...job, text: Array.from({ length: 12 }, (_, i) => `This is sentence number ${i + 1} of a text that is long enough for several parts.`).join(" ") };
+	onAsk = () => {
+		if (asked.length === 2) cancelJob("job-2");
+	};
+	await assert.rejects(runWithJobCancel("job-2", () => runTranslateJob(long, { env, before: throwIfJobCancelled })), (e) => isJobCancelledError(e));
+	assert.equal(asked.length, 2, "not one sentence more");
+	// The next job is not held up by it.
+	onAsk = () => {};
+	assert.equal((await run()).results.length, 2);
+
+	// Through English the first half of the way is the text in English.
+	const far: number[] = [];
+	await runTranslateJob({ ...long, source: "es", languages: ["fr"] }, { env, before: ({ part }) => far.push(part) });
+	assert.deepEqual([far[0], far.includes(0.5), far.every((part, i) => part < 1 && (i === 0 || part >= far[i - 1]))], [0, true, true]);
+	assert.ok(new Set(far).size > 12, "each sentence moves it");
+});
+
 test("a box is ready to translate only with transformers.js and, offline, every model on disk", async () => {
 	const { localTranslateReady, translateModelsDir } = await import("../workers/ai-image-video/src/translate-local.mjs");
 	const js = "/opt/translate-js/node_modules/@huggingface/transformers/package.json";

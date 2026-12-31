@@ -1423,6 +1423,16 @@ test("a HighLevel workflow's job goes by its stamp, whatever plan its person has
 		const found = await callsFor(() => [quiet(pool, EDITOR), quiet("clore-1")], {}, flow, pool);
 		assert.deepEqual(found, { written: [pool], later: [pool], quiet: false });
 		assert.deepEqual((await callsFor(() => [quiet(pool, EDITOR), quiet("clore-1")], {}, flow, "clore-1")).quiet, true);
+		// What the machine writes with its own models calls it at once too, one with a graphics card or a Space without.
+		const card = () => [quiet(pool, EDITOR), quiet("clore-1")];
+		const cpu = () => [quiet(FLOW_SPACE, { ...EDITOR, provider: "hf_space", control_url: null, llm_tier: "gemma270m" }), quiet("clore-1", EDITOR)];
+		const connection = { ghl_workflow_backends: [await sealedConnection("huggingface", { machine: FLOW_SPACE, spaceUrl: "https://agency-worker.hf.space", space: "agency/worker" }, { key: "hf_agency" })] };
+		const forSpace = workflowMachineArgs(FLOW_SPACE, BOB) as Row;
+		for (const [tool, more] of [["generate_social_meta", { __ownMachineLanguage: true, queueItemId: "q1" }], ["clip_generate_ideas", { __ownMachineLanguage: true, fileId: "f1" }], ["translate", { text: "Hello", source: "en", languages: ["es"] }]] as const) {
+			assert.deepEqual(await callsFor(card, {}, { tool, args: { ...STAMPED, ...more } }, pool), { written: [pool], later: [pool], quiet: false }, tool);
+			assert.deepEqual(await callsFor(cpu, connection, { tool, args: { ...forSpace, ...more } }, FLOW_SPACE), { written: [FLOW_SPACE], later: [FLOW_SPACE], quiet: false }, `${tool} on a Space`);
+			assert.equal((await callsFor(cpu, connection, { tool, args: { ...forSpace, ...more } }, "clore-1")).quiet, true, `${tool} keeps no other machine asking`);
+		}
 		// With no machine at all, as on a site without its own, its first one is started. Nobody else's job starts any.
 		const first = workflowMachineArgs(POOL.replace("co1", "co2"), BOB) as Row;
 		for (const args of [first, {}]) {

@@ -100,6 +100,7 @@
 	"paidIntro": "Un passaggio del workflow può girare anche sulle macchine e sull'IA di {site}, a un prezzo per ogni esecuzione completata. HighLevel lo addebita al wallet che paga per questa sede. Un'esecuzione che non riesce o non trova nulla non viene addebitata.",
 	"paidChoose": "Un passaggio gira così solo se lo scegli nel passaggio: {site}'s machines in Where it runs, oppure {site}'s AI in AI key. Automatic non è mai un'esecuzione a pagamento.",
 	"paidBoth": "{steps}: {site}'s AI richiede anche {site}'s machines, quindi scegli entrambi.",
+	"paidOwn": "{steps}: {site}'s AI è inclusa nel prezzo di {site}'s machines. Il passaggio la usa se la scegli in AI key, oppure se non hai collegato nessuna chiave IA.",
 	"paidChooseMachine": "Un passaggio gira così solo se scegli {site}'s machines nel campo Where it runs del passaggio. Automatic non è mai un'esecuzione a pagamento.",
 	"paidChooseAi": "Per ora solo la traduzione può girare così, se scegli {site}'s AI nel campo AI key del passaggio. Automatic non è mai un'esecuzione a pagamento.",
 	"paidNothingNow": "In questo momento {site} non ha macchine né IA pronte per le esecuzioni a pagamento, quindi un passaggio che ne sceglie una prende Limit reached.",

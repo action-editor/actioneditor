@@ -13,7 +13,7 @@ in USDC over [x402](https://x402.org) (or MPP), through
   A one-time product is an order; a monthly plan is a prepaid month (`auto_renews = false`) that
   does not renew, and paying again adds a month. Nothing is recorded until the payment settles
   (`afterSettle`), and then only through core (`reportOrder`, `reportPrepaidPeriod`).
-- **Runs of this site's own AI** (`runs.ts`, `run-routes.ts`): today a translation, `POST
+- **Runs of this site's own models and AI** (`runs.ts`, `run-routes.ts`): today a translation, `POST
   /api/agent/runs/translate`, paid for each language. The site's owner sells it in `/admin` → Paid
   workflow runs, for the price the same run has in HighLevel workflows or for another one.
   `docs/developers/selling-runs.md` says how to add a run.
@@ -37,26 +37,35 @@ The public API reference is `docs/AGENTCASH_API.md`.
 5. Optional: `AGENTCASH_CONTACT_EMAIL` (else `SUPPORT_EMAIL`) is published as the contact in
    discovery; unset, there is none.
 
-## Runs of this site's AI
+## Runs of this site's models and AI
+
+A translation is made by this site's own models on one of its machines, unless its owner gave it to an AI
+account (`docs/developers/selling-runs.md`). The buyer waits for the machine, 4 minutes at most, inside the 5
+minutes a payment stays open. So one order takes 5,000 characters in all, those of the text times the languages
+to make, and an unpaid question for the price wakes no machine.
 
 A payment over x402 is checked before the run and collected after it, when the answer is ready to be
 sent. So:
 
 - A run that gives nothing costs its buyer nothing. Nor does one whose buyer has gone: when the
   connection ended before the payment is collected, the run is let go and nothing is collected. The
-  host tells when a connection has ended, which can take some seconds. Cloudflare's runtime then stops
-  the whole request: such a run counts as going on until half an hour after its start, and as lost from
-  then on.
-- Such a run, and one whose payment then fails, has cost this site its AI and brought nothing in: it is
-  lost. One that failed because the AI's service did not work counts for nobody. The limits are the
+  host tells when a connection has ended, which can take some seconds. Cloudflare's runtime stops the
+  whole request then, except for what it is given at that moment, so the run is given to it
+  (`endInOrder` in `lib/util/wait-until.ts`): the machine is told to stop, and the run counts as lost
+  at once. Where the runtime stops a request without a word, the run counts as going on until upkeep
+  finds it (6 minutes after its start when a machine of this site makes it, and half an hour after
+  its start otherwise), and as lost from then on.
+- Such a run, and one whose payment then fails, has cost this site its machine's time or its AI and brought
+  nothing in: it is lost. One that no machine began and no AI wrote for is not, and one that failed because the
+  AI's service did not work, or because the machine began too late, counts for nobody. The limits are the
   `limits` of x402's entry in `lib/site/paid-ways.ts`: a wallet with 5 lost runs in 24 hours gets no
   more until some are a day old, unless it paid for more, and may have 5 going on at once. When all
   wallets together have 20 that are lost or going on, unless more were paid for, no run starts for
   anybody. `/admin` says since when that is so, until when at the latest and why, and has a button that
   starts the runs again.
 - Whether a run can be sold right now is one answer (`waySale` in
-  `integrations/highlevel-workflows/sale.ts`): it has a price, a payment can be taken, this site's AI
-  works, and no limit is reached. While it cannot, an unpaid request is answered 503 instead of a
+  `integrations/highlevel-workflows/sale.ts`): it has a price, a payment can be taken, this site has a machine
+  that can begin soon or an AI account that works, and no limit is reached. While it cannot, an unpaid request is answered 503 instead of a
   quote, and the documents leave the run out. The answer is kept for 15 seconds; the sale itself looks
   again. A reader of the documents may keep them for up to 65 minutes (`Cache-Control` in
   `routes/agent.ts`), so a run that cannot be sold only at this moment, because many are going on,
@@ -96,8 +105,8 @@ be known before the render and is refused, as is anything over 1 hour or past 10
 - `routes/agent.ts`: the handler mounted at `/api/agent/[[...route]]`: the 503 gate and the
   discovery cache. The root aliases (`/openapi.json`, `/.well-known/x402`, `/llms.txt`) are rewrites
   in `src/site-rules.ts`.
-- `runs.ts`: the runs of this site's own AI, an entry for each: how one is ordered, what the documents
-  say of it, and what makes it.
+- `runs.ts`: the runs of this site's own models and AI, an entry for each: how one is ordered, what the
+  documents say of it, and what makes it.
 - `run-routes.ts`: sells them: their price, their limits and their payment.
 - `payment.ts`: which payment a request brings, and how its collection ended. `router.ts` loads it
   before the payment library takes hold of what it wraps.

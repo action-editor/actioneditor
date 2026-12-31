@@ -622,14 +622,30 @@ const waiting = (userId: string, args: Row, minutesAgo: number, tool = "template
 });
 
 /** What a machine is answered when it polls: the people to open a page for, and the jobs its own loop runs. */
-async function answered(m: MachineView) {
+async function answered(m: MachineView, more = "") {
 	const { GET } = await import("../app/api/worker/pending/route");
-	const url = `https://app.test/api/worker/pending?instanceId=${m.instanceId}&contexts=0&maxContexts=2&gpuMode=chrome&textLlm=1`;
+	const url = `https://app.test/api/worker/pending?instanceId=${m.instanceId}&contexts=0&maxContexts=2&gpuMode=chrome&textLlm=1${more}`;
 	const res = await GET(new AppRequest(url, { headers: { authorization: `Bearer ${m.controlToken}` } }));
 	const body = (await res.json()) as { users?: Array<{ userId: string }>; backgroundUsers?: Array<{ userId: string }>; comfyJobs?: Array<{ jobId: string }>; error?: string };
 	assert.equal(res.status, 200, JSON.stringify(body));
 	return body;
 }
+
+test("a translation is handed to the loop of the machine it is stamped for, once that machine's program knows such jobs", async () => {
+	const args = { ...stamped(), templateId: undefined, text: "Hello", source: "en", languages: ["es", "fr"] };
+	const asks = async (m: MachineView, query = "&translate=1") => ((await answered(m, query)).comfyJobs ?? []).map((j) => j.jobId);
+	const job = waiting(BOB, args, 1, "translate");
+	const light = machine({ instanceId: HOUSE_SPACE, provider: "hf_space", controlUrl: null, controlToken: "space-token", llmTier: "gemma270m", features: { llm_gemma270m: "pass", tts_kokoro: "pass", stt_whisper: "pass" } });
+	const forSpace = waiting(BOB, { ...args, ...workflowMachineArgs(HOUSE_SPACE, BOB, now) }, 1, "translate");
+	const machines = [houseBox, ours, light, machine({ instanceId: AGENCY_BOX, controlToken: "agency-token" })];
+	seed(machines, { mcp_jobs: [job, forSpace] });
+	assert.deepEqual([await asks(houseBox), await asks(light)], [[job.id], [forSpace.id]]);
+	assert.deepEqual([await asks(ours), await asks(machines[3])], [[], []], "no other machine sees it");
+	// A program from before that would take it for a ComfyUI job. It takes the site's newer code first, which this answer names.
+	const older = await answered(houseBox);
+	assert.deepEqual([older.comfyJobs ?? [], older.users ?? []], [[], []]);
+	assert.ok("runtimeRev" in older);
+});
 
 /** The people a machine is given work for when it polls. */
 async function poll(m: MachineView): Promise<string[]> {

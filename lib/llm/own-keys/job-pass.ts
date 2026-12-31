@@ -19,7 +19,7 @@
  */
 
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { isHouseMachineId } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowMachineArg, isHouseMachineId } from "@/lib/fleet/workflow-stamp";
 import { hasWorkflowKeyArg, isHouseKeyRef, ownKeyUseForTool, type WorkflowKeyRef, workflowKeyRef } from "./job-tools";
 import type { OwnKeyUse } from "./uses";
 
@@ -163,6 +163,9 @@ export async function ownKeyGrantForJob(
 			const pass = mintOwnKeyJobPass({ userId: opts.userId, jobId: opts.jobId, instanceId: opts.instanceId });
 			return { pass, use, provider, model, workflow: true, ...(isHouseKeyRef(ref) ? { house: true as const } : {}) };
 		}
+		// A workflow's job with no key is written by its machine's own model, and never on the key of the
+		// person whose account the location is linked to.
+		if (hasWorkflowMachineArg(args)) return null;
 		const { ownKeyChoicesFor } = await import("./index");
 		const choice = (await ownKeyChoicesFor(db as never, [opts.userId], use)).get(opts.userId);
 		if (!choice) return null;

@@ -1,6 +1,6 @@
 # Action Editor Video API (`/api/agent`)
 
-Pay-per-call video rendering for agents / wallets, and translations by the site's own AI where the site's owner sells them. This is the **only** paid ShotStack path — subscriptions do not include render minutes. In-app users export in the browser.
+Pay-per-call video rendering for agents / wallets, and translations by the site itself where its owner sells them. This is the **only** paid ShotStack path — subscriptions do not include render minutes. In-app users export in the browser.
 
 ## Discovery
 
@@ -14,7 +14,7 @@ Pay-per-call video rendering for agents / wallets, and translations by the site'
 | `GET` | `/api/agent/.well-known/x402` | Canonical well-known document |
 | `GET` | `/api/agent/health` | Free liveness |
 
-The documents name the site's address: the one its owner set, or the one they are asked at when none is set. They say what a translation costs now, and leave it out while the site does not sell it or has no AI key for it that works. A copy of a document may be up to 65 minutes old: the price in the `402` answer is the one that counts.
+The documents name the site's address: the one its owner set, or the one they are asked at when none is set. They say what a translation costs now, and leave it out while the site does not sell it or has nothing that works to make it with. A copy of a document may be up to 65 minutes old: the price in the `402` answer is the one that counts.
 
 For **x402scan** “Add your API”, register your site's address (`https://<host>`), or a specific paid route such as `https://<host>/api/agent/shotstack/render`.
 
@@ -51,9 +51,9 @@ Frame extracts inherit the parent render’s `resolution` / `aspectRatio` / `siz
 { "text": "Watch how we fix a leaking tap in ten minutes.", "languages": ["es", "fr"], "source": "en" }
 ```
 
-- `text`: up to 5,000 characters.
+- `text`: its characters times the languages it is translated into may be 5,000 at most. So 5,000 characters into one language, or 1,250 into four. One without a word in it, such as an emoji or an address, is answered `400`.
 - `languages`: one or more of `en`, `es`, `fr`, `hi`, `it`, `ja`, `pt`, `zh`. Each one is paid for; one that is named twice is paid for once.
-- `source` (optional): the language the text is in. Left out, it is found.
+- `source` (optional): the language the text is in, one of the same. Left out, it is found; a text of a few words may not be enough to tell, and is answered `400` with the request to name it. When it is one of `languages` too, the text comes back as it is for that one, and that one is not paid for.
 
 The answer has every language, or there is an error and no text:
 
@@ -62,6 +62,8 @@ The answer has every language, or there is an error and no text:
 ```
 
 The price for a language is what the site's owner set in `/admin` → Paid workflow runs; it is in the `402` answer and in the documents above. A request without a body is quoted for one language.
+
+Wait for the answer for up to five minutes. The site's own machine makes the translation while you wait: a few seconds for a short text, up to four minutes for a long one. After a quiet time the machine has to wake up first. When that takes too long you are answered `503`, nothing is charged, and the next order finds it awake.
 
 The payment is checked first, and collected only when the translation is there. If your connection ends before that, the run is let go and nothing is charged. The answer comes once and is not kept: if your connection ends after the payment was collected, it cannot be asked for again.
 
@@ -80,7 +82,7 @@ Only a `200` has the translation. A payment pays for one run, so sending the sam
 | `429` | 5 runs of this wallet are going on, or 5 of its runs in the last 24 hours gave nothing or were not paid for, and it did not pay for more than those. Nothing was charged | `error` says which. Wait until a run has ended, or a day |
 | `500`, `error` is `Settlement failed` | The translation was made, but the payment was not confirmed, so you do not get it. The payment may have been made all the same | Send the same request with the same payment again before you sign another one: `409` says what became of it |
 | `500`, anything else | The payment could not be checked. Nothing was run or charged | Send the same request with the same payment again in a minute |
-| `503` | Nothing was charged. `error` says why: the translation failed, this site has no AI that works, something could not be read, or this site starts no more runs because too many are going on or were not paid for | When `error` says that the text is too long, shorten it. Else try again later, with the same payment. `409` with `not_collected` says that it takes a new one |
+| `503` | Nothing was charged. `error` says why: the translation failed or was not finished in time, the machine did not begin in time, this site has nothing that works to make it with, something could not be read, or this site starts no more runs because too many are going on or were not paid for | When `error` says that the text was too long, order a shorter one or fewer languages. Else try again, now when it says so and otherwise later, with the same payment. `409` with `not_collected` says that it takes a new one |
 | None, your connection ended | The translation may have been made and paid for | Send the same request with the same payment again. `409` says what became of it. If the first one had not arrived, the run is made now |
 
 A `402` to a request with a payment, by its `reason`:

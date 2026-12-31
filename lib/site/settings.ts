@@ -39,7 +39,7 @@ import { type SiteLinks, sanitizeSiteLinks } from "@/lib/site/links";
 import { type PaidAccounts, parsePaidAccounts } from "@/lib/site/paid-accounts";
 import { parseWayPrices, type WayPrices } from "@/lib/site/paid-ways";
 import { parseWorkflowMeter, parseWorkflowPrices, type WorkflowMeter, type WorkflowPrices } from "@/lib/site/workflow-paid";
-import { parseWorkflowMeters, type WorkflowMeters } from "@/lib/site/workflow-price-table";
+import { parseAiSteps, parseWorkflowMeters, type WorkflowMeters, type WrittenStep } from "@/lib/site/workflow-price-table";
 import { standaloneSiteColors } from "@/lib/site/standalone-design";
 import { setStandaloneSiteColors } from "@/lib/theme/standalone-page";
 
@@ -302,6 +302,12 @@ export interface SiteSettings {
 	workflowPaidMeters: WorkflowMeters | null;
 	/** What each part of a run costs (./workflow-paid.ts). A part with no price is not offered. Null: none is. */
 	workflowPaidPrices: WorkflowPrices | null;
+	/**
+	 * Which of the steps that are written (captions, clip ideas, translations) one of this site's AI accounts writes, for a
+	 * price of its own, whichever way the run is sold. This site's own open models write the others on its machines, for the
+	 * machine's price. Empty by default.
+	 */
+	workflowPaidAiSteps: WrittenStep[];
 	/** The most one agency may have started and not yet paid, in millionths of a dollar; a new run past it is refused. */
 	workflowPaidUnpaidMicros: number;
 	/**
@@ -493,6 +499,7 @@ export const SITE_SETTING_DEFAULTS: Readonly<SiteSettings> = Object.freeze({
 	workflowPaidMeter: null,
 	workflowPaidMeters: null,
 	workflowPaidPrices: null,
+	workflowPaidAiSteps: [],
 	workflowPaidUnpaidMicros: 50_000_000,
 	workflowPaidWays: null,
 	workflowPaidAccounts: null,
@@ -569,6 +576,8 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 			return ok(parseWorkflowMeters(raw));
 		case "workflowPaidPrices":
 			return ok(parseWorkflowPrices(raw));
+		case "workflowPaidAiSteps":
+			return ok(parseAiSteps(raw));
 		case "workflowPaidUnpaidMicros":
 			return typeof raw === "number" && Number.isInteger(raw) && raw > 0 && raw <= 1e11 ? ok(raw) : undefined;
 		case "workflowPaidWays":

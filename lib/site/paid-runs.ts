@@ -111,14 +111,15 @@ export async function notePaymentUnknown(supabase: SupabaseClient, id: string, w
 
 /**
  * Nothing was paid for the run: it gave nothing, its buyer went away, or its payment was refused after it did.
- * `nobody`: the service of this site's AI did not work, so the run counts for no limit.
+ * `nobody`: it counts for no limit, because what kept it from ending well was this site's: the service of its AI did
+ * not work, or its machine began too late.
  */
 export async function dropPaidRun(supabase: SupabaseClient, id: string, why: string, countsFor: "all" | "nobody" = "all"): Promise<void> {
-	const { data, error } = await supabase.from("paid_runs").select("ai_output, ai_open").eq("id", id).maybeSingle();
-	const row = data as { ai_output?: number | string; ai_open?: number } | null;
-	// Unread, it counts as one the AI wrote for. So does one with a question whose end was not written down.
-	const wrote = !!error || Number(row?.ai_output ?? 0) > 0 || Number(row?.ai_open ?? 0) > 0;
-	await change(supabase, id, ["held", "sending"], { status: "released", ran: wrote, counts_for: countsFor, error: why.slice(0, 500) });
+	const { data, error } = await supabase.from("paid_runs").select("ran, ai_output, ai_open").eq("id", id).maybeSingle();
+	const row = data as { ran?: boolean; ai_output?: number | string; ai_open?: number } | null;
+	// A machine had begun it (`ran`), or the AI wrote for it. Unread, it counts as such a run, and so does one with a question whose end was not written down.
+	const ran = !!error || row?.ran === true || Number(row?.ai_output ?? 0) > 0 || Number(row?.ai_open ?? 0) > 0;
+	await change(supabase, id, ["held", "sending"], { status: "released", ran, counts_for: countsFor, error: why.slice(0, 500) });
 }
 
 /** How a run stands: it is being made or paid for, nobody knows whether it was paid for, it was, or it was let go. */

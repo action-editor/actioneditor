@@ -998,7 +998,7 @@ test("an account of this site's own at which no run can start keeps no machine r
 		return did.sort();
 	};
 	const both = [`rented ${POOL}`, `rented ${OURS}`].sort();
-	const elsewhere = Object.fromEntries((["render", "transcribe", "voice", "copyMachine", "clipsMachine"] as const).map((job) => [job, ["huggingface"]]));
+	const elsewhere = Object.fromEntries((["render", "transcribe", "voice", "copyMachine", "clipsMachine", "translateMachine"] as const).map((job) => [job, ["huggingface"]]));
 	for (const [why, saved] of [["it had as many runs this month as it may", { rules: { clore: { runs: 3 } } }], ["every job keeps to other accounts", { jobs: elsewhere }]] as const) {
 		assert.deepEqual([await pass(saved as PaidAccounts), await pass(saved as PaidAccounts, { up: true })], [[`rented ${POOL}`], [`cancelled ${OURS}-a`]], why);
 		assert.deepEqual(await pass(saved as PaidAccounts, { jobs: [stepJob("waits", OURS)] }), both, `${why}: one for a step that waits there`);

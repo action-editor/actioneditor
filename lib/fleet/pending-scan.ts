@@ -1,6 +1,7 @@
 import { editorTier, type FamilyMachine } from "@/lib/fleet/browser-editor-replica";
 import { isComfyTool, QWEN38_TEXT_TOOLS } from "@/lib/fleet/features";
 import { machineFamily } from "@/lib/fleet/image-family";
+import { TRANSLATE_TOOL } from "@/lib/fleet/machine-translate";
 import { OWN_GPU_IMAGE_TAG } from "@/lib/fleet/own-gpu";
 import { OWN_MACHINE_TOOLS } from "@/lib/fleet/own-machine-index";
 import { OWN_MACHINE_STUDIO_TOOLS } from "@/lib/fleet/own-machine-studio";
@@ -154,13 +155,16 @@ export type PendingScan =
  * The ai-image-video image sees ComfyUI work. A browser-editor image sees
  * transcription, editing, social copy, and auto clip ideas; on the 0.6B tier
  * it sees editing, plus the clip ideas and social copy a HighLevel workflow's
- * key answers (below the 3B language floor, no Whisper tabs). The
+ * key answers (below the 3B language floor, no Whisper tabs). `workflow`: a
+ * machine of a HighLevel workflow's also sees translations, which are stamped
+ * for it (machine-translate.ts). The
  * vision image sees vision jobs, never transcription or Chrome editing. A
  * Salad transcription image sees only transcription. A user's own GPU
  * machine sees its Comfy tools less mesh and Blender. Anything else keeps the mixed window.
  */
-export function pendingScansForMachine(machine: FamilyMachine, opts: { userOwned?: boolean } = {}): PendingScan[] {
+export function pendingScansForMachine(machine: FamilyMachine, opts: { userOwned?: boolean; workflow?: boolean } = {}): PendingScan[] {
 	const family = machineFamily(machine);
+	const translate = opts.workflow ? [TRANSLATE_TOOL] : [];
 	if (family === "vision") {
 		return [
 			{ kind: "tools", tools: VISION_PENDING_TOOLS },
@@ -168,13 +172,13 @@ export function pendingScansForMachine(machine: FamilyMachine, opts: { userOwned
 	}
 	if (family === "browser-editor") {
 		if (editorTier(machine) === "gemma270m") {
-			// Clip ideas and social copy a HighLevel workflow's key answers need only the page
-			// (scheduler.ts keyedPageLanguageJob); the scheduler hands this tier no other language job.
+			// Clip ideas and social copy that a key answers, or the 4B on the machine's processor, need only
+			// the page (scheduler.ts keyedPageLanguageJob); the scheduler hands this tier no other of them.
 			// A person's own Space also sees their rooms and bakes: it may have Blender (studio-space-blender.md
 			// stage 4; the scheduler hands one over only when it reports comfy_set_cuboid).
 			// It also transcribes its owner's files (scheduler.ts ownLightTakesTranscript): its page loads Whisper.
 			const blender = opts.userOwned ? ["set_generate_room", "object_bake_blender", "object_edit_mesh"] : [];
-			const scans: PendingScan[] = [{ kind: "tools", tools: ["generate_social_meta", "clip_generate_ideas", ...blender] }, { kind: "editor" }];
+			const scans: PendingScan[] = [{ kind: "tools", tools: ["generate_social_meta", "clip_generate_ideas", ...translate, ...blender] }, { kind: "editor" }];
 			// And the index, who-is-talking or ask its owner sent to it by name (own-machine-index.ts);
 			// the scheduler hands over only a job stamped for this machine.
 			return opts.userOwned
@@ -191,6 +195,7 @@ export function pendingScansForMachine(machine: FamilyMachine, opts: { userOwned
 					"generate_social_meta",
 					"director_ask",
 					"clip_generate_ideas",
+					...translate,
 					...(opts.userOwned ? OWN_MACHINE_STUDIO_TOOLS : []),
 				],
 			},

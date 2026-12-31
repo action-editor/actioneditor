@@ -100,6 +100,7 @@
 	"paidIntro": "ワークフローのステップは、{site} 自身のマシンと AI でも実行できます。その場合は完了した実行ごとに料金がかかり、このロケーションの支払いに使われるウォレットに HighLevel が請求します。失敗した実行や、何も見つからなかった実行には請求されません。",
 	"paidChoose": "ステップがこの方法で実行されるのは、ステップの中で選んだときだけです。Where it runs で {site}'s machines を、または AI key で {site}'s AI を選びます。Automatic が有料実行になることはありません。",
 	"paidBoth": "{steps}: {site}'s AI には {site}'s machines も必要なので、両方を選んでください。",
+	"paidOwn": "{steps}: {site}'s AI は {site}'s machines の料金に含まれています。AI key で選んだとき、またはご自身の AI キーが接続されていないときに、ステップはこれを使います。",
 	"paidChooseMachine": "ステップがこの方法で実行されるのは、ステップの Where it runs で {site}'s machines を選んだときだけです。Automatic が有料実行になることはありません。",
 	"paidChooseAi": "現在この方法で実行できるのは翻訳だけで、ステップの AI key で {site}'s AI を選んだときに限ります。Automatic が有料実行になることはありません。",
 	"paidNothingNow": "現在、{site} には有料実行に使えるマシンも AI もないため、有料実行を選んだステップは Limit reached に進みます。",

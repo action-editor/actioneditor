@@ -23,7 +23,7 @@ export default defineIntegration({
 	dependsOn: [
 		"integrations/shotstack (renderShotStack, getShotStackStatus, creditsFromSeconds through its index.ts; SHOTSTACK_API_KEY)",
 		"lib/payments (the catalog, reportOrder, reportPrepaidPeriod, logPaymentEvent)",
-		"integrations/highlevel-workflows (waySale, translateOnHouse, LANGUAGE_CHOICES, PAID_LIMITS through its index.ts: whether a run can be sold now, the site's own AI, and its table paid_runs through lib/site/paid-runs.ts)",
+		"integrations/highlevel-workflows (waySale, translateOnHouse, LANGUAGE_CHOICES, PAID_LIMITS through its index.ts: whether a run can be sold now, the site's own machines and AI, and its table paid_runs through lib/site/paid-runs.ts)",
 		"lib/site/paid-ways.ts (which runs are sold here, and for how much)",
 	],
 	operatorSetup: {

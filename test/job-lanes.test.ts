@@ -420,6 +420,22 @@ test("a stamped language row keeps the 9B box alone", () => {
 	}
 });
 
+test("a HighLevel workflow's captions, clip ideas and translations are its machine's loop's, light or full, and never a page's", () => {
+	const machine = { __workflowMachine: { instance: "wf-hf-c-house", exp: 1, sig: "x" }, __workerOnly: true };
+	for (const tool of ["generate_social_meta", "clip_generate_ideas", "translate"]) {
+		// As it is queued, as the machine's loop has it, and as a second try keeps it.
+		for (const more of [{}, { __comfyJob: true }, { __sidecarJob: true }] as Args[]) {
+			assert.deepEqual([...runnerKindsFor(tool, { ...machine, ...more })].sort(), ["box_chrome", "box_chrome_light"], `${tool} ${JSON.stringify(more)}`);
+		}
+	}
+	for (const kind of ["box_chrome", "box_chrome_light"] as const) assert.equal(pageClaims(kind, "language"), false, kind);
+	// Any other translation is a tab's, and any other writing no light editor's.
+	assert.deepEqual([runnerKindsFor("translate", {}), runnerKindsFor("translate", { __workerOnly: true })], [["tab"], []]);
+	assert.ok(!runnerKindsFor("generate_social_meta", {}).includes("box_chrome_light"));
+	// The assistant of a chat is no step of a workflow.
+	assert.ok(!runnerKindsFor("director_ask", machine).includes("box_chrome_light"));
+});
+
 test("stamp __editorVision: no pin and no kind change; a replica may still take the job", () => {
 	const stamped = { mode: "describe", __editorVision: "clore-80994", __editorVisionAt: NOW };
 	assert.deepEqual(runnerKindsFor("media_understand", stamped), runnerKindsFor("media_understand", { mode: "describe" }));

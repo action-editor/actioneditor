@@ -144,6 +144,8 @@
 		"activityTranscribingVideo": "正在转写视频",
 		"downloadWait": "正在等待你对下载的回复…",
 		"loadingTranslationModel": "正在加载翻译模型…",
+		"translating": "正在翻译…",
+		"translatingLanguage": "正在翻译：第 {n} 种语言，共 {total} 种…",
 		"findingClipIdeas": "正在寻找片段创意",
 		"loadingWritingModel": "正在这台机器的处理器上加载 4B 语言模型（首次约 2.7 GB）…",
 		"readingFile": "正在读取文件…",

@@ -42,7 +42,9 @@ export const COMFY_LANES = Object.freeze(["comfy", "compare"]);
 /**
  * The tools of each lane the controller claims, as lib/mcp/job-lanes.ts
  * LANE_TOOLS names them (the test holds the two together). `translate` is
- * left out of language: only the user's tab runs it.
+ * left out of language: a person's is the tab's, and a HighLevel workflow's is
+ * taken the v1 way (v1SidecarJobs), as the claim lanes hold no more than the
+ * database's copy of them names.
  */
 export const CONTROLLER_LANE_TOOLS = Object.freeze({
 	comfy: Object.freeze([

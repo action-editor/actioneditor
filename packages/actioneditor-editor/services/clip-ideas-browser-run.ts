@@ -22,8 +22,10 @@ import type { ClipLink } from "@/lib/clip/links/types";
 import { askRunModelStructured, typeClipLinkPairs } from "@/lib/clip/segment-detection-llm";
 import { isOwnMachineLanguageJob } from "@/lib/fleet/own-machine-language";
 import { SPAN_TIMELINE_ARG, SPAN_TIMELINE_WAIT_MAX_MS, VISION_GAVE_UP_ARG } from "@/lib/fleet/vision-wait";
-import { asExtra, jobKeyFor } from "@/lib/llm/own-keys/job-key";
+import { hasWorkflowMachineArg } from "@/lib/fleet/workflow-stamp";
+import { asExtra } from "@/lib/llm/own-keys/job-key";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
+import { paidWriting } from "@/lib/llm/workflow-writer";
 import { clipSourceGate, normalizeVisionFrames, type VisionFrame } from "@/lib/vision/clip-fallback";
 import { stillsTakeMinutesHere } from "./browser-understand";
 
@@ -85,7 +87,8 @@ export async function runClipIdeasJobInBrowser(
 	});
 	// A HighLevel workflow runs with nobody at a computer: its file must already be transcribed. Reading
 	// scenes instead is work a workflow never waits on.
-	if (gate === "missing" && hasWorkflowKeyArg(args)) {
+	const workflow = hasWorkflowKeyArg(args) || hasWorkflowMachineArg(args);
+	if (gate === "missing" && workflow) {
 		throw new Error("This file has no completed transcript yet. Transcribe it in Action Editor first, then run this step again.");
 	}
 	const videoUrl = String(args.sourceVideoUrl ?? args.videoUrl ?? "").trim();
@@ -203,9 +206,9 @@ export async function runClipIdeasJobInBrowser(
 			try {
 				const first = await rebuildLinks(file);
 				const pairs = first?.pairs ?? [];
-				// A slow model is not asked how each pair relates: the links are there without it. Nor is this
-				// site's own key in a paid run, once the ideas are saved.
-				if (pairs.length === 0 || slowModel || jobKeyFor("clipping")?.house) return { links: first?.links ?? 0 };
+				// A slow model is not asked how each pair relates: the links are there without it. Nor is
+				// anything in a paid run, once the ideas are saved.
+				if (pairs.length === 0 || slowModel || paidWriting("clipping", workflow)) return { links: first?.links ?? 0 };
 				const typed = await asExtra("clipping", () => typeClipLinkPairs(pairs));
 				const second = typed.length > 0 ? await rebuildLinks(file, typed) : null;
 				return { links: second?.links ?? first?.links ?? 0 };
@@ -219,14 +222,14 @@ export async function runClipIdeasJobInBrowser(
 	const waited = typeof args.__visionWait === "string" ? args.__visionWait : null;
 	say("ideas", speechless ? "Reading the file…" : "Finding clip ideas…", 15);
 	if (speechless) {
-		return runSpeechlessClipIdeas({ args, source, mix, port, workflow: hasWorkflowKeyArg(args), waited, videoUrl });
+		return runSpeechlessClipIdeas({ args, source, mix, port, workflow, waited, videoUrl });
 	}
 	return runClipIdeasOnTranscript({
 		args,
 		source,
 		mix,
 		port,
-		workflow: hasWorkflowKeyArg(args),
+		workflow,
 		waited,
 		gaveUp: typeof args[VISION_GAVE_UP_ARG] === "string" ? (args[VISION_GAVE_UP_ARG] as string) : null,
 		videoUrl,

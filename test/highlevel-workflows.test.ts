@@ -494,7 +494,7 @@ test("actions: a scope's own Action Editor site gets the call, once", async () =
 	let forwarded = 0;
 	const forward = async () => {
 		forwarded++;
-		return { status: 200, body: { ok: true, branchId: "done", reason: "", jobId: "j9" } as never };
+		return { status: 200, body: { ok: true, branchId: "done", reason: "", jobId: "j9", status: "running" } as never, sendsOn: true };
 	};
 	let ran = false;
 	const invoke = (async () => {
@@ -628,6 +628,172 @@ test("actions: a long job answers with its id, paused unless resuming is off", a
 		if (before === undefined) delete process.env.GHL_WORKFLOW_RESUME_URL;
 		else process.env.GHL_WORKFLOW_RESUME_URL = before;
 	}
+});
+
+/** With HighLevel's resume address as it is, or switched off, which is how a step that holds its contact is told from one that does not. */
+async function withResuming<T>(on: boolean, then: () => Promise<T>): Promise<T> {
+	const before = process.env.GHL_WORKFLOW_RESUME_URL;
+	try {
+		if (on) delete process.env.GHL_WORKFLOW_RESUME_URL;
+		else process.env.GHL_WORKFLOW_RESUME_URL = "off";
+		return await then();
+	} finally {
+		if (before === undefined) delete process.env.GHL_WORKFLOW_RESUME_URL;
+		else process.env.GHL_WORKFLOW_RESUME_URL = before;
+	}
+}
+
+test("actions: a step HighLevel holds its contact at, answered at once, says when that contact is to be sent on, and along which branch", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const item = { item: { id: "s1", source: "project", source_id: "f1", url: "https://f/a.mp4", media_type: "video", name: "A" } };
+	const answers = (...results: unknown[]) => (async () => ({ status: 200, body: { result: results.length > 1 ? results.shift() : results[0] } })) as never;
+	const gone = answers({ ok: false, error: "The template is gone" });
+	const branches = [{ id: "uuid-1", name: "Done" }];
+	const source = { url: "https://f/a.mp4", transcribe: true, branches };
+	type Deps = Parameters<typeof handleActionCall>[2];
+	const one = async (action: string, data: Record<string, unknown>, deps: Deps, on = true) => {
+		const { supabase, inserts } = fakeSupabase(PAID);
+		const from = Date.now();
+		const out = await withResuming(on, () => handleActionCall(action, call(data), { supabase, locations, ...deps }));
+		const row = inserts.at(-1)?.row as Record<string, unknown> & { result: Record<string, unknown> };
+		const wait = row.resume_at ? Date.parse(String(row.resume_at)) - from : null;
+		return { out, row, soon: wait !== null && wait >= 5_000 && wait < 10_000, wait };
+	};
+	const cases: Array<[string, string, Record<string, unknown>, Deps]> = [
+		["limit", "render_template", { templateId: "t1", branches }, { invoke: gone }],
+		["failed", "render_template", { templateId: "t1", branches }, { invoke: gone, ...OWN }],
+		["failed", "render_template", { branches }, { invoke: gone, ...OWN }],
+		["failed", "render_template", { templateId: "t1", branches }, { invoke: gone, payer: async () => Promise.reject(new Error("no answer")) }],
+		["done", "add_source", source, { invoke: answers(item, { ok: true, reused: true }), ...OWN }],
+	];
+	for (const [status, action, data, deps] of cases) {
+		const { out, row, soon } = await one(action, data, deps);
+		assert.deepEqual([row.status, soon, out.held === row.id, typeof row.id], [status, true, true, "string"], `${action} ${status}`);
+		assert.deepEqual([row.result.data, row.extras], [data, { locationId: "loc1", workflowId: "wf1", contactId: "c1" }], "all that sending it on takes");
+		assert.equal(row.error ?? "", (out.body as { reason: string }).reason);
+	}
+	// Where nothing is held there is nobody to send on: a step that is never long, and a site that resumes nothing.
+	const short = await one("account_status", {}, { invoke: gone });
+	const off = await one("render_template", { templateId: "t1", branches }, { invoke: gone, ...OWN }, false);
+	assert.deepEqual([short.wait, short.out.held, off.wait, off.out.held], [null, undefined, null, undefined]);
+	// One whose job runs is sent on when that has ended.
+	const runs = await one("render_template", { templateId: "t1" }, { invoke: answers({ status: "running", jobId: "job1" }), ...OWN });
+	assert.deepEqual([runs.row.status, runs.wait, runs.out.held], ["paused", null, undefined]);
+});
+
+test("actions: the database of an older version of the site keeps the row of a step answered at once all the same", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const kept: Array<Record<string, unknown>> = [];
+	const { supabase } = fakeSupabase(PAID);
+	const { from } = supabase as { from: (table: string) => Record<string, unknown> };
+	const older = {
+		...(supabase as object),
+		from: (table: string) => {
+			const q = from(table);
+			if (table === "ghl_workflow_runs") {
+				q.insert = async (row: Record<string, unknown>) => {
+					if ("resume_at" in row) return { error: { code: "PGRST204", message: "Could not find the 'resume_at' column" } };
+					kept.push(row);
+					return { error: null };
+				};
+			}
+			return q;
+		},
+	} as never;
+	const out = await withResuming(true, () => handleActionCall("render_template", call({ templateId: "t1" }), { supabase: older, locations }));
+	assert.deepEqual([kept.length, kept[0].status, (out.body as { branchId: string }).branchId], [1, "limit", "limit_reached"]);
+	assert.equal(out.held, undefined, "it does not send the contact on, and does not say so");
+});
+
+test("actions: a contact whose step went to a site of theirs is sent on by that site, and by this one with the same answer when that site does not", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const { highLevelBranchId } = await import("../integrations/highlevel-workflows/logic");
+	const backends = async () => [{ scope: "company" as const, provider: "site" as const, status: "ok" as const }];
+	// Their site names a branch by HighLevel's own id, when the call lists them.
+	const branches = [{ id: "uuid-done", name: "Done" }, { id: "uuid-limit", name: "Limit reached" }];
+	const data = { text: "Hi", languages: ["es"], branches };
+	const made = { results: [{ language: "es", text: "Hola" }], text: "Hola" };
+	for (const [body, status, fields] of [
+		[{ ok: false, branchId: "failed", reason: "Your Action Editor site could not be reached." }, "failed", {}],
+		[{ ok: false, branchId: "uuid-limit", reason: "The plan is used up." }, "limit", {}],
+		[{ ok: true, branchId: "uuid-done", reason: "", ...made }, "done", made],
+	] as const) {
+		for (const sendsOn of [true, false]) {
+			const { supabase, inserts } = fakeSupabase({});
+			const out = await withResuming(true, () => handleActionCall("translate", call(data), { supabase, locations, backends, forward: async () => ({ status: 200, body: body as never, sendsOn }) }));
+			const [{ row }] = inserts;
+			assert.deepEqual([row.status, row.error ?? "", !!row.resume_at, out.held], [status, body.reason, !sendsOn, sendsOn ? undefined : row.id], `${status} ${sendsOn}`);
+			assert.deepEqual(row.result, sendsOn ? { forwarded: true } : { data, fields, forwarded: true }, "their answer is kept only to be sent on");
+			const { branchId, ...said } = out.body as { branchId: "done" };
+			const { branchId: theirs, ...answered } = body;
+			assert.deepEqual([highLevelBranchId(branchId, data), said], [theirs, answered], "HighLevel hears the same");
+		}
+	}
+	// Where HighLevel holds nobody there is nobody to send on.
+	const { supabase, inserts } = fakeSupabase({});
+	const lost = { ok: false, branchId: "failed", reason: "Your Action Editor site could not be reached." };
+	const out = await withResuming(true, () => handleActionCall("account_status", call({}), { supabase, locations, backends, forward: async () => ({ status: 200, body: lost as never, sendsOn: false }) }));
+	assert.deepEqual([inserts[0].row.status, inserts[0].row.resume_at, out.held], ["failed", undefined, undefined]);
+});
+
+test("a call passed to a site of theirs: that site sends the contact on when it says so, when a job does the step, or when it may be at work without having answered", async () => {
+	const { forwardToSite } = await import("../integrations/highlevel-workflows/backend-store");
+	const { withStandInNet } = await import("./helpers/public-net");
+	type Answer = Parameters<typeof withStandInNet>[0];
+	const json = (status: number, body: unknown, headers = {}): Answer => (_req, res) => void res.writeHead(status, { "content-type": "application/json", ...headers }).end(JSON.stringify(body));
+	const page = (status: number): Answer => (_req, res) => void res.writeHead(status, { "content-type": "text/html" }).end("<html>Something else</html>");
+	const done = { ok: true, branchId: "done", reason: "", text: "Hola" };
+	const late = "Your Action Editor site did not answer in time.";
+	const without = (status: number) => `Your Action Editor site answered ${status} without a reply.`;
+	const cases: Array<[Answer, boolean, string]> = [
+		[json(200, done, { "x-ae-sends-on": "1" }), true, ""],
+		[json(200, done), false, ""],
+		[json(200, { ...done, status: "running", jobId: "j1" }), true, ""],
+		[json(401, { error: "Unauthorized" }), false, "Your Action Editor site refused the call: its workflow secret changed. Connect it again."],
+		[json(404, { error: "No action translate." }), false, "No action translate."],
+		[page(404), false, without(404)],
+		[page(200), false, without(200)],
+		[page(502), true, without(502)],
+		[json(500, { error: "It broke off." }), true, "It broke off."],
+		[(req) => void req.socket.destroy(), true, late],
+		[(_req, res) => void res.writeHead(200, { "content-length": "999" }).write('{"ok":true', () => res.destroy()), true, late],
+	];
+	let answer: Answer = json(200, done);
+	await withStandInNet((req, res) => answer(req, res), { "agency.example": ["93.184.216.34"] }, async ({ net, asked }) => {
+		const site = (host: string) => ({ secret: "a-secret-of-theirs", details: { url: `https://${host}` } });
+		for (const [next, sendsOn, reason] of cases) {
+			answer = next;
+			const out = await forwardToSite(site("agency.example"), "translate", { data: { text: "Hi" } }, net);
+			assert.deepEqual([out.sendsOn, out.body.reason], [sendsOn, reason]);
+		}
+		assert.deepEqual([asked[0].path, asked[0].body, asked[0].headers["x-ae-workflow-secret"], asked[0].headers["x-ae-forwarded"]], ["/api/highlevel-workflows/actions?action=translate", '{"data":{"text":"Hi"}}', "a-secret-of-theirs", "1"]);
+		// Nobody there, or an address of nobody's: it is not at work on it either.
+		for (const host of ["gone.example", "127.0.0.1"]) {
+			const out = await forwardToSite(site(host), "translate", {}, net);
+			assert.deepEqual([out.sendsOn, out.body], [false, { ok: false, branchId: "failed", reason: "Your Action Editor site could not be reached." }]);
+		}
+		assert.equal(asked.length, cases.length);
+	});
+});
+
+test("actions: a call that found no account to run in is in the list of runs and counts against no limit", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const month = new Date().toISOString();
+	const tables = (user_id: string | null) =>
+		fakeTables({
+			ghl_workflow_limits: [{ company_id: null, location_id: "loc1", user_id: null, monthly_runs: 1 }],
+			ghl_workflow_runs: [{ id: "r0", kind: "action", location_id: "loc1", user_id, status: "failed", created_at: month }],
+		});
+	const answer = async (user_id: string | null) => {
+		const out = await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: tables(user_id).client, locations, invoke: (async () => ({ status: 200, body: { result: { url: "https://f/a.mp4" } } })) as never, ...OWN });
+		return (out.body as { branchId: string }).branchId;
+	};
+	assert.deepEqual([await answer(null), await answer("u-paid")], ["done", "limit_reached"]);
+	const db = tables(null);
+	const nobody = async () => new Map([["loc1", { ...LOCATION, primaryUserId: null, userIds: new Set<string>() }]]);
+	const out = await handleActionCall("render_template", call({ templateId: "t1" }), { supabase: db.client, locations: nobody as never, ...OWN });
+	assert.match((out.body as { reason: string }).reason, /account is linked to this location/);
+	assert.deepEqual([db.tables.ghl_workflow_runs[1].status, db.tables.ghl_workflow_runs[1].user_id], ["failed", undefined]);
 });
 
 test("actions: translate runs once per language on the scope's key; a plan refusal mid-way is Limit reached", async () => {
@@ -1283,6 +1449,110 @@ test("resume: two servers at once send a step on once, also when one of them get
 	}
 });
 
+/** The row of a step that was answered at once, whose contact HighLevel holds. It is due. */
+const answered = (now: number, over: Record<string, unknown> = {}) => ({
+	id: "r1", key: "render_template", status: "limit", error: "The limit is reached.", job_id: null, resume_at: new Date(now - 1_000).toISOString(),
+	result: { data: { branches: [{ id: "uuid-limit", name: "Limit reached" }, { id: "uuid-done", name: "Done" }] }, fields: {} }, ...over,
+});
+
+test("resume: a step that was answered at once is sent on along the branch of its answer, when its time has come and once", async () => {
+	const { resumeAnsweredRuns } = await import("../integrations/highlevel-workflows/resume");
+	const now = Date.now();
+	const world = pausedWorld(now, [
+		answered(now),
+		answered(now, { id: "r2", status: "failed", error: "The template is gone", result: { data: {}, fields: { videoId: "v1" } } }),
+		answered(now, { id: "r3", status: "done", error: null, result: { ...answered(now).result, fields: { sourceId: "s1" }, charge: "c1" } }),
+		answered(now, { id: "r4", resume_at: new Date(now + 5_000).toISOString() }),
+		answered(now, { id: "r5", resume_at: null }),
+		{ id: "r6", job_id: "j1" },
+	], []);
+	const sent: Array<Record<string, unknown>> = [];
+	const post = (async (_url: string, body: Record<string, unknown>) => (sent.push(body), { ok: true, status: 200, error: "" })) as never;
+	assert.equal(await resumeAnsweredRuns(world.client, now, post), 3);
+	const extras = (branchId: string) => ({ stepId: "s1", branchId });
+	assert.deepEqual(sent, [
+		{ success: true, successMessage: "The limit is reached.", executionResponse: { ok: false, branchId: "uuid-limit", reason: "The limit is reached." }, extras: extras("uuid-limit") },
+		{ success: false, errorMessage: "The template is gone", executionResponse: { videoId: "v1", ok: false, branchId: "failed", reason: "The template is gone" }, extras: extras("failed") },
+		{ success: true, successMessage: "Done", executionResponse: { sourceId: "s1", ok: true, branchId: "uuid-done", reason: "" }, extras: extras("uuid-done") },
+	]);
+	const row = (id: string) => world.tables.ghl_workflow_runs.find((r) => r.id === id) as Record<string, unknown> & { result: Record<string, unknown> };
+	assert.deepEqual(["r1", "r2", "r3"].map((id) => [row(id).status, row(id).resume_at, row(id).result.resumedAs]), [["limit", null, "location"], ["failed", null, "location"], ["done", null, "location"]]);
+	assert.deepEqual([row("r3").result.charge, row("r6").status], ["c1", "paused"], "what the row said stays, and one that waits for its job does so");
+	assert.deepEqual([await resumeAnsweredRuns(world.client, now, post), await resumeAnsweredRuns(world.client, now + 60_000, post), sent.length], [0, 1, 4], "the one whose time had not come");
+	// One of them alone, as the server that answered it does.
+	const two = pausedWorld(now, [answered(now), answered(now, { id: "r2" })], []);
+	assert.equal(await resumeAnsweredRuns(two.client, now, post, now, "r2"), 1);
+	assert.deepEqual(two.tables.ghl_workflow_runs.map((r) => r.resume_at === null), [false, true]);
+});
+
+test("resume: a step answered at once that HighLevel did not take is sent again later, a few times; one it refused, or may have taken, is not", async () => {
+	const { resumeAnsweredRuns, RESUME_TRIES } = await import("../integrations/highlevel-workflows/resume");
+	const now = Date.now();
+	const at = (min: number) => now + min * 60_000;
+	const busy = { ok: false, status: 503, error: "HighLevel answered 503" };
+	const play = (answer: Record<string, unknown>) => {
+		const world = pausedWorld(now, [answered(now)], []);
+		let calls = 0;
+		const pass = async (when: number) => {
+			const before = calls;
+			await resumeAnsweredRuns(world.client, when, (async () => (calls++, answer)) as never);
+			return calls - before;
+		};
+		const row = world.tables.ghl_workflow_runs[0] as Record<string, unknown> & { result: Record<string, unknown> };
+		return { pass, row, answer };
+	};
+	const again = play({ ...busy });
+	assert.deepEqual([await again.pass(now), await again.pass(at(1)), await again.pass(at(3)), await again.pass(at(6)), await again.pass(at(8))], [1, 0, 1, 0, 1]);
+	assert.deepEqual([again.row.status, again.row.error, again.row.attempts, again.row.result.resumeError], ["limit", "The limit is reached.", 3, "HighLevel answered 503"]);
+	Object.assign(again.answer, { ok: true, status: 200, error: "" });
+	assert.equal(await again.pass(at(30)), 1);
+	assert.deepEqual([again.row.resume_at, again.row.result.resumeError, again.row.result.resumedAs], [null, undefined, "location"]);
+	const never = play(busy);
+	let tries = 0;
+	for (let hour = 0; hour < 24; hour++) tries += await never.pass(at(60 * hour));
+	assert.deepEqual([tries, never.row.resume_at], [RESUME_TRIES, null]);
+	for (const last of [{ ok: false, status: 422, error: "The contact is not here" }, { ok: false, status: 0, error: "timeout", timedOut: true }]) {
+		const once = play(last);
+		assert.deepEqual([await once.pass(now), await once.pass(at(600)), once.row.resume_at, once.row.result.resumeError], [1, 0, null, last.error]);
+	}
+});
+
+test("resume: a step answered at once is sent on once by two servers, and whichever answers of the database are lost", async (t) => {
+	const { resumeAnsweredRuns } = await import("../integrations/highlevel-workflows/resume");
+	t.mock.method(console, "warn", () => {});
+	// The waits before a write is sent again.
+	t.mock.method(globalThis, "setTimeout", ((then: () => void) => setImmediate(then)) as never);
+	const now = Date.now();
+	/** How often HighLevel was told, pass after pass, while `many` calls to the database from number `from` on get no answer. `did`: they are done all the same. */
+	const passes = async (servers: number, from: number, many: number, did: boolean) => {
+		const world = pausedWorld(now, [answered(now)], []);
+		const query = Object.getPrototypeOf(world.client.from("ghl_workflow_runs")) as { run: () => unknown };
+		const { run } = query;
+		let calls = 0;
+		const lossy = t.mock.method(query, "run", function (this: unknown) {
+			const lost = calls >= from && calls < from + many;
+			calls += 1;
+			const answer = lost && !did ? null : run.call(this);
+			return lost ? { data: null, error: { message: "TypeError: fetch failed" } } : answer;
+		});
+		let told = 0;
+		const post = (async () => (told++, { ok: true, status: 200, error: "" })) as never;
+		for (const min of [0, 5, 20, 60, 120, 300, 600]) await Promise.all(Array.from({ length: servers }, () => resumeAnsweredRuns(world.client, now + min * 60_000, post).catch(() => 0)));
+		lossy.mock.restore();
+		return { told, due: world.tables.ghl_workflow_runs[0].resume_at, calls };
+	};
+	for (const servers of [1, 2]) {
+		const plain = await passes(servers, 0, 0, true);
+		assert.deepEqual([plain.told, plain.due], [1, null]);
+		for (let from = 0; from < plain.calls; from++) {
+			for (const many of [1, 4]) for (const did of [true, false]) {
+				const { told, due } = await passes(servers, from, many, did);
+				assert.deepEqual([told, due], [1, null], `${servers} server(s), ${many} from call ${from} on, ${did ? "done" : "not done"}`);
+			}
+		}
+	}
+});
+
 test("resume: more waiting steps than one read takes do not keep a finished one from going on", async () => {
 	const { resumeFinishedRuns } = await import("../integrations/highlevel-workflows/resume");
 	const now = Date.now();
@@ -1395,7 +1665,7 @@ test("upkeep: a contact goes on while machines are still looked after, and a fai
 		const broken = slowMachines(() => new Promise((r) => setTimeout(r, 20)), "ghl_workflow_runs");
 		await runWorkflowUpkeep(broken.db);
 		assert.ok(broken.seen.machines, "the pass lasts until every part is over");
-		assert.match(said.join("\n"), /paused steps not read: the read broke off/);
+		assert.match(said.join("\n"), /held steps not read: the read broke off/);
 	} finally {
 		console.warn = warn;
 		globalThis.fetch = fetched;

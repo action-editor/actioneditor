@@ -144,6 +144,8 @@
 		"activityTranscribingVideo": "動画を文字起こし中",
 		"downloadWait": "ダウンロードについての回答を待っています…",
 		"loadingTranslationModel": "翻訳モデルを読み込み中…",
+		"translating": "翻訳中…",
+		"translatingLanguage": "翻訳中: {total} 言語中 {n} 番目…",
 		"findingClipIdeas": "クリップのアイデアを探しています",
 		"loadingWritingModel": "このマシンのプロセッサーで4B言語モデルを読み込み中（初回は約2.7 GB）…",
 		"readingFile": "ファイルを読み取り中…",

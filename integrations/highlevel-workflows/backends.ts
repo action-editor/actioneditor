@@ -393,3 +393,9 @@ function listOf(items: string[]): string {
 
 /** The header a forwarded call carries, so it is never forwarded again. */
 export const FORWARDED_HEADER = "x-ae-forwarded";
+
+/**
+ * On the answer of a site that sends the contact on itself, which HighLevel holds at the step although it has its answer
+ * (resume.ts). A site with older code does that only after a job, and does not say so.
+ */
+export const SENDS_ON_HEADER = "x-ae-sends-on";

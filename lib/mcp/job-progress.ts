@@ -6,6 +6,7 @@
  */
 
 import { isQwen38TextTool } from "@/lib/fleet/features";
+import { TRANSLATE_TOOL } from "@/lib/fleet/machine-translate";
 import { isVisionBoxTool } from "@/lib/fleet/pending-scan";
 
 /** A Street Interview piece that has landed: a drawn still, a chunk's voice or a line's clip, by url. */
@@ -485,6 +486,7 @@ export function jobProgressCaption(percent: number, stage: string | null): strin
 export function assignedJobMessage(tool: string | null | undefined): string {
 	if (tool && isQwen38TextTool(tool)) return "Editor box found — loading Qwen…";
 	if (tool && isVisionBoxTool(tool)) return "Vision box found — starting…";
+	if (tool === TRANSLATE_TOOL) return "Translating…";
 	return "GPU box found — starting Wan…";
 }
 

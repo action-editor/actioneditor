@@ -4,10 +4,24 @@
  */
 import { type FormEvent, type ReactNode, useEffect, useId, useRef, useState } from "react";
 import type { PaidAdminView } from "@/integrations/highlevel-workflows/paid-admin";
+import type { NotSold } from "@/integrations/highlevel-workflows/sale";
 import type { PaidWayState } from "@/lib/site/paid-runs";
 import { OTHER_WAYS, type PaidWay, type WayPrices } from "@/lib/site/paid-ways";
-import { type MinutePriceKey, microsFromUsd, parseWorkflowMeter, priceEnds, type WorkflowMeter, type WorkflowPrice, type WorkflowPriceKey, type WorkflowPrices, workflowUsd } from "@/lib/site/workflow-paid";
-import { PRICED_STEPS, type PricedStep, type WorkflowMeters, wholeRunParts, wholeRunPrice, workflowPriceLines, workflowRunPrices } from "@/lib/site/workflow-price-table";
+import { microsFromUsd, parseWorkflowMeter, priceEnds, type WorkflowMeter, type WorkflowPrice, type WorkflowPriceKey, type WorkflowPrices, workflowUsd } from "@/lib/site/workflow-paid";
+import {
+	type AiSteps,
+	PRICED_STEPS,
+	type PricedStep,
+	stepParts,
+	stepPriceKeys,
+	type WorkflowMeters,
+	WRITTEN_STEPS,
+	type WrittenStep,
+	wholeRunParts,
+	wholeRunPrice,
+	workflowPriceLines,
+	workflowRunPrices,
+} from "@/lib/site/workflow-price-table";
 import { amount, dollars, Field, type PaidActions, range, Section, useWork, when } from "@/src/screens/admin-paid-parts";
 import { CODE, INPUT, LINK, MUTED, PRIMARY, SECONDARY } from "@/src/screens/install-setup";
 
@@ -15,21 +29,34 @@ const PORTAL_APPS = "https://marketplace.gohighlevel.com/apps";
 
 // ── 1. Prices ───────────────────────────────────────────────────────────────
 
-const WITH_MACHINE = "Added to the machine's price, and offered only when that is set too.";
+/**
+ * What a step's price is called here, and the most that one run is. `byMinute`: what a minute is of, for a price that can be set by it.
+ * `own`: what is to be done before this site's own models write it.
+ */
+const PRICE_OF: Record<PricedStep, { label: string; hint?: string; byMinute?: string; own?: string }> = {
+	render: { label: "Render a template", byMinute: "Of the finished video. An image has no length, so it costs the lowest price." },
+	transcribe: { label: "Add a source and transcribe it", hint: "A recording of up to 2 hours.", byMinute: "Of the recording, which can be up to 2 hours long." },
+	voice: { label: "Narrate text", hint: "Up to 400 characters.", byMinute: "Of the finished audio. 400 characters, the most a step takes, are about half a minute." },
+	copy: { label: "Write a caption" },
+	clips: { label: "Generate clip ideas", hint: "Up to 10 ideas." },
+	translate: {
+		label: "Translate text, for each language",
+		hint: "Up to 5,000 characters.",
+		own: "First turn on Pause execution for “Translate text” in HighLevel's developer portal. Without it a contact goes on before its text is there, and the run is charged all the same.",
+	},
+};
 
-/** `byMinute`: what a minute is of, for the prices that can be set by it. */
-const PRICE_FIELDS: ReadonlyArray<{ key: Exclude<WorkflowPriceKey, MinutePriceKey>; label: string; hint?: string; byMinute?: undefined } | { key: MinutePriceKey; label: string; hint?: string; byMinute: string }> = [
-	{ key: "render", label: "Render a template", byMinute: "Of the finished video. An image has no length, so it costs the lowest price." },
-	{ key: "transcribe", label: "Add a source and transcribe it", hint: "A recording of up to 2 hours.", byMinute: "Of the recording, which can be up to 2 hours long." },
-	{ key: "voice", label: "Narrate text", hint: "Up to 400 characters.", byMinute: "Of the finished audio. 400 characters, the most a step takes, are about half a minute." },
-	{ key: "translateAi", label: "Translate text, for each language", hint: "Up to 5,000 characters. Written by the AI; it needs no machine." },
-	{ key: "copyMachine", label: "Write a caption: the machine" },
-	{ key: "copyAi", label: "Write a caption: the AI", hint: WITH_MACHINE },
-	{ key: "clipsMachine", label: "Generate clip ideas: the machine", hint: "Up to 10 ideas." },
-	{ key: "clipsAi", label: "Generate clip ideas: the AI", hint: WITH_MACHINE },
-];
+const isWritten = (step: PricedStep): step is WrittenStep => (WRITTEN_STEPS as readonly string[]).includes(step);
 
-/** The runs by name; the other ways sell them whole, on this site's machine and with its AI. */
+/** The prices a step has fields for, with their labels: one, or for a text that an AI account writes on a machine one for each of the two. */
+function priceFields(step: PricedStep, aiSteps: AiSteps): Array<{ key: WorkflowPriceKey; label: string }> {
+	const { label } = PRICE_OF[step];
+	const { machine, ai } = stepParts(step, aiSteps);
+	const [first, second] = machine && ai ? [`${label}: the machine`, `${label}: the AI account`] : [label, label];
+	return [...(machine ? [{ key: machine, label: first }] : []), ...(ai ? [{ key: ai, label: second }] : [])];
+}
+
+/** The runs by name; the other ways sell them whole, all of it this site's. */
 export const RUNS: Record<PricedStep, { name: string; unit?: string }> = {
 	render: { name: "Render a template" },
 	transcribe: { name: "Transcribe a source" },
@@ -84,9 +111,46 @@ function priceFrom(typed: TypedPrice, label: string): WorkflowPrice | undefined 
 	return { minute, least, most };
 }
 
-/** One price: an amount for each run or, where a run has a length, for each minute. */
-function PriceField({ field: { label, hint, byMinute }, typed, busy, onChange }: { field: (typeof PRICE_FIELDS)[number]; typed: TypedPrice; busy: boolean; onChange: (change: Partial<TypedPrice>) => void }) {
-	if (!byMinute) return <Field label={label} hint={hint} value={typed.amount} busy={busy} onChange={(value) => onChange({ amount: value })} />;
+/** The price of a step that a model writes: whose model, chosen beside it, and what the AI account's part adds when that writes on a machine. */
+function WrittenPrice({
+	step,
+	aiSteps,
+	shown,
+	busy,
+	onChange,
+	onWriter,
+}: {
+	step: WrittenStep;
+	aiSteps: AiSteps;
+	shown: (key: WorkflowPriceKey) => TypedPrice;
+	busy: boolean;
+	onChange: (key: WorkflowPriceKey, amount: string) => void;
+	onWriter: (byAccount: boolean) => void;
+}) {
+	const { label, hint, own } = PRICE_OF[step];
+	const [first, second] = priceFields(step, aiSteps);
+	const hints = [hint, aiSteps.includes(step) ? undefined : own].filter((line) => line !== undefined);
+	const writer = (
+		<select className={`${INPUT} w-52`} aria-label={`${label}: who writes it`} value={aiSteps.includes(step) ? "account" : "own"} disabled={busy} onChange={(e) => onWriter(e.target.value === "account")}>
+			<option value="own">by this site's own models</option>
+			<option value="account">by an AI account</option>
+		</select>
+	);
+	return (
+		<div className="flex flex-col gap-2">
+			<Field label={first.label} hint={hints.join(" ")} value={shown(first.key).amount} busy={busy} onChange={(value) => onChange(first.key, value)} after={writer} />
+			{second && (
+				<div className="pl-3">
+					<Field label={second.label} hint="Added to the machine's price, and offered only when that is set too." value={shown(second.key).amount} busy={busy} onChange={(value) => onChange(second.key, value)} />
+				</div>
+			)}
+		</div>
+	);
+}
+
+/** The price of a step that a machine does: an amount for each run or, where a run has a length, for each minute. */
+function PriceField({ step, typed, busy, onChange }: { step: PricedStep; typed: TypedPrice; busy: boolean; onChange: (change: Partial<TypedPrice>) => void }) {
+	const { label, hint, byMinute } = PRICE_OF[step];
 	const per = (
 		<select className={`${INPUT} w-40`} aria-label={`${label}: what the price is for`} value={typed.byMinute ? "minute" : "run"} disabled={busy} onChange={(e) => onChange({ byMinute: e.target.value === "minute" })}>
 			<option value="run">for each run</option>
@@ -112,23 +176,30 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 	/** The prices that were changed and not saved yet, each whole: its parts mean something only together. */
 	const [draft, setDraft] = useState<Partial<Record<WorkflowPriceKey, TypedPrice>>>({});
 	const [wayDraft, setWayDraft] = useState<WayDraft>({});
+	/** The steps whose writer was changed and not saved yet: true is an AI account. */
+	const [writers, setWriters] = useState<Partial<Record<WrittenStep, boolean>>>({});
+	const aiStepsNow = (saved: AiSteps) => WRITTEN_STEPS.filter((step) => writers[step] ?? saved.includes(step));
+	const aiSteps = aiStepsNow(view.aiSteps);
 	const shown = (key: WorkflowPriceKey) => draft[key] ?? typedPrice(prices?.[key]);
-	const runs = workflowRunPrices(prices);
+	const type = (key: WorkflowPriceKey, change: Partial<TypedPrice>) => setDraft((d) => ({ ...d, [key]: { ...(d[key] ?? typedPrice(prices?.[key])), ...change } }));
+	const runs = workflowRunPrices(prices, view.aiSteps);
 	const save = (e: FormEvent) => {
 		e.preventDefault();
 		void run(async () => {
 			// Only the prices that were changed are laid over those saved by now: another page may have changed the others since this one was read.
 			const now = await actions.reload();
 			const next: Partial<Record<WorkflowPriceKey, WorkflowPrice>> = { ...now.prices };
-			for (const { key, label } of PRICE_FIELDS) {
+			// What was typed for a writer that is not chosen any more has no field, and is not saved.
+			for (const { key, label } of PRICED_STEPS.flatMap((step) => priceFields(step, aiSteps))) {
 				const typed = draft[key];
 				if (!typed) continue;
 				const price = priceFrom(typed, label);
 				if (price === undefined) delete next[key];
 				else next[key] = price;
 			}
-			await actions.save({ workflowPaidPrices: Object.keys(next).length > 0 ? (next as WorkflowPrices) : null, workflowPaidWays: waysWith(wayDraft, now.ways) });
+			await actions.save({ workflowPaidPrices: Object.keys(next).length > 0 ? (next as WorkflowPrices) : null, workflowPaidAiSteps: aiStepsNow(now.aiSteps), workflowPaidWays: waysWith(wayDraft, now.ways) });
 			setDraft({});
+			setWriters({});
 			setWayDraft({});
 			return "Saved.";
 		});
@@ -136,16 +207,21 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 	return (
 		<Section title="1. Prices">
 			<p className={MUTED}>
-				In dollars, for one finished run, up to the limit under a field. A field left empty is not offered. A run that fails or finds nothing is free, but its machine and AI still cost this site money, so leave room for those in the prices.
+				In dollars, for one finished run, up to the limit under a field. A field left empty is not offered. A run that fails or finds nothing is free, but its machine and its AI account still cost this site money, so leave room for those in the prices.
 			</p>
 			<p className={MUTED}>
-				{new Intl.ListFormat("en").format(PRICE_FIELDS.filter((f) => f.byMinute).map((f) => f.label))} can have a price for each minute instead: not of the time a machine works, but of the video, audio or recording. Every second counts, up to a whole cent, and a run never costs less than its lowest price or more than its highest. Until it has finished, its highest price counts toward the agency's monthly limit.
+				{new Intl.ListFormat("en").format(WRITTEN_STEPS.map((step) => RUNS[step].name))} are written by this site's own open models, on the machine that does the run: they need no AI account, and each has one price. For each of them you can choose an AI account instead, which bills you for what it reads and writes.
+			</p>
+			<p className={MUTED}>
+				{new Intl.ListFormat("en").format(PRICED_STEPS.filter((step) => PRICE_OF[step].byMinute).map((step) => PRICE_OF[step].label))} can have a price for each minute instead: not of the time a machine works, but of the video, audio or recording. Every second counts, up to a whole cent, and a run never costs less than its lowest price or more than its highest. Until it has finished, its highest price counts toward the agency's monthly limit.
 			</p>
 			<form className="flex flex-col gap-3" onSubmit={save}>
 				<div className="grid gap-3 sm:grid-cols-2">
-					{PRICE_FIELDS.map((field) => (
-						<PriceField key={field.key} field={field} typed={shown(field.key)} busy={busy} onChange={(change) => setDraft((d) => ({ ...d, [field.key]: { ...(d[field.key] ?? typedPrice(prices?.[field.key])), ...change } }))} />
-					))}
+					{PRICED_STEPS.map((step) => {
+						if (isWritten(step)) return <WrittenPrice key={step} step={step} aiSteps={aiSteps} shown={shown} busy={busy} onChange={(key, value) => type(key, { amount: value })} onWriter={(byAccount) => setWriters((w) => ({ ...w, [step]: byAccount }))} />;
+						const [{ key }] = priceFields(step, aiSteps);
+						return <PriceField key={step} step={step} typed={shown(key)} busy={busy} onChange={(change) => type(key, change)} />;
+					})}
 				</div>
 				{OTHER_WAYS.map((way) => (
 					<OtherWay
@@ -153,7 +229,10 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 						way={way}
 						view={view}
 						actions={actions}
-						typed={Object.fromEntries(PRICE_FIELDS.map(({ key }) => [key, shown(key).byMinute ? null : microsFromUsd(shown(key).amount)]).filter(([, micros]) => micros !== null))}
+						sameAs={(step) => {
+							const keys = stepPriceKeys(step, aiSteps);
+							return wholeRunPrice(step, Object.fromEntries(keys.flatMap((key) => [[key, shown(key).byMinute ? null : microsFromUsd(shown(key).amount)]]).filter(([, micros]) => micros !== null)), aiSteps);
+						}}
 						draft={wayDraft}
 						busy={busy}
 						onChange={(step, change) => setWayDraft((d) => ({ ...d, [draftKey(way, step)]: { ...d[draftKey(way, step)], ...change } }))}
@@ -169,17 +248,26 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 			{runs.length > 0 && (
 				<p className="text-2">
 					At the saved prices one run costs {range(runs)}
-					{prices?.translateAi ? " (a translation: for each language)" : ""}.
+					{workflowPriceLines(prices, view.aiSteps).some((l) => l.step === "translate") ? " (a translation: for each language)" : ""}.
 				</p>
 			)}
 		</Section>
 	);
 }
 
-/** What of this site's a whole run needs, in words. */
-function wholeSiteParts(step: PricedStep): string {
-	const { machine, ai } = wholeRunParts(step);
-	return [machine && "machines", ai && "AI"].filter(Boolean).join(" and ");
+/** Why a run is not sold in another way, when that is for this site's owner to put right in step 4 or in the settings. */
+function notSold(step: PricedStep, not: NotSold | null | undefined, aiSteps: AiSteps): ReactNode {
+	if (not === "secret") {
+		return (
+			<>
+				it runs on this site's machines, which take such work only when <code className={CODE}>GHL_WORKFLOW_ACTION_SECRET</code> is set. The Webhooks tab says how to make it.
+			</>
+		);
+	}
+	if (not !== "house") return null;
+	const { machine, ai } = wholeRunParts(step, aiSteps);
+	const needs = [machine && "a machine account of this site", ai && "an AI account of this site with a model picked"].filter((part) => part !== false);
+	return `it needs ${needs.join(" and ")}, and none that can begin it now is used for these runs. Set it up in step 4.`;
 }
 
 /** Said while no run of a way is started for anybody, and the button that ends that. Nothing while runs are started. */
@@ -212,7 +300,7 @@ function OtherWay({
 	way,
 	view,
 	actions,
-	typed,
+	sameAs,
 	draft,
 	busy,
 	onChange,
@@ -220,8 +308,8 @@ function OtherWay({
 	way: PaidWay;
 	view: PaidAdminView;
 	actions: PaidActions;
-	/** HighLevel's prices for a whole run, as the fields above show them now. */
-	typed: WorkflowPrices;
+	/** HighLevel's price for a whole run, as the fields above show it now. */
+	sameAs: (step: PricedStep) => number | null;
 	draft: WayDraft;
 	busy: boolean;
 	onChange: (step: PricedStep, change: { sold?: boolean; price?: string }) => void;
@@ -267,20 +355,23 @@ function OtherWay({
 					(Keys tab).
 				</p>
 			)}
-			{way.runs
-				.filter((step) => shop?.runs[step]?.not === "house")
-				.map((step) => (
-					<p key={step} className="text-2 text-amber-12">
-						“{RUNS[step].name}” is not sold over {way.label} right now: it needs this site's {wholeSiteParts(step)}, and nothing that works is connected for that. Set it up in step 4.
-					</p>
-				))}
+			{way.runs.map((step) => {
+				const why = notSold(step, shop?.runs[step]?.not, view.aiSteps);
+				return (
+					why && (
+						<p key={step} className="text-2 text-amber-12">
+							“{RUNS[step].name}” is not sold over {way.label} right now: {why}
+						</p>
+					)
+				);
+			})}
 			{shop?.state && <TooManyLost way={way} state={shop.state} busy={opening.busy} open={open} />}
 			{opening.line}
 			{way.runs.map((step) => {
 				const { name, unit } = RUNS[step];
 				const changed = draft[draftKey(way, step)];
 				const own = saved?.[step];
-				const same = wholeRunPrice(step, typed);
+				const same = sameAs(step);
 				return (
 					<div key={step} className="flex flex-col gap-2">
 						<label className="flex items-start gap-2 text-2 font-medium">
@@ -420,7 +511,7 @@ function StepMeters({ view, actions, removing, remove, line }: { view: PaidAdmin
 			</p>
 			<div ref={list} className="flex flex-col gap-3 empty:hidden">
 				{shown.map((step) => {
-					const runs = workflowRunPrices(view.prices, step);
+					const runs = workflowRunPrices(view.prices, view.aiSteps, step);
 					return (
 						<div key={step} data-step={step} className="flex flex-col gap-2 rounded-md border border-gray-a5 p-3">
 							<h4 className="text-2 font-semibold">{RUNS[step].name}</h4>
@@ -466,8 +557,8 @@ function StepMeters({ view, actions, removing, remove, line }: { view: PaidAdmin
 export function Meters({ view, actions }: { view: PaidAdminView; actions: PaidActions }) {
 	const shared = useWork();
 	const single = useWork();
-	const others = workflowPriceLines(view.prices).filter((line) => !view.meters?.[line.step]);
-	const runs = [...new Set(others.flatMap((line) => workflowRunPrices(view.prices, line.step)))].sort((a, b) => a - b);
+	const others = workflowPriceLines(view.prices, view.aiSteps).filter((line) => !view.meters?.[line.step]);
+	const runs = [...new Set(others.flatMap((line) => workflowRunPrices(view.prices, view.aiSteps, line.step)))].sort((a, b) => a - b);
 	const remove = (step: PricedStep | null) =>
 		void (step ? single : shared).run(
 			async () => {

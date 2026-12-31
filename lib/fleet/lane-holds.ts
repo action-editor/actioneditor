@@ -36,15 +36,19 @@ export const LANE_FAILS_TO_HOLD = 3;
 /** How long a kind of work is kept from a person's own machine, or a HighLevel workflow machine, that got stuck on it. */
 export const OWN_MACHINE_HOLD_MS = 30 * 60_000;
 
+/** The job's own text or file is at fault, and every machine would say so: translate-local.mjs, lib/clip/ideas-run.ts. */
+const NOTHING_TO_WORK_WITH = /Translation came back empty|This file has no speech\b/;
+
 /**
  * Whether a failed job says something about the machine. A publish does not: the page asked for a
  * code file the site had not finished serving, or the page reloaded onto the new site mid-job. Three
- * of those in a row held a person's own Space off its clip ideas (2026-12-22).
+ * of those in a row held a person's own Space off its clip ideas (2026-12-22). Nor does a job that
+ * had nothing to work with: a machine that serves many customers would be kept from all of them.
  */
 export function failureCountsAgainstMachine(error: string | null | undefined): boolean {
 	if (!error) return true;
 	if (isStaleDeployError(new Error(error))) return false;
-	return !/execution context was destroyed/i.test(error);
+	return !/execution context was destroyed/i.test(error) && !NOTHING_TO_WORK_WITH.test(error);
 }
 
 export type HoldReason = "stalled" | "step_stuck" | "failed_in_a_row";

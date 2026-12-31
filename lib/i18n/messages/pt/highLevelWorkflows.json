@@ -100,6 +100,7 @@
 	"paidIntro": "Uma etapa do workflow também pode rodar nas máquinas e na IA do próprio {site}, por um preço para cada execução concluída. A HighLevel cobra da carteira que paga por esta localização. Uma execução que falha ou não encontra nada não é cobrada.",
 	"paidChoose": "Uma etapa só roda assim quando você escolhe isso na própria etapa: {site}'s machines em Where it runs, ou {site}'s AI em AI key. Automatic nunca é uma execução paga.",
 	"paidBoth": "{steps}: {site}'s AI também precisa de {site}'s machines, então escolha os dois.",
+	"paidOwn": "{steps}: {site}'s AI está incluída no preço de {site}'s machines. A etapa a usa quando você a escolhe em AI key, ou quando não há nenhuma chave de IA sua conectada.",
 	"paidChooseMachine": "Uma etapa só roda assim quando você escolhe {site}'s machines no campo Where it runs da etapa. Automatic nunca é uma execução paga.",
 	"paidChooseAi": "No momento, só a tradução pode rodar assim, quando você escolhe {site}'s AI no campo AI key da etapa. Automatic nunca é uma execução paga.",
 	"paidNothingNow": "No momento, o {site} não tem máquinas nem IA prontas para execuções pagas, então uma etapa que escolhe uma segue Limit reached.",

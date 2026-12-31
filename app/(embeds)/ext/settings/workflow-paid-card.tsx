@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useSiteTexts } from "@/lib/i18n/use-site-texts";
 import { MICROS_PER_USD, type WorkflowPrices } from "@/lib/site/workflow-paid";
-import { pricedSteps, type WorkflowPriceLine, workflowPriceLines } from "@/lib/site/workflow-price-table";
+import { type AiSteps, pricedSteps, type WorkflowPriceLine, workflowPriceLines } from "@/lib/site/workflow-price-table";
 import { openExternalUrl } from "@/packages/actioneditor-editor/editor/open-external-url";
 import { box, button, input, link, muted, row, type Sent } from "./workflow-backends-card";
 
@@ -18,8 +18,8 @@ export interface PaidView {
 	here: boolean | null;
 	/** The public price page. */
 	pricesUrl: string;
-	/** What the site has to offer now, the kinds of work it covers, and the actions that take its AI only together with its machines. */
-	offers: { machine: boolean; ai: boolean; kinds: string[]; both?: string[] };
+	/** What the site has to offer now, the kinds of work it covers, the actions that take its AI only together with its machines, and those that need no AI key there. */
+	offers: { machine: boolean; ai: boolean; kinds: string[]; both?: string[]; own?: string[] };
 	/** For the agency's admins only, in millionths of a US dollar. */
 	money?: {
 		/** The most all the agency's locations together may spend in a calendar month (UTC); null: none is saved, so nothing is on. */
@@ -28,6 +28,8 @@ export interface PaidView {
 		/** Charges that have not gone through, of whatever month. */
 		owedMicros: number;
 		prices: WorkflowPrices;
+		/** The steps that an AI account of the site's writes. */
+		aiSteps: AiSteps;
 	};
 }
 
@@ -81,8 +83,10 @@ export function WorkflowPaidCard({
 	const agency = agencyDraft ?? (paid.agencyOn ? "on" : "off");
 	const cap = capDraft ?? (money?.capMicros ? String(money.capMicros / MICROS_PER_USD) : "");
 	const here = hereDraft ?? (paid.here === null ? "" : paid.here ? "on" : "off");
-	const both = pricedSteps(offers.both ?? []).map((step) => t(`paidPrice_${step}`));
-	const prices = workflowPriceLines(money?.prices ?? null);
+	const named = (actions: string[] = []) => pricedSteps(actions).map((step) => t(`paidPrice_${step}`));
+	const both = named(offers.both);
+	const own = named(offers.own);
+	const prices = workflowPriceLines(money?.prices ?? null, money?.aiSteps ?? []);
 	const usd = (micros: number) => format.number(micros / MICROS_PER_USD, { style: "currency", currency: "USD", maximumFractionDigits: 6 });
 	const costs = ({ machine, ai }: WorkflowPriceLine) => {
 		if (machine !== null && typeof machine !== "number") return t("paidPriceMinute", { price: usd(machine.minute), least: usd(machine.least), most: usd(machine.most) });
@@ -138,6 +142,7 @@ export function WorkflowPaidCard({
 				{offers.machine && offers.ai ? t("paidChoose") : offers.machine ? t("paidChooseMachine") : offers.ai ? t("paidChooseAi") : t("paidNothingNow")}
 			</p>
 			{both.length > 0 && <p style={muted}>{t("paidBoth", { steps: format.list(both) })}</p>}
+			{own.length > 0 && <p style={muted}>{t("paidOwn", { steps: format.list(own) })}</p>}
 			<p style={muted}>
 				<a
 					style={link}

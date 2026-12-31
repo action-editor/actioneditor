@@ -10,6 +10,7 @@ import assert from "node:assert/strict";
 import { generateKeyPairSync, randomUUID } from "node:crypto";
 import { beforeEach, test } from "node:test";
 import { z } from "zod";
+import type { WrittenStep } from "../lib/site/workflow-price-table";
 import { fakeRest } from "./helpers/fake-rest";
 import { fakeTables } from "./helpers/fake-tables";
 import { paidRun, playPaidRuns } from "./helpers/paid-runs-db";
@@ -26,7 +27,7 @@ const PAYMENT_KEYS = {
 		publicKey.export({ format: "der", type: "spki" }).subarray(-32),
 	]).toString("base64"),
 };
-Object.assign(process.env, PAYMENT_KEYS, { PUBLIC_APP_URL: "https://shop.example", PUBLIC_SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service-key-for-tests", WORKER_TOKEN_SECRET: "worker-secret-for-tests" });
+Object.assign(process.env, PAYMENT_KEYS, { PUBLIC_APP_URL: "https://shop.example", PUBLIC_SUPABASE_URL: TEST_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: "service-key-for-tests", WORKER_TOKEN_SECRET: "worker-secret-for-tests", GHL_WORKFLOW_ACTION_SECRET: "workflow-secret-for-tests" });
 delete process.env.BASE_URL;
 
 type Row = Record<string, unknown>;
@@ -39,7 +40,13 @@ let settle: () => Response = () => Response.json({});
 globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
 	const url = String(input instanceof Request ? input.url : input);
 	// The shop's own handler makes its own client. Of the settings, fake-rest does not know the filters.
-	if (url.startsWith(TEST_SUPABASE_URL)) return /\/(site_settings|access_products)\?/.test(url) ? Response.json([]) : fakeRest(db, new Request(input, init));
+	if (url.startsWith(TEST_SUPABASE_URL)) {
+		if (/\/(site_settings|access_products)\?/.test(url)) return Response.json([]);
+		const answer = await fakeRest(db, new Request(input, init));
+		if (init?.method === "POST" && new URL(url).pathname.endsWith("/mcp_jobs")) machineDoes(db.tables.mcp_jobs.at(-1) as Row);
+		return answer;
+	}
+	if (url.startsWith("https://rented.example/")) return new Response("", { status: 503 });
 	assert.match(url, /^https:\/\/api\.cdp\.coinbase\.com\/platform\/v2\/x402\/(supported|verify|settle)$/, `nothing else is called: ${url}`);
 	const what = url.slice(url.lastIndexOf("/") + 1);
 	if (what === "supported") return Response.json({ kinds: [{ x402Version: 2, scheme: "exact", network: "eip155:8453" }], extensions: [], signers: {} });
@@ -59,8 +66,10 @@ const { DEFAULT_MODEL_DETAIL } = await import("../lib/llm/own-keys/workflow-mode
 const connected = (provider: string, details: Row = {}): Row => ({ company_id: "house", location_id: null, key_id: "", provider, status: "ok", secret_sealed: "sealed", details });
 const AI = connected("anthropic", { [DEFAULT_MODEL_DETAIL]: "claude-haiku-9" });
 const MACHINES = connected("clore");
+/** One of the rented machines, up. */
+const RENTED = (): Row => ({ instance_id: "wf-clore-c-house-editor-a", provider: "clore", status: "ready", enabled: true, max_contexts: 1, contexts: 0, gpu_mode: "idle", image_family: "browser-editor", control_url: "https://rented.example", control_token: "machine-token", last_seen_at: new Date().toISOString(), rented_at: new Date().toISOString() });
 
-const db = fakeTables({ paid_runs: [], ghl_workflow_backends: [] });
+const db = fakeTables({ paid_runs: [], ghl_workflow_backends: [], worker_instances: [], mcp_jobs: [] });
 const rows = () => db.tables.paid_runs;
 playPaidRuns(db);
 const { hold_paid_run: hold } = db.rpc;
@@ -71,7 +80,9 @@ db.rpc.hold_paid_run = (a: Row) => {
 };
 /** Called whenever the shop turns to its database. One that throws: the database is away. */
 let atDatabase: () => void = () => {};
-let translated: (languages: readonly string[]) => Promise<{ results: Array<{ language: string; text: string }> } | { refusal: string; aiDown?: true }>;
+/** What this site's machine does with a job, right when it comes. */
+let machineDoes: (job: Row) => void = () => {};
+let translated: (languages: readonly string[]) => Promise<{ results: Array<{ language: string; text: string }> } | { refusal: string; countsFor?: "nobody" }>;
 
 const { createRouter, routerConfigFromEnv } = await import("@agentcash/router");
 const { RUN_ROUTES } = await import("../integrations/agentcash/runs");
@@ -126,10 +137,12 @@ const deps = {
 registerRunRoutes(router, deps);
 
 const PRICES = { translateAi: 20_000 };
+/** An AI account translates. Unless that is set, this site's own models do. */
+const ACCOUNT = { workflowPaidAiSteps: ["translate"] as WrittenStep[] };
 /** What is sold, by the owner's settings. What was read of the database a moment ago is forgotten. */
-const sell = (translate: number | null | undefined, prices: Record<string, number> | null = PRICES, others: Row = {}) => {
+const sell = (translate: number | null | undefined, prices: Record<string, number> | null = PRICES, others: Row = {}, aiSteps: WrittenStep[] = ACCOUNT.workflowPaidAiSteps) => {
 	forgetWaySales();
-	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaidPrices: prices, workflowPaidWays: { x402: { ...(translate === undefined ? {} : { translate }), ...others } } });
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaidAiSteps: aiSteps, workflowPaidPrices: prices, workflowPaidWays: { x402: { ...(translate === undefined ? {} : { translate }), ...others } } });
 };
 
 /** A request as routes/agent.ts passes it on. A body that is a string is sent as it is. */
@@ -157,7 +170,7 @@ function signed(accepted: unknown, number = ++nonce, from = WALLET): string {
 	const authorization = { from, to: PAYEE, value: "1", validAfter: "0", validBefore: "9999999999", nonce: `0x${String(number).padStart(64, "0")}` };
 	return Buffer.from(JSON.stringify({ x402Version: 2, accepted, payload: { signature: "0x01", authorization } })).toString("base64");
 }
-const TEXT = { text: "Hello", languages: ["es", "fr"] };
+const TEXT = { text: "Hello", source: "en", languages: ["es", "fr"] };
 const order = async (body: unknown = TEXT) => ask(body, signed(await quoted(body)));
 const errorOf = async (res: Response) => String((await res.json()).error);
 /** Runs of these buyers, as the database has them. */
@@ -169,6 +182,8 @@ beforeEach(() => {
 	events = [];
 	rows().length = 0;
 	db.tables.ghl_workflow_backends.splice(0, 9, AI);
+	db.tables.worker_instances.length = 0;
+	db.tables.mcp_jobs.length = 0;
 	atDatabase = () => {};
 	verify = (payer) => Response.json({ isValid: true, payer });
 	settle = paid;
@@ -195,7 +210,19 @@ test("what is not sold, or asks for more than it may, is refused before a paymen
 	}
 	sell(null);
 	const payment = signed(await quoted(TEXT));
-	for (const wrong of [{}, "not json", { text: " ", languages: ["es"] }, { text: "x".repeat(5_001), languages: ["es"] }, { text: "Hello", languages: [] }, { text: "Hello", languages: ["xx"] }]) {
+	for (const wrong of [
+		{},
+		"not json",
+		{ ...TEXT, text: " " },
+		{ ...TEXT, text: "x".repeat(5_001), languages: ["es"] },
+		{ ...TEXT, languages: [] },
+		{ ...TEXT, languages: ["xx"] },
+		{ ...TEXT, source: "xx" },
+		// Nothing is left to be made, or it is too much in all, or its language cannot be told.
+		{ ...TEXT, languages: ["en"] },
+		{ ...TEXT, text: "x".repeat(2_501) },
+		{ text: "Nike Air Max", languages: ["es"] },
+	]) {
 		for (const paying of [undefined, payment]) {
 			const res = await ask(wrong, paying);
 			assert.equal(res.status, 400, `${JSON.stringify(wrong).slice(0, 60)}${paying ? ", paid" : ""}`);
@@ -265,7 +292,7 @@ test("a translation that gave nothing is not paid for", async () => {
 });
 
 test("a run counts as lost when the AI wrote for it, and for nobody when the AI's service did not work", async () => {
-	for (const [asked, ran, countsFor, aiDown] of [
+	for (const [asked, ran, countsFor, ours] of [
 		[{}, false, "all"],
 		[{ ai_output: 40 }, true, "all"],
 		// The end of a question to the AI was not written down.
@@ -274,7 +301,7 @@ test("a run counts as lost when the AI wrote for it, and for nobody when the AI'
 	] as const) {
 		translated = async () => {
 			Object.assign(rows().at(-1) as Row, asked);
-			return { refusal: "Nothing.", ...(aiDown && { aiDown }) };
+			return { refusal: "Nothing.", ...(ours && { countsFor: "nobody" as const }) };
 		};
 		await order();
 		const row = rows().at(-1) as Row;
@@ -392,6 +419,35 @@ test("nobody is charged who has gone: the run is let go, and counts as one that 
 		};
 	});
 	assert.deepEqual(gone, [408, ["verify 40000"], []]);
+});
+
+test("a host that drops the work of a buyer who hangs up is given the run at that moment, so it is let go in order", async (t) => {
+	const kept: Array<Promise<unknown>> = [];
+	const scope = Symbol.for("@vercel/request-context");
+	const globals = globalThis as Record<symbol, unknown>;
+	globals[scope] = { get: () => ({ waitUntil: (work: Promise<unknown>) => void kept.push(work) }) };
+	t.after(() => void delete globals[scope]);
+	assert.equal((await order()).status, 200);
+	assert.equal(kept.length, 0, "a buyer who waits needs nothing of the kind");
+	rows().length = 0;
+	const line = new AbortController();
+	let stopped = () => {};
+	const machine = new Promise<{ refusal: string }>((over) => {
+		stopped = () => over({ refusal: "The buyer's connection ended before the translation was there." });
+	});
+	translated = () => machine;
+	const payment = signed(await quoted(TEXT));
+	const answer = ask(TEXT, payment, { signal: line.signal });
+	while (rows().length === 0) await new Promise((next) => setImmediate(next));
+	assert.equal(kept.length, 0);
+	// From here on the host lets nothing go on but what it was given.
+	line.abort();
+	assert.equal(kept.length, 1);
+	stopped();
+	await kept[0];
+	assert.deepEqual(rows().map((r) => [r.status, r.error]), [["released", "The buyer's connection ended before the translation was there."]]);
+	await answer;
+	assert.equal((await (await ask(TEXT, payment)).json()).payment, "not_collected", "asked again, it is told so at once");
 });
 
 test("one payment pays for one run, however often and in whatever spelling it is sent", async () => {
@@ -664,7 +720,7 @@ test("the shop's documents name this site's address and today's price, and no ru
 	assert.deepEqual(sold.openapi.servers, [{ url: "https://shop.example" }]);
 	const groups = (docs: typeof sold) => docs.openapi.tags.map((t: { name: string }) => t.name);
 	assert.deepEqual(groups(sold), ["Checkout", "Health", "Runs", "Shotstack"]);
-	assert.deepEqual(sold.openapi.paths[TRANSLATE].post["x-payment-info"].price, { mode: "dynamic", currency: "USD", min: "0.02", max: "0.16" });
+	assert.deepEqual(sold.openapi.paths[TRANSLATE].post["x-payment-info"].price, { mode: "dynamic", currency: "USD", min: "0.02", max: "0.14" }, "a text is made in seven languages at most: not in its own");
 	assert.ok(sold.known.resources.includes(`https://shop.example${TRANSLATE}`));
 	assert.ok(sold.known.resources.every((r: string) => r.startsWith("https://shop.example/")));
 	for (const text of [sold.llms, sold.openapi.info["x-guidance"], sold.known.instructions]) assert.match(text, /POST \/api\/agent\/runs\/translate .* for \$0\.02 USDC a language/);
@@ -707,13 +763,70 @@ test("a document that was made for one reader is given to the next one as text",
 	}
 });
 
+test("the text's own language is given back as it was and is not paid for, and what an order may be is said before anything is signed", async () => {
+	const said = async (order: Row) => {
+		const res = await ask(order);
+		return res.status === 402 ? quoteOf(res).amount : errorOf(res);
+	};
+	const english = "Watch how we fix a leaking tap in ten minutes, step by step.";
+	assert.equal(await said({ text: english, languages: ["en", "es", "fr"] }), "40000", "its language is found");
+	assert.equal(await said({ text: "Nike Air Max", languages: ["es"] }), "source: Which language the text is in could not be told for certain. Name it here.");
+	assert.equal(await said({ text: "Nike Air Max", source: "en", languages: ["es"] }), "20000");
+	assert.equal(await said({ text: "👍 https://example.com", source: "en", languages: ["es"] }), "text: There is no word in this text to translate.");
+	assert.equal(await said({ text: english, languages: ["en"] }), "languages: The text is in this language already. Name another one.");
+	const long = "x".repeat(1_700);
+	assert.equal(await said({ text: long, source: "en", languages: ["es", "fr", "en"] }), "40000", "3,400 characters are to be made");
+	assert.equal(await said({ text: long, source: "en", languages: ["es", "fr", "it"] }), "text: This is 1,700 characters into 3 languages, and one order takes 5,000 characters in all. Order fewer languages at once.");
+});
+
+test("this site's own models translate on its machine: one price, no AI account, and the text is kept nowhere", async (t) => {
+	t.mock.method(console, "warn", () => {});
+	const shop = await import("../integrations/agentcash/routes/agent");
+	const own = (over: Row = {}) => {
+		sell(null, { translateMachine: 10_000 }, over, []);
+		db.tables.ghl_workflow_backends.splice(0, 9, MACHINES);
+	};
+	own();
+	const TRANSLATE = "https://shop.example/api/agent/runs/translate";
+	const post = (body: unknown, payment?: string) => shop.POST(new Request(TRANSLATE, { method: "POST", headers: { "content-type": "application/json", ...(payment ? { "payment-signature": payment } : {}) }, body: JSON.stringify(body) }));
+	const order = { text: "Good morning", source: "en", languages: ["fr", "en", "es"] };
+	assert.equal((await post(order)).status, 503, "nothing of it is up, and nothing is rented for a buyer who waits");
+	db.tables.worker_instances.push(RENTED());
+	forgetWaySales();
+	const quote = quoteOf(await post(order));
+	assert.equal(quote.amount, "20000", "two languages, a cent each");
+	const made = [{ language: "es", text: "Buenos días" }, { language: "fr", text: "Bonjour" }];
+	const seen: Row[] = [];
+	machineDoes = (job) => {
+		seen.push({ ...job });
+		assert.equal(rows().at(-1)?.job_id, job.id, "the run names its job before there is one");
+		Object.assign(job, { status: "done", started_at: new Date().toISOString(), result: { results: made } });
+	};
+	const res = await post(order, signed(quote));
+	const [row] = rows();
+	assert.deepEqual([res.status, await res.json()], [200, { runId: row.id, results: [made[1], { language: "en", text: "Good morning" }, made[0]] }]);
+	assert.deepEqual([seen.map((j) => [j.id, j.user_id, j.tool, (j.args as Row).languages]), db.tables.mcp_jobs], [[[row.id, row.id, "translate", ["fr", "es"]]], []]);
+	assert.deepEqual([row.machine, row.ai, row.machine_on, row.ai_on, row.unit_micros, row.units, row.status, row.ran, row.job_id], [true, false, "clore", null, 10_000, 2, "charged", true, null]);
+	assert.deepEqual(events, ["verify 20000", "held", "settle 20000"], "no AI account is asked");
+	// The machine could not do it: nothing is paid, and that run counts as lost.
+	machineDoes = (job) => void Object.assign(job, { status: "error", started_at: new Date().toISOString(), attempts: 9, error: "The text could not be translated." });
+	const failed = await post(order, signed(quote));
+	assert.deepEqual([failed.status, await errorOf(failed)], [503, "The text could not be translated. Nothing was charged."]);
+	assert.deepEqual([rows()[1].status, rows()[1].ran, rows()[1].counts_for], ["released", true, "all"]);
+	assert.equal(events.filter((e) => e.startsWith("settle")).length, 1);
+	machineDoes = () => {};
+	// The AI's price alone sells nothing while the site's own models write.
+	sell(null, PRICES, {}, []);
+	assert.equal((await post(order)).status, 404);
+});
+
 test("a run is made with the accounts that its owner keeps for this way of selling", async (t) => {
 	t.mock.method(console, "warn", () => {});
 	const [translate] = RUN_ROUTES;
 	/** What a run answers when the only AI account is kept for one way. */
 	const made = async (way: string) => {
-		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaidPrices: PRICES, workflowPaidAccounts: { rules: { anthropic: { ways: [way] } } } });
-		return ((await translate.make(db.client, "run-1", translate.order.parse(TEXT))) as { refusal: string }).refusal;
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, ...ACCOUNT, workflowPaidPrices: PRICES, workflowPaidAccounts: { rules: { anthropic: { ways: [way] } } } });
+		return ((await translate.make(db.client, "run-1", translate.order.parse(TEXT), new AbortController().signal)) as { refusal: string }).refusal;
 	};
 	const [not, asked] = [await made("highlevel"), await made("x402")];
 	assert.notEqual(not, asked);
@@ -747,11 +860,16 @@ test("a run that is added to the list is quoted, described, sold and written dow
 	forgetWaySales();
 	assert.equal((await post("")).status, 503, "the machines cost this month's cap already");
 	db.tables.ghl_workflow_backends.splice(1, 1, MACHINES);
-	const secret = process.env.WORKER_TOKEN_SECRET;
-	delete process.env.WORKER_TOKEN_SECRET;
 	forgetWaySales();
-	assert.equal((await post("")).status, 503, "no machine could sign in at this site");
-	process.env.WORKER_TOKEN_SECRET = secret;
+	assert.equal((await post("")).status, 503, "none of them is up, and none is rented for a buyer who waits for the answer");
+	db.tables.worker_instances.push(RENTED());
+	for (const [name, why] of [["WORKER_TOKEN_SECRET", "no machine could sign in at this site"], ["GHL_WORKFLOW_ACTION_SECRET", "no machine would be given such a job"]] as const) {
+		const secret = process.env[name];
+		delete process.env[name];
+		forgetWaySales();
+		assert.equal((await post("")).status, 503, why);
+		process.env[name] = secret;
+	}
 	forgetWaySales();
 	assert.equal(quoteOf(await post("")).amount, "1000", "no body: one word");
 	assert.equal((await post('{"words":11}')).status, 400);

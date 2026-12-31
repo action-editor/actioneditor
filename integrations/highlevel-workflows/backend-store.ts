@@ -27,12 +27,13 @@ import { defaultModelOf } from "@/lib/llm/own-keys/default-model";
 import { missingForMachines, noMachinesYet } from "@/lib/fleet/own-cloud";
 import { keyedScopeId, splitKeyedScopeId, WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
 import { ownKeyProvider } from "@/lib/llm/own-keys/providers";
-import { PublicUrlRefused, requestPublicUrl } from "@/lib/rss/public-url";
+import { type PublicRequestDeps, PublicUrlRefused, requestPublicUrl } from "@/lib/rss/public-url";
 import { accountRef } from "@/lib/site/paid-accounts";
 import { HIGHLEVEL_WAY } from "@/lib/site/paid-ways";
 import { refreshSiteSettings, siteSettings, siteSettingsLoaded } from "@/lib/site/settings";
 import type { WorkflowPriceKey } from "@/lib/site/workflow-paid";
-import { type BackendProvider, type BackendRow, FORWARDED_HEADER, MACHINE_PROVIDERS } from "./backends";
+import { type BackendProvider, type BackendRow, FORWARDED_HEADER, MACHINE_PROVIDERS, SENDS_ON_HEADER } from "./backends";
+import { text } from "./logic";
 import { WORKFLOW_SECRET_HEADER_NAME } from "./modules";
 import { HOUSE_AI, type House, type HouseRow, houseAccounts, houseOf, PAID_AI_LOST_ANSWER, spendMonthOf } from "./paid";
 import { beginAiCall, endAiCall, noteAiAccount, paidAccountLoad } from "./paid-store";
@@ -539,31 +540,55 @@ export async function backendSecret(
 	return { secret: await openRowSecret(supabase, row), details: row.details ?? {} };
 }
 
+/** What a site's host answers when it broke off, or waited too long: the site may be at work on the call all the same. */
+const BROKE_OFF = new Set([500, 502, 504, 520, 524]);
+
 /**
- * Send an action call on to the scope's own Action Editor site (W6) and give
- * back its answer as it is. The site runs it on its own backends.
+ * Send an action call on to the scope's own Action Editor site (W6) and give back its answer as it is. The site runs it
+ * on its own backends.
+ *
+ * `sendsOn`: that site sends the contact on, if HighLevel holds it at the step. It does so when the step's job has ended,
+ * and after an answer given at once when it says that it will (SENDS_ON_HEADER). One that never got the call does not.
+ * One that got it and gave no answer may be at work on it, so it is left to do so: a contact sent on from here as failed
+ * would be sent on again from there.
  */
 export async function forwardToSite(
 	site: { secret: string; details: Record<string, string> },
 	key: string,
 	body: unknown,
-): Promise<{ status: number; body: Record<string, unknown> }> {
+	deps: PublicRequestDeps = {},
+): Promise<{ status: number; body: Record<string, unknown>; sendsOn: boolean }> {
 	const base = site.details.url;
-	const failed = (reason: string) => ({ status: 200, body: { ok: false, branchId: "failed", reason } });
+	const failed = (reason: string, sendsOn = false) => ({ status: 200, body: { ok: false, branchId: "failed", reason }, sendsOn });
 	if (!base) return failed("Your Action Editor site's address is missing; connect it again.");
+	let out = false;
 	try {
 		const res = await requestPublicUrl(`${base}/api/highlevel-workflows/actions?action=${encodeURIComponent(key)}`, {
 			method: "POST",
 			headers: { "content-type": "application/json", [WORKFLOW_SECRET_HEADER_NAME]: site.secret, [FORWARDED_HEADER]: "1" },
 			body: JSON.stringify(body ?? {}),
 			signal: AbortSignal.timeout(FORWARD_TIMEOUT_MS),
-		});
-		const answer = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+			onOpen: () => {
+				out = true;
+			},
+		}, deps);
+		const answer = readAnswer(await res.text());
 		if (res.status === 401) return failed("Your Action Editor site refused the call: its workflow secret changed. Connect it again.");
-		if (!answer || typeof answer !== "object") return failed(`Your Action Editor site answered ${res.status} without a reply.`);
-		return { status: res.status, body: answer };
+		// Every answer to a step names its branch.
+		if (typeof answer.branchId !== "string") return failed(text(answer.error) || `Your Action Editor site answered ${res.status} without a reply.`, BROKE_OFF.has(res.status));
+		return { status: res.status, body: answer, sendsOn: answer.status === "running" || res.headers.get(SENDS_ON_HEADER) === "1" };
 	} catch {
-		return failed("Your Action Editor site did not answer in time.");
+		return failed(out ? "Your Action Editor site did not answer in time." : "Your Action Editor site could not be reached.", out);
+	}
+}
+
+/** What such a site said; nothing when it is no answer of ours, such as its host's error page. */
+function readAnswer(said: string): Record<string, unknown> {
+	try {
+		const answer: unknown = JSON.parse(said);
+		return answer && typeof answer === "object" ? (answer as Record<string, unknown>) : {};
+	} catch {
+		return {};
 	}
 }
 

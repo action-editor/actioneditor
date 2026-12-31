@@ -264,7 +264,8 @@ const PAID_ADMIN: PaidAdminView = {
 	on: true,
 	meter: { id: "meter-1234567", minMicros: 10_000, maxMicros: 100_000 },
 	meters: { render: { id: "meter-7654321", minMicros: 10_000, maxMicros: 1_000_000 } },
-	prices: { render: { minute: 100_000, least: 50_000, most: 2_000_000 }, copyMachine: 60_000, copyAi: 140_000, translateAi: 20_000 },
+	prices: { render: { minute: 100_000, least: 50_000, most: 2_000_000 }, copyMachine: 60_000, copyAi: 140_000, clipsMachine: 100_000, translateMachine: 20_000 },
+	aiSteps: ["copy"],
 	ways: { x402: { translate: 35_000 } },
 	shops: [
 		{

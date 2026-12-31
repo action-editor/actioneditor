@@ -48,7 +48,8 @@ import { uploadJobArtifact, stillCacheClient } from "./artifact-upload.mjs";
  * 2026-11-04, whose upload link had expired after 31 minutes).
  */
 import { sceneResult, uploadRefused } from "./scene-result.mjs";
-import { cancelJob, jobSignal, runWithJobCancel } from "./job-cancel.mjs";
+import { cancelJob, jobSignal, runWithJobCancel, throwIfJobCancelled } from "./job-cancel.mjs";
+import { runTranslateJob, TRANSLATE_JOB_TOOL } from "./translate-box.mjs";
 import {
 	bakeSetCuboid,
 	bakePictures,
@@ -227,6 +228,8 @@ async function pendingQueryParams(pool, bgUsers) {
 	params.set("comfyReady", comfyCodeReady() ? "1" : "0");
 	// This controller can run clip ideas and social copy. Older images omit it.
 	params.set("textLlm", "1");
+	// And a HighLevel workflow's translation. An older one takes it for a ComfyUI job, so it is not given one.
+	params.set("translate", "1");
 	const runtimeRev = localRuntimeRev();
 	if (runtimeRev) params.set("runtimeRev", runtimeRev);
 	params.set("upscale", upscaleBinariesPresent() ? "1" : "0");
@@ -395,7 +398,7 @@ async function busyDrainIntervalMs(pool) {
 /** `handed`: the site's last answer gave this box work. */
 const idleExitState = { lastBusyAt: 0, handed: false };
 
-/** The clip ideas or social copy this machine's page is writing, on a person's own machine. */
+/** The clip ideas or social copy this machine's page is writing, on a person's own machine, or a workflow's translation. */
 const writingLine = createWritingLine();
 
 /**
@@ -666,6 +669,7 @@ async function drainTickSteps(pool, bgUsers, tick) {
 			job.tool === "set_generate_room" ||
 			job.tool === "object_bake_blender" ||
 			job.tool === "object_edit_mesh" ||
+			job.tool === TRANSLATE_JOB_TOOL ||
 			isQwen38TextTool(job.tool),
 	);
 	const { partitionVisionSidecars } = await import("./vision-queue.mjs");
@@ -722,8 +726,8 @@ async function drainTickSteps(pool, bgUsers, tick) {
 				console.warn("[drain] sidecar failed:", e?.message ?? e),
 			);
 		// With no graphics card a person's own machine writes for many minutes: waited for here, an
-		// edit's page would not open until it was done.
-		if (process.env.OWN_CLOUD_HOST && runsInPage(job)) writingLine.start(job.jobId, run);
+		// edit's page would not open until it was done. A translation needs neither the card nor a page.
+		if (job.tool === TRANSLATE_JOB_TOOL || (process.env.OWN_CLOUD_HOST && runsInPage(job))) writingLine.start(job.jobId, run);
 		else await run();
 	}
 	if (v2Plan.sidecar === "v2") await claimSidecarJobs(pool, v2Plan, comfyJobs);
@@ -1571,6 +1575,27 @@ async function runSidecarJob(job, pool, lease = null) {
 			lease?.stop();
 			await patchJob({ jobId: job.jobId, questionYield: true, completions: [] });
 			console.log(`[drain] ${job.tool} page has no runJob yet; put back in the queue`);
+			return;
+		}
+		if (job.tool === TRANSLATE_JOB_TOOL) {
+			const report = makeProgressReporter(job.jobId);
+			const result = await runTranslateJob(job.args ?? {}, {
+				settingUp: () => {
+					throwIfJobCancelled();
+					report({ phase: "translate", message: "Loading the translation model…", progress: 5 });
+				},
+				// Told sentence by sentence: a job whose step does not move is taken for stuck (lib/mcp/job-staleness.ts sweepStuckSteps).
+				before: ({ done, total, part }) => {
+					throwIfJobCancelled();
+					report({
+						phase: "translate",
+						message: total > 1 ? `Translating: language ${done + 1} of ${total}…` : "Translating…",
+						progress: 10 + Math.round(((done + part) / total) * 80),
+					});
+				},
+			});
+			throwIfJobCancelled();
+			await patchJob({ jobId: job.jobId, status: "done", result });
 			return;
 		}
 		if (isQwen38TextTool(job.tool)) {

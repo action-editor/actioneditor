@@ -15,6 +15,7 @@ import { filterForMachine, filterRowsForMachine, machineMayServeUser } from "../
 import { liveRunnerKinds, toolHasLiveRunner } from "../lib/fleet/lane-liveness";
 import { assignForInstance, jobsForInstance } from "../lib/fleet/scheduler";
 import { holdArgs } from "../lib/fleet/own-cloud-hosts";
+import { OWN_MACHINE_LANGUAGE_ARG } from "../lib/fleet/own-machine-language";
 import { runnerKindsFor } from "../lib/mcp/job-lanes";
 import { workerJobAccess } from "../lib/fleet/worker-job-access";
 import {
@@ -620,6 +621,33 @@ test("a scope's CPU Space is handed its own workflow's voice, transcripts and re
 	for (const [tool, args] of [["ai_preview_voice", voice], ["source_transcribe", stamped()]] as const) {
 		assert.equal(toolHasLiveRunner(tool, args, live, { userId: BOB, createdAt: NOW }), true, tool);
 	}
+});
+
+test("a workflow's machine writes captions and clip ideas with its own model and translates, on a CPU too, and no other machine is given them", () => {
+	const own = { [OWN_MACHINE_LANGUAGE_ARG]: true };
+	const steps = [
+		["generate_social_meta", { ...stamped(), ...own, queueItemId: "q1" }],
+		["clip_generate_ideas", { ...stamped(), ...own, fileId: "f1" }],
+		["translate", { ...stamped(), text: "Hello", source: "en", languages: ["es", "fr"] }],
+	] as const;
+	const full = { provider: "clore", llmTier: "qwen9b", features: { llm_qwen9b: "pass", tts_kokoro: "pass", stt_whisper: "pass" } };
+	const ours = cpuMachine({ instanceId: "clore-1", ...full });
+	const live = liveRunnerKinds([cpuMachine()], [], NOW);
+	const others = liveRunnerKinds([ours, cpuMachine({ instanceId: OTHER_SPACE }), cpuMachine({ instanceId: `hfspace-${BOB}`, dedicatedUserId: BOB })], [], NOW);
+	for (const [tool, args] of steps) {
+		assert.equal(offered(cpuMachine(), tool, args), true, tool);
+		assert.equal(offered(cpuMachine(full), tool, args), true, `${tool} on one with a graphics card`);
+		assert.equal(offered(cpuMachine(), tool, args, [ours]), true, `${tool} with a full editor of this site up`);
+		assert.equal(offered(ours, tool, args), false, `${tool} never on our box`);
+		assert.equal(offered(cpuMachine({ instanceId: OTHER_SPACE }), tool, args), false, `${tool} never on another scope's Space`);
+		assert.equal(offered(cpuMachine({ instanceId: `hfspace-${BOB}`, dedicatedUserId: BOB }), tool, args), false, `${tool} never on the linked person's own`);
+		const waits = (kinds: typeof live) => toolHasLiveRunner(tool, args, kinds, { userId: BOB, createdAt: NOW });
+		assert.deepEqual([waits(live), waits(others)], [true, false], `${tool}: a job that waits knows whether its machine is up`);
+	}
+	// With neither a key nor that word nothing could write it, and a translation without a stamp is a tab's.
+	assert.equal(offered(cpuMachine(), "generate_social_meta", stamped()), false);
+	assert.equal(offered(cpuMachine(), "clip_generate_ideas", { ...stamped(), fileId: "f1" }), false);
+	assert.equal(offered(cpuMachine(), "translate", { text: "Hello", source: "en", languages: ["es"], __instanceId: SPACE }), false);
 });
 
 test("a person's own CPU Space makes built-in voices for its owner, when the job is held for it", () => {

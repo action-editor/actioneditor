@@ -144,6 +144,8 @@
 		"activityTranscribingVideo": "वीडियो ट्रांसक्राइब हो रहा है",
 		"downloadWait": "डाउनलोड के बारे में आपके जवाब का इंतज़ार…",
 		"loadingTranslationModel": "अनुवाद मॉडल लोड हो रहा है…",
+		"translating": "अनुवाद हो रहा है…",
+		"translatingLanguage": "अनुवाद हो रहा है: {total} में से भाषा {n}…",
 		"findingClipIdeas": "क्लिप के आइडिया ढूँढे जा रहे हैं",
 		"loadingWritingModel": "इस मशीन के प्रोसेसर पर 4B भाषा मॉडल लोड हो रहा है (पहली बार करीब 2.7 GB)…",
 		"readingFile": "फ़ाइल पढ़ी जा रही है…",

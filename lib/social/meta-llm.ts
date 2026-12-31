@@ -53,8 +53,9 @@ import {
 	type LlmCompleteOpts,
 } from "../llm/complete-slot";
 import { checkTitleFigures, stripFigures } from "../clip/title-figures";
-import { workflowKeyFailed } from "../llm/own-keys/job-key";
+import { workflowWriterFailed } from "../llm/workflow-writer";
 import { FACTS_GIVEN, withFactsGiven } from "../pipeline/agent/claim-strength";
+import { captionedPlatforms } from "../posting/copy";
 import { withoutEmphasis } from "../video-template/text-clean";
 
 async function askModel(prompt: string, opts?: LlmCompleteOpts): Promise<string> {
@@ -583,9 +584,9 @@ async function generateFieldRaw(
 			console.warn(`[SocialMetaLLM] ✗ ${platform}.${field} attempt ${attempt}: empty output`);
 		} catch (err) {
 			if (isLlmPause(err)) throw err;
-			// A HighLevel workflow's key failed: the job fails with its line, no field is left blank or stock.
-			const keyFailed = workflowKeyFailed("contentWriting");
-			if (keyFailed) throw keyFailed;
+			// A HighLevel workflow's key or its machine's model failed: the job fails with that line, no field is left blank or stock.
+			const writerFailed = workflowWriterFailed("contentWriting");
+			if (writerFailed) throw writerFailed;
 			console.warn(`[SocialMetaLLM] ✗ ${platform}.${field} attempt ${attempt}:`, err);
 		}
 	}
@@ -1100,9 +1101,9 @@ async function generateSocialMetaWith(rawOptions: GenerateSocialMetaRunOptions):
 			}
 		} catch (err) {
 			if (isLlmPause(err)) throw err;
-			// Stock copy is never a HighLevel workflow's result: its key failed, so the job does.
-			const keyFailed = workflowKeyFailed("contentWriting");
-			if (keyFailed) throw keyFailed;
+			// Stock copy is never a HighLevel workflow's result: what writes it failed, so the job does.
+			const writerFailed = workflowWriterFailed("contentWriting");
+			if (writerFailed) throw writerFailed;
 			console.error(`[SocialMetaLLM] Failed to generate ${platform}:`, err);
 			platforms.push(getDefaultPlatformMeta(platform));
 		}
@@ -1138,11 +1139,15 @@ async function generateSocialMetaWith(rawOptions: GenerateSocialMetaRunOptions):
 			accountVariants[accountId] = meta;
 		} catch (err) {
 			if (isLlmPause(err)) throw err;
-			const keyFailed = workflowKeyFailed("contentWriting");
-			if (keyFailed) throw keyFailed;
+			const writerFailed = workflowWriterFailed("contentWriting");
+			if (writerFailed) throw writerFailed;
 			console.error(`[SocialMetaLLM] Failed to generate account variant for ${accountId} (${platform}):`, err);
 		}
 	}
+
+	// A field whose every try failed is blank above. A platform without its caption is not what a workflow's step was to write.
+	const unwritten = workflowWriterFailed("contentWriting", captionedPlatforms({ platforms }).length < platforms.length);
+	if (unwritten) throw unwritten;
 
 	const platformSettings = applyAgentCtaToPlatformSettings(
 		buildPlatformSettingsFromMeta(platforms),

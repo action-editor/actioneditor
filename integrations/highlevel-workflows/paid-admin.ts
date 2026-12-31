@@ -10,14 +10,14 @@ import { missingForMachines } from "@/lib/fleet/own-cloud";
 import { ghlAppId } from "@/lib/ghl/webhook-event";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
 import { isOwnKeyProviderId, type OwnKeyModel } from "@/lib/llm/own-keys/uses";
-import { cleanModelId, DEFAULT_MODEL_DETAIL } from "@/lib/llm/own-keys/workflow-models";
+import { cleanModelId } from "@/lib/llm/own-keys/workflow-models";
 import { siteUrl } from "@/lib/site/app-origin";
 import { namedAccounts, PAID_ACCOUNTS_MAX, type PaidAccounts, withoutAccount } from "@/lib/site/paid-accounts";
 import { openPaidWay, settlePaidRun } from "@/lib/site/paid-runs";
 import { HIGHLEVEL_WAY, OTHER_WAYS, type WayPrices } from "@/lib/site/paid-ways";
 import { currentSiteSettings, saveSiteSettings, siteSettings } from "@/lib/site/settings";
 import type { WorkflowMeter, WorkflowPrices } from "@/lib/site/workflow-paid";
-import { pricesWithMeter, type WorkflowMeters, workflowRunPrices } from "@/lib/site/workflow-price-table";
+import { type AiSteps, pricesInUse, wholeRunPrice, type WorkflowMeters, workflowRunPrices } from "@/lib/site/workflow-price-table";
 import { type BackendView, HOUSE_SCOPE, houseRefs, houseScope, listScopeModels, loadHouse, loadHouseViews, setHouseModel } from "./backend-store";
 import { type BackendProvider, isBackendProvider, KEY_ID_RE } from "./backends";
 import { actionDef, LANGUAGE_CHOICES } from "./catalog";
@@ -70,6 +70,8 @@ export interface PaidAdminView {
 	meter: WorkflowMeter | null;
 	meters: WorkflowMeters | null;
 	prices: WorkflowPrices | null;
+	/** The steps that an AI account writes. This site's own models write the others. */
+	aiSteps: AiSteps;
 	/** What is sold in the other ways, and for how much. */
 	ways: WayPrices | null;
 	/** The other ways as this site has them: whether each run can be sold there now (sale.ts), the settings a payment needs, and what the buyers read. */
@@ -113,13 +115,13 @@ export async function loadPaidAdmin(supabase: SupabaseClient, request: { url: st
 	// A database older than paid runs may be older than the connections too, and it is the first thing to put right.
 	const house = await (rows ? loadHouseViews(supabase) : loadHouseViews(supabase).catch(() => []));
 	const load = rows ? await paidAccountLoad(supabase) : new Map<string, PaidAccountLoad>();
-	const { workflowPaid, workflowPaidAccounts, workflowPaidMeter, workflowPaidMeters, workflowPaidPrices, workflowPaidUnpaidMicros, workflowPaidWays } = siteSettings();
+	const { workflowPaid, workflowPaidAccounts, workflowPaidMeter, workflowPaidMeters, workflowPaidPrices, workflowPaidAiSteps, workflowPaidUnpaidMicros, workflowPaidWays } = siteSettings();
 	const appId = ghlAppId();
 	const configured = !!process.env.GHL_WORKFLOW_ACTION_SECRET;
-	const priced = anyPaidOffer(workflowPaidPrices);
-	const charged = anyPaidOffer(pricesWithMeter(workflowPaidPrices, siteSettings()));
+	const priced = anyPaidOffer(workflowPaidPrices, workflowPaidAiSteps);
+	const charged = anyPaidOffer(pricesInUse(workflowPaidPrices, siteSettings()), workflowPaidAiSteps);
 	const own = houseOf(house, load, workflowPaidAccounts, HIGHLEVEL_WAY);
-	// With this site's AI alone, only a translation can be a paid run.
+	// Without one, only a translation can be a paid run, and only when an AI account writes it.
 	const machine = houseHasMachines(own);
 	const forMachines = missingForMachines();
 	const there: Record<PaidMissing, boolean> = {
@@ -138,6 +140,7 @@ export async function loadPaidAdmin(supabase: SupabaseClient, request: { url: st
 		meter: workflowPaidMeter,
 		meters: workflowPaidMeters,
 		prices: workflowPaidPrices,
+		aiSteps: workflowPaidAiSteps,
 		ways: workflowPaidWays,
 		shops: OTHER_WAYS.map((way, n) => ({
 			way: way.id,
@@ -154,7 +157,7 @@ export async function loadPaidAdmin(supabase: SupabaseClient, request: { url: st
 		load: Object.fromEntries(load),
 		cloreUsdPerDay: poolMaxUsdPerDay("editor"),
 		machinesCapped: machine && !houseHasMachines(own, true),
-		dearestMicros: Math.max(0, ...workflowRunPrices(workflowPaidPrices), (workflowPaidPrices?.translateAi ?? 0) * LANGUAGE_CHOICES.length),
+		dearestMicros: Math.max(0, ...workflowRunPrices(workflowPaidPrices, workflowPaidAiSteps), (wholeRunPrice("translate", workflowPaidPrices, workflowPaidAiSteps) ?? 0) * LANGUAGE_CHOICES.length),
 		missing: PAID_MISSING.filter((what) => !there[what]),
 		charges: await chargeViews(supabase, rows ?? []),
 	};

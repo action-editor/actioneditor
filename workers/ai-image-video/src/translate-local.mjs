@@ -78,6 +78,35 @@ export function localTranslateReady(env = process.env, exists = existsSync) {
 	return translateModels().every((model) => exists(join(dir, model, "config.json")));
 }
 
+/**
+ * Whether transformers.js is there to be used. npm writes its own list at the end of an install: before
+ * that the package's folder exists, and an import that finds half of it fails in this process for good.
+ * @param {Record<string, string | undefined>} [env]
+ * @param {(path: string) => boolean} [exists]
+ */
+export function translateProgramInstalled(env = process.env, exists = existsSync) {
+	const modules = join(transformersDir(env), "node_modules");
+	return exists(join(modules, ".package-lock.json")) && exists(join(modules, "@huggingface", "transformers", "package.json"));
+}
+
+/** What a translation reads of a model. */
+const MODEL_FILES = ["config.json", "tokenizer.json", "tokenizer_config.json", "onnx/encoder_model_quantized.onnx", "onnx/decoder_model_merged_quantized.onnx"];
+
+/**
+ * The environment for translating `source` to `target` on a machine that may still be fetching its models:
+ * a model that is not all on disk yet is fetched now, whatever EC_TRANSLATE_OFFLINE says. Two that fetch
+ * the same file do not disturb each other: transformers.js renames a file into place once it is whole.
+ * @param {{ source: string, target: string }} pair
+ * @param {Record<string, string | undefined>} [env]
+ * @param {(path: string) => boolean} [exists]
+ */
+export function translateEnvNow({ source, target }, env = process.env, exists = existsSync) {
+	const dir = translateModelsDir(env, exists);
+	const models = (translationRoute(source, target) ?? []).map((leg) => planTranslation(leg.source, leg.target).model);
+	const here = models.every((model) => MODEL_FILES.every((file) => exists(join(dir, model, file))));
+	return here ? env : { ...env, EC_TRANSLATE_OFFLINE: "0" };
+}
+
 let mod = null;
 let loaded = null;
 let loadedModel = "";
@@ -118,7 +147,7 @@ function textOf(out) {
 	return typeof item === "string" ? item : "";
 }
 
-async function oneStep(text, source, target, env) {
+async function oneStep(text, source, target, env, before) {
 	const plan = planTranslation(source, target);
 	if (!plan) throw new Error(`No ${source} to ${target} translation model.`);
 	const chunks = splitForTranslation(text);
@@ -130,18 +159,34 @@ async function oneStep(text, source, target, env) {
 		opts.tgt_lang = plan.tgtLang;
 	}
 	const translated = [];
-	for (const chunk of chunks) {
-		translated.push(textOf(await translator(`${plan.prefix ?? ""}${chunk.text}`, opts)));
+	let asked = 0;
+	let answered = 0;
+	for (const [i, chunk] of chunks.entries()) {
+		before(i / chunks.length);
+		let out = "";
+		// An emoji, a number or a line of dashes has no word: the models answer nothing to it, or something made up.
+		if (/\p{L}/u.test(chunk.text)) {
+			asked++;
+			out = textOf(await translator(`${plan.prefix ?? ""}${chunk.text}`, opts)).trim();
+			if (out) answered++;
+		}
+		// What has no answer stays as it was, so that nothing is lost without a sign.
+		translated.push(out || chunk.text);
 	}
-	return joinTranslated(chunks, translated);
+	return asked > 0 && answered === 0 ? "" : joinTranslated(chunks, translated);
 }
 
 /**
  * The translation of `text` from `source` to `target` (two-letter codes of
  * the eight Kokoro languages). Same language, or nothing to translate,
- * returns the text as it is.
+ * returns the text as it is. `before` hears before each sentence how much of
+ * the translation is done, from 0 to 1, and stops it by throwing (a cancelled
+ * job's).
+ * @param {{ text?: unknown, source?: unknown, target?: unknown }} input
+ * @param {Record<string, string | undefined>} [env]
+ * @param {(part: number) => unknown} [before]
  */
-export function translateText({ text, source, target }, env = process.env) {
+export function translateText({ text, source, target }, env = process.env, before = undefined) {
 	const input = String(text ?? "").trim();
 	const from = String(source ?? "").split("-")[0].toLowerCase();
 	const to = String(target ?? "").split("-")[0].toLowerCase();
@@ -150,7 +195,7 @@ export function translateText({ text, source, target }, env = process.env) {
 	if (!route) return Promise.reject(new Error(`No ${from} to ${to} translation model.`));
 	const run = async () => {
 		let out = input;
-		for (const leg of route) out = await oneStep(out, leg.source, leg.target, env);
+		for (const [i, leg] of route.entries()) out = await oneStep(out, leg.source, leg.target, env, (part) => before?.((i + part) / route.length));
 		if (!out.trim()) throw new Error("Translation came back empty.");
 		return out;
 	};

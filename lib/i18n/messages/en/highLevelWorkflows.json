@@ -100,6 +100,7 @@
 	"paidIntro": "A workflow step can also run on {site}'s own machines and AI, for a price for each finished run. HighLevel charges it to the wallet it bills for this location. A run that fails or finds nothing is not charged.",
 	"paidChoose": "A step runs this way only when you choose it in the step: {site}'s machines under Where it runs, or {site}'s AI under AI key. Automatic is never a paid run.",
 	"paidBoth": "{steps}: {site}'s AI also needs {site}'s machines, so choose both.",
+	"paidOwn": "{steps}: {site}'s AI is included in the price of {site}'s machines. A step uses it when you choose it under AI key, or when no AI key of yours is connected.",
 	"paidChooseMachine": "A step runs this way only when you choose {site}'s machines under Where it runs in the step. Automatic is never a paid run.",
 	"paidChooseAi": "Right now only translation can run this way, when you choose {site}'s AI under AI key in the step. Automatic is never a paid run.",
 	"paidNothingNow": "{site} has no machines or AI ready for paid runs right now, so a step that chooses one takes Limit reached.",

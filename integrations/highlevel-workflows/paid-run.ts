@@ -15,7 +15,7 @@ import { siteUrl } from "@/lib/site/app-origin";
 import { accountRef } from "@/lib/site/paid-accounts";
 import { refreshSiteSettings, siteSettings, siteSettingsLoaded } from "@/lib/site/settings";
 import type { WorkflowPrices } from "@/lib/site/workflow-paid";
-import { meterOfAction, pricesWithMeter } from "@/lib/site/workflow-price-table";
+import { type AiSteps, meterOfAction, pricesInUse } from "@/lib/site/workflow-price-table";
 import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
 import { loadHouse } from "./backend-store";
 import { type BackendRow, forwardingSite, type KindPick, type WorkKind } from "./backends";
@@ -54,8 +54,9 @@ export interface PaidRunDeps {
 
 interface PaidSite {
 	appId: string;
-	/** Of the steps that have a meter to be charged on. */
+	/** Those that count (pricesInUse). */
 	prices: WorkflowPrices;
+	aiSteps: AiSteps;
 	unpaidMicros: number;
 }
 
@@ -66,9 +67,9 @@ async function paidSite(deps: PaidRunDeps = {}): Promise<PaidSite | null> {
 	if (!siteSettingsLoaded()) throw new Error("the site's settings could not be read");
 	const site = siteSettings();
 	const appId = deps.appId ?? ghlAppId();
-	const prices = pricesWithMeter(site.workflowPaidPrices, site);
+	const prices = pricesInUse(site.workflowPaidPrices, site);
 	if (!site.workflowPaid || !prices || !appId) return null;
-	return { appId, prices, unpaidMicros: site.workflowPaidUnpaidMicros };
+	return { appId, prices, aiSteps: site.workflowPaidAiSteps, unpaidMicros: site.workflowPaidUnpaidMicros };
 }
 
 /**
@@ -76,11 +77,11 @@ async function paidSite(deps: PaidRunDeps = {}): Promise<PaidSite | null> {
  * on this moment, so not an account that reached its limit for the month; a step's choices still name those.
  */
 async function offersOf(supabase: SupabaseClient, site: PaidSite, now = false): Promise<PaidOffers> {
-	return anyPaidOffer(site.prices, houseReady(await loadHouse(supabase), now));
+	return anyPaidOffer(site.prices, site.aiSteps, houseReady(await loadHouse(supabase), now));
 }
 
 /** The paid choices a location's steps show, or null for none. Throws when something cannot be read. */
-export async function paidChoicesAt(supabase: SupabaseClient, companyId: string | null, locationId: string, rows: readonly BackendRow[]): Promise<PaidParts | null> {
+export async function paidChoicesAt(supabase: SupabaseClient, companyId: string | null, locationId: string, rows: readonly BackendRow[]): Promise<PaidOffers | null> {
 	// A location with an Action Editor site of its own runs every step there.
 	if (!companyId || forwardingSite(rows)) return null;
 	const site = await paidSite();
@@ -102,7 +103,7 @@ export interface PaidRunsView {
 	/** What the site has to offer now. */
 	offers: PaidOffers;
 	/** For the agency's admins only. */
-	money?: { capMicros: number | null; spentMicros: number; owedMicros: number; prices: WorkflowPrices };
+	money?: { capMicros: number | null; spentMicros: number; owedMicros: number; prices: WorkflowPrices; aiSteps: AiSteps };
 }
 
 /** Null: not offered on this site, a location without an agency, or one whose steps run on an Action Editor site of its own. */
@@ -118,7 +119,7 @@ export async function loadPaidView(supabase: SupabaseClient, at: { companyId: st
 		here: rule.here,
 		pricesUrl: siteUrl("/ext/workflow-prices"),
 		offers,
-		...(month ? { money: { capMicros: rule.capMicros, ...month, prices: site.prices } } : {}),
+		...(month ? { money: { capMicros: rule.capMicros, ...month, prices: site.prices, aiSteps: site.aiSteps } } : {}),
 	};
 }
 
@@ -143,11 +144,16 @@ export interface PaidStop {
 	reason: string;
 }
 
+/** A step that has nothing to do, such as a translation into the language the text is in: it costs nothing. */
+export interface PaidNothing {
+	nothingToDo: true;
+}
+
 export async function startPaidRun(
 	supabase: SupabaseClient,
 	step: { action: string; kinds: readonly WorkKind[]; parts: PaidParts; call: ActionCall; location: LocationAccounts; userId: string; forwarded: boolean },
 	deps: PaidRunDeps = {},
-): Promise<PaidRun | PaidStop> {
+): Promise<PaidRun | PaidStop | PaidNothing> {
 	const no = (why: PaidRefusal): PaidStop => ({ branch: "limit_reached", reason: PAID_REFUSALS[why] });
 	const { companyId, locationRowId } = step.location;
 	try {
@@ -155,9 +161,9 @@ export async function startPaidRun(
 		if (!site) return no("notOffered");
 		if (step.forwarded) return no("forwarded");
 		if (!companyId || !locationRowId) return no("noAgency");
-		const quote = paidQuote(step.action, step.kinds, step.parts, step.call.data, { prices: site.prices, meter: meterOfAction(step.action, siteSettings()) });
+		const quote = paidQuote(step.action, step.kinds, step.parts, step.call.data, { ...site, meter: meterOfAction(step.action, siteSettings()) });
 		if ("refusal" in quote) return { branch: "limit_reached", reason: quote.refusal };
-		const house = pickHouse(step.action, step.parts, await loadHouse(supabase));
+		const house = pickHouse(step.action, step.parts, site.aiSteps, await loadHouse(supabase));
 		if ("refusal" in house) return { branch: "limit_reached", reason: house.refusal };
 		// A cloned voice needs a graphics card, which a Space has not.
 		const cloned = step.action === "narrate" && isClonedVoiceId(text(step.call.data.voiceId));
@@ -166,6 +172,7 @@ export async function startPaidRun(
 		const rule = await loadPaidRule(supabase, companyId, step.call.locationId);
 		if (!rule) return no("notOffered");
 		if (!rule.on) return no("off");
+		if (quote.units === 0) return { nothingToDo: true };
 		const funds = await fundsAt(locationRowId, deps);
 		if (funds !== "yes") return funds === "unknown" ? { branch: "failed", reason: PAID_FAILURES.funds } : no(funds);
 		// Last, because it goes by what the accounts have to do right now.

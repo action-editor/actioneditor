@@ -100,6 +100,7 @@
 	"paidIntro": "Une étape de workflow peut aussi s'exécuter sur les machines et l'IA de {site}, moyennant un prix pour chaque exécution terminée. HighLevel le débite du portefeuille qui paie pour cet emplacement. Une exécution qui échoue ou ne trouve rien n'est pas facturée.",
 	"paidChoose": "Une étape s'exécute ainsi seulement si vous le choisissez dans l'étape : {site}'s machines sous Where it runs, ou {site}'s AI sous AI key. Automatic n'est jamais une exécution payante.",
 	"paidBoth": "{steps} : {site}'s AI a aussi besoin de {site}'s machines, choisissez donc les deux.",
+	"paidOwn": "{steps} : {site}'s AI est comprise dans le prix de {site}'s machines. L'étape l'utilise si vous la choisissez sous AI key, ou si vous n'avez connecté aucune clé d'IA.",
 	"paidChooseMachine": "Une étape s'exécute ainsi seulement si vous choisissez {site}'s machines sous Where it runs dans l'étape. Automatic n'est jamais une exécution payante.",
 	"paidChooseAi": "Pour l'instant, seule la traduction peut s'exécuter ainsi, si vous choisissez {site}'s AI sous AI key dans l'étape. Automatic n'est jamais une exécution payante.",
 	"paidNothingNow": "{site} n'a en ce moment ni machine ni IA prête pour des exécutions payantes : une étape qui en choisit une prend donc Limit reached.",

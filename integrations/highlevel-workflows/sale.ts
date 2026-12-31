@@ -13,9 +13,9 @@ import { type PaidWayState, paidWayState } from "@/lib/site/paid-runs";
 import { OTHER_WAYS, wayPrice } from "@/lib/site/paid-ways";
 import { refreshSiteSettings, siteSettings, siteSettingsLoaded } from "@/lib/site/settings";
 import type { WorkflowPriceKey } from "@/lib/site/workflow-paid";
-import { type PricedStep, stepPriceKeys } from "@/lib/site/workflow-price-table";
+import { type PricedStep, stepJobs, stepParts, stepPriceKeys } from "@/lib/site/workflow-price-table";
 import { loadHouse } from "./backend-store";
-import { houseReady } from "./paid";
+import { partsBegunSoon } from "./house";
 
 /** Why a run is not sold right now: the first of these that is so. */
 export type NotSold =
@@ -27,7 +27,9 @@ export type NotSold =
 	| "payment"
 	/** The database is older than paid runs. */
 	| "older"
-	/** It needs this site's AI or its machines, and no account of it takes one that is sold in this way now. */
+	/** It runs on this site's machines, whose work is signed with GHL_WORKFLOW_ACTION_SECRET, and that is not set. */
+	| "secret"
+	/** It needs this site's AI or its machines, and no account of it can begin one that is sold in this way now. */
 	| "house"
 	/** Too many runs were lost (PaidRunLimits `lostAll`). */
 	| "closed"
@@ -49,8 +51,8 @@ export interface WaySale {
 	state: PaidWayState | null;
 }
 
-/** `has`: whether an account does that part of a run now. */
-type Read = { at: number; has: ((part: WorkflowPriceKey) => boolean) | null; state: PaidWayState | "older" | null };
+/** `has`: the parts of a run that an account of this site's can begin now. */
+type Read = { at: number; has: ReadonlySet<WorkflowPriceKey> | null; state: PaidWayState | "older" | null };
 
 /** How long what was read is gone by. */
 const KEPT_MS = 15_000;
@@ -61,7 +63,7 @@ export function forgetWaySales(): void {
 	kept.clear();
 }
 
-async function readWay(way: string, database: () => SupabaseClient): Promise<Read> {
+async function readWay(way: string, runs: readonly PricedStep[], database: () => SupabaseClient): Promise<Read> {
 	const read = async <T>(what: (supabase: SupabaseClient) => Promise<T>): Promise<T | null> => {
 		try {
 			return await what(database());
@@ -70,8 +72,11 @@ async function readWay(way: string, database: () => SupabaseClient): Promise<Rea
 			return null;
 		}
 	};
-	const [house, state] = await Promise.all([read((supabase) => loadHouse(supabase, way)), read((supabase) => paidWayState(supabase, way))]);
-	const now: Read = { at: Date.now(), has: house && houseReady(house, true), state };
+	const [has, state] = await Promise.all([
+		read(async (supabase) => partsBegunSoon(supabase, await loadHouse(supabase, way), runs.flatMap(stepJobs))),
+		read((supabase) => paidWayState(supabase, way)),
+	]);
+	const now: Read = { at: Date.now(), has, state };
 	kept.set(way, now);
 	return now;
 }
@@ -80,20 +85,23 @@ async function readWay(way: string, database: () => SupabaseClient): Promise<Rea
 export async function waySale(way: string, database: () => SupabaseClient, fresh = false): Promise<WaySale> {
 	await refreshSiteSettings();
 	const entry = OTHER_WAYS.find((w) => w.id === way);
-	const { workflowPaidWays: ways, workflowPaidPrices: prices } = siteSettings();
-	const priced = (entry?.runs ?? []).map((run) => ({ run, micros: wayPrice(way, run, { ways, prices }) }));
+	const runs = entry?.runs ?? [];
+	const { workflowPaidWays: ways, workflowPaidPrices: prices, workflowPaidAiSteps: aiSteps } = siteSettings();
+	const priced = runs.map((run) => ({ run, micros: wayPrice(way, run, { ways, prices, aiSteps }) }));
 	const ready = !!entry && getPaymentMethod(entry.integration)?.configured(process.env) === true;
 	const looked = ready && priced.some((p) => p.micros !== null);
 	const last = kept.get(way);
-	const read = !looked ? null : last && !fresh && Date.now() - last.at < KEPT_MS ? last : await readWay(way, database);
+	const read = !looked ? null : last && !fresh && Date.now() - last.at < KEPT_MS ? last : await readWay(way, runs, database);
 	const state = read?.state === "older" ? null : (read?.state ?? null);
 	const not = (run: PricedStep, micros: number | null): NotSold | null => {
 		if (!siteSettingsLoaded()) return "unread";
 		if (micros === null) return "unpriced";
 		if (!ready) return "payment";
 		if (read?.state === "older") return "older";
-		if (!read?.has || !state) return "unread";
-		if (!stepPriceKeys(run).every(read.has)) return "house";
+		if (stepParts(run, aiSteps).machine && !process.env.GHL_WORKFLOW_ACTION_SECRET) return "secret";
+		const has = read?.has;
+		if (!has || !state) return "unread";
+		if (!stepPriceKeys(run, aiSteps).every((part) => has.has(part))) return "house";
 		if (state.since) return "closed";
 		return state.closed ? "busy" : null;
 	};

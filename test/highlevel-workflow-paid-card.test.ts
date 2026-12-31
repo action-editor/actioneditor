@@ -51,6 +51,7 @@ const MONEY: PaidView["money"] = {
 	spentMicros: 12_340_000,
 	owedMicros: 0,
 	prices: { copyAi: 12_500, copyMachine: 50_000, translateAi: 20_000, render: 100_000 },
+	aiSteps: ["copy", "clips", "translate"],
 };
 const card = (paid: PaidView | null | undefined, canEditCompany = false, locale = "en") => render(createElement(WorkflowPaidCard, { paid, canEditCompany, send, reread }), locale);
 
@@ -146,6 +147,22 @@ test("the steps that need both are named, and only those", () => {
 	assert.match(says(["generate_clip_ideas"]), /<p[^>]*>Generate clip ideas: Action Editor's AI also needs/);
 	for (const none of [[], undefined]) assert.doesNotMatch(says(none), /choose both/);
 	for (const locale of LOCALES) assert.ok(says(["write_social_copy"], locale).includes(`${messagesOf(locale).highLevelWorkflows.paidPrice_copy}`), locale);
+});
+
+test("the steps that need no AI key on this site's machines are named, with what one costs there", () => {
+	const own = { ...PAID, offers: { ...PAID.offers, both: [], own: ["write_social_copy", "generate_clip_ideas"] } };
+	const said = card(own);
+	assert.match(said, /<p[^>]*>Write a caption and Generate clip ideas: Action Editor's AI is included in the price of Action Editor's machines\. A step uses it when you choose it under AI key, or when no AI key of yours is connected\.<\/p>/);
+	assert.doesNotMatch(said, /choose both/);
+	assert.doesNotMatch(card(PAID), /is included/);
+	const prices = { copyMachine: 50_000, copyAi: 12_500, translateMachine: 10_000, translateAi: 20_000 };
+	const costs = card({ ...own, money: { ...(MONEY as NonNullable<PaidView["money"]>), prices, aiSteps: [] } }, true);
+	assert.match(costs, /Write a caption<\/span><span>\$0\.05<\/span>/, "the machine's price is all");
+	assert.match(costs, /Translate text, for each language<\/span><span>\$0\.01<\/span>/);
+	for (const locale of LOCALES) {
+		const text = card(own, false, locale);
+		assert.ok(text.includes(messagesOf(locale).highLevelWorkflows.paidPrice_clips) && !/\{\w+\}/.test(text), locale);
+	}
 });
 
 test("a save sends only what was changed: a switch or a limit left alone is not in it, and an emptied limit is none", () => {

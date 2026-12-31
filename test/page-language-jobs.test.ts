@@ -70,7 +70,9 @@ test("the controller hands the job to the page, and puts it back in the queue wh
 	assert.deepEqual(await runLanguageJobInPage(pool({ runTool: async () => null }), job), { ran: false }, "a page on an older bundle");
 
 	const controller = read("workers/ai-image-video/src/controller.mjs");
-	assert.match(controller, /if \(isPageLanguageTool\(job\.tool\)\) \{[\s\S]*?const out = await runLanguageJobInPage\(pool, job, \{ onProgress: makeProgressReporter\(job\.jobId\) \}\);\s*if \(out\?\.ran === true\) \{\s*await patchJob\(\{ jobId: job\.jobId, status: "done", result: out\.result \}\);\s*return;\s*\}[\s\S]*?await patchJob\(\{ jobId: job\.jobId, questionYield: true, completions: \[\] \}\);\s*console\.log[^\n]*\n\s*return;\s*\}\s*if \(isQwen38TextTool\(job\.tool\)\) \{/);
+	assert.match(controller, /if \(isPageLanguageTool\(job\.tool\)\) \{[\s\S]*?const out = await runLanguageJobInPage\(pool, job, \{ onProgress: makeProgressReporter\(job\.jobId\) \}\);\s*if \(out\?\.ran === true\) \{\s*await patchJob\(\{ jobId: job\.jobId, status: "done", result: out\.result \}\);\s*return;\s*\}[\s\S]*?await patchJob\(\{ jobId: job\.jobId, questionYield: true, completions: \[\] \}\);\s*console\.log[^\n]*\n\s*return;\s*\}\s*if \(job\.tool === TRANSLATE_JOB_TOOL\) \{/);
+	// A HighLevel workflow's translation needs no page: the controller makes it, and one that was cancelled is not written as done.
+	assert.match(controller, /const result = await runTranslateJob\(job\.args \?\? \{\}, \{[\s\S]*?before: \(\{ done, total, part \}\) => \{\s*throwIfJobCancelled\(\);[\s\S]*?progress: 10 \+ Math\.round\(\(\(done \+ part\) \/ total\) \* 80\),[\s\S]*?\}\);\s*throwIfJobCancelled\(\);\s*await patchJob\(\{ jobId: job\.jobId, status: "done", result \}\);\s*return;\s*\}\s*if \(isQwen38TextTool\(job\.tool\)\) \{/);
 	// The app no longer steps them (stage 4d).
 	assert.match(read("app/api/worker/text-llm/route.ts"), /if \(isPageLanguageTool\(tool\)\) \{\s*return Response\.json\([\s\S]*?\{ status: 410 \},/);
 });

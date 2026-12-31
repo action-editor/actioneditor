@@ -82,12 +82,19 @@ export interface WorkerTaskModelOverride {
 	/** Reliable fallback if the primary (e.g. GPU/WebGPU) model can't load. */
 	fallbackModelId?: string;
 	fallbackBackendId?: LLMBackendId;
-	/** Nothing stands in for it, the category's default included: when it cannot load, the job hears why. */
+	/**
+	 * Nothing stands in for it, the category's default included: when it cannot load, the job hears why.
+	 * A `fallbackModelId` named beside it is still tried, and is then the only other one.
+	 */
 	noFallback?: boolean;
 	/** Stops the load and every prompt asked of it: the cancel of the one job it is forced for. */
 	signal?: AbortSignal;
 	/** Hears that a prompt is being worked on (CompletionOptions.onWork): how that job shows it is slow, not stuck. */
 	onWork?: () => void;
+	/** Hears how each prompt ended, and "gone" when the model could not be loaded or its engine died. */
+	onAnswer?: (how: "answered" | "failed" | "gone") => void;
+	/** Why the job it is forced for must end instead of going on without its answers, or null (./workflow-writer.ts). */
+	mustStop?: (nothingWritten?: boolean) => Error | null;
 }
 
 const workerTaskModelOverrides = new Map<TaskCategory, WorkerTaskModelOverride>();
@@ -547,22 +554,33 @@ export class BrowserLLMEngine {
 		prompt: string,
 		options?: CompletionOptions,
 	): Promise<string> {
+		// The job this page's model is forced for was cancelled: no further prompt of its runs.
+		const forced = this._activeTaskCategory ? workerTaskModelOverrides.get(this._activeTaskCategory) : undefined;
+		const stop = options?.signal ?? forced?.signal;
+		if (stop) options = { ...options, signal: stop };
+		if (forced?.onWork && !options?.onWork) options = { ...options, onWork: forced.onWork };
+		try {
+			const answer = await this._answer(prompt, options);
+			forced?.onAnswer?.("answered");
+			return answer;
+		} catch (err) {
+			if (!stop?.aborted) forced?.onAnswer?.(isBackendDeadError(err instanceof Error ? err.message : String(err)) ? "gone" : "failed");
+			throw err;
+		}
+	}
+
+	private async _answer(prompt: string, options?: CompletionOptions): Promise<string> {
 		if (this._status !== "ready" || !this.backend) {
 			throw new Error("LLM engine not ready. Call initialize() first.");
 		}
 
 		const backendAtRequest = this._backendId;
 		const backendObj = this.backend;
-		// The job this page's model is forced for was cancelled: no further prompt of its runs.
-		const forced = this._activeTaskCategory ? workerTaskModelOverrides.get(this._activeTaskCategory) : undefined;
-		const stop = options?.signal ?? forced?.signal;
-		if (stop) options = { ...options, signal: stop };
-		if (forced?.onWork && !options?.onWork) options = { ...options, onWork: forced.onWork };
 
 		try {
 			return await backendObj.complete(prompt, options);
 		} catch (err) {
-			if (stop?.aborted) throw err;
+			if (options?.signal?.aborted) throw err;
 			// Another tab's copy: that tab heals its own backend, and the proxy
 			// re-routes when the tab is gone. A swap here would load a second copy.
 			if ((backendObj as { shared?: unknown }).shared === true) throw err;

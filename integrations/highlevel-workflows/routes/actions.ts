@@ -1,10 +1,11 @@
-import { FORWARDED_HEADER } from "../backends";
+import { FORWARDED_HEADER, SENDS_ON_HEADER } from "../backends";
 import { runUpkeepSoon } from "@/lib/fleet/upkeep";
-import type { AppRequest } from "@/src/web/http";
+import { after, type AppRequest } from "@/src/web/http";
 import type { ActionBranch } from "../catalog";
 import { handleActionCall } from "../actions";
 import { bodyShape, noteRefusedCall, proveCall, refusalReason } from "../auth";
 import { highLevelBranchId } from "../logic";
+import { resumeSoon } from "../resume";
 
 /**
  * POST /api/highlevel-workflows/actions?action=<key>
@@ -34,6 +35,8 @@ export async function POST(request: AppRequest) {
 	// A site with nobody else on it still resumes the steps before this one, and charges for them.
 	runUpkeepSoon();
 	const result = await handleActionCall(key, body, { forwarded: request.headers.get(FORWARDED_HEADER) === "1" });
+	const { held } = result;
+	if (held) after(() => resumeSoon(held));
 	const out = result.body as Record<string, unknown>;
 	// The portal's "Test your request" gets the sample reply (actions.ts isPortalTest). Any other
 	// call without a location says what it did carry: field names only.
@@ -41,5 +44,6 @@ export async function POST(request: AppRequest) {
 	if (out && typeof out.branchId === "string") {
 		out.branchId = highLevelBranchId(out.branchId as ActionBranch, (body as { data?: unknown } | null)?.data);
 	}
-	return Response.json(out, { status: result.status });
+	// Said to a site that sent the call on to this one: it sends the contact on itself when this one does not.
+	return Response.json(out, { status: result.status, headers: held ? { [SENDS_ON_HEADER]: "1" } : {} });
 }

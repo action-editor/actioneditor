@@ -42,6 +42,7 @@ import {
 	requiredMachineFeature,
 } from "./features";
 import { familyFromTag, machineFamily, parseImageFamily } from "./image-family";
+import { isMachineTranslateJob } from "./machine-translate";
 import { OWN_GPU_PROVIDER, ownGpuTakesComfy, ownGpuTakesCompare } from "./own-gpu";
 import { isUserOwnedMachine, machineOwnedOrShared } from "./machine-owner";
 import { withSpaceBorrowers } from "./shared-space";
@@ -145,7 +146,7 @@ export function laneForTool(
 	if (BLENDER_TOOLS.includes(tool)) return "blender";
 	// A picture or animation the relay resolved to `provider: "chrome"` is Chrome work.
 	if (COMFY_SCAN_TOOLS.includes(tool)) return isChromeImageGen(tool, args) ? "editor" : "comfy";
-	if (LANGUAGE_TOOLS.includes(tool)) return "language";
+	if (LANGUAGE_TOOLS.includes(tool) || isMachineTranslateJob(tool, args)) return "language";
 	if (toolDemand(tool) === "render") return "render";
 	if (isEditorScanTool(tool)) return "editor";
 	return null;
@@ -298,7 +299,7 @@ export function liveRunnerKinds(
 export function scansSeeTool(machine: LaneMachine, tool: string): boolean {
 	// A person's own machine also scans for its owner's transcripts (pending-scan.ts).
 	const userOwned = isUserOwnedMachine({ instanceId: machine.instanceId ?? "", provider: machine.provider ?? null });
-	return pendingScansForMachine(machine, { userOwned }).some((scan) => {
+	return pendingScansForMachine(machine, { userOwned, workflow: isWorkflowMachineId(machine.instanceId) }).some((scan) => {
 		if (scan.kind === "all") return true;
 		if (scan.kind === "editor") return isEditorScanTool(tool);
 		return scan.tools.includes(tool);
@@ -378,8 +379,13 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 			// retry, which keeps the stamp (lib/mcp/job-staleness.ts:541-566):
 			// scheduler.ts:1281-1293 textOnThisLlm and pushComfy (1300-1318)
 			// hand it to the loop, and workers/ai-image-video/src/controller.mjs:515-528
-			// runs it outside any page. The 4B tier answers none.
-			if (lane === "language") return editorTier(machine) === "qwen9b" && notFailed(machine, "llm_qwen9b");
+			// runs it outside any page. The 4B tier answers none of a person's.
+			// A HighLevel workflow's writing is its own machine's, whatever the tier: a key answers it,
+			// or that page's own model (scheduler.ts keyedPageLanguageJob).
+			if (lane === "language") {
+				if (hasWorkflowMachineArg(args)) return isWorkflowMachineId(machine.instanceId);
+				return editorTier(machine) === "qwen9b" && notFailed(machine, "llm_qwen9b");
+			}
 			// The other lanes run in the box's Chrome page, which refuses a
 			// `__comfyJob` row (packages/actioneditor-editor/services/mcp-relay-client.ts:969).
 			if (args.__comfyJob === true) return false;
@@ -393,13 +399,16 @@ function machineServes(kind: RunnerKind, machine: LaneMachine, job: LaneJob, liv
 			// A person's own Space built with Blender runs their rooms in its loop (studio-space-blender.md
 			// stage 4); servesUser already keeps it to its owner. Shared light editors have no Blender.
 			if (lane === "blender") return isOwnCloudProvider(machine.provider) && machine.features?.comfy_set_cuboid === "pass";
-			// Clip ideas and social copy a key answers, run whole in the page (scheduler.ts
-			// keyedPageLanguageJob): a HighLevel workflow's key only on a workflow machine (its scope's
-			// own, never a shared light editor or a person's Space), the owner's own key on their Space. The job is stamped `__comfyJob` once handed to the loop, so this
-			// comes before that check. A person with no key of their own is not told apart here:
+			// Clip ideas and social copy, run whole in the page (scheduler.ts keyedPageLanguageJob): a
+			// HighLevel workflow's, with a key or the machine's own model, only on a workflow machine (its
+			// scope's own or this site's for paid runs, never a shared light editor or a person's Space);
+			// the owner's own on their Space. The job is stamped `__comfyJob` once handed to the loop, so
+			// this comes before that check. A person with no key of their own is not told apart here:
 			// their job waits while their Space is up, as it would for any machine that might take it.
+			// A workflow's translation is that machine's too (machine-translate.ts).
 			if (lane === "language") {
-				return isPageLanguageTool(tool) && (hasWorkflowKeyArg(args) ? isWorkflowMachineId(machine.instanceId) : isOwnCloudProvider(machine.provider));
+				if (hasWorkflowMachineArg(args) || hasWorkflowKeyArg(args)) return isWorkflowMachineId(machine.instanceId);
+				return isPageLanguageTool(tool) && isOwnCloudProvider(machine.provider);
 			}
 			// The owner's transcripts: its page loads Whisper, as a tab does (scheduler.ts ownLightTakesTranscript).
 			if (lane === "transcribe") return isOwnCloudProvider(machine.provider);

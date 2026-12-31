@@ -100,6 +100,7 @@
 	"paidIntro": "工作流步骤也可以在 {site} 自己的机器和 AI 上运行，按每次完成的运行收费。HighLevel 从为此地点付费的钱包中扣款。失败的运行和没有找到任何内容的运行不收费。",
 	"paidChoose": "只有在步骤中选择后，步骤才会这样运行：在 Where it runs 中选择 {site}'s machines，或在 AI key 中选择 {site}'s AI。Automatic 绝不会是付费运行。",
 	"paidBoth": "{steps}：{site}'s AI 还需要 {site}'s machines，因此两项都要选。",
+	"paidOwn": "{steps}：{site}'s AI 已包含在 {site}'s machines 的价格中。当你在 AI key 中选择它，或没有连接自己的 AI 密钥时，步骤就会使用它。",
 	"paidChooseMachine": "只有在步骤的 Where it runs 中选择 {site}'s machines 后，步骤才会这样运行。Automatic 绝不会是付费运行。",
 	"paidChooseAi": "目前只有翻译可以这样运行，并且要在步骤的 AI key 中选择 {site}'s AI。Automatic 绝不会是付费运行。",
 	"paidNothingNow": "{site} 目前没有可用于付费运行的机器或 AI，因此选择付费运行的步骤会进入 Limit reached。",
