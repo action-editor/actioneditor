@@ -33,7 +33,8 @@ pnpm exec tsx scripts/highlevel-workflow-modules.ts https://<your site's address
   action runs as the contact's account (`users.ghl_contact_id`) and triggers fire for every
   account, so its workflows should filter on the contact.
 - Every plan may run actions. Their work runs on what the location or its agency connected:
-  an AI key, a Hugging Face account, Clore or SaladCloud machines (or the scope's own site). A step
+  a Hugging Face account, Clore or SaladCloud machines, an AI key (or the scope's own site). One of
+  the machines is enough for every step that works on one; an AI key is optional. A step
   with nothing connected for its work takes the **Limit reached** branch. Only a step that names a
   paid run ("Paid runs", below) uses this site's machines or AI key. No run saves to this site's
   storage or spends credits or trial.
@@ -42,9 +43,10 @@ pnpm exec tsx scripts/highlevel-workflow-modules.ts https://<your site's address
   `lib/fleet/own-cloud.ts`), no Clore or SaladCloud key is saved, the Workflows card says what its owner
   still has to set, and a step that needs a machine takes **Limit reached** at once. A Hugging Face
   account needs only the address: it also keeps files, without a machine ("Where files are saved").
-- Translation needs only an AI key. Captions (write social copy) and clip ideas need an AI key
-  **and** a machine; a Hugging Face Space on CPU Basic is enough (Hugging Face runs it on PRO or team accounts). With only a key the step takes
-  **Limit reached**.
+- Captions (write social copy) and clip ideas need a machine; a Hugging Face Space on CPU Basic is
+  enough (Hugging Face runs it on PRO or team accounts). With only an AI key such a step takes **Limit
+  reached**. Translation needs an AI key **or** a machine. What no key of theirs writes, the open models
+  on their machine do ("Who writes it").
 
 ### What keeps a run off this site's bill
 
@@ -140,14 +142,16 @@ Three optional fields on a step in HighLevel's builder say whose connection it u
 
 | Field | Key | Options source (`options.ts`) | Values |
 |---|---|---|---|
-| AI key | `aiKey` | `ai_keys` | `auto`, `location:<provider>`, `company:<provider>`, a named key as `<scope>:<provider>:<key id>`, or `paid` |
+| AI key | `aiKey` | `ai_keys` | `auto`, `location:<provider>`, `company:<provider>`, a named key as `<scope>:<provider>:<key id>`, `own` (no key: the open models on the machine it runs on), or `paid` |
 | Where it runs | `runOn` | `run_on` | `auto`, `location:<provider>`, `company:<provider>`, a named key as `<scope>:<provider>:<key id>`, or `paid` |
 | Where to save | `saveTo` | `save_to` | `highlevel`, `location:huggingface`, `company:huggingface` |
 
 Left empty (or `auto`), a step uses the location's own connection when it has one, else the
-agency's when the agency pays, and is never a paid run. The lists offer only what the location may
-use, so a location whose agency bills sub-accounts never sees the agency's, and `paid` is listed only
-at a location that may choose a paid run now. Its label, like every text a step answers with, calls
+agency's when the agency pays, and is never a paid run. Where neither has an AI key, the machine's
+models write (`keyWrites`). The lists offer only what the location may
+use, so a location whose agency bills sub-accounts never sees the agency's, `own` is listed only where
+there is a machine, and `paid` only at a location that may choose a paid run now. Its label, like every
+text a step answers with, calls
 this site by its own name (`siteName()`: `/admin` → Site). A list is not told which action it is for:
 Run a saved call shows `paid` too, and takes Limit reached with it when the call needs a machine or an
 AI. A connection a step names is used, or the step is refused; it is never replaced with another.
@@ -179,8 +183,18 @@ audio that was made, or of the recording that was written down, not of the time 
 Every second counts, up to a whole cent, between a least and a most for the run. The length is what the
 finished job says (`durationSec`); one that is not known, and a picture, cost the least. With an AI key
 of the location or its agency on this site's machine, only the machine is paid for. Not as a paid run:
-every other action, a cloned voice on a Hugging Face Space, a call another site sent on, and a location
-without an agency.
+every other action, a call another site sent on, and a location without an agency.
+
+A cloned voice (`narrate` with a `clone:` voice) takes a graphics card. A machine at Clore or SaladCloud
+has one and speaks it in its own page. A Hugging Face Space has none, whoever's it is: its page sends the
+text and the first 15 seconds of the voice's recording to our studio Space (`workers/zerogpu-studio`),
+which speaks them on Hugging Face's cards, with the minutes for those of the account the Space belongs to
+(40 a day with PRO). Our server sends each call with that account's token
+(`app/api/compute/huggingface/studio`); the page never has it. The recording is deleted when the job ends,
+here and on the Space; one that breaks off is stopped there for that. When an agency's or a location's minutes
+run out, the step takes Failed and says so. On a paid run the next of this site's Hugging Face accounts
+goes on with the same job (`houseCard` in `house.ts`), and the one that ran out makes no cloned voice for
+an hour; when none has minutes left, the step takes Failed and nothing is charged.
 
 - **One call is at most one job and one charge** (`paid-run.ts`). The price, or by the minute the most
   the run can cost, is put aside before anything starts (`hold_workflow_run`, which checks the
@@ -207,25 +221,34 @@ without an agency.
 
 ### Who writes it
 
-Captions, clip ideas and translations are written by this site's own open models, on the machine the run
-is on and for that machine's price alone. The site's owner can give each of the three to an AI account
+Captions, clip ideas and translations are written by an AI key of the location or its agency where there
+is one, and else by open models on the machine the step runs on (`keyWrites` and `writtenByMachine` in
+`backends.ts`). That is so on their own machine, which nobody pays this site for, and in a paid run on
+this site's, for that machine's price alone. A step that says `own` under AI key is written by the machine
+although there is a key; where an AI account of this site's writes the step on its machines (below), `own` is
+refused, since nothing there writes without a key. One that names a key that is gone is refused; the machine
+never stands in for it.
+
+The site's owner can give each of the three to an AI account for paid runs
 instead (`workflowPaidAiSteps`: `copy`, `clips`, `translate`); the account's price then applies as the
-table above says. A step with an AI key of the location or its agency is written with that key, also on
-this site's machine. Where a step names none and they have none, this site's models write it, so
+table above says. Where a step names no key and they have none, this site's models write it, so
 "Action Editor's machines" under Where it runs is enough. A translation has no such field: `paid` under AI key chooses it.
 
 - **Captions and clip ideas** are written in the machine's page, by the model its graphics card keeps
   loaded, or else by Qwen 3.5 4B on the processor (`lib/fleet/own-machine-language.ts`); a smaller model
   never writes them. On Hugging Face's CPU Basic a caption for two platforms takes some minutes, and three
   clip ideas from a talk of four minutes about a quarter of an hour. When no model of the machine answers,
-  the run ends without a charge (`lib/llm/workflow-writer.ts`): no stock text and no clips cut at the
-  pauses stand in for it.
+  the step fails, and a paid run ends without a charge (`lib/llm/workflow-writer.ts`): no stock text and no
+  clips cut at the pauses stand in for it.
 - **A translation** is one job of the machine's program (`lib/fleet/machine-translate.ts`,
-  `workers/ai-image-video/src/translate-box.mjs`), for all its languages, since they are one charge: all of
-  them are given, or none. Its models have to be told the language the text is in. Where "From" is empty
-  it is found (`lib/translate/text-language.ts`); a text of a few words may not be enough, and the step
-  then takes Limit reached and asks for it. Into its own language a text is not translated and not charged,
+  `workers/ai-image-video/src/translate-box.mjs`), for all its languages, since in a paid run they are one
+  charge: all of them are given, or none. Its models have to be told the language the text is in. Where
+  "From" is empty it is found (`lib/translate/text-language.ts`); a text of a few words may not be enough,
+  and the step then asks for it. Into its own language a text is not translated and not charged,
   and neither is one without a word, such as an emoji or an address: it is given back as it is.
+  `translation.ts` checks all that before a job is made. A paid run takes Limit reached with what it does not
+  take, a step on their own machine Failed; there a text may have 8,000 characters
+  (`MACHINE_TRANSLATE_CHARACTERS`).
 - **No key of a person's** ever answers such a job, whatever account it is in (`ownKeyGrantForJob` in
   `lib/llm/own-keys/job-pass.ts`), and only the machine its stamp names is given it.
 
@@ -410,8 +433,8 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
 4. The install scopes include `workflows.readonly` and `workflows.write` (`app/api/ghl/auth/start`), and
    `charges.readonly` and `charges.write` once a meter for paid runs is saved. HighLevel cannot
    add scopes to an existing install: a location must uninstall the app and install it again.
-5. Long actions (`long` in `catalog.ts`: renders, transcripts, voice, captions, clip ideas,
-   translations, saved calls; not posting) have **Pause execution** on: the workflow waits at the
+5. Long actions (`long` in `catalog.ts`: renders, videos in a pipeline, transcripts, voice, captions,
+   clip ideas, translations, saved calls; not posting) have **Pause execution** on: the workflow waits at the
    step until the job ends, and the site then calls HighLevel's resume address
    (`https://services.leadconnectorhq.com/workflows-marketplace/actions/resume-action`, shown in the
    portal under Pause execution → Show API details) with `success`, `executionResponse` and the call's
@@ -432,10 +455,9 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
      that one does not say so (older code) or never got the call. A site that took the call and has not answered
      after 25 seconds may be at work on it, so its contact is left to it, and stays at the step if that site
      lost the call (`forwardToSite`).
-   - "Translate text" was made without Pause execution. Turn it on in the portal once this code runs, and
-     before a translation by this site's own models has a price: without it such a step answers `running`,
-     the contact goes on without the text, and the run is charged all the same. With it and older code, which
-     has no `resume_at`, the contact is held for good.
+   - "Translate text" has to have it on too: without it a translation by a machine's models answers `running`,
+     the contact goes on without the text, and a paid run is charged all the same. Code without `resume_at`
+     held the contact of a step answered at once for good.
 
 ## How triggers fire
 

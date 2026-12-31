@@ -42,6 +42,8 @@ export const HF_STUDIO_KINDS = [
 	"object_bake",
 	// A product's 3D model from one photo: TRELLIS, as the GPU boxes make it.
 	"product_mesh",
+	// Speech in a cloned voice, for a HighLevel workflow whose own Space has no graphics card.
+	"cloned_voice",
 ] as const;
 
 export function hfStudioRunsKind(kind: string): boolean {
@@ -49,8 +51,10 @@ export function hfStudioRunsKind(kind: string): boolean {
 }
 
 /** Where scratch inputs live (private post-media bucket), per user; deleted when the job ends. */
+export const HF_STUDIO_INPUTS = "hf-studio/";
+
 export function hfStudioInputPrefix(userId: string): string {
-	return `hf-studio/${userId}/`;
+	return `${HF_STUDIO_INPUTS}${userId}/`;
 }
 
 /**
@@ -201,7 +205,7 @@ export function studioClipFrame(
 
 /** What a machine job asks of the studio: its kind and settings, inputs still as `upload:<n>`. */
 export interface StudioRequest {
-	kind: "image" | "edit" | "video" | "talk" | "interview" | "upscale" | "room" | "object_bake" | "product_mesh";
+	kind: "image" | "edit" | "video" | "talk" | "interview" | "upscale" | "room" | "object_bake" | "product_mesh" | "voice";
 	params: Record<string, unknown>;
 }
 
@@ -225,8 +229,11 @@ export interface StudioJobValues {
 	seconds?: number;
 	/** A video at 720p instead of 480p. */
 	hd?: boolean;
-	/** A talking scene's speech, already uploaded: an `upload:<n>` name. */
+	/** A talking scene's speech, or the recording a cloned voice is taken from, already uploaded: an `upload:<n>` name. */
 	audio?: string;
+	/** What a cloned voice says, in pieces the engine can say at once (lib/tts/chatterbox-chunk.ts), and how lively (0 to 1.5). */
+	lines?: string[];
+	exaggeration?: number;
 	/** A street interview: the editor_interview call as it was made (hfStudioTakesInterview said yes). */
 	interview?: Record<string, unknown>;
 	/** A video to upscale, already uploaded: an `upload:<n>` name. */
@@ -450,6 +457,13 @@ function unseededRequestFor(kind: string, v: StudioJobValues): StudioRequest {
 		const source = text(v.source);
 		if (!/^https:\/\//i.test(source)) throw new HfStudioUnsupported("A bake needs the model's https address.");
 		return { kind: "object_bake", params: { source, ops: (v.ops ?? []).filter((o) => typeof o === "string") } };
+	}
+	if (kind === "cloned_voice") {
+		const lines = (v.lines ?? []).map((line) => line.trim()).filter(Boolean);
+		if (lines.length === 0) throw new HfStudioUnsupported("A cloned voice needs words to say.");
+		if (!v.audio) throw new HfStudioUnsupported("A cloned voice needs its recording.");
+		// One GPU call: the budget only has to let it through.
+		return { kind: "voice", params: { text: lines, reference: v.audio, ...(v.exaggeration === undefined ? {} : { exaggeration: v.exaggeration }), budget: 4 } };
 	}
 	throw new HfStudioUnsupported(`${kind} does not run on Hugging Face.`);
 }

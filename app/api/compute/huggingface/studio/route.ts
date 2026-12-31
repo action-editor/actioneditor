@@ -1,10 +1,10 @@
 import { cookies } from "@/src/web/request";
-import { HF_INPUT_PREFIX, HF_STUDIO_FNS, type HfStudioFn, hfStudioInputPrefix, withKeepCopy } from "@/lib/compute/hf-studio";
+import { HF_INPUT_PREFIX, HF_STUDIO_FNS, HF_STUDIO_INPUTS, type HfStudioFn, hfStudioInputPrefix, withKeepCopy } from "@/lib/compute/hf-studio";
 import { ensureStudioBucket, HfStudioCallError, type HfStudioConnection, hfStudioConnection, hfWorkConnection, sendStudioCall } from "@/lib/compute/hf-studio-call";
 import { listSavedJobs, SavedJobsError, savedFileLink, savedJobDetails, savedJobResults } from "@/lib/compute/hf-saved-jobs";
 import { failHfKeepCopy } from "@/lib/compute/store";
 import { recordSharedKeyUse } from "@/lib/keys/shares";
-import { workflowSpaceToken } from "@/integrations/highlevel-workflows";
+import { houseCard, noMachineText, workflowSpaceToken } from "@/integrations/highlevel-workflows";
 import { workflowMachineOfRequest } from "@/lib/auth/workflow-machine-session";
 import { isHouseMachineId, machineInWorkflowTarget, WORKFLOW_MACHINE_ARG, workflowMachineOf } from "@/lib/fleet/workflow-stamp";
 import { readSessionCookiePayload, SESSION_COOKIE } from "@/lib/ghl/sso";
@@ -18,7 +18,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  *
  * POST { op: "inputs", types: ["image/png", …] }   → { inputs: [{ name, path, uploadUrl }] }
  *      Signed uploads (private post-media bucket, hf-studio/<user>/) for up to 3 pictures and a
- *      talking scene's speech, or an upscale's video. The tab
+ *      talking scene's speech, an upscale's video, or a cloned voice's recording. The tab
  *      PUTs each picture to its uploadUrl and names it in the job's settings as `name`.
  * POST { op: "call", fn: "start" | "step" | "stop", data: […] }   → { answerUrl, eventId }
  *      Sends the call with the person's token. For start, each `upload:<path>` of theirs becomes a
@@ -42,7 +42,11 @@ import { getServiceSupabase } from "@/lib/supabase/service";
  * A HighLevel workflow's job (body.workflow: the job's signed stamp, lib/fleet/workflow-stamp.ts), sent
  * from the agency's or location's own worker Space page: inputs, call and cleanup only, and each call
  * goes out with that scope's Hugging Face sign-in (integrations/highlevel-workflows/space.ts), never
- * the person's. Nothing is kept in a bucket; the page puts the result in the person's library.
+ * the person's: a page on such a machine that names no job is refused. Nothing is kept in a bucket; the
+ * page puts the result in the person's library.
+ * For a paid run on this site's own machines that is a cloned voice alone, and the answer names the
+ * account whose minutes it uses (`account`). `out: [account, …]` with a step says whose minutes ran out
+ * in the job: another of the site's own accounts goes on with it, or the call is refused.
  *
  * A Hugging Face sign-in another person shared with the account, once it uses it, sends the calls
  * (lib/keys/shares.ts): its GPU minutes. Nothing is saved to or read from its owner's bucket unless the
@@ -67,7 +71,7 @@ const INPUT_TYPES: Record<string, string> = {
 	"video/webm": "webm",
 	"video/quicktime": "mov",
 };
-const KINDS = new Set(["image", "edit", "video", "talk", "interview", "upscale", "room", "object_bake", "product_mesh"]);
+const KINDS = new Set(["image", "edit", "video", "talk", "interview", "upscale", "room", "object_bake", "product_mesh", "voice"]);
 
 function refuse(status: number, error: string, code?: string) {
 	return Response.json(code ? { error, code } : { error }, { status, headers: NO_STORE });
@@ -79,23 +83,36 @@ async function session(): Promise<{ userId: string; fromBox: boolean } | null> {
 	return read ? { userId: read.userId, fromBox: read.from === "box" } : null;
 }
 
+/** Whether this is a cloned voice's job, as far as one request can say: its recording, its start, its next call, its stop or its clean-up. */
+function isVoiceCall(body: Record<string, unknown>): boolean {
+	if (body.op === "inputs") return Array.isArray(body.types) && body.types.length === 1 && body.types[0] === "audio/wav";
+	return body.fn !== "start" || (Array.isArray(body.data) && body.data[0] === "voice");
+}
+
 /**
  * A workflow job's Hugging Face sign-in: the stamp must be signed for this user and the request must
- * come from a page on the machine it names (where the job runs, `onMachine`). Never the account this
- * site runs paid steps on: AI images and video are not paid steps. A string is the refusal.
+ * come from a page on the machine it names (where the job runs, `onMachine`). On an account this site
+ * runs paid steps on, a cloned voice alone: AI images and video are not paid steps. `account` is that
+ * account's name for the page. A string is the refusal.
  */
-async function workflowToken(stamp: unknown, userId: string, fromBox: boolean, onMachine: string | null): Promise<{ token: string } | { refusal: string; status: number }> {
+async function workflowToken(stamp: unknown, userId: string, fromBox: boolean, onMachine: string | null, body: Record<string, unknown>): Promise<{ token: string; account?: string } | { refusal: string; status: number }> {
 	const machine = fromBox ? workflowMachineOf({ [WORKFLOW_MACHINE_ARG]: stamp }, userId) : null;
 	if (!machine || !onMachine || !machineInWorkflowTarget(onMachine, machine)) return { refusal: "This HighLevel workflow step could not be confirmed. Run the step again.", status: 403 };
-	if (isHouseMachineId(machine)) return { refusal: "AI images and video cannot run as a paid step. Connect Hugging Face, Clore or SaladCloud for these HighLevel workflows in the app's settings. Nothing was run.", status: 403 };
-	let token: string | null;
+	const house = isHouseMachineId(machine);
+	if (house && !isVoiceCall(body)) return { refusal: "AI images and video cannot run as a paid step. Connect Hugging Face, Clore or SaladCloud for these HighLevel workflows in the app's settings. Nothing was run.", status: 403 };
+	// The job's own uploads go whoever is connected by now, and no call goes out for it.
+	if (body.op === "cleanup") return { token: "" };
+	const no = (why: string, status: number) => ({ refusal: noMachineText(machine, why), status });
+	// Stopping takes no graphics card, so it does not matter whose minutes are left.
+	const out = body.fn !== "stop" && Array.isArray(body.out) ? body.out.map(String) : [];
 	try {
-		token = await workflowSpaceToken(getServiceSupabase(), machine);
+		if (house && body.fn !== "stop") return (await houseCard(getServiceSupabase(), machine, out)) ?? no("", 409);
+		if (out.length > 0) return no("The Hugging Face account of these HighLevel workflows has no graphics-card minutes left for now. They come back over the day; a PRO account has more.", 409);
+		const token = await workflowSpaceToken(getServiceSupabase(), machine);
+		return token ? { token } : no("Hugging Face is no longer connected for these HighLevel workflows. Connect it again in the app's settings.", 409);
 	} catch {
-		return { refusal: "The Hugging Face sign-in of these HighLevel workflows could not be read right now. Run the step again.", status: 503 };
+		return no("The Hugging Face sign-in of these HighLevel workflows could not be read right now. Run the step again.", 503);
 	}
-	if (!token) return { refusal: "Hugging Face is no longer connected for these HighLevel workflows. Connect it again in the app's settings.", status: 409 };
-	return { token };
 }
 
 function bucket() {
@@ -114,11 +131,17 @@ function ownPaths(userId: string, paths: unknown): string[] | null {
 	return out;
 }
 
+/** The upload a value of a job's settings names, or null: a text may begin with "upload:" too. */
+function uploadNamed(v: unknown): string | null {
+	return typeof v === "string" && v.startsWith(`${HF_INPUT_PREFIX}${HF_STUDIO_INPUTS}`) ? v.slice(HF_INPUT_PREFIX.length) : null;
+}
+
 /** The job's settings with the person's uploads as signed links; null when one is not theirs. */
 async function withSignedInputs(userId: string, params: Record<string, unknown>): Promise<Record<string, unknown> | null> {
 	const named = new Set<string>();
 	const collect = (v: unknown) => {
-		if (typeof v === "string" && v.startsWith(HF_INPUT_PREFIX)) named.add(v.slice(HF_INPUT_PREFIX.length));
+		const path = uploadNamed(v);
+		if (path) named.add(path);
 		else if (Array.isArray(v)) v.forEach(collect);
 	};
 	Object.values(params).forEach(collect);
@@ -126,8 +149,8 @@ async function withSignedInputs(userId: string, params: Record<string, unknown>)
 	if (!paths) return null;
 	const links = await bucket().signReads(paths, 3600);
 	const swap = (v: unknown): unknown => {
-		if (typeof v === "string" && v.startsWith(HF_INPUT_PREFIX)) return links.get(v.slice(HF_INPUT_PREFIX.length)) ?? v;
-		return Array.isArray(v) ? v.map(swap) : v;
+		const path = uploadNamed(v);
+		return path ? (links.get(path) ?? v) : Array.isArray(v) ? v.map(swap) : v;
 	};
 	const out: Record<string, unknown> = {};
 	for (const [k, v] of Object.entries(params)) out[k] = swap(v);
@@ -171,7 +194,8 @@ export async function POST(request: Request) {
 	const { userId } = signedIn;
 	const body = (await request.json().catch(() => null)) as Record<string, unknown> | null;
 	const op = body?.op;
-	const workflow = body?.workflow !== undefined ? await workflowToken(body.workflow, userId, signedIn.fromBox, workflowMachineOfRequest(request)) : null;
+	const onMachine = workflowMachineOfRequest(request);
+	const workflow = body?.workflow !== undefined || onMachine ? await workflowToken(body?.workflow, userId, signedIn.fromBox, onMachine, body ?? {}) : null;
 	if (workflow && "refusal" in workflow) return refuse(workflow.status, workflow.refusal);
 	if (workflow && op !== "inputs" && op !== "call" && op !== "cleanup") return refuse(400, "A HighLevel workflow job takes op inputs, call or cleanup.");
 
@@ -215,7 +239,7 @@ export async function POST(request: Request) {
 	if (fn === "start") {
 		const [kind, params] = data;
 		if (typeof kind !== "string" || !KINDS.has(kind) || !params || typeof params !== "object") {
-			return refuse(400, "start takes [kind, settings], kind image, edit, video, talk, interview, upscale, room, object_bake or product_mesh.");
+			return refuse(400, "start takes [kind, settings], kind image, edit, video, talk, interview, upscale, room, object_bake, product_mesh or voice.");
 		}
 		// Storage before generation (ensureStudioBucket): a workflow job keeps nothing in a bucket.
 		if (!workflow) {
@@ -243,7 +267,7 @@ export async function POST(request: Request) {
 	if (fn === "start" && connection.shared) await recordSharedKeyUse(getServiceSupabase(), userId, "huggingface", "generate", String(data[0]));
 	const keepCopy = fn === "start" ? connection.bucket : null;
 	return Response.json(
-		{ ...sent, ...(keepCopy ? { keepCopy } : {}) },
+		{ ...sent, ...(keepCopy ? { keepCopy } : {}), ...(workflow?.account ? { account: workflow.account } : {}) },
 		{ headers: NO_STORE },
 	);
 }

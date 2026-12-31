@@ -58,6 +58,8 @@ test("settings: what the studio cannot do is refused before anything is sent", (
 	assert.throws(() => studioRequestFor("txt2img", { prompt: "x", removeBackground: true }), HfStudioUnsupported);
 	assert.throws(() => studioRequestFor("image_edit", { prompt: "x" }), HfStudioUnsupported);
 	assert.throws(() => studioRequestFor("interview", { prompt: "x" }), HfStudioUnsupported);
+	assert.throws(() => studioRequestFor("cloned_voice", { lines: [" ", ""], audio: "upload:a" }), /needs words to say/);
+	assert.throws(() => studioRequestFor("cloned_voice", { lines: ["Hello."] }), /needs its recording/);
 	assert.equal(hfStudioRunsKind("txt2img"), true);
 	assert.equal(hfStudioRunsKind("upscale"), true);
 	assert.equal(hfStudioRunsKind("remove_background"), false);

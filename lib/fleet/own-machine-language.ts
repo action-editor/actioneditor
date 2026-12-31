@@ -11,16 +11,16 @@
  * (SOCIAL_BROWSER_MIN_BILLION), so it is never used for it. A processor is slow at this: the
  * job is given hours, not minutes.
  *
- * A paid run of a HighLevel workflow is written the same way on this site's own machine for them
- * (integrations/highlevel-workflows/paid.ts): the job then carries that machine's stamp
- * (./workflow-stamp.ts) too, no person's key ever answers it, a page that keeps a model on its
- * graphics card writes with that one, and the run ends without a charge when no model answers
- * (lib/llm/workflow-writer.ts).
+ * A HighLevel workflow's step without an AI key is written the same way, on the machine of its agency
+ * or location or, in a paid run, on this site's own (integrations/highlevel-workflows/actions.ts):
+ * the job then carries that machine's stamp (./workflow-stamp.ts) too, no person's key ever answers
+ * it, a page that keeps a model on its graphics card writes with that one, and the job ends when no
+ * model answers (lib/llm/workflow-writer.ts).
  *
  * director_ask is not here: the box's controller steps it against a 9B, and no page runs it.
  */
 
-/** Set on the job by lib/mcp/relay.ts, and by a paid step (integrations/highlevel-workflows/actions.ts). */
+/** Set on the job by lib/mcp/relay.ts, and by a workflow's step without a key (integrations/highlevel-workflows/actions.ts). */
 export const OWN_MACHINE_LANGUAGE_ARG = "__ownMachineLanguage";
 
 /** The model that answers such a job (a catalog id, wllama). */

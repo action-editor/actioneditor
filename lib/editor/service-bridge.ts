@@ -52,6 +52,8 @@ export type GenerateTTSOptions = {
 	 * it is here already (background work).
 	 */
 	download?: DownloadMode;
+	/** Says a cloned voice's text somewhere else than on this device's graphics card, at the voice's own pace. */
+	speakClone?: (text: string, voice: { referenceAudioUrl: string; exaggeration: number }) => Promise<Blob>;
 };
 
 /** The surface's upload form fields. */
@@ -104,7 +106,6 @@ export async function generateTTS(
 	const speed = options?.speed ?? 1.0;
 
 	if (isClonedVoiceId(voiceId)) {
-		const { generateChatterboxSpeech } = await import("@/lib/tts/chatterbox-client");
 		let referenceAudioUrl = options?.referenceAudioUrl;
 		let exaggeration = options?.exaggeration;
 		let speakerId = parseCloneVoiceId(voiceId)!;
@@ -114,18 +115,25 @@ export async function generateTTS(
 			speakerId = meta.uuid;
 			if (exaggeration == null) exaggeration = meta.exaggeration;
 		}
-		const { blob: rawBlob, duration: rawDur } = await generateChatterboxSpeech(text, {
-			speakerId,
-			referenceAudioUrl,
-			exaggeration: exaggeration ?? 0.5,
-			onChunkProgress: options?.onChunkProgress,
-			onModelProgress: options?.onModelProgress,
-			signal: options?.signal,
-			// Chatterbox downloads once (about 1.4 GB): asked as Kokoro is below.
-			download: options?.download,
-		});
-		let blob = rawBlob;
-		let duration = rawDur;
+		exaggeration ??= 0.5;
+		let blob: Blob;
+		let duration: number;
+		if (options?.speakClone) {
+			blob = await options.speakClone(text, { referenceAudioUrl, exaggeration });
+			duration = await extractAudioDuration(blob);
+		} else {
+			const { generateChatterboxSpeech } = await import("@/lib/tts/chatterbox-client");
+			({ blob, duration } = await generateChatterboxSpeech(text, {
+				speakerId,
+				referenceAudioUrl,
+				exaggeration,
+				onChunkProgress: options?.onChunkProgress,
+				onModelProgress: options?.onModelProgress,
+				signal: options?.signal,
+				// Chatterbox downloads once (about 1.4 GB): asked as Kokoro is below.
+				download: options?.download,
+			}));
+		}
 		if (speed !== 1.0) {
 			blob = await resampleAudioBlob(blob, speed);
 			duration = duration / speed;

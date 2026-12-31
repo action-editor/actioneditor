@@ -98,3 +98,15 @@ Pitfalls found while building it (2026-12-05):
   `set-cuboid.py` and `object-bake.py` must stay byte-identical to `workers/ai-image-video/scripts/`
   (`test/space-blender.test.ts`): upload them with `app.py`, `blender.py` and `packages.txt` (Blender's X/GL libraries).
   `room` and `object_bake` are in `CPU_KINDS` and make no GPU call; a room's wall edits are separate `edit` jobs.
+- A cloned voice (first real runs 2026-12-31: ready 57 s after the Space's start; 18 s of card time for 46 characters, 24 s
+  for 366, which are 20 s of speech): the kind `voice` is Chatterbox, the engine the editor and the GPU boxes use for the
+  same voices. It wants other versions of transformers and numpy than ComfyUI, so `voice_clone.py`
+  installs its libraries with `--no-deps` into `voice-libs/`, fetches the weights into `voice-weights/` (4 GB in all) and runs
+  `voice_worker.py` as a process of its own inside the GPU call. The card is lent to the container and named in the call's
+  `CUDA_VISIBLE_DEVICES`, which the helper inherits; it dies with the call's process (`end_with`), and answers its errors,
+  because an exception out of a GPU call arrives as its class name alone. When the Space starts, `check()` tries the
+  libraries and the watermark without the card, so a broken install says so before anybody's minutes are used. A set-up
+  that failed is started again by a job that comes `RETRY_S` later; why it failed is in the log, never in a job's answer.
+  A job that comes before the engine is ready waits `WAIT_S` a `/step`, because `/step` has eight places for everybody.
+  A job whose preparations may be long yields `NextStep`: its GPU call then comes with a fresh `/step`, and with it a fresh
+  token. `test/studio-voice.test.ts` runs all of it against a stand-in engine. Upload both files with `app.py`.

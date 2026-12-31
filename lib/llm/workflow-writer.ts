@@ -1,7 +1,7 @@
 /**
  * What writes a HighLevel workflow's clip ideas and captions, and what happens when it fails: the AI
- * key the job runs on (./own-keys/job-key.ts), or, in a paid run with no key, the model on the
- * machine (lib/fleet/own-machine-language.ts).
+ * key the job runs on (./own-keys/job-key.ts) or, with no key, the model on the machine
+ * (lib/fleet/own-machine-language.ts): the agency's, the location's, or this site's for a paid run.
  *
  * Other work goes on without a model that failed: stock copy stands in for a caption, and ideas are
  * cut at the pauses. A workflow's next step uses the result before anybody looks at it, and a paid
@@ -31,10 +31,11 @@ export function modelThatMustAnswer(line: string): Required<Pick<WorkerTaskModel
 }
 
 /**
- * A paid run's clip ideas or captions: this site pays for what writes them, its own AI key or, with no
- * key, the machine whose model does. It is asked for what the step gives back, and for nothing else.
+ * A workflow's clip ideas or captions that are asked for what the step gives back, and for nothing else: this
+ * site pays its own AI key for each question of a paid run, and without a key the model on the machine writes,
+ * which takes minutes for each on a processor.
  */
-export function paidWriting(use: OwnKeyUse, workflow: boolean): boolean {
+export function onlyWhatIsAsked(use: OwnKeyUse, workflow: boolean): boolean {
 	const key = jobKeyFor(use);
 	return workflow && (!key || key.house === true);
 }

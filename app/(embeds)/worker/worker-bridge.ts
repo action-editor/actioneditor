@@ -307,15 +307,15 @@ export function installWorkerBridge({
 				const { forceWorkerTaskModel, getWorkerTaskModel } = await import("@/lib/llm/engine");
 				const onProcessor = { modelId: OWN_MACHINE_LANGUAGE_MODEL, backendId: "wllama" as const };
 				let model: Parameters<typeof forceWorkerTaskModel>[1] = onProcessor;
-				// A HighLevel workflow's paid run: a machine with a graphics card writes with the model its page
-				// keeps there (worker-boot.tsx), and the job ends when no model answers (workflow-writer.ts).
+				// A HighLevel workflow's: a machine with a graphics card writes with the model its page keeps
+				// there (worker-boot.tsx), and the job ends when no model answers (workflow-writer.ts).
 				if (hasWorkflowMachineArg(job.args)) {
 					const kept = getWorkerTaskModel("contentWriting");
 					if (kept?.backendId === "webllm") {
 						model = { modelId: kept.modelId, backendId: kept.backendId, fallbackModelId: onProcessor.modelId, fallbackBackendId: onProcessor.backendId };
 					}
-					const [{ modelThatMustAnswer }, { houseAiNote }] = await Promise.all([import("@/lib/llm/workflow-writer"), import("@/lib/llm/own-keys/job-tools")]);
-					writer = modelThatMustAnswer(houseAiNote());
+					const [{ modelThatMustAnswer }, { machineWriterNote }] = await Promise.all([import("@/lib/llm/workflow-writer"), import("@/lib/llm/own-keys/job-tools")]);
+					writer = modelThatMustAnswer(machineWriterNote(job.args));
 				}
 				restore = forceWorkerTaskModel(["clipping", "contentWriting"], { ...model, noFallback: true, signal: stop.signal, onWork, ...writer });
 				report({

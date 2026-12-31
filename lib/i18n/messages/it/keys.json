@@ -32,14 +32,17 @@
 		"workflowWriting": "Workflow di HighLevel: sottotitoli, idee per clip, traduzione",
 		"workflowVoice": "Workflow di HighLevel: voce e narrazione",
 		"workflowRender": "rendering e trascrizione",
+		"workflowOwnModels": "scrittura senza chiave IA",
 		"workflowMedia": "immagini e video IA",
 		"workflowAll": "Ogni azione dei workflow di HighLevel"
 	},
 	"runsOn": {
 		"tab": "Questa scheda chiama direttamente {provider}. La chiave resta in questo browser.",
 		"tabMachines": "Questa scheda avvia direttamente le tue macchine {provider}. La chiave resta in questo browser.",
+		"tabStudio": "La chiave resta in questo browser e non arriva mai al server di questo sito. Questa scheda la usa per avviare le tue macchine {provider} e la invia al nostro Space studio presso {provider} con ogni chiamata che crea per te immagini o video IA.",
 		"siteAi": "Questo sito chiama {provider} con questa chiave. Non viene mai inviata a una macchina, né nostra né tua.",
 		"siteMachines": "Questo sito la usa solo per avviare, fermare e pagare le tue macchine {provider}. Non viene mai inviata alle macchine.",
+		"siteStudio": "Questo sito la usa per avviare, fermare e pagare le tue macchine {provider}, che non la ricevono mai. Immagini e video IA, e le voci clonate nei workflow di HighLevel, vengono creati sul nostro Space studio presso {provider}, con i minuti ZeroGPU dell'account di questa chiave. La chiave viene inviata lì con ognuna di queste chiamate.",
 		"forward": "Le azioni dei workflow vengono inviate intere a {host}, che le esegue con le chiavi che conserva.",
 		"kept": "Conservata su {host}."
 	},
@@ -68,7 +71,7 @@
 	"whichOwn": "Il tuo lavoro: la chiave in questo browser finché questa scheda è aperta, altrimenti la tua chiave su questo sito.",
 	"whichWorkflows": "Workflow HighLevel: partono senza nessuno connesso, quindi un amministratore sceglie la chiave: una aggiunta per questa sede o per l'agenzia, oppure la propria («Esegui … con la mia chiave»). La scelta di questa sede prevale su quella dell'agenzia. Rimuovere la tua chiave ferma i workflow che la usano. Un passaggio usa l'IA di {site} solo quando sceglie un'esecuzione a pagamento attivata dall'agenzia.",
 	"workflowsElsewhere": "I workflow di HighLevel usano le chiavi della sede o dell'agenzia, aggiunte nella pagina Impostazioni di {site} dentro HighLevel. Un passaggio usa l'IA di {site} solo quando sceglie un'esecuzione a pagamento attivata dall'agenzia.",
-	"machines": "Le chiavi di Hugging Face, SaladCloud e delle altre macchine servono solo ad avviare e pagare le macchine. Quando il lavoro su una macchina ha bisogno di una chiave IA, la macchina la chiede a questo sito e questo sito chiama il fornitore, così la chiave non lascia mai il posto dove è conservata.",
+	"machines": "Le chiavi delle macchine, come quella di SaladCloud, servono solo ad avviare e pagare le macchine. Una chiave Hugging Face viene inviata anche al nostro Space studio presso Hugging Face quando crea per te immagini o video IA, o la voce clonata di un workflow di HighLevel. Quando il lavoro su una macchina ha bisogno di una chiave IA, la macchina la chiede a questo sito e questo sito chiama il fornitore, così la chiave IA non lascia mai il posto dove è conservata.",
 	"fieldApiKey": "Chiave API",
 	"checkField": "Controlla il campo {field}.",
 	"added": "Chiave {name} aggiunta.",

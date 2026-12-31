@@ -310,6 +310,7 @@ function Account({
 							</p>
 						))}
 					{d.lateAt && <p className={MUTED}>A run last went on from here to another account on {when(new Date(Number(d.lateAt)).toISOString())}, because no machine came up in time.</p>}
+					{d.minutesOutAt && <p className={MUTED}>It last ran out of minutes for Hugging Face's graphics cards on {when(new Date(Number(d.minutesOutAt)).toISOString())}. For an hour after that, cloned voices are made with another account.</p>}
 					{d.space && (
 						<p className="text-2">
 							Its Space:{" "}
@@ -446,7 +447,7 @@ function About({ provider, usdPerDay }: { provider: string; usdPerDay: number })
 				Makes a private copy of the worker Space in the token's account, on Hugging Face's free machine (CPU Basic). Hugging Face allows that for PRO and team accounts only, and the token needs write access. Each account has one such machine, which does one run at a time.
 			</p>
 			<p className="text-2 text-amber-12">
-				That machine is slow and has no graphics card: a caption takes about 3 minutes there, and three clip ideas from a short talk about 15. A step with a cloned voice cannot run on it.
+				That machine is slow and has no graphics card: a caption takes about 3 minutes there, and three clip ideas from a short talk about 15. A cloned voice is made on Hugging Face's graphics cards instead, with the account's daily minutes for them.
 			</p>
 		</>
 	);

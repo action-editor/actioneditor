@@ -43,11 +43,12 @@ export type KeyUse =
 	| "workflowWriting"
 	| "workflowVoice"
 	| "workflowRender"
+	| "workflowOwnModels"
 	| "workflowMedia"
 	| "workflowAll";
 
 /** How work that uses the key reaches the provider, as message keys under `keys.runsOn`. */
-export type KeyRunsOn = "tab" | "tabMachines" | "siteAi" | "siteMachines" | "forward" | "kept";
+export type KeyRunsOn = "tab" | "tabMachines" | "tabStudio" | "siteAi" | "siteMachines" | "siteStudio" | "forward" | "kept";
 
 export interface KeyRow {
 	/** Stable within a list: `<store>:<owner>:<provider>`, and a named key's id (or a personal key's connection) after it. */
@@ -131,6 +132,9 @@ export const KEY_LABELS: Readonly<Record<string, string>> = {
 export const AI_KEY_PROVIDERS = ["anthropic", "openai", "gemini"] as const;
 /** Compute providers HighLevel workflows can run on (integrations/highlevel-workflows/backends.ts). */
 export const WORKFLOW_MACHINE_PROVIDERS = ["huggingface", "clore", "salad"] as const;
+
+/** The machine keys that also go along with some of the work, to our studio Space (lib/compute/hf-studio-call.ts, or the tab itself): AI images and video, and a workflow's cloned voice. */
+const STUDIO_KEY_PROVIDERS: readonly string[] = ["huggingface"];
 
 /** What an agency or a location may keep several of, each with a name a workflow step chooses. */
 export const NAMED_KEY_PROVIDERS: readonly string[] = [...AI_KEY_PROVIDERS, "huggingface"];
@@ -264,6 +268,12 @@ function aiRows(input: AiKeysInput, store: "device-ai" | "account-ai"): KeyRow[]
 		});
 }
 
+function machineKeyRunsOn(provider: string, inTab = false): KeyRunsOn {
+	const studio = STUDIO_KEY_PROVIDERS.includes(provider);
+	if (inTab) return studio ? "tabStudio" : "tabMachines";
+	return studio ? "siteStudio" : "siteMachines";
+}
+
 function computeRows(input: readonly ComputeInput[], store: "device-compute" | "account-compute"): KeyRow[] {
 	return input.map((c) => ({
 		id: personalId(store, c.provider, c),
@@ -277,7 +287,7 @@ function computeRows(input: readonly ComputeInput[], store: "device-compute" | "
 		hint: normalizeHint(c.hint),
 		account: c.account?.name ?? null,
 		uses: ["myMachines"] as KeyUse[],
-		runsOn: store === "device-compute" ? ("tabMachines" as const) : ("siteMachines" as const),
+		runsOn: machineKeyRunsOn(c.provider, store === "device-compute"),
 		status: c.status === "needs_reconnect" ? ("refused" as const) : c.status === "unchecked" ? ("unchecked" as const) : ("ok" as const),
 		message: c.status === "needs_reconnect" ? (c.lastError ?? null) : null,
 		replaced: false,
@@ -331,7 +341,8 @@ export function usageLine(usage: WorkflowKeyUsage): "usage.none" | "usage.line" 
 function workflowUses(provider: string): KeyUse[] {
 	if (provider === "site") return ["workflowAll"];
 	if (isAi(provider)) return ["workflowWriting"];
-	return ["workflowVoice", "workflowRender", "workflowMedia"];
+	// The writing: where no AI key of theirs does it (integrations/highlevel-workflows/backends.ts writtenByMachine).
+	return ["workflowVoice", "workflowRender", "workflowOwnModels", "workflowMedia"];
 }
 
 function workflowRows(input: readonly WorkflowInput[], store: "workflow" | "remote", site: string | null): KeyRow[] {
@@ -354,7 +365,7 @@ function workflowRows(input: readonly WorkflowInput[], store: "workflow" | "remo
 			hint: normalizeHint(b.hint),
 			account: b.provider === "site" ? null : b.accountName,
 			uses: workflowUses(b.provider),
-			runsOn: store === "remote" ? ("kept" as const) : forwards ? ("forward" as const) : isAi(b.provider) ? ("siteAi" as const) : ("siteMachines" as const),
+			runsOn: store === "remote" ? ("kept" as const) : forwards ? ("forward" as const) : isAi(b.provider) ? ("siteAi" as const) : machineKeyRunsOn(b.provider),
 			status: b.status === "needs_reconnect" ? ("refused" as const) : b.status === "unchecked" ? ("unchecked" as const) : ("ok" as const),
 			message: b.status === "needs_reconnect" ? b.message : null,
 			replaced: owner === "company" && !b.keyId && locationHas.has(b.provider),

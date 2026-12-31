@@ -7,6 +7,7 @@ import {
 	resolveCaptionFontSize,
 } from "@/lib/mcp/quality-defaults";
 import { waitForEditorReady } from "@/lib/editor/automation";
+import { namesWorkflowSpace, WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
 import type { VideoTemplateSettings } from "@/lib/video-template/types";
 import { KOKORO_VOICES } from "@/packages/actioneditor-editor/editor/inspector/tts-constants";
 import { presenterModeFor } from "../presenter-mode";
@@ -627,6 +628,8 @@ export async function aiPreviewVoice(
 	const needsKokoro = voiceIds.some((id) => !isClonedVoiceId(id));
 	if (needsKokoro) await ensureTTSLoaded();
 	const { uploadMediaBlob } = await import("@/lib/editor/export-bridge");
+	// A HighLevel workflow's Space has no graphics card: a cloned voice is said on Hugging Face's.
+	const speakClone = namesWorkflowSpace(args) ? (await import("../studio-voice")).studioCloneSpeaker(args[WORKFLOW_MACHINE_ARG]) : undefined;
 
 	const samples: Array<{
 		voiceId: string;
@@ -654,7 +657,7 @@ export async function aiPreviewVoice(
 					message: `Synthesizing preview: ${name} (${i + 1}/${voiceIds.length})…`,
 					progress: pct,
 				},
-				() => generateTTS(sampleText, { voiceId, speed }),
+				() => generateTTS(sampleText, { voiceId, speed, speakClone }),
 			);
 			const contentType = blob.type || "audio/wav";
 			const previewUrl = await uploadMediaBlob({
@@ -672,7 +675,9 @@ export async function aiPreviewVoice(
 				durationSec: duration,
 			});
 		} catch (e) {
-			errors.push(`${voiceId}: ${e instanceof Error ? e.message : String(e)}`);
+			const why = e instanceof Error ? e.message : String(e);
+			// One voice is the narration of a workflow's step or an agent's: a person reads this, and an id only tells several apart.
+			errors.push(voiceIds.length === 1 ? why : `${voiceId}: ${why}`);
 		}
 	}
 
@@ -683,7 +688,7 @@ export async function aiPreviewVoice(
 	});
 	if (samples.length === 0) {
 		throw new Error(
-			`Could not generate any voice previews. ${errors.join("; ")}`,
+			`${voiceIds.length === 1 ? "The voice could not be made." : "Could not generate any voice previews."} ${errors.join("; ")}`,
 		);
 	}
 	return { ok: true, text: explicitText || null, samples, errors };

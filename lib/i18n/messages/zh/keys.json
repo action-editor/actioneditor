@@ -32,14 +32,17 @@
 		"workflowWriting": "HighLevel 工作流：字幕、剪辑创意、翻译",
 		"workflowVoice": "HighLevel 工作流：配音和旁白",
 		"workflowRender": "渲染和转录",
+		"workflowOwnModels": "无需 AI 密钥的文字撰写",
 		"workflowMedia": "AI 图片和视频",
 		"workflowAll": "所有 HighLevel 工作流动作"
 	},
 	"runsOn": {
 		"tab": "这个标签页直接调用 {provider}。密钥保留在这个浏览器中。",
 		"tabMachines": "这个标签页直接启动你的 {provider} 机器。密钥保留在这个浏览器中。",
+		"tabStudio": "密钥保存在此浏览器中，绝不会到达本站的服务器。此标签页用它启动你的 {provider} 机器，并在每次为你制作 AI 图片或视频的调用中，把它发送到 {provider} 上我们的工作室 Space。",
 		"siteAi": "本站用它调用 {provider}。它绝不会发送到任何机器，无论是我们的还是你的。",
 		"siteMachines": "本站只用它来启动、停止你的 {provider} 机器并为其付费。它绝不会发送到这些机器。",
+		"siteStudio": "本站用它来启动、停止你的 {provider} 机器并为其付费，机器绝不会收到它。AI 图片和视频，以及 HighLevel 工作流中的克隆声音，在 {provider} 上我们的工作室 Space 中制作，使用此密钥所属账户的 ZeroGPU 时长。每次这样的调用都会把密钥发送到那里。",
 		"forward": "工作流动作会完整发送到 {host}，由它用自己保存的密钥运行。",
 		"kept": "保存在 {host} 上。"
 	},
@@ -68,7 +71,7 @@
 	"whichOwn": "你自己的工作：这个标签页打开时使用这个浏览器中的密钥，否则使用你在本站的密钥。",
 	"whichWorkflows": "HighLevel 工作流：它们在无人登录时启动，所以由管理员选择密钥：为此地点或代理机构添加的密钥，或管理员自己的密钥（“用我的密钥运行……工作流”）。此地点的选择优先于代理机构。删除你的密钥会停止使用它的工作流。只有当步骤选择了代理机构已开启的付费运行时，才会使用 {site} 自己的 AI。",
 	"workflowsElsewhere": "HighLevel 工作流使用地点或代理商的密钥，这些密钥在 HighLevel 内 {site} 的设置页面中添加。只有当步骤选择了代理商已开启的付费运行时，才会使用 {site} 自己的 AI。",
-	"machines": "Hugging Face、SaladCloud 和其他机器的密钥只用于启动机器并为其付费。机器上的工作需要 AI 密钥时，机器会请求本站，由本站调用提供商，因此密钥绝不会离开保存它的地方。",
+	"machines": "机器密钥（例如 SaladCloud 的密钥）只用于启动机器并为其付费。当我们在 Hugging Face 上的工作室 Space 为你制作 AI 图片、视频或 HighLevel 工作流的克隆声音时，Hugging Face 密钥也会发送到那里。机器上的工作需要 AI 密钥时，机器会请求本站，由本站调用提供商，因此 AI 密钥绝不会离开保存它的地方。",
 	"fieldApiKey": "API 密钥",
 	"checkField": "请检查 {field} 字段。",
 	"added": "{name} 密钥已添加。",

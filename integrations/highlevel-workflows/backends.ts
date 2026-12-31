@@ -3,8 +3,9 @@
  *
  * The agency, or one location, connects its own backends on the HighLevel
  * settings page. An action that needs a kind of work runs it only on a backend
- * of that scope (W2), whatever the plan. On this site's own machines and AI it
- * runs only when the step itself says so, as a paid run (paid.ts). A scope that
+ * of that scope (W2), whatever the plan. What no AI key of the scope's writes,
+ * the open models on its machine do. On this site's own machines and AI a step
+ * runs only when it says so itself, as a paid run (paid.ts). A scope that
  * connects its own Action Editor site gets every action forwarded there whole
  * (W6).
  *
@@ -25,7 +26,7 @@ export function isBackendProvider(v: unknown): v is BackendProvider {
 	return typeof v === "string" && (BACKEND_PROVIDERS as readonly string[]).includes(v);
 }
 
-/** Which providers can take each kind, in the order they are tried. */
+/** Which providers can take each kind, in the order they are tried. A machine writes too, where no AI key does (writtenByMachine). */
 export const KIND_PROVIDERS: Readonly<Record<WorkKind, readonly BackendProvider[]>> = {
 	writing: ["anthropic", "openai", "gemini"],
 	voice: ["huggingface", "clore", "salad"],
@@ -129,8 +130,9 @@ const FAN_OUT_TOOLS: ReadonlySet<string> = new Set(["generate_run", "video_from_
 
 /**
  * Writing that runs whole in an editor page (many prompts over minutes, each answered by the scope's
- * AI key): the page is on the scope's own editor machine, the one its renders use. Never one of this
- * site's boxes, so these need a machine as well as a key. A Hugging Face CPU Basic Space is enough (their account needs PRO for it; the hardware is then free).
+ * AI key, or by the open model on that machine): the page is on the scope's own editor machine, the one
+ * its renders use. Never one of this site's boxes, so these need a machine with a key too. A Hugging Face
+ * CPU Basic Space is enough (their account needs PRO for it; the hardware is then free).
  */
 const WRITING_IN_A_PAGE: ReadonlySet<string> = new Set(["generate_social_meta", "clip_generate_ideas"]);
 
@@ -170,7 +172,7 @@ export function actionNeeds(key: string, data: Record<string, unknown>, savedToo
 		case "generate_clip_ideas":
 			return { kinds: toolKinds("clip_generate_ideas") ?? ["writing", "render"] };
 		case "translate":
-			// Answered here, on the server, through the scope's key: no machine.
+			// Answered here, on the server, through the scope's key. Without one it is a job of its machine's (writtenByMachine).
 			return { kinds: ["writing"] };
 		case "narrate":
 			return { kinds: ["voice"] };
@@ -263,12 +265,25 @@ export function isChosenRow(r: BackendRow, c: BackendChoice): boolean {
 	return r.scope === c.scope && r.provider === c.provider && (r.keyId ?? "") === (c.keyId ?? "");
 }
 
+/** What a step's field holds: the value itself, or the choice it was picked from. */
+function chosenValue(v: unknown): string {
+	const raw = v && typeof v === "object" ? (v as { value?: unknown }).value : v;
+	return typeof raw === "string" ? raw.trim() : "";
+}
+
+/** What a step's AI key field holds for no key at all, whatever is connected: the open models on the machine it runs on write it. */
+export const OWN_MODELS_CHOICE = "own";
+
+export function isOwnModelsChoice(v: unknown): boolean {
+	return chosenValue(v).toLowerCase() === OWN_MODELS_CHOICE;
+}
+
 /**
  * A step's choice of backend: null for Automatic (empty, absent or "auto", as in a workflow saved
  * before the field existed), "invalid" for anything else that does not name one.
  */
 export function parseBackendChoice(v: unknown): BackendChoice | null | "invalid" {
-	const raw = typeof v === "string" ? v.trim() : v && typeof v === "object" && typeof (v as { value?: unknown }).value === "string" ? ((v as { value: string }).value).trim() : "";
+	const raw = chosenValue(v);
 	if (!raw || raw.toLowerCase() === "auto") return null;
 	const [scope, provider, keyId, ...rest] = raw.split(":");
 	if (rest.length || (scope !== "company" && scope !== "location") || !isBackendProvider(provider) || provider === "site") return "invalid";
@@ -281,6 +296,20 @@ export function parseBackendChoice(v: unknown): BackendChoice | null | "invalid"
 export interface StepChoice {
 	key?: BackendChoice | null;
 	machine?: BackendChoice | null;
+	/** No AI key writes it (keyWrites): the open models on the machine it runs on do. */
+	ownModels?: boolean;
+}
+
+/** Whether an AI key of theirs writes a step: the one it names or, on Automatic, this location's own or its agency's. */
+export function keyWrites(aiKey: unknown, rows: readonly BackendRow[], runnable: ReadonlySet<string> = RUNNABLE): boolean {
+	if (isOwnModelsChoice(aiKey)) return false;
+	if (parseBackendChoice(aiKey) !== null) return true;
+	return effectiveBackends(rows).some((r) => r.status !== "needs_reconnect" && KIND_PROVIDERS.writing.includes(r.provider) && runnable.has(`${r.provider}:writing`));
+}
+
+/** The work a step needs when no AI key writes: that is work for the machine then, with its open models, where it renders too. */
+export function writtenByMachine(kinds: readonly WorkKind[]): WorkKind[] {
+	return [...new Set(kinds.map((kind) => (kind === "writing" ? "render" : kind)))];
 }
 
 const WHOSE: Readonly<Record<"company" | "location", string>> = { company: "The agency's", location: "This location's" };
@@ -346,7 +375,12 @@ export function pickBackends(
 	const picks: KindPick[] = [];
 	const missing: WorkKind[] = [];
 	const notYet: WorkKind[] = [];
-	for (const kind of needs) {
+	const written = choice.ownModels === true && needs.includes("writing");
+	/** Nothing but a text, for which an AI key alone would do as well. */
+	const textOnly = written && needs.every((kind) => kind === "writing");
+	const label = (kind: WorkKind) =>
+		written && kind === "render" ? `writing (${textOnly ? "an AI key, or a machine: " : "a machine: "}Hugging Face, Clore or SaladCloud)` : KIND_LABEL[kind];
+	for (const kind of written ? writtenByMachine(needs) : needs) {
 		const named = kind === "writing" ? choice.key : choice.machine;
 		if (named) {
 			const what = kind === "writing" ? "key" : "machine";
@@ -358,7 +392,7 @@ export function pickBackends(
 				return { refusal: `${choiceLabel({ ...named, keyName: row.keyName }, what)}, chosen in this step, needs connecting again in ${siteName()}'s HighLevel settings. Nothing was run.` };
 			}
 			if (!KIND_PROVIDERS[kind].includes(named.provider) || !runnable.has(`${named.provider}:${kind}`)) {
-				return { refusal: `${choiceLabel({ ...named, keyName: row.keyName }, what)}, chosen in this step, cannot do ${KIND_LABEL[kind]}. Choose another in the step. Nothing was run.` };
+				return { refusal: `${choiceLabel({ ...named, keyName: row.keyName }, what)}, chosen in this step, cannot do ${label(kind)}. Choose another in the step. Nothing was run.` };
 			}
 			if (row.wait) return { refusal: `${row.wait} Nothing was run.` };
 			picks.push({ kind, provider: named.provider, scope: named.scope, ...(named.keyId ? { keyId: named.keyId } : {}) });
@@ -373,14 +407,15 @@ export function pickBackends(
 		else missing.push(kind);
 	}
 	if (missing.length) {
-		const named = missing.some((k) => rows.some((r) => r.keyId && r.status !== "needs_reconnect" && KIND_PROVIDERS[k].includes(r.provider)));
+		const wouldDo: readonly WorkKind[] = textOnly ? [...missing, "writing"] : missing;
+		const named = wouldDo.some((k) => rows.some((r) => r.keyId && r.status !== "needs_reconnect" && KIND_PROVIDERS[k].includes(r.provider)));
 		return {
-			refusal: `This needs a backend for ${listOf(missing.map((k) => KIND_LABEL[k]))}. Connect one under Workflows in ${siteName()}'s HighLevel settings.${named ? " Named keys are used only by a step that chooses one: choose it in this step instead of Automatic." : ""}`,
+			refusal: `This needs a backend for ${listOf(missing.map(label))}. Connect one under Workflows in ${siteName()}'s HighLevel settings.${named ? " Named keys are used only by a step that chooses one: choose it in this step instead of Automatic." : ""}`,
 		};
 	}
 	if (notYet.length) {
 		return {
-			refusal: `Workflow runs on your backend for ${listOf(notYet.map((k) => KIND_LABEL[k]))} are not available yet. Nothing was run.`,
+			refusal: `Workflow runs on your backend for ${listOf(notYet.map(label))} are not available yet. Nothing was run.`,
 		};
 	}
 	return { picks };

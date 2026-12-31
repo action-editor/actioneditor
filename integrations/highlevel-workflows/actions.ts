@@ -4,7 +4,8 @@
  * Every action runs as an account through the same tool calls a person or an
  * agent makes (lib/mcp/invoke-core.ts). Its work runs on backends the location
  * or its agency connected (which of the two the agency decides, policy.ts;
- * which one a step may name, runOn and aiKey), or, for a step that says so, on
+ * which one a step may name, runOn and aiKey), where the open models on their
+ * machine write what no AI key of theirs does, or, for a step that says so, on
  * this site's own machines and AI as a paid run (paid.ts). Its files are saved
  * in the location's own HighLevel media library or a Hugging Face bucket of
  * theirs (saveTo). No plan, credit or trial is spent. A run is recorded in
@@ -15,7 +16,7 @@
 import { randomUUID } from "node:crypto";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { invokeToolForUser } from "@/lib/mcp/invoke-core";
-import { TRANSLATE_LANGUAGES_ARG, TRANSLATE_TOOL } from "@/lib/fleet/machine-translate";
+import { MACHINE_TRANSLATE_CHARACTERS, TRANSLATE_LANGUAGES_ARG, TRANSLATE_TOOL } from "@/lib/fleet/machine-translate";
 import { OWN_MACHINE_LANGUAGE_ARG, OWN_MACHINE_LANGUAGE_TOOLS } from "@/lib/fleet/own-machine-language";
 import { getEntitlements } from "@/lib/plan/entitlements-read";
 import { siteName } from "@/lib/site/name";
@@ -25,9 +26,8 @@ import { refreshSiteSettings, siteSettings } from "@/lib/site/settings";
 import { wholeRunParts } from "@/lib/site/workflow-price-table";
 import { getStorageUsage } from "@/lib/storage/usage";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
-import { hasWorkflowMachineArg, isWorkflowPoolId, keyedScopeId, WORKFLOW_HOUSE, WORKFLOW_RUN_ARG, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowMachineArg, keyedScopeId, WORKFLOW_HOUSE, WORKFLOW_RUN_ARG, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
 import { type WorkflowKeyRef, workflowKeyArgs, workflowKeyNote } from "@/lib/llm/own-keys/job-tools";
 import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, loadHouse, workflowKeyLabel } from "./backend-store";
 import {
@@ -37,6 +37,8 @@ import {
 	forwardingSite,
 	type KindPick,
 	isChosenRow,
+	isOwnModelsChoice,
+	keyWrites,
 	parseBackendChoice,
 	payerRows,
 	pickBackends,
@@ -78,6 +80,7 @@ import { dropPaidRun, insist, keepPaidJob, type PaidRun, type PaidRunDeps, start
 import { type ChargeStep, finishCharge, noteAiAccount, paidRunsAccount, readCharge, stepOfCharge } from "./paid-store";
 import { type Sold, type SoldText, translateOnMachine } from "./sold-translation";
 import { accountForAction, type LocationAccounts, loadLocationAccounts, sharedLocationAllowed } from "./store";
+import { type TranslationRules, translationInput } from "./translation";
 
 export interface ActionHttpResult {
 	status: number;
@@ -208,7 +211,7 @@ export async function performAction(
 		invoke: Invoke;
 		/** The agency's or location's AI key that does this action's writing (stage 2). */
 		workflowKey?: WorkflowKeyRef | null;
-		/** This site's own models write instead, on the machine the step is on (paid.ts PaidParts). */
+		/** No AI key does: the open models on the machine the step is on write it, theirs or, in a paid run, this site's (paid.ts PaidParts). */
 		ownModels?: boolean;
 		/** One translation through that key; translateWithKey by default. */
 		translate?: (ref: WorkflowKeyRef, text: string, target: string, source: string) => Promise<string>;
@@ -231,15 +234,16 @@ export async function performAction(
 	const wk = deps.workflowKey ?? null;
 	const wm = deps.workflowMachine ?? null;
 	// Signed stamps (lib/fleet/workflow-stamp.ts). Writing is answered through the scope's key (a
-	// one-job pass), or in a paid run by the models of this site's own machine; when it runs in an
+	// one-job pass), or without one by the open models of the machine it runs on; when it runs in an
 	// editor page, that page is on the scope's own editor machine
 	// (its Space or its Clore/Salad editor pool, the one its renders use). A voice, render or media job
 	// is taken by the scope's machine only. The scope is the location or its agency, or this site itself
 	// for the paid part of a step (paid.ts). Never a tab, never a machine that is not for workflows: a
 	// tool that needs work and has nowhere of the scope's to do it stops here.
 	const off = () => new Error("HighLevel workflows are off on this site (no workflow secret).");
-	const keyed = (tool: string): Record<string, unknown> => {
-		const kinds = toolKinds(tool === "scheduled_call" && deps.savedTool ? deps.savedTool : tool) ?? [];
+	const keyed = (called: string): Record<string, unknown> => {
+		const tool = called === "scheduled_call" && deps.savedTool ? deps.savedTool : called;
+		const kinds = toolKinds(tool) ?? [];
 		if (kinds.length === 0) return {};
 		const own = deps.ownModels === true && kinds.includes("writing");
 		const machineKind = own ? "render" : (["voice", "render", "media"] as const).find((k) => kinds.includes(k));
@@ -347,22 +351,14 @@ export async function performAction(
 		return { outcome, fields: { videoId, status: "posting", scheduledFor: "" } };
 	}
 
-	if (key === "narrate" && isClonedVoiceId(text(data.voiceId))) {
-		// A Space's processor cannot run the cloned-voice engine: say so now, not after a day's wait.
-		const target = deps.workflowMachines?.voice ?? wm;
-		if (target && !isWorkflowPoolId(target)) {
-			return {
-				outcome: {
-					kind: "failed",
-					reason: "A cloned voice needs a machine with a graphics card, and a Hugging Face Space has none. Choose a built-in voice, or connect Clore or SaladCloud for voice. Nothing was run.",
-				},
-				fields: {},
-			};
-		}
-	}
 	if (key === "translate" && deps.ownModels) {
-		// One job for all its languages, since they are one charge. The tool names one of them and carries the others beside it.
-		const { text: words, source, languages } = translationWork(data);
+		// A paid run's text was read together with its price (paid.ts).
+		const input = deps.paid ? { data, toMake: 1 } : translationInput(data, OWN_TRANSLATION);
+		if ("wrong" in input) throw new ActionInputError(`${input.wrong} Nothing was run.`);
+		// It is in that language already, or has no word in it: it is given back as it is.
+		if (input.toMake === 0) return { outcome: { kind: "done", result: null }, fields: actionOutput(key, null, input.data) };
+		// One job for all its languages: in a paid run they are one charge. The tool names one of them and carries the others beside it.
+		const { text: words, source, languages } = translationWork(input.data);
 		const args = { text: words, source, target: languages[0], [TRANSLATE_LANGUAGES_ARG]: languages, ...keyed(TRANSLATE_TOOL) };
 		return { outcome: await run(invoke, userId, { tool: TRANSLATE_TOOL, args }), fields: {} };
 	}
@@ -404,6 +400,9 @@ export async function performAction(
 	}
 	return { outcome: last, fields: last.kind === "done" ? actionOutput(key, last.result, data) : {} };
 }
+
+/** What a translation takes when a machine of theirs makes it, with no AI key. */
+const OWN_TRANSLATION: TranslationRules = { called: "A translation without an AI key", most: MACHINE_TRANSLATE_CHARACTERS, longer: "Shorten it, or use an AI key.", told: true };
 
 /** A paid translation: every language at the same time, and all of them or none, since they are one charge. */
 async function translateAll(
@@ -685,11 +684,11 @@ export async function handleActionCall(
 	// What the step itself named (runOn, aiKey, saveTo). A value that names nothing is refused, not
 	// read as Automatic: the person meant one backend, and another could move the cost.
 	const choice: StepChoice = {};
-	const theirKey = parseBackendChoice(call.data.aiKey) !== null || "picks" in pickBackends(["writing"], rows, deps.runnable);
+	const theirKey = keyWrites(call.data.aiKey, rows, deps.runnable);
 	const parts = paidParts(key, needs.kinds, call.data, aiSteps, theirKey);
 	for (const [field, slot] of [["aiKey", "key"], ["runOn", "machine"]] as const) {
-		// Not a connection of theirs: what of the step is paid is in `parts`.
-		if (isPaidChoice(call.data[field])) continue;
+		// Not a connection of theirs: what of the step is paid is in `parts`, and that no key writes it in `theirKey`.
+		if (isPaidChoice(call.data[field]) || (slot === "key" && isOwnModelsChoice(call.data[field]))) continue;
 		const parsed = parseBackendChoice(call.data[field]);
 		if (parsed === "invalid") {
 			return end("failed", `This step's ${slot === "key" ? "AI key" : "Where it runs"} choice was not understood. Open the step and choose again. Nothing was run.`);
@@ -699,8 +698,12 @@ export async function handleActionCall(
 	const saved = saveTarget(call.data.saveTo, rows, location.companyId, call.locationId);
 	if ("refusal" in saved) return end("limit_reached", saved.refusal);
 	const paid = parts ? paidKinds(needs.kinds, parts) : [];
-	const picked = pickBackends(needs.kinds.filter((k) => !paid.includes(k)), rows, deps.runnable, choice);
-	const mixed = parts ? partsRefusal(needs.kinds, parts) : null;
+	const theirs = needs.kinds.filter((k) => !paid.includes(k));
+	// What no key of theirs writes, their own machine does. Not when the step is on this site's machine: that one writes it
+	// itself, or its owner gave the step to an AI account, which the step then has to choose.
+	choice.ownModels = theirs.includes("writing") && !theirKey && !parts?.machine;
+	const picked = pickBackends(theirs, rows, deps.runnable, choice);
+	const mixed = parts ? partsRefusal(needs.kinds, parts, call.data.aiKey) : null;
 	if (needs.notYet || mixed || "refusal" in picked) {
 		// "Not in this build" first, then what the step mixes: connecting a backend would not make either run.
 		return end("limit_reached", needs.notYet ?? mixed ?? (picked as { refusal: string }).refusal);
@@ -763,7 +766,7 @@ export async function handleActionCall(
 			supabase,
 			invoke,
 			workflowKey,
-			ownModels: parts?.own,
+			ownModels: parts?.own || choice.ownModels,
 			translate: deps.translate,
 			workflowMachines,
 			savedTool,

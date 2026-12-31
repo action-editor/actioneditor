@@ -17,7 +17,7 @@ import { sweepWorkflowSpaceJobs, wakeWorkflowSpace } from "./space";
 import { fireEventNow, sweepWorkflowTriggers } from "./sweep";
 
 export { completeWithWorkflowKey, workflowKeyLabel, workflowKeyModel } from "./backend-store";
-export { isWorkflowLinkCode, linkWorkflowSpace, workflowSpaceAddress, workflowSpaceToken } from "./space";
+export { isWorkflowLinkCode, linkWorkflowSpace, noMachineText, workflowSpaceAddress, workflowSpaceToken } from "./space";
 export { linkPoolReplica } from "./pool";
 export { forgetLocation, sharedLocationAllowed } from "./store";
 export { WORKFLOW_SAVE_BUCKET, workflowSaveBucket, workflowSaveCredentials } from "./save";
@@ -102,6 +102,11 @@ export async function startWorkflowMachine(supabase: SupabaseClient, target: str
 	const { runWorkflowPools } = await import("./pool");
 	await runWorkflowPools(supabase, now, {}, target);
 	if (isHouseMachineId(target)) await (await import("./house")).moveHouseJobs(supabase, now, { target });
+}
+
+/** Which of this site's Hugging Face accounts pays for a cloned voice of a paid run (house.ts). Loaded on the call: few steps need it. */
+export async function houseCard(supabase: SupabaseClient, space: string, out: readonly string[]): Promise<{ token: string; account: string } | null> {
+	return (await import("./house")).houseCard(supabase, space, out);
 }
 
 /** One upkeep pass: fire new events, then resume steps whose jobs ended and look after the machines. `began`: when the upkeep it is part of did. */

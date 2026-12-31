@@ -313,8 +313,9 @@ const SHOWN_DETAILS: ReadonlySet<string> = new Set([
 	"mediaRentError",
 	"mediaCancelError",
 	"otherAccountNote",
-	// When one of this site's own last lost a run by being late (house.ts).
+	// When one of this site's own last lost a run by being late, and when it last had no graphics-card minutes left (house.ts).
 	"lateAt",
+	"minutesOutAt",
 	...WORKFLOW_KEY_JOBS.map(workflowModelDetail),
 ]);
 

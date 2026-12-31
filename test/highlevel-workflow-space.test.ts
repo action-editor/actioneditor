@@ -599,27 +599,30 @@ function offered(machine: never, tool: string, args: Record<string, unknown>, ot
 	return out.users.length + out.backgroundUsers.length + out.comfyJobs.length + out.transcribeJobs.length > 0;
 }
 
-test("a scope's CPU Space is handed its own workflow's voice, transcripts and renders", () => {
+test("a scope's CPU Space is handed its own workflow's voices, transcripts and renders", () => {
 	const voice = { ...stamped(), text: "Hello", voiceId: "af_heart" };
+	// Its page sends a cloned one to Hugging Face's cards (test/workflow-cloned-voice.test.ts).
+	const clone = { ...voice, voiceId: "clone:0b9b1a2e-0000-4000-8000-000000000000" };
 	// Found 2026-12-27: these waited for ever, since the light tier refused them and nothing else may take them.
-	assert.equal(offered(cpuMachine(), "ai_preview_voice", voice), true);
+	for (const [what, args] of [["built-in", voice], ["cloned", clone]] as const) assert.equal(offered(cpuMachine(), "ai_preview_voice", args), true, what);
 	for (const tool of ["source_transcribe", "project_transcribe"]) {
 		assert.equal(offered(cpuMachine(), tool, stamped()), true, tool);
 		assert.equal(offered(cpuMachine(), tool, stamped(), [], "backgroundJobs"), true, `${tool} in the background`);
 	}
 	// One of our full editors being up takes nothing away from it: that box may not run the job.
 	const full = cpuMachine({ instanceId: "clore-1", provider: "clore", llmTier: "qwen9b", features: { llm_qwen9b: "pass", tts_kokoro: "pass", stt_whisper: "pass" } });
-	for (const [tool, args] of [["ai_preview_voice", voice], ["template_render_video", stamped()], ["source_transcribe", stamped()]] as const) {
+	for (const [tool, args] of [["ai_preview_voice", voice], ["ai_preview_voice", clone], ["template_render_video", stamped()], ["source_transcribe", stamped()]] as const) {
 		assert.equal(offered(cpuMachine(), tool, args, [full]), true, `${tool} with a full editor up`);
 		assert.equal(offered(full, tool, args), false, `${tool} never on our box`);
 		assert.equal(offered(cpuMachine({ instanceId: OTHER_SPACE }), tool, args), false, `${tool} never on another scope's Space`);
 	}
 	// The lane tables say the same, so a waiting job is not called one that nothing can run.
-	assert.ok(runnerKindsFor("ai_preview_voice", voice).includes("box_chrome_light"));
-	assert.ok(runnerKindsFor("source_transcribe", stamped()).includes("box_chrome_light"));
 	const live = liveRunnerKinds([cpuMachine()], [], NOW);
-	for (const [tool, args] of [["ai_preview_voice", voice], ["source_transcribe", stamped()]] as const) {
-		assert.equal(toolHasLiveRunner(tool, args, live, { userId: BOB, createdAt: NOW }), true, tool);
+	const elsewhere = liveRunnerKinds([full, cpuMachine({ instanceId: OTHER_SPACE }), cpuMachine({ instanceId: `hfspace-${BOB}`, dedicatedUserId: BOB })], [], NOW);
+	for (const [tool, args] of [["ai_preview_voice", voice], ["ai_preview_voice", clone], ["source_transcribe", stamped()]] as const) {
+		assert.ok(runnerKindsFor(tool, args).includes("box_chrome_light"), tool);
+		const waits = (kinds: typeof live) => toolHasLiveRunner(tool, args, kinds, { userId: BOB, createdAt: NOW });
+		assert.deepEqual([waits(live), waits(elsewhere)], [true, false], tool);
 	}
 });
 
@@ -670,15 +673,22 @@ test("a person's own CPU Space makes built-in voices for its owner, when the job
 	assert.deepEqual([servedFor(BOB, { ...plain, voiceId: "clone:x" }), servedFor("someone-else", plain)], [false, false]);
 });
 
-test("nothing widens for other light machines, or for a cloned voice", () => {
+test("nothing widens for other light machines, or for a cloned voice without a workflow's Space", () => {
 	const plain = { text: "Hello", voiceId: "af_heart" };
-	const clone = { ...stamped(), text: "Hello", voiceId: "clone:0b9b1a2e-0000-4000-8000-000000000000" };
-	assert.equal(offered(cpuMachine(), "ai_preview_voice", clone), false, "a cloned voice needs a graphics card");
+	const clone = { text: "Hello", voiceId: "clone:0b9b1a2e-0000-4000-8000-000000000000" };
+	// A rented pool's own machines have a graphics card; one that has none is not handed a cloned voice.
+	const pool = workflowPoolId("clore", "editor", "company", "co1");
+	const pooled = { ...clone, ...workflowMachineArgs(pool, BOB, NOW) };
+	assert.equal(offered(cpuMachine({ instanceId: `${pool}-a`, provider: "clore" }), "ai_preview_voice", pooled), false);
+	assert.equal(offered(cpuMachine({ instanceId: `${pool}-a`, provider: "clore", llmTier: "qwen9b", features: { llm_qwen9b: "pass", tts_kokoro: "pass" } }), "ai_preview_voice", pooled), true);
+	assert.equal(offered(cpuMachine(), "ai_preview_voice", { ...clone, __instanceId: SPACE }), false, "a cloned one with no stamp");
+	assert.equal(offered(cpuMachine(), "ai_preview_voice", { ...clone, __workflowMachine: { instance: SPACE } }), false, "or with one that nobody signed");
 	assert.equal(offered(cpuMachine(), "ai_preview_voice", { ...plain, __instanceId: SPACE }), false, "a job with no stamp");
 	assert.equal(offered(cpuMachine({ instanceId: "salad-light", provider: "salad" }), "ai_preview_voice", plain), false, "our shared light box");
 	assert.equal(offered(cpuMachine({ instanceId: "salad-light", provider: "salad" }), "source_transcribe", { fileId: "f" }), false);
 	assert.ok(!runnerKindsFor("ai_preview_voice", plain).includes("box_chrome_light"));
 	assert.ok(!runnerKindsFor("ai_preview_voice", clone).includes("box_chrome_light"));
+	assert.ok(!runnerKindsFor("ai_preview_voice", pooled).includes("box_chrome_light"));
 	assert.ok(!runnerKindsFor("source_transcribe", { fileId: "f" }).includes("box_chrome_light"));
 });
 

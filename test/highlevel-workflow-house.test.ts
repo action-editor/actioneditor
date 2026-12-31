@@ -8,7 +8,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { houseScope } from "../integrations/highlevel-workflows/backend-store";
-import { chooseHouseMachine, houseTarget, LATE_LATELY_MS, moveHouseJobs, RENTED_LATE_MS, RENTED_SLOW_MS, SPACE_LATE_MS } from "../integrations/highlevel-workflows/house";
+import { chooseHouseMachine, houseTarget, LATE_LATELY_MS, MINUTES_OUT_MS, moveHouseJobs, RENTED_LATE_MS, RENTED_SLOW_MS, SPACE_LATE_MS } from "../integrations/highlevel-workflows/house";
 import type { HouseRow } from "../integrations/highlevel-workflows/paid";
 import { GROW_AFTER_MS, RENT_RETRY_MS } from "../integrations/highlevel-workflows/pool";
 import { SPACE_QUIET_MS } from "../integrations/highlevel-workflows/space";
@@ -411,14 +411,23 @@ test("steps wait on when nobody could read where they could go, and end when the
 	assert.deepEqual([jobOf(db, "theirs").status, jobOf(db, "theirs").error], ["error", "why"]);
 });
 
-test("a cloned voice never goes to a Space, which has no graphics card", async (t) => {
+test("a cloned voice goes to a Space only while its account has graphics-card minutes, as far as is known", async (t) => {
 	quiet(t);
 	const cloned: Step = { at: CLORE, action: "narrate", args: { voiceId: "clone:my-voice" } };
 	const saved: PaidAccounts = { rules: { [CLORE]: { off: true } } };
 	const machines = [machine(SPACE), machine(CLORE_2)];
-	assert.equal(await oneStep([account(CLORE), account(SPACE), account(CLORE_2)], cloned, { saved: { ...saved, order: [SPACE] }, machines }), CLORE_2);
-	assert.equal(await oneStep([account(CLORE), account(SPACE)], cloned, { saved, machines }), NOTHING_CHARGED);
-	assert.equal(await oneStep([account(CLORE), account(SPACE)], { ...cloned, args: { voiceId: "af_heart" } }, { saved, machines }), SPACE);
+	const ranOut = (ago: number) => account(SPACE, { minutesOutAt: String(NOW - ago) });
+	const from = (step: Step, ...others: Row[]) => oneStep([account(CLORE), ...others], step, { saved, machines });
+	assert.equal(await from(cloned, account(SPACE)), SPACE);
+	assert.equal(await from(cloned, ranOut(MINUTES_OUT_MS)), SPACE, "asked again after an hour");
+	assert.equal(await from(cloned, ranOut(MIN)), NOTHING_CHARGED);
+	assert.equal(await oneStep([account(CLORE), ranOut(MIN), account(CLORE_2)], cloned, { saved: { ...saved, order: [SPACE] }, machines }), CLORE_2);
+	assert.equal(await from({ ...cloned, args: { voiceId: "af_heart" } }, ranOut(MIN)), SPACE, "a built-in voice takes no graphics card");
+	// One that waits at the Space goes on to an account that can make it, and waits on while there is none.
+	const waits: Step = { ...cloned, at: SPACE };
+	assert.equal(await oneStep([ranOut(MIN), account(CLORE)], waits, { machines: [machine(SPACE), machine(CLORE)] }), CLORE);
+	assert.equal(await oneStep([ranOut(MIN), account(CLORE)], { ...waits, args: { voiceId: "af_heart" } }, { machines: [machine(SPACE), machine(CLORE)] }), SPACE);
+	assert.equal(await oneStep([ranOut(MIN), account(SPACE_2, { minutesOutAt: String(NOW) })], waits, { machines: [machine(SPACE), machine(SPACE_2)] }), SPACE);
 });
 
 test("steps that have to leave: each to the next account, and those that none may do are named, whatever they are", async (t) => {

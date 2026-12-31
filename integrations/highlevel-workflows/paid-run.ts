@@ -20,7 +20,7 @@ import { isClonedVoiceId } from "@/lib/tts/cloned-voice-ids";
 import { loadHouse } from "./backend-store";
 import { type BackendRow, forwardingSite, type KindPick, type WorkKind } from "./backends";
 import { hasFunds } from "./billing";
-import { chooseHouseMachine } from "./house";
+import { chooseHouseMachine, hasCard } from "./house";
 import { type ActionCall, text } from "./logic";
 import {
 	anyPaidOffer,
@@ -165,10 +165,9 @@ export async function startPaidRun(
 		if ("refusal" in quote) return { branch: "limit_reached", reason: quote.refusal };
 		const house = pickHouse(step.action, step.parts, site.aiSteps, await loadHouse(supabase));
 		if ("refusal" in house) return { branch: "limit_reached", reason: house.refusal };
-		// A cloned voice needs a graphics card, which a Space has not.
 		const cloned = step.action === "narrate" && isClonedVoiceId(text(step.call.data.voiceId));
-		const machines = house.machines.filter((m) => !(cloned && m.provider === "huggingface"));
-		if (cloned && machines.length === 0) return no("clonedVoice");
+		const machines = cloned ? house.machines.filter((m) => hasCard(m)) : house.machines;
+		if (cloned && machines.length === 0) return no("noMachines");
 		const rule = await loadPaidRule(supabase, companyId, step.call.locationId);
 		if (!rule) return no("notOffered");
 		if (!rule.on) return no("off");

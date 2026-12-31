@@ -836,7 +836,8 @@ export function classifyInvoke(outcome: { status: number; body: Record<string, u
 		return { kind: "failed", reason: text(outcome.body.error) || `Failed (${outcome.status}).` };
 	}
 	const result = outcome.body.result as Record<string, unknown> | null | undefined;
-	if (result && typeof result === "object" && result.status === "running" && typeof result.jobId === "string") {
+	// "started" is a saved call's word for it (scheduled_call run_now): its job has only been put in line.
+	if (result && typeof result === "object" && (result.status === "running" || result.status === "started") && typeof result.jobId === "string") {
 		return { kind: "running", jobId: result.jobId };
 	}
 	if (result && typeof result === "object" && result.ok === false) {

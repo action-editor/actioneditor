@@ -32,14 +32,17 @@
 		"workflowWriting": "Workflows HighLevel : sous-titres, idées de clips, traduction",
 		"workflowVoice": "Workflows HighLevel : voix et narration",
 		"workflowRender": "rendu et transcription",
+		"workflowOwnModels": "écriture sans clé d'IA",
 		"workflowMedia": "images et vidéos IA",
 		"workflowAll": "Toutes les actions de workflow HighLevel"
 	},
 	"runsOn": {
 		"tab": "Cet onglet appelle lui-même {provider}. La clé reste dans ce navigateur.",
 		"tabMachines": "Cet onglet démarre lui-même vos machines {provider}. La clé reste dans ce navigateur.",
+		"tabStudio": "La clé est gardée dans ce navigateur et n'arrive jamais sur le serveur de ce site. Cet onglet l'utilise pour démarrer vos machines {provider}, et l'envoie à notre Space studio chez {provider} avec chaque appel qui crée pour vous des images ou vidéos IA.",
 		"siteAi": "Ce site appelle {provider} avec elle. Elle n'est jamais envoyée à une machine, ni la nôtre ni la vôtre.",
 		"siteMachines": "Ce site l'utilise seulement pour démarrer, arrêter et payer vos machines {provider}. Elle n'est jamais envoyée aux machines.",
+		"siteStudio": "Ce site l'utilise pour démarrer, arrêter et payer vos machines {provider}, qui ne la reçoivent jamais. Les images et vidéos IA, ainsi que les voix clonées des workflows HighLevel, sont créées sur notre Space studio chez {provider}, avec les minutes ZeroGPU du compte de cette clé. La clé y est envoyée avec chacun de ces appels.",
 		"forward": "Les actions de workflow sont envoyées entières à {host}, qui les exécute avec les clés qu'il garde.",
 		"kept": "Gardée sur {host}."
 	},
@@ -68,7 +71,7 @@
 	"whichOwn": "Votre propre travail : la clé de ce navigateur tant que cet onglet est ouvert, sinon votre clé sur ce site.",
 	"whichWorkflows": "Workflows HighLevel : ils démarrent sans personne de connecté, donc un administrateur choisit la clé : une clé ajoutée pour cet emplacement ou l'agence, ou sa propre clé (« Exécuter … avec ma clé »). Le choix de cet emplacement l'emporte sur celui de l'agence. Supprimer votre clé arrête les workflows qui l'utilisent. Une étape n'utilise l'IA de {site} que si elle choisit une exécution payante que l'agence a activée.",
 	"workflowsElsewhere": "Les workflows HighLevel utilisent les clés de l'emplacement ou de l'agence, ajoutées sur la page Paramètres de {site} dans HighLevel. Une étape n'utilise l'IA de {site} que si elle choisit une exécution payante que l'agence a activée.",
-	"machines": "Les clés Hugging Face, SaladCloud et des autres machines servent seulement à démarrer et payer des machines. Quand le travail sur une machine a besoin d'une clé IA, la machine la demande à ce site, et ce site appelle le fournisseur : la clé ne quitte jamais l'endroit où elle est gardée.",
+	"machines": "Les clés de machines, comme celle de SaladCloud, servent seulement à démarrer et payer des machines. Une clé Hugging Face est aussi envoyée à notre Space studio chez Hugging Face quand il crée pour vous des images ou vidéos IA, ou la voix clonée d'un workflow HighLevel. Quand le travail sur une machine a besoin d'une clé IA, la machine la demande à ce site, et ce site appelle le fournisseur : la clé IA ne quitte jamais l'endroit où elle est gardée.",
 	"fieldApiKey": "Clé API",
 	"checkField": "Vérifiez le champ {field}.",
 	"added": "Clé {name} ajoutée.",

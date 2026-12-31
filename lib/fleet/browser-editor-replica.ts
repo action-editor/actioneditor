@@ -1,6 +1,7 @@
 import { featurePasses, isComfyTool } from "@/lib/fleet/features";
 import { familyFromTag, type ImageFamily, machineFamily } from "@/lib/fleet/image-family";
 import { PRESENCE_WINDOW_MS, type MachineView } from "@/lib/fleet/types";
+import { namesWorkflowSpace } from "@/lib/fleet/workflow-stamp";
 import { maxWorkerContexts } from "@/lib/mcp/editor-session-lifecycle";
 
 /** Image tags for the browser video editor. Distinct from clore-sha-*. */
@@ -184,10 +185,19 @@ export function isFullEditorOnlyTool(
 
 /**
  * Speech with a built-in voice. The voice engine (Kokoro) runs on a processor, so somebody's own CPU
- * Space makes it for them and for its HighLevel workflows (scheduler.ts). A cloned voice needs a graphics card.
+ * Space makes it for them and for HighLevel workflows (scheduler.ts). A cloned voice needs a graphics card.
  */
 export function isBuiltInVoiceJob(tool: string | null | undefined, args?: Record<string, unknown> | null): boolean {
 	return tool === "ai_preview_voice" && !usesCloneVoice(args);
+}
+
+/**
+ * Speech that a machine without a graphics card can see to: a built-in voice, and for a HighLevel workflow's
+ * Space a cloned one too. Its page sends that to Hugging Face's cards, with the sign-in of the workflow's own
+ * account (packages/actioneditor-editor/services/studio-voice.ts).
+ */
+export function isCardlessVoiceJob(tool: string | null | undefined, args?: Record<string, unknown> | null): boolean {
+	return isBuiltInVoiceJob(tool, args) || (tool === "ai_preview_voice" && namesWorkflowSpace(args));
 }
 
 /**

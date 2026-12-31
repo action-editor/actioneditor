@@ -1454,9 +1454,9 @@ test("the page: with one account of each kind there is nothing to put in an orde
 	const one = page({ house: [houseView("clore", { details: { keep: "0", max: "2" } }), houseView("anthropic", { details: { [DEFAULT_MODEL_DETAIL]: "claude-haiku-9" } })] });
 	assert.doesNotMatch(one, /Move up|One job on accounts of its own/);
 	const second = houseView("clore", { keyId: "0123456789", keyName: "Second", status: "needs_reconnect", message: "Clore.ai did not accept that key." });
-	const late = houseView("huggingface", { details: { lateAt: String(Date.parse("2026-12-29T10:00:00Z")) } });
+	const late = houseView("huggingface", { details: { lateAt: String(Date.parse("2026-12-29T10:00:00Z")), minutesOutAt: String(Date.parse("2026-12-30T10:00:00Z")) } });
 	const text = words(page({ house: [houseView("clore"), second, late], load: { clore: { open: 2, runs: 1_234 } }, accounts: { rules: { clore: { runs: 2_000 } } } }));
-	inOrder(text, ["The Clore: Second key saved here does not work any more, so no paid run uses it.", "4. This site's machines and AI", "Runs this month: 1,234 of at most 2,000. Not finished yet: 2.", "Clore: Second", "It does not work any more.", "A run last went on from here to another account on Dec 29, 2026"]);
+	inOrder(text, ["The Clore: Second key saved here does not work any more, so no paid run uses it.", "4. This site's machines and AI", "Runs this month: 1,234 of at most 2,000. Not finished yet: 2.", "Clore: Second", "It does not work any more.", "A run last went on from here to another account on Dec 29, 2026", "It last ran out of minutes for Hugging Face's graphics cards on Dec 30, 2026"]);
 	// The switch it names is there under that name.
 	assert.ok(read("app/(workspace)/workspace/settings/site/site-client.tsx").includes("This site runs work on its own machines"));
 	assert.match(text, /People on the website never use them, with or without a plan\. What this site runs for them is set in the Site tab, with the switch “This site runs work on its own machines”\./);

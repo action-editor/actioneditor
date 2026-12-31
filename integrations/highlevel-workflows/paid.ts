@@ -20,10 +20,9 @@ import { siteName } from "@/lib/site/name";
 import { accountRef, accountsFor, accountTakes, kindOfJob, PAID_AI_PROVIDERS, PAID_MACHINE_PROVIDERS, type PaidAccounts, waysOf } from "@/lib/site/paid-accounts";
 import { lengthInWords, type MinutePrice, priceEnds, WORKFLOW_PRICE_KEYS, type WorkflowMeter, type WorkflowPriceKey, type WorkflowPrices } from "@/lib/site/workflow-paid";
 import { type AiSteps, PRICED_STEPS, stepAction, stepHasPlace, stepOfAction, stepParts, type StepParts } from "@/lib/site/workflow-price-table";
-import { hasWords, textLanguage } from "@/lib/translate/text-language";
-import { type BackendProvider, type KindPick, RUNNABLE, type WorkKind } from "./backends";
-import { LANGUAGE_CHOICES } from "./catalog";
-import { languagesOf, NARRATION_CHARACTERS, text } from "./logic";
+import { type BackendProvider, isOwnModelsChoice, type KindPick, RUNNABLE, type WorkKind, writtenByMachine } from "./backends";
+import { NARRATION_CHARACTERS, text } from "./logic";
+import { translationInput } from "./translation";
 
 /** What a step's Where it runs and AI key fields hold for a paid run. */
 export const PAID_CHOICE = "paid";
@@ -153,9 +152,9 @@ export const PAID_REFUSALS = namingSite((site) => ({
 	forwarded: `A step sent on by another Action Editor site cannot be a paid run here. ${NOTHING}`,
 	noAgency: `Paid runs need a location that belongs to a HighLevel agency. ${NOTHING}`,
 	aiNeedsMachine: `${site}'s AI writes captions and clip ideas only on ${site}'s own machines. Choose ${site}'s machines under Where it runs too, or another AI key. ${NOTHING}`,
+	needsKey: `On ${site}'s machines this step is not written without an AI key. Under AI key, choose ${site}'s AI or a key of yours. ${NOTHING}`,
 	noMachines: `${site}'s machines are not available right now. ${NOTHING}`,
 	noAi: `${site}'s AI is not available right now. ${NOTHING}`,
-	clonedVoice: `A cloned voice needs a machine with a graphics card, and ${site}'s machines have none right now. Choose a built-in voice, or Clore or SaladCloud machines of your own. ${NOTHING}`,
 	price: `${site} cannot charge for this step right now: its price is outside what HighLevel takes for it. ${NOTHING}`,
 	off: `Paid runs on ${site}'s machines and AI are not turned on for this location. An agency admin turns them on ${inSettings(site)}. ${NOTHING}`,
 	cap: `The agency's monthly limit for paid runs is reached. ${NOTHING}`,
@@ -191,9 +190,13 @@ export interface PaidQuote {
 	minute: MinutePrice | null;
 }
 
-/** This site's AI writes on this site's machines alone: why a step that asks for it on another cannot run, whatever is connected. */
-export function partsRefusal(kinds: readonly WorkKind[], parts: PaidParts): string | null {
-	return (parts.ai || parts.own) && !parts.machine && needsMachine(kinds) ? PAID_REFUSALS.aiNeedsMachine : null;
+/**
+ * Why a paid step cannot run as it mixes its two choices, whatever is connected: this site's AI writes on this site's
+ * machines alone, and where an AI account writes on those, a step that says No AI key has nothing that does.
+ */
+export function partsRefusal(kinds: readonly WorkKind[], parts: PaidParts, aiKey: unknown): string | null {
+	if ((parts.ai || parts.own) && !parts.machine && needsMachine(kinds)) return PAID_REFUSALS.aiNeedsMachine;
+	return parts.machine && !parts.own && kinds.includes("writing") && isOwnModelsChoice(aiKey) ? PAID_REFUSALS.needsKey : null;
 }
 
 /** What the site's owner set, as the price of one step goes by it. */
@@ -208,7 +211,7 @@ export interface PaidTerms {
 export function paidQuote(action: string, kinds: readonly WorkKind[], parts: PaidParts, data: Record<string, unknown>, site: PaidTerms): PaidQuote | { refusal: string } {
 	const offer = paidOffer(action, site.prices, site.aiSteps);
 	if (!site.meter || (parts.machine && !offer.machine) || (parts.ai && !offer.ai) || (parts.own && !pricedParts(action, site.aiSteps).own)) return { refusal: PAID_REFUSALS.notOffered };
-	const mixed = partsRefusal(kinds, parts);
+	const mixed = partsRefusal(kinds, parts, data.aiKey);
 	if (mixed) return { refusal: mixed };
 	const input = paidInput(action, parts, data);
 	if ("refusal" in input) return input;
@@ -230,26 +233,14 @@ function paidInput(action: string, parts: PaidParts, data: Record<string, unknow
 		return { data: { ...data, count }, units: 1 };
 	}
 	if (action === "translate") {
-		const words = text(data.text);
-		if (!words) return { refusal: `Text is required. ${NOTHING}` };
-		if (words.length > PAID_LIMITS.translateCharacters) {
-			return { refusal: `A paid translation takes at most ${PAID_LIMITS.translateCharacters.toLocaleString("en-US")} characters, and this text has ${words.length.toLocaleString("en-US")}. Shorten it, or use an AI key of your own. ${NOTHING}` };
-		}
-		const into = languagesOf(data);
-		if (into.length === 0) return { refusal: `Pick at least one language. ${NOTHING}` };
-		// Both are written into the question to an AI: what is not in the list is refused, or a step could ask it anything.
-		const from = text(data.source).toLowerCase();
-		const listed = (code: string) => LANGUAGE_CHOICES.some((c) => c.value === code);
-		const names = LANGUAGE_CHOICES.map((c) => c.label).join(", ");
-		if (!into.every(listed)) return { refusal: `A paid translation is into ${names} only. ${NOTHING}` };
-		if (from && !listed(from)) return { refusal: `A paid translation is from ${names} only. Pick one of them, or leave From empty. ${NOTHING}` };
-		// An emoji, a number or an address is the same in every language: it comes back as it is, and is not charged.
-		if (!hasWords(words)) return { data: { ...data, languages: into }, units: 0 };
-		// An AI account sees by itself what language a text is in. The models that only translate have to be told it.
-		const source = from || (parts.own ? textLanguage(words) : "");
-		if (!source && parts.own) return { refusal: `Which language this text is in could not be told for certain. Choose it under From in the step. ${NOTHING}` };
-		// Nor is a text translated into its own language, or charged for that.
-		return { data: { ...data, languages: into, source }, units: into.filter((code) => code !== source).length };
+		const input = translationInput(data, {
+			called: "A paid translation",
+			most: PAID_LIMITS.translateCharacters,
+			longer: "Shorten it, or use an AI key of your own.",
+			told: parts.own === true,
+		});
+		// What there is nothing to make for is not charged either.
+		return "wrong" in input ? { refusal: `${input.wrong} ${NOTHING}` } : { data: input.data, units: input.toMake };
 	}
 	// A free run speaks the first of a longer text; a paid one would charge the whole price for a part of it.
 	if (action === "narrate" && text(data.text).length > NARRATION_CHARACTERS) {
@@ -368,8 +359,7 @@ export function pickHouse(action: string, parts: PaidParts, aiSteps: AiSteps, ho
 
 /** What a step runs on when its paid parts are done by these accounts of this site's. What no AI account writes is work for the machine (PART_WORK). */
 export function housePicks(kinds: readonly WorkKind[], machine: HouseRow | null, ai: HouseRow | null): KindPick[] {
-	const work = new Set(kinds.map((kind) => (kind === "writing" && !ai ? "render" : kind)));
-	return [...work].flatMap((kind) => {
+	return (ai ? kinds : writtenByMachine(kinds)).flatMap((kind) => {
 		const account = kind === "writing" ? ai : machine;
 		return account ? [{ kind, provider: account.provider, scope: "company" as const, ownerId: WORKFLOW_HOUSE, ...(account.keyId ? { keyId: account.keyId } : {}) }] : [];
 	});

@@ -47,12 +47,13 @@ const LABELS: Record<Provider, string> = {
 	site: "Action Editor site",
 };
 
-/** Which providers take each kind of work, as backends.ts KIND_PROVIDERS. */
+const MACHINES: Provider[] = ["huggingface", "clore", "salad"];
+/** Which providers take each kind of work, as backends.ts KIND_PROVIDERS; where no key writes, a machine does (writtenByMachine). */
 const KINDS: Array<{ kind: "writing" | "voice" | "render" | "media"; providers: Provider[] }> = [
-	{ kind: "writing", providers: ["anthropic", "openai", "gemini"] },
-	{ kind: "voice", providers: ["huggingface", "clore", "salad"] },
-	{ kind: "render", providers: ["huggingface", "clore", "salad"] },
-	{ kind: "media", providers: ["huggingface", "clore", "salad"] },
+	{ kind: "writing", providers: ["anthropic", "openai", "gemini", ...MACHINES] },
+	{ kind: "voice", providers: MACHINES },
+	{ kind: "render", providers: MACHINES },
+	{ kind: "media", providers: MACHINES },
 ];
 
 export const box: React.CSSProperties = { border: "1px solid #e5e7eb", borderRadius: 8, padding: 12, marginTop: 12 };
@@ -134,11 +135,12 @@ export function WorkflowBackendsCard({
 					{KINDS.map(({ kind, providers }) => {
 						const on = providers.map(applying).find((b) => b && b.status !== "needs_reconnect");
 						const canPay = payable.includes(kind);
+						const ownModels = kind === "writing" && on && MACHINES.includes(on.provider as Provider) ? ` · ${t("openModels")}` : "";
 						return (
 							<div key={kind} style={row}>
 								<span>{t(`kind_${kind}`)}</span>
 								<span style={on ? undefined : canPay ? muted : { ...muted, color: "#92400e" }}>
-									{on ? `${label(on.provider)} · ${scopeLabel(on.scope)}` : canPay ? t("noBackendPaid") : t("noBackend")}
+									{on ? `${label(on.provider)} · ${scopeLabel(on.scope)}${ownModels}` : canPay ? t("noBackendPaid") : t("noBackend")}
 								</span>
 							</div>
 						);

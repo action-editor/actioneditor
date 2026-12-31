@@ -32,14 +32,17 @@
 		"workflowWriting": "HighLevel workflows: captions, clip ideas, translation",
 		"workflowVoice": "HighLevel workflows: voice and narration",
 		"workflowRender": "rendering and transcribing",
+		"workflowOwnModels": "writing without an AI key",
 		"workflowMedia": "AI images and video",
 		"workflowAll": "Every HighLevel workflow action"
 	},
 	"runsOn": {
 		"tab": "This tab calls {provider} itself. The key stays in this browser.",
 		"tabMachines": "This tab starts your {provider} machines itself. The key stays in this browser.",
+		"tabStudio": "The key is kept in this browser and never reaches this site's server. This tab uses it to start your {provider} machines, and sends it to our studio Space at {provider} with each call that makes AI images or video for you.",
 		"siteAi": "This site calls {provider} with it. It is never sent to a machine, ours or yours.",
 		"siteMachines": "This site uses it only to start, stop and pay for your {provider} machines. It is never sent to the machines.",
+		"siteStudio": "This site uses it to start, stop and pay for your {provider} machines, which never get it. AI images and video, and cloned voices in HighLevel workflows, are made on our studio Space at {provider}, with the ZeroGPU minutes of this key's account. The key is sent there with each of those calls.",
 		"forward": "Workflow actions are sent whole to {host}, which runs them on the keys it keeps.",
 		"kept": "Kept on {host}."
 	},
@@ -68,7 +71,7 @@
 	"whichOwn": "Your own work: the key in this browser while this tab is open, else your key on this site.",
 	"whichWorkflows": "HighLevel workflows: they start with nobody signed in, so an admin chooses the key: one added for this location or the agency, or their own key (“Run … workflows on my key”). This location's choice wins over the agency's. Removing your key stops workflows running on it. A step uses {site}'s own AI only when it chooses a paid run that the agency turned on.",
 	"workflowsElsewhere": "HighLevel workflows use the keys of the location or agency, added on {site}'s Settings page inside HighLevel. A step uses {site}'s own AI only when it chooses a paid run that the agency turned on.",
-	"machines": "Hugging Face, SaladCloud and other machine keys only start and pay for machines. When work on a machine needs an AI key, the machine asks this site and this site calls the provider, so the key never leaves where it is kept.",
+	"machines": "Machine keys, such as SaladCloud's, only start and pay for machines. A Hugging Face key is also sent to our studio Space at Hugging Face when that makes AI images, video or a HighLevel workflow's cloned voice for you. When work on a machine needs an AI key, the machine asks this site and this site calls the provider, so the AI key never leaves where it is kept.",
 	"fieldApiKey": "API key",
 	"checkField": "Check the {field} field.",
 	"added": "{name} key added.",

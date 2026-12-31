@@ -922,7 +922,7 @@ test("who pays: a billed sub-account never runs on the agency's connections, and
 	assert.deepEqual(choicesFor("machine", rows).map((c) => `${c.scope}:${c.provider}`), ["location:huggingface", "company:clore", "company:huggingface"]);
 	assert.deepEqual(choicesFor("key", rows), [{ scope: "company", provider: "anthropic" }]);
 	assert.deepEqual(backendChoices("run_on", payerRows(rows, "location")).map((c) => c.value), ["auto", "location:huggingface"]);
-	assert.deepEqual(backendChoices("ai_keys", payerRows(rows, "location")).map((c) => c.value), ["auto"]);
+	assert.deepEqual(backendChoices("ai_keys", payerRows(rows, "location")).map((c) => c.value), ["auto", "own"], "no key of theirs, but a machine whose models write");
 	assert.deepEqual(backendChoices("save_to", rows).map((c) => c.value), ["highlevel", "location:huggingface", "company:huggingface"]);
 	assert.match(backendChoices("save_to", rows)[2].label, /agency's Hugging Face bucket/);
 
@@ -1002,12 +1002,11 @@ test("actions: voice and renders are queued for the scope's Hugging Face Space w
 	assert.equal(seen[0].tool, "ai_preview_voice");
 	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-hfspace-c-co1");
 
-	// A cloned voice needs a graphics card, which a Space has not: refused with the reason, not left waiting.
+	// A cloned voice goes there too: the Space's page has it said on Hugging Face's cards (test/workflow-cloned-voice.test.ts).
 	seen.length = 0;
-	const cloned = (await handleActionCall("narrate", call({ text: "Hello", voiceId: "clone:0b9b1a2e-0000-4000-8000-000000000000" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn })).body as Record<string, unknown>;
-	assert.equal(cloned.branchId, "failed");
-	assert.match(JSON.stringify(cloned), /cloned voice needs a machine with a graphics card/);
-	assert.equal(seen.length, 0);
+	const clone = "clone:0b9b1a2e-0000-4000-8000-000000000000";
+	await handleActionCall("narrate", call({ text: "Hello", voiceId: clone }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn });
+	assert.deepEqual([seen.length, seen[0]?.tool, seen[0]?.args?.voiceId, workflowMachineOf(seen[0]?.args, "u-paid")], [1, "ai_preview_voice", clone, "wf-hfspace-c-co1"]);
 
 	// A pipeline run starts jobs of its own that would not follow the Space: not available yet, nothing runs.
 	seen.length = 0;
@@ -1762,8 +1761,8 @@ test("named keys: a step chooses one by name; Automatic never does, and a remove
 		["Client A (this location's Hugging Face Space)", `location:huggingface:${A}`],
 		["The agency's Hugging Face Space", "company:huggingface"],
 	]);
-	assert.deepEqual(backendChoices("ai_keys", rows).map((c) => c.label).slice(1), ["Marketing (the agency's Claude key)"]);
-	assert.equal(backendChoices("ai_keys", payerRows(rows, "location")).length, 1, "the payer rule covers named keys too");
+	assert.deepEqual(backendChoices("ai_keys", rows).map((c) => c.label).slice(1), ["Marketing (the agency's Claude key)", "No AI key (open models on the machine it runs on)"]);
+	assert.deepEqual(backendChoices("ai_keys", payerRows(rows, "location")).map((c) => c.value), ["auto", "own"], "the payer rule covers named keys too");
 	assert.deepEqual(parseBackendChoice(choiceValue(named)), { scope: "location", provider: "huggingface", keyId: A });
 	for (const bad of [`location:huggingface:`, `location:huggingface:NOPE`, `location:clore:${A}`, `location:huggingface:${A}:x`]) assert.equal(parseBackendChoice(bad), "invalid", bad);
 

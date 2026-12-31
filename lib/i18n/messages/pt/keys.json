@@ -32,14 +32,17 @@
 		"workflowWriting": "Fluxos de trabalho do HighLevel: legendas, ideias de clipes, tradução",
 		"workflowVoice": "Fluxos de trabalho do HighLevel: voz e narração",
 		"workflowRender": "renderização e transcrição",
+		"workflowOwnModels": "escrita sem chave de IA",
 		"workflowMedia": "imagens e vídeo com IA",
 		"workflowAll": "Todas as ações de fluxos de trabalho do HighLevel"
 	},
 	"runsOn": {
 		"tab": "Esta aba chama o {provider} diretamente. A chave fica neste navegador.",
 		"tabMachines": "Esta aba inicia suas máquinas do {provider} diretamente. A chave fica neste navegador.",
+		"tabStudio": "A chave fica neste navegador e nunca chega ao servidor deste site. Esta aba a usa para iniciar suas máquinas do {provider} e a envia ao nosso Space de estúdio no {provider} em cada chamada que cria para você imagens ou vídeo com IA.",
 		"siteAi": "Este site chama o {provider} com ela. Ela nunca é enviada a uma máquina, nem nossa nem sua.",
 		"siteMachines": "Este site a usa só para iniciar, parar e pagar suas máquinas do {provider}. Ela nunca é enviada às máquinas.",
+		"siteStudio": "Este site a usa para iniciar, parar e pagar suas máquinas do {provider}, que nunca a recebem. Imagens e vídeo com IA, e as vozes clonadas dos fluxos de trabalho do HighLevel, são criados no nosso Space de estúdio no {provider}, com os minutos ZeroGPU da conta desta chave. A chave é enviada para lá em cada uma dessas chamadas.",
 		"forward": "As ações de fluxo de trabalho são enviadas inteiras para {host}, que as executa com as chaves que guarda.",
 		"kept": "Guardada em {host}."
 	},
@@ -68,7 +71,7 @@
 	"whichOwn": "Seu próprio trabalho: a chave deste navegador enquanto esta aba estiver aberta; senão, sua chave neste site.",
 	"whichWorkflows": "Fluxos do HighLevel: começam sem ninguém conectado, então um administrador escolhe a chave: uma adicionada para este local ou para a agência, ou a sua própria chave («Executar … com a minha chave»). A escolha deste local prevalece sobre a da agência. Remover a sua chave para os fluxos que a usam. Uma etapa só usa a IA do próprio {site} quando escolhe uma execução paga que a agência ativou.",
 	"workflowsElsewhere": "Os fluxos de trabalho do HighLevel usam as chaves da localização ou da agência, adicionadas na página de Configurações do {site} dentro do HighLevel. Uma etapa só usa a IA do próprio {site} quando escolhe uma execução paga que a agência ativou.",
-	"machines": "As chaves do Hugging Face, do SaladCloud e de outras máquinas só iniciam e pagam máquinas. Quando o trabalho em uma máquina precisa de uma chave de IA, a máquina pede a este site e este site chama o provedor, então a chave nunca sai de onde fica guardada.",
+	"machines": "As chaves de máquinas, como a do SaladCloud, só iniciam e pagam máquinas. Uma chave do Hugging Face também é enviada ao nosso Space de estúdio no Hugging Face quando ele cria para você imagens ou vídeo com IA, ou a voz clonada de um fluxo de trabalho do HighLevel. Quando o trabalho em uma máquina precisa de uma chave de IA, a máquina pede a este site e este site chama o provedor, então a chave de IA nunca sai de onde fica guardada.",
 	"fieldApiKey": "Chave de API",
 	"checkField": "Confira o campo {field}.",
 	"added": "Chave do {name} adicionada.",

@@ -116,7 +116,7 @@ const AI_KEY_FIELD: ActionField = {
 	label: "AI key",
 	type: "dynamic",
 	dynamic: "ai_keys",
-	help: "Whose Claude, OpenAI or Gemini key writes this, or, where offered, Action Editor's AI for a price for each finished run (translation: for each language). Empty = automatic: this location's own key, else the agency's, never a paid run. On Action Editor's machines some steps need no key: the app's settings name them.",
+	help: "Whose Claude, OpenAI or Gemini key writes this, or no key: the open models on the machine it runs on write it. Or, where offered, Action Editor's AI for a price for each finished run (translation: for each language). Empty = automatic: this location's own key, else the agency's, else no key, never a paid run. On Action Editor's machines not every step can do without a key: the app's settings name those that can.",
 };
 const RUN_ON_FIELD: ActionField = {
 	key: "runOn",
@@ -480,7 +480,7 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "write_social_copy",
 		name: "Write a caption",
-		description: "Write platform-specific social copy (title, description, hashtags) for a queued video and save it on the video. Needs an AI key (Claude, OpenAI or Gemini) and a machine (a Hugging Face Space on CPU Basic is enough) that you or your agency connected in the app's settings (Where the work runs), or, where offered, Action Editor's machines and AI for a price for each finished run. Without them it takes Limit reached.",
+		description: "Write platform-specific social copy (title, description, hashtags) for a queued video and save it on the video. Needs a machine (a Hugging Face Space on CPU Basic is enough) that you or your agency connected in the app's settings (Where the work runs), or, where offered, Action Editor's machines and AI for a price for each finished run. Without one it takes Limit reached. An AI key (Claude, OpenAI or Gemini) is optional: without it the open models on the machine write the text, which takes minutes.",
 		fields: [
 			{ key: "videoId", label: "Video id", type: "string", required: true },
 			{ key: "platforms", label: "Platforms", type: "multiselect", options: PLATFORM_CHOICES },
@@ -493,7 +493,7 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "generate_clip_ideas",
 		name: "Generate clip ideas",
-		description: "Find clip ideas in a transcribed source. Transcribe it first (Add a source → Transcribe it). Needs an AI key (Claude, OpenAI or Gemini) and a machine (a Hugging Face Space on CPU Basic is enough) that you or your agency connected in the app's settings (Where the work runs), or, where offered, Action Editor's machines and AI for a price for each finished run. Without them it takes Limit reached.",
+		description: "Find clip ideas in a transcribed source. Transcribe it first (Add a source → Transcribe it). Needs a machine (a Hugging Face Space on CPU Basic is enough) that you or your agency connected in the app's settings (Where the work runs), or, where offered, Action Editor's machines and AI for a price for each finished run. Without one it takes Limit reached. An AI key (Claude, OpenAI or Gemini) is optional: without it the open models on the machine find the ideas, which takes minutes.",
 		fields: [
 			{ key: "sourceId", label: "Source id", type: "string", required: true },
 			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
@@ -521,14 +521,14 @@ export const ACTIONS: readonly ActionDef[] = [
 	{
 		key: "translate",
 		name: "Translate text",
-		description: "Translate text into one or more languages. Written with the AI key (Claude, OpenAI or Gemini) you or your agency connected in the app's settings (Where the work runs), or, where offered, by Action Editor's AI for a price for each language.",
+		description: "Translate text into one or more languages. Written with the AI key (Claude, OpenAI or Gemini) you or your agency connected in the app's settings (Where the work runs), or without one by the open models on the machine connected there, or, where offered, by Action Editor's AI for a price for each language.",
 		fields: [
 			{ key: "text", label: "Text", type: "textarea", required: true },
 			{ key: "languages", label: "Languages", type: "multiselect", required: true, options: LANGUAGE_CHOICES },
 			{ key: "source", label: "From (empty = detect)", type: "select", options: LANGUAGE_CHOICES, help: "The language the text is in. Choose it when you know it: a short text is not always enough to tell." },
 			AI_KEY_FIELD,
 		],
-		// A paid one may be made by this site's own machine, for minutes.
+		// Without an AI key a machine makes it, for minutes.
 		long: true,
 		sample: { results: [{ language: "es", text: "Hola" }], text: "Hola" },
 	},

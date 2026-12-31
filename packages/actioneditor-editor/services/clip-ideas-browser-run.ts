@@ -25,7 +25,7 @@ import { SPAN_TIMELINE_ARG, SPAN_TIMELINE_WAIT_MAX_MS, VISION_GAVE_UP_ARG } from
 import { hasWorkflowMachineArg } from "@/lib/fleet/workflow-stamp";
 import { asExtra } from "@/lib/llm/own-keys/job-key";
 import { hasWorkflowKeyArg } from "@/lib/llm/own-keys/job-tools";
-import { paidWriting } from "@/lib/llm/workflow-writer";
+import { onlyWhatIsAsked } from "@/lib/llm/workflow-writer";
 import { clipSourceGate, normalizeVisionFrames, type VisionFrame } from "@/lib/vision/clip-fallback";
 import { stillsTakeMinutesHere } from "./browser-understand";
 
@@ -207,8 +207,8 @@ export async function runClipIdeasJobInBrowser(
 				const first = await rebuildLinks(file);
 				const pairs = first?.pairs ?? [];
 				// A slow model is not asked how each pair relates: the links are there without it. Nor is
-				// anything in a paid run, once the ideas are saved.
-				if (pairs.length === 0 || slowModel || paidWriting("clipping", workflow)) return { links: first?.links ?? 0 };
+				// anything once the ideas are saved in a workflow's run that pays for each question, or has no key.
+				if (pairs.length === 0 || slowModel || onlyWhatIsAsked("clipping", workflow)) return { links: first?.links ?? 0 };
 				const typed = await asExtra("clipping", () => typeClipLinkPairs(pairs));
 				const second = typed.length > 0 ? await rebuildLinks(file, typed) : null;
 				return { links: second?.links ?? first?.links ?? 0 };

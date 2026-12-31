@@ -56,7 +56,7 @@ test("rows are grouped by where the key is kept, browser first", () => {
 	assert.equal(shareTargetProvider(claude), "anthropic");
 	const hf = site.rows[1];
 	assert.equal(hf.account, "me-hf");
-	assert.equal(hf.runsOn, "siteMachines");
+	assert.equal(hf.runsOn, "siteStudio", "it also goes to the studio Space with some of the work");
 	assert.equal(shareTargetProvider(hf), "huggingface");
 	const agency = site.rows[2];
 	assert.deepEqual(agency.uses, ["workflowWriting"]);
@@ -81,7 +81,8 @@ test("a location's key replaces the agency's for the same provider", () => {
 	const byId = new Map(site.rows.map((r) => [r.id, r]));
 	assert.equal(byId.get("workflow:company:huggingface")?.replaced, true);
 	assert.equal(byId.get("workflow:location:huggingface")?.replaced, false);
-	assert.deepEqual(byId.get("workflow:location:huggingface")?.uses, ["workflowVoice", "workflowRender", "workflowMedia"]);
+	assert.deepEqual(byId.get("workflow:location:huggingface")?.uses, ["workflowVoice", "workflowRender", "workflowOwnModels", "workflowMedia"]);
+	assert.equal(byId.get("workflow:location:huggingface")?.runsOn, "siteStudio");
 	const openai = byId.get("workflow:company:openai");
 	assert.equal(openai?.status, "refused");
 	assert.equal(openai?.message, "OpenAI did not accept that key.");
@@ -128,6 +129,14 @@ test("only keys on the account, of a kind workflows take, may be shared", () => 
 	assert.equal(shareTargetProvider(row("runpod")), null, "workflows do not run on RunPod");
 	assert.equal(shareTargetProvider(row("salad")), "salad");
 	assert.equal(byProvider.get("salad")?.status, "unchecked");
+	assert.deepEqual(["huggingface", "runpod", "salad"].map((p) => row(p).runsOn), ["siteStudio", "siteMachines", "siteMachines"], "only Hugging Face's goes anywhere but to its provider");
+	const [browser] = keyInventory({
+		deviceCompute: [
+			{ provider: "huggingface", method: "key", hint: "…dddd", account: null, status: "ok" },
+			{ provider: "runpod", method: "key", hint: "…eeee", account: null, status: "ok" },
+		],
+	});
+	assert.deepEqual(browser.rows.map((r) => `${r.provider} ${r.runsOn}`), ["huggingface tabStudio", "runpod tabMachines"], "in this browser too");
 });
 
 test("hints are shown as …abcd", () => {
@@ -141,10 +150,10 @@ test("every use, place and runs-on line has words in every language", () => {
 	const langs = ["en", "es", "fr", "it", "pt", "hi", "ja", "zh"];
 	for (const lang of langs) {
 		const m = JSON.parse(read(`lib/i18n/messages/${lang}/keys.json`)) as Record<string, Record<string, string>>;
-		for (const u of ["director", "clipping", "contentWriting", "svgGraphics", "notChosen", "myMachines", "webData", "webDataBrowser", "workflowWriting", "workflowVoice", "workflowRender", "workflowMedia", "workflowAll"]) {
+		for (const u of ["director", "clipping", "contentWriting", "svgGraphics", "notChosen", "myMachines", "webData", "webDataBrowser", "workflowWriting", "workflowVoice", "workflowRender", "workflowOwnModels", "workflowMedia", "workflowAll"]) {
 			assert.ok(m.uses?.[u], `${lang}: uses.${u}`);
 		}
-		for (const r of ["tab", "tabMachines", "siteAi", "siteMachines", "forward", "kept"]) assert.ok(m.runsOn?.[r], `${lang}: runsOn.${r}`);
+		for (const r of ["tab", "tabMachines", "tabStudio", "siteAi", "siteMachines", "siteStudio", "forward", "kept"]) assert.ok(m.runsOn?.[r], `${lang}: runsOn.${r}`);
 		for (const s of ["ok", "unchecked", "refused", "locked"]) assert.ok(m.status?.[s], `${lang}: status.${s}`);
 		for (const g of ["browser", "site", "otherSite"]) assert.ok(m.groups?.[g], `${lang}: groups.${g}`);
 		const flat = m as unknown as Record<string, string>;

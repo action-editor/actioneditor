@@ -9,6 +9,7 @@
  * next open slots, syncing each to the GHL Social Planner (via syncScheduleToGhl).
  */
 
+import { OWN_MACHINE_LANGUAGE_ARG } from "@/lib/fleet/own-machine-language";
 import {
 	cancelScheduledCall,
 	listScheduledCalls,
@@ -475,6 +476,8 @@ export const scheduleTools: ToolDef[] = [
 					// agency's backend (integrations/highlevel-workflows/actions.ts). Forged ones count for nothing there.
 					const stamps: Record<string, unknown> = {};
 					for (const key of ["__workflowKey", "__workflowMachine", "__workflowSave"]) if (args[key] !== undefined) stamps[key] = args[key];
+					// Without a key, that backend's own models write it (lib/fleet/own-machine-language.ts).
+					if (stamps.__workflowMachine !== undefined && args[OWN_MACHINE_LANGUAGE_ARG] === true) stamps[OWN_MACHINE_LANGUAGE_ARG] = true;
 					const ran = await runScheduledCallNow(ctx.supabase, ctx.userId, id, undefined, Object.keys(stamps).length ? stamps : undefined);
 					return {
 						ok: ran.status !== "error",

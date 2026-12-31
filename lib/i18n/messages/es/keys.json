@@ -32,14 +32,17 @@
 		"workflowWriting": "Flujos de trabajo de HighLevel: subtítulos, ideas de clips, traducción",
 		"workflowVoice": "Flujos de trabajo de HighLevel: voz y narración",
 		"workflowRender": "renderizado y transcripción",
+		"workflowOwnModels": "escritura sin clave de IA",
 		"workflowMedia": "imágenes y vídeos con IA",
 		"workflowAll": "Todas las acciones de flujos de trabajo de HighLevel"
 	},
 	"runsOn": {
 		"tab": "Esta pestaña llama a {provider} directamente. La clave se queda en este navegador.",
 		"tabMachines": "Esta pestaña inicia tus máquinas de {provider} directamente. La clave se queda en este navegador.",
+		"tabStudio": "La clave se guarda en este navegador y nunca llega al servidor de este sitio. Esta pestaña la usa para iniciar tus máquinas de {provider}, y la envía a nuestro Space de estudio en {provider} con cada llamada que crea para ti imágenes o vídeos con IA.",
 		"siteAi": "Este sitio llama a {provider} con ella. Nunca se envía a una máquina, ni nuestra ni tuya.",
 		"siteMachines": "Este sitio la usa solo para iniciar, detener y pagar tus máquinas de {provider}. Nunca se envía a las máquinas.",
+		"siteStudio": "Este sitio la usa para iniciar, detener y pagar tus máquinas de {provider}, que nunca la reciben. Las imágenes y vídeos con IA, y las voces clonadas de los flujos de trabajo de HighLevel, se crean en nuestro Space de estudio en {provider}, con los minutos ZeroGPU de la cuenta de esta clave. La clave se envía allí con cada una de esas llamadas.",
 		"forward": "Las acciones de flujo de trabajo se envían completas a {host}, que las ejecuta con las claves que guarda.",
 		"kept": "Guardada en {host}."
 	},
@@ -68,7 +71,7 @@
 	"whichOwn": "Tu propio trabajo: la clave de este navegador mientras esta pestaña está abierta; si no, tu clave en este sitio.",
 	"whichWorkflows": "Flujos de HighLevel: empiezan sin nadie conectado, así que un administrador elige la clave: una añadida para esta ubicación o la agencia, o su propia clave («Ejecutar … con mi clave»). La elección de esta ubicación prevalece sobre la de la agencia. Quitar tu clave detiene los flujos que la usan. Un paso usa la IA propia de {site} solo cuando elige una ejecución de pago que la agencia ha activado.",
 	"workflowsElsewhere": "Los flujos de trabajo de HighLevel usan las claves de la ubicación o de la agencia, agregadas en la página de Ajustes de {site} dentro de HighLevel. Un paso usa la IA propia de {site} solo cuando elige una ejecución de pago que la agencia ha activado.",
-	"machines": "Las claves de Hugging Face, SaladCloud y otras máquinas solo inician y pagan máquinas. Cuando el trabajo en una máquina necesita una clave de IA, la máquina se lo pide a este sitio y este sitio llama al proveedor, así que la clave nunca sale de donde se guarda.",
+	"machines": "Las claves de máquinas, como la de SaladCloud, solo inician y pagan máquinas. Una clave de Hugging Face también se envía a nuestro Space de estudio en Hugging Face cuando este crea para ti imágenes o vídeos con IA, o la voz clonada de un flujo de trabajo de HighLevel. Cuando el trabajo en una máquina necesita una clave de IA, la máquina se lo pide a este sitio y este sitio llama al proveedor, así que la clave de IA nunca sale de donde se guarda.",
 	"fieldApiKey": "Clave API",
 	"checkField": "Revisa el campo {field}.",
 	"added": "Clave de {name} agregada.",

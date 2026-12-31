@@ -3,7 +3,7 @@
  * Re-exported by ../mcp-editor-ops.ts.
  */
 import { studioJobRunsBeside } from "@/lib/fleet/own-machine-studio";
-import { WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
+import { namesWorkflowSpace, WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
 import { studioClipSeconds } from "@/lib/compute/hf-studio";
 import { seedFrom } from "@/lib/image/seed";
 import {
@@ -187,8 +187,7 @@ async function machineForTool(tool: string, args: Record<string, unknown>, pref?
 	if (workflow !== undefined && workflow !== null) {
 		// Only a Hugging Face Space's job goes to the studio. A Clore or SaladCloud pool's AI media is a ComfyUI
 		// job its own boxes claim (lib/mcp/relay.ts stamps it), never a tab's: say so, never the site.
-		const target = (workflow as { instance?: unknown }).instance;
-		if (typeof target !== "string" || !target.startsWith("wf-hfspace-")) {
+		if (!namesWorkflowSpace(args)) {
 			throw new Error(`${tool} from a HighLevel workflow runs on that workflow's own ComfyUI machines, not in a tab. Nothing was run.`);
 		}
 		if (!(await studioTakes())) {

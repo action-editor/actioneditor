@@ -159,7 +159,7 @@ test("a slow model reads the talk once, is asked for the picks the count needs, 
 	assert.ok(usual.calls.includes("cards"));
 	const page = readFileSync("packages/actioneditor-editor/services/clip-ideas-browser-run.ts", "utf8");
 	assert.match(page, /const slowModel = isOwnMachineLanguageJob\("clip_generate_ideas", args\) && \(await stillsTakeMinutesHere\(\)\.catch\(\(\) => false\)\);/);
-	assert.match(page, /pairs\.length === 0 \|\| slowModel \|\| paidWriting\("clipping", workflow\)\)/);
+	assert.match(page, /pairs\.length === 0 \|\| slowModel \|\| onlyWhatIsAsked\("clipping", workflow\)\)/);
 });
 
 test("a paid run whose machine's model failed saves no ideas cut at the pauses, and asks nothing once its ideas are saved", async () => {

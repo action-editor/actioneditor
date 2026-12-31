@@ -11,7 +11,7 @@
  * and nothing made from one, so they are safe on a row a box reads.
  */
 
-import { isHouseScope, signWorkflowStamp, verifyWorkflowStamp } from "@/lib/fleet/workflow-stamp";
+import { isHouseMachineId, isHouseScope, signWorkflowStamp, verifyWorkflowStamp, WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
 import { publicSite } from "@/lib/site/public-site";
 import type { OwnKeyUse } from "./uses";
 
@@ -93,6 +93,16 @@ export function workflowKeyArgs(ref: WorkflowKeyRef, userId: string): Record<str
 /** What a paid run's clip ideas or captions end with when nothing of this site's could write them: its AI key, or the model on its machine. */
 export function houseAiNote(site: string = publicSite().name): string {
 	return `${site}'s AI could not be used. Nothing was charged.`;
+}
+
+/** The same on a machine of the location's or its agency's, which nobody pays this site for. */
+const OWN_MODEL_FAILED = "The language model on the machine this step ran on could not be used, so nothing was written. Run the step again, or give it an AI key.";
+
+/** What a workflow's clip ideas or captions without an AI key end with when the model on the machine could not write them. */
+export function machineWriterNote(args: Record<string, unknown> | null | undefined): string {
+	// Read as it is: a page cannot check a stamp, and this only picks the words.
+	const stamp = args?.[WORKFLOW_MACHINE_ARG] as { instance?: unknown } | null | undefined;
+	return typeof stamp?.instance === "string" && isHouseMachineId(stamp.instance) ? houseAiNote() : OWN_MODEL_FAILED;
 }
 
 /** The end of a failed job's error, when this site's own AI had taken all one paid run may ask it. */

@@ -35,6 +35,14 @@ weights (MIT), DINOv2 ViT-L/14-reg (Apache-2.0), spconv (Apache-2.0) and xformer
 made: TRELLIS' renderers with non-commercial licences (nvdiffrast, diffoctreerast, diff-gaussian-rasterization) and
 kaolin are not installed and are blocked from loading.
 
+Speech in a person's own voice (`voice`) is an API kind too. Action Editor's HighLevel workflows send it, because the
+machines they run on have no graphics card. The given text is said in the voice of a short recording, in one GPU call, and
+the result is a `.wav`. The engine is Chatterbox by Resemble AI (code and weights MIT). It is set up in the background when
+the Space starts, with libraries of its own (one of them, soxr, is LGPL-2.1 or later), and runs in a process of its own.
+Every sound it makes carries Resemble AI's inaudible watermark (Perth, MIT). The recording is deleted when the job ends, or
+is stopped with `/stop`; that of a job nobody asks for again is deleted by the first call after a day.
+Use only a voice whose owner said yes.
+
 Long work runs as many short GPU calls (2.5 s or 5 s of video each), so a
 30-second video or a whole interview fits within ZeroGPU's per-call limit.
 Each result shows the GPU seconds it used. A long job can be paused after any piece, resumed

@@ -58,7 +58,7 @@ import {
 	editorReplicaUp,
 	isBrowserEditorReplica,
 	isBrowserEditorTool,
-	isBuiltInVoiceJob,
+	isCardlessVoiceJob,
 	isChromeImageGen,
 	isChromePageTool,
 	isEditorFamily,
@@ -733,9 +733,9 @@ function socialCopyRunnableOnMachine(
  * Clip ideas or social copy whose prompts a key answers through a one-job
  * pass, so the machine needs no model and an editor page runs it, a CPU
  * Space's light tier included:
- * - a HighLevel workflow's job, on an agency's or a location's key, or with the
- *   machine's own model for a paid run (own-machine-language.ts), only on the
- *   machine its `__workflowMachine` stamp names: of that scope, or this site's for
+ * - a HighLevel workflow's job, on an agency's or a location's key, or without one
+ *   with the machine's own model (own-machine-language.ts), only on the machine
+ *   its `__workflowMachine` stamp names: of that scope, or this site's for
  *   paid runs (never a box this site runs for everybody, never the linked person's
  *   own machine; with no such stamp, nowhere);
  * - a person's job their own key answers (`ownKeyAnswers`), only on a machine
@@ -823,10 +823,10 @@ function jobsRunnableOnMachine(
 			if (isBrowserEditorReplica(machine)) {
 				if (isVisionFamily(machine)) return false;
 				if (isLightEditor(machine)) {
-					// A built-in voice is made here for its workflow or its owner (own-cloud.ts holdForOwnCloud).
+					// A built-in voice is made here for its workflow or its owner (own-cloud.ts holdForOwnCloud), a cloned one for its workflow.
 					const forItsWorkflow = workflowHereFor(machine, j.args, j.userId);
 					const heldForOwner = isUserOwnedMachine(machine) && pinnedInstanceId(j.args) === machine.instanceId;
-					if (isFullEditorOnlyTool(j.tool, j.args) && !((forItsWorkflow || heldForOwner) && isBuiltInVoiceJob(j.tool, j.args))) return false;
+					if (isFullEditorOnlyTool(j.tool, j.args) && !((forItsWorkflow || heldForOwner) && isCardlessVoiceJob(j.tool, j.args))) return false;
 					// A full editor goes first, but not one that never takes this job: another person's own, or any
 					// other machine when the job is held for this one or comes from a HighLevel workflow.
 					if (machines.some((m) => editorReplicaUp(m, now) && isFullEditor(m) && mayTakeInstead(m, j))) return false;

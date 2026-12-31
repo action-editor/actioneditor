@@ -13,7 +13,8 @@
  *
  * A HighLevel workflow job (opts.workflow, a signed stamp) goes the account way, but our server sends
  * each call with the agency's or location's Hugging Face sign-in, on their ZeroGPU minutes; nothing
- * is kept in a bucket (the result goes to the person's library).
+ * is kept in a bucket (the result goes to the person's library). When those minutes run out, the next
+ * call says whose they were, and our server goes on with another account or says why not.
  *
  * Either way the job runs on the person's own ZeroGPU minutes, and the Space deletes the job's
  * inputs when it ends and its results an hour later (workers/zerogpu-studio/app.py _api_job_ended).
@@ -255,14 +256,18 @@ const studioFns = studioFnsCache();
 
 /** A call our server sends with the account's token (or, for a workflow job, the agency's). */
 function accountCall(fetchImpl: FetchLike, workflow?: unknown): Call {
+	/** A workflow job: the accounts, by the names our server gives them, whose minutes ran out in it. */
+	const out: string[] = [];
 	return async (fn, data, signal) => {
-		const { answerUrl, eventId, keepCopy } = await post<{ answerUrl: string; eventId?: string; keepCopy?: string }>(fetchImpl, {
+		const { answerUrl, eventId, keepCopy, account } = await post<{ answerUrl: string; eventId?: string; keepCopy?: string; account?: string }>(fetchImpl, {
 			op: "call",
 			fn,
 			data,
-			...(workflow != null ? { workflow } : {}),
+			...(workflow != null ? { workflow, ...(out.length ? { out } : {}) } : {}),
 		});
-		return { ...(await readAnswer(fetchImpl, answerUrl, eventId ?? null, signal)), keepCopy: keepCopy ?? null };
+		const answer = await readAnswer(fetchImpl, answerUrl, eventId ?? null, signal);
+		if (answer.paused) out.push(account ?? "");
+		return { ...answer, keepCopy: keepCopy ?? null };
 	};
 }
 
@@ -287,6 +292,19 @@ function deviceCall(fetchImpl: FetchLike, token: string): Call {
 		}
 		return { ...(await readAnswer(fetchImpl, studioQueueUrl(sessionHash), answer.event_id, signal)), keepCopy: null };
 	};
+}
+
+/** How long a job that broke off waits for the studio to say that it is stopped. */
+const STOP_WAIT_MS = 10_000;
+
+/** Ends a job nobody will ask for again, so that the studio deletes its inputs now and not within the day. Whether that worked changes nothing here. */
+async function endThere(call: Call, job: string): Promise<void> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	const enough = new Promise<void>((done) => {
+		timer = setTimeout(done, STOP_WAIT_MS);
+	});
+	await Promise.race([call("stop", [job]).then(() => {}, () => {}), enough]);
+	clearTimeout(timer);
 }
 
 /** The token kept in this browser, or a message that says what to do. A locked vault asks for the master password. */
@@ -539,9 +557,10 @@ async function runOneStudioJob(
 	if (values.image instanceof File && !sourceVideo) pictures.push(values.image);
 	if (Array.isArray(values.images)) pictures.push(...values.images.filter((f): f is File => f instanceof File));
 	pictures.splice(3);
-	// A talking scene's speech goes up beside its picture.
+	// A talking scene's speech goes up beside its picture; a cloned voice's recording goes alone.
 	const speech = values.audio instanceof File ? values.audio : null;
-	const interview = kindName === "interview" && typeof values.args === "string" ? (JSON.parse(values.args) as Record<string, unknown>) : undefined;
+	const voice = kindName === "cloned_voice";
+	const args = (kindName === "interview" || voice) && typeof values.args === "string" ? (JSON.parse(values.args) as Record<string, unknown>) : undefined;
 	const chosen = formFrame(kindName, values.aspectRatio);
 	const jobValues: StudioJobValues = {
 		prompt: typeof values.prompt === "string" ? values.prompt : undefined,
@@ -555,7 +574,9 @@ async function runOneStudioJob(
 		removeBackground: values.removeBackground === true,
 		seconds: Number(values.durationSec) || (sourceVideo ? await videoSeconds(sourceVideo) : 0) || undefined,
 		hd: values.resolution === "720p",
-		interview,
+		interview: voice ? undefined : args,
+		lines: voice && Array.isArray(args?.lines) ? args.lines.map(String) : undefined,
+		exaggeration: voice && typeof args?.exaggeration === "number" ? args.exaggeration : undefined,
 		scale: Number(values.scale) || undefined,
 		seed: seedFrom(values.seed),
 	};
@@ -580,7 +601,9 @@ async function runOneStudioJob(
 						? "Street interview"
 						: kindName === "upscale"
 							? "Upscale"
-							: "Video";
+							: voice
+								? "Voice"
+								: "Video";
 	const job: GpuMachineJob = { id: "", kind: kindName, label, status: "queued", error: null, file: null, files: [], outputName: null, progress: null };
 	const update = (patch: Partial<GpuMachineJob>) => {
 		Object.assign(job, patch);
@@ -597,6 +620,8 @@ async function runOneStudioJob(
 
 	// Our storage's uploads (account way), deleted when the job ends.
 	let uploaded: { name: string; path: string; uploadUrl: string }[] = [];
+	/** The job on the Space, until it is over there. */
+	let running: string | null = null;
 	// Storage before generation: a sign-in kept in this browser needs its bucket before anything is sent.
 	if (way === "device" && !hfKeepBucketFrom(listDeviceComputeConnections().find((c) => c.provider === "huggingface")?.fields)) {
 		throw new Error(
@@ -614,7 +639,7 @@ async function runOneStudioJob(
 				uploaded = signed;
 				for (const [i, input] of signed.entries()) {
 					const put = await fetchImpl(input.uploadUrl, { method: "PUT", headers: { "content-type": types[i] }, body: inputs[i] });
-					const what = { speech: "the speech", video: "the video", picture: "a picture" }[roleOf(inputs[i])];
+					const what = { speech: voice ? "the recording" : "the speech", video: "the video", picture: "a picture" }[roleOf(inputs[i])];
 					if (!put.ok) throw new Error(`Hugging Face: ${what} did not upload (${put.status}).`);
 				}
 				names = signed.map((u) => u.name);
@@ -632,6 +657,7 @@ async function runOneStudioJob(
 			way === "device" ? hfKeepBucketFrom(listDeviceComputeConnections().find((c) => c.provider === "huggingface")?.fields) : null;
 		const params = way === "device" ? withKeepCopy(request.params, deviceBucket) : request.params;
 		let answer = await call("start", [request.kind, params], opts.signal);
+		running = answer.job;
 		const keepBucket = way === "device" ? deviceBucket : answer.keepCopy;
 		update({ id: answer.job, status: "running" });
 		let blocked = 0;
@@ -656,12 +682,14 @@ async function runOneStudioJob(
 				break;
 			}
 			blocked = 0;
-			if (answer.paused) {
+			// A workflow job asks on: our server knows whether another account goes on with it (accountCall).
+			if (answer.paused && workflow == null) {
 				markHfMinutesOut(true);
 				throw new HfMinutesOutError();
 			}
 			update({ status: answer.done ? "done" : "running", label: answer.status ? `${label}: ${answer.status}` : label });
 		}
+		running = null;
 		if (answer.files.length === 0) throw new Error(answer.status ? `Hugging Face: ${answer.status}` : "The Hugging Face job finished without a file.");
 		const files: File[] = [];
 		for (const [index, url] of answer.files.entries()) {
@@ -694,8 +722,10 @@ async function runOneStudioJob(
 		const result = { ...(answer.savedTo ? { savedTo: answer.savedTo } : {}), ...(seconds ? { durationSec: seconds } : {}) };
 		markHfMinutesOut(false);
 		update({ status: "done", files: answer.files, file: answer.files[0] ?? null, ...(Object.keys(result).length ? { result } : {}) });
-		return { job: { ...job }, files, kind: { kind: kindName, label, output: label.startsWith("Image") ? "image" : "video", fields: [] } };
+		return { job: { ...job }, files, kind: { kind: kindName, label, output: label.startsWith("Image") ? "image" : voice ? "audio" : "video", fields: [] } };
 	} finally {
 		if (uploaded.length > 0) post(fetchImpl, withWorkflow({ op: "cleanup", paths: uploaded.map((u) => u.path) })).catch(() => {});
+		// The recording of somebody's voice. Not for the other kinds: a stopped clip is put together there, on graphics-card minutes.
+		if (voice && running) await endThere(call, running);
 	}
 }

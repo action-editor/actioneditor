@@ -17,8 +17,9 @@ Long work is split so that each GPU call stays short:
   and a slow chunk can be split into several calls by its sampler steps.
 Each piece is one GPU call. ZeroGPU charges the seconds a call uses.
 
-Every model here is Apache-2.0. Speech is Kokoro-82M (Apache-2.0) on the CPU,
-with no eSpeak: a word missing from Kokoro's dictionary is skipped.
+The picture and video models are Apache-2.0; TRELLIS (a product's 3D model) and
+Chatterbox (a cloned voice, voice_clone.py) are MIT. Speech is Kokoro-82M (Apache-2.0)
+on the CPU, with no eSpeak: a word missing from Kokoro's dictionary is skipped.
 """
 
 import spaces  # first: ZeroGPU patches torch before anything imports it
@@ -46,6 +47,7 @@ from huggingface_hub import HfApi, hf_hub_download
 
 import blender as BLENDER
 import product_mesh as MESH
+import voice_clone as VOICE
 from look import CSS as LOOK_CSS
 from look import HEAD as LOOK_HEAD
 from look import theme as look_theme
@@ -231,7 +233,8 @@ MODELS = [
     _w22("diffusion_models/wan2.2_i2v_low_noise_14B_fp8_scaled.safetensors", "diffusion_models"),
     _wl("wan2.2_i2v_A14b_high_noise_lora_rank64_lightx2v_4step_1022.safetensors"),
     _wl("wan2.2_i2v_A14b_low_noise_lora_rank64_lightx2v_4step_1022.safetensors"),
-    # No Wan A14B text-to-video pair: a Space has 150 GB and every model here comes to ~131 GB.
+    # No Wan A14B text-to-video pair: a Space has 150 GB and every model here comes to ~131 GB (the cloned voice
+    # and its libraries, voice_clone.py, to 4 GB more).
     # Text to video with A14B draws the first frame with klein, then animates it.
     # Wan 2.2 S2V 14B + its audio encoder, and lightx2v's step/CFG distill LoRA for the fast mode
     _w22("diffusion_models/wan2.2_s2v_14B_fp8_scaled.safetensors", "diffusion_models"),
@@ -268,6 +271,11 @@ def setup():
     BOOT["models_s"] = round(time.time() - t, 1)
 
 
+# The cloned-voice engine (voice_clone.py), where there is a card to run it: in the background, beside the models, so
+# that it is ready about when they are.
+if HAS_GPU:
+    VOICE.start_setup()
+    BOOT["voice"] = VOICE.STATE
 setup()
 # Rooms and object bakes run Blender on this Space's CPU (blender.py): it downloads in the background.
 BLENDER.start_download()
@@ -474,6 +482,11 @@ class OutOfMinutes(Exception):
     def __init__(self, message, anonymous=False):
         super().__init__(message)
         self.anonymous = anonymous
+
+
+class NextStep:
+    """Yielded by a job whose preparations may take long: its GPU call then comes with a request of its own. The token
+    that says whose minutes pay is the request's, and lasts about two minutes."""
 
 
 class Waiting:
@@ -2192,6 +2205,8 @@ def _advance(job):
         while True:
             out = next(gen)
             job["t"] = time.time()
+            if isinstance(out, NextStep):
+                return "more"
             if isinstance(out, Waiting):
                 job["paused"] = True
                 job["keep_s"] = KEEP_WAITING_S
@@ -3042,7 +3057,9 @@ def _job_generator(kind, p, run):
         return bake_object(_fetch_for(run, p.get("source"), "model"), p.get("ops"), run)
     if kind == "product_mesh":
         return product_mesh(_fetch_for(run, p.get("image"), "image"), bool(p.get("clear_glass")), p.get("budget", 5), run=run)
-    raise gr.Error("kind is one of: image, edit, video, talk, interview, upscale, room, object_bake, product_mesh")
+    if kind == "voice":
+        return clone_voice(p.get("text"), _fetch_for(run, p.get("reference"), "audio"), p.get("exaggeration"), seed, run)
+    raise gr.Error("kind is one of: image, edit, video, talk, interview, upscale, room, object_bake, product_mesh, voice")
 
 
 # ── rooms and object bakes: Blender on this Space's CPU (blender.py), no GPU call, so no ZeroGPU minutes.
@@ -3123,6 +3140,67 @@ def bake_object(source, ops, run):
     return gen()
 
 
+# ── a cloned voice (voice_clone.py): API only. Action Editor's HighLevel workflows send it, whose own machines have
+# no graphics card; the editor and its GPU machines run the same engine themselves.
+
+def _reference_wav(path):
+    """The recording as the engine reads it: mono, 24 kHz, its first seconds."""
+    shortest, longest = VOICE.REFERENCE_S
+    dest = os.path.join(OUT, "zg", f"in_{uuid.uuid4().hex[:10]}.wav")
+    done = subprocess.run(["ffmpeg", "-y", "-v", "error", "-i", path, "-t", str(longest), "-ac", "1", "-ar", "24000", dest],
+                          capture_output=True, text=True, check=False)
+    if done.returncode != 0 or audio_seconds(dest) < shortest:
+        _drop([dest])
+        raise gr.Error("voice: the recording could not be read, or is shorter than a second.")
+    return dest
+
+
+def clone_voice(text, reference, exaggeration, seed, run):
+    """Lines of text said in the voice of a short recording. Yields (sound, status)."""
+    try:
+        lines = VOICE.lines_of(text)
+        amount = max(0.0, min(1.5, float(0.5 if exaggeration is None else exaggeration)))
+    except (TypeError, ValueError) as err:
+        raise gr.Error(f"voice: {err}") from err
+    if not reference:
+        raise gr.Error("voice: give reference, a link to about 10 seconds of the voice: one person speaking, no music.")
+
+    def gen():
+        for _ in range(VOICE.WAITS):
+            if run.stop:
+                raise Stopped("Stopped.")
+            yield None, "Getting the voice ready…"
+            try:
+                if VOICE.ready():
+                    break
+            except RuntimeError as err:
+                raise gr.Error(str(err)) from err
+            # It waits on in the next request: this one's place is another job's meanwhile.
+            yield NextStep()
+        else:
+            raise gr.Error("The voice engine is still being set up on this Space. Try again in a few minutes.")
+        heard = _reference_wav(reference)
+        try:
+            VOICE.warm()
+            yield NextStep()
+            out = os.path.join(OUT, "zg", f"{run.id}_voice.wav")
+            job = {"texts": lines, "reference": heard, "exaggeration": amount, "seed": seed, "out": out}
+            got = {}
+
+            def call(reserve):
+                answer, took = VOICE.gpu_speak(job, reserve)
+                got.update(answer)
+                return took
+
+            yield from run.gpu_wait(None, None, VOICE.estimate_s(lines), "voice", call=call)
+        finally:
+            _drop([heard])
+        if got.get("error") or not os.path.isfile(out):
+            raise gr.Error(f"The voice was not made: {got.get('error') or 'no sound came back'}")
+        yield out, f"{got['seconds']:.1f} s of speech in the recording's voice. {run.summary()}"
+    return gen()
+
+
 def _files_in(out):
     found = []
 
@@ -3137,11 +3215,11 @@ def _files_in(out):
 
 
 def api_start(kind: str, params: dict, request: gr.Request = None) -> dict:
-    """Start an image, video, talking clip, street interview or upscale on this Space's ZeroGPU, billed to the caller's Hugging Face account, or a 3D room or object bake in Blender on its CPU (no GPU minutes). Returns {"job": id}: then call step_job with that id until "done" is true (each step is at most one GPU call). Pictures and sounds are https links.
+    """Start an image, video, talking clip, street interview or upscale on this Space's ZeroGPU, speech in a recording's voice too, billed to the caller's Hugging Face account, or a 3D room or object bake in Blender on its CPU (no GPU minutes). Returns {"job": id}: then call step_job with that id until "done" is true (each step is at most one GPU call). Pictures and sounds are https links.
 
     Args:
-        kind: One of image, edit, video, talk, interview, upscale, room, object_bake, product_mesh.
-        params: The job's settings. image: prompt, model ("qwen" or "klein"), size ("9:16", "2:3", "4:5", "3:4", "1:1", "3:2", "4:3", "16:9" or "21:9"), negative, seed. edit: prompt, images (up to 3 links), model ("qwen" or "klein"), size ("same", the default: picture 1's shape; or a ratio as for image), seed. video: prompt, start_image (link, optional), model ("a14b" or "Fast"), size ("Landscape 480p", "Portrait 480p", "Landscape 720p", "Portrait 720p") or width and height (the frame in pixels, up to 720p's worth, for any other shape; talk and interview take them too, up to 640x640's worth), seconds (5 to 60), piece ("5 s" or "2.5 s"), seed. talk: image (link), text (or audio, a link), voice (a Kokoro voice in 8 languages, such as af_heart, bm_george, ef_dora, ff_siwis, jf_alpha, zf_xiaobei), language (the text's: en, es, fr, it, pt, hi, ja, zh, or auto), translate (default true: text in another language than the voice's is translated to it first), prompt, shape ("Landscape" or "Portrait"), quality ("Fast" or "Standard"). interview: script (lines "A: ..." and "B: ..."), left, right, place (descriptions) or left_image, right_image, place_image (links), voice_a, voice_b, language, translate (each line goes into its speaker's voice language), shape. upscale: video (link, up to 60 s) or image (link), scale (1.1 to 4; Real-ESRGAN, long side at most 3840). room: room ({sizeMeters: {x, y, z} in metres, photos: [{url, face}] with face PosZ, NegZ, PosX, NegX, floor or ceiling, name, kind ("room", "stairwell" or "shaft"), storey}); a .glb photo-mapped box, the photos used as given (fix them first with edit jobs). object_bake: source (link to a .glb, up to 40 MB), ops (any of recenter, unitScale, flipY, decimate, reexport; default recenter and unitScale). Any kind: budget (most GPU minutes to use), save (true keeps results in a private bucket of the caller's), save_inputs, save_settings, bucket ("name/bucket").
+        kind: One of image, edit, video, talk, interview, upscale, room, object_bake, product_mesh, voice.
+        params: The job's settings. image: prompt, model ("qwen" or "klein"), size ("9:16", "2:3", "4:5", "3:4", "1:1", "3:2", "4:3", "16:9" or "21:9"), negative, seed. edit: prompt, images (up to 3 links), model ("qwen" or "klein"), size ("same", the default: picture 1's shape; or a ratio as for image), seed. video: prompt, start_image (link, optional), model ("a14b" or "Fast"), size ("Landscape 480p", "Portrait 480p", "Landscape 720p", "Portrait 720p") or width and height (the frame in pixels, up to 720p's worth, for any other shape; talk and interview take them too, up to 640x640's worth), seconds (5 to 60), piece ("5 s" or "2.5 s"), seed. talk: image (link), text (or audio, a link), voice (a Kokoro voice in 8 languages, such as af_heart, bm_george, ef_dora, ff_siwis, jf_alpha, zf_xiaobei), language (the text's: en, es, fr, it, pt, hi, ja, zh, or auto), translate (default true: text in another language than the voice's is translated to it first), prompt, shape ("Landscape" or "Portrait"), quality ("Fast" or "Standard"). interview: script (lines "A: ..." and "B: ..."), left, right, place (descriptions) or left_image, right_image, place_image (links), voice_a, voice_b, language, translate (each line goes into its speaker's voice language), shape. upscale: video (link, up to 60 s) or image (link), scale (1.1 to 4; Real-ESRGAN, long side at most 3840). room: room ({sizeMeters: {x, y, z} in metres, photos: [{url, face}] with face PosZ, NegZ, PosX, NegX, floor or ceiling, name, kind ("room", "stairwell" or "shaft"), storey}); a .glb photo-mapped box, the photos used as given (fix them first with edit jobs). object_bake: source (link to a .glb, up to 40 MB), ops (any of recenter, unitScale, flipY, decimate, reexport; default recenter and unitScale). voice: text (English; one line, or a list of up to 12 lines of up to 300 characters, 1200 in all), reference (link to about 10 seconds of one person speaking, whose permission you have), exaggeration (0 to 1.5, default 0.5), seed; a .wav. Any kind: budget (most GPU minutes to use), save (true keeps results in a private bucket of the caller's), save_inputs, save_settings, bucket ("name/bucket").
     """
     hear(None)
     _sweep()
@@ -3330,6 +3408,7 @@ print(r["status"], r["files"])
 | `room` | `room`: `sizeMeters` {{x, y, z}} in metres, `photos` [{{url, face}}] (face PosZ \\| NegZ \\| PosX \\| NegX \\| floor \\| ceiling), `name`, `kind` room \\| stairwell \\| shaft, `storey`. A photo-mapped box as a .glb, built in Blender on this Space's CPU: no GPU minutes. Photos are used as given; straighten or fill them first with `edit` jobs |
 | `object_bake` | `source` (URL of a .glb, up to 40 MB), `ops` recenter, unitScale (any of recenter \\| unitScale \\| flipY \\| decimate \\| reexport). Blender on the CPU, no GPU minutes |
 | `product_mesh` | `image` (URL of a photo of one product), `clear_glass` false (true for clear glass or see-through packaging), `budget` 5. A 3D model as a .glb, made with TRELLIS as Action Editor's GPU machines make it: about a minute of GPU time, the texture baked on the CPU |
+| `voice` | `text` (English: one line, or a list of up to 12 lines of up to 300 characters, 1,200 in all), `reference` (URL of about 10 seconds of one person speaking, no music), `exaggeration` 0.5 (0 to 1.5), `seed`, `budget`. The text said in that voice, as a .wav: Chatterbox, in one GPU call. Use only a voice whose owner said yes. Every sound carries Resemble AI's inaudible watermark |
 
 Pictures and sounds are given as **https URLs**. A file this Space made (from `files`) can be passed straight back in.
 `budget` is the most GPU minutes the job may use: a job that would go past it stops the same way and keeps what is

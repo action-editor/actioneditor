@@ -31,8 +31,8 @@
 
 import {
 	browserEditorModelReady,
+	isCardlessVoiceJob,
 	isChromeImageGen,
-	isBuiltInVoiceJob,
 	isFullEditorOnlyTool,
 	isLightEditor,
 } from "@/lib/fleet/browser-editor-replica";
@@ -338,7 +338,7 @@ function laneKinds(lane: Lane, tool: string, args: Args): Set<RunnerKind> {
 				kinds.add("box_chrome");
 				// No portrait or voice clone on the 0.6B tier. It has
 				// Whisper (every editor tier bakes it), so the captions stay.
-				if (!isFullEditorOnlyTool(tool, args) || ((forWorkflowMachine || heldForOwnCloud) && isBuiltInVoiceJob(tool, args))) kinds.add("box_chrome_light");
+				if (!isFullEditorOnlyTool(tool, args) || ((forWorkflowMachine || heldForOwnCloud) && isCardlessVoiceJob(tool, args))) kinds.add("box_chrome_light");
 			}
 			// A held studio job handed to the person's own machine's page (lib/fleet/own-machine-studio.ts).
 			if (isOwnMachineStudioJob(tool, args)) {

@@ -18,7 +18,7 @@ test("the row and the studio take a product model on Hugging Face", async () => 
 	assert.equal(hfStudioRunsKind("product_mesh"), true);
 	assert.ok(runOnPicksFor("editor_generate_product_mesh", { image: "https://x.test/p.png" }).includes("hf"));
 	// Our studio route sends the Space's own kind name.
-	assert.match(read("app/api/compute/huggingface/studio/route.ts"), /"object_bake", "product_mesh"\]\)/);
+	assert.match(read("app/api/compute/huggingface/studio/route.ts"), /"object_bake", "product_mesh", "voice"\]\)/);
 	assert.match(read("workers/zerogpu-studio/app.py"), /if kind == "product_mesh":/);
 });
 

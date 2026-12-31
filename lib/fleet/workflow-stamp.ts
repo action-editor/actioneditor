@@ -217,6 +217,12 @@ export function hasWorkflowMachineArg(args: unknown): boolean {
 	return !!args && typeof args === "object" && (args as Record<string, unknown>)[WORKFLOW_MACHINE_ARG] !== undefined;
 }
 
+/** The marker names a workflow's Space. Signed or not, so it only says how the job is done there, never that a machine may do it. */
+export function namesWorkflowSpace(args: unknown): boolean {
+	const stamp = hasWorkflowMachineArg(args) ? (args as Record<string, { instance?: unknown } | null>)[WORKFLOW_MACHINE_ARG] : null;
+	return typeof stamp?.instance === "string" && stamp.instance.startsWith(WORKFLOW_SPACE_PREFIX);
+}
+
 /** Set on a job a workflow started: where the files it makes are saved. */
 export const WORKFLOW_SAVE_ARG = "__workflowSave";
 

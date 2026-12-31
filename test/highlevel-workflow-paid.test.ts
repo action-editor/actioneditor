@@ -414,7 +414,7 @@ test("on a site with a name of its own the choices and the refusals say that nam
 	const { noMachineText } = await import("../integrations/highlevel-workflows/space");
 	const texts = (name: string) => {
 		settings({ name });
-		const choices = (["run_on", "ai_keys"] as const).map((source) => backendChoices(source, [], { machine: true, ai: true }).at(-1)?.label ?? "");
+		const choices = (["run_on", "ai_keys"] as const).map((source) => backendChoices(source, [], { machine: true, ai: true, own: [] }).at(-1)?.label ?? "");
 		return { ...PAID_REFUSALS, ...PAID_FAILURES, machines: choices[0], ai: choices[1], noMachine: noMachineText("wf-clore-c-house-editor", "") };
 	};
 	const product = texts("");
@@ -663,6 +663,22 @@ test("with a key of theirs the machine asks that key, chosen or on Automatic, an
 	assert.deepEqual([auto.answer.text, auto.calls.length, charges(db).length], ["Hola", 0, 0]);
 });
 
+test("No AI key is never read as Automatic: this site's own models write on its machine then, and where an AI account writes there the step is refused", async () => {
+	for (const [action, data] of [["write_social_copy", { videoId: "v1", runOn: "paid", aiKey: "own" }], ["generate_clip_ideas", { sourceId: "f1", runOn: "paid", aiKey: "own" }]] as const) {
+		const own = ownModels();
+		const [{ args }] = (await step(own, action, data, { rows: [OWN_CLAUDE] })).calls;
+		assert.deepEqual([WORKFLOW_KEY_ARG in args, args[OWN_MACHINE_LANGUAGE_ARG], charges(own)[0].machine, charges(own)[0].ai], [false, true, true, false], action);
+		// Their key would pay for a text that they asked for without one.
+		for (const rows of [[OWN_CLAUDE], []]) {
+			const tables = ownModels().tables;
+			settings();
+			const db = world({ library_items: tables.library_items });
+			const { answer, calls } = await step(db, action, data, { rows });
+			assert.deepEqual([answer.branchId, answer.reason, calls.length, charges(db).length], ["limit_reached", PAID_REFUSALS.needsKey, 0, 0], `${action} ${rows.length}`);
+		}
+	}
+});
+
 test("this site's own models write only on its own machine: nothing is run on one of theirs, or while it has none", async () => {
 	const theirs: BackendRow = { scope: "company", provider: "clore", status: "ok" };
 	for (const runOn of ["company:clore", "auto", undefined]) {
@@ -760,10 +776,13 @@ test("what stops a paid run is said with its reason; nothing is run, put aside o
 	await refused("reinstall", { hl: highLevel({ funds: { status: 401, body: { message: "The token is not authorized for this scope." } } }) });
 	await refused("notConnected", { token: async () => { throw new Error("GHL location has placeholder tokens; the app must be installed on it"); } });
 
-	// A Space has no graphics card for a cloned voice; a machine at Clore has one.
-	const narrate = async (voiceId: string, provider: string) => (await step(world({ ghl_workflow_backends: [{ ...HOUSE_CLORE, provider }] }), "narrate", { text: "Hello", voiceId, runOn: "paid" })).answer;
-	assert.deepEqual([(await narrate("clone:v1", "huggingface")).branchId, (await narrate("clone:v1", "huggingface")).reason], ["limit_reached", PAID_REFUSALS.clonedVoice]);
-	assert.deepEqual([(await narrate("clone:v1", "clore")).branchId, (await narrate("af_heart", "huggingface")).branchId], ["done", "done"]);
+	// A cloned voice takes a graphics card: a machine at Clore has one, and a Hugging Face account while it has minutes for them.
+	const narrate = async (voiceId: string, provider: string, minutesOutAt = 0) => {
+		const { answer } = await step(world({ ghl_workflow_backends: [{ ...HOUSE_CLORE, provider, details: { ...HOUSE_CLORE.details, minutesOutAt: String(minutesOutAt) } }] }), "narrate", { text: "Hello", voiceId, runOn: "paid" });
+		return answer.branchId === "done" ? "done" : `${answer.branchId}: ${answer.reason}`;
+	};
+	assert.deepEqual([await narrate("clone:v1", "clore"), await narrate("clone:v1", "huggingface")], ["done", "done"]);
+	assert.deepEqual([await narrate("clone:v1", "huggingface", Date.now()), await narrate("af_heart", "huggingface", Date.now())], [`limit_reached: ${PAID_REFUSALS.noMachines}`, "done"]);
 });
 
 /** Runs without one of the two settings this site's machines need. */
@@ -1982,13 +2001,20 @@ test("a paid contact goes on as failed only when nothing can be charged for it a
 // ── The agency's switch, and what steps show ────────────────────────────────
 
 test("the paid choices are listed only where a step may use them, and without a price", async () => {
-	const { AUTO_CHOICE, backendChoices } = await import("../integrations/highlevel-workflows/options");
+	const { AUTO_CHOICE, AUTO_KEY_CHOICE, backendChoices } = await import("../integrations/highlevel-workflows/options");
 	assert.deepEqual(backendChoices("run_on", []), [AUTO_CHOICE]);
-	assert.deepEqual(backendChoices("run_on", [], { machine: true, ai: false }).map((c) => c.value), ["auto", "paid"]);
-	assert.deepEqual(backendChoices("ai_keys", [], { machine: true, ai: false }).map((c) => c.value), ["auto"]);
-	assert.deepEqual(backendChoices("ai_keys", [OWN_CLAUDE], { machine: true, ai: true }).map((c) => c.value), ["auto", "company:anthropic", "paid"]);
-	assert.ok(backendChoices("save_to", [], { machine: true, ai: true }).every((c) => c.value !== "paid"));
-	for (const source of ["run_on", "ai_keys"] as const) assert.doesNotMatch(JSON.stringify(backendChoices(source, [], { machine: true, ai: true })), /\$|\d/);
+	const own = ["write_social_copy"];
+	assert.deepEqual(backendChoices("run_on", [], { machine: true, ai: false, own }).map((c) => c.value), ["auto", "paid"]);
+	// No AI key is a choice where a machine's own models write: this site's here, unless an AI account writes all there.
+	assert.deepEqual(backendChoices("ai_keys", []), [AUTO_CHOICE]);
+	assert.deepEqual(backendChoices("ai_keys", [OWN_CLAUDE], { machine: false, ai: true, own: [] }).map((c) => c.value), ["auto", "company:anthropic", "paid"]);
+	assert.deepEqual(backendChoices("ai_keys", [], { machine: true, ai: false, own }).map((c) => c.value), ["auto", "own"]);
+	assert.deepEqual(backendChoices("ai_keys", [OWN_CLAUDE], { machine: true, ai: true, own }).map((c) => c.value), ["auto", "company:anthropic", "own", "paid"]);
+	assert.deepEqual(backendChoices("ai_keys", [], { machine: true, ai: true, own })[0], AUTO_KEY_CHOICE);
+	assert.deepEqual(backendChoices("ai_keys", [OWN_CLAUDE], { machine: true, ai: true, own: [] }).map((c) => c.value), ["auto", "company:anthropic", "paid"]);
+	assert.deepEqual(backendChoices("ai_keys", [], { machine: true, ai: true, own: [] })[0], AUTO_CHOICE);
+	assert.ok(backendChoices("save_to", [], { machine: true, ai: true, own }).every((c) => c.value !== "paid"));
+	for (const source of ["run_on", "ai_keys"] as const) assert.doesNotMatch(JSON.stringify(backendChoices(source, [], { machine: true, ai: true, own })), /\$|\d/);
 
 	process.env.GHL_CLIENT_ID = `${APP}-x`;
 	const { paidChoicesAt, loadPaidView } = await import("../integrations/highlevel-workflows/paid-run");
@@ -2030,6 +2056,8 @@ test("the lists HighLevel shows in a step offer a paid run where one may be used
 	const offered = async (list: string) => ((await handleOptionsRequest(list, "loc1", null)).body.options as Array<{ value: string }>).map((o) => o.value);
 	try {
 		assert.deepEqual([await offered("run_on"), await offered("ai_keys"), await offered("save_to")], [["auto", "paid"], ["auto", "paid"], ["highlevel"]]);
+		settings({ workflowPaidAiSteps: [...OWN], workflowPaidPrices: OWN_PRICES });
+		assert.deepEqual([await offered("run_on"), await offered("ai_keys")], [["auto", "paid"], ["auto", "own", "paid"]], "this site's own models write without a key");
 		db.tables.ghl_workflow_paid[0].allowed = false;
 		assert.deepEqual([await offered("run_on"), await offered("ai_keys")], [["auto"], ["auto"]]);
 	} finally {

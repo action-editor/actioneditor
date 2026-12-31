@@ -9,6 +9,10 @@
  * It stays the same run at the same price: only the stamp on its job names another machine, and the run's row the other
  * account. The accounts that failed it are written on the job, so that none of them gets it twice. A step that a machine
  * has taken is never moved.
+ *
+ * A cloned voice takes a graphics card. A rented machine has one; a Space has not, and has it said on Hugging Face's, with
+ * its account's minutes for them. When those run out in the middle of a step, another Hugging Face account's go on with
+ * it (houseCard), and the account gets no cloned voice for an hour.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
@@ -33,7 +37,7 @@ import { text } from "./logic";
 import { atMonthlyCap, type House, type HouseRow, houseAccounts, machinePart } from "./paid";
 import { paidAccountLoad } from "./paid-store";
 import { changePoolDetails, GROW_AFTER_MS, machinesNow, type PoolMachine, RENT_RETRY_MS } from "./pool";
-import { failJobs, noMachineText, SPACE_QUIET_MS, spaceNow } from "./space";
+import { failJobs, noMachineText, SPACE_QUIET_MS, spaceNow, workflowSpaceToken } from "./space";
 
 /** A Space that is not up this long after a step began to wait for it has failed that step. It wakes in a few minutes. */
 export const SPACE_LATE_MS = 10 * 60_000;
@@ -43,6 +47,8 @@ export const RENTED_SLOW_MS = 15 * 60_000;
 export const RENTED_LATE_MS = 60 * 60_000;
 /** For how long an account that failed a step by being late is asked after the others. */
 export const LATE_LATELY_MS = 30 * 60_000;
+/** For how long an account that ran out of minutes for Hugging Face's graphics cards makes no cloned voice. They come back over the day. */
+export const MINUTES_OUT_MS = 60 * 60_000;
 
 /** The machines of all of these accounts, and what the steps for them are stamped with. An agency's id could begin the same way. */
 const HOUSE_LIKE = `${WORKFLOW_MACHINE_PREFIX}%-c-${WORKFLOW_HOUSE}%`;
@@ -54,6 +60,36 @@ const READ_ROWS = 1000;
 export function houseTarget(account: Pick<HouseRow, "provider" | "keyId">): string {
 	const { scope, id } = houseScope(account.keyId);
 	return account.provider === "huggingface" ? workflowMachineId(scope, id) : workflowPoolId("clore", "editor", scope, id);
+}
+
+/** Whether a cloned voice can be made with this account, as far as is known: it has a graphics card of its own, or minutes for one. */
+export function hasCard(account: Pick<HouseRow, "provider" | "details">, now = Date.now()): boolean {
+	return account.provider !== "huggingface" || now - (Number(account.details?.minutesOutAt) || 0) >= MINUTES_OUT_MS;
+}
+
+/**
+ * The Hugging Face account whose graphics-card minutes pay for a cloned voice of a paid run: the one whose Space has
+ * the step, then the others that may do it, in their order. `out`: those whose minutes ran out in this step, the last
+ * one just now, which is noted. Null: none has any left. Throws when the accounts cannot be read.
+ */
+export async function houseCard(supabase: SupabaseClient, space: string, out: readonly string[], now = Date.now()): Promise<{ token: string; account: string } | null> {
+	const house = await loadHouse(supabase);
+	const nameOf = (a: HouseRow) => accountRef(a.provider, a.keyId);
+	const own = house.rows.find((a) => a.provider === "huggingface" && houseTarget(a) === space);
+	if (!own) return null;
+	const accounts = [own, ...houseAccounts("voice", house, true).filter((a) => a.provider === "huggingface" && a !== own)];
+	const empty = accounts.find((a) => nameOf(a) === out.at(-1));
+	if (empty) {
+		await changePoolDetails(supabase, "huggingface", houseScope(empty.keyId), () => ({ minutesOutAt: String(now) })).catch((e) =>
+			console.warn("[highlevel-workflows] an account without graphics-card minutes not noted:", e instanceof Error ? e.message : e),
+		);
+	}
+	for (const account of accounts) {
+		if (out.includes(nameOf(account)) || !hasCard(account, now)) continue;
+		const token = await workflowSpaceToken(supabase, houseTarget(account));
+		if (token) return { token, account: nameOf(account) };
+	}
+	return null;
 }
 
 /** An account and its machines, as a step finds them now. */
@@ -283,10 +319,10 @@ export async function moveHouseJobs(supabase: SupabaseClient, now = Date.now(), 
 		const own = at.get(step.target);
 		/** Accounts that may do it, in their order. */
 		const may = (toStart: boolean) => houseAccounts(part, { ...house, way: run.way }, toStart).flatMap((row) => places.find((p) => p.row === row) ?? []);
-		// A cloned voice needs a graphics card, which a Space has not.
 		const cloned = isClonedVoiceId(text(step.args.voiceId));
-		const others = may(true).filter((p) => p !== own && !(cloned && p.space) && (p.awake > 0 || !step.tried.includes(p.ref)));
-		const stays = !only.must && own && may(false).includes(own) && !atMonthlyCap(own.row.details, now);
+		const able = (p: Place) => !cloned || hasCard(p.row, now);
+		const others = may(true).filter((p) => p !== own && able(p) && (p.awake > 0 || !step.tried.includes(p.ref)));
+		const stays = !only.must && own && may(false).includes(own) && !atMonthlyCap(own.row.details, now) && able(own);
 		const move: Move | null = stays ? betterPlace(step, own, behind.has(step.id), others, now) : { to: chooseMachineAccount(others), failed: only.must ? "refused" : null };
 		if (!move) continue;
 		if (!move.to) {

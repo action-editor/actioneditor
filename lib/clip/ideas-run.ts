@@ -26,7 +26,7 @@ import {
 import { titleLanguage } from "@/lib/clip/title-language";
 import { isLlmPause } from "@/lib/llm/complete-slot";
 import { asExtra } from "@/lib/llm/own-keys/job-key";
-import { paidWriting, workflowWriterFailed } from "@/lib/llm/workflow-writer";
+import { onlyWhatIsAsked, workflowWriterFailed } from "@/lib/llm/workflow-writer";
 import {
 	coarseSampleTimes,
 	ideasFromSceneLines,
@@ -235,8 +235,8 @@ export async function runClipIdeasOnTranscript(input: ClipIdeasRunInput): Promis
 	stopOnWorkflowWriterFailure(tagged);
 	await port.saveAnalysis(kept, sceneFrames.length > 0 ? sceneFrames : undefined);
 	const links = await port.rebuildLinks(kept);
-	// The ideas are saved; the next request finds the cards labelled. A paid run asks nothing more once they are.
-	if (!cardsRead && !input.slowModel && !paidWriting("clipping", input.workflow)) {
+	// The ideas are saved; the next request finds the cards labelled. A workflow's run that pays for each question, or has no key, asks nothing more once they are.
+	if (!cardsRead && !input.slowModel && !onlyWhatIsAsked("clipping", input.workflow)) {
 		await asExtra("clipping", () => port.labelCards(words)).catch((err) => {
 			if (isLlmPause(err)) throw err;
 			console.warn("[clip ideas] card labels skipped", err);
