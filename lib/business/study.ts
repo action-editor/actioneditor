@@ -5,13 +5,12 @@
  */
 import { cutText } from "@/lib/util/cut-text";
 import { type Asker, line, list, object, rowsIn, text, UNTRUSTED } from "./answers";
-import type { Built, KindScore, RankedPost, Score, Study } from "./plan";
+import { type Built, type KindScore, type RankedPost, type Score, type Study, WELL } from "./plan";
 import { median } from "./post-numbers";
 
 /** A kind counts from this many posts on: the middle of fewer says little. */
 export const LEAST = 5;
-/** How many times the usual makes a kind one to make more of or to try, and one to make fewer of: between the two, the difference says little. */
-const WELL = 1.2;
+/** Down from so many times the usual, a kind is one to make fewer of. */
 const BADLY = 0.8;
 const KINDS = 8;
 /** Of its market's newest posts, that a study looks at. */

@@ -1,11 +1,11 @@
 /** Has a plan page's research made, step by step, by requests of this browser: it stops when the page is closed. */
-import { ADD_STEPS, type ClientStep, type ResearchState, needsDirection, stepsFor } from "./client-plan";
+import { type ClientStep, type ResearchState, needsDirection, stepsFor } from "./client-plan";
 import { ResearchRefused, runResearchStep, writeIdeaScripts } from "./client";
 
-/** Without new accounts, posts or campaigns, or a look at which kinds work, a plan can still be made. */
-const SPARED = ["accounts", "search", "posts", "market", "study", "campaigns"] as const;
-/** Nothing is paid for between these and the plan's own question, which says so if the key is what failed. */
-const LAST: readonly ClientStep[] = ["study", "campaigns"];
+/** Without new accounts, posts, campaigns or communities, or a look at which kinds work, a plan can still be made. */
+const SPARED = ["accounts", "search", "posts", "market", "study", "campaigns", "communities"] as const;
+/** A key that fails at one of these stops nothing: the plan's own question comes next and says so, or the plan is there. */
+const LATE: readonly ClientStep[] = ["study", "campaigns", "communities"];
 type Spared = (typeof SPARED)[number];
 
 export interface ResearchMade {
@@ -19,8 +19,18 @@ export interface ResearchMade {
 	scripts: Promise<boolean>;
 }
 
-/** Throws when it was not made. `apify`: false to read no posts with it. `step`: which one is being done; `state`: what is known after one. */
-export async function makeResearch(plan: string, from: ResearchState, locale: string, { apify = true, ...on }: { apify?: boolean; step?: (step: ClientStep, n: number, total: number) => void; state?: (state: ResearchState) => void } = {}): Promise<ResearchMade> {
+/** Ready for who wants to make one. The plan is there without them, so nobody waits. */
+const scriptsOf = (plan: string, locale: string): Promise<boolean> =>
+	writeIdeaScripts(plan, locale).then(
+		() => true,
+		(err) => {
+			console.warn("[business] scripts:", err);
+			return false;
+		},
+	);
+
+/** Throws when it was not made. `apify`: false to read no posts with it. `step`: which one is being done; `state`: what is known after one; `made`: the plan is there, and what is left goes with it. */
+export async function makeResearch(plan: string, from: ResearchState, locale: string, { apify = true, ...on }: { apify?: boolean; step?: (step: ClientStep, n: number, total: number) => void; state?: (state: ResearchState) => void; made?: () => void } = {}): Promise<ResearchMade> {
 	const steps = stepsFor(from, apify);
 	const made: ResearchMade = { notRead: [], skipped: [], choose: needsDirection(from), scripts: Promise.resolve(false) };
 	if (made.choose) return made;
@@ -31,36 +41,38 @@ export async function makeResearch(plan: string, from: ResearchState, locale: st
 			on.state?.(got);
 			made.notRead.push(...failed);
 			if (step === "business" && needsDirection(got)) return { ...made, choose: true };
+			if (step === "plan") {
+				made.scripts = scriptsOf(plan, locale);
+				on.made?.();
+			}
 		} catch (err) {
 			const spared = SPARED.find((s) => s === step);
 			// Without a key that works nothing can be made.
-			if (!spared || (err instanceof ResearchRefused && err.key && !LAST.includes(step))) throw err;
+			if (!spared || (err instanceof ResearchRefused && err.key && !LATE.includes(step))) throw err;
 			made.skipped.push(spared);
 		}
 	}
-	// Ready for who wants to make one. The plan is there without them, so nobody waits.
-	const scripts = writeIdeaScripts(plan, locale).then(
-		() => true,
-		(err) => {
-			console.warn("[business] scripts:", err);
-			return false;
-		},
-	);
-	return { ...made, scripts };
+	return made;
 }
 
-/** Adds the ways to use the app, with recordings and campaigns, to a plan that is there; the rest of it stays. False: the campaigns were not looked through. Throws when nothing was added. */
-export async function addToPlan(plan: string, from: ResearchState, locale: string, on: { step?: (step: ClientStep, n: number, total: number) => void; state?: (state: ResearchState) => void } = {}): Promise<boolean> {
-	const steps = ADD_STEPS.filter((step) => step !== "campaigns" || from.campaigns);
-	let looked = true;
+/** Adds what a plan that is there can be given (`from.adds`); the rest of it stays. Answers the steps that did not work, and throws when nothing was added. */
+export async function addToPlan(plan: string, from: ResearchState, locale: string, on: { step?: (step: ClientStep, n: number, total: number) => void; state?: (state: ResearchState) => void } = {}): Promise<Spared[]> {
+	const { adds } = from;
+	// The ways are picked from the campaigns there are.
+	const steps: ClientStep[] = from.campaigns && adds.includes("ways") ? ["campaigns", ...adds] : [...adds];
+	const skipped: Spared[] = [];
+	let added = false;
 	for (const [i, step] of steps.entries()) {
 		on.step?.(step, i + 1, steps.length);
 		try {
-			on.state?.(await runResearchStep(plan, step, locale));
+			const got = await runResearchStep(plan, step, locale);
+			on.state?.(got);
+			added ||= step !== "campaigns";
 		} catch (err) {
-			if (step !== "campaigns" || (err instanceof ResearchRefused && err.key)) throw err;
-			looked = false;
+			const spared = SPARED.find((s) => s === step);
+			if (!spared || (!added && (step !== "campaigns" || (err instanceof ResearchRefused && err.key)))) throw err;
+			skipped.push(spared);
 		}
 	}
-	return looked;
+	return skipped;
 }

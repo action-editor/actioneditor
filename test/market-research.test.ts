@@ -9,7 +9,8 @@ import type { WebQuestion } from "../integrations/anthropic";
 import { readApifyWords, searchApify } from "../integrations/apify";
 import { searchMarket } from "../lib/business/market-search";
 import { repeats, studyVideos } from "../lib/business/market-videos";
-import { type RankedPost, type Study, studied } from "../lib/business/plan";
+import { type KindScore, kindsTell, type RankedPost, type Study, studied, timesTold } from "../lib/business/plan";
+import { kindsTold } from "../lib/business/plan-store";
 import { marketPosts, marketWork, samplePosts, searchedCost, usualOf } from "../lib/business/post-numbers";
 import { scoreKinds, studyPosts } from "../lib/business/study";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
@@ -245,6 +246,23 @@ test("a kind counts from five posts on; the best is to be made more, the worst l
 		return scoreKinds(Object.assign({}, ...all.map((k) => k.of)), posts(all.slice(0, 2)), all[2].posts).map((k) => k.next);
 	};
 	assert.deepEqual([next(1.1, 0.9, 1.1), next(1.2, 0.8, 1.2)], [[undefined, undefined, undefined], ["more", "less", "try"]]);
+});
+
+test("kinds of post are spoken of only where one stands out, and only as far as it does", () => {
+	const scored = (name: string, own: number | null, market: number | null, next?: KindScore["next"]): KindScore => ({ name, own: own === null ? null : { posts: 5, times: own }, market: market === null ? null : { posts: 5, times: market }, next });
+	const told = (...kinds: KindScore[]) => kindsTold(kinds, () => []);
+	const [flat, dull] = [scored("Tour", 1, null), scored("News", null, 1.1)];
+	assert.deepEqual([kindsTell([]), kindsTell([flat, dull]), told(flat, dull)], [false, false, ""], "each about its usual teaches nothing");
+	assert.deepEqual([kindsTell([scored("Tour", 1, 1.2)]), kindsTell([scored("Tour", 0.5, null, "less")])], [true, true]);
+	const all = told(scored("Tour", 12.3, null, "more"), scored("News", 0.5, null, "less"), scored("Prices", null, 2, "try"));
+	assert.match(all, /- Tour: theirs 12x, 5 posts \(their best\)\n- News: theirs 0\.5x/);
+	assert.match(all, /which kind does best for them\. .*Make at least two ideas of their best kind, one of the kind to try, none of their weakest\.$/s);
+	// What is not there is not asked for.
+	const others = told(flat, scored("Prices", null, 2, "try"));
+	assert.ok(/does best for others in this industry/.test(others) && others.endsWith("Make one of the kind to try."), others);
+	const weak = told(flat, scored("News", 0.5, null, "less"));
+	assert.ok(/the summary says nothing of kinds of post/.test(weak) && weak.endsWith("Make none of their weakest."), weak);
+	assert.deepEqual([0.8, 9.9, 10, 12.3, 12.5].map(timesTold), [0.8, 9.9, 10, 12, 13]);
 });
 
 test("Claude says of what kind a post is without being told how it did, and the names stay from one study to the next", async () => {

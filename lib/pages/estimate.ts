@@ -3,6 +3,7 @@
  * what a post gets there, what share of the viewers goes on to visit, and what they bring in by each
  * way of earning. Pure.
  */
+import type { Pace, PlanResearch } from "@/lib/business/client-plan";
 import type { Goal } from "@/lib/onboarding/goals";
 
 const WEEKS = 52 / 12;
@@ -38,6 +39,9 @@ export interface WayRates {
 	emails: number;
 	perEmail: number;
 }
+
+/** Of a hundred people who come to a shop from social media, about so many buy: where a calculator starts without a number of its own. */
+export const USUAL_BUY = 1;
 
 export interface EstimateInput extends WayRates {
 	/** Posts a week in each place. */
@@ -112,6 +116,16 @@ export function together(a: Estimate, b: Estimate): Estimate {
 		subscribers: sum("subscribers"),
 		income: Object.fromEntries(WAYS.map((way) => [way, a.income[way] + b.income[way]])) as Record<Way, number>,
 	};
+}
+
+/** Where the posts of now come from: counted from theirs; none, since no profile was given; or the page's own, since theirs were not counted. */
+export type NowFrom = "counted" | "none" | "guess";
+/** What a calculator starts from as "now". `usual`: the page's own numbers, which only a plan can say more about (`from`). */
+export function postsNow(plan: Pick<PlanResearch, "accounts" | "report"> | undefined, usual: Pace): { now: Pace; from: NowFrom | null } {
+	if (!plan) return { now: usual, from: null };
+	const { pace } = plan.report;
+	if (pace) return { now: pace, from: "counted" };
+	return plan.accounts.length ? { now: usual, from: "guess" } : { now: { posts: 0, accounts: 0 }, from: "none" };
 }
 
 const GOAL_WAYS: Partial<Record<Goal, readonly Way[]>> = { "sell-products": ["products"], "sell-services": ["services"], "get-leads": ["leads"], "monetize-social": ["views", "newsletter"] };

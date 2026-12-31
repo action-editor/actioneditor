@@ -43,7 +43,7 @@ const USES = [
 	{
 		name: "freePlansOn",
 		label: "Research one plan for free for everyone who signs up",
-		hint: "At /plan and in a pipeline's Plan link: someone with an account who said yes to the newsletter gets one plan researched, once. Claude reads the website and public profiles, finds others in the industry and writes ten ideas. It takes about 6 questions of the monthly limit, 13 at most. After that they use their own Claude key.",
+		hint: "At /plan and in a pipeline's Plan link: someone with an account who said yes to the newsletter gets one plan researched, once. Claude reads the website and public profiles, finds others in the industry and communities to join, and writes ten ideas with their scripts. It takes about 7 questions of the monthly limit, 16 at most. After that they use their own Claude key.",
 	},
 ] as const;
 

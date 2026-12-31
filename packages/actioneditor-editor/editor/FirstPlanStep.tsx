@@ -45,9 +45,12 @@ export function FirstPlanStep({ first, onDone }: { first: FirstPlan; onDone: () 
 	const work = async (from: ResearchState) => {
 		const { addNotification: say, removeNotification: drop } = useNotificationStore.getState();
 		const working = say({ type: "info", title: t("working"), message: t("workingBody"), duration: 0, key: WORK });
-		try {
-			await makeResearch(plan, from, locale);
+		const ready = () => {
+			drop(working);
 			say({ type: "success", title: t("ready"), duration: 0, action: { label: t("open"), onClick: () => void window.open(`${publicSiteOrigin()}/plan/${plan}`, "_blank", "noopener") } });
+		};
+		try {
+			await makeResearch(plan, from, locale, { made: ready });
 		} catch (err) {
 			const why = err instanceof ResearchRefused && err.key ? words("keyProblem", { problem: err.problem }) : "";
 			say({ type: "error", title: t("failed"), message: [why, t("again")].filter(Boolean).join(" "), duration: 0 });
@@ -106,7 +109,7 @@ export function FirstPlanStep({ first, onDone }: { first: FirstPlan; onDone: () 
 						})}
 					</p>
 				)}
-				{research.claude || offered ? <PostsCost state={research} /> : null}
+				{research.claude || offered ? <PostsCost plan={plan} state={research} chosen={direction.chosen} /> : null}
 				{research.claude || offered ? null : <p>{t("again")}</p>}
 			</div>
 			<p role="status" className="text-2 text-text-primary empty:hidden">

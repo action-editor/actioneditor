@@ -43,6 +43,8 @@ const NUMBER = /\p{Nd}[\p{Nd}.,]*\p{Nd}|\p{Nd}\s?(?:[KkMm]\b|mil|[万千億亿]|
 /** Pure: whether a text states such a number. One in the business's own addresses, such as a name with a year in it, is not counted. */
 export const statesNumber = (said: string, addresses: readonly string[]): boolean => (said.match(NUMBER) ?? []).some((n) => !addresses.some((a) => a.includes(n)));
 
+/** The end of an address that names no page of its own: a last slash, or the file a folder opens with. */
+export const FOLDER_END = /\/(index\.(php|html?))?$/i;
 const plain = (url: string) => url.replace(/#.*$/, "").replace(/\/$/, "");
 /** Pure: whether two addresses are of one page. */
 export const samePage = (a: string, b: string): boolean => a !== "" && plain(a) === plain(b);
@@ -51,6 +53,13 @@ export function postKey(url: string): string {
 	if (!URL.canParse(url)) return url;
 	const { hostname, pathname, searchParams } = new URL(url);
 	return [hostname.replace(/^(www|m)\./, ""), pathname.replace(/\/$/, ""), ...["v", "fbid", "story_fbid"].flatMap((name) => searchParams.get(name) ?? [])].join(" ");
+}
+
+/** Pure: a page's address without what does not say which page it is. What follows a "?" can: two products of a shop, or two parts of a forum, may differ in nothing else. */
+export function pageKey(url: string): string {
+	if (!URL.canParse(url)) return url;
+	const { pathname, search } = new URL(url);
+	return [hostOf(url), pathname.replace(FOLDER_END, ""), search].join(" ");
 }
 
 /** Whether an address is one of the pages Claude was given, not one from its memory. */
@@ -70,7 +79,8 @@ export function perPage<R extends { source_url: string }>(rows: readonly R[], ma
 	});
 }
 
-const hostOf = (url: string): string => {
+/** The site an address is on, also for a reader to see where a link leads; empty for what is no address. */
+export const hostOf = (url: string): string => {
 	try {
 		return new URL(url).hostname.replace(/^www\./, "");
 	} catch {

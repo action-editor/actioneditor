@@ -38,7 +38,7 @@ export function clientPlanSeed(t: Words, { stage = "new", comments = true }: { s
 	const estimate = block("estimate", "estimator", { title: t("estimate"), sub: t("estimateAbout") });
 	const ways = part("ways", t("ways.title", { site }), t("ways.about"), 6);
 	const ideas = part("ideas", t("ideas"), t("ideasAbout", { site }), 4);
-	const behind = [part("kinds", t("kinds"), t("kindsAbout")), part("market", t("market"), t("marketAbout"), 6), part("watch", t("watch"), t("watchAbout"), 14)];
+	const behind = [part("kinds", t("kinds"), t("kindsAbout")), part("market", t("market"), t("marketAbout"), 6), part("watch", t("watch"), t("watchAbout"), 14), part("communities", t("communities"), t("communitiesAbout"))];
 	const todo = part("todo", t("todo"));
 	const rules = part("rules", t("rules"));
 	const links = block("links", "plan-links", { title: t("links"), sub: t("linksAbout") });

@@ -6,16 +6,17 @@
  * Server only.
  */
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { WebAnswer } from "@/integrations/anthropic";
 import { FORMAT_IDS, parseFormatId } from "@/lib/inspiration/format-taxonomy";
 import { type Goal, goalsIn } from "@/lib/onboarding/goals";
 import { askSiteAi, SiteAiError, siteAiReady } from "@/lib/site-ai";
 import { PROFILE_PLATFORMS, readTypedAccount } from "@/lib/social/typed-accounts";
 import { cutText } from "@/lib/util/cut-text";
-import { type Asker, comingDay, isListing, line, list, MANY_POSTS, object, pagesSeen, pastDay, perPage, postKey, rowsIn, samePage, statesNumber, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
+import { type Asker, comingDay, hostOf, isListing, line, list, MANY_POSTS, object, pageKey, pagesSeen, pastDay, perPage, postKey, rowsIn, samePage, statesNumber, subjectOf, text, UNTRUSTED, WEB_POSTS, type WebPost, webPosts, webPostsAsk } from "./answers";
 import { campaignLine, type ToldCampaign } from "./campaigns";
-import type { ClientReport } from "./client-plan";
+import type { ClientReport, UsualOrder } from "./client-plan";
 import { industryAccounts, industryFindings } from "./lookup";
-import { type ContentPlan, type Finding, type KindScore, type PageState, type PlanBlock, type PlanIdea, type PlanReview, type PlanState, planSteerId, type RankedPost, type Study, type Vote } from "./plan";
+import { type ContentPlan, type Finding, type KindScore, kindsTell, type PageState, type PlanBlock, type PlanIdea, type PlanReview, type PlanState, planSteerId, type RankedPost, type Study, timesTold, type Vote } from "./plan";
 import { LONG, type PickedCampaign, type Recording, WAYS, type WayToUse } from "./plan-ways";
 import { reactions, today } from "./plan-week";
 import { goneQuiet, inTurn, isSmall, keepWebPosts, marketSample, type OwnProfile, ownWhere, postsToLearnFrom, shownPosts } from "./post-numbers";
@@ -152,10 +153,11 @@ const PAGE_PARTS = {
 	recordings: list(object({ title: text, url: text, minutes: text, published_on: text, show: text, about: text })),
 	campaigns: list(object({ number: text, why: text })),
 	ways: list(object({ way: text, why: text })),
+	order: object({ amount: text, currency: text, url: text }),
 };
 
 /** How Claude speaks to the people a plan is about. */
-const READERS = "The people whose business this is read what you write, and many of them did not ask for it. Write as a friend who likes their work: what they do well comes first.";
+export const READERS = "The people whose business this is read what you write, and many of them did not ask for it. Write as a friend who likes their work: what they do well comes first.";
 const KIND = `${READERS} What could be better on a page of theirs is still said, once and plainly, but later and gently, as something worth a look when they have a minute: never as a mistake they made, an order or a verdict, and without words such as fix, correct, wrong, broken, poor or weak in any language. Do not tell them how few follow, watch or like what they do.`;
 const NUMBERS = ["views", "likes", "comments", "shares"] as const;
 const GOAL_WORDS: Record<Goal, string> = {
@@ -286,7 +288,7 @@ function postLine(p: RankedPost, words: number, study: Study | null, of = ""): s
 	const numbers = NUMBERS.flatMap((n) => (p[n] === null ? [] : [`${p[n]} ${n}`]));
 	const built = p.built ? ` Built so: ${[p.built.opening, p.built.story, p.built.ask].filter(Boolean).join(" / ")}` : "";
 	const minutes = Math.round((p.seconds ?? 0) / 60);
-	return `- ${[of, p.postedAt?.slice(0, 10), ...numbers, p.times === null ? "" : `${p.times}x`, study?.of[p.url], minutes >= LONG && `${minutes} minutes long`].filter(Boolean).join(", ")}: ${JSON.stringify(cutText(p.text, words))} ${p.url}${built}`;
+	return `- ${[of, p.postedAt?.slice(0, 10), ...numbers, p.times === null ? "" : `${timesTold(p.times)}x`, study?.of[p.url], minutes >= LONG && `${minutes} minutes long`].filter(Boolean).join(", ")}: ${JSON.stringify(cutText(p.text, words))} ${p.url}${built}`;
 }
 
 const NEXT = { more: "their best", less: "their weakest", try: "to try: they hardly make it" };
@@ -296,7 +298,20 @@ const wasSeen = (p: RankedPost): boolean => (p.views === null ? (reactions(p) ??
 /** Pure: how a kind of post does, as one line for Claude. `theirs`: the business's own of that kind. */
 function kindLine({ name, own, market, next }: KindScore, theirs: readonly RankedPost[]): string {
 	const unseen = theirs.filter(wasSeen).length * 2 < theirs.length ? ", few people saw most of them" : "";
-	return `- ${name}: ${[own && `theirs ${own.times}x, ${own.posts} posts${unseen}`, market && `the industry's ${market.times}x, ${market.posts} posts`].filter(Boolean).join("; ")}${next ? ` (${NEXT[next]})` : ""}`;
+	return `- ${name}: ${[own && `theirs ${timesTold(own.times)}x, ${own.posts} posts${unseen}`, market && `the industry's ${timesTold(market.times)}x, ${market.posts} posts`].filter(Boolean).join("; ")}${next ? ` (${NEXT[next]})` : ""}`;
+}
+
+/** Pure: what Claude is told of the kinds of post, and what to do about those that stand out; empty where none does. `theirs`: the business's own of a kind. */
+export function kindsTold(kinds: readonly KindScore[], theirs: (kind: string) => readonly RankedPost[]): string {
+	if (!kindsTell(kinds)) return "";
+	const has = (next: KindScore["next"]) => kinds.some((k) => k.next === next);
+	const make = [has("more") && "at least two ideas of their best kind", has("try") && "one of the kind to try", has("less") && "none of their weakest"].filter(Boolean).join(", ");
+	return [
+		`Which kinds of post work (x: the middle of how many times its account's usual a post of that kind gets; only kinds of five posts or more are here):\n${kinds.map((k) => kindLine(k, theirs(k.name))).join("\n")}\n`,
+		has("more") ? "Say in the summary, with its number, which kind does best for them. " : has("try") ? "Say in the summary, with its number, which kind does best for others in this industry, as one to try. " : "None of theirs does clearly better than their others, so the summary says nothing of kinds of post. ",
+		"One to make less of is named only where a line says it is their weakest, and as time better spent on their best: a kind at about 1x gets what they usually get, which is neither good nor bad. Where a line says that few people saw most of them, call it a first sign to test, not proof.",
+		make && ` Make ${make}.`,
+	].join("");
 }
 
 /** How a person or business is known on every network: a handle without its dots, and a name of two words or more, up to what a mark sets off from it. */
@@ -333,11 +348,18 @@ async function accountsToName(db: SupabaseClient, a: Ask, own: ReadonlySet<strin
 	return { others: accounts.slice(0, LISTED), same };
 }
 
-/** What Claude says of how a plan page's business can use the app, checked. */
+/** Whether an address is of the business itself: of its site, a profile of its own, or another page that tells of it. */
+export function ownedBy({ pages, otherPages = [] }: Pick<Ask, "pages" | "otherPages">): (url: string) => boolean {
+	const own = new Set(pages.map(subjectOf));
+	return (url) => own.has(subjectOf(url)) || otherPages.some((page) => samePage(page, url));
+}
+
+/** What Claude says of how a plan page's business can use the app, checked, and what an order there comes to. */
 export interface Uses {
 	ways: WayToUse[];
 	recordings: Recording[];
 	campaigns: PickedCampaign[];
+	order?: UsualOrder;
 }
 /** What a plan page asks for besides a plan (Ask.page). */
 function usesAsk(campaigns: readonly ToldCampaign[], ownPosts: Ask["ownPosts"]): string[] {
@@ -348,11 +370,26 @@ function usesAsk(campaigns: readonly ToldCampaign[], ownPosts: Ask["ownPosts"]):
 			? `campaigns: up to ${FEW} of the campaigns at the end whose videos the people this plan's videos are for would be glad to see on this business's own pages, the best fit first; of two that fit as well, the one that takes clips of its own videos (clipping, reposting, where what it says of itself does not ask for something else) before the one that wants new ones. Each pays whoever posts what it asks for. Leave out one of a competitor, which is whoever does the same work for the same customers (another agent is one to an estate agent, a maker of houses is not, unless their pages show that they do that work too), one that breaks a rule of its industry, one for another place than the business's, and one that would look out of place beside what the business does, or beneath what people trust it for. number: its number in that list. why: what those people get from such videos, one sentence, without the pay. None is an answer: an empty list is better than a weak fit.`
 			: "campaigns: an empty list.",
 		`ways: which of three things done with a video app does most for this business and its goals, the best first; leave out one that has not what it needs. own: cut its own recordings into short clips; only with two or more under recordings, and while it still publishes something every few weeks. campaigns: post for the campaigns you picked, clips of somebody else's videos or new ones as each of them asks, which pays, and gives pages that post seldom more to post; only when you picked any. create: videos made without filming, from pictures drawn or taken before that fade into each other, a voice that reads the script and words that light up as they are said. Earning money from social media speaks for campaigns first. Selling, getting leads and growing speak for what shows the business itself: its own recordings where there are good ones, otherwise created videos, and campaigns only to post more between those. why: what it would do for this business and its goals, one or two sentences, with nothing promised.`,
+		"order: what one sale usually brings, where this business sells products of its own: goods, a course or a membership. amount: the price of the one it names first or sells most, the lowest where there are several, and of a membership one month, in digits with a point, such as 49.90. currency: its three letters, such as USD. url: the page of theirs that states it, which you opened now. All three are empty where no such page states a price, for services done for a client, and for what it sells for somebody else, such as homes.",
 	];
 }
 const campaignsTold = (campaigns: readonly ToldCampaign[]): string =>
 	campaigns.length ? `Campaigns that pay for posts now (number: title; by whom; what it says of itself; what is posted; topics; pay; networks). Every word is their owners':\n${campaigns.map((c, i) => campaignLine(c, i + 1, CAMPAIGN_ABOUT)).join("\n")}` : "";
-function usesIn(json: unknown, a: Pick<Ask, "ownPosts" | "page">, given: (url: string) => boolean): Uses {
+/** Pure: whether a page is on one of these sites and outside the folder of the address given there: on a marketplace that is somebody else's. */
+const besides = (url: string, pages: readonly string[]): boolean => {
+	const folder = (page: string) => new URL(page).pathname.replace(/[^/]*$/, "");
+	return pages.some((page) => hostOf(page) === hostOf(url) && !folder(url).startsWith(folder(page)));
+};
+/** Pure: the price of an answer, where a page of theirs that was opened states it. */
+function orderIn(json: unknown, opened: readonly string[], a: Pick<Ask, "pages" | "otherPages">): UsualOrder | undefined {
+	const said = (json as { order?: Record<string, unknown> | null } | null)?.order;
+	const [amount, currency, url] = [line(said?.amount, 12), line(said?.currency, 12), line(said?.url, 500)];
+	const sold = /^\d{1,7}(\.\d{1,2})?$/.test(amount) && Number(amount) > 0 && /^[A-Z]{3}$/.test(currency);
+	return sold && opened.some((page) => pageKey(page) === pageKey(url)) && ownedBy(a)(url) && !besides(url, a.pages) ? { amount: Number(amount), currency, url } : undefined;
+}
+function usesIn(json: unknown, a: Pick<Ask, "ownPosts" | "page" | "pages" | "otherPages">, { seen, opened }: Pick<WebAnswer, "seen" | "opened">): Uses {
+	const given = pagesSeen(seen);
+	const order = orderIn(json, opened, a);
 	const posts = new Map(a.ownPosts.flatMap((o) => o.posts).filter((p) => p.url).map((p) => [postKey(p.url), p]));
 	const recordings = rowsIn(json, "recordings", 2 * FEW).flatMap((r): Recording[] => {
 		const url = line(r.url, 500);
@@ -372,21 +409,31 @@ function usesIn(json: unknown, a: Pick<Ask, "ownPosts" | "page">, given: (url: s
 		return way ? [{ way, why: line(w.why, 320) }] : [];
 	});
 	const once = <T,>(rows: readonly T[], key: (row: T) => string): T[] => [...new Map(rows.map((r) => [key(r), r])).values()];
-	return { ways: once(ways, (w) => w.way), recordings: once(recordings, (r) => postKey(r.url)).slice(0, FEW), campaigns: once(campaigns, (c) => c.id) };
+	return { ways: once(ways, (w) => w.way), recordings: once(recordings, (r) => postKey(r.url)).slice(0, FEW), campaigns: once(campaigns, (c) => c.id), ...(order ? { order } : {}) };
+}
+
+/** What a question about a plan that is there starts from. */
+export type PlanThere = Pick<ClientReport, "summary" | "audience" | "reviews" | "rules" | "ideas">;
+export type AboutPlan = Pick<Ask, "industries" | "direction" | "language" | "pages" | "otherPages" | "goals"> & Partial<Pick<Ask, "places">>;
+/** A plan that is there, as Claude is told of it before a question that adds to it. */
+export async function planTold(db: SupabaseClient, plan: PlanThere, a: AboutPlan): Promise<string[]> {
+	const trades = await industryNames(db, a.industries);
+	const subjects = [...(a.direction?.chosen ?? []), a.direction?.words ?? ""].filter(Boolean);
+	return [
+		`The business's own pages:\n${[...a.pages, ...(a.otherPages ?? [])].join("\n")}`,
+		`Today is ${today().date}. Industry: ${trades.join("; ")}.${a.places?.length ? ` Where: ${a.places.join("; ")}.` : ""}${subjects.length ? ` Its videos are to be about ${subjects.map((s) => JSON.stringify(s)).join(" and ")}.` : ""}${a.goals.length ? ` Goals: ${a.goals.map((g) => GOAL_WORDS[g]).join(", ")}.` : ""}`,
+		`Its plan says:\n${[plan.summary, plan.audience && `The videos are for ${plan.audience}.`, ...plan.reviews.flatMap((r) => (r.there ? [`${r.url}: ${r.there}`] : []))].filter(Boolean).join("\n")}`,
+		plan.ideas.length ? `The ideas in it start with:\n${plan.ideas.map((i) => `- ${i.opening}`).join("\n")}` : "",
+	];
 }
 
 /** How the business of a plan that is there can use the app: asked by itself, from what the plan says, so none of that is written again. */
-export async function askForUses(db: SupabaseClient, askClaude: Asker, plan: Pick<ClientReport, "summary" | "audience" | "reviews" | "rules" | "ideas">, a: Pick<Ask, "industries" | "direction" | "language" | "pages" | "otherPages" | "goals" | "ownPosts"> & Required<Pick<Ask, "page">>): Promise<Uses> {
-	const trades = await industryNames(db, a.industries);
-	const subjects = [...(a.direction?.chosen ?? []), a.direction?.words ?? ""].filter(Boolean);
+export async function askForUses(db: SupabaseClient, askClaude: Asker, plan: PlanThere, a: AboutPlan & Required<Pick<Ask, "ownPosts" | "page">>): Promise<Uses> {
 	const long = a.ownPosts.flatMap((o) => o.posts).filter((p) => (p.seconds ?? 0) >= LONG * 60);
-	const { json, seen } = await askClaude({
+	const { json, seen, opened } = await askClaude({
 		system: `You tell a business how it can best use a video app, from the plan that was made for it. ${UNTRUSTED} Say only what the plan and the pages show, and never state a number, result or name that neither states. A name does not tell whether someone is a he or a she. ${READERS} Say nothing of what could be better on their pages, nor of numbers that are low, also where the plan does.`,
 		prompt: [
-			`The business's own pages:\n${[...a.pages, ...(a.otherPages ?? [])].join("\n")}`,
-			`Today is ${today().date}. Industry: ${trades.join("; ")}.${subjects.length ? ` Its videos are to be about ${subjects.map((s) => JSON.stringify(s)).join(" and ")}.` : ""}${a.goals.length ? ` Goals: ${a.goals.map((g) => GOAL_WORDS[g]).join(", ")}.` : ""}`,
-			`Its plan says:\n${[plan.summary, plan.audience && `The videos are for ${plan.audience}.`, ...plan.reviews.flatMap((r) => (r.there ? [`${r.url}: ${r.there}`] : []))].filter(Boolean).join("\n")}`,
-			plan.ideas.length ? `The ideas in it start with:\n${plan.ideas.map((i) => `- ${i.opening}`).join("\n")}` : "",
+			...(await planTold(db, plan, a)),
 			plan.rules.length ? `Rules of its industry:\n${plan.rules.map((r) => `- ${r.rule}`).join("\n")}` : "",
 			long.length ? `Their own posts that last ${LONG} minutes or more:\n${long.map((p) => postLine(p, 100, null)).join("\n")}` : "",
 			`Write in ${a.language}, in plain words.`,
@@ -395,7 +442,7 @@ export async function askForUses(db: SupabaseClient, askClaude: Asker, plan: Pic
 		]
 			.filter(Boolean)
 			.join("\n\n"),
-		schema: object({ recordings: PAGE_PARTS.recordings, campaigns: PAGE_PARTS.campaigns, ways: PAGE_PARTS.ways }),
+		schema: object({ recordings: PAGE_PARTS.recordings, campaigns: PAGE_PARTS.campaigns, ways: PAGE_PARTS.ways, order: PAGE_PARTS.order }),
 		maxFetches: 3,
 		maxSearches: 3,
 		maxTokens: 8000,
@@ -404,7 +451,7 @@ export async function askForUses(db: SupabaseClient, askClaude: Asker, plan: Pic
 		timeoutMs: 180_000,
 		fresh: true,
 	});
-	return usesIn(json, a, pagesSeen(seen));
+	return usesIn(json, a, { seen, opened });
 }
 
 /** The addresses in a list of an answer. */
@@ -435,7 +482,6 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 	const mine = a.ownPosts.map((o) => `${o.url || `Their ${o.platform} account`} (read ${o.readAt.slice(0, 10)}):\n${o.posts.map((p) => postLine(p, 100, a.study)).join("\n")}`);
 	const best = a.marketPosts.map((p) => postLine(p, 200, a.study, `${numberOf.has(one(p.accountId)) ? `account ${numberOf.get(one(p.accountId))}, ` : ""}${p.platform}`));
 	const byHand = others.some((o) => o.picked);
-	const ownOf = (kind: string) => a.ownPosts.flatMap((o) => o.posts).filter((p) => a.study?.of[p.url] === kind);
 	const { json, seen, opened } = await askClaude({
 		system: `You plan short videos and posts for one business, from its public pages and from what works in its industry. ${UNTRUSTED} Say only what the pages show. Never state a number, result, award or client that no page you read states. How many follow an account, a price, an address and a date come only from a page you opened now or from a list you were given: a search result can be years old. Two numbers are compared only when they count the same thing in the same place. ${MANY_POSTS} What a writer thinks is told as their view, not as a fact. Do not put a private person's details, a phone number or an email address in the plan. A name does not tell whether someone is a he or a she: where no page says it, use the name or words that fit anyone. ${KIND}`,
 		prompt: [
@@ -463,8 +509,8 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 			a.market.length ? `Working in this industry now, from pages read before:\n${a.market.map((m) => `- ${m.what} (${m.sourceUrl})`).join("\n")}` : "",
 			a.webPosts ? webPostsAsk("of their own profiles above") : "",
 			...(a.page ? usesAsk(a.page.campaigns, a.ownPosts) : []),
-			a.study?.kinds.length ? `Which kinds of post work (x: the middle of how many times its account's usual a post of that kind gets; only kinds of five posts or more are here):\n${a.study.kinds.map((k) => kindLine(k, ownOf(k.name))).join("\n")}\nSay in the summary, with its number, which kind does best for them. One to make less of is named only where a line says it is their weakest, and as time better spent on their best: a kind at about 1x gets what they usually get, which is neither good nor bad. Where a line says that few people saw most of them, call it a first sign to test, not proof. Make at least two ideas of their best kind, one of the kind to try, and none of their weakest.` : "",
-			mine.length ? `Their own newest posts, profile by profile (x: times what that profile usually gets; then the kind of post, where it is known):\n${mine.join("\n\n")}\nSay in works which kind of post does best and by how much, but compare two kinds only when at least five posts of each are listed. In better, suggest titles and captions that say what a video shows where theirs are an address or a name alone, keeping one copy of a video that is up more than once, and posting again where a profile went quiet. Where a post holds news of theirs that deserves a video of its own, such as something sold, opened, won, finished or made cheaper, make that an idea. When one of their posts got at least twice their usual, one idea does the same again with something else of theirs, with that post as source_url.` : "",
+			kindsTold(a.study?.kinds ?? [], (kind) => a.ownPosts.flatMap((o) => o.posts).filter((p) => a.study?.of[p.url] === kind)),
+			mine.length ? `Their own newest posts, profile by profile (x: times what that profile usually gets; then the kind of post, where it is known):\n${mine.join("\n\n")}\nSay in works which kind of post does best and by how much, where one clearly does, and compare two kinds only when at least five posts of each are listed. In better, suggest titles and captions that say what a video shows where theirs are an address or a name alone, keeping one copy of a video that is up more than once, and posting again where a profile went quiet. Where a post holds news of theirs that deserves a video of its own, such as something sold, opened, won, finished or made cheaper, make that an idea. When one of their posts got at least twice their usual, one idea does the same again with something else of theirs, with that post as source_url.` : "",
 			best.length ? `Posts of accounts in this industry that did best, the strongest first${byHand ? " and those of the picked accounts before others as strong" : ""} (x: times what that account usually gets; without it, too few of its posts are known to say, so tell what the post got and not that it did better than others; then the kind of post, where it is known, and after the address how the video is built: how it starts, what it goes through, what it asks for):\n${best.join("\n")}\nTake four to six ideas from these, each from a different post: first from posts about a place, a product or a service this business has too, then from those with the most views and comments. Use the way it was filmed for something of its own, with that post as source_url, and say in why what it did and what it got. Where the line says how it is built, style says how to build theirs the same way: the same kind of start, order and ending, in words of your own. Leave out a post that has nothing to teach here.\noff_subject: the addresses of those posts that nobody in this industry could learn from, such as family news, a private occasion or another subject; of those about something this business does not sell or its videos are not to be about, such as homes to rent for someone who sells homes; and of those whose offer looks untrue, such as a price far below what such a thing costs there. An empty list when there are none.` : "off_subject: an empty list.",
 			openings(1).length ? `They liked these ideas. Make more in that spirit:\n${openings(1).join("\n")}` : "",
 			openings(-1).length ? `They turned these down. Leave out ideas like them:\n${openings(-1).join("\n")}` : "",
@@ -508,7 +554,7 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 		// A reason with a number from such a page goes with it.
 		const why = isListing(from) && statesNumber(line(i.why, 300), []) ? "" : line(i.why, 300);
 		return opening ? [{ opening, style: line(i.style, 260), why, format: parseFormatId(line(i.format, 40)) ?? "", platform: platforms.find((p) => p === i.platform) ?? "", source_url, film_by: (given(source_url) && comingDay(i.film_by, FILM_WITHIN)) || "", facts: line(i.facts, 600) }] : [];
-	}), PER_PAGE, (url) => own.has(subjectOf(url)) || otherPages.some((page) => samePage(page, url)));
+	}), PER_PAGE, ownedBy(a));
 	const shown = shownPosts(a.marketPosts.filter((p) => !colleagues.has(one(p.accountId))), ideas.map((i) => i.source_url), off);
 	const teaches = new Set(shown.flatMap((p) => (ideas.some((i) => i.source_url !== "" && i.source_url === p.url) ? [one(p.accountId)] : [])));
 	const plan: Made = {
@@ -533,5 +579,5 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 		todo: (Array.isArray(said.todo) ? said.todo : []).map((t) => line(t, 240)).filter(Boolean).slice(0, 5),
 	};
 	if (!plan.summary || plan.ideas.length === 0) throw new Error("the plan came back empty");
-	return { plan, found: a.webPosts ? webPosts(json, seen) : [], offSubject: off, colleagues: [...colleagues, ...[...same].flatMap(([id, first]) => (colleagues.has(first) ? [id] : []))], shown, uses: a.page ? usesIn(json, a, given) : null };
+	return { plan, found: a.webPosts ? webPosts(json, seen) : [], offSubject: off, colleagues: [...colleagues, ...[...same].flatMap(([id, first]) => (colleagues.has(first) ? [id] : []))], shown, uses: a.page ? usesIn(json, a, { seen, opened }) : null };
 }

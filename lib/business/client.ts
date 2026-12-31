@@ -116,7 +116,8 @@ export interface ResearchFields {
 	words: string;
 	area: string;
 }
-export const loadResearch = (plan: string) => askResearch<ResearchState>(researchOf(plan));
+/** `picked`: the offered directions that its price is to be for instead of the saved ones, by their number, such as "0,2". */
+export const loadResearch = (plan: string, picked?: string) => askResearch<ResearchState>(`${researchOf(plan)}${picked === undefined ? "" : `?chosen=${picked}`}`);
 /** What it could not take is in `refused`; the rest is kept. */
 export const changeResearch = (plan: string, change: Partial<ResearchFields>) => askResearch<ResearchState & { refused: Refused }>(researchOf(plan), "PATCH", change);
 /** The weekly readings of its numbers, for the plan's own people. `usd`: the most to use of their Apify credit in 30 days; null: off. */

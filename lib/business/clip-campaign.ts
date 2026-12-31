@@ -59,6 +59,3 @@ export const takesOf = (kinds: readonly string[]): ClipCampaign["takes"] => [...
 export const needsFace = (kinds: readonly string[]): boolean => kinds.length > 0 && kinds.every((kind) => kind === "ugc-with-face");
 /** Whether clips of somebody else's videos can be posted for one of these, as far as is known. */
 export const takesClips = (campaigns: ReadonlyArray<Pick<ClipCampaign, "takes">>): boolean => campaigns.some((c) => c.takes.length === 0 || c.takes.includes("clips"));
-
-/** Where its page is, for a reader to see where a link leads. */
-export const campaignSite = (c: Pick<ClipCampaign, "url">): string => new URL(c.url).hostname.replace(/^www\./, "");

@@ -28,6 +28,7 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-cp-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:24px;border:1px solid ${border};border-radius:16px;background:${page};overflow-wrap:anywhere}
 .ael-c .ael-cp-card h3{font-size:18px;line-height:1.35}
 .ael-c .ael-cp-pages{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr));gap:16px}
+.ael-c .ael-cp-pages>:only-child{grid-column:1/-1}
 .ael-c .ael-cp-pages h3{font-size:16px}
 .ael-c .ael-cp-pages dl{display:grid;gap:12px;margin-top:4px}
 .ael-c .ael-cp-pages dt{color:${muted};font-size:13px;font-weight:600}

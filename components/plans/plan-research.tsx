@@ -60,11 +60,11 @@ export function PlanResearch({
 	href: string;
 	/** Opens Settings → Keys, inside the editor. */
 	onKeys?: () => void;
-	/** The scripts of its ideas are still being written by this page: it must not be left or loaded again. */
+	/** The plan is there. This page still looks for communities and writes the scripts of its ideas: it must not be left or loaded again. */
 	onMade: () => void;
 	/** Those scripts are there. */
 	onScripts?: () => void;
-	/** Only its numbers were read. */
+	/** Something was added to the plan that is there, or its numbers were read. */
 	onRead?: () => void;
 }) {
 	const t = useTranslations("clientPlans");
@@ -187,6 +187,7 @@ export function PlanResearch({
 				setState(got);
 				setFields(fieldsOf(got));
 			},
+			made: onMade,
 		});
 		if (choose) {
 			setAsk(t("choose"));
@@ -197,7 +198,7 @@ export function PlanResearch({
 		if (credit?.over && (notRead.length || skipped.length)) said.push(t("creditUsed", { date: format.dateTime(new Date(credit.until), { dateStyle: "medium" }) }));
 		setNotes([t("made"), ...said].join(" "));
 		setScripts({ of, are: "writing" });
-		onMade();
+		onRead?.();
 		void of.then((written) => {
 			setScripts((was) => (was?.of === of ? { of, are: written ? "ready" : "failed" } : was));
 			if (written) onScripts?.();
@@ -205,8 +206,8 @@ export function PlanResearch({
 	}
 
 	async function add(from: ResearchState) {
-		const looked = await addToPlan(plan, from, locale, { step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })), state: setState });
-		setNotes(looked ? t("added") : `${t("added")} ${t("skipped.campaigns")}`);
+		const skipped = await addToPlan(plan, from, locale, { step: (step, n, total) => setDoing(t(`steps.${step}`, { n, total })), state: setState });
+		setNotes([t("added"), ...skipped.map((step) => t(`skipped.${step}`))].join(" "));
 		onRead?.();
 	}
 
@@ -232,6 +233,7 @@ export function PlanResearch({
 			</a>
 		);
 	const input = "rounded-md border border-border bg-background px-3 py-2 text-2 text-text-primary";
+	const cost = <PostsCost plan={plan} state={state} chosen={fields.direction.chosen} />;
 
 	const form = (
 		<form onSubmit={save} className="flex flex-col gap-4 text-2" data-plan-research>
@@ -284,20 +286,26 @@ export function PlanResearch({
 							<input type="checkbox" className="mt-1 accent-primary" checked={apify} disabled={busy} onChange={(e) => setApify(e.target.checked)} />
 							{t("withApify")}
 						</label>
-						{apify ? <PostsCost state={state} /> : <p>{t("withoutApify")}</p>}
+						{apify ? cost : <p>{t("withoutApify")}</p>}
 					</>
 				) : (
-					<PostsCost state={state} />
+					cost
 				)}
 				{state.claude === null && state.signedIn && !offered && state.free !== "change" ? <p>{t.rich(state.free === "used" ? "usedFree" : "needClaude", { keys })}</p> : null}
 				{state.signedIn && !state.hasApify ? <p className="text-text-secondary">{t.rich(state.firstReading ? "needApifyMarket" : "needApify", { keys })}</p> : null}
 				{state.signedIn ? null : <p>{t(state.free === "account" ? "signUpFree" : "signUpKeys")}</p>}
 			</div>
 
-			{state.adds && (state.claude === "own" || state.claude === "site") ? (
+			{state.adds.length && !busy ? (
 				<div className="flex flex-col items-start gap-2 rounded-md border border-border p-3 text-2 text-text-primary" data-plan-adds>
-					<p>{t("addAbout")}</p>
-					<Button type="button" size="sm" variant="outline" disabled={busy} onClick={() => void run(t("saving"), () => add(state))}>
+					<p>{t("addNew")}</p>
+					<ul className="flex list-disc flex-col gap-1 pl-5">
+						{state.adds.map((what) => (
+							<li key={what}>{t(`adds.${what}`)}</li>
+						))}
+					</ul>
+					<p>{t(state.addsFree ? "addFree" : "addAbout")}</p>
+					<Button type="button" size="sm" variant="outline" onClick={() => void run(t("saving"), () => add(state))}>
 						{t("add")}
 					</Button>
 				</div>

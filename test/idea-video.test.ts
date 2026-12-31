@@ -86,6 +86,13 @@ test("the script is written on the person's own key, on the site's for who had t
 	assert.match(JSON.stringify(asked[0].body.messages), /Taken from a video built so: Starts with the question.*in Spanish/);
 	assert.deepEqual(free.drafts[OPENING].shots.map((s) => s.move), ["ai", "camera", "camera", "camera", "camera", "camera"]);
 	assert.deepEqual(free.drafts[OPENING].post, { title: "Kale", caption: "Two kales.\n\nWhich one?", hashtags: ["kale", "gardenfood"] });
+	// The plan was free, so its scripts are, also with a key of their own; a plan they made later is on that key.
+	const [KEY_OF_THEIRS, [plan]] = ["sk-ant-own-0123456789abcdefghij", db.tables.plan_research];
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY_OF_THEIRS);
+	const whose = async () => [(await scripts(MAKER, "POST", { opening: OPENING, locale: "en" })).body.key, asked.at(-1)?.key];
+	assert.deepEqual(await whose(), ["free", "sk-ant-site-0123456789abcdefghij"]);
+	plan.made_at = "2026-12-30T00:00:00Z";
+	assert.deepEqual(await whose(), ["own", KEY_OF_THEIRS]);
 
 	await saveOwnKey(db.client, EDITOR, "anthropic", "sk-ant-own-0123456789abcdefghij");
 	const own = await scripts(EDITOR, "POST", { opening: OPENING, locale: "en" });
@@ -147,6 +154,9 @@ test("the question holds only what the plan says, and asks for one line every fi
 test("a script is given what the plan found on a page, and marks a line about a real thing, which no drawn picture can show", async () => {
 	const words = scriptPrompt([{ opening: OPENING, style: "Hold both up", facts: "Two pots at $4 each." }], { name: "garden", website: "", report: null, length: 30, language: "English" });
 	assert.match(words, /Hold both up Facts it may state: Two pots at \$4 each\./);
+	// An image model draws a product of theirs as it likes, so none is in a picture.
+	assert.match(words, /A product the business designs or makes itself, .* is never drawn, nor anything a viewer would take for it/);
+	assert.match(words, /real: true where .*shows its product worn or in use/);
 	const report = (db.tables.plan_research[0] as { report: { ideas: Array<{ facts?: string }> } }).report;
 	report.ideas[0].facts = "Two pots at $4 each.";
 	await saveOwnKey(db.client, EDITOR, "anthropic", "sk-ant-own-0123456789abcdefghij");

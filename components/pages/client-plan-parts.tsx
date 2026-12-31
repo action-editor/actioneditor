@@ -2,8 +2,8 @@
 
 /**
  * The parts of a plan's research on a page (lib/pages/blocks/client-plan.ts): their posts, their
- * market's, which kinds of them work, who to learn from, the ways to use the app, ideas, what is theirs
- * to do. What it says of posts, pages and campaigns came from the web, so it is shown as text, every
+ * market's, which kinds of them work, who to learn from, where to join in, the ways to use the app, ideas,
+ * what is theirs to do. What it says of posts, pages and campaigns came from the web, so it is shown as text, every
  * address is a plain link, and a post is framed only by its own network (lib/pages/embeds.ts). `page`
  * props (title, sub) are the site owner's words.
  */
@@ -11,9 +11,10 @@
 import { useFormatter, useTranslations } from "use-intl";
 import { type ReactNode, useState } from "react";
 import { HowBuilt, KindScores } from "@/components/plans/post-study";
-import { campaignSite, takesClips } from "@/lib/business/clip-campaign";
+import { FOLDER_END, hostOf } from "@/lib/business/answers";
+import { takesClips } from "@/lib/business/clip-campaign";
 import { helpFor, type PlanResearch } from "@/lib/business/client-plan";
-import type { RankedPost } from "@/lib/business/plan";
+import { kindsTell, type RankedPost, timesTold } from "@/lib/business/plan";
 import type { Recording, ShownCampaign, WayToUse } from "@/lib/business/plan-ways";
 import { useFilmBy } from "@/lib/i18n/use-film-by";
 import { embedFor } from "@/lib/pages/embeds";
@@ -26,7 +27,7 @@ import { Embedded } from "./frame";
 const NUMBERS = ["views", "likes", "comments", "shares"] as const;
 /** Where a small business is usually looked for; the ones it gave no profile of are named. */
 const PLACES = ["instagram", "facebook", "tiktok", "youtube", "linkedin"] as const;
-const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
+const bare = (url: string) => url.replace(/^https?:\/\/(www\.)?/, "").replace(FOLDER_END, "");
 
 export function Out({ href, children, inText = false }: { href: string; children: ReactNode; inText?: boolean }) {
 	return (
@@ -45,7 +46,7 @@ function Post({ post, embedded }: { post: RankedPost; embedded: boolean }) {
 		<li className="ael-cp-post">
 			<div className="ael-cp-post-top">
 				<p className="ael-cp-small">{[profilePlatformLabel(post.platform), post.account, post.kind].filter(Boolean).join(" · ")}</p>
-				{post.times === null ? null : <p className="ael-cp-times">{t("times", { times: post.times })}</p>}
+				{post.times === null ? null : <p className="ael-cp-times">{t("times", { times: timesTold(post.times) })}</p>}
 				<p className="ael-cp-small">{NUMBERS.flatMap((n) => (post[n] === null ? [] : [t(n, { count: post[n] ?? 0 })])).join(" · ")}</p>
 			</div>
 			{embed ? <Embedded embed={embed} title={words.slice(0, 120)} /> : <p className="ael-cp-words">{post.url ? <Out href={post.url}>{words}</Out> : words}</p>}
@@ -172,6 +173,28 @@ function Watch({ plan, max }: { plan: PlanResearch; max: number }) {
 	);
 }
 
+/** Where the people they want to reach talk with each other, and how to take part there. */
+function Communities({ plan, max }: { plan: PlanResearch; max: number }) {
+	return (
+		<ul className="ael-cp-watch">
+			{(plan.report.communities ?? []).slice(0, max).map((c) => (
+				<li key={c.url}>
+					<div>
+						<h3>
+							<Out href={c.url}>{c.name}</Out>
+						</h3>
+						<p className="ael-cp-small">{hostOf(c.url)}</p>
+					</div>
+					<div>
+						<p>{c.about}</p>
+						<p className="ael-cp-muted">{c.how}</p>
+					</div>
+				</li>
+			))}
+		</ul>
+	);
+}
+
 function Recordings({ all }: { all: readonly Recording[] }) {
 	const t = useTranslations("clientPlans.page.ways");
 	const format = useFormatter();
@@ -227,7 +250,7 @@ function Campaigns({ all }: { all: readonly ShownCampaign[] }) {
 					);
 				})}
 			</ul>
-			<p className="ael-cp-small">{t("terms", { sites: [...new Set(all.map(campaignSite))].join(", "), date: format.dateTime(new Date(read), { dateStyle: "medium" }) })}</p>
+			<p className="ael-cp-small">{t("terms", { sites: [...new Set(all.map((c) => hostOf(c.url)))].join(", "), date: format.dateTime(new Date(read), { dateStyle: "medium" }) })}</p>
 		</>
 	);
 }
@@ -387,11 +410,13 @@ export function planHas(plan: PlanResearch, part: string): boolean {
 		case "ways":
 			return shownWays(plan).length > 0;
 		case "kinds":
-			return Boolean(report.kinds?.length);
+			return kindsTell(report.kinds ?? []);
 		case "market":
 			return report.marketPosts.length > 0;
 		case "watch":
 			return Boolean(report.watch?.length);
+		case "communities":
+			return Boolean(report.communities?.length);
 		case "ideas":
 			return report.ideas.length > 0;
 		case "rules":
@@ -423,6 +448,8 @@ export function ClientPlanPart({ plan, part, max, embedded, helped, addIdea, vid
 			return <Ways plan={plan} max={max} said={said} />;
 		case "watch":
 			return <Watch plan={plan} max={max} />;
+		case "communities":
+			return <Communities plan={plan} max={max} />;
 		case "ideas":
 			return <Ideas plan={plan} max={max} helped={helped} addIdea={addIdea} videos={videos} />;
 		case "rules":

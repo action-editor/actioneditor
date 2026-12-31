@@ -8,7 +8,7 @@ import { GET, PATCH } from "../app/api/site/campaigns/route";
 import { campaignPages, readCampaignPage } from "../integrations/content-rewards";
 import type { Asker } from "../lib/business/answers";
 import { campaignLine, campaignsDue, campaignsFor, campaignsOf, fitCampaigns } from "../lib/business/campaigns";
-import { type CampaignRow, campaignSite, takesClips } from "../lib/business/clip-campaign";
+import { type CampaignRow, takesClips } from "../lib/business/clip-campaign";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
 import { ask as call, MAKER, OWNER, planWorld, useSite } from "./helpers/plan-world";
 
@@ -159,7 +159,6 @@ test("Claude is told what a campaign says, pays and takes, in one line", () => {
 	assert.equal(of({ brand: "", about: "", kinds: [], topics: [], platforms: [], payMin: 0.5, payMax: 2 }), '7: "Tools"; 0.5 to 2 USD for 1,000 views');
 	assert.ok(of({ payMin: null, payMax: 3, payModel: "post" }).includes("; up to 3 USD for each accepted post; "));
 	assert.ok(!of({ payMin: null, payMax: null }).includes("USD"));
-	assert.equal(campaignSite({ url: "https://www.clips.example.com/a?b" }), "clips.example.com");
 });
 
 test("the site's owner sees the list, finds a campaign by its words and takes it off every plan", async () => {

@@ -68,6 +68,49 @@ test("a plan shows each way with what it stands on: recordings with their length
 	assert.equal(ways((plan) => ({ ...plan, report: { ...plan.report, ways: undefined } })), "");
 });
 
+const part = (name: string, report: Partial<PlanResearch["report"]> = {}, more: Partial<PlanResearch> = {}) => draw("client-plan", { part: name, title: "Title" }, { clientPlan: { ...SAMPLE_PLAN, ...more, report: { ...SAMPLE_PLAN.report, ...report } } });
+
+test("a plan leads to the communities found for it, and has no such part without one", () => {
+	const [forum] = SAMPLE_PLAN.report.communities ?? [];
+	const html = part("communities");
+	for (const words of [forum.name, forum.about, forum.how, new URL(forum.url).hostname]) assert.ok(html.includes(words), words);
+	assert.match(html.match(new RegExp(`<a[^>]*href="${forum.url}"[^>]*>`))?.[0] ?? "", /target="_blank"/);
+	assert.deepEqual([part("communities", { communities: undefined }), part("communities", { communities: [] })], ["", ""]);
+});
+
+test("a plan says of kinds of post only what teaches something, and writes no number longer than it is known", () => {
+	const kind = (times: number) => ({ name: "Tour", own: { posts: 5, times }, market: null });
+	assert.ok(part("kinds").includes("Title"));
+	assert.equal(part("kinds", { kinds: [kind(1)] }), "", "about its usual");
+	assert.match(part("kinds", { kinds: [kind(12.3)] }), /12×/);
+	const [post] = SAMPLE_PLAN.report.ownPosts;
+	const own = part("own", { ownPosts: [{ ...post, times: 45.7 }, { ...post, url: `${post.url}2`, times: 3.4 }] });
+	assert.ok(own.includes("46×") && own.includes("3.4×"), own);
+	// The file a folder opens with is no part of an address to read.
+	const top = part("summary", {}, { website: "https://www.bakery.example/index.php" });
+	assert.ok(top.includes(">bakery.example<") && !top.includes(">bakery.example/index.php<"), top);
+});
+
+test("the calculator says where its numbers come from, and never opens a shop with nobody who buys", () => {
+	const start = (change: Partial<PlanResearch> = {}, props: Record<string, unknown> = {}, goals = ["sell-products"]) => draw("estimator", { nowPosts: 2, nowAccounts: 1, views: 500, newViews: 100, click: 0.5, buy: 0, order: 0, currency: "USD", choices: [{ name: "Posting", posts: 5, accounts: 5, pages: 0, ads: 0 }], ...props }, { clientPlan: { ...SAMPLE_PLAN, ...change }, plan: { goals } });
+	const value = (html: string, label: string) => html.match(new RegExp(`<label for="([^"]+)">${label.replace(/[()$]/g, "\\$&")}</label><input id="\\1"[^>]*value="([^"]*)"`))?.[2];
+	const [report, words] = [SAMPLE_PLAN.report, messages.clientPlans.estimate];
+	const shop = start({ report: { ...report, order: { amount: 50, currency: "USD", url: "https://bakery.example" } } });
+	assert.deepEqual([value(shop, "Visitors who buy (%)"), value(shop, "Average order (USD)")], ["1", "50"]);
+	assert.ok(shop.includes(words.priced) && /From products/.test(shop));
+	// A price in other money is not shown as this one, and a share its owner typed stays.
+	const euros = start({ report: { ...report, order: { amount: 50, currency: "EUR", url: "https://bakery.example" } } }, { buy: 3, order: 20 });
+	assert.deepEqual([value(euros, "Visitors who buy (%)"), value(euros, "Average order (USD)"), euros.includes(words.priced)], ["3", "20", false]);
+	const now = (change: Partial<PlanResearch>) => {
+		const html = start(change);
+		return [value(html, "Posts a week in each place"), value(html, "Your own accounts"), (["counted", "none", "guess"] as const).filter((key) => html.includes(words[key])).join()];
+	};
+	assert.deepEqual(now({ accounts: [], report: { ...report, pace: undefined } }), ["0", "0", "none"]);
+	assert.deepEqual(now({ report: { ...report, pace: undefined } }), ["2", "1", "guess"]);
+	assert.deepEqual(now({ report: { ...report, pace: { posts: 3, accounts: 2 } } }), ["3", "2", "counted"]);
+	assert.ok(!(["counted", "none", "guess", "priced"] as const).some((key) => draw("estimator", { currency: "USD", order: 9 }, {}).includes(words[key])), "a page that is no plan");
+});
+
 test("an offer whose product is not on sale is not shown on a plan, and an empty block of offers is none", () => {
 	const product = (name: string, more: Partial<PlanPackage> = {}): PlanPackage => ({ name, summary: `What ${name} is`, id: `0000000${name.length}-0000-4000-8000-000000000000`, linkName: name.toLowerCase(), path: `/buy/${name.toLowerCase()}`, amount: "97", currency: "USD", monthly: false, listed: true, ...more }) as PlanPackage;
 	const card = (name: string, link: string) => ({ name, badge: "", price: "$1", period: "", line: "", points: [], note: "", button: "", link });

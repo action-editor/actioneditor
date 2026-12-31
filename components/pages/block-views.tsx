@@ -25,7 +25,7 @@ import { linkFromPlan } from "@/lib/access/types";
 import { blockLinked, ids, items, lines, num, phoneHref, safeEmail, str } from "@/lib/pages/fields";
 import { linkedBlocks, linkRel, type TextPart, textParts, textSegments } from "@/lib/pages/links";
 import type { PlanPipeline } from "@/lib/pages/plan-items";
-import { firstWays } from "@/lib/pages/estimate";
+import { firstWays, postsNow, USUAL_BUY } from "@/lib/pages/estimate";
 import type { AppBlockData, BlockViewContext, PageBlock, PlanOnPage } from "@/lib/pages/types";
 import { UPGRADE_TIERS } from "@/lib/plan/tiers";
 import { ClientPlanPart, planHas } from "./client-plan-parts";
@@ -411,22 +411,21 @@ const packages: View = ({ props, context }) => {
 
 const estimator: View = ({ props, context }) => {
 	const own = context.clientPlan ? usualViews(context.clientPlan.report.ownPosts) : null;
-	const pace = context.clientPlan?.report.pace;
-	const paid = { buy: num(props, "buy"), order: num(props, "order"), lead: num(props, "lead"), sale: num(props, "sale"), value: num(props, "value"), perLead: num(props, "perLead"), perThousand: num(props, "perThousand"), join: num(props, "join"), emails: num(props, "emails"), perEmail: num(props, "perEmail") };
-	return titled(
-		props,
-		<Estimator
-			start={{
-				now: pace ?? { posts: num(props, "nowPosts"), accounts: num(props, "nowAccounts") },
-				counted: Boolean(pace),
-				choices: items(props, "choices").map((c) => ({ name: str(c, "name"), posts: num(c, "posts"), accounts: num(c, "accounts"), pages: num(c, "pages"), ads: num(c, "ads") })),
-				rates: { views: own ?? num(props, "views"), newViews: num(props, "newViews"), cpm: num(props, "cpm"), click: num(props, "click"), ...paid },
-				ways: firstWays(context.plan?.goals ?? [], paid),
-				currency: str(props, "currency") || "USD",
-				known: own !== null,
-			}}
-		/>,
-	);
+	const currency = str(props, "currency") || "USD";
+	const order = context.clientPlan?.report.order;
+	const priced = order?.currency === currency ? order.amount : null;
+	const paid = { buy: num(props, "buy") || USUAL_BUY, order: priced ?? num(props, "order"), lead: num(props, "lead"), sale: num(props, "sale"), value: num(props, "value"), perLead: num(props, "perLead"), perThousand: num(props, "perThousand"), join: num(props, "join"), emails: num(props, "emails"), perEmail: num(props, "perEmail") };
+	const start = {
+		...postsNow(context.clientPlan, { posts: num(props, "nowPosts"), accounts: num(props, "nowAccounts") }),
+		choices: items(props, "choices").map((c) => ({ name: str(c, "name"), posts: num(c, "posts"), accounts: num(c, "accounts"), pages: num(c, "pages"), ads: num(c, "ads") })),
+		rates: { views: own ?? num(props, "views"), newViews: num(props, "newViews"), cpm: num(props, "cpm"), click: num(props, "click"), ...paid },
+		ways: firstWays(context.plan?.goals ?? [], paid),
+		currency,
+		known: own !== null,
+		priced: priced !== null,
+	};
+	// A plan can get other numbers while its page is open: the calculator then starts again from those.
+	return titled(props, <Estimator key={JSON.stringify(start)} start={start} />);
 };
 
 const clientPlan: View = ({ id, props, context }) => {

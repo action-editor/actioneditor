@@ -5,7 +5,7 @@ import { type ReactNode, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "use-intl";
 import { HowBuilt } from "@/components/plans/post-study";
 import { readPosts } from "@/lib/business/client";
-import type { PostNumbers, RankedPost } from "@/lib/business/plan";
+import { type PostNumbers, type RankedPost, timesTold } from "@/lib/business/plan";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 
 const NUMBERS = ["views", "likes", "comments", "shares"] as const;
@@ -55,7 +55,7 @@ export function PostsPanel({ title, which, numbers, onNumbers, children }: { tit
 								)}
 							</p>
 							<p className="break-words text-1 text-text-primary">
-								{post.times === null ? t("web") : t("times", { times: post.times })}
+								{post.times === null ? t("web") : t("times", { times: timesTold(post.times) })}
 								{post.times === null && post.sourceUrl ? (
 									<>
 										{" "}

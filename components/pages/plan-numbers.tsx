@@ -7,6 +7,7 @@
  */
 
 import { useFormatter, useTranslations } from "use-intl";
+import { timesTold } from "@/lib/business/plan";
 import { addDays, growth, type PlanWeek, reactions } from "@/lib/business/plan-week";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 import { Out } from "./client-plan-parts";
@@ -68,7 +69,7 @@ function Network({ weeks, slots }: { weeks: PlanWeek[]; slots: string[] }) {
 				<p className="ael-cp-best">
 					<span className="ael-cp-small">{t("best")}</span>
 					{best.url ? <Out href={best.url}>{best.text || post("untitled")}</Out> : best.text}
-					{best.times === null ? null : <span className="ael-cp-small">{post("times", { times: best.times })}</span>}
+					{best.times === null ? null : <span className="ael-cp-small">{post("times", { times: timesTold(best.times) })}</span>}
 				</p>
 			) : null}
 		</li>

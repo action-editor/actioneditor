@@ -42,7 +42,13 @@
 	"make": "Run the analysis",
 	"update": "Run it again",
 	"add": "Add what is new",
-	"addAbout": "New since this plan was made: which ways to use this app suit the business best, recordings of its own to cut into clips, and campaigns that pay for clips. Adding them changes nothing that is in the plan already, and costs far less than running it again.",
+	"addNew": "New for this plan:",
+	"adds": {
+		"ways": "Which ways to use this app suit the business best, recordings of its own to cut into clips, and campaigns that pay for clips.",
+		"communities": "Communities where the people it wants to reach already talk with each other."
+	},
+	"addAbout": "Adding them changes nothing that is in the plan already, and costs far less than running it again.",
+	"addFree": "Adding them changes nothing that is in the plan already, and is free: it goes with your free analysis.",
 	"steps": {
 		"accounts": "Step {n} of {total}: finding top accounts in this industry. Keep this page open.",
 		"campaigns": "Step {n} of {total}: looking for campaigns that pay for clips in this industry. Keep this page open.",
@@ -52,7 +58,8 @@
 		"study": "Step {n} of {total}: working out which kinds of post do well. Keep this page open.",
 		"plan": "Step {n} of {total}: Claude is writing it up. This can take five minutes.",
 		"business": "Step {n} of {total}: reading the pages to see what they are about. Keep this page open.",
-		"ways": "Step {n} of {total}: looking for recordings to cut and for what suits this business best. Keep this page open."
+		"ways": "Step {n} of {total}: looking for recordings to cut and for what suits this business best. Keep this page open.",
+		"communities": "Step {n} of {total}: looking for communities to join. Keep this page open."
 	},
 	"skipped": {
 		"accounts": "No new top accounts were looked up.",
@@ -60,7 +67,8 @@
 		"search": "The most watched posts were not searched for.",
 		"posts": "The posts were not read again.",
 		"market": "The posts of other accounts were not read again.",
-		"study": "The kinds of post were not compared."
+		"study": "The kinds of post were not compared.",
+		"communities": "No communities to join were looked up."
 	},
 	"notRead": "Not read: {names}.",
 	"keyProblem": "Your key could not be used: {problem}",
@@ -94,6 +102,8 @@
 		"accounts": "Your pages today",
 		"watch": "Account Inspiration",
 		"watchAbout": "Active accounts in your market, and what to study on each.",
+		"communities": "Communities to join",
+		"communitiesAbout": "Where the people you want to reach already talk. Read the rules of each before you post.",
 		"rules": "Rules to follow when you post",
 		"audience": "Made for reaching {audience}.",
 		"postsCount": "<b>{count, number}</b> posts to learn from",
@@ -121,7 +131,7 @@
 		"estimateAbout": "More posts in more places give more people a chance to see you. More views likely bring more visits to your website, and with them more leads and sales. Change any number to match your business.",
 		"ways": {
 			"title": "How to post more with {site}",
-			"about": "The best fit for you comes first.",
+			"about": "What fits your business best right now.",
 			"best": "Best fit for you",
 			"own": {
 				"title": "Clip your own recordings",
@@ -218,6 +228,9 @@
 		"assumptions": "Change the assumptions",
 		"known": "Views on the account you have start from what your posts usually get. New places start lower.",
 		"counted": "Counted from your posts of the last four weeks.",
+		"none": "No social profile was given, so this starts at 0. If you post already, change it.",
+		"guess": "Your posts were not counted, so these two are a guess. Change them to what you post now.",
+		"priced": "The average order starts from a price on your website. Change it to yours.",
 		"rates": {
 			"views": "Views of a post on an account you have",
 			"newViews": "Views of a post in a new place",

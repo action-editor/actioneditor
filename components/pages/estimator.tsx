@@ -4,7 +4,7 @@
 
 import { useId, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
-import { type Estimate, type EstimateInput, estimateMonth, together, WAY_RATES, WAYS, type Way, type WayRates } from "@/lib/pages/estimate";
+import { type Estimate, type EstimateInput, estimateMonth, type NowFrom, together, WAY_RATES, WAYS, type Way, type WayRates } from "@/lib/pages/estimate";
 
 export interface EstimatorChoice {
 	name: string;
@@ -17,8 +17,8 @@ type Rates = WayRates & Pick<EstimateInput, "views" | "newViews" | "cpm" | "clic
 
 export interface EstimatorStart {
 	now: { posts: number; accounts: number };
-	/** That was counted from the client's own posts. */
-	counted: boolean;
+	/** How that is known, on a client's plan. */
+	from: NowFrom | null;
 	choices: EstimatorChoice[];
 	rates: Rates;
 	/** The ways of earning that are ticked. */
@@ -26,6 +26,8 @@ export interface EstimatorStart {
 	currency: string;
 	/** The views of an own account's post came from the client's own numbers. */
 	known: boolean;
+	/** The average order came from the client's own website. */
+	priced: boolean;
 }
 
 const SLIDERS = [
@@ -96,7 +98,7 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 	const [ways, setWays] = useState(start.ways);
 	const [picked, setPicked] = useState(0);
 	const [plan, setPlan] = useState<Omit<EstimatorChoice, "name">>(start.choices[0] ?? { posts: 5, accounts: 3, pages: 0, ads: 0 });
-	const money = (n: number) => format.number(n, { style: "currency", currency: start.currency, maximumFractionDigits: n > 0 && n < 100 ? 2 : 0 });
+	const money = (n: number) => format.number(n, { style: "currency", currency: start.currency, maximumFractionDigits: n > 0 && n < 10 ? 2 : 0 });
 	const count = (n: number) => format.number(n, { maximumFractionDigits: n > 0 && n < 10 ? 1 : 0 });
 	const before = estimateMonth({ ...rates, ...now, newPlaces: 0, ads: 0 });
 	// A plan adds its posts to theirs: whoever posts a lot already would else be shown fewer with it.
@@ -158,7 +160,7 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 					<legend>{t("now")}</legend>
 					<Entry label={t("posts")} value={now.posts} max={21} step={0.5} onChange={(posts) => setNow({ ...now, posts })} />
 					<Entry label={t("accounts")} value={now.accounts} max={10} step={1} onChange={(accounts) => setNow({ ...now, accounts })} />
-					{start.counted ? <p className="ael-cp-small ael-es-wide">{t("counted")}</p> : null}
+					{start.from ? <p className="ael-cp-small ael-es-wide">{t(start.from)}</p> : null}
 				</fieldset>
 				<fieldset>
 					<legend>{t("earn")}</legend>
@@ -170,7 +172,10 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 							</label>
 						))}
 					</div>
-					<div className="ael-es-pair">{(Object.keys(RATES) as (keyof Rates)[]).filter((key) => used.has(key)).map(entry)}</div>
+					<div className="ael-es-pair">
+						{(Object.keys(RATES) as (keyof Rates)[]).filter((key) => used.has(key)).map(entry)}
+						{start.priced && used.has("order") ? <p className="ael-cp-small ael-es-wide">{t("priced")}</p> : null}
+					</div>
 				</fieldset>
 			</div>
 			<div className="ael-es-result">

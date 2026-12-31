@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "use-intl";
-import { type Built, type KindScore, SCORED } from "@/lib/business/plan";
+import { type Built, type KindScore, SCORED, timesTold } from "@/lib/business/plan";
 
 const BUILT = ["opening", "story", "ask"] as const;
 
@@ -30,6 +30,6 @@ export function KindScores({ kind }: { kind: KindScore }) {
 	const t = useTranslations("business.kinds");
 	return SCORED.map((whose) => {
 		const score = kind[whose];
-		return score ? <p key={whose}>{t.rich(whose, { times: score.times, count: score.posts, b: (n) => <strong>{n}</strong> })}</p> : null;
+		return score ? <p key={whose}>{t.rich(whose, { times: timesTold(score.times), count: score.posts, b: (n) => <strong>{n}</strong> })}</p> : null;
 	});
 }

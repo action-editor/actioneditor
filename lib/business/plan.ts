@@ -80,6 +80,12 @@ export interface KindScore {
 }
 /** Whose posts a kind is scored by, in the order shown. */
 export const SCORED = ["own", "market"] as const;
+/** From so many times the usual on, a kind does well: up to it, the difference says little. */
+export const WELL = 1.2;
+/** Pure: whether the numbers of kinds say anything. Where each gets about its usual, nobody learns from them what to post. */
+export const kindsTell = (kinds: readonly KindScore[]): boolean => kinds.some((k) => k.next !== undefined || SCORED.some((whose) => (k[whose]?.times ?? 0) >= WELL));
+/** Pure: how many times the usual, as it is told: from ten on, a tenth says nothing. */
+export const timesTold = (times: number): number => (times < 10 ? times : Math.round(times));
 /** What Claude said of a business's posts and its market's (study.ts). */
 export interface Study {
 	/** What it is written in, as an English name. */

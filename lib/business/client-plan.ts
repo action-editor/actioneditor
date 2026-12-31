@@ -31,6 +31,24 @@ export interface WatchedAccount {
 	usualViews?: number;
 }
 
+/** Where the people a business wants to reach already talk with each other: a forum, a group, a club. */
+export interface Community {
+	name: string;
+	url: string;
+	/** Who is there and what they talk about. */
+	about: string;
+	/** How the business takes part in a way its members would welcome. */
+	how: string;
+}
+
+/** What one usual order of a business comes to, and the page of theirs that says so. */
+export interface UsualOrder {
+	amount: number;
+	/** Its three letters, such as USD. */
+	currency: string;
+	url: string;
+}
+
 /** What is kept when research is made. The page shows this copy until it is made again. */
 export interface ClientReport {
 	summary: string;
@@ -63,8 +81,12 @@ export interface ClientReport {
 	campaigns?: PickedCampaign[];
 	/** Null while none of their posts were read. */
 	pace?: Pace | null;
+	/** Missing where no page of theirs states the price of a product of their own. */
+	order?: UsualOrder;
 	/** When the ways, recordings and campaigns were added to a plan that was there. */
 	waysAt?: string;
+	/** Communities to take part in, the best fit first; missing until they were looked for. */
+	communities?: Community[];
 }
 
 /** What the client's posts usually get: the middle of what their ranked posts are compared with; null when no post says. */
@@ -123,17 +145,20 @@ export interface ResearchState {
 	credit: Credit | null;
 	/** There are campaigns nobody looked through for its industry. */
 	campaigns: boolean;
-	/** The plan was made before the ways to use the app were, or before the newest campaigns: they can be added (ADD_STEPS). */
-	adds: boolean;
+	/** What this person can have added to the plan: what it was made without, and the ways to use the app again when there are newer campaigns. */
+	adds: Added[];
+	/** That costs them nothing: it goes with the plan the site gave them. */
+	addsFree: boolean;
 	/** The key is one somebody shared with them, who pays for the work: beside `claude: "own"` and `hasApify`. */
 	shared: { claude: boolean; apify: boolean };
 }
 
 /** The work, a request each: none outlasts what the server gives one. Their own posts are read before a market's: those matter most when credit runs out half way. */
-export const CLIENT_STEPS = ["business", "accounts", "posts", "search", "market", "study", "campaigns", "plan"] as const;
-/** What adds the ways to use the app, with recordings and campaigns, to a plan that is there. Everything else in it stays as it is. */
-export const ADD_STEPS = ["campaigns", "ways"] as const;
-export type ClientStep = (typeof CLIENT_STEPS)[number] | (typeof ADD_STEPS)[number];
+export const CLIENT_STEPS = ["business", "accounts", "posts", "search", "market", "study", "campaigns", "plan", "communities"] as const;
+/** What a plan that is there gets by a step of its own: the ways to use the app, with recordings and campaigns, and communities to join. Everything else in it stays as it is. */
+export const ADDED = ["ways", "communities"] as const;
+export type Added = (typeof ADDED)[number];
+export type ClientStep = (typeof CLIENT_STEPS)[number] | Added;
 
 /** Of the directions Claude found, the most a plan is made for. */
 export const MAX_CHOSEN = 2;

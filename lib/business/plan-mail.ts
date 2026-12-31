@@ -15,7 +15,7 @@ import { planPipeline } from "@/lib/pages/plan-pipeline";
 import { appOrigin, siteUrl } from "@/lib/site/app-origin";
 import { profilePlatformLabel } from "@/lib/social/typed-accounts";
 import { planNews } from "./client-plan-store";
-import type { RankedPost } from "./plan";
+import { type RankedPost, timesTold } from "./plan";
 import { EMAILED_VIDEOS, LABELS } from "./plan-email";
 import { type Day, READ_ON, type Told, today, toldOn, WHOLE_WEEK } from "./plan-week";
 import { planWeeks } from "./plan-week-store";
@@ -43,6 +43,7 @@ const line = (text: string): string => {
 const address = (url: string | undefined, otherwise: string): string => (url && /^https?:\/\/[^\s"'<>{}]+$/.test(url) ? url : otherwise);
 const number = (n: number | null | undefined): string => n?.toLocaleString("en-US", { maximumFractionDigits: 1 }) ?? "";
 const percent = (n: number | null | undefined): string => (n === null || n === undefined ? "" : `${n > 0 ? "+" : ""}${number(n)}%`);
+const times = (post: RankedPost | null | undefined): string => (typeof post?.times === "number" ? number(timesTold(post.times)) : "");
 const said = (post: RankedPost | null | undefined): string => (post ? line(`${post.account}: ${post.text}`) : "");
 const counted = (n: number, thing: string): string => `${number(n)} ${thing}${n === 1 ? "" : "s"}`;
 /** The day's numbers in one line, those that were read: "3 posts, 1,350 views, +35% from the week before". */
@@ -79,7 +80,7 @@ async function mailOf(db: SupabaseClient, plan: MyPlan, day: Day): Promise<{ fie
 		// An address that is not there would break the link around it: it is the plan's own.
 		post_link: address(post?.url, link),
 		post_views: number(post?.views),
-		post_times: number(post?.times),
+		post_times: times(post),
 		waiting: String(toAnswer),
 		places,
 		posts: number(told?.posts),
@@ -88,7 +89,7 @@ async function mailOf(db: SupabaseClient, plan: MyPlan, day: Day): Promise<{ fie
 		best: said(told?.best),
 		best_link: address(told?.best?.url, link),
 		best_views: number(told?.best?.views),
-		best_times: number(told?.best?.times),
+		best_times: times(told?.best),
 		week: told ? weekLine(told) : "",
 		// Over each part of the ready-made email, and empty with it: BeeHiiv shows a field's words, and cannot hide a part for want of them.
 		week_label: told ? LABELS.week(places) : "",

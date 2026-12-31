@@ -42,7 +42,13 @@
 	"make": "Lancer l'analyse",
 	"update": "La relancer",
 	"add": "Ajouter les nouveautés",
-	"addAbout": "Nouveau depuis la création de ce plan : les façons d'utiliser cette application qui conviennent le mieux à l'entreprise, ses propres enregistrements à découper en clips et des campagnes qui paient pour des clips. Les ajouter ne change rien à ce qui est déjà dans le plan et coûte bien moins que de le refaire.",
+	"addNew": "Nouveautés pour ce plan :",
+	"adds": {
+		"ways": "Les façons d'utiliser cette application qui conviennent le mieux à l'entreprise, ses propres enregistrements à découper en clips et des campagnes qui paient pour des clips.",
+		"communities": "Des communautés où les personnes qu'elle veut toucher discutent déjà."
+	},
+	"addAbout": "Les ajouter ne change rien à ce qui est déjà dans le plan et coûte bien moins que de le refaire.",
+	"addFree": "Les ajouter ne change rien à ce qui est déjà dans le plan et ne coûte rien : c'est compris dans votre analyse gratuite.",
 	"steps": {
 		"accounts": "Étape {n} sur {total} : recherche des meilleurs comptes du secteur. Gardez cette page ouverte.",
 		"campaigns": "Étape {n} sur {total} : recherche de campagnes qui paient des clips dans ce secteur. Gardez cette page ouverte.",
@@ -52,7 +58,8 @@
 		"study": "Étape {n} sur {total} : analyse des types de publications qui marchent. Gardez cette page ouverte.",
 		"plan": "Étape {n} sur {total} : Claude rédige l'analyse. Cela peut prendre cinq minutes.",
 		"business": "Étape {n} sur {total} : lecture des pages pour voir de quoi elles parlent. Gardez cette page ouverte.",
-		"ways": "Étape {n} sur {total} : recherche d'enregistrements à découper et de ce qui convient le mieux à cette entreprise. Gardez cette page ouverte."
+		"ways": "Étape {n} sur {total} : recherche d'enregistrements à découper et de ce qui convient le mieux à cette entreprise. Gardez cette page ouverte.",
+		"communities": "Étape {n} sur {total} : recherche de communautés à rejoindre. Gardez cette page ouverte."
 	},
 	"skipped": {
 		"accounts": "Aucun nouveau compte n'a été recherché.",
@@ -60,7 +67,8 @@
 		"search": "Les publications les plus vues n'ont pas été recherchées.",
 		"posts": "Les publications n'ont pas été relues.",
 		"market": "Les publications des autres comptes n'ont pas été relues.",
-		"study": "Les types de publications n'ont pas été comparés."
+		"study": "Les types de publications n'ont pas été comparés.",
+		"communities": "Les communautés à rejoindre n'ont pas été recherchées."
 	},
 	"notRead": "Non lus : {names}.",
 	"keyProblem": "Votre clé n'a pas pu être utilisée : {problem}",
@@ -94,6 +102,8 @@
 		"accounts": "Vos pages aujourd'hui",
 		"watch": "Des comptes pour s'inspirer",
 		"watchAbout": "Des comptes actifs de votre marché, et ce qu'il faut étudier sur chacun.",
+		"communities": "Des communautés à rejoindre",
+		"communitiesAbout": "Là où discutent déjà les personnes que vous voulez toucher. Lisez les règles de chacune avant de publier.",
 		"rules": "Règles à suivre pour publier",
 		"audience": "Conçu pour toucher {audience}.",
 		"postsCount": "<b>{count, number}</b> publications dont s'inspirer",
@@ -121,7 +131,7 @@
 		"estimateAbout": "Plus de publications à plus d'endroits, c'est plus de personnes qui peuvent vous voir. Plus de vues amènent probablement plus de visites sur votre site web et, avec elles, plus de contacts et de ventes. Changez n'importe quel nombre pour l'adapter à votre activité.",
 		"ways": {
 			"title": "Comment publier plus avec {site}",
-			"about": "Ce qui vous convient le mieux vient en premier.",
+			"about": "Ce qui convient le mieux à votre entreprise en ce moment.",
 			"best": "Ce qui vous convient le mieux",
 			"own": {
 				"title": "Faites des clips de vos propres enregistrements",
@@ -218,6 +228,9 @@
 		"assumptions": "Changer les hypothèses",
 		"known": "Sur le compte que vous avez, on part de ce que vos publications obtiennent d'habitude. Les nouveaux endroits partent de plus bas.",
 		"counted": "Compté à partir de vos publications des quatre dernières semaines.",
+		"none": "Aucun profil social n'a été indiqué, donc cela commence à 0. Si vous publiez déjà, changez-le.",
+		"guess": "Vos publications n'ont pas été comptées : ces deux nombres sont une supposition. Indiquez ce que vous publiez aujourd'hui.",
+		"priced": "Le panier moyen part d'un prix affiché sur votre site. Remplacez-le par le vôtre.",
 		"rates": {
 			"views": "Vues d'une publication sur un compte que vous avez",
 			"newViews": "Vues d'une publication à un nouvel endroit",

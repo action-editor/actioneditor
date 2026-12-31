@@ -5,7 +5,7 @@ import { type ReactNode, useEffect, useState } from "react";
 import { useFormatter, useLocale, useTranslations } from "use-intl";
 import { KindScores } from "@/components/plans/post-study";
 import { findAccounts, loadPlan, loadPosts, makePlan } from "@/lib/business/client";
-import { type PlanIdea, type PlanState, type PostNumbers, planMarkdown } from "@/lib/business/plan";
+import { kindsTell, type PlanIdea, type PlanState, type PostNumbers, planMarkdown } from "@/lib/business/plan";
 import type { IndustryAccount } from "@/lib/business/profile";
 import { useFilmBy } from "@/lib/i18n/use-film-by";
 import { IdeaCards } from "./IdeaCards";
@@ -171,7 +171,7 @@ export function ContentPlanTab({
 			) : null}
 			{plan ? (
 				<>
-					{plan.kinds?.length ? (
+					{plan.kinds && kindsTell(plan.kinds) ? (
 						<Part title={page("kinds")}>
 							<p className="text-1 text-text-secondary">{page("kindsAbout")}</p>
 							<ul className="flex flex-col gap-2">

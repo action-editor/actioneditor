@@ -24,6 +24,7 @@ import { cutText } from "@/lib/util/cut-text";
 import { type Asker, samePage, WEB, type WebPost } from "./answers";
 import { campaignsDue, campaignsFor, campaignsOf, campaignsSince, fitCampaigns } from "./campaigns";
 import { type ClientReport, type ClientStep, type Credit, MAX_CLIENT_ACCOUNTS, MAX_CLIENT_PAGES, type PlanPackage, type PlanResearch, pageOfSteer, planOfPage, type PostToApprove, MAX_CHOSEN, MAX_WORDS, type Refused, type ResearchState } from "./client-plan";
+import { askForCommunities } from "./communities";
 import { askBusiness, type FoundDirection, findIndustryAccounts, industryAccounts, industryFindings } from "./lookup";
 import { searchMarket } from "./market-search";
 import { studyVideos } from "./market-videos";
@@ -79,9 +80,10 @@ const checked = (row: Row): Row => (row.report?.marketPosts ? { ...row, report: 
 const readRow = async (db: SupabaseClient, pageId: string): Promise<Row> => rowsOf<Row>(await db.from(TABLE).select("website, accounts, pages, goals, industry, area, offered, chosen, words, made_for, study, report, made_at, started_at").eq("page_id", pageId)).map(checked)[0] ?? NOTHING;
 
 /** The industries of what the videos are to be about: those of what was picked, else the one Claude found. */
+const pickedIndustries = (row: Row): string[] => [...new Set(row.chosen.flatMap((name) => row.offered.find((o) => o.name === name)?.industry || []))];
 const industriesOf = (row: Row): string[] => {
-	const picked = row.chosen.flatMap((name) => row.offered.find((o) => o.name === name)?.industry || []);
-	return picked.length ? [...new Set(picked)] : row.industry ? [row.industry] : [];
+	const picked = pickedIndustries(row);
+	return picked.length ? picked : row.industry ? [row.industry] : [];
 };
 const marketsOf = (row: Row): Where[] => industriesOf(row).map((industry) => ({ industry, area: row.area }));
 /** A business's own pages, its website first. */
@@ -90,6 +92,11 @@ const pagesOf = (row: Row): string[] => [row.website, ...row.accounts.map((a) =>
 /** What a report is made for, to compare. */
 const aimOf = (row: Pick<Row, "chosen" | "words" | "industry">): string => JSON.stringify([[...row.chosen].sort(), row.words, row.chosen.length ? "" : row.industry]);
 const turned = (row: Row): boolean => row.made_at !== null && aimOf(row) !== (row.made_for ?? aimOf({ ...row, chosen: [], words: "" }));
+/** The row with what its report is about: something else may have been picked since, and the report not made again. */
+function asMade(row: Row): Row {
+	const [chosen, words, industry] = row.made_for ? (JSON.parse(row.made_for) as [string[], string, string | null]) : [[], "", null];
+	return { ...row, chosen, words, industry: industry || row.industry };
+}
 
 /** The directions with the industry of the named ones, added to the list where it was missing: only what is used is added. */
 const placed = (db: SupabaseClient, offered: readonly FoundDirection[], names: readonly string[]): Promise<FoundDirection[]> =>
@@ -101,22 +108,49 @@ export async function isSiteOwner(db: SupabaseClient, userId: string): Promise<b
 	return isInstallOwner(data);
 }
 
+type ClaudeKey = NonNullable<ResearchState["claude"]>;
+/** The Claude key a person has for plans, their own or one shared with them, or the site's where they own it; and what the site gave them: when, and whether they said yes to the newsletter. */
+async function keysOf(db: SupabaseClient, userId: string) {
+	const [keys, owner, { data: given }] = await Promise.all([
+		readOwnKeysState(db, userId),
+		isSiteOwner(db, userId),
+		db.from("users").select("email_opt_in, free_plan_at, free_plan_again_at").eq("id", userId).maybeSingle<{ email_opt_in: boolean | null; free_plan_at: string | null; free_plan_again_at: string | null }>(),
+	]);
+	const own = keys.providers.some((p) => p.id === "anthropic" && p.connected && p.status === "ok");
+	const theirs: ClaudeKey | null = own ? "own" : owner && (await siteAiReady(db, userId, "client_plan")) ? "site" : null;
+	return { owner, theirs, given };
+}
+
 /** Whose Claude key makes this person's plans, and what the one the site gives them waits for (ResearchState). `viewer` null: nobody is signed in. `row`: the plan, which may be made once more for nothing after its direction changed. */
 export async function claudeFor(db: SupabaseClient, viewer: string | null, row?: Row): Promise<Pick<ResearchState, "claude" | "free">> {
 	if (!viewer) return { claude: null, free: (await siteAiReady(db, null, "free_plan")) ? "account" : null };
-	const [keys, owner, { data }] = await Promise.all([
-		readOwnKeysState(db, viewer),
-		isSiteOwner(db, viewer),
-		db.from("users").select("email_opt_in, free_plan_at, free_plan_again_at").eq("id", viewer).maybeSingle<{ email_opt_in: boolean | null; free_plan_at: string | null; free_plan_again_at: string | null }>(),
-	]);
-	const own = keys.providers.some((p) => p.id === "anthropic" && p.connected && p.status === "ok") ? "own" : null;
-	if (owner) return { claude: own ?? ((await siteAiReady(db, viewer, "client_plan")) ? "site" : null), free: null };
-	if (!(await siteAiReady(db, null, "free_plan"))) return { claude: own, free: null };
+	const { owner, theirs, given } = await keysOf(db, viewer);
+	if (owner || !(await siteAiReady(db, null, "free_plan"))) return { claude: theirs, free: null };
 	const ready = await siteAiReady(db, viewer, "free_plan");
-	if (ready && row?.made_at && data?.free_plan_at && !data.free_plan_again_at && data.email_opt_in === true) return { claude: turned(row) ? "free" : own, free: "change" };
-	const free = data?.free_plan_at || !ready ? "used" : data?.email_opt_in === true ? null : "newsletter";
-	return { claude: free ? own : "free", free };
+	if (ready && row?.made_at && given?.free_plan_at && !given.free_plan_again_at && given.email_opt_in === true) return { claude: turned(row) ? "free" : theirs, free: "change" };
+	const free = given?.free_plan_at || !ready ? "used" : given?.email_opt_in === true ? null : "newsletter";
+	return { claude: free ? theirs : "free", free };
 }
+
+/**
+ * Whose key what goes with a plan is made on, once that is there: the scripts of its ideas, and communities. With the
+ * plan the site gave this person they are given too (lib/site-ai SITE_AI_USES.free_plan), and with no other. That one is
+ * known by its time: what the site gives is marked right before Claude writes it.
+ */
+export async function claudeAfterPlan(db: SupabaseClient, userId: string, pageId: string): Promise<ClaudeKey | null> {
+	const [{ theirs, given }, { data: plan }] = await Promise.all([keysOf(db, userId), db.from(TABLE).select("made_at").eq("page_id", pageId).maybeSingle<{ made_at: string | null }>()]);
+	const free = [given?.free_plan_at, given?.free_plan_again_at].some((at) => {
+		const took = at && plan?.made_at ? Date.parse(plan.made_at) - Date.parse(at) : -1;
+		return took >= 0 && took < STALE;
+	});
+	return free && (await siteAiReady(db, userId, "free_plan")) ? "free" : theirs;
+}
+
+/** Asks Claude on that key, and counts it for this person. */
+export const askerOn =
+	(db: SupabaseClient, userId: string, key: ClaudeKey): Asker =>
+	(question) =>
+		key === "own" ? askWebForUser(db, userId, "client_plan", question) : askSiteAi(db, userId, key === "site" ? "client_plan" : "free_plan", question);
 
 /** The most US dollars of Apify credit it costs to read these accounts. */
 const ownCost = (accounts: readonly TypedAccount[]): number => accounts.filter((a) => apifyReads(a.platform)).reduce((usd, a) => usd + apifyCost(a.platform, apifyRecent(a.platform)), 0);
@@ -127,19 +161,33 @@ async function creditOf(key: string, usd: number, shared: boolean): Promise<Cred
 	return credit && { left: shared ? null : credit.left, enough: credit.left >= usd, over: credit.left < SPENT, until: credit.until };
 }
 
-/** What a plan's research starts from, and whose keys it would run on for `viewer`. */
-export async function researchState(db: SupabaseClient, viewer: string | null, pageId: string): Promise<ResearchState> {
+/** Whether a plan was made without the ways to use the app, or there are campaigns newer than those it was given. */
+const waysDue = async (db: SupabaseClient, report: ClientReport, madeAt: string): Promise<boolean> => !report.ways || (await campaignsSince(db, report.waysAt ?? madeAt));
+const NO_ADDS: Pick<ResearchState, "adds" | "addsFree"> = { adds: [], addsFree: false };
+/** What this person can have added to a plan that is there, on whichever key that runs. `claude`: the one they could make it again on; the site gives nothing but a whole plan and what goes with it. */
+async function addsFor(db: SupabaseClient, viewer: string, pageId: string, { report, made_at }: Row, claude: ClaudeKey | null): Promise<Pick<ResearchState, "adds" | "addsFree">> {
+	if (!report || !made_at) return NO_ADDS;
+	const ways = (claude === "own" || claude === "site") && (await waysDue(db, report, made_at));
+	const key = report.communities ? null : await claudeAfterPlan(db, viewer, pageId);
+	return { adds: [...(ways ? ["ways" as const] : []), ...(key ? ["communities" as const] : [])], addsFree: key === "free" && !ways };
+}
+
+/** What a plan's research starts from, and whose keys it would run on for `viewer`. `picked`: the offered directions, by their number, that it is priced for, before they are saved. */
+export async function researchState(db: SupabaseClient, viewer: string | null, pageId: string, picked?: readonly number[]): Promise<ResearchState> {
 	const row = await readRow(db, pageId);
 	const [claude, apify, claudeOwner, apifyOwner] = await Promise.all([claudeFor(db, viewer, row), viewer ? getProviderSecrets(db, viewer, "apify") : null, viewer && keyOwnerFor(db, viewer, "anthropic"), viewer && keyOwnerFor(db, viewer, "apify")]);
-	const markets = marketsOf(row);
+	const aim = picked ? { ...row, chosen: picked.flatMap((i) => row.offered[i]?.name ?? []) } : row;
+	const markets = marketsOf(aim);
+	// Nobody searched an industry that is only put on the list when the work starts, nor one that Claude has yet to find.
+	const unlisted = aim.chosen.filter((name) => row.offered.some((o) => o.name === name && !o.industry)).length;
+	const unsearched = unlisted ? pickedIndustries(aim).length + unlisted : markets.length ? 0 : 1;
 	const running = Boolean(row.started_at && Date.parse(row.started_at) > Date.now() - STALE);
 	const [[place], market, firstReading, campaigns, adds] = await Promise.all([
 		row.area === WORLD ? [] : placesById(db, [row.area]),
-		// Claude finds the industry first: nobody may have searched it yet.
-		viewer && apify ? (markets.length ? marketWork(db, viewer, markets, claude.claude !== null).then((work) => work.usd) : searchedCost(1)) : 0,
+		viewer && apify ? (unsearched ? searchedCost(unsearched) : marketWork(db, viewer, markets, claude.claude !== null).then((work) => work.usd)) : 0,
 		viewer !== null && !apify && row.accounts.some((a) => apifyReads(a.platform)) && firstReadingReady(db, viewer),
 		viewer !== null && campaignsDue(db, industriesOf(row)),
-		viewer !== null && row.made_at && row.report ? !row.report.ways || campaignsSince(db, row.report.waysAt ?? row.made_at) : false,
+		viewer === null ? NO_ADDS : addsFor(db, viewer, pageId, row, claude.claude),
 	]);
 	const usd = apify ? market + ownCost(row.accounts) : 0;
 	const shared = Boolean(apify) && apifyOwner !== viewer;
@@ -163,7 +211,7 @@ export async function researchState(db: SupabaseClient, viewer: string | null, p
 		// A page that waits for a plan asks again and again.
 		credit: apify && !running ? await creditOf(apify.apiKey, usd, shared) : null,
 		campaigns,
-		adds,
+		...adds,
 		shared: { claude: claude.claude === "own" && claudeOwner !== viewer, apify: shared },
 	};
 }
@@ -267,12 +315,16 @@ export async function runResearchStep(db: SupabaseClient, userId: string, pageId
 		await freshenReport(db, userId, pageId);
 		return failed;
 	}
+	if (step === "communities") {
+		await addCommunities(db, userId, pageId, language);
+		return [];
+	}
 	const { claude: key, free } = await claudeFor(db, userId, row);
 	// To choose another direction they have to see which there are.
 	const claude = key ?? (step === "business" && free === "change" ? "free" : null);
 	if (!claude && free === "change") throw new SiteAiError("same", 409);
-	const use = claude === "site" ? "client_plan" : claude === "free" ? "free_plan" : null;
-	const ask: Asker = (question) => (use ? askSiteAi(db, userId, use, question) : askWebForUser(db, userId, "client_plan", question));
+	// Without a key of theirs or the site's, asking on their own says what is wrong with it.
+	const ask = askerOn(db, userId, claude ?? "own");
 	if (step === "business") {
 		if (row.offered.length) return [];
 		const found = await askBusiness(db, ask, row.website, row.accounts.map((a) => a.profileUrl), { words: row.words, language, pages: row.pages });
@@ -312,7 +364,7 @@ export async function runResearchStep(db: SupabaseClient, userId: string, pageId
 	if (step === "ways") {
 		// The one the site gives is a whole plan.
 		if (claude === "free") throw new SiteAiError("used", 409);
-		await addWays(db, userId, pageId, row, ask, language);
+		await addWays(db, userId, pageId, ask, language);
 		return [];
 	}
 	if (claude !== "free") {
@@ -392,10 +444,31 @@ async function postsOf(db: SupabaseClient, userId: string, pageId: string, row: 
 	};
 }
 
-/** That no report is being written, or one was started too long ago to still be. */
-const notRunning = () => `started_at.is.null,started_at.lt.${new Date(Date.now() - STALE).toISOString()}`;
+/**
+ * Keeps what `work` makes of a plan, one at a time: two at once would be paid for twice, and the later answer would take
+ * the place of the earlier. One that never ended, since its page was closed, is over after a while.
+ */
+async function alone(db: SupabaseClient, pageId: string, work: () => Promise<Partial<Row & { posts: PostRow[] }>>): Promise<void> {
+	const startedAt = new Date().toISOString();
+	const taken = rowsOf(await db.from(TABLE).update({ started_at: startedAt }).eq("page_id", pageId).or(`started_at.is.null,started_at.lt.${new Date(Date.now() - STALE).toISOString()}`).select("page_id"));
+	if (taken.length === 0) throw new SiteAiError("running", 409);
+	const finish = async (change: Awaited<ReturnType<typeof work>>) => rowsOf(await db.from(TABLE).update({ ...change, started_at: null }).eq("page_id", pageId).eq("started_at", startedAt).select("page_id"));
+	try {
+		// Somebody else's by now: it took too long, and was not kept.
+		if ((await finish(await work())).length === 0) throw new SiteAiError("running", 409);
+	} catch (err) {
+		await finish({}).catch((e) => console.warn("[business] client plan not freed:", e instanceof Error ? e.message : e));
+		throw err;
+	}
+}
 
-/** Shows the newest posts in the research that was made; what Claude wrote stays. One being made again has them by itself. */
+/** The report of a plan as it is stored at this moment, with something put into it: it may have been corrected, had something added or its posts read again since it was read before. Null: it was made again. */
+async function reportWith(db: SupabaseClient, pageId: string, madeAt: string, add: (report: ClientReport) => Partial<ClientReport>): Promise<ClientReport | null> {
+	const [kept] = rowsOf<{ report: ClientReport }>(await db.from(TABLE).select("report").eq("page_id", pageId).eq("made_at", madeAt));
+	return kept ? { ...kept.report, ...add(kept.report) } : null;
+}
+
+/** Shows the newest posts in the research that was made; what Claude wrote stays. */
 export async function freshenReport(db: SupabaseClient, userId: string, pageId: string): Promise<void> {
 	const row = await readRow(db, pageId);
 	if (!row.report || !row.made_at || !row.industry) return;
@@ -403,19 +476,16 @@ export async function freshenReport(db: SupabaseClient, userId: string, pageId: 
 	const colleagues = new Set(row.report.colleagues);
 	const shown = shownPosts(marketPosts.filter((p) => !colleagues.has(p.accountId)), row.report.ideas.map((i) => i.sourceUrl), row.report.offSubject);
 	const language = row.report.language ?? "";
-	const now = { ownPosts: studied(bestOwn(rows, row.accounts), row.study, language), marketPosts: studied(shown, row.study, language), reviews: withStates(row.report.reviews, knownOf(rows, row.accounts)), pace: paceOf(rows), postsAt: new Date().toISOString() };
-	rowsOf(await db.from(TABLE).update({ report: { ...row.report, ...now } }).eq("page_id", pageId).eq("made_at", row.made_at).or(notRunning()).select("page_id"));
+	const now = { ownPosts: studied(bestOwn(rows, row.accounts), row.study, language), marketPosts: studied(shown, row.study, language), pace: paceOf(rows), postsAt: new Date().toISOString() };
+	const report = await reportWith(db, pageId, row.made_at, ({ reviews }) => ({ ...now, reviews: withStates(reviews, knownOf(rows, row.accounts)) }));
+	if (report) rowsOf(await db.from(TABLE).update({ report }).eq("page_id", pageId).eq("made_at", row.made_at).select("page_id"));
 }
 
 async function writeReport(db: SupabaseClient, userId: string, pageId: string, kept: Row, ask: Asker, language: string): Promise<void> {
 	// Words of a study in another language would be on this one's page.
 	const row = { ...kept, study: kept.study?.language === language ? kept.study : null };
 	const industries = industriesOf(row);
-	const startedAt = new Date().toISOString();
-	const taken = rowsOf(await db.from(TABLE).update({ started_at: startedAt }).eq("page_id", pageId).or(notRunning()).select("page_id"));
-	if (taken.length === 0) throw new SiteAiError("running", 409);
-	const finish = async (change: Partial<Row & { posts: PostRow[] }>) => rowsOf(await db.from(TABLE).update({ ...change, started_at: null }).eq("page_id", pageId).eq("started_at", startedAt).select("page_id"));
-	try {
+	await alone(db, pageId, async () => {
 		const [{ rows, recent, marketPosts, others }, findings, places, before, campaigns] = await Promise.all([
 			postsOf(db, userId, pageId, row),
 			Promise.all(industries.map((industry) => industryFindings(db, industry, row.area))),
@@ -447,31 +517,50 @@ async function writeReport(db: SupabaseClient, userId: string, pageId: string, k
 		// Read once more: a reading that ended while Claude wrote brought newer ones.
 		const posts = withWebPosts(await postsKept(db, pageId, row.accounts), row.accounts, found);
 		const report = toReport(plan, studied(bestOwn(posts, row.accounts), row.study, language), studied(shown, row.study, language), others);
-		await finish({
+		return {
 			report: { ...report, reviews: withStates(report.reviews, known), offSubject, colleagues, language, kinds: row.study?.kinds ?? [], pace: paceOf(rows), ...usesOf(uses, rows, goals) },
 			made_at: new Date().toISOString(),
 			made_for: aimOf(row),
 			...(found.length ? { posts } : {}),
-		});
-	} catch (err) {
-		await finish({}).catch((e) => console.warn("[business] client plan not freed:", e instanceof Error ? e.message : e));
-		throw err;
-	}
+		};
+	});
 }
 
-/** Adds to a plan that is there how its business can use the app, with recordings and campaigns. What Claude wrote, somebody corrected or the client said of it stays word for word. */
-async function addWays(db: SupabaseClient, userId: string, pageId: string, row: Row, ask: Asker, language: string): Promise<void> {
-	if (!row.report || !row.made_at) return;
-	const industries = industriesOf(row);
-	const goals = goalsIn(row.goals);
-	const [{ rows, recent }, campaigns] = await Promise.all([postsOf(db, userId, pageId, row), campaignsFor(db, industries)]);
-	const uses = await askForUses(db, ask, row.report, { industries, direction: row, language: row.report.language ?? language, pages: pagesOf(row), otherPages: row.pages, goals, ownPosts: recent, page: { campaigns: campaigns.slice(0, CAMPAIGNS) } });
-	// Read as it is stored, right before saving: it may have been corrected while Claude looked.
-	const [kept] = rowsOf<{ report: ClientReport }>(await db.from(TABLE).select("report").eq("page_id", pageId).eq("made_at", row.made_at));
-	if (!kept) return;
-	const report: ClientReport = { pace: paceOf(rows), ...kept.report, ...usesOf(uses, rows, goals), waysAt: new Date().toISOString() };
-	rowsOf(await db.from(TABLE).update({ report }).eq("page_id", pageId).eq("made_at", row.made_at).or(notRunning()).select("page_id"));
-}
+/** Adds to a plan that is there what `find` answers, about what the plan is about. What Claude wrote, somebody corrected or the client said of it stays word for word. Nothing to add, also since somebody else just did, costs nothing. */
+const addToReport = (db: SupabaseClient, pageId: string, find: (row: Row, report: ClientReport, madeAt: string) => Promise<((report: ClientReport) => Partial<ClientReport>) | null>): Promise<void> =>
+	alone(db, pageId, async () => {
+		const row = asMade(await readRow(db, pageId));
+		if (!row.report || !row.made_at) return {};
+		const add = await find(row, row.report, row.made_at);
+		if (!add) return {};
+		const report = await reportWith(db, pageId, row.made_at, add);
+		if (!report) throw new SiteAiError("running", 409);
+		return { report };
+	});
+
+/** How its business can use the app, with recordings and campaigns. */
+const addWays = (db: SupabaseClient, userId: string, pageId: string, ask: Asker, language: string): Promise<void> =>
+	addToReport(db, pageId, async (row, plan, madeAt) => {
+		if (!(await waysDue(db, plan, madeAt))) return null;
+		const goals = goalsIn(row.goals);
+		const [{ rows, recent }, campaigns] = await Promise.all([postsOf(db, userId, pageId, row), campaignsFor(db, industriesOf(row))]);
+		const uses = await askForUses(db, ask, plan, { ...aboutOf(row, language), ownPosts: recent, page: { campaigns: campaigns.slice(0, CAMPAIGNS) } });
+		return (report) => ({ pace: report.pace ?? paceOf(rows), ...usesOf(uses, rows, goals), waysAt: new Date().toISOString() });
+	});
+
+/** Communities, once a plan, since the site may pay for them. */
+const addCommunities = (db: SupabaseClient, userId: string, pageId: string, language: string): Promise<void> =>
+	addToReport(db, pageId, async (row, plan) => {
+		if (plan.communities) return null;
+		const key = await claudeAfterPlan(db, userId, pageId);
+		if (!key) throw new SiteAiError("used", 409);
+		const places = row.area === WORLD ? [] : await placesById(db, [row.area]);
+		const communities = await askForCommunities(db, askerOn(db, userId, key), plan, { ...aboutOf(row, language), places: places.map((p) => p.label) });
+		return () => ({ communities });
+	});
+
+/** What a question that adds to a plan is told of its business. */
+const aboutOf = (row: Row, language: string) => ({ industries: industriesOf(row), direction: row, language: row.report?.language ?? language, pages: pagesOf(row), otherPages: row.pages, goals: goalsIn(row.goals) });
 
 /** Pure: a plan's posts with what Claude now saw of some on the web, in place of what it saw before. */
 function withWebPosts(rows: readonly PostRow[], accounts: readonly PlanAccount[], found: readonly WebPost[]): PostRow[] {
@@ -486,10 +575,10 @@ function withWebPosts(rows: readonly PostRow[], accounts: readonly PlanAccount[]
 }
 
 /** Pure: the ways to use the app that suit a business, and what there is to show with them. */
-function usesOf(uses: Uses | null, rows: readonly PostRow[], goals: readonly Goal[]): Pick<ClientReport, "ways" | "recordings" | "campaigns"> {
+function usesOf(uses: Uses | null, rows: readonly PostRow[], goals: readonly Goal[]): Pick<ClientReport, "ways" | "recordings" | "campaigns" | "order"> {
 	if (!uses) return {};
 	const own = clipsOwn(uses.recordings, postedLately(rows));
-	return { ways: rankWays(uses.ways, { own, campaigns: uses.campaigns.length > 0 }, goals), recordings: own ? uses.recordings : [], campaigns: uses.campaigns };
+	return { ...(uses.order ? { order: uses.order } : {}), ways: rankWays(uses.ways, { own, campaigns: uses.campaigns.length > 0 }, goals), recordings: own ? uses.recordings : [], campaigns: uses.campaigns };
 }
 
 const toReport = (plan: Made, ownPosts: ClientReport["ownPosts"], market: ClientReport["marketPosts"], accounts: IndustryAccount[]): ClientReport => ({

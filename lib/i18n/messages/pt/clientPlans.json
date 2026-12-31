@@ -42,7 +42,13 @@
 	"make": "Fazer a análise",
 	"update": "Fazer de novo",
 	"add": "Adicionar as novidades",
-	"addAbout": "Novo desde que este plano foi feito: quais formas de usar este aplicativo combinam mais com o negócio, gravações próprias para cortar em clipes e campanhas que pagam por clipes. Adicionar isso não muda nada do que já está no plano e custa bem menos do que refazê-lo.",
+	"addNew": "Novidades para este plano:",
+	"adds": {
+		"ways": "Quais formas de usar este aplicativo combinam mais com o negócio, gravações próprias para cortar em clipes e campanhas que pagam por clipes.",
+		"communities": "Comunidades onde já conversam as pessoas que ele quer alcançar."
+	},
+	"addAbout": "Adicionar isso não muda nada do que já está no plano e custa bem menos do que refazê-lo.",
+	"addFree": "Adicionar isso não muda nada do que já está no plano e é grátis: faz parte da sua análise gratuita.",
 	"steps": {
 		"accounts": "Passo {n} de {total}: procurando as principais contas do setor. Deixe esta página aberta.",
 		"campaigns": "Passo {n} de {total}: procurando campanhas que pagam por clipes neste setor. Deixe esta página aberta.",
@@ -52,7 +58,8 @@
 		"study": "Passo {n} de {total}: vendo quais tipos de publicação funcionam. Deixe esta página aberta.",
 		"plan": "Passo {n} de {total}: o Claude está escrevendo. Pode levar cinco minutos.",
 		"business": "Etapa {n} de {total}: lendo as páginas para ver do que tratam. Mantenha esta página aberta.",
-		"ways": "Etapa {n} de {total}: procurando gravações para cortar e o que combina mais com este negócio. Deixe esta página aberta."
+		"ways": "Etapa {n} de {total}: procurando gravações para cortar e o que combina mais com este negócio. Deixe esta página aberta.",
+		"communities": "Passo {n} de {total}: procurando comunidades para participar. Deixe esta página aberta."
 	},
 	"skipped": {
 		"accounts": "Nenhuma nova conta de destaque foi procurada.",
@@ -60,7 +67,8 @@
 		"search": "As publicações mais vistas não foram procuradas.",
 		"posts": "As publicações não foram lidas de novo.",
 		"market": "As publicações de outras contas não foram lidas de novo.",
-		"study": "Os tipos de publicação não foram comparados."
+		"study": "Os tipos de publicação não foram comparados.",
+		"communities": "As comunidades para participar não foram procuradas."
 	},
 	"notRead": "Não lidas: {names}.",
 	"keyProblem": "Não foi possível usar sua chave: {problem}",
@@ -94,6 +102,8 @@
 		"accounts": "Suas páginas hoje",
 		"watch": "Contas para se inspirar",
 		"watchAbout": "Contas ativas no seu mercado e o que estudar em cada uma.",
+		"communities": "Comunidades para participar",
+		"communitiesAbout": "Onde já conversam as pessoas que você quer alcançar. Leia as regras de cada uma antes de publicar.",
 		"rules": "Regras para seguir ao publicar",
 		"audience": "Feito para alcançar {audience}.",
 		"postsCount": "<b>{count, number}</b> publicações para aprender",
@@ -121,7 +131,7 @@
 		"estimateAbout": "Com mais publicações em mais lugares, mais pessoas podem ver você. Mais visualizações provavelmente trazem mais visitas ao seu site e, com elas, mais contatos e vendas. Mude qualquer número para combinar com o seu negócio.",
 		"ways": {
 			"title": "Como publicar mais com o {site}",
-			"about": "O que mais combina com você vem primeiro.",
+			"about": "O que mais combina com o seu negócio agora.",
 			"best": "O que mais combina com você",
 			"own": {
 				"title": "Faça clipes das suas próprias gravações",
@@ -218,6 +228,9 @@
 		"assumptions": "Mudar as suposições",
 		"known": "Na conta que você já tem, partimos do que suas publicações costumam ter. Lugares novos começam mais baixo.",
 		"counted": "Contado a partir das suas publicações das últimas quatro semanas.",
+		"none": "Nenhum perfil social foi informado, então começa em 0. Se você já publica, mude.",
+		"guess": "Suas publicações não foram contadas, então estes dois números são um palpite. Coloque o que você publica hoje.",
+		"priced": "O pedido médio parte de um preço do seu site. Troque pelo seu.",
 		"rates": {
 			"views": "Visualizações de uma publicação em uma conta que você já tem",
 			"newViews": "Visualizações de uma publicação em um lugar novo",
