@@ -596,7 +596,8 @@ export const getAnimatedTransform = (
       clipLocalTime,
     );
     if (typeof value === "number") {
-      result.opacity = value;
+      // A curve that overshoots leaves 0 to 1, and a canvas ignores such an alpha.
+      result.opacity = Math.max(0, Math.min(1, value));
     }
   }
 

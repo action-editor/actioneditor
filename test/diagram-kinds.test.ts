@@ -87,6 +87,11 @@ test("arrows never cross the caption band and sit between the nodes they join", 
 				assert.ok(z.x >= 0 && z.x + z.w <= 1 && z.y >= 0, `${slug} ${ratio} ${arrow.slotKey} on canvas`);
 				const a = nodes[i];
 				const b = nodes[(i + 1) % nodes.length];
+				if (slug === "flow" && b.zone.y > a.zone.y + 0.01) {
+					// Downwards it is in the room under a picture's words, so lower than half-way.
+					assert.ok(Math.abs(z.x + z.w / 2 - 0.5) < 1e-6 && z.y >= a.zone.y + a.zone.h && z.y + z.h <= b.zone.y + 1e-6, `${slug} ${ratio} ${arrow.slotKey} sits between its nodes`);
+					continue;
+				}
 				const mid = { x: (a.zone.x + a.zone.w / 2 + b.zone.x + b.zone.w / 2) / 2, y: (a.zone.y + a.zone.h / 2 + b.zone.y + b.zone.h / 2) / 2 };
 				assert.ok(inside(mid, z), `${slug} ${ratio} ${arrow.slotKey} sits between its nodes`);
 			}

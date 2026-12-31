@@ -254,7 +254,8 @@ export class KeyframeEngine {
         // Default bezier if no handles specified
         return this.animationEngine.cubicBezier(clampedT, 0.25, 0.1, 0.25, 1.0);
       default:
-        return clampedT;
+        // The named curves (easeOutBack, easeOutCubic …), as the preview plays them.
+        return this.animationEngine.applyEasing(clampedT, keyframe.easing);
     }
   }
 

@@ -288,6 +288,21 @@ test("a picture in a round frame has no corners sticking out of it", async ({ pa
 	await samePlaying(1);
 });
 
+test("a picture that flies in is where its frame is, in the export as in the preview", async ({ page }) => {
+	const { media, pixel, same } = await open(page);
+	await media({ kind: "still", size: [540, 960], color: "#2040d0" });
+	// As a graphic's springy entrance keys it: past its place, then back.
+	await media({
+		kind: "still",
+		size: [200, 200],
+		color: "#ffe000",
+		keys: [[0, "position.x", -400, "easeOutBack"], [1, "position.x", 0], [0, "opacity", 0, "easeOutBack"], [1, "opacity", 1]],
+		transform: { fitBox: { x: 0.35, y: 0.4, w: 0.3, h: 0.17 }, fitMode: "cover" },
+	});
+	await same([0.3, 0.5, 0.7, 1, 2]);
+	expect(await pixel(270, 465), "it has come to rest").toEqual([255, 224, 0]);
+});
+
 test("a still zooms towards a corner without leaving its box", async ({ page }) => {
 	const { media, pixel, same } = await open(page);
 	await media({ kind: "still", size: [540, 960], color: "#2040d0" });

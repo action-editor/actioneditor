@@ -15,8 +15,11 @@ import { GRAPHIC_KIND_DEFS } from "../lib/template/components/graphics-catalog";
 import { compileGraphic } from "../lib/template/components/graphics-recipes";
 import { compileScene, compileScenes } from "../lib/template/components/recipes";
 import type { AtomicScene, ComponentRatio } from "../lib/template/components/types";
+import { EASING_FUNCTIONS } from "../packages/actioneditor-core/src/animation/easing-functions";
 import { createClip } from "../packages/actioneditor-core/src/timeline/clip-manager";
 import { createTrack } from "../packages/actioneditor-core/src/timeline/track-manager";
+import { AnimationEngine } from "../packages/actioneditor-core/src/video/animation-engine";
+import { keyframeEngine } from "../packages/actioneditor-core/src/video/keyframe-engine";
 import { setProjectLook } from "../packages/actioneditor-editor/editor/motion/apply-motion";
 import { findEditorClip, readKeyframes } from "../packages/actioneditor-editor/editor/motion/editor-clips";
 import { insertGraphic } from "../packages/actioneditor-editor/editor/motion/insert-graphic";
@@ -212,5 +215,44 @@ test("an undo gives the video the length of what is left on it, and a redo the l
 		await insert();
 		await store().undo();
 		assert.deepEqual(lengths(), before.map(() => 7), "as long as the 3D scene");
+	}
+});
+
+test("an exported picture moves along the same curve as its frame, whichever curve it is", () => {
+	// The export asked an engine that knew five curves and moved evenly along every other one.
+	const preview = new AnimationEngine();
+	for (const easing of [...Object.keys(EASING_FUNCTIONS), "linear", "ease-in", "ease-out", "ease-in-out", "bezier"]) {
+		const keys = [[0, 0], [1, 100]].map(([time, value]) => ({ id: `${time}`, time, property: "position.x", value, easing: easing as never }));
+		for (const at of [0.1, 0.35, 0.6, 0.9]) {
+			alike(keyframeEngine.getValueAtTime(keys, at).value, preview.getValueAtTime(keys, at).value, `${easing} at ${at}`);
+		}
+	}
+});
+
+test("a flow's arrows are whole, large enough to see and between the things they join", () => {
+	for (const [ratio, W, H] of [["9:16", 1080, 1920], ["4:5", 1080, 1350], ["16:9", 1920, 1080]] as Array<[ComponentRatio, number, number]>) {
+		for (const count of [2, 3, 5]) {
+			for (const pictures of [false, true]) {
+				const ITEMS = ["Plan", "Film", "Edit", "Post", "Rest"].slice(0, count);
+				const MEDIA = pictures ? Array.from({ length: count }, (_, i) => LINKS[i % LINKS.length]) : [];
+				const { clips } = compileGraphic({ kind: "flow", values: { ITEMS, MEDIA } }, ratio);
+				const box = (name: string) => clips.find((clip) => clip.slotKey === name)?.zone as { x: number; y: number; w: number; h: number };
+				for (let i = 1; i < count; i++) {
+					const what = `${ratio}, ${count} ${pictures ? "pictures" : "words"}, arrow ${i}`;
+					const arrow = box(`ARROW_${i}`);
+					const [from, to] = [box(`${pictures ? "MEDIA" : "NODE"}_${i}`), box(`${pictures ? "MEDIA" : "NODE"}_${i + 1}`)];
+					const svg = clips.find((clip) => clip.slotKey === `ARROW_${i}`)?.svg ?? "";
+					const down = to.y > from.y + 0.01;
+					assert.match(svg, down ? /viewBox="0 0 40 100"/ : /viewBox="0 0 100 40"/, what);
+					if (!down) continue;
+					const words = pictures ? box(`ITEMS_${i}`) : from;
+					// Five pictures with words on a 4:5 video leave no room: the arrow keeps its size there.
+					const room = to.y - words.y - words.h;
+					assert.ok((room < 0.03 || arrow.y >= words.y + words.h - 1e-6) && arrow.y + arrow.h <= to.y + 1e-6, `${what}: ${arrow.y} to ${arrow.y + arrow.h}, between ${words.y + words.h} and ${to.y}`);
+					alike((arrow.w * W) / (arrow.h * H), 0.4, `${what}: its shape`);
+					assert.ok(arrow.h * H >= 40, `${what}: ${arrow.h * H} pixels long`);
+				}
+			}
+		}
 	}
 });

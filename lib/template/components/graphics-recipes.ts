@@ -238,8 +238,10 @@ export function svgInZone(svg: string, zone: ZoneRect, W: number, H: number): { 
 }
 
 function arrowSvg(color: string, direction: "right" | "down" | "left" | "up" = "right"): string {
-	const rot = direction === "right" ? 0 : direction === "down" ? 90 : direction === "left" ? 180 : 270;
-	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 40"><g transform="rotate(${rot} 50 20)"><path d="M4 20 H74" stroke="${color}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M62 6 L92 20 L62 34 Z" fill="${color}"/></g></svg>`;
+	// One that points down or up has an upright box: turned in the wide one, both its ends were cut off.
+	const upright = direction === "down" || direction === "up";
+	const turn = { right: "rotate(0)", left: "rotate(180 50 20)", down: "translate(40 0) rotate(90)", up: "translate(0 100) rotate(-90)" }[direction];
+	return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${upright ? "40 100" : "100 40"}"><g transform="${turn}"><path d="M4 20 H74" stroke="${color}" stroke-width="7" stroke-linecap="round" fill="none"/><path d="M62 6 L92 20 L62 34 Z" fill="${color}"/></g></svg>`;
 }
 
 /** An arrow bent as a clock's hand goes round, from its tail towards `dx`, `dy` in pixels. */
@@ -480,8 +482,16 @@ const RECIPES: Record<string, (ctx: Ctx) => void> = {
 				const q = dir === "lr" ? { x: p.x + (0.8 - size) / (n - 1), y: p.y } : { x: p.x, y: p.y + (bottom - 0.12 - boxH) / (n - 1) };
 				const mx = (p.x + q.x) / 2;
 				const my = (p.y + q.y) / 2;
-				const aw = dir === "lr" ? 0.07 : 0.06;
-				const az: ZoneRect = { x: mx - aw / 2, y: my - (aw * (ctx.W / ctx.H)) / 2, w: aw, h: aw * (ctx.W / ctx.H) };
+				const aw = 0.07;
+				let az: ZoneRect = { x: mx - aw / 2, y: my - (aw * (ctx.W / ctx.H)) / 2, w: aw, h: aw * (ctx.W / ctx.H) };
+				if (dir === "tb") {
+					// In the room between the two, below the words under a picture.
+					const top = p.y + boxH / 2 + (media[i] && label ? 0.065 : 0);
+					const next = q.y - boxH / 2;
+					const ah = Math.max(0.03, Math.min(0.09, (next - top) * 0.75));
+					const w = ah * 0.4 * (ctx.H / ctx.W);
+					az = { x: mx - w / 2, y: Math.min((top + next - ah) / 2, next - ah), w, h: ah };
+				}
 				ctx.clips.push(svgClip(ctx, `ARROW_${i + 1}`, arrowSvg(ctx.style.accentColor, dir === "lr" ? "right" : "down"), az, start + step * 0.5, ctx.duration - start - step * 0.5, spec(ctx, { enter: "fade", exit: "fade", idle: "none", frame: "none", shadow: false, sound: false })));
 			}
 		}

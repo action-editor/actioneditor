@@ -10,6 +10,7 @@ import { IntlProvider } from "use-intl";
 import {
 	type Clip,
 	DEFAULT_PARTICLE_CONFIG,
+	type EasingType,
 	getMasterClock,
 	getParticleEngine,
 	type ParticleEffect,
@@ -30,7 +31,7 @@ import { useTimelineStore } from "../../packages/actioneditor-editor/stores/time
 type Size = [number, number];
 type Paint = OffscreenCanvasRenderingContext2D;
 /** Seconds from the clip's start, a property and its value. */
-type Keys = Array<[number, string, number]>;
+type Keys = Array<[time: number, property: string, value: number, easing?: EasingType]>;
 
 interface MediaSpec {
 	/** A still on an image row, footage on a video row, or silence on a row of sound. */
@@ -123,7 +124,7 @@ function silence(): Blob {
 }
 
 const keyframes = (keys: Keys = []) =>
-	keys.map(([time, property, value], i) => ({ id: `k${i}`, time, property, value, easing: "linear" as const }));
+	keys.map(([time, property, value, easing = "linear"], i) => ({ id: `k${i}`, time, property, value, easing }));
 
 /** Put a picture on a row of its own, in front of what is there. */
 async function media(spec: MediaSpec): Promise<string> {

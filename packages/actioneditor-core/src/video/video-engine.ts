@@ -2105,7 +2105,8 @@ export class VideoEngine {
       if (effectKfs.length > 0) {
         const result = keyframeEngine.getValueAtTime(effectKfs, localTime);
         if (typeof result.value === "number") {
-          animatedParams[paramName] = result.value;
+          // A curve that overshoots goes below 0, and there is no blur less than none.
+          animatedParams[paramName] = paramName === "blur" ? Math.max(0, result.value) : result.value;
         }
       }
     }
@@ -2147,7 +2148,8 @@ export class VideoEngine {
     if (opacityKfs.length > 0) {
       const result = keyframeEngine.getValueAtTime(opacityKfs, localTime);
       if (typeof result.value === "number") {
-        opacity = result.value;
+        // A curve that overshoots leaves 0 to 1, and a canvas ignores such an alpha.
+        opacity = Math.max(0, Math.min(1, result.value));
       }
     }
 
