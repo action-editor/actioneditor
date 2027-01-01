@@ -1,10 +1,10 @@
 "use client";
 
-/** The traffic estimator (lib/pages/blocks/estimator.ts, sums in lib/pages/estimate.ts): now against a plan, changed by whoever reads the page. Nothing typed is sent or kept. */
+/** The traffic estimator (lib/pages/blocks/estimator.ts, sums in lib/pages/estimate.ts): now against a plan, changed by whoever reads the page. What is typed goes nowhere, unless one of a plan's people keeps it for the plan. */
 
 import { type ReactNode, useId, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
-import { adViews, type Estimate, type EstimateInput, estimateMonth, type NowFrom, postSum, together, WAY_RATES, WAYS, type Way, type WayRates } from "@/lib/pages/estimate";
+import { adViews, type Estimate, estimateMonth, type NowFrom, type PlanSums, planSums, postSum, RATES, type Rates, together, WAY_RATES, WAYS, type Way } from "@/lib/pages/estimate";
 
 export interface EstimatorChoice {
 	name: string;
@@ -13,7 +13,6 @@ export interface EstimatorChoice {
 	pages: number;
 	ads: number;
 }
-type Rates = WayRates & Pick<EstimateInput, "views" | "newViews" | "cpm" | "click">;
 
 export interface EstimatorStart {
 	now: { posts: number; accounts: number };
@@ -26,6 +25,8 @@ export interface EstimatorStart {
 	currency: string;
 	/** The views of an own account's post came from the client's own numbers. */
 	known: boolean;
+	/** What a plan's post on those accounts starts from instead, where theirs get more than is safe to count on. */
+	planned: number | null;
 	/** The average order came from the client's own website. */
 	priced: boolean;
 }
@@ -36,23 +37,6 @@ const SLIDERS = [
 	["pages", 50, 1],
 	["ads", 10_000, 100],
 ] as const;
-/** The most each may be, and what an arrow key adds. */
-const RATES = {
-	views: [10_000_000, 10],
-	newViews: [10_000_000, 10],
-	cpm: [1000, 1],
-	click: [100, 0.1],
-	buy: [100, 0.1],
-	order: [10_000_000, 1],
-	lead: [100, 0.1],
-	sale: [100, 0.1],
-	value: [10_000_000, 1],
-	perLead: [1_000_000, 1],
-	perThousand: [10_000, 0.1],
-	join: [100, 0.1],
-	emails: [100, 1],
-	perEmail: [1000, 0.01],
-} as const satisfies Record<keyof Rates, readonly [max: number, step: number]>;
 const REACH = ["views", "newViews", "cpm", "click"] as const;
 /** The rows of the result, and the ways of earning that have each. */
 const STEPS = [
@@ -92,20 +76,35 @@ function Entry({ label, value, max, step, onChange }: { label: string; value: nu
 	);
 }
 
-export function Estimator({ start }: { start: EstimatorStart }) {
+/** What was typed that is not what the calculator starts from by itself. */
+function changed(start: EstimatorStart, typed: { now: EstimatorStart["now"]; rates: Rates; planned: number | null; ways: Way[] }): PlanSums | null {
+	const { now, rates, planned, ways } = typed;
+	return planSums({
+		rates: Object.fromEntries(Object.entries(rates).filter(([key, n]) => n !== start.rates[key as keyof Rates])),
+		planned: planned === start.planned ? undefined : planned,
+		now: now.posts === start.now.posts && now.accounts === start.now.accounts ? undefined : now,
+		ways: ways.join() === start.ways.join() ? undefined : ways,
+	});
+}
+
+/** `kept`: what this plan starts from in place of `start`. `keep`: for the plan's own people, keeps that; null: the usual numbers again. */
+export function Estimator({ start, kept = null, keep }: { start: EstimatorStart; kept?: PlanSums | null; keep?: (sums: PlanSums | null) => Promise<unknown> }) {
 	const t = useTranslations("clientPlans.estimate");
 	const format = useFormatter();
 	const base = useId();
-	const [now, setNow] = useState(start.now);
-	const [rates, setRates] = useState(start.rates);
-	const [ways, setWays] = useState(start.ways);
+	const [now, setNow] = useState(kept?.now ?? start.now);
+	const [rates, setRates] = useState<Rates>({ ...start.rates, ...kept?.rates });
+	const [planned, setPlanned] = useState(start.planned === null ? null : (kept?.planned ?? start.planned));
+	const [ways, setWays] = useState(kept?.ways ?? start.ways);
+	const [saving, setSaving] = useState<"idle" | "busy" | "saved" | "failed">("idle");
+	const [own, setOwn] = useState(kept !== null);
 	const [picked, setPicked] = useState(0);
 	const [plan, setPlan] = useState<Omit<EstimatorChoice, "name">>(start.choices[0] ?? { posts: 5, accounts: 3, pages: 0, ads: 0 });
 	const money = (n: number) => format.number(n, { style: "currency", currency: start.currency, maximumFractionDigits: n > 0 && n < 10 ? 2 : 0 });
 	const count = (n: number) => format.number(n, { maximumFractionDigits: n > 0 && n < 10 ? 1 : 0 });
 	const before = estimateMonth({ ...rates, ...now, newPlaces: 0, ads: 0 });
 	// A plan adds its posts to theirs: whoever posts a lot already would else be shown fewer with it.
-	const added = { ...rates, posts: plan.posts, ads: plan.ads, accounts: Math.min(plan.accounts, now.accounts), newPlaces: Math.max(0, plan.accounts - now.accounts) + plan.pages };
+	const added = { ...rates, views: planned ?? rates.views, posts: plan.posts, ads: plan.ads, accounts: Math.min(plan.accounts, now.accounts), newPlaces: Math.max(0, plan.accounts - now.accounts) + plan.pages };
 	const after = together(before, estimateMonth(added));
 	const [sum, fromAds] = [postSum(added), adViews(added)];
 	const bold = (words: ReactNode) => <strong>{words}</strong>;
@@ -113,6 +112,22 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 	const used = new Set<string>(ways.flatMap((way) => WAY_RATES[way].rates));
 	const paid = ways.filter((way) => rates[WAY_RATES[way].price] > 0);
 	const all = (e: Estimate) => paid.reduce((sum, way) => sum + e.income[way], 0);
+	function save(sums: PlanSums | null) {
+		if (!keep || saving === "busy") return;
+		setSaving("busy");
+		keep(sums).then(
+			() => {
+				setSaving("saved");
+				setOwn(sums !== null);
+				if (sums) return;
+				setNow(start.now);
+				setRates(start.rates);
+				setPlanned(start.planned);
+				setWays(start.ways);
+			},
+			() => setSaving("failed"),
+		);
+	}
 	const entry = (key: keyof Rates) => (
 		<Entry key={key} label={t(`rates.${key}`, { currency: start.currency })} value={rates[key]} max={RATES[key][0]} step={RATES[key][1]} onChange={(n) => setRates({ ...rates, [key]: n })} />
 	);
@@ -166,7 +181,7 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 					<legend>{t("now")}</legend>
 					<Entry label={t("posts")} value={now.posts} max={21} step={0.5} onChange={(posts) => setNow({ ...now, posts })} />
 					<Entry label={t("accounts")} value={now.accounts} max={10} step={1} onChange={(accounts) => setNow({ ...now, accounts })} />
-					{start.from ? <p className="ael-cp-small ael-es-wide">{t(start.from)}</p> : null}
+					{start.from && !kept?.now ? <p className="ael-cp-small ael-es-wide">{t(start.from)}</p> : null}
 				</fieldset>
 				<fieldset>
 					<legend>{t("earn")}</legend>
@@ -180,7 +195,7 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 					</div>
 					<div className="ael-es-pair">
 						{(Object.keys(RATES) as (keyof Rates)[]).filter((key) => used.has(key)).map(entry)}
-						{start.priced && used.has("order") ? <p className="ael-cp-small ael-es-wide">{t("priced")}</p> : null}
+						{start.priced && kept?.rates.order === undefined && used.has("order") ? <p className="ael-cp-small ael-es-wide">{t("priced")}</p> : null}
 					</div>
 				</fieldset>
 			</div>
@@ -235,10 +250,33 @@ export function Estimator({ start }: { start: EstimatorStart }) {
 				</table>
 				<details>
 					<summary>{t("assumptions")}</summary>
-					{start.known ? <p className="ael-cp-small">{t("known")}</p> : null}
-					<div className="ael-es-rates">{REACH.filter((key) => key !== "cpm" || show("ads")).map(entry)}</div>
+					{start.known && kept?.rates.views === undefined ? (
+						<p className="ael-cp-small">
+							{t("known")} {planned !== null ? t("planned", { views: planned }) : null}
+						</p>
+					) : null}
+					<div className="ael-es-rates">
+						{REACH.filter((key) => key !== "cpm" || show("ads")).map(entry)}
+						{planned !== null ? <Entry label={t("rates.planned")} value={planned} max={RATES.views[0]} step={RATES.views[1]} onChange={setPlanned} /> : null}
+					</div>
 				</details>
 				<p className="ael-cp-small">{t("note")}</p>
+				{keep ? (
+					<div className="ael-es-keep">
+						<p className="ael-cp-small">{t("keep.about")}</p>
+						<button type="button" className="ael-btn ael-btn-primary ael-btn-sm" disabled={saving === "busy"} onClick={() => save(changed(start, { now, rates, planned, ways }))}>
+							{t("keep.save")}
+						</button>
+						{own ? (
+							<button type="button" className="ael-btn ael-btn-ghost ael-btn-sm" disabled={saving === "busy"} onClick={() => save(null)}>
+								{t("keep.usual")}
+							</button>
+						) : null}
+						<p role="status" className="ael-cp-small">
+							{saving === "saved" || saving === "failed" ? t(`keep.${saving}`) : ""}
+						</p>
+					</div>
+				) : null}
 			</div>
 		</div>
 	);

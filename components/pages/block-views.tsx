@@ -25,7 +25,7 @@ import { linkFromPlan } from "@/lib/access/types";
 import { blockLinked, ids, items, lines, num, phoneHref, safeEmail, str } from "@/lib/pages/fields";
 import { linkedBlocks, linkRel, type TextPart, textParts, textSegments } from "@/lib/pages/links";
 import type { PlanPipeline } from "@/lib/pages/plan-items";
-import { firstWays, postsNow, USUAL_BUY } from "@/lib/pages/estimate";
+import { firstWays, plannedViews, postsNow, USUAL_BUY } from "@/lib/pages/estimate";
 import type { AppBlockData, BlockViewContext, PageBlock, PlanOnPage } from "@/lib/pages/types";
 import { UPGRADE_TIERS } from "@/lib/plan/tiers";
 import { ClientPlanPart, planHas } from "./client-plan-parts";
@@ -422,10 +422,11 @@ const estimator: View = ({ props, context }) => {
 		ways: firstWays(context.plan?.goals ?? [], paid),
 		currency,
 		known: own !== null,
+		planned: plannedViews(own),
 		priced: priced !== null,
 	};
 	// A plan can get other numbers while its page is open: the calculator then starts again from those.
-	return titled(props, <Estimator key={JSON.stringify(start)} start={start} />);
+	return titled(props, <Estimator key={JSON.stringify([start, context.sums])} start={start} kept={context.sums} keep={context.keepSums} />);
 };
 
 const clientPlan: View = ({ id, props, context }) => {

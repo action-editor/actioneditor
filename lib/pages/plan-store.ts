@@ -25,6 +25,7 @@ import { sanitiseUgcData, type UgcPlanData, type UgcPlanRow } from "@/lib/social
 import { tableMissing } from "@/lib/training/types";
 import { PROMOTION_KIND, sanitizePageBlocks, UGC_KIND } from "./kinds";
 import { APPROVERS, type Approvers } from "./plan-items";
+import { type PlanSums, planSums } from "./estimate";
 import { type PlanTerms, planTerms } from "./plan-stage";
 import type { PlanVisitorSwitches } from "./sections";
 import type { PageBlock } from "./types";
@@ -159,6 +160,8 @@ export interface PlanPage {
 	approvers: Approvers;
 	/** Whom it is for and what it offers, as far as its people set it by hand. */
 	terms: PlanTerms;
+	/** What its calculator starts from in place of the usual. */
+	sums: PlanSums | null;
 	/** Its own blocks; null: drawn with the site's layout. */
 	blocks: PageBlock[] | null;
 }
@@ -181,6 +184,7 @@ export async function promotionPage(db: SupabaseClient, id: string): Promise<{ p
 			password: typeof password === "string" ? password : null,
 			approvers: approversOf(approvers),
 			terms: planTerms(row.data),
+			sums: planSums(row.data?.sums),
 			blocks: storedBlocks(row.blocks),
 		},
 	};
@@ -206,6 +210,7 @@ export interface PlanPageChange extends Partial<PlanTerms> {
 	on?: boolean;
 	password?: string | null;
 	approvers?: Approvers;
+	sums?: PlanSums | null;
 	title?: string;
 	pipelineId?: string | null;
 	createdBy?: string;

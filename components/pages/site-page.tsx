@@ -53,6 +53,8 @@ export function SitePage({
 	planSections,
 	addIdea,
 	ideaVideos,
+	sums,
+	keepSums,
 	notices = [],
 	wide = false,
 }: {
@@ -74,6 +76,8 @@ export function SitePage({
 	planSections?: BlockViewContext["planSections"];
 	addIdea?: BlockViewContext["addIdea"];
 	ideaVideos?: BlockViewContext["ideaVideos"];
+	sums?: BlockViewContext["sums"];
+	keepSums?: BlockViewContext["keepSums"];
 	/** A plan's page, laid out as a client's plan is. */
 	wide?: boolean;
 	/** Lines above a plan: what its reader sees that others do not, or why there is nothing yet. */
@@ -81,7 +85,7 @@ export function SitePage({
 }) {
 	const t = useTranslations("publicPages.sitePage");
 	const signUpHref = guestSignInHref();
-	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan, packages, plan, planSections, addIdea, ideaVideos, linked: linkedOn(blocks, packages) };
+	const context: BlockViewContext = { signUpHref, mcpUrl, openHref: openHref ?? signUpHref, homeHref: "/", pagePath: path, clientPlan, packages, plan, planSections, addIdea, ideaVideos, sums, keepSums, linked: linkedOn(blocks, packages) };
 	const runs: { own: boolean; blocks: PageBlock[] }[] = [];
 	for (const block of blocks) {
 		// A plan's working part has the app's own styles, which the copy's rules would undo. With nothing to show it takes no room.

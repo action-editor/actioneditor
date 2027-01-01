@@ -1,5 +1,6 @@
 import type { AppRequest } from "@/src/web/http";
 import { isSiteOwner, planPackages } from "@/lib/business/client-plan-store";
+import { planSums } from "@/lib/pages/estimate";
 import { promotionVisitorRules } from "@/lib/pages/entries";
 import { PROMOTION_KIND, sanitizePageBlocks } from "@/lib/pages/kinds";
 import { PlanLinkError, renamePlanPage } from "@/lib/pages/pipeline-plan";
@@ -34,6 +35,7 @@ const sorted = (value: unknown): string =>
  * Its own people and the site's owner:
  * { stage } whom it is for: "new", "client", or null: by what was bought from it and what its pipeline posted.
  * { hide } ids of the offers of its layout that it leaves out (plan-stage.ts).
+ * { sums } what its calculator starts from in place of the usual (estimate.ts PlanSums); null: the usual again.
  *
  * Its owner alone:
  * { approvers } who may approve what is on it or ask for changes: "link", "pipeline" or "owner" (plan-items.ts).
@@ -78,13 +80,14 @@ export async function PUT(request: AppRequest, { params }: { params: Promise<{ p
 		if (typed.length > PASSWORD_MAX) return Response.json({ error: `A password is at most ${PASSWORD_MAX} characters.` }, { status: 400 });
 		change.password = typed ? hashPassword(typed) : null;
 	}
-	if (body.stage !== undefined || body.hide !== undefined || body.paid !== undefined) {
+	if (body.stage !== undefined || body.hide !== undefined || body.paid !== undefined || body.sums !== undefined) {
 		const admin = open.viewer !== null && (await isSiteOwner(open.db, open.viewer));
 		if (!admin && (body.paid !== undefined || !open.mine)) return Response.json({ error: NOT_YOURS }, { status: 403 });
 		const { stage, hide } = planTerms(body);
 		if (body.stage && !stage) return Response.json({ error: `stage is null or one of: ${PLAN_STAGES.join(", ")}.` }, { status: 400 });
 		if (body.stage !== undefined) change.stage = stage;
 		if (body.hide !== undefined) change.hide = hide;
+		if (body.sums !== undefined) change.sums = planSums(body.sums);
 		if (body.paid !== undefined) {
 			const product = productId(body.paid);
 			if (body.paid !== null && !(product && (await planPackages(open.db, [product])).length)) return Response.json({ error: "paid is null or a product's id." }, { status: 400 });

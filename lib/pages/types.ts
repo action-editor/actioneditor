@@ -11,6 +11,7 @@ import type { PlanPackage, PlanResearch } from "@/lib/business/client-plan";
 import type { IdeaVideos } from "@/lib/business/idea-video-store";
 import type { PlanWeek } from "@/lib/business/plan-week";
 import type { Goal } from "@/lib/onboarding/goals";
+import type { PlanSums } from "./estimate";
 import type { Answer, Approvers, PlanLink, PlanPipeline } from "./plan-items";
 
 /** A value a block's props can hold: plain JSON, so a page passes through a server function's loader data as it is. */
@@ -163,6 +164,9 @@ export interface BlockViewContext {
 	addIdea?: (idea: { title: string; body: string; platform: string }) => Promise<boolean>;
 	/** On a plan the viewer may edit: the scripts of its ideas, and where their videos are made. */
 	ideaVideos?: IdeaVideos & { plan: string };
+	/** On a plan: what its calculator starts from in place of the usual and, for its own people, a way to keep that (null: the usual again). */
+	sums?: PlanSums | null;
+	keepSums?: (sums: PlanSums | null) => Promise<unknown>;
 	/** The blocks its buttons lead to, by the word each has after "#" (lib/pages/links.ts linkedBlocks). Missing in the editor: every button is drawn. */
 	linked?: ReadonlyMap<string, string>;
 	/** Where "Sign up" goes (lib/editor/session.ts guestSignInHref). */

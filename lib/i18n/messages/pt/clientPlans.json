@@ -227,7 +227,15 @@
 		"sum": "{posts, plural, one {# publicação} other {# publicações}} {every, select, day {por dia} other {por semana}} em {places, plural, one {# lugar} other {cada um de # lugares}}, com cerca de {each, plural, one {# visualização} other {# visualizações}} por publicação: cerca de <b>{views, number}</b> visualizações a mais por mês.",
 		"sumAds": "Os anúncios trazem cerca de <b>{views, number}</b> a mais.",
 		"assumptions": "Mudar as suposições",
-		"known": "Na conta que você já tem, partimos do que suas publicações costumam ter. Lugares novos começam mais baixo.",
+		"known": "Nas contas que você já tem, partimos do que suas publicações costumam ter.",
+		"planned": "As publicações do plano partem lá de {views, number}, por prudência.",
+		"keep": {
+			"about": "Só quem pode alterar este plano vê estes botões. O que você salvar será o ponto de partida de todos que abrirem o plano.",
+			"save": "Salvar para este plano",
+			"usual": "Voltar aos números habituais",
+			"saved": "Salvo para este plano.",
+			"failed": "Não funcionou. Tente de novo."
+		},
 		"counted": "Contado a partir das suas publicações das últimas quatro semanas.",
 		"none": "Nenhum perfil social foi informado, então começa em 0. Se você já publica, mude.",
 		"example": "Estes dois números são um exemplo para começar. Coloque o que você publica hoje.",
@@ -235,6 +243,7 @@
 		"rates": {
 			"views": "Visualizações de uma publicação em uma conta que você já tem",
 			"newViews": "Visualizações de uma publicação em um lugar novo",
+			"planned": "Visualizações de uma publicação do plano em uma conta que você já tem",
 			"cpm": "Custo de 1.000 visualizações de anúncio ({currency})",
 			"click": "Espectadores que visitam seu site (%)",
 			"lead": "Visitantes que se cadastram ou entram em contato (%)",

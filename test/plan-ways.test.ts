@@ -160,3 +160,39 @@ test("a new plan tells what more posts bring before it says what to make, and th
 	assert.deepEqual(order, order.toSorted((a, b) => a - b));
 	assert.deepEqual(blocks.filter((b) => b.hidden).map((b) => b.id), ["setup"]);
 });
+
+test("a plan's posts count on no more than a careful number of views, and what somebody gets now stays as it is", () => {
+	const words = messages.clientPlans.estimate;
+	const [post] = SAMPLE_PLAN.report.ownPosts;
+	const shown = (usual: number) =>
+		draw("estimator", { views: 250, newViews: 250, click: 0.5, currency: "USD", choices: [{ name: "Posting", posts: 14, accounts: 5, pages: 0, ads: 0 }] }, { clientPlan: { ...SAMPLE_PLAN, report: { ...SAMPLE_PLAN.report, pace: { posts: 7, accounts: 1 }, ownPosts: [{ ...post, views: usual * 2, times: 2 }] } }, plan: { goals: ["get-leads"] } });
+	const big = shown(130_000);
+	// Now: 7 a week at their own 130,000. With the plan: on top of it 2 a day, once at 1,000 and four times at 250.
+	const now = (7 * 52 * 130_000) / 12;
+	const added = (14 * 52 * (1000 + 4 * 250)) / 12;
+	const count = (n: number) => new Intl.NumberFormat("en", { maximumFractionDigits: 0 }).format(n);
+	assert.ok(big.includes(count(now)) && big.includes(count(now + added)), big);
+	assert.ok(big.includes(words.rates.planned.replace("'", "&#x27;")) && big.includes("start from 1,000 there"), big);
+	const small = shown(1000);
+	assert.ok(small.includes(words.known) && !small.includes("Views of a plan") && !small.includes("start from 1,000"), small);
+	assert.ok(small.includes(count((7 * 52 * 1000) / 12 + added)), small);
+});
+
+test("a plan for leads opens with the opt-in rate, the conversion rate and the value of each sale to fill in", () => {
+	const html = draw("estimator", { views: 250, newViews: 250, click: 1, lead: 10, sale: 20, value: 30_000, currency: "USD", choices: [{ name: "Posting", posts: 14, accounts: 5, pages: 0, ads: 0 }] }, { clientPlan: { ...SAMPLE_PLAN, report: { ...SAMPLE_PLAN.report, pace: undefined, ownPosts: [] } }, plan: { goals: ["grow-following", "get-leads"] } });
+	for (const label of ["Opt-in rate: visitors who sign up or get in touch (%)", "Conversion rate: leads who buy (%)", "Value of each sale (USD)"]) assert.ok(html.includes(`>${label}</label>`), label);
+	assert.ok(html.includes("From services"), html);
+});
+
+test("a plan's calculator starts from the numbers its people kept, says nothing untrue of them, and only they may keep some", () => {
+	const words = messages.clientPlans.estimate;
+	const [post] = SAMPLE_PLAN.report.ownPosts;
+	const props = { views: 250, newViews: 250, click: 1, lead: 10, sale: 20, value: 0, currency: "USD", choices: [{ name: "Posting", posts: 14, accounts: 5, pages: 0, ads: 0 }] };
+	const context = { clientPlan: { ...SAMPLE_PLAN, report: { ...SAMPLE_PLAN.report, pace: { posts: 7, accounts: 1 }, ownPosts: [{ ...post, views: 800, times: 2 }] } }, plan: { goals: ["get-leads"] } };
+	const usual = draw("estimator", props, context);
+	assert.ok(usual.includes(words.counted) && usual.includes(words.known) && !usual.includes(words.keep.save));
+	const html = draw("estimator", props, { ...context, sums: { rates: { value: 30_000, views: 300 }, now: { posts: 3, accounts: 2 } }, keepSums: async () => undefined });
+	assert.ok(html.includes('value="30000"') && html.includes('value="300"'), html);
+	assert.ok(!html.includes(words.counted) && !html.includes(words.known), "typed by hand, not counted");
+	assert.ok(html.includes(words.keep.save) && html.includes(words.keep.usual));
+});

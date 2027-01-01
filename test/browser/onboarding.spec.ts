@@ -1761,6 +1761,56 @@ for (const theme of ["light", "dark"] as const) {
 		await reads(page, `plan-deal-owner-${theme}`);
 	});
 
+	test(`a plan's people keep the calculator's numbers for it, and others only try their own (${theme})`, async ({ page }) => {
+		await page.setViewportSize({ width: 375, height: 800 });
+		await gotoHarness(page);
+		const sent: unknown[] = [];
+		let works = true;
+		await page.route(`${HARNESS_ORIGIN}/api/plan/${NAME}/page`, (route) => {
+			if (!works) return route.fulfill(json({ error: "no" }, 500));
+			sent.push(route.request().postDataJSON());
+			return route.fulfill(json({}));
+		});
+		const blocks = [{ id: "b", type: "estimator", props: { title: "What it could bring in", nowPosts: 2, nowAccounts: 1, choices: [{ name: "Posting", posts: 14, accounts: 5, pages: 0, ads: 0 }], views: 250, newViews: 250, cpm: 20, click: 1, lead: 5, sale: 10, value: 0, currency: "USD" } }];
+		const deal = { terms: { stage: null, paid: null, hide: [] }, usual: "new", facts: [], products: null };
+		const seen = { edit: true, mine: true, owner: true, signedIn: true, goals: ["get-leads"], blocks };
+		await openPlan(page, theme, { ...seen, deal });
+		const [optIn, buys, value] = [page.getByLabel("Opt-in rate"), page.getByLabel("Conversion rate"), page.getByLabel("Value of each sale")];
+		await expect(optIn).toHaveValue("5");
+		await optIn.fill("4");
+		await buys.fill("25");
+		await value.fill("30000");
+		// On a phone an amount stays on one line, millions too.
+		const lines = (amount: string) => page.getByText(amount, { exact: true }).evaluate((el) => { const words = document.createRange(); words.selectNodeContents(el); return words.getClientRects().length; });
+		await value.fill("1500000");
+		await expect(page.getByText("$11,700,000", { exact: true })).toBeVisible();
+		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plan-amount-${theme}.png`, fullPage: true });
+		expect(await lines("$11,700,000")).toBe(1);
+		await value.fill("30000");
+		const save = page.getByRole("button", { name: "Save for this plan" });
+		await expect(page.getByRole("button", { name: "Back to the usual numbers" })).toHaveCount(0);
+		works = false;
+		await save.click();
+		await expect(page.getByText("That didn't work. Try again.")).toBeVisible();
+		works = true;
+		await save.click();
+		await expect(page.getByText("Saved for this plan.")).toBeVisible();
+		// Only what was changed is kept.
+		expect(sent).toEqual([{ sums: { rates: { lead: 4, sale: 25, value: 30000 } } }]);
+		await reads(page, `plan-sums-${theme}`);
+		await page.getByRole("button", { name: "Back to the usual numbers" }).click();
+		await expect(value).toHaveValue("0");
+		await expect(optIn).toHaveValue("5");
+		expect(sent.at(-1)).toEqual({ sums: null });
+
+		// Somebody else opens it with what was kept, and has nothing to save with.
+		await page.evaluate(() => document.body.replaceChildren());
+		await page.evaluate(([t, d]) => window.__onboarding.mountPlan(t, d as never), [theme, planData({ blocks, goals: ["get-leads"], sums: { rates: { lead: 4, sale: 25, value: 30000 } } })] as const);
+		await expect(value).toHaveValue("30000");
+		await expect(buys).toHaveValue("25");
+		await expect(save).toHaveCount(0);
+	});
+
 	test(`a product bought from a plan says what comes next and leads back to the plan (${theme})`, async ({ page }) => {
 		await page.setViewportSize({ width: 375, height: 800 });
 		await gotoHarness(page);

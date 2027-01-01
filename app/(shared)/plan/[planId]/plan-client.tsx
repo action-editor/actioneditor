@@ -46,7 +46,7 @@ import { dayOfPlan } from "@/lib/business/client-plan";
 import { guestSignInHref } from "@/lib/editor/session";
 import { clientPlanSeed, fillWords, usualPipelineBlocks } from "@/lib/pages/client-plan-seed";
 import { PROMOTION_KIND } from "@/lib/pages/kinds";
-import { addPlanLink, buyFromPlan, keepClaim, removePlanLink, sayOnPlan } from "@/lib/pages/plan-browser";
+import { changePlan, addPlanLink, buyFromPlan, keepClaim, removePlanLink, sayOnPlan } from "@/lib/pages/plan-browser";
 import { addBefore, withPipelineBlocks } from "@/lib/pages/plan-items";
 import { PLAN_COMMENTS, type PlanVisitorSwitches, planVisitorRules, type SectionPageView, type VisitorRules } from "@/lib/pages/sections";
 import type { BlockViewContext, PageBlock } from "@/lib/pages/types";
@@ -882,6 +882,8 @@ function PlanView({ planId, detail, setDetail, refreshDetail, view, page: loaded
 				planSections={sectionViews}
 				addIdea={edit ? addIdea : undefined}
 				ideaVideos={ideaVideos}
+				sums={page.sums}
+				keepSums={page.deal ? (sums) => changePlan(planId, { sums }) : undefined}
 				notices={[client !== null && page.blocks === null && client.draft ? t("page.draftLayout") : "", page.on ? (empty ? t("page.empty") : "") : t("page.linkOff")].filter(Boolean)}
 				wide
 			/>

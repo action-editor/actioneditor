@@ -227,7 +227,15 @@
 		"sum": "{posts, number} post {every, select, day {al giorno} other {a settimana}} in {places, plural, one {# posto} other {ognuno di # posti}}, con circa {each, plural, one {# visualizzazione} other {# visualizzazioni}} a post: circa <b>{views, number}</b> visualizzazioni in più al mese.",
 		"sumAds": "Gli annunci ne portano circa <b>{views, number}</b> in più.",
 		"assumptions": "Cambia le ipotesi",
-		"known": "Sull'account che hai già si parte da quello che i tuoi post ottengono di solito. I posti nuovi partono più in basso.",
+		"known": "Sugli account che hai già si parte da quello che i tuoi post ottengono di solito.",
+		"planned": "I post del piano lì partono da {views, number}, per prudenza.",
+		"keep": {
+			"about": "Solo chi può modificare questo piano vede questi pulsanti. Chiunque apra il piano parte da quello che salvi.",
+			"save": "Salva per questo piano",
+			"usual": "Torna ai numeri abituali",
+			"saved": "Salvato per questo piano.",
+			"failed": "Non ha funzionato. Riprova."
+		},
 		"counted": "Contato dai tuoi post delle ultime quattro settimane.",
 		"none": "Non è stato indicato nessun profilo social, quindi si parte da 0. Se pubblichi già, cambialo.",
 		"example": "Questi due numeri sono un esempio da cui partire. Scrivi quanto pubblichi ora.",
@@ -235,6 +243,7 @@
 		"rates": {
 			"views": "Visualizzazioni di un post su un account che hai già",
 			"newViews": "Visualizzazioni di un post in un posto nuovo",
+			"planned": "Visualizzazioni di un post del piano su un account che hai già",
 			"cpm": "Costo di 1.000 visualizzazioni di annunci ({currency})",
 			"click": "Spettatori che visitano il sito (%)",
 			"lead": "Visitatori che si registrano o ti contattano (%)",

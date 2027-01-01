@@ -43,6 +43,12 @@ export interface WayRates {
 /** Of a hundred people who come to a shop from social media, about so many buy: where a calculator starts without a number of its own. */
 export const USUAL_BUY = 1;
 
+/** A plan's post is given no more views than this at the start, whatever the client's own posts get: somebody else's posts may not reach what a big account's own do. */
+export const MOST_VIEWS = 1000;
+
+/** What a plan's post on an account they have starts from, where that is less than their own posts get; null: the same. */
+export const plannedViews = (own: number | null): number | null => (own !== null && own > MOST_VIEWS ? MOST_VIEWS : null);
+
 export interface EstimateInput extends WayRates {
 	/** Posts a week in each place. */
 	posts: number;
@@ -139,11 +145,60 @@ export function postsNow(plan: Pick<PlanResearch, "accounts" | "report"> | undef
 	return plan.accounts.length ? { now: usual, from: "example" } : { now: { posts: 0, accounts: 0 }, from: "none" };
 }
 
-const GOAL_WAYS: Partial<Record<Goal, readonly Way[]>> = { "sell-products": ["products"], "sell-services": ["services"], "get-leads": ["leads"], "monetize-social": ["views", "newsletter"] };
+/** Who wants leads sells to them: what share signs up, what share of those buys and what a sale brings in. Being paid for each lead is a trade of its own, to tick. */
+const GOAL_WAYS: Partial<Record<Goal, readonly Way[]>> = { "sell-products": ["products"], "sell-services": ["services"], "get-leads": ["services"], "monetize-social": ["views", "newsletter"] };
 
 /** The ways a calculator opens with: those of the plan's goals, else those its owner gave a price, else sales to leads. */
 export function firstWays(goals: readonly Goal[], rates: WayRates): Way[] {
 	const wanted = goals.flatMap((g) => GOAL_WAYS[g] ?? []);
 	const ways = WAYS.filter((w) => (wanted.length ? wanted.includes(w) : rates[WAY_RATES[w].price] > 0));
 	return ways.length ? ways : ["services"];
+}
+
+/** What a calculator multiplies with, beside the posts. */
+export type Rates = WayRates & Pick<EstimateInput, "views" | "newViews" | "cpm" | "click">;
+/** The most each may be, and what an arrow key adds. */
+export const RATES = {
+	views: [10_000_000, 10],
+	newViews: [10_000_000, 10],
+	cpm: [1000, 1],
+	click: [100, 0.1],
+	buy: [100, 0.1],
+	order: [10_000_000, 1],
+	lead: [100, 0.1],
+	sale: [100, 0.1],
+	value: [10_000_000, 1],
+	perLead: [1_000_000, 1],
+	perThousand: [10_000, 0.1],
+	join: [100, 0.1],
+	emails: [100, 1],
+	perEmail: [1000, 0.01],
+} as const satisfies Record<keyof Rates, readonly [max: number, step: number]>;
+
+/** What one plan's calculator starts from in place of the usual: only what its people changed, so the rest goes on following the layout and the research. */
+export interface PlanSums {
+	rates: Partial<Rates>;
+	/** Views of a post the plan adds, where `plannedViews` has a number of its own. */
+	planned?: number;
+	now?: Pace;
+	ways?: Way[];
+}
+
+const within = (value: unknown, max: number): number | undefined => (typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(0, value)) : undefined);
+
+/** Out of anything, as it is kept; null: nothing in it, so the usual numbers. */
+export function planSums(kept: unknown): PlanSums | null {
+	const from = (value: unknown) => (value && typeof value === "object" && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+	const sums = from(kept);
+	const typed = from(sums.rates);
+	const rates: Partial<Rates> = {};
+	for (const key of Object.keys(RATES) as (keyof Rates)[]) {
+		const n = within(typed[key], RATES[key][0]);
+		if (n !== undefined) rates[key] = n;
+	}
+	const planned = within(sums.planned, RATES.views[0]);
+	const [posts, accounts] = [within(from(sums.now).posts, 21), within(from(sums.now).accounts, 10)];
+	const ways = Array.isArray(sums.ways) ? WAYS.filter((way) => (sums.ways as unknown[]).includes(way)) : undefined;
+	const out: PlanSums = { rates, ...(planned === undefined ? {} : { planned }), ...(posts === undefined || accounts === undefined ? {} : { now: { posts, accounts } }), ...(ways ? { ways } : {}) };
+	return Object.keys(rates).length || Object.keys(out).length > 1 ? out : null;
 }

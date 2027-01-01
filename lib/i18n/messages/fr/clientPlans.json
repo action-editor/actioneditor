@@ -227,7 +227,15 @@
 		"sum": "{posts, plural, one {# publication} other {# publications}} {every, select, day {par jour} other {par semaine}} à {places, plural, one {# endroit} other {chacun des # endroits}}, avec environ {each, plural, one {# vue} other {# vues}} par publication : environ <b>{views, number}</b> vues de plus par mois.",
 		"sumAds": "La publicité en apporte environ <b>{views, number}</b> de plus.",
 		"assumptions": "Changer les hypothèses",
-		"known": "Sur le compte que vous avez, on part de ce que vos publications obtiennent d'habitude. Les nouveaux endroits partent de plus bas.",
+		"known": "Sur les comptes que vous avez, on part de ce que vos publications obtiennent d'habitude.",
+		"planned": "Les publications du plan y partent de {views, number}, par prudence.",
+		"keep": {
+			"about": "Seules les personnes qui peuvent modifier ce plan voient ces boutons. Ce que vous enregistrez sert de départ à tous ceux qui ouvrent le plan.",
+			"save": "Enregistrer pour ce plan",
+			"usual": "Revenir aux chiffres habituels",
+			"saved": "Enregistré pour ce plan.",
+			"failed": "Cela n'a pas marché. Réessayez."
+		},
 		"counted": "Compté à partir de vos publications des quatre dernières semaines.",
 		"none": "Aucun profil social n'a été indiqué, donc cela commence à 0. Si vous publiez déjà, changez-le.",
 		"example": "Ces deux nombres sont un exemple pour commencer. Indiquez ce que vous publiez aujourd'hui.",
@@ -235,6 +243,7 @@
 		"rates": {
 			"views": "Vues d'une publication sur un compte que vous avez",
 			"newViews": "Vues d'une publication à un nouvel endroit",
+			"planned": "Vues d'une publication du plan sur un compte que vous avez",
 			"cpm": "Coût de 1 000 vues publicitaires ({currency})",
 			"click": "Spectateurs qui visitent votre site (%)",
 			"lead": "Visiteurs qui s'inscrivent ou vous contactent (%)",

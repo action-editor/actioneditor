@@ -14,6 +14,7 @@ import { planLinks } from "@/lib/pages/plan-answers";
 import { ALL_PARTS, type Approvers, type PlanLink, type PlanPipeline, pipelineParts, withPipelineBlocks } from "@/lib/pages/plan-items";
 import { planPipeline } from "@/lib/pages/plan-pipeline";
 import { heldNames, planDeal } from "@/lib/pages/plan-deal";
+import type { PlanSums } from "@/lib/pages/estimate";
 import type { PlanDeal, PlanStage } from "@/lib/pages/plan-stage";
 import { promotionPageId } from "@/lib/pages/plan-store";
 import { planVisitorRules } from "@/lib/pages/sections";
@@ -57,6 +58,8 @@ export interface PlanPageData {
 	packages: PlanPackage[];
 	/** Ids of the offers this plan leaves out. */
 	hide: string[];
+	/** What its calculator starts from in place of the usual. */
+	sums: PlanSums | null;
 	/** What was bought and what can be set of it, for its own people and the site's owner. */
 	deal: PlanDeal | null;
 	pipeline: PlanPipeline | null;
@@ -157,6 +160,7 @@ export async function planPage(name: string): Promise<PlanFound | "off" | "passw
 			stage,
 			packages: offers,
 			hide: page.terms.hide,
+			sums: page.sums,
 			deal: mine || admin ? deal : null,
 			pipeline,
 			links,

@@ -182,6 +182,8 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-es td:last-child .ael-es-bar span{background:${accent}}
 .ael-c .ael-es summary{min-height:28px;color:${link};font-weight:600;cursor:pointer}
 .ael-c .ael-es details p{margin-top:8px}
+.ael-c .ael-es-keep{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+.ael-c .ael-es-keep p{flex-basis:100%}
 .ael-c .ael-es-rates{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px;margin-top:14px}
 .ael-for-client .ael-c .ael-hero{padding:72px 24px 64px;background:linear-gradient(${tint},${page})}
 .ael-for-client .ael-c .ael-sec{padding-top:72px;padding-bottom:72px;border-top:0}
@@ -198,7 +200,11 @@ export const PLAN_BLOCKS_CSS = `
 }
 @media (max-width:560px){
 .ael-c .ael-cp-watch>li,.ael-c .ael-cp-days>li{grid-template-columns:minmax(0,1fr)}
-.ael-c .ael-es td strong{font-size:17px}
-.ael-c .ael-es td:last-child strong{font-size:19px}
+.ael-c .ael-es thead th:first-child{width:27%}
+.ael-c .ael-es th,.ael-c .ael-es td{padding-right:8px}
+.ael-c .ael-es tbody th{font-size:14px}
+.ael-c .ael-es td strong{font-size:16px}
+.ael-c .ael-es td:last-child{padding-right:0}
+.ael-c .ael-es td:last-child strong{font-size:16px}
 }
 `;

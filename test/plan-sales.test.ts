@@ -3,6 +3,7 @@
  * its pipeline posted, and what its people set by hand (lib/pages/plan-stage.ts, plan-sales.ts).
  */
 import assert from "node:assert/strict";
+import { planSums } from "../lib/pages/estimate";
 import { afterEach, beforeEach, test } from "node:test";
 import { buyNowPath, buyPath, isBuyPath, linkFromPlan } from "../lib/access/types";
 import type { PlanPackage } from "../lib/business/client-plan";
@@ -186,6 +187,24 @@ test("a plan's people say whom it is for and what it leaves out; only the site's
 	assert.ok(Date.now() - Date.parse(marked?.at ?? "") < 60_000);
 	assert.equal((await put({ paid: null }, OWNER)).status, 200);
 	assert.deepEqual(data(), { stage: null, paid: null, hide: ["setup"] });
+});
+
+test("a plan's people keep the numbers its calculator starts from, and take them back; nobody else does", async () => {
+	const put = async (sums: unknown, viewer: string | null) => ask((await import("../app/api/plan/[planId]/page/route")).PUT, "PUT", { planId: "jane-homes" }, viewer, { sums });
+	const kept = () => planSums((db.tables.pages.find((p) => p.id === CLIENT_PAGE) as { data: Record<string, unknown> }).data.sums);
+	for (const viewer of [null, OTHER, VIEWER]) assert.equal((await put({ rates: { value: 9 } }, viewer)).status, 403);
+	assert.equal(kept(), null);
+	const sums = { rates: { lead: 4, sale: 12.5, value: 30_000 }, now: { posts: 2, accounts: 3 }, ways: ["services"] };
+	assert.deepEqual((await put({ ...sums, rates: { ...sums.rates, other: 1, click: "5", buy: Number.NaN } }, EDITOR)).body, { sums });
+	assert.deepEqual(kept(), sums);
+	// Another change of the page leaves them.
+	assert.equal((await ask((await import("../app/api/plan/[planId]/page/route")).PUT, "PUT", { planId: "jane-homes" }, EDITOR, { hide: ["setup"] })).status, 200);
+	assert.deepEqual(kept(), sums);
+	assert.equal((await put({ rates: { lead: 900, value: -3 } }, OWNER)).status, 200);
+	assert.deepEqual(kept(), { rates: { lead: 100, value: 0 } }, "within what may be typed");
+	assert.deepEqual((await put(null, MAKER)).body, { sums: null });
+	assert.equal(kept(), null);
+	for (const nothing of [{}, [], "x", { rates: {} }, { rates: [], now: { posts: 1 } }]) assert.equal(planSums(nothing), null);
 });
 
 const order = (blocks: PageBlock[], ...ids: string[]) => {

@@ -1,5 +1,6 @@
 /** The browser's side of /api/plan/<name>, /api/pipeline-plan and /api/plans. Each call throws when the answer is not a good one. */
 import { guestSignInHref } from "@/lib/editor/session";
+import type { PlanSums } from "./estimate";
 import type { MyPlans } from "./my-plans";
 import type { Answer, Approvers, PipelinePlan, PlanLink, PlanLinkProblem, Said } from "./plan-items";
 import type { PlanStage } from "./plan-stage";
@@ -41,6 +42,8 @@ export interface PlanChange {
 	stage?: PlanStage | null;
 	/** Ids of the offers it leaves out. */
 	hide?: string[];
+	/** What its calculator starts from in place of the usual; null: the usual again. */
+	sums?: PlanSums | null;
 	/** The product they paid for outside this site; null: none. */
 	paid?: string | null;
 	/** Where the page is from then on: /plan/<name>. */

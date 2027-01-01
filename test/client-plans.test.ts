@@ -1123,6 +1123,7 @@ test("the sum behind the estimate is told in posts a day or a week, places, and 
 test("the calculator opens with the ways of the plan's goals, else those with a price", () => {
 	const free = Object.fromEntries(WAYS.flatMap((w) => WAY_RATES[w].rates.map((r) => [r, 0]))) as unknown as EstimateInput;
 	assert.deepEqual(firstWays(["sell-products", "monetize-social"], free), ["products", "views", "newsletter"]);
+	assert.deepEqual(firstWays(["grow-following", "get-leads"], { ...free, perLead: 20 }), ["services"], "who wants leads sells to them");
 	assert.deepEqual(firstWays(["grow-following"], { ...free, perLead: 20 }), ["leads"]);
 	assert.deepEqual([firstWays([], free), firstWays([], INPUT)], [["services"], [...WAYS]]);
 });
