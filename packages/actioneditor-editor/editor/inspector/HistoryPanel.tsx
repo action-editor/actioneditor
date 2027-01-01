@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback } from "react";
+import React, { useState, useEffect, useCallback, useMemo } from "react";
 import { useTranslations } from "use-intl";
 import { translateKnownEnglish } from "@/lib/i18n/page-text";
 import {
@@ -52,6 +52,12 @@ export const HistoryPanel: React.FC = () => {
   const [isCreatingSnapshot, setIsCreatingSnapshot] = useState(false);
   const [jumping, setJumping] = useState(false);
   const [originMenuIndex, setOriginMenuIndex] = useState<number | null>(null);
+  /** The steps that are several changes. */
+  const grouped = useMemo(() => {
+    const [once, more] = [new Set<string>(), new Set<string>()];
+    for (const { groupId } of timeline) if (groupId) (once.has(groupId) ? more : once).add(groupId);
+    return more;
+  }, [timeline]);
 
   useEffect(() => {
     const refresh = () => {
@@ -406,7 +412,7 @@ export const HistoryPanel: React.FC = () => {
                       {formatTime(item.timestamp)}
                     </p>
                   </div>
-                  {item.groupId && (
+                  {item.groupId && grouped.has(item.groupId) && (
                     <span className="px-1 py-0.5 bg-background-tertiary rounded text-8px text-text-muted">
                       {t("grouped")}
                     </span>

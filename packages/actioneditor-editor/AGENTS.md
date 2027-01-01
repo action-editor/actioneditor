@@ -17,7 +17,7 @@ This folder is the in-browser video editor's React UI: the editor shell, the tim
 ## Layout
 
 - `editor/` — every screen part. Subfolders: `timeline/` (lanes, clips, keyframes, ruler), `inspector/` (one section per clip property), `preview/`, `generate/` (merge rows, bulk generate), `ai-director/` (chat panel), `motion/`, `settings/`, `tour/`, `product-lab/`, `dialogs/`, `browser-i2v/`.
-- `stores/` — zustand stores. `project-store/` holds the project store's state and its slices, and `project/` its types and helpers; `history-*.ts` and `engine-history.ts` are undo; `engine-clip-sideband.ts` and `graphics-sideband.ts` keep side-band records in step with deletes.
+- `stores/` — zustand stores. `project-store/` holds the project store's state and its slices, and `project/` its types and helpers; `history-*.ts` and `engine-history.ts` are undo (one call of an editor tool is one step: `services/undo-step.ts`); `engine-clip-sideband.ts` and `graphics-sideband.ts` keep side-band records in step with deletes.
 - `bridges/` — store-to-engine adapters (playback, media, render, effects, transitions, text, graphics, audio).
 - `services/` — autosave (`auto-save.ts`), editor sessions (`editor-session-*.ts`), guest storage (`local-*.ts`), browser AI jobs (`browser-*`), export prep.
 - `hooks/` — React hooks (keyboard shortcuts, responsive layout, project recovery).

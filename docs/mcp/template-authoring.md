@@ -433,8 +433,10 @@ editor_history            → one op per call, via `op`:
 Your edits and the user's are recorded identically, so `list` is the honest answer
 to "what changed?" — including edits made in the tab while you were working. Each
 row carries a timestamp, a description, whether it is still applied, and which one
-is the current position. Two things to know when reading it:
+is the current position. Three things to know when reading it:
 
+- **One call is one step**, whatever it changes and however soon the next call comes.
+  Only what takes a while (a file, a narration, an AI job) can be several.
 - **A grouped edit is one entry.** `editor_auto_edit { op: "cutSilence" }` may touch
   forty clips and still counts as a single `steps`, labelled "Cut silence".
 - **`source: "clip"`** marks an edit to something that lives in an engine rather

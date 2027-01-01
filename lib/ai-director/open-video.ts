@@ -10,6 +10,7 @@
 
 import { visibleEditorOpen } from "@/lib/mcp/visible-editor";
 import { heldEditorSession, isSessionProjectReady } from "@/packages/actioneditor-editor/services/editor-session-realm";
+import { CHANGED_AT_ONCE, openUndoStep } from "@/packages/actioneditor-editor/services/undo-step";
 import { ARTIFACT_EXTRA_TOOLS } from "./artifact-tools";
 import { captionsToLook } from "./captions-there";
 import { type DirectorClipFile, formatDirectorClipFiles } from "./clip-sources";
@@ -46,34 +47,34 @@ export async function soundFiles(): Promise<ReadonlyMap<string, string>> {
 	return new Map(heard.flatMap(({ id, mediaId }) => ((name) => (name ? [[id, name.slice(0, 40)] as const] : []))(getMediaItem(mediaId)?.name)));
 }
 
-/** What changes the open video at once. A clip that is made first, or a video that is opened, has its own step. */
-const CHANGED_AT_ONCE = /^editor_(?:set_|edit_|captions_io$|animate_text$|add_(?:text|shape|svg|marker|track)$)/;
-
-/** The editor keeps its edits on two undo stacks, in order by the millisecond: of two in the same one, undo took the wrong one first. */
-const theNextMillisecond = () => new Promise((resolve) => setTimeout(resolve, 2));
-
 export interface UndoStep {
 	before(tool: string): Promise<void>;
 	after(tool: string): Promise<void>;
 	end(): void;
 }
 
-/** The two undo stacks, and what was put on them last. */
+/** The two undo stacks, and what was put on them last: by the person too, whose last change may still be under way. */
 async function undoStacks() {
-	const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+	const { commitPendingClipHistory, useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+	commitPendingClipHistory();
 	const { actionHistory, clipUndoStack } = useProjectStore.getState();
 	const [action, edit] = [actionHistory.peekUndo(), clipUndoStack.at(-1)];
 	return { actionHistory, last: action && edit ? (edit.timestamp > action.timestamp ? edit : action) : (action ?? edit) };
 }
 
-/** The changes of one message are one step to take back: "undo" gave one of three muted clips its sound again. */
+/**
+ * The changes of one message are one step to take back: "undo" gave one of three muted clips its sound again. The model
+ * thinks between two of them, for a minute on a slow computer. What the person changes meanwhile is their own step, and
+ * the rest of the message another one.
+ */
 export function oneUndoStep(): UndoStep {
-	let close: (() => void) | undefined;
-	/** What was there before a tool that takes a while (music is uploaded first), and the group it made. The person may edit in the meantime. */
+	let open: ReturnType<typeof openUndoStep> | undefined;
+	/** What was there before a tool that takes a while (music is uploaded first), and the message's step so far. */
 	let [earlier, made]: Array<string | undefined> = [];
 	const end = () => {
-		close?.();
-		close = undefined;
+		made = open?.group ?? made;
+		open?.end();
+		open = undefined;
 	};
 	return {
 		before: async (tool) => {
@@ -82,15 +83,13 @@ export function oneUndoStep(): UndoStep {
 				earlier = (await undoStacks()).last?.groupId;
 				return;
 			}
-			await theNextMillisecond();
-			if (close) return;
+			if (open) return;
 			const { actionHistory, last } = await undoStacks();
 			// "Replace the music": the old one goes in the step that the new one came in.
-			actionHistory.beginGroup(undefined, made && last?.groupId === made ? made : undefined);
-			close = () => actionHistory.endGroup();
+			open = openUndoStep(actionHistory, made && last?.groupId === made ? made : undefined);
 		},
 		after: async (tool) => {
-			if (CHANGED_AT_ONCE.test(tool)) return;
+			if (CHANGED_AT_ONCE.test(tool)) return end();
 			const group = (await undoStacks()).last?.groupId;
 			made = group === earlier ? undefined : group;
 		},

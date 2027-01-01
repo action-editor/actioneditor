@@ -88,6 +88,7 @@ import {
 	siteDidNotAnswer,
 	withLeaseFence,
 } from "./mcp-relay-lease";
+import { ownUndoSteps } from "./undo-step";
 
 export type McpProgress = (p: {
 	phase?: string;
@@ -224,7 +225,7 @@ let defaultHandlersLoaded = false;
  * ideas in the plan.
  */
 function registerDefaultHandlers(map: Record<string, McpRelayHandler>): void {
-	registerMcpRelayHandlers(Object.fromEntries(Object.entries(map).filter(([name]) => !handlers.has(name))));
+	registerMcpRelayHandlers(ownUndoSteps(Object.entries(map).filter(([name]) => !handlers.has(name))));
 	defaultHandlersLoaded = true;
 }
 

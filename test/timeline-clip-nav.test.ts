@@ -351,6 +351,16 @@ test("an assistant's edits are one summary, a group counted once", () => {
 	);
 });
 
+test("a step is named after what was made, not after the new row it needed", () => {
+	const title = { groupId: "g1", kind: "text", source: "clip", description: "Create text clip" } as const;
+	const row = { groupId: "g1", kind: "track/add", description: "Add text track" } as const;
+	assert.deepEqual(stepsSince([step(0, row), step(1, { ...title, isCurrent: true })], 0).map(historyStepName), ["Create text clip"]);
+	assert.equal(nextHistoryStep([step(0, row), step(1, { ...title, isCurrent: true })], "undo")?.index, 1);
+	assert.equal(nextHistoryStep([step(0, { ...row, applied: false }), step(1, { ...title, applied: false })], "redo")?.index, 1);
+	// A new row and nothing else.
+	assert.deepEqual(stepsSince([step(0, { ...row, isCurrent: true })], 0).map(historyStepName), ["Add track"]);
+});
+
 test("a caption file, SRT or WebVTT, is read into cues and written as SRT later by the drop's time", () => {
 	assert.ok(isCaptionFileName("talk.SRT"));
 	assert.ok(isCaptionFileName("talk.vtt"));

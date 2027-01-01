@@ -77,9 +77,9 @@ const shown = () => ({
 
 declare global {
 	interface Window {
-		__pageTools: { open: typeof open; footage: typeof footage; mount: typeof mount; unmount: () => void; settings: typeof settings; shortcutsRun: string[]; shown: typeof shown; undo: () => Promise<unknown> };
+		__pageTools: { open: typeof open; footage: typeof footage; mount: typeof mount; unmount: () => void; settings: typeof settings; shortcutsRun: string[]; shown: typeof shown; undo: () => Promise<unknown>; redo: () => Promise<unknown> };
 		actionEditorTools: import("../../lib/agent-bridge/page-tools").PageTools;
 	}
 }
 
-window.__pageTools = { open, footage, mount, unmount: () => root?.unmount(), settings, shortcutsRun, shown, undo: async () => store().undo() };
+window.__pageTools = { open, footage, mount, unmount: () => root?.unmount(), settings, shortcutsRun, shown, undo: async () => store().undo(), redo: async () => store().redo() };

@@ -74,6 +74,39 @@ test("the person allows it once, and several changes are made in one script", as
 	expect((await shown(page)).texts).toHaveLength(2);
 });
 
+test("every step of a script is one to take back, however fast they follow each other", async ({ page }) => {
+	const { title } = await load(page);
+	const clips = async () => (await page.evaluate(() => window.actionEditorTools.video())).clips;
+	const seen = [await clips()];
+	const script = page.evaluate(
+		async (id) => {
+			const after = [];
+			for (const [tool, fields] of [
+				["editor_add_text", { text: "Big sale", start: 1, duration: 3, color: "#ffcc00", y: 0.3, animation: "fade" }],
+				["editor_add_shape", { shape: "star", start: 1, duration: 3, x: 0.3 }],
+				["editor_set_text", { clipId: id, text: "Ends Sunday", fontSize: 90 }],
+				["editor_set_props", { clipId: id, y: 0.2 }],
+			] as Array<[string, Record<string, unknown>]>) {
+				const answer = await window.actionEditorTools.run(tool, fields);
+				if (!answer.ok) throw new Error(JSON.stringify(answer));
+				after.push((await window.actionEditorTools.video()).clips);
+			}
+			return after;
+		},
+		title,
+	);
+	await page.getByRole("button", { name: "Allow" }).click();
+	seen.push(...(await script));
+	for (const was of seen.slice(0, -1).reverse()) {
+		await page.evaluate(() => window.__pageTools.undo());
+		expect(await clips()).toEqual(was);
+	}
+	for (const was of seen.slice(1)) {
+		await page.evaluate(() => window.__pageTools.redo());
+		expect(await clips()).toEqual(was);
+	}
+});
+
 test("Not now, by the button or Escape, changes nothing", async ({ page }) => {
 	const { title } = await load(page);
 	const before = await shown(page);

@@ -265,6 +265,15 @@ export class ActionHistory {
   }
 
   /**
+   * What comes next is a step of its own, however soon it comes. Quick actions of
+   * one kind are taken for one gesture, such as dropping several files; the calls
+   * of an AI's tools come as quickly, and each of them is a gesture.
+   */
+  startNewStep(): void {
+    this.lastActionTime = 0;
+  }
+
+  /**
    * Called just before the outermost open group closes, with the group still
    * current, so pending edits can be committed into it.
    */

@@ -8,20 +8,26 @@ import { libraryTextText, pageLocale, translateKnownEnglish } from "@/lib/i18n/p
 import type { HistoryTimelineEntry } from "../../stores/history-order";
 
 /**
- * The entry the next undo (the newest applied one) or redo (the oldest undone
- * one) acts on. Undo and redo walk the list in index order, groups included.
+ * What a step of several changes is named after: the first of them, but not the
+ * new row that it needed ("Create text clip" and not "Add track").
+ */
+function named(entries: readonly HistoryTimelineEntry[], entry: HistoryTimelineEntry): HistoryTimelineEntry {
+	if (!entry.groupId) return entry;
+	return entries.find((e) => e.groupId === entry.groupId && e.kind !== "track/add") ?? entry;
+}
+
+/**
+ * The entry that names what the next undo (the newest applied one) or redo (the
+ * oldest undone one) acts on. Undo and redo walk the list in index order, groups
+ * included.
  */
 export function nextHistoryStep(
 	entries: readonly HistoryTimelineEntry[],
 	direction: "undo" | "redo",
 ): HistoryTimelineEntry | null {
-	if (direction === "undo") return entries.find((e) => e.isCurrent) ?? null;
-	let first: HistoryTimelineEntry | null = null;
-	for (const e of entries) {
-		if (e.applied || e.source === "lineage") continue;
-		if (!first || e.index < first.index) first = e;
-	}
-	return first;
+	const undone = entries.filter((e) => !e.applied && e.source !== "lineage").sort((a, b) => a.index - b.index);
+	const step = direction === "undo" ? entries.find((e) => e.isCurrent) : undone[0];
+	return step ? named(entries, step) : null;
 }
 
 /**
@@ -72,7 +78,7 @@ const NAMED = 3;
 /**
  * The changes a job made: the History panel's rows recorded since it started,
  * one per group, so each is what one undo takes back ("Add 3 clips" is one
- * change, and so are like edits under 100 ms apart, which ActionHistory joins).
+ * change, and so is what one call of a tool did: services/undo-step.ts).
  */
 export function stepsSince(entries: readonly HistoryTimelineEntry[], since: number): HistoryTimelineEntry[] {
 	const seen = new Set<string>();
@@ -83,7 +89,7 @@ export function stepsSince(entries: readonly HistoryTimelineEntry[], since: numb
 			if (seen.has(e.groupId)) continue;
 			seen.add(e.groupId);
 		}
-		out.push(e);
+		out.push(named(entries, e));
 	}
 	return out;
 }
