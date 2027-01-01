@@ -49,7 +49,7 @@ import { HOOK_BODY_PAYOFF_ID, savedRecipesFromSetting } from "./style-recipes";
 import type { ClipLink } from "@/lib/clip/links/types";
 import type { VisionOverview } from "@/lib/source/vision/details-shape";
 import { claimStrengthDirectiveFromAgent, normalizeClaimStrength } from "../pipeline/agent/claim-strength";
-import { deckSeconds, ensureCtaSlide, trimDeckToTarget } from "./deck-length";
+import { deckSeconds, ensureCtaSlide, longerTarget, trimDeckToTarget } from "./deck-length";
 import { type DirectorClipFile, directorMediaKind } from "./clip-sources";
 import type { DirectorAskKind } from "./choice-prompts";
 import {
@@ -1256,7 +1256,8 @@ async function continueStoryboard(
 	const args: Record<string, unknown> = { ...draft, slides: applied.slides };
 	// With a slide more the plan is longer, as from the card's own button (`withNewSlide`).
 	if (applied.slides.length > slides.length && typeof draft.targetSeconds === "number") {
-		args.targetSeconds = Math.max(draft.targetSeconds, storyboardCardFromArgs(args).estimatedSeconds);
+		const before = storyboardCardFromArgs(draft);
+		args.targetSeconds = longerTarget(before, storyboardCardFromArgs(args).estimatedSeconds - before.estimatedSeconds);
 	}
 	return propose(opts, args, transcript, { fresh: false, lead });
 }

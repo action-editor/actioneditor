@@ -62,19 +62,26 @@ export function trimDeckToTarget(
 	return { slides: next, removedSeconds: Math.max(0, Math.round(before - total)), changed: [...changed] };
 }
 
+type PlanLength = { targetSeconds: number; estimatedSeconds: number };
+
+/** The seconds of a plan that are built: one whose script takes longer than was asked for is cut to that. */
+const builtSeconds = (plan: PlanLength): number => Math.min(plan.targetSeconds, plan.estimatedSeconds);
+
 /**
- * One more slide at the end of the plan on its card: empty, and the plan as much
- * longer as its slides are on average. Kept to its old length, Build would cut
- * what the voice says on the others.
+ * The length a plan is kept to with `more` seconds in it. Kept to its old one,
+ * Build would cut what the voice says on the other slides. They go on top of
+ * what is built and not of the whole script, or a slide more would turn the
+ * twenty seconds somebody asked for into a minute.
  */
-export function withNewSlide(plan: { slides: SlidePlanItem[]; targetSeconds: number; estimatedSeconds: number }): {
-	slides: SlidePlanItem[];
-	targetSeconds: number;
-} {
-	const count = plan.slides.length;
+export function longerTarget(plan: PlanLength, more: number): number {
+	return Math.max(plan.targetSeconds, Math.round(builtSeconds(plan) + more));
+}
+
+/** One more slide at the end of the plan on its card: empty, and the plan as much longer as its slides are on average. */
+export function withNewSlide(plan: PlanLength & { slides: SlidePlanItem[] }): { slides: SlidePlanItem[]; targetSeconds: number } {
 	return {
 		slides: [...plan.slides, { format: "bullets", title: "", lines: [] }],
-		targetSeconds: Math.max(plan.targetSeconds, Math.round((plan.estimatedSeconds * (count + 1)) / Math.max(1, count))),
+		targetSeconds: longerTarget(plan, builtSeconds(plan) / Math.max(1, plan.slides.length)),
 	};
 }
 

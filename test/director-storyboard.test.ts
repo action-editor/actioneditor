@@ -727,20 +727,23 @@ test("the card is read from slide_plan args and described without a model", () =
 	assert.match(prompt, /USER: swap slides 2 and 3/);
 });
 
-/** A plan of four slides with a voice that explains each, and one more as the card's button adds it. */
-function withOneMore() {
-	const slides = ["Hook", "Prices", "Hours", "Where"].map((title) => ({ format: "bullets", title, lines: [title], spoken: `${"word ".repeat(12)}.` }));
+/** A plan of four slides with a voice that explains each in so many words, and one more as the card's button adds it. */
+function withOneMore(words = 12) {
+	const slides = ["Hook", "Prices", "Hours", "Where"].map((title) => ({ format: "bullets", title, lines: [title], spoken: `${"word ".repeat(words)}.` }));
 	const args: Record<string, unknown> = { name: "Our shop", slides, narration: "explain", targetSeconds: 20 };
 	const card = storyboardCardFromArgs(args);
 	return { card, more: { ...args, ...withNewSlide(card) } as Record<string, unknown> & { slides: SlidePlanItem[] } };
 }
 
 test("a slide added on the card has its place from the start, and nothing is built or made for the plan until something is on it", async () => {
-	const { card, more } = withOneMore();
+	const { more } = withOneMore();
 	const now = storyboardCardFromArgs(more);
 	assert.deepEqual(now.slides.map((s) => s.title), ["Hook", "Prices", "Hours", "Where", ""]);
 	assert.deepEqual(now.pending, [{ index: 4, reason: "Slide 5 is empty: write something on it, or remove it." }]);
-	assert.equal(now.targetSeconds, Math.max(20, Math.round((card.estimatedSeconds * 5) / 4)), "as much longer as a slide is");
+	assert.equal(now.targetSeconds, 25, "as much longer as a slide is");
+	const long = withOneMore(40);
+	assert.ok(long.card.estimatedSeconds > 60);
+	assert.equal(long.more.targetSeconds, 25, "also when the voice says more than fits, and is cut to what was asked for");
 	assert.match(describeStoryboardReply(now, { fresh: false }), / Before it can build: Slide 5 is empty: write something on it, or remove it\. Change/);
 
 	// Said before the AI picture of another slide is made, in words that say all of it.
@@ -801,7 +804,13 @@ test("slides asked for in the chat make the plan longer as well, and only the on
 		assert.equal(longer.said, "Added a slide at the end.");
 		assert.equal(longer.card.targetSeconds, longer.card.estimatedSeconds);
 		assert.equal(longer.draft?.targetSeconds, longer.card.estimatedSeconds);
-		assert.ok(longer.card.estimatedSeconds > storyboardCardFromArgs(four).estimatedSeconds + 10);
+		const added = longer.card.estimatedSeconds - storyboardCardFromArgs(four).estimatedSeconds;
+		assert.ok(added > 10);
+
+		// The voice says more than fits in the length asked for: that is kept, with the new slide on top.
+		const { card: tooLong } = withOneMore(40);
+		const kept = await ask({ ...plan, targetSeconds: 20, slides: tooLong.slides });
+		assert.deepEqual([kept.card.slides.length, kept.card.targetSeconds, kept.draft?.targetSeconds], [5, 20 + added, 20 + added]);
 
 		const full = { ...plan, slides: Array.from({ length: MAX_SLIDES }, () => slides[0]) };
 		const same = await ask(full);
