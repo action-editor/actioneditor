@@ -4,6 +4,7 @@
  */
 import type { WebAnswer, WebQuestion } from "@/integrations/anthropic";
 import { PROFILE_PLATFORMS, readTypedAccount } from "@/lib/social/typed-accounts";
+import { plainText, wordCount } from "@/lib/text/words";
 import { cutText } from "@/lib/util/cut-text";
 
 /** Asks Claude one question on somebody's key: the site's (lib/site-ai), or a person's own (askWebForUser). */
@@ -66,6 +67,12 @@ export function pageKey(url: string): string {
 export function pagesSeen(seen: readonly string[]): (url: string) => boolean {
 	const pages = new Set(seen.map(plain));
 	return (url) => /^https?:\/\//.test(url) && pages.has(plain(url));
+}
+
+/** Pure: whether these words stand one after the other in what can be read of that page here, or in its address, which often spells out a thread's title. Fewer than four may stand on any page. */
+export function saysThere(said: WebAnswer["said"], url: string, words: string): boolean {
+	const [page, those] = [pageKey(url), plainText(words)];
+	return wordCount(those) >= 4 && [...said].some(([at, text]) => pageKey(at) === page && [at, text].some((s) => plainText(s).includes(those)));
 }
 
 /** Pure: the rows without those past the first `max` that rest on one page. `free`: a page any number may rest on. */

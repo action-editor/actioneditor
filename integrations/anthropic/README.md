@@ -97,7 +97,8 @@ A failed request body is `{ "type": "error", "error": { "type", "message" } }`.
   for a plan of theirs (`askWebForUser`). A paused turn is sent back up to twice. A content plan asks for a
   longer answer, gives each request four minutes and opens pages as they are now (`fresh`: without it
   Anthropic may give a copy it kept). `opened` in the answer is what was read, `seen` also what a search gave,
-  which can be old. What Claude has read is cached between its steps (`cache_control`), at a tenth of the price or less. `searchOnly` keeps the search to some sites; when Anthropic refuses some of them, the question is asked again without the ones it names. No refusal fallback model: a refusal is a failed lookup.
+  which can be old, and `said` what can be read here of each: its title and, once opened, its text (a search's own
+  text of a page is sealed, a PDF comes as its file). What Claude has read is cached between its steps (`cache_control`), at a tenth of the price or less. `searchOnly` keeps the search to some sites; when Anthropic refuses some of them, the question is asked again without the ones it names. No refusal fallback model: a refusal is a failed lookup.
 - `api.ts`: what every request shares.
 - `manifest.ts`: the inventory.
 

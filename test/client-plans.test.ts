@@ -7,10 +7,12 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { createTranslator } from "use-intl";
 import { GET as getResearch } from "../app/api/plan/[planId]/research/route";
+import { askTheWeb } from "../integrations/anthropic/web-research";
 import { AccessInputError, checkProductShape } from "../lib/access/types";
 import { ResearchRefused } from "../lib/business/client";
 import { addressesIn, type ClientReport, type ClientStep, HELPS, helpFor, needsDirection, pageSteerId, planOfPage, type ResearchState, stepsFor, usualViews } from "../lib/business/client-plan";
 import { changeResearch, claudeFor, freshenReport, ideasOnPage, keepPosts, planNews, planPackages, researchState, runResearchStep, shownResearch, sortAddresses, startFromProfiles } from "../lib/business/client-plan-store";
+import { saysThere } from "../lib/business/answers";
 import { mixed } from "../lib/business/questions";
 import { addToPlan, makeResearch } from "../lib/business/run-research";
 import { planSteerId } from "../lib/business/plan";
@@ -441,9 +443,16 @@ test("a plan made before gets the ways to use the app beside what is in it, whic
 
 const FORUM = "https://forum.example/first-homes";
 /** A video that answers what people ask on a page, as Claude says it. */
-const asks = (question: string, url = FORUM, more: Record<string, unknown> = {}) => ({ question, where: "First Homes Forum", url, opening: `“${question} Here is how.”`, style: "Talk to camera", format: "pov", platform: "instagram", why: "It comes up again and again.", facts: "A survey takes a week.", ...more });
-/** Its answer. `seen`: the pages its searches gave; `opened`: those it read. */
-const answers = (ideas: unknown[], seen: string[] = [FORUM], opened: string[] = []) => ({ ...says({}), content: [{ type: "web_search_tool_result", content: seen.map((url) => ({ url })) }, ...opened.map((url) => ({ type: "web_fetch_tool_result", content: { url } })), ...says({ ideas }).content] });
+const asks = (question: string, url = FORUM, more: Record<string, unknown> = {}) => ({ url, words: question, question, where: "First Homes Forum", opening: `“${question} Here is how.”`, style: "Talk to camera", format: "pov", platform: "instagram", why: "It comes up again and again.", facts: "A survey takes a week.", ...more });
+/** Its answer. `found`: the pages its searches gave, with their titles; `opened`: those it read, with their text. */
+const answers = (ideas: unknown[], found: Record<string, string> = { [FORUM]: "What does a survey cost? | First Homes" }, opened: Record<string, string> = {}) => ({
+	...says({}),
+	content: [
+		{ type: "web_search_tool_result", content: Object.entries(found).map(([url, title]) => ({ type: "web_search_result", url, title, encrypted_content: "c2VhbGVk", page_age: "May 2, 2026" })) },
+		...Object.entries(opened).map(([url, data]) => ({ type: "web_fetch_tool_result", content: { type: "web_fetch_result", url, content: { type: "document", title: "First Homes", source: { type: "text", media_type: "text/plain", data } } } })),
+		...says({ ideas }).content,
+	],
+});
 
 test("what people ask becomes ideas among the plan's own, once, each from a page Claude saw, and nothing else in it changes", async () => {
 	const db = world({ free_plans_on: true });
@@ -462,12 +471,14 @@ test("what people ask becomes ideas among the plan's own, once, each from a page
 		asks("What does a survey cost?", `${FORUM}/2`),
 		asks("Is a fixer worth it?", FORUM, { where: "", facts: "" }),
 		asks("A third from one page"),
+		// Asked on the second page, and said to be on the third.
+		asks("Is a fixer worth it at all?", `${FORUM}/3`, { opening: "Fixers, honestly.", why: "Many on this forum ask it.", words: "can i buy with 5% down" }),
 	];
 	sent = [];
 	reply = () => {
 		// Corrected while Claude looks: that is what is kept.
 		(plan(db).report as ClientReport).audience = "people who move";
-		return answers(said, [FORUM, `${FORUM}/2`, "https://www.homes.com/club"], [FORUM]);
+		return answers(said, { [FORUM]: "First Homes", [`${FORUM}/2`]: "Can I buy with 5% down?", [`${FORUM}/3`]: "Hello from a new member", "https://www.homes.com/club": "On their own page" }, { [FORUM]: "Welcome.\n\nWhat does a survey cost? We have no idea.\nIs a fixer **worth it**?" });
 	};
 	const offered = async (who = MAKER) => {
 		const { adds, addsFree } = await researchState(db.client, who, OWN_PAGE);
@@ -494,6 +505,7 @@ test("what people ask becomes ideas among the plan's own, once, each from a page
 		{ ...idea, opening: "What does a survey cost? Here is how.", platform: "", why: "214 people answered.", sourceUrl: FORUM, asked: { question: "What does a survey cost?", where: "First Homes Forum" } },
 		{ ...idea, opening: "Can I buy with 5% down? Here is how.", why: "", sourceUrl: `${FORUM}/2`, asked: { question: "Can I buy with 5% down?", where: "First Homes Forum" } },
 		{ ...bare, opening: "Is a fixer worth it? Here is how.", why: "It comes up again and again.", sourceUrl: FORUM, asked: { question: "Is a fixer worth it?", where: "forum.example" } },
+		{ ...idea, opening: "Fixers, honestly.", why: "", sourceUrl: "" },
 	]);
 	// They are ideas like the others, on the page and for whoever votes on them or makes their videos.
 	assert.deepEqual((await ideasOnPage(db.client, OWN_PAGE)).map((i) => i.opening), ideas.map((i) => i.opening));
@@ -526,6 +538,28 @@ test("what people ask becomes ideas among the plan's own, once, each from a page
 	await saveOwnKey(db.client, OTHER, "anthropic", KEY);
 	await run(db, OTHER, "questions", "English", OTHERS_PAGE);
 	assert.deepEqual(sent.map((s) => s.key), [KEY]);
+});
+
+test("what people ask is told with its page only where that page's title, address or opened text says it, word for word", async () => {
+	// As Anthropic gives pages: a search's own text of one is sealed, and a PDF comes as its file.
+	const found = [
+		{ type: "web_search_result", url: "https://forum.example/t/1", title: "Mes semis s’étiolent : pourquoi ? - Le forum", encrypted_content: "V2h5IGFyZSBteSBzZWVkbGluZ3MgbGVnZ3k" },
+		{ type: "web_search_result", url: "http://www.forum.example/t/2/", title: "LVL 1 member" },
+		{ type: "web_search_result", url: "https://forum.example/t/4", title: "苗が徒長するのはなぜですか？" },
+		// A search often gives the site's name alone for a title, and the thread's own in the address.
+		{ type: "web_search_result", url: "https://forum.example/t/5-how-much-light-do-seedlings-need", title: "forum.example" },
+	];
+	const file = { type: "web_fetch_result", url: "https://forum.example/t/3", content: { type: "document", source: { type: "base64", media_type: "application/pdf", data: "why are my seedlings leggy" } } };
+	const page = { type: "web_fetch_result", url: "https://forum.example/t/2", content: { type: "document", title: "LVL 1 member", source: { type: "text", media_type: "text/plain", data: "Hi all!\n\nWhy are my seed-\nlings *so* leggy??  Can’t find out." } } };
+	reply = () => ({ ...says({}), content: [{ type: "web_search_tool_result", content: found }, ...[file, page].map((content) => ({ type: "web_fetch_tool_result", content })), { type: "web_fetch_tool_result", content: { type: "web_fetch_tool_result_error", error_code: "url_not_accessible" } }, ...says({}).content] });
+	const { said } = await askTheWeb(KEY, "claude-opus-9", { system: "", prompt: "", schema: {}, maxFetches: 3, maxSearches: 1 }, () => {});
+	const at = (n: number | string, words: string) => saysThere(said, `https://forum.example/t/${n}`, words);
+	assert.deepEqual([at(1, "mes semis s'étiolent: pourquoi"), at(2, "WHY are my seed-lings so leggy?"), at(2, "leggy? Can't find out"), at(4, "徒長するのはなぜですか"), ...["How much light do seedlings need?", "how-much-light-do-seedlings-need"].map((words) => at("5-how-much-light-do-seedlings-need", words))], [true, true, true, true, true, true]);
+	assert.deepEqual(
+		// Of another page, sealed, a file's, in other words, and too few to say anything.
+		[at(4, "Why are my seed-lings so leggy?"), at(1, "Why are my seedlings leggy"), at(3, "why are my seedlings leggy"), at(2, "Why do my seedlings get leggy?"), at(2, "LVL 1 member"), at(2, ""), at(9, "why are my seed-lings")],
+		[false, false, false, false, false, false, false],
+	);
 });
 
 test("the ideas from what people ask stand between the plan's own, so the first few on a page hold one", () => {

@@ -66,7 +66,7 @@ function claude(...answers: unknown[]) {
 		if (!answers.length) throw new Error("asked once too often");
 		const json = answers.shift();
 		if (json instanceof Error) throw json;
-		return { json, seen: [], opened: [] };
+		return { json, seen: [], opened: [], said: new Map() };
 	};
 	return { ask, asked };
 }

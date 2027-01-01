@@ -33,6 +33,8 @@ export interface WebAnswer {
 	seen: string[];
 	/** The ones a fetch read. What a search gave may be from long ago. */
 	opened: string[];
+	/** What can be read here of each page, by its address: its title and, of one a fetch read, its text. A search's text of a page is sealed, and a PDF comes as its file. */
+	said: Map<string, string>;
 }
 
 export interface WebUsage {
@@ -42,6 +44,8 @@ export interface WebUsage {
 }
 
 type Block = { type?: string; text?: string; content?: unknown };
+/** One page of a search's list, or the one a fetch read. */
+type Page = { url?: unknown; title?: unknown; content?: { title?: unknown; source?: { type?: unknown; data?: unknown } } };
 type Reply = {
 	content?: Block[];
 	stop_reason?: string;
@@ -64,6 +68,7 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 	let tools = toolsFor(sites);
 	const seen = new Set<string>();
 	const opened = new Set<string>();
+	const said = new Map<string, string>();
 	for (let i = 0; i < MAX_REQUESTS; i++) {
 		const send = async () => (await providerRequest({
 			label: LABEL,
@@ -104,10 +109,13 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 		const content = Array.isArray(reply.content) ? reply.content : [];
 		for (const block of content) {
 			if (block.type !== "web_search_tool_result" && block.type !== "web_fetch_tool_result") continue;
-			for (const result of [block.content].flat() as Array<{ url?: unknown } | null>) {
+			for (const result of [block.content].flat() as Array<Page | null>) {
 				if (typeof result?.url !== "string") continue;
 				seen.add(result.url);
 				if (block.type === "web_fetch_tool_result") opened.add(result.url);
+				const { title, content: page } = result;
+				const shown = [said.get(result.url), title, page?.title, page?.source?.type === "text" ? page.source.data : ""];
+				said.set(result.url, shown.filter((s) => typeof s === "string" && s !== "").join("\n"));
 			}
 		}
 		if (reply.stop_reason === "pause_turn") {
@@ -121,7 +129,7 @@ export async function askTheWeb(key: string, model: string, ask: WebQuestion, on
 		const last = content.findLastIndex((b) => b.type !== "text" && b.type !== "thinking");
 		const text = content.slice(last + 1).map((b) => (b.type === "text" ? (b.text ?? "") : "")).join("");
 		try {
-			return { json: JSON.parse(text), seen: [...seen], opened: [...opened] };
+			return { json: JSON.parse(text), seen: [...seen], opened: [...opened], said };
 		} catch {
 			throw new OwnKeyProviderError("unavailable", `${LABEL} sent an answer that could not be read.`, 200);
 		}

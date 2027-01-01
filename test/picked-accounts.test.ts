@@ -109,7 +109,7 @@ test("where only named accounts are known, others are still searched for", async
 	const asked: string[] = [];
 	const claude = async ({ prompt }: WebQuestion) => {
 		asked.push(prompt);
-		return { json: { accounts: [], posts: [], working: [] }, seen: [], opened: [] };
+		return { json: { accounts: [], posts: [], working: [] }, seen: [], opened: [], said: new Map() };
 	};
 	await findIndustryAccounts(db.client, OWNER, "bakery", "world", false, claude);
 	assert.equal(asked.length, 0, "some are known already");
@@ -122,7 +122,7 @@ test("Claude is told of the named ones first, and to start with them", async () 
 	let prompt = "";
 	const claude = async (q: WebQuestion) => {
 		prompt = q.prompt;
-		return { json: { summary: "Film.", ideas: [{ opening: "Hello" }] }, seen: [], opened: [] };
+		return { json: { summary: "Film.", ideas: [{ opening: "Hello" }] }, seen: [], opened: [], said: new Map() };
 	};
 	const about: Ask = { pages: ["https://cakes.example"], industries: ["bakery"], area: "world", places: [], goals: [], language: "English", ownPosts: [], marketPosts: [], market: [], before: [], study: null };
 	await askForPlan(db.client, claude, about);
