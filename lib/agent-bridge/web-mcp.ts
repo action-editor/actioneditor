@@ -1,10 +1,12 @@
 /**
- * The guest editor's tools offered to an AI agent in the same browser (WebMCP).
+ * The editor's tools offered to an AI agent in the same browser (WebMCP).
  *
  * Where the browser has `document.modelContext`, the page registers the short
  * list of editor tools on it and the browser's own agent can call them. No
  * program to install and nothing of ours in between: the call goes from the
- * browser to this page. A browser without the API gets nothing registered.
+ * browser to this page. A browser without the API gets nothing registered;
+ * there the page has the tools under a name of its own (page-tools.ts, which
+ * also asks the person before the first call, whichever way it came).
  *
  * The API is Chrome's, in an origin trial when this was written (checked
  * 2026-11-21): registerTool(tool, { signal }), where aborting the signal takes

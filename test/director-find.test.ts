@@ -21,6 +21,7 @@ import {
 	mediaSearchOutputOf,
 	runFindTurn,
 } from "../lib/ai-director/look";
+import { mergeLocalLibraryHits, rawToolResult } from "../lib/ai-director/run-mcp-tool";
 import { emptyClipSpec } from "../lib/clip/clip-spec";
 import type { MomentHit } from "../lib/media/search/types";
 
@@ -671,4 +672,15 @@ test("a guest is never asked for a pipeline: the tools use the open one or make 
 test("a guest who picks Built In AI is asked for a free account, not silently switched back", () => {
 	const picker = readFileSync("packages/actioneditor-editor/components/browser-ai/BrowserAiModelPicker.tsx", "utf8");
 	assert.match(picker, /if \(guestDirector && e\.target\.value === BUILTIN_AI_ID\) \{\n\s*requestSignup\("cloud_compute", "cloud"/);
+});
+
+test("a search of an account and of this computer together is whole for an AI app, however long it is", async () => {
+	const found = (provider: string, count: number) => ({ results: [], moments: Array.from({ length: count }, (_, i) => moment({ provider, fileId: `${provider}-${i}`, name: `${provider} ${i}.mp4`, score: 1 - i / 100 })) });
+	const server = { ok: true, summary: "", detail: `media_search: ${JSON.stringify(found("HighLevel", 3))}` };
+	const run = await mergeLocalLibraryHits("media_search", { query: "coffee" }, server, async () => found("Local", 30));
+	assert.ok(run.detail.length < 4000, "the chat's own line of it is a short one");
+	// An AI app reads this, and got a note instead of the moments.
+	assert.equal(mediaSearchOutputOf(rawToolResult(run)).moments.length, 33);
+	const alone = await mergeLocalLibraryHits("media_search", { query: "coffee" }, { ok: false, summary: "No.", detail: "" }, async () => found("Local", 2));
+	assert.deepEqual([alone.ok, mediaSearchOutputOf(rawToolResult(alone)).moments.length], [true, 2]);
 });

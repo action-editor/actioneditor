@@ -93,6 +93,8 @@ For Claude Desktop or Cursor, put the same command in the app's MCP config:
 }
 ```
 
+**An AI in your browser** (Claude in Chrome), with or without an account. Open a video in the editor and ask your AI to change it. It uses the editor's own tools in that tab, after you press **Allow** there, and you can undo what it does. `await actionEditorTools.help()` in the page shows it how.
+
 **An AI on the web** (claude.ai, ChatGPT, Gemini). Sign up free, create a key under **Settings → Connect AI apps** in the editor, then paste this address into your client's connector page:
 
 ```

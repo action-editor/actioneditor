@@ -14,6 +14,7 @@ import {
 	setDirectorModelChoice,
 	subscribeDirectorChoice,
 } from "@/lib/ai-director/model-choice";
+import { pageAgentState, showPageAgentPanel, subscribePageAgent } from "@/lib/agent-bridge/page-tools";
 import { primeOwnKeysHere } from "@/lib/llm/own-keys/here";
 import { OWN_KEY_DIRECTOR_ID } from "@/lib/llm/own-keys/uses";
 import {
@@ -399,17 +400,26 @@ function tones(tone: PickerTone) {
 	};
 }
 
-/** The Director's external models, and what picking one of their options does. */
-function useExternalDirectorModels(on: boolean) {
+/** An AI that works in this tab itself edits with the editor's tools (lib/agent-bridge/page-tools.ts): the option opens its panel. */
+const BROWSER_AGENT = "browser-agent";
+
+/** The Director's external models, and what picking one of their options does. `menu`: in the Director's own menu. */
+function useExternalDirectorModels(on: boolean, menu: boolean) {
 	const tr = useTranslations("aiModels.picker.menu");
 	const tKeys = useTranslations("ownAiKeys.uses");
 	const text = useSyncExternalStore(subscribeDirectorChoice, externalModelsSnapshot, externalModelsServer);
 	const models = useMemo(() => (on ? (JSON.parse(text) as ExternalModel[]) : []), [on, text]);
 	const [busy, setBusy] = useState(false);
+	// Its panel is on the editor's page. Settings, which would cover it, has the same section itself (LocalAgentSection.tsx).
+	const browserAgent = useSyncExternalStore(subscribePageAgent, () => menu && pageAgentState().here, () => false);
 	/** True when the value was one of these options, and is dealt with. */
 	const pick = (value: string): boolean => {
 		if (value === CONNECT_AI) {
 			openKeysFor("anthropic");
+			return true;
+		}
+		if (value === BROWSER_AGENT) {
+			showPageAgentPanel(true);
 			return true;
 		}
 		const chosen = parseExternal(value);
@@ -432,6 +442,7 @@ function useExternalDirectorModels(on: boolean) {
 					</option>
 				))}
 				<option value={CONNECT_AI}>{tr("connectAi")}</option>
+				{browserAgent ? <option value={BROWSER_AGENT}>{tr("browserAgent")}</option> : null}
 			</optgroup>
 		) : null;
 	return { busy, pick, group };
@@ -452,7 +463,7 @@ export const BrowserAiModelPicker: React.FC<BrowserAiModelPickerProps> = ({
 	onPicked,
 }) => {
 	const { models, choice, builtin, ownKey, ownKeyLabel, ready, registered, setChoice } = useBrowserAiModelChoice(scope);
-	const external = useExternalDirectorModels(scope === "director");
+	const external = useExternalDirectorModels(scope === "director", variant === "menu");
 	const { snapshot, probe } = useBrowserAi();
 	const status = useEngineStatus();
 	const t = tones(tone);

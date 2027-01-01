@@ -142,6 +142,8 @@ Supabase (Postgres, Storage)  ·  worker boxes (lib/fleet/ ↔ workers/ai-image-
   decides which lane a job runs in; `lib/browser-ai/` runs work in the tab.
 - **AI clients** reach the same tools through the MCP server (`app/api/mcp`, `lib/mcp/`) or, with
   no account, through the agent bridge (`bridge/`, `lib/agent-bridge/`) into the user's tab.
+  An AI that works in the same browser (Claude in Chrome) finds them on the editor's page, as
+  `window.actionEditorTools` (`lib/agent-bridge/page-tools.ts`); the person allows it there first.
 - **Scheduled work** runs in the upkeep pass, on the traffic that is there anyway: `lib/fleet/scheduled-upkeep.ts` runs one timed job a pass and records each run in `upkeep_runs`. The same seven jobs are listed in `lib/cron/schedule.json` and served by `app/api/cron/*` to run by hand; nothing calls those routes on a timer. RSS feeds are read by their owner's open tab or desktop app, queued when it checks in (`lib/rss/poll.ts` `queueDueFeedPolls`). Our server reads no feed and no website and copies none of their media: a check a person asks for is the same tab job, a website's pages the tab cannot read go to the owner's own Hugging Face machine (`lib/website/own-machine.ts`), and the computer that read them copies the media into the owner's storage.
 
 ## Import rules

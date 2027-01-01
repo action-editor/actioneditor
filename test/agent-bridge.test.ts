@@ -545,7 +545,7 @@ test("a file on This computer is transcribed in the browser, for a guest and for
 });
 
 test("the tab's side makes no request to a server of ours, and everyone is offered the connection behind its switch", () => {
-	for (const file of ["lib/agent-bridge/protocol.ts", "lib/agent-bridge/run-tool.ts", "lib/agent-bridge/local-link.ts", "lib/agent-bridge/bridge-core.ts"]) {
+	for (const file of ["lib/agent-bridge/protocol.ts", "lib/agent-bridge/run-tool.ts", "lib/agent-bridge/local-link.ts", "lib/agent-bridge/bridge-core.ts", "lib/agent-bridge/page-tools.ts", "lib/agent-bridge/web-mcp.ts"]) {
 		const text = src(file);
 		assert.doesNotMatch(text, /["'`]\/api\//, `${file} names no API route`);
 		assert.doesNotMatch(text, /supabase|realtime/i, `${file} uses no Supabase`);

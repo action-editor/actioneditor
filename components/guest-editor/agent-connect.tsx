@@ -9,6 +9,9 @@
  * then holds the line (lib/agent-bridge/local-link.ts). While an agent is
  * connected the chip says so and names the tool it is running.
  *
+ * An AI in this same browser (Claude in Chrome) needs no program: its section
+ * is in the panel too (packages/actioneditor-editor/editor/PageAgent.tsx).
+ *
  * AgentConnect is mounted by the guest editor page only. The same connection
  * is offered to everyone under Settings → Connect AI apps
  * (packages/actioneditor-editor/editor/LocalAgentSection.tsx), and a signed-in editor
@@ -30,8 +33,9 @@ import {
 } from "@/lib/agent-bridge/local-link";
 import { AGENT_HASH_PREFIX, parsePairingCode } from "@/lib/agent-bridge/protocol";
 import { bridgeClaudeCodeCommand, bridgeConfigJson } from "@/lib/agent-bridge/setup-text";
-import { registerWebMcpTools, webMcpSupported } from "@/lib/agent-bridge/web-mcp";
+import { showPageAgentPanel } from "@/lib/agent-bridge/page-tools";
 import { requestSignup } from "@/lib/plan/upgrade-offers";
+import { PageAgentAsk, PageAgentSection, usePageAgent } from "@/packages/actioneditor-editor/editor/PageAgent";
 import { getEditorHost } from "@/packages/editor-host";
 
 /** The published name of the bridge program, once the owner has published it. */
@@ -111,41 +115,17 @@ export function AgentPairingAsk() {
 
 export function AgentConnect() {
 	const link = useSyncExternalStore(subscribeAgentLink, agentLinkState, agentLinkState);
-	const [open, setOpen] = useState(false);
+	const inBrowser = usePageAgent();
+	const open = inBrowser.open;
 	const [pasted, setPasted] = useState("");
 	const [pasteError, setPasteError] = useState<string | null>(null);
 	const [slow, setSlow] = useState(false);
-	// An agent in this same browser (WebMCP): on where the browser has it, until switched off here.
-	const [inBrowser, setInBrowser] = useState(true);
-	const [inBrowserTools, setInBrowserTools] = useState(0);
-	const canInBrowser = webMcpSupported();
 	const codeFieldId = useId();
 	const t = useTranslations("apiKeys.agentConnect");
+	const tBrowser = useTranslations("apiKeys.pageAgent");
 	// The setup steps are the English of lib/agent-bridge/setup-text.ts (BRIDGE_SETUP_STEPS), translated here.
 	const tSteps = useTranslations("apiKeys.localAgent.setupSteps.bridge");
-
-	// The tool list an in-browser agent sees follows the switches below. `network` is read through
-	// the dependency so the tools are registered again when it changes.
-	const networkOn = link.settings.network;
-	useEffect(() => {
-		if (!canInBrowser || !inBrowser) {
-			setInBrowserTools(0);
-			return;
-		}
-		let stop: (() => void) | null = null;
-		let gone = false;
-		void registerWebMcpTools(() => ({ ...agentLinkState().settings, network: networkOn })).then((r) => {
-			if (gone) r.stop();
-			else {
-				stop = r.stop;
-				setInBrowserTools(r.count);
-			}
-		});
-		return () => {
-			gone = true;
-			stop?.();
-		};
-	}, [canInBrowser, inBrowser, networkOn]);
+	const tLocal = useTranslations("apiKeys.localAgent");
 
 	// A connect that has not answered after a moment is most likely the
 	// browser's own question, which this page cannot see.
@@ -168,28 +148,36 @@ export function AgentConnect() {
 	};
 
 	const connected = link.status === "connected";
-	const chip = connected
-		? link.runningTool
-			? t("chipRunning", { tool: link.runningTool })
-			: t("chipConnected")
-		: link.status === "waiting-permission"
-			? t("chipConnecting")
-			: t("title");
+	const runningTool = link.runningTool ?? inBrowser.runningTool;
+	const working = connected || inBrowser.status === "on";
+	const chip = runningTool
+		? t("chipRunning", { tool: runningTool })
+		: connected
+			? t("chipConnected")
+			: link.status === "waiting-permission"
+				? t("chipConnecting")
+				: inBrowser.status === "on"
+					? tBrowser("mayEdit")
+					: t("title");
 
 	return (
 		<>
 			<AgentPairingAsk />
+			<PageAgentAsk />
 
-			<div data-agent-connect={link.status} className="fixed bottom-6 left-4 z-(--layer-bar) hidden min-[640px]:block">
+			<div data-agent-connect={link.status} className={`fixed bottom-6 left-4 z-(--layer-bar) ${open ? "" : "hidden min-[640px]:block"}`}>
 				{open ? (
 					<div className="mb-2 max-h-[calc(100vh-6rem)] w-96 max-w-[calc(100vw-2rem)] overflow-y-auto rounded-lg border border-gray-a5 bg-gray-1 p-4 text-2 shadow-lg">
 						<div className="flex items-start justify-between gap-2">
 							<h2 className="font-semibold text-gray-12">{t("title")}</h2>
-							<button type="button" onClick={() => setOpen(false)} aria-label={t("close")} className="text-gray-11 hover:text-gray-12">
+							<button type="button" onClick={() => showPageAgentPanel(false)} aria-label={t("close")} className="text-gray-11 hover:text-gray-12">
 								×
 							</button>
 						</div>
 
+						<PageAgentSection className="mt-3 border-b border-gray-a5 pb-4" />
+
+						<h3 className="mt-4 font-semibold text-gray-12">{tLocal("browser.title")}</h3>
 						{connected ? (
 							<>
 								<p className="mt-2 text-gray-11">
@@ -268,15 +256,6 @@ export function AgentConnect() {
 								/>
 								<span>{t("network")}</span>
 							</label>
-							{canInBrowser ? (
-								<label className="flex items-start gap-2 text-gray-11">
-									<input type="checkbox" className="mt-0.5" checked={inBrowser} onChange={(e) => setInBrowser(e.target.checked)} />
-									<span>
-										{t("browserAi")}
-										{inBrowser && inBrowserTools > 0 ? ` ${t("toolsOffered", { count: inBrowserTools })}` : ""}
-									</span>
-								</label>
-							) : null}
 						</fieldset>
 
 						<p className="mt-3 border-t border-gray-a5 pt-3 text-1 text-gray-11">
@@ -297,11 +276,11 @@ export function AgentConnect() {
 
 				<button
 					type="button"
-					onClick={() => setOpen((v) => !v)}
+					onClick={() => showPageAgentPanel(!open)}
 					aria-expanded={open}
 					className="flex max-w-[18rem] items-center gap-2 rounded-lg border border-gray-a5 bg-gray-1 px-3 py-2 text-2 text-gray-12 shadow-lg hover:bg-gray-2"
 				>
-					<span className={`size-2 shrink-0 rounded-full ${connected ? `bg-green-9 ${link.runningTool ? "animate-pulse" : ""}` : "bg-gray-8"}`} />
+					<span className={`size-2 shrink-0 rounded-full ${working ? `bg-green-9 ${runningTool ? "animate-pulse" : ""}` : "bg-gray-8"}`} />
 					<span className="truncate">{chip}</span>
 				</button>
 			</div>

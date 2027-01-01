@@ -293,6 +293,7 @@
 			"claudeFellBack": "{model} 无法在你的 Claude 套餐下回答，因此由 Claude 的常用模型回答。",
 			"external": "外部 AI 模型",
 			"connectAi": "连接 AI 模型（Claude、ChatGPT、Gemini）…",
+			"browserAgent": "此浏览器中的 AI（Claude in Chrome）…",
 			"noModels": "{name} 没有为此密钥列出任何模型。"
 		},
 		"loadedLower": "已加载",

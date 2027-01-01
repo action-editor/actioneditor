@@ -190,10 +190,29 @@
 		"legend": "Cosa può fare un agente IA",
 		"onlyIApprove": "Solo io posso approvare i download dei modelli, in questa scheda. Disattivato: l’IA può chiedermelo e riferire la mia risposta.",
 		"network": "Consenti all’IA di aggiungere feed RSS e siti web. In questo modo il browser legge gli indirizzi indicati dall’IA.",
-		"browserAi": "Consenti all’IA integrata di questo browser di usare l’editor.",
-		"toolsOffered": "{count, plural, one {Gli viene offerto # strumento.} other {Gli vengono offerti # strumenti.}}",
 		"webNote": "Usi claude.ai o ChatGPT sul web? Raggiungono l’editor tramite i nostri server, il che richiede un account gratuito. <signup>Registrati gratis</signup>",
 		"signupDetail": "I client IA sul web raggiungono l’editor tramite i nostri server. Un account gratuito lo include.",
 		"signupTitle": "Client IA sul web"
+	},
+	"pageAgent": {
+		"title": "Un’IA in questo browser",
+		"body": "Claude in Chrome, o un’altra IA che lavora nel tuo browser, può modificare in questa scheda con gli strumenti dell’editor. Qui lavora come te, e puoi annullare le sue modifiche al video.",
+		"openFirst": "Apri prima un video. Gli strumenti sono nella pagina dell’editor.",
+		"allowHere": "Consentile di modificare in questa scheda",
+		"stopped": "Interrotto. Ciò che {tool} aveva iniziato può ancora arrivare nel video, e puoi annullarlo.",
+		"tellIt": "Dillo alla tua IA",
+		"say": "Modifica il video aperto in questa scheda. La pagina ha i suoi strumenti di montaggio per te: {call} nella pagina li mostra.",
+		"copy": "Copia il testo per la tua IA",
+		"typeHere": "Un’IA che non può eseguire script può scrivere qui: {example}, oppure dei passaggi.",
+		"run": "Esegui",
+		"answer": "Risposta",
+		"chip": "Consenti a un’IA in questo browser di modificare (Claude in Chrome)",
+		"mayEdit": "Un’IA può modificare qui",
+		"ask": {
+			"title": "Consentire a un’IA in questo browser di modificare qui?",
+			"bodyGuest": "Un’IA in questo browser ha chiesto di usare gli strumenti dell’editor. Potrà leggere e modificare il progetto aperto in questa scheda e ciò che conservi in questo browser, come file, pipeline e coda di revisione, ed esportare. Puoi annullare le sue modifiche al video. Ciò che legge va al servizio di quell’IA, senza passare dai server di Action Editor.",
+			"bodyAccount": "Un’IA in questo browser ha chiesto di usare gli strumenti dell’editor. Lavorerà in questa scheda come te, come fa la chat IA dell’editor: può leggere e modificare il progetto aperto qui e i tuoi file, la libreria, le pipeline e la coda di revisione, e può esportare e pubblicare. Puoi annullare le sue modifiche al video. Ciò che legge va al servizio di quell’IA.",
+			"onlyIf": "Consenti solo se hai chiesto a un’IA di lavorare in questa scheda."
+		}
 	}
 }

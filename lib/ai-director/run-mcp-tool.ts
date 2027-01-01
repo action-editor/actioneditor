@@ -68,6 +68,9 @@ function okRun(tool: string, result: unknown, detailLimit?: number): McpToolRun 
 	return run;
 }
 
+/** What a run answered with: whole where it is kept, else what its detail line has room for. */
+const answerOfRun = (tool: string, run: McpToolRun): unknown => rawResults.get(run) ?? (run.detail ? parseDetail(run.detail, tool) : null);
+
 /** `onProgress` and `signal` are for a caller that reports on the call and can stop it; the chat passes neither. */
 export interface RunDirectorToolOptions {
 	detailLimit?: number;
@@ -225,7 +228,7 @@ function runServerTool(tool: string, args: Record<string, unknown>, opts: { deta
  * `{ results, moments }`; the merge keeps every result once and sorts the
  * moments by score. A failure on either side leaves the other's answer.
  */
-async function mergeLocalLibraryHits(
+export async function mergeLocalLibraryHits(
 	tool: string,
 	args: Record<string, unknown>,
 	server: McpToolRun,
@@ -236,12 +239,8 @@ async function mergeLocalLibraryHits(
 	if (!localRaw) return server;
 	const local = mediaSearchOutputOf(localRaw);
 	if (!local.results.length && !local.moments.length) return server;
-	if (!server.ok) {
-		return { ok: true, summary: userSummary(tool, true, local), detail: `${tool}: ${clip(local)}` };
-	}
-	const parsed = server.detail ? parseDetail(server.detail, tool) : null;
-	const base = mediaSearchOutputOf(parsed);
-	const merged = mergeFoundMoments(base, local.moments);
+	if (!server.ok) return okRun(tool, local);
+	const merged = mergeFoundMoments(mediaSearchOutputOf(answerOfRun(tool, server)), local.moments);
 	const seen = new Set(merged.results.map((r) => `${r.provider}::${r.fileId}`));
 	for (const r of local.results) {
 		const key = `${r.provider}::${r.fileId}`;
@@ -249,7 +248,7 @@ async function mergeLocalLibraryHits(
 		seen.add(key);
 		merged.results.push(r);
 	}
-	return { ...server, summary: userSummary(tool, true, merged), detail: `${tool}: ${clip(merged)}` };
+	return okRun(tool, merged);
 }
 
 /**
@@ -274,8 +273,7 @@ async function mergeAccountMeaningHits(tool: string, args: Record<string, unknow
 	const moments = found.moments.filter((m) => (!only || only.has(m.fileId)) && (from === null || m.t1 >= from) && (to === null || m.t0 <= to));
 	if (!moments.length) return run;
 	const { mediaSearchOutputOf, mergeFoundMoments } = await import("./look");
-	const merged = mergeFoundMoments(mediaSearchOutputOf(run.detail ? parseDetail(run.detail, tool) : null), moments);
-	return { ...run, summary: userSummary(tool, true, merged), detail: `${tool}: ${clip(merged)}` };
+	return okRun(tool, mergeFoundMoments(mediaSearchOutputOf(answerOfRun(tool, run)), moments));
 }
 
 /**
@@ -516,8 +514,7 @@ export async function runDirectorMcpTool(
 			const local = guestLocalTool(tool);
 			// …and a set or object kept on this computer (services/local-library.ts) is read and changed here.
 			if (local && (argsNameLocalFile(args) || /^(lset_|lobject_)/.test(String(args.setId ?? args.objectId ?? "")))) {
-				const result = await local.run(args);
-				return { ok: true, summary: userSummary(tool, true, result), detail: `${tool}: ${clip(result, opts.detailLimit)}` };
+				return okRun(tool, await local.run(args), opts.detailLimit);
 			}
 			if (local && LIBRARY_SEARCH_TOOLS.has(tool)) {
 				const server = await runServerTool(tool, args, opts);

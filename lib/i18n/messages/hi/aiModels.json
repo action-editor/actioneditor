@@ -293,6 +293,7 @@
 			"claudeFellBack": "{model} आपके Claude प्लान पर जवाब नहीं दे सका, इसलिए Claude के सामान्य मॉडल ने जवाब दिया।",
 			"external": "बाहरी AI मॉडल",
 			"connectAi": "AI मॉडल जोड़ें (Claude, ChatGPT, Gemini)…",
+			"browserAgent": "इस ब्राउज़र में एक AI (Claude in Chrome)…",
 			"noModels": "{name} ने इस कुंजी के लिए कोई मॉडल नहीं दिखाया।"
 		},
 		"loadedLower": "लोड है",

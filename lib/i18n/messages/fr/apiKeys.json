@@ -190,10 +190,29 @@
 		"legend": "Ce qu’un agent IA peut faire",
 		"onlyIApprove": "Moi seul peux approuver les téléchargements de modèles, dans cet onglet. Désactivé : l’IA peut me demander et transmettre ma réponse.",
 		"network": "Autoriser l’IA à ajouter des flux RSS et des sites web. Le navigateur lira alors les adresses que l’IA indique.",
-		"browserAi": "Autoriser l’IA intégrée de ce navigateur à utiliser l’éditeur.",
-		"toolsOffered": "{count, plural, one {# outil lui est proposé.} other {# outils lui sont proposés.}}",
 		"webNote": "Vous utilisez claude.ai ou ChatGPT sur le web ? Ceux-ci accèdent à l’éditeur via nos serveurs, ce qui nécessite un compte gratuit. <signup>Inscrivez-vous gratuitement</signup>",
 		"signupDetail": "Les clients IA sur le web accèdent à l’éditeur via nos serveurs. Un compte gratuit l’inclut.",
 		"signupTitle": "Clients IA sur le web"
+	},
+	"pageAgent": {
+		"title": "Une IA dans ce navigateur",
+		"body": "Claude in Chrome, ou une autre IA qui travaille dans votre navigateur, peut monter dans cet onglet avec les outils de l’éditeur. Elle y travaille comme vous, et vous pouvez annuler ses modifications de la vidéo.",
+		"openFirst": "Ouvrez d’abord une vidéo. Les outils sont sur la page de l’éditeur.",
+		"allowHere": "L’autoriser à monter dans cet onglet",
+		"stopped": "Arrêté. Ce que {tool} avait commencé peut encore arriver dans la vidéo, et vous pouvez l’annuler.",
+		"tellIt": "Dites-le à votre IA",
+		"say": "Monte la vidéo ouverte dans cet onglet. La page a ses propres outils de montage pour toi : {call} dans la page les affiche.",
+		"copy": "Copier le texte pour votre IA",
+		"typeHere": "Une IA qui ne peut pas exécuter de scripts peut écrire ici : {example}, ou des étapes.",
+		"run": "Exécuter",
+		"answer": "Réponse",
+		"chip": "Autoriser une IA dans ce navigateur à monter (Claude in Chrome)",
+		"mayEdit": "Une IA peut monter ici",
+		"ask": {
+			"title": "Autoriser une IA dans ce navigateur à monter ici ?",
+			"bodyGuest": "Une IA dans ce navigateur a demandé à utiliser les outils de l’éditeur. Elle pourra lire et modifier le projet ouvert dans cet onglet et ce que vous gardez dans ce navigateur, comme vos fichiers, vos pipelines et votre file de révision, et exporter. Vous pouvez annuler ses modifications de la vidéo. Ce qu’elle lit va au service de cette IA, sans passer par les serveurs d’Action Editor.",
+			"bodyAccount": "Une IA dans ce navigateur a demandé à utiliser les outils de l’éditeur. Elle travaillera dans cet onglet en votre nom, comme le chat IA de l’éditeur : elle peut lire et modifier le projet ouvert ici ainsi que vos fichiers, votre bibliothèque, vos pipelines et votre file de révision, et elle peut exporter et publier. Vous pouvez annuler ses modifications de la vidéo. Ce qu’elle lit va au service de cette IA.",
+			"onlyIf": "N’autorisez ceci que si vous avez demandé à une IA de travailler dans cet onglet."
+		}
 	}
 }

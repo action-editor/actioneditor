@@ -9,6 +9,8 @@
  * as its own AI chat does. The line itself is lib/agent-bridge/local-link.ts;
  * this is its form. Shown to everyone when PUBLIC_AGENT_BRIDGE is on.
  *
+ * Above it is the section of an AI in this same browser, which needs no program (PageAgent.tsx).
+ *
  * In the desktop app the section is the app's own endpoint instead
  * (lib/agent-bridge/desktop-link.ts), whatever that variable says.
  */
@@ -17,6 +19,7 @@ import { Check, Copy, MonitorSmartphone } from "lucide-react";
 import { useTranslations } from "use-intl";
 import { useEffect, useId, useState, useSyncExternalStore } from "react";
 import { agentBridgeEnabled } from "@/sites";
+import { PageAgentSection } from "./PageAgent";
 import {
 	agentLinkState,
 	connectAgentBridge,
@@ -221,6 +224,8 @@ function BrowserAgentSection({ guest }: { guest: boolean }) {
 	const connected = link.status === "connected";
 
 	return (
+		<>
+		<PageAgentSection className="mx-5 mt-3 rounded-xl border border-border bg-background-elevated/40 p-4" />
 		<section data-local-agent={link.status} className="mx-5 mt-3 rounded-xl border border-border bg-background-elevated/40 p-4">
 			<div className="flex items-center gap-2">
 				<MonitorSmartphone size={14} className="text-primary" />
@@ -321,6 +326,7 @@ function BrowserAgentSection({ guest }: { guest: boolean }) {
 				</label>
 			</fieldset>
 		</section>
+		</>
 	);
 }
 

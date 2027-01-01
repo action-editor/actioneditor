@@ -182,8 +182,16 @@ test("in the page, a stopped call ends even when its tool never does, so the nex
 	const { runGuestAgentTool } = await import("../lib/agent-bridge/run-tool");
 	const stop = new AbortController();
 	const hooks = { settings: { network: false, aiMayApprove: true } };
-	const hung = runGuestAgentTool("editor_add_media", {}, { ...hooks, signal: stop.signal }, () => new Promise(() => {}));
+	let begun = () => {};
+	const running = new Promise<void>((resolve) => {
+		begun = resolve;
+	});
+	const hung = runGuestAgentTool("editor_add_media", {}, { ...hooks, signal: stop.signal }, () => {
+		begun();
+		return new Promise(() => {});
+	});
 	const after = runGuestAgentTool("editor_state", {}, hooks, async () => ({ ok: true, result: "ran" }));
+	await running;
 	stop.abort();
 	assert.deepEqual(await hung, { ok: false, error: "editor_add_media was stopped." });
 	assert.deepEqual(await after, { ok: true, result: "ran" });

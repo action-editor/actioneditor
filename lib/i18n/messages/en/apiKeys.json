@@ -190,10 +190,29 @@
 		"legend": "What an AI agent may do",
 		"onlyIApprove": "Only I can approve model downloads, in this tab. Off: the AI may ask me and pass on my answer.",
 		"network": "Let the AI add RSS feeds and websites. This makes the browser read addresses the AI names.",
-		"browserAi": "Let this browser's own AI use the editor.",
-		"toolsOffered": "{count, plural, one {# tool is offered to it.} other {# tools are offered to it.}}",
 		"webNote": "Using claude.ai or ChatGPT on the web? Those reach the editor through our servers, which needs a free account. <signup>Sign up free</signup>",
 		"signupDetail": "AI clients on the web reach the editor through our servers. A free account includes that.",
 		"signupTitle": "AI clients on the web"
+	},
+	"pageAgent": {
+		"title": "An AI in this browser",
+		"body": "Claude in Chrome, or another AI that works in your browser, can edit in this tab with the editor's own tools. It works as you do here, and you can undo its changes to the video.",
+		"openFirst": "Open a video first. The tools are on the editor's page.",
+		"allowHere": "Let it edit in this tab",
+		"stopped": "Stopped. What {tool} had begun may still arrive in the video, and you can undo it.",
+		"tellIt": "Tell your AI",
+		"say": "Edit the video that is open in this tab. The page has its own editing tools for you: {call} in the page shows them.",
+		"copy": "Copy the text for your AI",
+		"typeHere": "An AI that cannot run scripts can type here instead: {example}, or steps.",
+		"run": "Run",
+		"answer": "Answer",
+		"chip": "Let an AI in this browser edit (Claude in Chrome)",
+		"mayEdit": "An AI may edit here",
+		"ask": {
+			"title": "Let an AI in this browser edit here?",
+			"bodyGuest": "An AI in this browser asked to use the editor's tools. It will be able to read and change the project open in this tab and what you keep in this browser, such as your files, pipelines and review queue, and to export. You can undo its changes to the video. What it reads goes to the AI's own service, not through Action Editor's servers.",
+			"bodyAccount": "An AI in this browser asked to use the editor's tools. It will work in this tab as you, the way the editor's own AI chat does: it can read and change the project open here and your files, library, pipelines and review queue, and it can export and post. You can undo its changes to the video. What it reads goes to the AI's own service.",
+			"onlyIf": "Only allow this if you asked an AI to work in this tab."
+		}
 	}
 }

@@ -293,6 +293,7 @@
 			"claudeFellBack": "{model} could not answer on your Claude plan, so Claude's usual model did.",
 			"external": "External AI models",
 			"connectAi": "Connect AI models (Claude, ChatGPT, Gemini)…",
+			"browserAgent": "An AI in this browser (Claude in Chrome)…",
 			"noModels": "{name} listed no model for this key."
 		},
 		"loadedLower": "loaded",

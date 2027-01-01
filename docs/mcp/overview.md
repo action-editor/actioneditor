@@ -40,15 +40,28 @@ Use a dedicated key for ChatGPT. Query-param keys can appear in logs or browser 
 
 ## Without an account, or without a key
 
-Everything above is the account's MCP: `/api/mcp`, a key, and our servers in between. Three other ways reach the editor directly on the person's own computer. None of them uses a key, and for a guest none of them sends a tool call, a result or a file through our servers. All three are found in the editor under **Settings → Connect AI apps**.
+Everything above is the account's MCP: `/api/mcp`, a key, and our servers in between. Four other ways reach the editor directly on the person's own computer. None of them uses a key, and for a guest none of them sends a tool call, a result or a file through our servers. All four are found in the editor under **Settings → Connect AI apps**.
 
 | Way | Who it is for | What the AI app is given |
 |---|---|---|
+| The editor's page itself (`window.actionEditorTools`) | An AI that works in the same browser: Claude in Chrome | Nothing to install. It runs `await actionEditorTools.help()` in the page; the person presses Allow there |
 | The bridge program (`npx -y action-editor-mcp`) | An AI app on the same computer as a browser tab of the editor: Claude Desktop, Claude Code, Cursor | A command. It opens the editor with a one-time code; the person presses Allow |
 | The desktop app's own address | An AI app on the same computer as the Action Editor app | `http://127.0.0.1:47632/<key>/mcp`, shown in the app once "Let AI apps on this computer use this editor" is on |
 | The desktop app's shared address | An AI on the web (claude.ai, ChatGPT), with the app open | `https://<random>.trycloudflare.com/<key>/mcp`, shown once "Share with an AI on the web" is on |
 
 **What runs.** The editor runs each call as its own AI chat would. A guest gets the tools the editor can run by itself: the project, clips, text, captions, sound, files on This computer (search, `source_transcribe`, clip ideas), previews and exports, and what the browser keeps: pipelines with their settings, brand guide, template groups and Merge Data rows (`pipeline_get_settings`, `pipeline_update_setting`, `pipeline_set_generate_section` and the group tools; sharing, the agent's schedule and copies stay with an account), saved templates (`template_get`, `template_clone`, `template_rename`, `template_delete`), Generate (`generate_run` and its two siblings render in the tab) and the videos it made (`queue_list`, `queue_set_social_meta`, `queue_delete`). `editor_compose_image` and `editor_animate_scene` run only on compute the person connected themselves (their Hugging Face account or GPU machine, or the desktop app's Local AI) and otherwise answer with what to connect. A tool that needs our servers answers that it needs a free account. A signed-in editor runs the call as the account and is offered the tools the page runs itself; tools that run only on our servers still go through `/api/mcp` with a key.
+
+**The editor's page.** For an AI that sees the tab and can run a line of script in it, or click and type. `help()` says what there is, and the page's own list of tools comes with it.
+
+```js
+await actionEditorTools.video();
+await actionEditorTools.run([
+  ["editor_set_text", { clipId: "text-1", color: "#e5484d" }],
+  ["editor_edit_clip", { op: "delete", clipId: "clip-3" }],
+]);
+```
+
+Before the first step, or before it moves the preview, the editor asks the person in the tab. Their answer holds for that tab until they take it back or somebody else signs in there. Steps are checked before the first one runs, several go in one script (also `editor_begin` and what is to go into the new video), and the answer names what is new on the timeline. Answers are short lines, because the script tool of such an AI cuts long ones, and come within about half a minute: a longer step goes on, and `result()` waits for it. An AI that cannot run scripts types the same steps into the box under **Settings → Connect AI apps**.
 
 **The bridge program.** It is a local (stdio) server: a command, not a web address, so it goes in the AI app's config file and not in a "custom connector" box.
 

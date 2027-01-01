@@ -190,10 +190,29 @@
 		"legend": "Lo que puede hacer un agente de IA",
 		"onlyIApprove": "Solo yo puedo aprobar descargas de modelos, en esta pestaña. Desactivado: la IA puede preguntarme y transmitir mi respuesta.",
 		"network": "Permitir que la IA agregue feeds RSS y sitios web. Así el navegador lee las direcciones que nombra la IA.",
-		"browserAi": "Permitir que la IA propia de este navegador use el editor.",
-		"toolsOffered": "{count, plural, one {Se le ofrece # herramienta.} other {Se le ofrecen # herramientas.}}",
 		"webNote": "¿Usas claude.ai o ChatGPT en la web? Esos llegan al editor a través de nuestros servidores, lo que requiere una cuenta gratuita. <signup>Regístrate gratis</signup>",
 		"signupDetail": "Los clientes de IA en la web llegan al editor a través de nuestros servidores. Una cuenta gratuita lo incluye.",
 		"signupTitle": "clientes de IA en la web"
+	},
+	"pageAgent": {
+		"title": "Una IA en este navegador",
+		"body": "Claude in Chrome, u otra IA que trabaje en tu navegador, puede editar en esta pestaña con las herramientas del propio editor. Aquí trabaja como tú, y puedes deshacer sus cambios en el video.",
+		"openFirst": "Primero abre un video. Las herramientas están en la página del editor.",
+		"allowHere": "Permitir que edite en esta pestaña",
+		"stopped": "Detenido. Lo que {tool} ya había empezado aún puede llegar al video, y puedes deshacerlo.",
+		"tellIt": "Díselo a tu IA",
+		"say": "Edita el video que está abierto en esta pestaña. La página tiene sus propias herramientas de edición para ti: {call} en la página las muestra.",
+		"copy": "Copiar el texto para tu IA",
+		"typeHere": "Una IA que no puede ejecutar scripts puede escribir aquí: {example}, o pasos.",
+		"run": "Ejecutar",
+		"answer": "Respuesta",
+		"chip": "Permitir que una IA en este navegador edite (Claude in Chrome)",
+		"mayEdit": "Una IA puede editar aquí",
+		"ask": {
+			"title": "¿Permitir que una IA en este navegador edite aquí?",
+			"bodyGuest": "Una IA en este navegador pidió usar las herramientas del editor. Podrá leer y cambiar el proyecto abierto en esta pestaña y lo que guardas en este navegador, como tus archivos, pipelines y cola de revisión, y exportar. Puedes deshacer sus cambios en el video. Lo que lea va al servicio de esa IA, sin pasar por los servidores de Action Editor.",
+			"bodyAccount": "Una IA en este navegador pidió usar las herramientas del editor. Trabajará en esta pestaña como tú, igual que el chat de IA del editor: puede leer y cambiar el proyecto abierto aquí y tus archivos, biblioteca, pipelines y cola de revisión, y puede exportar y publicar. Puedes deshacer sus cambios en el video. Lo que lea va al servicio de esa IA.",
+			"onlyIf": "Permítelo solo si le pediste a una IA que trabaje en esta pestaña."
+		}
 	}
 }

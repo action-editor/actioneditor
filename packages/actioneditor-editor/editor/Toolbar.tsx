@@ -104,6 +104,7 @@ import { useHiddenParts, usePanelTitle, useSidePanels } from "./use-builtin-part
 import { useVoicesStore } from "../stores/voices-store";
 import { agentBridgeEnabled } from "@/sites";
 import { DesktopAgentLink } from "./LocalAgentSection";
+import { PageAgent } from "./PageAgent";
 import { AgentPairingAsk } from "@/components/guest-editor/agent-connect";
 import {
 	ExportCompleteModal,
@@ -2598,6 +2599,8 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 
 			{/* A pairing link's question for a signed-in editor; the guest page mounts its own (agent-connect.tsx). */}
 			{agentBridgeEnabled() && getEditorHost().director.accountTools ? <AgentPairingAsk /> : null}
+			{/* An AI in this browser, such as Claude in Chrome; the guest page mounts its own there too. */}
+			{agentBridgeEnabled() && getEditorHost().director.accountTools ? <PageAgent /> : null}
 			<DesktopAgentLink />
 		</>
 	);

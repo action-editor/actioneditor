@@ -174,7 +174,8 @@ function endsWhenStopped(work: Promise<AgentToolOutcome>, tool: string, signal?:
 
 /**
  * Runs the call after every call before it has ended, so two calls a client
- * sends together cannot both write the project at once. Never throws.
+ * sends together cannot both write the project at once. One that is stopped
+ * while it waits is answered at once and never starts. Never throws.
  */
 export function runGuestAgentTool(
 	tool: string,
@@ -182,10 +183,21 @@ export function runGuestAgentTool(
 	hooks: AgentCallHooks,
 	run: typeof runOne = runOne,
 ): Promise<AgentToolOutcome> {
-	const guarded = () => endsWhenStopped(run(tool, args, hooks), tool, hooks.signal);
+	const { signal } = hooks;
+	const notStarted = { ok: false as const, error: `${tool} was stopped before it started.` };
+	let started = () => {};
+	const waited = new Promise<AgentToolOutcome>((resolve) => {
+		const onStop = () => resolve(notStarted);
+		signal?.addEventListener("abort", onStop, { once: true });
+		started = () => signal?.removeEventListener("abort", onStop);
+	});
+	const guarded = async (): Promise<AgentToolOutcome> => {
+		started();
+		return signal?.aborted ? notStarted : endsWhenStopped(run(tool, args, hooks), tool, signal);
+	};
 	const next = queue.then(guarded, guarded);
 	queue = next.catch(() => undefined);
-	return next.catch((err) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }));
+	return Promise.race([next, waited]).catch((err) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }));
 }
 
 async function runOne(tool: string, args: Record<string, unknown>, hooks: AgentCallHooks): Promise<AgentToolOutcome> {
