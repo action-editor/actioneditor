@@ -812,6 +812,8 @@ test("a new title is seen: from the playhead on when no time is named, and never
 	assert.deepEqual(at("Add a title here that says Hello", 6, 2, 7), [7, 2]);
 	assert.deepEqual(at("Ajoute un titre qui dit Hello", 0, 2, 3), [3, 2]);
 	assert.deepEqual(at("Add a title at the end: Hello", 18, 4), [14, 4]);
+	assert.deepEqual(at("Add a title at the end: Hello", 17.3, 0.7), [13, 5], "nobody can read it in that time");
+	assert.deepEqual(at("Flash the word Hello at the start", 0, 1), [0, 1]);
 	assert.deepEqual(at("Add a text that says Hello at 5 seconds", 5, 4), [5, 4]);
 	assert.deepEqual(at("Put a title on the last clip that says Hello", 12, 6), [12, 6]);
 	assert.deepEqual(at("Add a title after the video that says Hello", 18, 4), [18, 4]);

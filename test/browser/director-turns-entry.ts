@@ -110,6 +110,8 @@ export interface Stage {
 	sound?: boolean | "music";
 	/** What the editor's own tools put on the clips and titles beforehand. */
 	given?: Step[];
+	/** Steps of the message before this one: an undo takes them back. */
+	earlier?: Step[];
 	/** A drawn logo, "$logo" in the steps. */
 	logo?: boolean;
 	playhead?: number;
@@ -170,14 +172,18 @@ async function open(stage: Stage) {
 		const drawn = await runDirectorMcpTool("editor_add_svg", { svg: '<svg viewBox="0 0 200 100"><rect width="200" height="100" fill="red"/></svg>', start: 0, duration: 4, scale: 0.2 });
 		ids.logo = /"clipId":"([^"]+)"/.exec(drawn.detail)?.[1] ?? drawn.detail;
 	}
-	for (const { tool, args } of stage.given ?? []) {
-		const done = await runDirectorMcpTool(tool, withIds(args));
-		if (!done.ok) throw new Error(`${tool}: ${done.detail}`);
-	}
+	const play = async (played: readonly Step[] = []) => {
+		for (const { tool, args } of played) {
+			const done = await runDirectorMcpTool(tool, withIds(args));
+			if (!done.ok) throw new Error(`${tool}: ${done.detail}`);
+		}
+	};
+	await play(stage.given);
 	await moment();
 	commitPendingClipHistory();
 	store().actionHistory.clear();
 	useProjectStore.setState({ clipUndoStack: [], clipRedoStack: [] });
+	await play(stage.earlier);
 	useTimelineStore.getState().setPlayheadPosition(stage.playhead ?? 0);
 	useUIStore.getState().selectMultiple(stage.selected ? [{ type: "clip", id: stage.selected }] : []);
 	asked = [];

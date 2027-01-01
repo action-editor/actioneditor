@@ -1178,8 +1178,9 @@ async function constrainedTurn(opts: ConstrainedTurnOpts, undoStep: UndoStep): P
 	const speeds = ran.flatMap((step) => (step.ok && step.tool === "editor_set_speed" && typeof step.args.speed === "number" ? [step.args.speed] : []));
 	const inWords = (text: string) => withoutSentences(ids ? idsInWords(withoutShortIds(text), read.words, ids.shorten) : text, (sentence) => namesAnotherSpeed(sentence, speeds) || (Boolean(desk) && tool !== "translate" && inOtherLetters(opts.request, sentence)));
 	// What the words alone settled is on the screen: nobody waits for a model to say so. Where a copy went is told.
-	// Where a clip was left alone a model told that all of them had changed (Qwen 3.5 4B, 2026-12-31).
-	const plainlyDone = desk && (!asked || (last.ok && Boolean(read.alone?.length))) && ran.every(({ ok, args: given }) => ok && given.op !== "duplicate") && !steps.includes("-> NOT DONE") && !steps.includes(GONE_WITH_IT);
+	// Where a clip was left alone a model told that all of them had changed (Qwen 3.5 4B, 2026-12-31). After "Undo that" it
+	// told of the gap that was gone again with the undo (Qwen3 4B, live, 2026-12-31).
+	const plainlyDone = desk && (!asked || (last.ok && Boolean(read.alone?.length)) || ran.every(({ tool: one }) => one === "editor_history")) && ran.every(({ ok, args: given }) => ok && given.op !== "duplicate") && !steps.includes("-> NOT DONE") && !steps.includes(GONE_WITH_IT);
 	const reply = plainlyDone ? browserAiText("director.done") : await artifactToolReply(complete, opts.request, done.length > 1 ? "these steps" : tool, told, inPlainWords(last.ok ? result : last), desk && opening, inWords);
 	return {
 		reply: [reply, gap, ask].filter(Boolean).join("\n\n"),

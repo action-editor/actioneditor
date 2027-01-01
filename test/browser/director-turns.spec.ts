@@ -761,6 +761,19 @@ test.describe("somebody signed in, with a video open in the editor and a model i
 		expect(run.texts[2]).toContain("FAILED: nothing changed");
 	});
 
+	test("the app tells of an undo, not the model", async ({ page }) => {
+		// It told of the gap that was gone again with the undo (Qwen3 4B, live, 2026-12-31).
+		const run = await say(page, "Undo that", {
+			clips: true,
+			earlier: [{ tool: "editor_edit_clip", args: { op: "delete", clipId: "three" } }],
+			history: [{ role: "user", text: "Delete the last clip" }, { role: "assistant", text: "The last clip is gone. At 8 to 12 s no clip plays now." }],
+			steps: [{ tool: "editor_history", args: { op: "undo" } }],
+		});
+		expect([run.before.clips, run.after.clips]).toEqual([["one@0", "two@4"], ["one@0", "two@4", "three@8"]]);
+		expect(run.questions, "the tool and its fields").toEqual(["director", "director"]);
+		expect(run.reply).toBe("Done.");
+	});
+
 	test("a new title goes on a row that takes one, whatever row the model names", async ({ page }) => {
 		for (const trackId of ["grp_41", "main", undefined]) {
 			const run = await say(page, "Add a text that says Grand opening at 5 seconds", { clips: true, notes: NOTES, steps: [{ tool: "editor_add_text", args: { text: "Grand opening", start: 5, duration: 2, ...(trackId ? { trackId } : {}) } }] });

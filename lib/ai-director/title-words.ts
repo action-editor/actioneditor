@@ -243,7 +243,8 @@ const BEHIND_IT = /\b(?:after|black|blank|empty|despues|negr[oa]|apres|noire?|do
 /**
  * The arguments of a new text, at the time the message says. Where it says none: from where the playhead stands, as
  * with the editor's own button, and no longer than the video. The model wrote the end of the video or 14 seconds of 18,
- * and five seconds from there; for "at 8 seconds" eight seconds from the fourth on (Qwen3 4B, 2026-12-30).
+ * and five seconds from there; for "at 8 seconds" eight seconds from the fourth on (Qwen3 4B, 2026-12-30). A length that
+ * nobody named and nobody can read is none: "at the end" came with 0.7 seconds (live, 2026-12-31).
  */
 export function seenInTheVideo(args: Record<string, unknown>, request: string, { playhead, duration, here }: { playhead: number; duration: number; here: boolean }): Record<string, unknown> {
 	if (!(duration > 0)) return args;
@@ -256,7 +257,8 @@ export function seenInTheVideo(args: Record<string, unknown>, request: string, {
 		return { ...args, start: at, duration: rounded(lasts ?? Math.min(written === at ? 5 : written, duration - at)) };
 	}
 	if (/\d/.test(words)) return args;
-	const long = Math.min(number(args.duration, 5), duration);
+	const written = number(args.duration, 5);
+	const long = Math.min(written < 1 ? 5 : written, duration);
 	let start = here || !SAYS_WHEN.test(words) ? playhead : number(args.start, playhead);
 	// Nothing is left of the video there, and the text would stand on black.
 	if (start > duration - 1 && !BEHIND_IT.test(words)) start = Math.max(0, duration - long);
