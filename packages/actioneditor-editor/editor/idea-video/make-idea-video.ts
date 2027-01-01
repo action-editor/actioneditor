@@ -3,7 +3,7 @@
  * person's own compute, never on the site's; the voice in the browser; then a template on the pipeline with
  * captions, pictures and voice on tracks of their own, rendered into the pipeline's review. Posts nothing.
  */
-import { clipLasts, hasImage, hasVideo, type IdeaDraft, imageOf, pictureOf, type Shot, SHOT_SECONDS, SLOWEST, type Part, soundIn, spokenTimes, videoOf } from "@/lib/business/idea-video";
+import { clipLasts, hasImage, hasVideo, type IdeaDraft, imageOf, notedCaption, pictureOf, type Shot, SHOT_SECONDS, SLOWEST, type Part, soundIn, spokenTimes, videoOf } from "@/lib/business/idea-video";
 import { GAP, ideaEdit, type Spoken } from "@/lib/business/idea-video-edit";
 import { dimensionsForRatio } from "@/lib/mcp/video-format";
 
@@ -165,7 +165,7 @@ export interface Made {
  * All of it, from what the draft has already. `kept` is told of the draft after each picture and clip, so
  * what was paid for in GPU time is there when a later step fails. `draft.voice` must name a voice.
  */
-export async function makeIdeaVideo(a: { draft: IdeaDraft; opening: string; pipelineId: string; kept: (draft: IdeaDraft) => Promise<void> }, { signal, on }: Making): Promise<Made> {
+export async function makeIdeaVideo(a: { draft: IdeaDraft; note: string; opening: string; pipelineId: string; kept: (draft: IdeaDraft) => Promise<void> }, { signal, on }: Making): Promise<Made> {
 	let draft = { ...a.draft, shots: a.draft.shots.filter((s) => s.line) };
 	const total = draft.shots.length;
 	const put = async (i: number, shot: Shot) => {
@@ -230,8 +230,8 @@ export async function makeIdeaVideo(a: { draft: IdeaDraft; opening: string; pipe
 	const out = (await render({ pipelineId: a.pipelineId, slots: [{ groupId, ratioId: draft.ratio }] }, (p) => on({ step: "render", detail: p.message ?? p.phase }))) as { videos?: Array<{ queueItemId?: string }> };
 	const queueItemId = out.videos?.[0]?.queueItemId;
 	if (queueItemId) {
-		const { title, caption, hashtags } = draft.post;
-		await invokeTool("queue_set_social_meta", { id: queueItemId, platform: "all", title, description: caption, tags: hashtags });
+		const { title, hashtags } = draft.post;
+		await invokeTool("queue_set_social_meta", { id: queueItemId, platform: "all", title, description: notedCaption(draft, a.note), tags: hashtags });
 	}
 	return { templateId, queueItemId };
 }

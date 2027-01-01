@@ -360,6 +360,11 @@
 		"caption": "正文",
 		"hashtags": "话题标签",
 		"postAbout": "它会附在完成的视频上。你可以在审核中按平台修改。",
+		"noteAbout": "因为此视频含有 AI 图片，会在文案末尾加上：",
+		"note": {
+			"all": "本视频中的图片是 AI 制作的插图。",
+			"some": "本视频中的部分图片是 AI 制作的插图。"
+		},
 		"left": "还需制作：{images, plural, =0 {0 张图片} other {# 张图片}}和{videos, plural, =0 {0 个 AI 片段} other {# 个 AI 片段}}。大约需要你自己的 Hugging Face 的 {gpu} 分钟 GPU 时间，等待约 {wait} 分钟。",
 		"allMade": "图片和片段已完成。制作视频不占用 GPU 时间。",
 		"label": "有些平台要求为逼真的 AI 图片添加标签。",

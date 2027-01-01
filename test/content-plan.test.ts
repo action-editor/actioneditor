@@ -345,6 +345,24 @@ test("a home or product is in an idea only when its page was opened, and whoever
 	assert.doesNotMatch(asked.content, /what to fix|to be put right|tell a stranger/);
 });
 
+test("a street address without a page that was opened takes its idea out, also when Claude names no page for it", async () => {
+	const db = world();
+	await on(db);
+	const home = "https://homes.com/home-37";
+	const idea = (opening: string, style: string, thing_urls: string[] = [], source_url = "") => ({ opening, style, why: "", source_url, thing_urls });
+	const ideas = [
+		idea("Three homes", "Tour 37 Tamarack Circle in Montgomery"),
+		idea("Would you live at 199 S Harrison St?", ""),
+		idea("Seen in a search", "Tour 37 Tamarack Circle", [], "https://homes.com/office-2"),
+		idea("Opened as its thing", "Tour 37 Tamarack Circle", [home]),
+		idea("Opened as its source", "Tour 37 Tamarack Circle", [], home),
+		idea("3 Ways to Save on Your Way Home", "Show 2 Street views and 5 kitchens in Princeton"),
+	];
+	reply = () => answer(said({ ideas }), [home, "https://homes.com/office-2"], [home]);
+	await makePlan(db.client, U, "English");
+	assert.deepEqual((await planOfRow(db)).ideas.map((i) => i.opening), ["Opened as its thing", "Opened as its source", "3 Ways to Save on Your Way Home"]);
+});
+
 test("an idea about something that passes has a last day, and is not used after it", async () => {
 	const db = world();
 	await on(db);

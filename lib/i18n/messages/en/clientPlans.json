@@ -360,6 +360,11 @@
 		"caption": "Caption",
 		"hashtags": "Hashtags",
 		"postAbout": "It is put on the finished video. In the review you can change it for each platform.",
+		"noteAbout": "Added at the end of the caption, because this video shows AI pictures:",
+		"note": {
+			"all": "The pictures in this video are AI-made illustrations.",
+			"some": "Some pictures in this video are AI-made illustrations."
+		},
 		"left": "Still to make: {images, plural, =0 {no pictures} one {# picture} other {# pictures}} and {videos, plural, =0 {no AI clips} one {# AI clip} other {# AI clips}}. That takes about {gpu} GPU minutes of your own Hugging Face and {wait} minutes of waiting.",
 		"allMade": "The pictures and clips are made. Making the video takes no GPU time.",
 		"label": "Some platforms ask you to label realistic AI pictures.",

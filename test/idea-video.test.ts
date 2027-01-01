@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import { GET, PATCH, POST } from "../app/api/plan/[planId]/scripts/route";
-import { aboutSeconds, clipLasts, cutOf, draftOf, hasImage, hasVideo, type IdeaDraft, imageOf, keptPart, type Own, pictureOf, readDraft, SLOWEST, soundIn, spokenTimes, tagsIn, videoOf, workLeft } from "../lib/business/idea-video";
+import { aboutSeconds, clipLasts, cutOf, draftOf, hasImage, hasVideo, drawnIn, type IdeaDraft, imageOf, keptPart, MAX_CAPTION, needsNote, notedCaption, type Own, pictureOf, readDraft, SLOWEST, soundIn, spokenTimes, tagsIn, videoOf, workLeft } from "../lib/business/idea-video";
 import { wordsInCaptions } from "@/lib/pipeline/agent/karaoke";
 import { type IdeaToWrite, scriptPrompt, scriptsIn } from "../lib/business/idea-video-ask";
 import { GAP, ideaEdit } from "../lib/business/idea-video-edit";
@@ -174,6 +174,23 @@ test("a script is given what the plan found on a page, and marks a line about a 
 	assert.ok(JSON.stringify(asked[0].body.messages).includes("Two pots at $4 each."));
 	assert.deepEqual(got.shots.map((s) => s.real), [undefined, true, undefined, undefined, undefined, undefined]);
 	assert.deepEqual(readDraft({ shots: [{ ...shot(1), real: "yes" }, { ...shot(2), real: true }] })?.shots.map((s) => s.real), [undefined, true]);
+});
+
+test("a post says that its pictures are AI-made, until every shot shows something of the person's own", () => {
+	const own: Own = { kind: "photo", url: "https://x.test/home.jpg", name: "home", width: 9, height: 16, focus: 0.5 };
+	const draft = (owned: number, caption: string) => readDraft({ shots: [1, 2].map((n) => ({ ...shot(n), ...(n <= owned ? { own } : {}) })), post: { title: "", caption, hashtags: [] } }) as IdeaDraft;
+	const NOTE = "The pictures in this video are AI-made illustrations.";
+	assert.deepEqual([0, 1, 2].map((n) => drawnIn(draft(n, "").shots)), ["all", "some", "none"]);
+	assert.deepEqual([0, 1, 2].map((n) => notedCaption(draft(n, "Two kales."), NOTE)), [`Two kales.\n\n${NOTE}`, `Two kales.\n\n${NOTE}`, "Two kales."]);
+	assert.equal(notedCaption(draft(0, ""), NOTE), NOTE);
+	// A text that says so itself is left alone; one that only speaks of AI is not.
+	for (const said of ["Pictures are AI-made illustrations.", "All shots: ai generated."]) assert.deepEqual([needsNote(draft(0, said)), notedCaption(draft(0, said), NOTE)], [false, said]);
+	assert.ok(notedCaption(draft(0, "Our AI tool writes menus."), NOTE).endsWith(NOTE));
+	const twice = notedCaption(draft(0, "画像です。\n\nAIで作成"), "AIで作成");
+	assert.equal(twice, "画像です。\n\nAIで作成");
+	// The longest text is cut, never the note.
+	const long = notedCaption(draft(0, "a".repeat(MAX_CAPTION)), NOTE);
+	assert.ok(long.length <= MAX_CAPTION && long.endsWith(`\n\n${NOTE}`));
 });
 
 test("a draft from anywhere is checked, and says what is still to be made", () => {

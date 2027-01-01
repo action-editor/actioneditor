@@ -10,7 +10,7 @@ import { ImageIcon, Loader2, Play, Square, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useRef, useState } from "react";
 import { useLocale, useTranslations } from "use-intl";
 import { ResearchRefused } from "@/lib/business/client";
-import { hasImage, type IdeaDraft, type Own, LENGTHS, type Length, RATIOS, type Ratio, type Shot, tagsIn, workLeft } from "@/lib/business/idea-video";
+import { drawnIn, hasImage, type IdeaDraft, type Own, LENGTHS, type Length, needsNote, RATIOS, type Ratio, type Shot, tagsIn, workLeft } from "@/lib/business/idea-video";
 import { listCaptionPresets } from "@/lib/caption/subtitle-builder";
 import { KOKORO_VOICES } from "../inspector/tts-constants";
 import { openKeysFor } from "../settings/open-keys";
@@ -150,6 +150,7 @@ function Draft({ at, draft, script, busy, photos }: { photos: boolean; at: IdeaA
 	const locked = mine || busy;
 	const voice = draft.voice || usualVoice(locale);
 	const left = workLeft(draft);
+	const note = t(drawnIn(draft.shots) === "all" ? "note.all" : "note.some");
 	const set = (part: Partial<IdeaDraft>) => edit(at, (d) => ({ ...d, ...part }));
 	const setShot = (i: number, part: Partial<Shot>) => edit(at, (d) => ({ ...d, shots: d.shots.map((s, k) => (k === i ? { ...s, ...part } : s)) }));
 	const setPost = (part: Partial<IdeaDraft["post"]>) => edit(at, (d) => ({ ...d, post: { ...d.post, ...part } }));
@@ -239,6 +240,11 @@ function Draft({ at, draft, script, busy, photos }: { photos: boolean; at: IdeaA
 							</label>
 							<textarea id={`${id}-caption`} value={draft.post.caption} maxLength={2200} rows={4} onChange={(e) => setPost({ caption: e.target.value })} className={FIELD} />
 						</div>
+						{needsNote(draft) ? (
+							<p className="text-1 text-text-secondary" data-ai-note>
+								{t("noteAbout")} <span className="text-text-primary">{note}</span>
+							</p>
+						) : null}
 						<Tags id={`${id}-tags`} label={t("hashtags")} tags={draft.post.hashtags} onChange={(hashtags) => setPost({ hashtags })} />
 						<p className="text-1 text-text-secondary">{t("postAbout")}</p>
 					</div>
@@ -273,7 +279,7 @@ function Draft({ at, draft, script, busy, photos }: { photos: boolean; at: IdeaA
 							{t("stop")}
 						</Button>
 					) : null}
-					<Button size="sm" disabled={run !== null || busy} onClick={() => void make(at, voice)}>
+					<Button size="sm" disabled={run !== null || busy} onClick={() => void make(at, voice, note)}>
 						{t(end && "error" in end ? "makeAgain" : "make")}
 					</Button>
 				</div>

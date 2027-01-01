@@ -360,6 +360,11 @@
 		"caption": "Legenda",
 		"hashtags": "Hashtags",
 		"postAbout": "Ele é colocado no vídeo pronto. Na revisão você pode mudá-lo para cada plataforma.",
+		"noteAbout": "Adicionado ao fim da legenda, porque este vídeo mostra imagens de IA:",
+		"note": {
+			"all": "As imagens deste vídeo são ilustrações feitas com IA.",
+			"some": "Algumas imagens deste vídeo são ilustrações feitas com IA."
+		},
 		"left": "Falta criar: {images, plural, =0 {nenhuma imagem} one {# imagem} other {# imagens}} e {videos, plural, =0 {nenhum clipe com IA} one {# clipe com IA} other {# clipes com IA}}. São cerca de {gpu} minutos de GPU do seu próprio Hugging Face e {wait} minutos de espera.",
 		"allMade": "As imagens e os clipes estão prontos. Criar o vídeo não usa tempo de GPU.",
 		"label": "Algumas plataformas pedem que imagens realistas feitas com IA sejam identificadas.",

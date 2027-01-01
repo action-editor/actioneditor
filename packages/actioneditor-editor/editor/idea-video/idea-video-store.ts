@@ -32,7 +32,7 @@ interface State {
 	write: (at: IdeaAt, locale: string, length: Length) => Promise<void>;
 	edit: (at: IdeaAt, change: (draft: IdeaDraft) => IdeaDraft) => void;
 	picture: (at: IdeaAt, shot: number) => Promise<void>;
-	make: (at: IdeaAt, voice: string) => Promise<void>;
+	make: (at: IdeaAt, voice: string, note: string) => Promise<void>;
 }
 
 const SAVE_MS = 800;
@@ -118,7 +118,7 @@ export const useIdeaVideoStore = create<State>((set, get) => {
 				await save(at);
 				return null;
 			}),
-		make: (at, voice) =>
+		make: (at, voice, note) =>
 			work(at, undefined, { step: "voice" }, async (making) => {
 				const was = draftAt(at);
 				if (!was) return null;
@@ -127,7 +127,7 @@ export const useIdeaVideoStore = create<State>((set, get) => {
 					put(at, now);
 					await save(at);
 				};
-				return makeIdeaVideo({ draft, opening: at.opening, pipelineId: at.pipelineId, kept }, making);
+				return makeIdeaVideo({ draft, note, opening: at.opening, pipelineId: at.pipelineId, kept }, making);
 			}),
 	};
 });

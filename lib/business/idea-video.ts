@@ -15,6 +15,7 @@ export type Move = "ai" | "camera";
 export const SHOT_SECONDS = 5;
 export const shotsFor = (length: Length): number => length / SHOT_SECONDS;
 const MAX_SHOTS = 16;
+export const MAX_CAPTION = 2200;
 
 /** A photo or clip of the person's own that a shot shows in place of a drawn picture. */
 export interface Own {
@@ -125,7 +126,7 @@ export function readDraft(value: unknown): IdeaDraft | null {
 		voice: words(d.voice, 200),
 		captions: d.captions === undefined ? "default" : words(d.captions, 60),
 		shots,
-		post: { title: words(post.title, 100), caption: lines(post.caption, 2200), hashtags: tagsIn(post.hashtags) },
+		post: { title: words(post.title, 100), caption: lines(post.caption, MAX_CAPTION), hashtags: tagsIn(post.hashtags) },
 		...(typeof d.templateId === "string" && d.templateId ? { templateId: d.templateId.slice(0, 80) } : {}),
 	};
 }
@@ -169,6 +170,21 @@ export function aboutSeconds(line: string): number {
 	const signs = (line.match(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu) ?? []).length;
 	const rest = line.replace(/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/gu, " ").split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 	return (rest / 13 + signs / 32) * SHOT_SECONDS;
+}
+
+/** Pure: how much of a video is drawn by an image model, and so is not what it looks like. */
+export function drawnIn(shots: readonly Shot[]): "all" | "some" | "none" {
+	const drawn = shots.filter((s) => !s.own).length;
+	return drawn === 0 ? "none" : drawn === shots.length ? "all" : "some";
+}
+const SAYS_SO = /\bAI[- ](made|generated|drawn)\b/i;
+/** Pure: whether the post has to be given a note that pictures in it are drawn: its own text does not say so yet. */
+export const needsNote = (draft: Pick<IdeaDraft, "shots" | "post">): boolean => drawnIn(draft.shots) !== "none" && !SAYS_SO.test(draft.post.caption);
+/** Pure: the post's text with that note at its end, which is never what is cut off. */
+export function notedCaption(draft: Pick<IdeaDraft, "shots" | "post">, note: string): string {
+	const caption = draft.post.caption.trim();
+	if (!needsNote(draft) || caption.includes(note)) return draft.post.caption;
+	return [cutText(caption, MAX_CAPTION - note.length - 2), note].filter(Boolean).join("\n\n");
 }
 
 /** What the shown part of a photo is cut from: another photo, part or shape makes it another picture. */

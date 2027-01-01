@@ -360,6 +360,11 @@
 		"caption": "Descripción",
 		"hashtags": "Hashtags",
 		"postAbout": "Se pone en el vídeo terminado. En la revisión puedes cambiarlo para cada plataforma.",
+		"noteAbout": "Se añade al final del texto, porque este vídeo muestra imágenes de IA:",
+		"note": {
+			"all": "Las imágenes de este vídeo son ilustraciones hechas con IA.",
+			"some": "Algunas imágenes de este vídeo son ilustraciones hechas con IA."
+		},
 		"left": "Falta crear: {images, plural, =0 {ninguna imagen} one {# imagen} other {# imágenes}} y {videos, plural, =0 {ningún clip con IA} one {# clip con IA} other {# clips con IA}}. Son unos {gpu} minutos de GPU de tu propio Hugging Face y {wait} minutos de espera.",
 		"allMade": "Las imágenes y los clips están hechos. Crear el vídeo no gasta tiempo de GPU.",
 		"label": "Algunas plataformas piden etiquetar las imágenes realistas hechas con IA.",

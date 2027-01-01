@@ -360,6 +360,11 @@
 		"caption": "Didascalia",
 		"hashtags": "Hashtag",
 		"postAbout": "Viene messo sul video finito. Nella revisione puoi cambiarlo per ogni piattaforma.",
+		"noteAbout": "Aggiunto alla fine della didascalia, perché questo video mostra immagini IA:",
+		"note": {
+			"all": "Le immagini di questo video sono illustrazioni create con l'IA.",
+			"some": "Alcune immagini di questo video sono illustrazioni create con l'IA."
+		},
 		"left": "Ancora da creare: {images, plural, =0 {nessuna immagine} one {# immagine} other {# immagini}} e {videos, plural, =0 {nessuna clip IA} one {# clip IA} other {# clip IA}}. Servono circa {gpu} minuti di GPU del tuo Hugging Face e {wait} minuti di attesa.",
 		"allMade": "Immagini e clip sono pronte. Creare il video non richiede tempo GPU.",
 		"label": "Alcune piattaforme chiedono di segnalare le immagini IA realistiche.",

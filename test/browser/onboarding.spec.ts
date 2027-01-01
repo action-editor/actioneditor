@@ -1925,6 +1925,14 @@ for (const theme of ["light", "dark"] as const) {
 		await expect.poll(() => (seen.saved.at(-1) as { draft?: typeof KALE_DRAFT })?.draft?.shots[1].line).toBe("Curly kale is the ruffled one.");
 		await expect(box.getByText("was not saved")).toHaveCount(0);
 		expect(seen.asked).toEqual([]);
+		// The post will say what its pictures are, unless its own text does.
+		const note = box.locator("[data-ai-note]");
+		await expect(note).toContainText("The pictures in this video are AI-made illustrations.");
+		const caption = box.getByLabel("Caption", { exact: true });
+		await caption.fill("Two plants. Pictures are AI-made illustrations.");
+		await expect(note).toHaveCount(0);
+		await caption.fill("Same name, two plants.");
+		await expect(note).toBeVisible();
 
 		for (const [name, size] of [["wide", { width: 1100, height: 900 }], ["phone", { width: 375, height: 800 }]] as const) {
 			await page.setViewportSize(size);
@@ -1961,6 +1969,7 @@ for (const theme of ["light", "dark"] as const) {
 		await page.evaluate((t) => window.__onboarding.mountPage(t, "idea-video"), theme);
 		const box = page.getByRole("dialog", { name: "Make this video" }).last();
 		await expect(box.getByText("Still to make: 1 picture and 1 AI clip.")).toBeVisible();
+		await expect(box.locator("[data-ai-note]")).toContainText("Some pictures in this video are AI-made illustrations.");
 
 		const second = box.locator('[data-shot="2"]');
 		await expect(second.getByLabel("What the picture shows")).toHaveCount(0);
@@ -1978,6 +1987,7 @@ for (const theme of ["light", "dark"] as const) {
 		await first.getByRole("button", { name: "Use picture 1 from Our garden" }).click();
 		await expect(first.getByRole("img", { name: "Our garden" })).toBeVisible();
 		await expect(box.getByText("Still to make: no pictures and 1 AI clip.")).toBeVisible();
+		await expect(box.locator("[data-ai-note]")).toHaveCount(0);
 		await first.getByLabel("Part that shows, from left to right").fill("1");
 		await expect(first.getByRole("img", { name: "Our garden" })).toHaveCSS("object-position", "100% 50%");
 		const kept = () => (seen.saved.at(-1) as { draft?: { shots: Array<{ own?: Record<string, unknown> }> } } | undefined)?.draft?.shots.map((s) => s.own);

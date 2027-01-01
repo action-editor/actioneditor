@@ -478,6 +478,9 @@ export async function askForUses(db: SupabaseClient, askClaude: Asker, plan: Pla
 	return usesIn(json, a, { seen, opened });
 }
 
+/** A street address as a listing gives it, such as 37 Tamarack Circle or 199 S Harrison St. */
+const STREET = /\b\d{1,6}[A-Z]?\s+(?:[NSEW]{1,2}\.?\s+)?(?:\p{Lu}[\p{L}'’.-]*\s+){1,4}(?:Street|St|Avenue|Ave|Road|Rd|Lane|Ln|Drive|Dr|Court|Ct|Circle|Cir|Way|Place|Pl|Boulevard|Blvd|Terrace|Ter|Trail|Trl|Parkway|Pkwy|Highway|Hwy)\b/u;
+
 /** The addresses in a list of an answer. */
 const urls = (value: unknown): string[] => (Array.isArray(value) ? value : []).filter((url): url is string => typeof url === "string" && /^https?:\/\//.test(url));
 
@@ -569,6 +572,8 @@ export async function askForPlan(db: SupabaseClient, askClaude: Asker, a: Ask): 
 		const source_url = isListing(from) ? "" : listed.has(from) ? from : source(i.source_url);
 		// What only a search told of a home or a product may be untrue: it may be an office, or sold. And a colleague is no example.
 		if (urls(i.thing_urls).some((url) => !read.has(postKey(url))) || (from && colleaguePosts.has(postKey(from)))) return [];
+		// Nor is one with a street address whose page it does not name, or did not open.
+		if (urls(i.thing_urls).length === 0 && !read.has(postKey(from)) && [i.opening, i.style, i.why, i.facts].some((words) => STREET.test(line(words, 600)))) return [];
 		// A reason with a number from such a page goes with it.
 		const why = isListing(from) && statesNumber(line(i.why, 300), []) ? "" : line(i.why, 300);
 		return idea ? [{ ...idea, why, source_url, film_by: (given(source_url) && comingDay(i.film_by, FILM_WITHIN)) || "" }] : [];
