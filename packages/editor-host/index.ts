@@ -154,8 +154,21 @@ export interface ExternalHostTemplateRow {
 
 /** Projects kept on the external host instead of an account. */
 export interface ExternalHostProjects {
-	/** After the editor saved a template here: the host keeps its own copy in step. */
-	afterLocalSave(args: { localId: string; name: string; edit: Record<string, unknown> }): Promise<void>;
+	/**
+	 * After the editor saved a template here: the host keeps its own copy in
+	 * step. `auto`: the editor saved by itself, as it does a few seconds after
+	 * each change, so the host may send its copy later, with what follows.
+	 */
+	afterLocalSave(args: {
+		localId: string;
+		name: string;
+		edit: Record<string, unknown>;
+		/** When it was saved here (the row's `updatedAt`): a later save here is one the host has not got. */
+		savedAt: number;
+		auto?: boolean;
+	}): Promise<void>;
+	/** Another template of this device is open in the editor now, put there in place (by the person's AI app). */
+	opened?(localId: string): void;
 	/** A template made here (new or a copy) becomes one of the host's projects on its next save. */
 	adoptNew(localId: string, name: string): void;
 	/** The switcher's rows: the host's projects, then this device's drafts that are not one. */

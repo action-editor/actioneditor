@@ -53,6 +53,7 @@ export type {
 export {
   commitPendingClipHistory,
   commitPropertySnapshot,
+  noteInEngine,
   updateClipInPlaceWithoutHistory,
   pushMotionEntry,
   pushTimelineListEntry,

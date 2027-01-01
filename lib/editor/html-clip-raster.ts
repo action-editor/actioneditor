@@ -49,6 +49,63 @@ export function fillCanvasPng(
 	});
 }
 
+/** A converted template, as far as its HTML clips go (ORProject in lib/template/converter.ts). */
+interface ProjectWithHtml {
+	settings: { width: number; height: number };
+	mediaLibrary: { items: Array<{ id: string; blob: Blob | null; isPlaceholder?: boolean }> };
+	_shotstack?: { htmlClipData?: Record<string, Record<string, unknown>> };
+}
+
+/**
+ * Draw a template's HTML clips: each one's stand-in in the library gets its
+ * picture, a PNG with alpha. For a project on its way into the store; an
+ * edit holds the markup, never the picture.
+ */
+export async function drawHtmlClips(project: ProjectWithHtml): Promise<void> {
+	for (const [clipId, data] of Object.entries(project._shotstack?.htmlClipData ?? {})) {
+		try {
+			const htmlStr = (data.html as string) || "";
+			const cssStr = (data.css as string) || "";
+			const w = (data.width as number) || project.settings.width || 800;
+			const h = (data.height as number) || project.settings.height || 200;
+			const bg = (data.background as string) || "transparent";
+			const mediaId = data.mediaId as string;
+
+			const plate = solidHtmlPlateColor(htmlStr, cssStr, bg);
+			let pngBlob: Blob | null = null;
+			if (plate) {
+				pngBlob = await fillCanvasPng(plate, w, h);
+			} else {
+				// foreignObject-in-Image often never fires onload in Chrome.
+				const svgNs = "http://www.w3.org/2000/svg";
+				// The image sees none of the page's fonts: the families the HTML
+				// names go in as data: URLs (lib/fonts/markup-fonts.ts).
+				const fontCss = await (await import("@/lib/fonts/markup-fonts")).htmlRasterFontCss(htmlStr, cssStr);
+				const foreignHtml = `
+							<div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;background:${bg};overflow:hidden;">
+								<style>${fontCss}${cssStr}</style>
+								${htmlStr}
+							</div>`;
+				const svgMarkup = `<svg xmlns="${svgNs}" width="${w}" height="${h}">
+							<foreignObject width="100%" height="100%">${foreignHtml}</foreignObject>
+						</svg>`;
+				const blob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
+				const url = URL.createObjectURL(blob);
+				pngBlob = await rasterizeSvgBlobToPng(url, w, h);
+				if (!pngBlob) console.warn(`[HTML] Timed out rendering HTML clip ${clipId} to PNG`);
+			}
+
+			// Replace the placeholder media item with the rendered PNG
+			const idx = mediaId ? project.mediaLibrary.items.findIndex((m) => m.id === mediaId) : -1;
+			if (pngBlob && idx !== -1) {
+				project.mediaLibrary.items[idx] = { ...project.mediaLibrary.items[idx], blob: pngBlob, isPlaceholder: false };
+			}
+		} catch (e) {
+			console.error(`[HTML] Failed to render HTML clip ${data.mediaId}:`, e);
+		}
+	}
+}
+
 /** Load an SVG blob as a PNG. Resolves null if the image never settles. */
 export function rasterizeSvgBlobToPng(
 	url: string,

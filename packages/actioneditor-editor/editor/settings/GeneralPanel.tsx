@@ -13,12 +13,13 @@ const MIN_CANVAS_DIMENSION = 16;
 /** Common maximum GPU texture dimension; beyond this the compositor can't allocate. */
 const MAX_CANVAS_DIMENSION = 16384;
 
+/** 1 also saves a few seconds after each change (`saveAfterChange`, stores/project-store/history-slice.ts). */
+const AUTO_SAVE_MINUTES = [1, 2, 5, 10, 15, 30] as const;
+
 /**
  * A raw numeric input can yield NaN (empty) or a negative, both of which would
  * otherwise reach `updateSettings` and be used as resize divisors.
  */
-const AUTO_SAVE_MINUTES = [1, 2, 5, 10, 15, 30] as const;
-
 const clampCanvasDimension = (raw: string, current: number): number => {
   const parsed = Number.parseInt(raw, 10);
   if (!Number.isFinite(parsed) || parsed < MIN_CANVAS_DIMENSION) return current;
@@ -101,7 +102,7 @@ export const GeneralPanel: React.FC = () => {
         {autoSave && (
           <div className="flex items-center gap-3">
             <Label className="text-2 text-text-secondary whitespace-nowrap">
-              {t("saveEvery")}
+              {t("saveWhen")}
             </Label>
             <select
               value={autoSaveInterval}
@@ -110,7 +111,7 @@ export const GeneralPanel: React.FC = () => {
             >
               {AUTO_SAVE_MINUTES.map((count) => (
                 <option key={count} value={count}>
-                  {t("minutes", { count })}
+                  {count === 1 ? t("afterEachChange") : t("everyMinutes", { count })}
                 </option>
               ))}
             </select>

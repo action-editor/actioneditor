@@ -206,7 +206,7 @@ export interface WpBinding {
 	projectId: number | null;
 	/** The site's `modified` the draft was last in step with (0: never). */
 	syncedModified: number;
-	/** When (this computer's clock) the draft was last in step with the site. */
+	/** When the draft the site has was saved here (its row's `updatedAt`): a draft saved later has unsent changes. */
 	syncedAt: number;
 	/** The name the site has, so a rename is sent and nothing else is. */
 	name: string;
@@ -291,8 +291,8 @@ export function isUnchanged(binding: WpBinding, siteEdit: unknown, name: string)
  * change still differs from it. Only for a copy just read from the site (the
  * sync point stays as read); never for a draft with unsent changes.
  */
-export function withOpenedBaseline(binding: WpBinding, editorSiteEdit: unknown, nowMs: number): WpBinding {
-	return { ...binding, syncedHash: editHash(editorSiteEdit), syncedAt: nowMs };
+export function withOpenedBaseline(binding: WpBinding, editorSiteEdit: unknown, savedAt: number): WpBinding {
+	return { ...binding, syncedHash: editHash(editorSiteEdit), syncedAt: savedAt };
 }
 
 /** A file name the site's upload route accepts: something, with an extension that matches the type. */

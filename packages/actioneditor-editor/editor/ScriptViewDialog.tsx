@@ -239,6 +239,9 @@ export const ScriptViewDialog: React.FC<ScriptViewDialogProps> = ({
       const edit = JSON.parse(importJson) as ShotstackEdit;
       const orProject = shotstackToOpenReel(edit, {
         projectName: project?.name || "Imported Template",
+        // It stays the project of the open template: under another id it would be
+        // a new one, which the editor saves to a template of its own.
+        projectId: useProjectStore.getState().project?.id,
       });
       // Titles, SVGs, shapes, and what the extension blob holds (Lottie,
       // stickers, 3D, masks and the rest), as every other open builds them:

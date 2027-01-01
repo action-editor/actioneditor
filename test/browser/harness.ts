@@ -63,12 +63,21 @@ export function specBundleOutput(name: string): {
 	return { outfile: path.join(import.meta.dirname, `${name}.js`), sourcemap: "linked" };
 }
 
-/** A spec's bundle, and its source map served beside it. */
+/**
+ * A spec's bundle, and its source map served beside it.
+ *
+ * As bytes, which are not in the heap: a worker keeps the bundle of every spec
+ * it has run, and as text (two bytes a character, for the app's languages in
+ * it) some forty of them came to Node's 4 GB and ended the worker in the
+ * middle of a test.
+ */
 export interface SpecBundle {
 	file: string;
-	code: string;
-	map: string | null;
+	code: Buffer;
+	map: Buffer | null;
 }
+
+const bytes = ({ contents }: OutputFile): Buffer => Buffer.from(contents.buffer, contents.byteOffset, contents.byteLength);
 
 /**
  * The bundle in a spec's build result, built with {@link specBundleOutput}.
@@ -85,12 +94,14 @@ export function specBundle(outputFiles: OutputFile[] | undefined): SpecBundle {
 		throw new Error("The build gave no .js file: spread specBundleOutput(name) into its options.");
 	}
 	const file = path.basename(code.path);
-	const mapComment = code.text.lastIndexOf("//# sourceMappingURL=");
-	if (mapComment >= 0 && code.text.startsWith("//# sourceMappingURL=data:", mapComment)) {
+	const text = bytes(code);
+	const inline = "//# sourceMappingURL=data:";
+	const mapComment = text.lastIndexOf("//# sourceMappingURL=");
+	if (mapComment >= 0 && text.toString("latin1", mapComment, mapComment + inline.length) === inline) {
 		throw new Error(`${file} carries its source map inline: build it with specBundleOutput(name).`);
 	}
 	const map = outputFiles?.find((f) => f.path === `${code.path}.map`);
-	return { file, code: code.text, map: map?.text ?? null };
+	return { file, code: text, map: map ? bytes(map) : null };
 }
 
 /**

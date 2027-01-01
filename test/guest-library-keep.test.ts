@@ -461,10 +461,13 @@ test("the guest editor keeps, lists and restores its library; accounts are untou
 		/if \(guest\) \{\s*\(orProject\.mediaLibrary[\s\S]*?await restoreKeptLibrary\(orProject\.mediaLibrary\.items, templateId\);/,
 		"an open puts the kept items back",
 	);
-	assert.ok(host.indexOf("restoreKeptLibrary(orProject") < host.indexOf("projectStore.loadProject(orProject"), "before the load, whose sweep sees them");
+	assert.ok(host.indexOf("restoreKeptLibrary(orProject") < host.indexOf("projectStore.loadProject(opened"), "before the load, whose sweep sees them");
 	assert.match(host, /const keptLibrary = guest\s*\? await keepLibraryForSave\(/, "a save keeps, for a guest only");
 	assert.match(host, /\.\.\.\(keptLibrary \? \{ library: keptLibrary \} : \{\}\),/, "and lists them with the row");
-	assert.ok(host.indexOf("assignLocalMediaUrls(currentProject.id, libraryItems)") < host.indexOf("await keepLibraryForSave("), "after the save wrote its blobs");
+	assert.ok(
+		host.indexOf("await keepLocalFiles();") > 0 && host.indexOf("await keepLocalFiles();") < host.indexOf("await keepLibraryForSave("),
+		"after the save wrote its blobs",
+	);
 
 	const automation = src("lib/editor/automation.ts");
 	assert.match(automation, /const library = await keepLibraryForSave\(project, \{\s*generating: useProjectStore\.getState\(\)\.generationInProgress,/);
@@ -473,7 +476,11 @@ test("the guest editor keeps, lists and restores its library; accounts are untou
 	assert.match(loader, /const localOnly = !getEditorHost\(\)\.storage\.account;[\s\S]*?if \(device && localOnly\) \{[\s\S]*?restoreKeptLibrary\(project\.mediaLibrary\.items, templateId\)/);
 
 	const store = readSource("packages/actioneditor-editor/stores/project-store.ts");
-	assert.match(store, /if \(getEditorHost\(\)\.storage\.account && !isLocalTemplateId\(projectId\)\) return new Set\(\);/, "an account's template reads nothing");
+	assert.match(
+		store,
+		/if \(getEditorHost\(\)\.storage\.account && !isLocalTemplateId\(projectId\)\) return unsaved;/,
+		"an account's template reads only the changes that are not saved yet",
+	);
 	assert.match(
 		store,
 		/if \(!kept\) \{\s*console\.warn\("\[ProjectStore\] orphan sweep skipped: the files on This computer or the projects on this device could not be read/,

@@ -9,7 +9,6 @@ import {
 	UNKNOWN_CAPABILITIES,
 } from "@/lib/plan/upgrade-offers";
 import type { MediaEditorContext } from "../../media-editor-context";
-import { keepSameContent, type SameContentMemo } from "./same-content";
 import { isActionEditorHost } from "@/sites";
 import { GuestHandoffBanner, guestHandoffFromSearch } from "@/components/guest-editor/handoff-banner";
 import { type PptxSourceRef, takePptxImportFromSearch } from "@/lib/template/pptx-import";
@@ -22,7 +21,6 @@ import {
 	openEditorAddress,
 } from "@/lib/editor/session";
 import {
-	assignLocalMediaUrls,
 	attachLocalMediaBlobs,
 	cloneLocalTemplate,
 	deleteLocalTemplate,
@@ -40,11 +38,12 @@ import {
 import { nameLocalMedia } from "@/packages/actioneditor-editor/services/local-media-names";
 import { getExternalHost } from "@/packages/editor-host";
 import type { ClipNotice, ShotstackEdit, ORProject } from "@/lib/template/converter";
-import { shotstackToOpenReel, openReelToShotstack } from "@/lib/template/converter";
+import { shotstackToOpenReel } from "@/lib/template/converter";
 import { autoSaveManager } from "@/packages/actioneditor-editor/services/auto-save";
 import { reportClipNotices } from "@/packages/actioneditor-editor/services/clip-notices";
 import {
 	heldTemplateVersion,
+	noteHeldSessionTemplate,
 	noteSessionMatchesTemplate,
 	noteTemplateVersion,
 } from "@/packages/actioneditor-editor/services/editor-session-realm";
@@ -62,15 +61,26 @@ import {
 	syncedTemplate,
 	TemplateConflictError,
 } from "@/lib/template/sync";
+import { countSave, savesEnded, takeSaveTurn } from "@/lib/template/save-turn";
 import { currentVersionFromRefusal } from "@/lib/template/version";
 import { TemplateConflictBanner, type TemplateConflict } from "./template-conflict-banner";
+import { UnsavedCopyBanner } from "./unsaved-copy-banner";
+import { useUnsavedCopy } from "./use-unsaved-copy";
 import {
 	assertSaveTarget,
+	belongsToTemplate,
 	bindProjectToTemplate,
+	boundTemplateFor,
 } from "@/packages/actioneditor-editor/services/project-template-binding";
+import {
+	EDITOR_ON_SCREEN_KEY,
+	type EditorOnScreen,
+	type OpenTemplateMeta,
+	openTemplateMeta,
+} from "@/packages/actioneditor-editor/editor/host-open-template";
 import { ensureTTSLoaded, generateTTS } from "@/lib/editor/service-bridge";
 import { exportAndUpload, uploadCaptionSrtsForEdit, uploadMediaBlob, type ExportProgress } from "@/lib/editor/export-bridge";
-import { adoptTemplateMetadata } from "@/lib/ai-director/load-template-into-store";
+import { adoptTemplateMetadata, fetchTemplateRow } from "@/lib/ai-director/load-template-into-store";
 import { useShotstackMetadataStore } from "@/packages/actioneditor-editor/stores/shotstack-metadata-store";
 import {
 	serializeHistory,
@@ -84,30 +94,20 @@ import {
 	OPENREEL_EXT_MERGE_KEY,
 	ExtensionsTooLargeError,
 	assertExtensionsWithinBudget,
-	serializeExtensions,
 } from "@/lib/editor/extensions";
-import {
-	buildExtensionsFromEngines,
-	readExtensionsFromProject,
-	type ProjectLike,
-} from "@/lib/editor/ext-sync";
+import { atMostEvery } from "@/lib/editor/at-most-every";
+import { buildProjectEdit, keepLocalFiles, loadProjectEdit } from "@/lib/editor/project-edit";
+import { forgetUnsavedCopies } from "@/packages/actioneditor-editor/services/unsaved-copy";
 import { useInternalUserId, usePagePresence } from "../../components/use-page-presence";
 import { reportDeviceActivity } from "@/lib/device/activity";
 import { reconstructTemplateGraphics } from "@/lib/editor/reconstruct-template-graphics";
-import { syncShapeClipsIntoSideband } from "@/lib/editor/sideband/shape-clip";
-import { syncSvgClipsIntoSideband } from "@/lib/editor/sideband/svg-clip";
-import { textClipSidebandRecord } from "@/lib/editor/sideband/text-clip";
 import { measureVideoSize, withVideoSize } from "@/lib/media/measure-video-size";
 import { useUIStore } from "@/packages/actioneditor-editor/stores/ui-store";
 import {
 	EAGER_MEDIA_FETCH_MS,
 	isEagerlyFetchableMediaUrl,
 } from "@/lib/editor/media-url";
-import {
-	fillCanvasPng,
-	rasterizeSvgBlobToPng,
-	solidHtmlPlateColor,
-} from "@/lib/editor/html-clip-raster";
+import { drawHtmlClips } from "@/lib/editor/html-clip-raster";
 
 interface Props {
 	templateId: string;
@@ -172,6 +172,24 @@ function detectSurface(): EditorSurface {
 
 type SaveState = "idle" | "saving" | "saved" | "error";
 
+/** What a save is asked to do (`handleSave`, which says what each of them means). */
+interface SaveOptions {
+	targetTemplateId?: string;
+	attach?: boolean;
+	rethrow?: boolean;
+	callerReports?: boolean;
+	expectedVersion?: string;
+	resolvingConflict?: boolean;
+	stay?: boolean;
+	copyName?: string;
+	uploadWaitMs?: number;
+}
+
+/** An account's template goes to the server whole, so the saves a change brings about are at least this far apart. */
+const ACCOUNT_SAVE_GAP_MS = 10_000;
+/** What the saves the editor makes by itself bring with them no more often than this: "Saved" in the corner, a new thumbnail. */
+const WITH_AUTO_SAVES_MS = 60_000;
+
 function editorHref(context: MediaEditorContext, templateId: string): string {
 	const search =
 		typeof window !== "undefined" && window.location.search
@@ -180,6 +198,59 @@ function editorHref(context: MediaEditorContext, templateId: string): string {
 				? `?${context.templatesApiQuery}`
 				: "";
 	return `${context.editorUrlPrefix}/${templateId}${search}`;
+}
+
+/** The account's template the address names. */
+function templateInAddress(): string | undefined {
+	return window.location.pathname.match(/\/media\/editor\/([^/?#]+)/)?.[1];
+}
+
+/**
+ * Name the template that is open now in the address, past the router. It listens to `window.history`, and would read
+ * the template's row once more to hand it to this editor, which has it open.
+ */
+function showInAddress(context: MediaEditorContext, templateId: string, write: "pushState" | "replaceState"): void {
+	if (window.location.pathname.split("/").includes(templateId)) return;
+	// With what the router keeps in every entry: it finds its way back by it.
+	const state = { ...window.history.state, templateId };
+	try {
+		History.prototype[write].call(window.history, state, "", editorHref(context, templateId));
+	} catch (err) {
+		console.warn("[OpenReelEditorHost] the address still names the template before this one:", err);
+	}
+}
+
+/** An agent's work is in the store and not saved yet, as far as it has said (services/mcp-editor-ops/shared.ts `markMcpOwnsStore`). */
+function mcpOwnsStore(): boolean {
+	const since = (window as unknown as { __mcpEditorOwnsStore?: number }).__mcpEditorOwnsStore;
+	return typeof since === "number" && Date.now() - since < 30 * 60_000;
+}
+
+/** A template as the page read it, or read again. */
+interface TemplateAsRead {
+	templateId: string;
+	templateName: string;
+	edit: Record<string, unknown>;
+	updatedAt: string | null;
+}
+
+/**
+ * The template as it is saved by now. Who leaves the editor and comes straight back is handed the one from before
+ * their last save, which was still on its way when the page read it.
+ */
+async function asSavedByNow(page: TemplateAsRead, context: MediaEditorContext): Promise<TemplateAsRead> {
+	await savesEnded();
+	const held = syncedTemplate(page.templateId)?.updatedAt;
+	if (!held || (page.updatedAt && new Date(page.updatedAt) >= new Date(held))) return page;
+	try {
+		const row = await fetchTemplateRow(page.templateId, context);
+		if (!row.edit) return page;
+		return { ...page, templateName: row.name || page.templateName, edit: row.edit, updatedAt: row.updated_at ?? null };
+	} catch (err) {
+		// Opened as the page read it, and noted so: a save of it is refused, and the person is asked.
+		console.warn("[OpenReelEditorHost] the template was saved since the page read it, and could not be read again:", err);
+		return page;
+	}
 }
 
 async function attachSavedTemplateToPipeline(
@@ -296,59 +367,65 @@ async function migrateAssetUrlsInBackground(orProject: ORProject): Promise<void>
 		const urlMap = new Map(results.map((r) => [r.original, r]));
 		if (![...urlMap.values()].some((r) => r.changed)) return;
 
-		// Patch the in-memory project + raw clip sources.
-		for (const entry of urlsToMigrate) {
-			const result = urlMap.get(entry.url);
-			if (!result?.changed) continue;
-			if (entry.itemIndex >= 0) {
-				const item = orProject.mediaLibrary.items[entry.itemIndex];
-				if (item) {
-					(orProject.mediaLibrary.items as Array<typeof item>)[entry.itemIndex] = { ...item, originalUrl: result.migrated };
+		const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+		const patch = () => {
+			// Patch the in-memory project + raw clip sources.
+			for (const entry of urlsToMigrate) {
+				const result = urlMap.get(entry.url);
+				if (!result?.changed) continue;
+				if (entry.itemIndex >= 0) {
+					const item = orProject.mediaLibrary.items[entry.itemIndex];
+					if (item) {
+						(orProject.mediaLibrary.items as Array<typeof item>)[entry.itemIndex] = { ...item, originalUrl: result.migrated };
+					}
+				}
+				if (entry.rawClipId) {
+					const raw = rawClips[entry.rawClipId] as Record<string, unknown> | undefined;
+					const origAsset = raw?.originalAsset as Record<string, unknown> | undefined;
+					if (origAsset && origAsset.src === entry.url) origAsset.src = result.migrated;
 				}
 			}
-			if (entry.rawClipId) {
-				const raw = rawClips[entry.rawClipId] as Record<string, unknown> | undefined;
-				const origAsset = raw?.originalAsset as Record<string, unknown> | undefined;
-				if (origAsset && origAsset.src === entry.url) origAsset.src = result.migrated;
-			}
-		}
-		for (const [, raw] of Object.entries(rawClips)) {
-			const origAsset = (raw as Record<string, unknown>).originalAsset as Record<string, unknown> | undefined;
-			if (origAsset?.src) {
-				const result = urlMap.get(origAsset.src as string);
-				if (result?.changed) origAsset.src = result.migrated;
-			}
-		}
-
-		// Patch the live stores so Save persists permanent URLs. Skip while a
-		// generation run owns the store (it re-resolves URLs itself); the
-		// deferred loadProject already carries the migrated orProject.
-		const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
-		if (useProjectStore.getState().generationInProgress) return;
-
-		const cur = useProjectStore.getState().project;
-		if (cur) {
-			const updatedItems = cur.mediaLibrary.items.map((item) => {
-				if (!item.originalUrl) return item;
-				const r = urlMap.get(item.originalUrl);
-				return r?.changed ? { ...item, originalUrl: r.migrated } : item;
-			});
-			useProjectStore.setState({
-				project: { ...cur, mediaLibrary: { ...cur.mediaLibrary, items: updatedItems } },
-			});
-		}
-
-		const meta = useShotstackMetadataStore.getState().getMetadata();
-		if (meta.rawClipData) {
-			for (const raw of Object.values(meta.rawClipData)) {
+			for (const [, raw] of Object.entries(rawClips)) {
 				const origAsset = (raw as Record<string, unknown>).originalAsset as Record<string, unknown> | undefined;
 				if (origAsset?.src) {
-					const r = urlMap.get(origAsset.src as string);
-					if (r?.changed) origAsset.src = r.migrated;
+					const result = urlMap.get(origAsset.src as string);
+					if (result?.changed) origAsset.src = result.migrated;
 				}
 			}
-			useShotstackMetadataStore.getState().setMetadata({ ...meta });
-		}
+
+			// Patch the live stores so Save persists permanent URLs. Skip while a
+			// generation run owns the store (it re-resolves URLs itself); the
+			// deferred loadProject already carries the migrated orProject.
+			if (useProjectStore.getState().generationInProgress) return;
+
+			const cur = useProjectStore.getState().project;
+			if (cur) {
+				const updatedItems = cur.mediaLibrary.items.map((item) => {
+					if (!item.originalUrl) return item;
+					const r = urlMap.get(item.originalUrl);
+					return r?.changed ? { ...item, originalUrl: r.migrated } : item;
+				});
+				useProjectStore.setState({
+					project: { ...cur, mediaLibrary: { ...cur.mediaLibrary, items: updatedItems } },
+				});
+			}
+
+			const meta = useShotstackMetadataStore.getState().getMetadata();
+			if (meta.rawClipData) {
+				for (const raw of Object.values(meta.rawClipData)) {
+					const origAsset = (raw as Record<string, unknown>).originalAsset as Record<string, unknown> | undefined;
+					if (origAsset?.src) {
+						const r = urlMap.get(origAsset.src as string);
+						if (r?.changed) origAsset.src = r.migrated;
+					}
+				}
+				useShotstackMetadataStore.getState().setMetadata({ ...meta });
+			}
+		};
+		// For the save below to write, and nobody's change all the same. In one
+		// step: the raw clip sources are the open project's own objects.
+		autoSaveManager.carryProjectSaved(patch, { toSave: true });
+		if (useProjectStore.getState().generationInProgress) return;
 
 		console.log("[OpenReelEditorHost] Background URL migration complete");
 		// Save the new addresses now, not at the next autosave tick: a tab closed
@@ -358,6 +435,38 @@ async function migrateAssetUrlsInBackground(orProject: ORProject): Promise<void>
 		void autoSaveManager.runTick().catch(() => {});
 	} catch (migrationErr) {
 		console.warn("[OpenReelEditorHost] Background URL migration failed:", migrationErr);
+	}
+}
+
+/**
+ * Before a save: an address that expires is moved to one that lasts, in the
+ * open project, so the template never keeps a link that stops working. The
+ * background migration above has done it for what was there at the open; this
+ * catches what came since. Never throws: the save goes on with what it has.
+ */
+async function replaceExpiringUrls(): Promise<void> {
+	try {
+		const { urlNeedsMigration } = await import("@/lib/storage/urls");
+		const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+		const expiring = useProjectStore
+			.getState()
+			.project.mediaLibrary.items.filter((item) => item.originalUrl && urlNeedsMigration(item.originalUrl));
+		if (expiring.length === 0) return;
+		console.warn(`[OpenReelEditorHost] ${expiring.length} media items have expiring URLs — migrating before save`);
+		const results = await requestAssetMigration(
+			"/api/templates/migrate-asset-url",
+			expiring.map((item) => ({ url: item.originalUrl!, filename: item.name })),
+		);
+		const moved = new Map((results ?? []).filter((r) => r.changed).map((r) => [r.original, r.migrated]));
+		if (moved.size === 0) return;
+		const { project } = useProjectStore.getState();
+		const items = project.mediaLibrary.items.map((item) => {
+			const to = item.originalUrl && moved.get(item.originalUrl);
+			return to ? { ...item, originalUrl: to } : item;
+		});
+		useProjectStore.setState({ project: { ...project, mediaLibrary: { ...project.mediaLibrary, items } } });
+	} catch (err) {
+		console.warn("[OpenReelEditorHost] Save-time URL migration failed:", err);
 	}
 }
 
@@ -428,11 +537,20 @@ async function hydrateDeferredVideoBlobs(
 	setProgress(null);
 }
 
-/** The same object for as long as the content stays the same (see `keepSameContent`). */
-function useSameContent<T>(value: T): T {
-	const memo = useRef<SameContentMemo<T> | null>(null);
-	memo.current = keepSameContent(memo.current, value);
-	return memo.current.output;
+/**
+ * The editor on the page's template. It opens others in place and then writes the address itself, so the page is asked
+ * for a template once: what it sends of one that is open here already (the language changed, a cookie was written, or
+ * the router has caught up with the address) is never loaded over what is open. A link of the site to another template
+ * starts the editor anew on that one.
+ */
+export function OpenReelEditorHost(props: Props) {
+	const openIdRef = useRef(props.templateId);
+	const [page, setPage] = useState({ templateId: props.templateId, editor: 0 });
+	if (page.templateId !== props.templateId) {
+		const open = openIdRef.current === props.templateId;
+		setPage({ templateId: props.templateId, editor: open ? page.editor : page.editor + 1 });
+	}
+	return <TemplateEditor key={page.editor} {...props} openIdRef={openIdRef} />;
 }
 
 /**
@@ -440,13 +558,8 @@ function useSameContent<T>(value: T): T {
  * browser-only APIs (WebCodecs, WebGPU, WASM, IndexedDB) are dynamically
  * imported so SSR doesn't choke.
  */
-export function OpenReelEditorHost({
-	templateId,
-	templateName,
-	isBuiltin,
-	isOwned = false,
-	initialEdit,
-	initialUpdatedAt = null,
+function TemplateEditor({
+	openIdRef: activeTemplateIdRef,
 	context,
 	entitled = false,
 	entitledVia = null,
@@ -454,7 +567,10 @@ export function OpenReelEditorHost({
 	canConnectSocial = false,
 	capabilities = UNKNOWN_CAPABILITIES,
 	guest = false,
-}: Props) {
+	...page
+}: Props & { openIdRef: React.RefObject<string> }) {
+	// As the page was opened: what it sends later of the template is older than what is on screen.
+	const [opened] = useState(page);
 	const t = useTranslations("editorMisc.editorHost");
 	// Callbacks below read the latest translator without listing it as a dependency.
 	const tRef = useRef(t);
@@ -468,17 +584,29 @@ export function OpenReelEditorHost({
 	const [mediaHydration, setMediaHydration] = useState<{ done: number; total: number } | null>(null);
 	const projectRef = useRef<ORProject | null>(null);
 	const storesLoadedRef = useRef(false);
-	const [activeTemplateId, setActiveTemplateId] = useState(templateId);
-	const [activeTemplateName, setActiveTemplateName] = useState(templateName);
-	const [activeBuiltin, setActiveBuiltin] = useState(isBuiltin);
-	const [activeOwned, setActiveOwned] = useState(isOwned);
-	const activeTemplateIdRef = useRef(templateId);
+	const [activeTemplateId, setActiveTemplateId] = useState(opened.templateId);
+	const [activeTemplateName, setActiveTemplateName] = useState(opened.templateName);
+	const [activeBuiltin, setActiveBuiltin] = useState(opened.isBuiltin);
+	const [activeOwned, setActiveOwned] = useState(opened.isOwned ?? false);
+	/** The editor was left: a save still on its way ends without touching the page. */
+	const leftRef = useRef(false);
 
 	// Record this editor tab as a device session (so it appears in the Devices
 	// panel) and enable push-on-change activity reporting from the export flow.
 	const signedInUserId = useInternalUserId();
 	const presenceUserId = guest ? null : signedInUserId;
 	usePagePresence({ userId: presenceUserId });
+
+	// What is changed and not saved yet is kept in this browser, and offered at
+	// the next open. Before the effect that sets auto-save's saver, further down.
+	const unsaved = useUnsavedCopy({
+		templateId: activeTemplateId,
+		name: activeTemplateName,
+		kept: !guest || isLocalTemplateId(activeTemplateId),
+		ready: editorReady,
+		context,
+	});
+	const { noteSaveSent, drop: dropUnsaved } = unsaved;
 
 	const setBilling = useUIStore((s) => s.setBilling);
 
@@ -503,6 +631,12 @@ export function OpenReelEditorHost({
 
 	/** Saves go to this browser: a guest, or an account opening a local template. */
 	const savesLocally = guest || isLocalTemplateId(activeTemplateId);
+	/**
+	 * The open template is saved by itself. Not a built-in, or somebody else's:
+	 * the first Save makes a copy and moves the editor there, which a tick must
+	 * never do. A copy of its changes waits in this browser (use-unsaved-copy.ts).
+	 */
+	const canAutoSave = savesLocally || (activeOwned && !activeBuiltin);
 
 	// Just signed up from the guest editor: offer the project left on this computer.
 	const [guestHandoffId, setGuestHandoffId] = useState<string | null>(null);
@@ -544,7 +678,7 @@ export function OpenReelEditorHost({
 				setLiveEditorTemplateId(activeTemplateId);
 			},
 		);
-	}, [activeTemplateId]);
+	}, [activeTemplateId, activeTemplateIdRef]);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -562,26 +696,11 @@ export function OpenReelEditorHost({
 		};
 	}, [activeTemplateId]);
 
-	// The same template sent again (a re-render after a cookie write) is not a new load.
-	const loadEdit = useSameContent(initialEdit);
-
-	// Which version of the row this tab holds, and the edit at that version: a
-	// save names the version, and a refused save compares the edit (lib/template/sync.ts).
-	// Recorded when the content to load changes, which is when the editor loads it.
-	const initialUpdatedAtRef = useRef(initialUpdatedAt);
-	initialUpdatedAtRef.current = initialUpdatedAt;
-	useEffect(() => {
-		if (guest || isLocalTemplateId(templateId)) return;
-		const version = initialUpdatedAtRef.current;
-		if (!version) return;
-		noteTemplateVersion(templateId, version);
-		noteTemplateSynced(templateId, version, loadEdit);
-	}, [loadEdit, templateId, guest]);
-
 	/** Set while a newer version saved elsewhere is waiting on the person's choice. */
 	const [conflict, setConflict] = useState<TemplateConflict | null>(null);
 	const conflictRef = useRef<TemplateConflict | null>(null);
 	const enterConflict = useCallback((next: TemplateConflict) => {
+		if (leftRef.current) return;
 		conflictRef.current = next;
 		setConflict(next);
 		// Nothing is written to the row while the two versions disagree; the
@@ -594,8 +713,49 @@ export function OpenReelEditorHost({
 		setConflict(null);
 		autoSaveManager.holdProjectSaves(false);
 	}, []);
+	useEffect(() => {
+		leftRef.current = false;
+		return () => {
+			leftRef.current = true;
+			// The choice goes with the editor: it must not hold the saves of the next one.
+			leaveConflict();
+		};
+	}, [leaveConflict]);
 	/** Reload the open template from its row; set once the loader below exists. */
-	const loadNewerRef = useRef<((savedAt?: string) => Promise<void>) | null>(null);
+	const loadNewerRef = useRef<(() => Promise<void>) | null>(null);
+
+	/**
+	 * The store holds this template's project now. Called in the step that put it there: from here on saves go to it,
+	 * and a reload of the page opens it. Every in-place load says so (lib/ai-director/load-template-into-store.ts), a
+	 * person's, an agent's and the AI chat's alike.
+	 */
+	const follow = useCallback(
+		(meta: OpenTemplateMeta) => {
+			if (leftRef.current) return;
+			const other = meta.id !== activeTemplateIdRef.current;
+			// A choice left open was about the template before this one.
+			leaveConflict();
+			activeTemplateIdRef.current = meta.id;
+			setActiveTemplateId(meta.id);
+			setActiveTemplateName(meta.name);
+			setActiveBuiltin(meta.isBuiltin);
+			setActiveOwned(meta.isOwned);
+			// The account's pages cannot open a project of this device: a reload there goes back to the one before it.
+			if (guest || !isLocalTemplateId(meta.id)) showInAddress(context, meta.id, guest ? "replaceState" : "pushState");
+			if (guest && other) getExternalHost()?.projects?.opened?.(meta.id);
+		},
+		[context, guest, leaveConflict, activeTemplateIdRef],
+	);
+
+	/** An agent's project stays in the store as the editor opens: it is saved to its own template, which may be another one than the page's. */
+	const followStore = useCallback(async () => {
+		const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+		const { id, name } = useProjectStore.getState().project;
+		const home = boundTemplateFor(id);
+		if (!home || belongsToTemplate(id, activeTemplateIdRef.current)) return;
+		if (isLocalTemplateId(home)) return follow({ id: home, name, isBuiltin: false, isOwned: true });
+		follow(openTemplateMeta(home, await fetchTemplateRow(home, context), context.userId));
+	}, [context, follow, activeTemplateIdRef]);
 
 	// `context` holds only request-scoped URLs/ids that are stable for the life of this
 	// editor tab, and loading the editor is a deliberate one-time operation (see the
@@ -618,6 +778,18 @@ export function OpenReelEditorHost({
 			}
 
 			setHostInitStatus("loadingTemplate");
+			const asRead = { ...opened, edit: opened.initialEdit, updatedAt: opened.initialUpdatedAt ?? null };
+			const { templateId, templateName, edit: loadEdit, updatedAt } = guest
+				? asRead
+				: await asSavedByNow(asRead, context);
+			setActiveTemplateName(templateName);
+			// Which version of the row this tab holds, and the edit at that version: a
+			// save names the version, and a refused save compares the edit (lib/template/sync.ts).
+			// Not of an agent's project, which stays in the store as it is (below).
+			if (!guest && updatedAt && !mcpOwnsStore()) {
+				noteTemplateVersion(templateId, updatedAt);
+				noteTemplateSynced(templateId, updatedAt, loadEdit);
+			}
 			// Said once the editor is up (below), when the toast can be read.
 			const loadNotices: ClipNotice[] = [];
 			const orProject = shotstackToOpenReel(loadEdit as ShotstackEdit, {
@@ -806,8 +978,14 @@ export function OpenReelEditorHost({
 								templateId,
 								context,
 							}).then((url) => {
-								// Persist the URL so round-trip save embeds it as asset.src
-								origAsset.src = url;
+								// Persist the URL so round-trip save embeds it as asset.src. The
+								// open project has this very object, and nobody changed it.
+								autoSaveManager.carryProjectSaved(
+									() => {
+										origAsset.src = url;
+									},
+									{ toSave: true },
+								);
 								const item = orProject.mediaLibrary.items[capturedIdx];
 								if (item) {
 									(orProject.mediaLibrary.items as Array<typeof orProject.mediaLibrary.items[number]>)[capturedIdx] = {
@@ -850,12 +1028,15 @@ export function OpenReelEditorHost({
 								}
 								return item;
 							});
-							useProjectStore.setState({
-								project: {
-									...currentProject,
-									mediaLibrary: { ...currentProject.mediaLibrary, items: updatedItems },
-								},
-							});
+							// An address arriving is not an edit: nobody has changed anything yet.
+							autoSaveManager.carryProjectSaved(() =>
+								useProjectStore.setState({
+									project: {
+										...currentProject,
+										mediaLibrary: { ...currentProject.mediaLibrary, items: updatedItems },
+									},
+								}),
+							);
 
 							const meta = useShotstackMetadataStore.getState().getMetadata();
 							if (meta.rawClipData) {
@@ -900,59 +1081,9 @@ export function OpenReelEditorHost({
 				},
 			});
 
-			// Process HTML assets → render to PNG images with alpha
 			if (orProject._shotstack?.htmlClipData) {
 				setHostInitStatus("preparingGraphics");
-				for (const [clipId, data] of Object.entries(orProject._shotstack.htmlClipData)) {
-					try {
-						const htmlStr = (data.html as string) || "";
-						const cssStr = (data.css as string) || "";
-						const w = (data.width as number) || orProject.settings.width || 800;
-						const h = (data.height as number) || orProject.settings.height || 200;
-						const bg = (data.background as string) || "transparent";
-						const mediaId = data.mediaId as string;
-
-						const plate = solidHtmlPlateColor(htmlStr, cssStr, bg);
-						let pngBlob: Blob | null = null;
-						if (plate) {
-							pngBlob = await fillCanvasPng(plate, w, h);
-						} else {
-							// foreignObject-in-Image often never fires onload in Chrome.
-							const svgNs = "http://www.w3.org/2000/svg";
-							// The image sees none of the page's fonts: the families the HTML
-							// names go in as data: URLs (lib/fonts/markup-fonts.ts).
-							const fontCss = await (await import("@/lib/fonts/markup-fonts")).htmlRasterFontCss(htmlStr, cssStr);
-							const foreignHtml = `
-							<div xmlns="http://www.w3.org/1999/xhtml" style="width:${w}px;height:${h}px;background:${bg};overflow:hidden;">
-								<style>${fontCss}${cssStr}</style>
-								${htmlStr}
-							</div>`;
-							const svgMarkup = `<svg xmlns="${svgNs}" width="${w}" height="${h}">
-							<foreignObject width="100%" height="100%">${foreignHtml}</foreignObject>
-						</svg>`;
-							const blob = new Blob([svgMarkup], { type: "image/svg+xml;charset=utf-8" });
-							const url = URL.createObjectURL(blob);
-							pngBlob = await rasterizeSvgBlobToPng(url, w, h);
-							if (!pngBlob) {
-								console.warn(`[HTML] Timed out rendering HTML clip ${clipId} to PNG`);
-							}
-						}
-
-						if (pngBlob && mediaId) {
-							// Replace the placeholder media item with the rendered PNG
-							const idx = orProject.mediaLibrary.items.findIndex((m) => m.id === mediaId);
-							if (idx !== -1) {
-								(orProject.mediaLibrary.items as Array<typeof orProject.mediaLibrary.items[number]>)[idx] = {
-									...orProject.mediaLibrary.items[idx],
-									blob: pngBlob,
-									isPlaceholder: false,
-								};
-							}
-						}
-					} catch (e) {
-						console.error(`[HTML] Failed to render HTML clip ${data.mediaId}:`, e);
-					}
-				}
+				await drawHtmlClips(orProject);
 			}
 			const [{ useProjectStore }] = await Promise.all([
 				import("@/packages/actioneditor-editor/stores/project-store"),
@@ -973,7 +1104,15 @@ export function OpenReelEditorHost({
 				]);
 				// A save of this project may only go to this template's row.
 				bindProjectToTemplate(orProject.id, templateId);
-				projectStore.loadProject(orProject as Parameters<typeof projectStore.loadProject>[0]);
+				// With a library list of its own: what arrives later (a video's file and
+				// size, an address that lasts) is also patched into `orProject`, in
+				// place. In a list both had, that changed the open project before it
+				// could be told from an edit.
+				const opened = {
+					...orProject,
+					mediaLibrary: { ...orProject.mediaLibrary, items: [...orProject.mediaLibrary.items] },
+				};
+				projectStore.loadProject(opened as Parameters<typeof projectStore.loadProject>[0]);
 				// The row's copy, unchanged: nothing for a tick to write back (and move
 				// the row's version under an agent or another tab) until it changes.
 				// Marked in the same step as the load, so no edit is counted with it.
@@ -982,6 +1121,7 @@ export function OpenReelEditorHost({
 				// open would generate and upload it again.
 				const generatedNarration = ttsUploadPromises.length > 0;
 				if (!generatedNarration) autoSaveManager.markProjectLoaded();
+				else autoSaveManager.markProjectOpened();
 				// The undo steps saved with the template (its EDIT_HISTORY merge field),
 				// in the same step as the load: every save writes the stack as the
 				// template's history. They used to come back after the keying below,
@@ -1000,6 +1140,7 @@ export function OpenReelEditorHost({
 				// loaded. With the editor on screen (this load waited for a generation
 				// run) a person may edit while it keys: the keying reads as a change.
 				if (keyed && !editorOnScreen && !generatedNarration) autoSaveManager.markProjectLoaded();
+				else if (keyed && !editorOnScreen) autoSaveManager.markProjectOpened();
 			};
 
 			// Belt-and-suspenders: if a generation run is already active, it owns the
@@ -1008,12 +1149,6 @@ export function OpenReelEditorHost({
 			// found" on slow machines). Instead, DEFER it: load this editor's project
 			// once the run releases the store. Without this, opening the editor while
 			// a background generation run is active leaves it permanently blank.
-			const mcpOwnsStore = () => {
-				const t = (window as unknown as { __mcpEditorOwnsStore?: number })
-					.__mcpEditorOwnsStore;
-				return typeof t === "number" && Date.now() - t < 30 * 60_000;
-			};
-
 			if (store.generationInProgress) {
 				console.warn(
 					"[OpenReelEditorHost] Deferring loadProject — a generation run owns the store; will load when it finishes.",
@@ -1027,6 +1162,7 @@ export function OpenReelEditorHost({
 							console.warn(
 								"[OpenReelEditorHost] Skipping deferred loadProject — MCP editor owns the store.",
 							);
+							void followStore().catch((err) => console.warn("[OpenReelEditorHost] the open project's template:", err));
 							return;
 						}
 						editorOnScreen = true;
@@ -1042,6 +1178,7 @@ export function OpenReelEditorHost({
 				console.warn(
 					"[OpenReelEditorHost] Skipping loadProject — MCP editor owns the store (would wipe in-flight authoring).",
 				);
+				await followStore().catch((err) => console.warn("[OpenReelEditorHost] the open project's template:", err));
 			} else {
 				await applyLoadedTemplate();
 			}
@@ -1095,7 +1232,7 @@ export function OpenReelEditorHost({
 				/* store unavailable — ignore */
 			}
 		}
-	}, [loadEdit, templateId, templateName]);
+	}, [opened]);
 
 	useEffect(() => {
 		initializeEditor();
@@ -1144,15 +1281,17 @@ export function OpenReelEditorHost({
 	// autosave, a render that needs the saved copy): the failure is shown here
 	// unless `callerReports` says the caller shows it itself (the Toolbar's
 	// toast). `expectedVersion` saves over that version of the row, and
-	// `resolvingConflict` is the banner's own save.
-	const handleSave = useCallback(async (opts?: {
-		targetTemplateId?: string;
-		attach?: boolean;
-		rethrow?: boolean;
-		callerReports?: boolean;
-		expectedVersion?: string;
-		resolvingConflict?: boolean;
-	}) => {
+	// `resolvingConflict` is the banner's own save. A built-in, or somebody
+	// else's template, is saved as a copy of one's own (named `copyName`), which
+	// then opens; `stay` leaves that to the caller, who opens something else.
+	// A project that has no template yet (an agent started it here) gets one of
+	// its own, and the editor goes on there. `uploadWaitMs` is how long a file on
+	// its way up is waited for. Resolves with the template it was saved to, or
+	// with nothing when it was not saved.
+	const thumbnailPace = useRef(atMostEvery(WITH_AUTO_SAVES_MS));
+	const savedShownAt = useRef(0);
+	const saveRef = useRef<((opts?: SaveOptions) => Promise<string | undefined>) | null>(null);
+	const saveProject = useCallback(async (opts?: SaveOptions): Promise<string | undefined> => {
 		if (!storesLoadedRef.current) return;
 		if (conflictRef.current && !opts?.resolvingConflict) {
 			// A newer version is waiting on the person's choice. Saving now is the
@@ -1167,309 +1306,200 @@ export function OpenReelEditorHost({
 		const { isOpenTemplateFork } = await import(
 			"@/packages/actioneditor-editor/editor/open-template-lineage"
 		);
-		if (
-			isRowPreviewActive() &&
-			!isOpenTemplateFork() &&
-			!opts?.targetTemplateId
-		) {
-			throw new Error(tRef.current("rowPreviewed"));
-		}
-		// A generation run has its own project in the shared store, and this save
-		// writes to the open template. The lock pauses autosave and restores the
-		// session; this covers the button, and a run that found the editor still
-		// loading and so has nothing to restore.
-		const { useProjectStore: runStore } = await import("@/packages/actioneditor-editor/stores/project-store");
-		if (runStore.getState().generationInProgress && !opts?.targetTemplateId) {
-			throw new Error(tRef.current("generateRendering"));
-		}
-		setSaveState("saving");
+		const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+		const assertOwnProject = () => {
+			if (
+				isRowPreviewActive() &&
+				!isOpenTemplateFork() &&
+				!opts?.targetTemplateId
+			) {
+				throw new Error(tRef.current("rowPreviewed"));
+			}
+			// A generation run has its own project in the shared store, and this save
+			// writes to the open template. The lock pauses autosave and restores the
+			// session; this covers the button, and a run that found the editor still
+			// loading and so has nothing to restore.
+			if (useProjectStore.getState().generationInProgress && !opts?.targetTemplateId) {
+				throw new Error(tRef.current("generateRendering"));
+			}
+		};
+		assertOwnProject();
+		// Autosave is the one caller passing rethrow alone. It saves a few seconds
+		// after each change, so it says "Saved" once a minute and not that it is saving.
+		const personAsked =
+			opts?.rethrow !== true || !!opts?.callerReports || !!opts?.resolvingConflict;
+		// What is in the store: the open template's project, one that has no template
+		// yet, or another template's, for as long as it takes this editor to hear of
+		// it. Without being asked it writes to no template but the open one, and not
+		// to that when it is a built-in or somebody else's.
+		const openProject = () => useProjectStore.getState().project.id;
+		const startedWith = openProject();
+		const nowhereToSave = () =>
+			!personAsked &&
+			!!boundTemplateFor(openProject()) &&
+			!(canAutoSave && belongsToTemplate(openProject(), activeTemplateId));
+		if (nowhereToSave()) return;
+		if (personAsked) setSaveState("saving");
+		const showSaved = () => {
+			if (!personAsked && Date.now() - savedShownAt.current < WITH_AUTO_SAVES_MS) return;
+			savedShownAt.current = Date.now();
+			setSaveState("saved");
+			setTimeout(() => setSaveState("idle"), 2000);
+		};
+		const qs = context.templatesApiQuery ? `?${context.templatesApiQuery}` : "";
+		let endTurn: (() => void) | null = null;
+		// The copy this save made of a template it may not write to, until it holds this tab's edit.
+		let unfinishedCopy: string | null = null;
 		try {
-			const { commitPendingClipHistory, useProjectStore } = await import(
-				"@/packages/actioneditor-editor/stores/project-store"
-			);
-			// A file added from this computer is in the template row only once it
-			// is uploaded (packages/actioneditor-editor/services/local-media-persist.ts).
-			// A save a person asked for waits for the uploads under way and retries
-			// the failed ones; every save names a clip whose file is still only in
-			// this browser, where it used to be written as a placeholder unsaid.
-			// Autosave is the one caller passing rethrow alone.
-			if (!savesLocally) {
+			await loadProjectEdit();
+			if (savesLocally) {
+				await keepLocalFiles();
+			} else {
+				// A file added from this computer is in the template row only once it
+				// is uploaded (packages/actioneditor-editor/services/local-media-persist.ts).
+				// A save a person asked for waits for the uploads under way and retries
+				// the failed ones; every save names a clip whose file is still only in
+				// this browser, where it used to be written as a placeholder unsaid.
 				const { settleLocalMediaForSave } = await import(
 					"@/packages/actioneditor-editor/services/local-media-persist"
 				);
-				const personAsked =
-					opts?.rethrow !== true || !!opts?.callerReports || !!opts?.resolvingConflict;
 				await settleLocalMediaForSave({
 					wait: personAsked,
 					retry: personAsked,
 					warnEveryTime: personAsked,
+					waitMs: opts?.uploadWaitMs,
 				});
+				await replaceExpiringUrls();
 			}
-			// A property edit sits in a 600ms debounce before it reaches the undo
-			// stack, and the last thing a user touches before saving is exactly the
-			// edit most likely still pending. Land it first or the history we write
-			// is missing the newest step. The automation save already does this.
-			commitPendingClipHistory();
-			const storeState = useProjectStore.getState();
-			const currentProject = storeState.project;
+			// One save at a time: two at once name the same version of the row, and
+			// the second was taken for somebody else's.
+			endTurn = await takeSaveTurn();
+			// Waiting for uploads and for its turn can take a while: a run may have
+			// begun, or another project taken the place of the one to save.
+			assertOwnProject();
+			if (nowhereToSave()) return;
+			if (openProject() !== startedWith) {
+				if (!personAsked) return;
+				throw new Error("Refused to save: another project took the place of the one to save");
+			}
+			const {
+				project: currentProject,
+				items: libraryItems,
+				edit,
+				extensions,
+				mergeValues,
+				notices,
+				leavesFilesOut,
+			} = buildProjectEdit(savesLocally ? "device" : "row");
 			// What this save writes, for marking it saved once the row has it: an
-			// edit made while the save is on the network is not in it.
+			// edit made while the save is on the network is not in it. In the step
+			// that built the edit, so the two are of one project.
 			const savedProjectHash = autoSaveManager.projectHash();
 			// The store and this callback's template id can disagree for as long as a
 			// tab switch takes: the next template is in the store before the host has
 			// re-rendered with its id. Writing then puts one template's edit over the
-			// other's row, so refuse; the next tick saves it where it belongs. A
-			// project on this device too: a guest's agent opens one in place.
+			// other's row, so refuse. A project on this device too: a guest's agent
+			// opens one in place.
 			if (!opts?.targetTemplateId) {
 				assertSaveTarget(currentProject.id, activeTemplateId, "OpenReelEditorHost");
 			}
-
-			// Persist current edit history to the EDIT_HISTORY merge field before save
-			const historyJson = serializeHistory(storeState.clipUndoStack);
-			useShotstackMetadataStore.getState().updateMergeValue(EDIT_HISTORY_MERGE_KEY, historyJson);
+			// Started here by an agent and never saved: until 2027-01 it was written
+			// over the template that had been open before it.
+			const isNew = !opts?.targetTemplateId && !boundTemplateFor(currentProject.id);
+			const name = isNew ? opts?.copyName || currentProject.name.trim() || "Untitled Template" : activeTemplateName;
+			// An oversized blob comes back from the save as an opaque 413, so it is
+			// reported here, with the bucket named.
+			if (extensions) assertExtensionsWithinBudget(extensions);
+			for (const [field, value] of Object.entries(mergeValues)) {
+				useShotstackMetadataStore.getState().updateMergeValue(field, value);
+			}
 			// The steps the caps left out (the oldest past them), said with each save:
 			// they stay undoable in this tab but are not saved with the template.
 			const historyNote = historyTrimNote(lastHistoryTrim());
 			if (historyNote) console.warn(`[OpenReelEditorHost] ${opts?.targetTemplateId ?? activeTemplateId}: ${historyNote}`);
+			reportClipNotices(notices);
 
-			// Saving to this device: every blob-only media item gets a `local://`
-			// src that names its blob in IndexedDB, and the live store keeps it.
-			// Before the extension blob below, which names a 3D object's model file
-			// by that src (lib/editor/engine-clips-reopen.ts).
-			let libraryItems = currentProject.mediaLibrary.items;
-			if (savesLocally) {
-				const local = await assignLocalMediaUrls(currentProject.id, libraryItems);
-				if (local.changed) {
-					libraryItems = local.items;
-					const live = useProjectStore.getState().project;
-					useProjectStore.setState({
-						project: { ...live, mediaLibrary: { ...live.mediaLibrary, items: local.items } },
-					});
-				}
-			}
-
-			// Sync live text clip properties from the TitleEngine back into
-			// _shotstack.textClipData so the export uses current values,
-			// not stale import-time values.  This covers position, text,
-			// scale, opacity, and ALL style properties (font, alignment, etc.).
-			const existingShot = (currentProject as ORProject)._shotstack ?? {};
-			const textClipData = { ...(existingShot.textClipData ?? {}) } as Record<string, Record<string, unknown>>;
-			const shapeClipData = { ...(existingShot.shapeClipData ?? {}) } as Record<string, Record<string, unknown>>;
-			const svgClipData = { ...(existingShot.svgClipData ?? {}) } as Record<string, Record<string, unknown>>;
-			try {
-				const { useEngineStore } = await import(
-					"@/packages/actioneditor-editor/stores/engine-store"
-				);
-				const titleEngine = useEngineStore.getState().getTitleEngine();
-				if (titleEngine) {
-					for (const tc of titleEngine.getAllTextClips()) {
-						// Every clip the engine holds, a record or not: a title added from
-						// the timeline used to have none and was dropped by the export.
-						textClipData[tc.id] = textClipSidebandRecord(
-							tc,
-							textClipData[tc.id],
-							currentProject.settings,
-						);
-					}
-				}
-				// ── Collect OpenReel-only extension properties ──
-				// These don't have ShotStack equivalents, so we store them
-				// as a JSON blob in the __OPENREEL_EXT__ merge field.
-				// Uses the shared helper so the editor and the pipeline save
-				// path produce identical extension output.
-				const graphicsEngine = useEngineStore.getState().getGraphicsEngine();
-
-				// Sync live shape geometry (drag/resize) back into shapeClipData +
-				// originalAsset so edits export faithfully. Shared with
-				// saveProjectAsTemplate, so an agent or park save writes the same size.
-				if (graphicsEngine?.getAllShapeClips) {
-					syncShapeClipsIntoSideband(
-						shapeClipData,
-						graphicsEngine.getAllShapeClips(),
-						currentProject.settings,
-					);
-				}
-				// SVGs the same way: one added in the editor had no entry and was in no
-				// save, and a move, resize or turn of an imported one was not read back.
-				if (graphicsEngine?.getAllSVGClips) {
-					syncSvgClipsIntoSideband(
-						svgClipData,
-						graphicsEngine.getAllSVGClips(),
-						currentProject.settings,
-					);
-				}
-
-				const existingExt = readExtensionsFromProject(currentProject as unknown as ProjectLike);
-				const { collectLiveEngines } = await import("@/lib/editor/live-engines");
-				const extensions = buildExtensionsFromEngines({
-					...(await collectLiveEngines()),
-					project: {
-						...currentProject,
-						mediaLibrary: { ...currentProject.mediaLibrary, items: libraryItems },
-					} as unknown as ProjectLike,
-					existing: existingExt,
-				});
-
-				assertExtensionsWithinBudget(extensions);
-				useShotstackMetadataStore.getState().updateMergeValue(
-					OPENREEL_EXT_MERGE_KEY,
-					serializeExtensions(extensions),
-				);
-			} catch (err) {
-				// An oversized blob comes back from the save as an opaque 413, so let it
-				// out to be reported with the bucket named. Anything else means the
-				// engine store isn't up — proceed with the original values.
-				if (err instanceof ExtensionsTooLargeError) throw err;
-			}
-
-			// The merge field values to save, read only now: the block above has
-			// just written this save's extension blob (__OPENREEL_EXT__) into the
-			// store. Read before it, as this used to be, every save wrote the blob
-			// of the save before, so text animations, letter spacing, masks and
-			// crops were one save behind, and lost if the tab closed.
-			const metadata = useShotstackMetadataStore.getState().getMetadata();
-
-			// A guest's library media that no clip uses goes to This computer now,
-			// and the row lists it so the next open puts it back in the library.
-			const keptLibrary = guest
-				? await keepLibraryForSave(
-						{ ...currentProject, mediaLibrary: { ...currentProject.mediaLibrary, items: libraryItems } },
-						{ generating: useProjectStore.getState().generationInProgress },
-					)
-				: undefined;
-
-			const projectWithMeta: ORProject = {
-				...(currentProject as ORProject),
-				mediaLibrary: {
-					...currentProject.mediaLibrary,
-					items: libraryItems as unknown as ORProject["mediaLibrary"]["items"],
-				},
-				_shotstack: {
-					...existingShot,
-					textClipData,
-					shapeClipData,
-					svgClipData,
-					merge: metadata.merge as Array<{ find: string; replace: string }>,
-					rawClipData: metadata.rawClipData ?? existingShot.rawClipData,
-					captionSourceBySubtitleId: (metadata.captionSourceBySubtitleId ?? existingShot.captionSourceBySubtitleId) as ORProject["_shotstack"] extends infer T ? T extends { captionSourceBySubtitleId?: infer C } ? C : never : never,
-					backgroundClipData:
-						metadata.backgroundClipData ?? existingShot.backgroundClipData,
-					background: metadata.background ?? existingShot.background,
-					fonts: metadata.fonts ?? existingShot.fonts,
-					soundtrack: metadata.soundtrack ?? existingShot.soundtrack,
-					outputOverrides: metadata.outputOverrides ?? existingShot.outputOverrides,
-				},
+			/** The template whose project this is: another one than this callback's for a new project, once it has its own. */
+			let openId = activeTemplateId;
+			/** The new project lives there from here on, and the editor with it. */
+			const startOn = (id: string) => {
+				openId = id;
+				bindProjectToTemplate(currentProject.id, id);
+				noteHeldSessionTemplate(id);
+				follow({ id, name, isBuiltin: false, isOwned: true });
 			};
-
-			// ── Save-time URL migration safety net ────────────────────────
-			// Catch any Supabase URLs that slipped through so we don't
-			// persist expiring links in the template JSON. Not for a local
-			// template: nothing it holds came from an account.
-			if (savesLocally) {
-				/* nothing to migrate */
-			} else try {
-				const { urlNeedsMigration } = await import("@/lib/storage/urls");
-				const expiring = projectWithMeta.mediaLibrary.items.filter(
-					(item) => item.originalUrl && urlNeedsMigration(item.originalUrl),
-				);
-
-				if (expiring.length > 0) {
-					console.warn(`[OpenReelEditorHost] ${expiring.length} media items have expiring URLs — migrating before save`);
-					const migrateUrl = "/api/templates/migrate-asset-url";
-					try {
-						const migrateRes = await fetch(migrateUrl, {
-							method: "POST",
-							headers: { "Content-Type": "application/json" },
-							credentials: "include",
-							body: JSON.stringify({
-								urls: expiring.map((item) => ({ url: item.originalUrl!, filename: item.name })),
-							}),
-						});
-						if (migrateRes.ok) {
-							const { results } = await migrateRes.json() as {
-								results: Array<{ original: string; migrated: string; changed: boolean }>;
-							};
-							const urlMap = new Map(results.map((r) => [r.original, r]));
-							for (const item of expiring) {
-								const result = urlMap.get(item.originalUrl!);
-								if (result?.changed) {
-									(item as { originalUrl?: string }).originalUrl = result.migrated;
-								}
-							}
-						}
-					} catch (err) {
-						console.warn("[OpenReelEditorHost] Save-time URL migration failed:", err);
-					}
-				}
-			} catch {
-				// urlNeedsMigration import failed — proceed with existing URLs
-			}
-
-			const saveNotices: ClipNotice[] = [];
-			const edit = openReelToShotstack(projectWithMeta, {
-				onClipNotice: (notice) => saveNotices.push(notice),
-			});
-			reportClipNotices(saveNotices);
-
-			// Debug: trace text clip positions in the exported ShotStack JSON
-			try {
-				const stTracks = (edit as any)?.timeline?.tracks;
-				if (stTracks) {
-					for (const track of stTracks) {
-						for (const clip of (track.clips || [])) {
-							const asset = clip.asset;
-							if (asset?.type === "rich-text" || asset?.type === "text") {
-								console.log(`[DEBUG Export] clip asset type=${asset.type} left=${asset.left} top=${asset.top} padding=`, asset.padding, `text="${(asset.text || "").substring(0, 40)}..."`);
-							}
-						}
-					}
-				}
-			} catch { /* debug only */ }
-
 			let targetId = opts?.targetTemplateId?.trim() || activeTemplateId;
-			const qs = context.templatesApiQuery ? `?${context.templatesApiQuery}` : "";
 
 			// A template that lives in this browser: write it and stop. Narration
 			// and captions keep their blobs in the project; nothing is uploaded.
 			if (savesLocally) {
-				const localId = isLocalTemplateId(targetId) ? targetId : newLocalTemplateId();
-				await writeLocalTemplate({
+				const localId = isLocalTemplateId(targetId) && !isNew ? targetId : newLocalTemplateId();
+				// A guest's library media that no clip uses goes to This computer now,
+				// and the row lists it so the next open puts it back in the library.
+				const generating = useProjectStore.getState().generationInProgress;
+				const keptLibrary = guest
+					? await keepLibraryForSave(
+							{ ...currentProject, mediaLibrary: { ...currentProject.mediaLibrary, items: libraryItems } },
+							{ generating },
+						)
+					: undefined;
+				if (localId === activeTemplateId) noteSaveSent(edit, savedProjectHash);
+				const written = await writeLocalTemplate({
 					id: localId,
-					name: activeTemplateName,
+					name,
 					edit: edit as Record<string, unknown>,
 					...(keptLibrary ? { library: keptLibrary } : {}),
 					// What each file the edit holds by `local://` src is called; while a
 					// generation run has the store, the row keeps the list it has.
-					...(useProjectStore.getState().generationInProgress ? {} : { media: localMediaEntries(libraryItems) }),
+					...(generating ? {} : { media: localMediaEntries(libraryItems) }),
 				});
+				if (isNew) startOn(localId);
+				autoSaveManager.markProjectSaved(savedProjectHash);
 				// Opened from a WordPress site: the draft above is kept, then the site gets it.
-				await getExternalHost()?.projects?.afterLocalSave({ localId, name: activeTemplateName, edit: edit as Record<string, unknown> });
-				autoSaveManager.markProjectSaved();
-				setSaveState("saved");
-				setTimeout(() => setSaveState("idle"), 2000);
-				if (localId !== activeTemplateId) openEditorAddress(editorHref(context, localId));
-				return;
+				await getExternalHost()?.projects?.afterLocalSave({
+					localId,
+					name,
+					edit: edit as Record<string, unknown>,
+					savedAt: written.updatedAt,
+					auto: !personAsked,
+				});
+				showSaved();
+				if (localId !== openId && !opts?.stay && !leftRef.current) openEditorAddress(editorHref(context, localId));
+				return localId;
 			}
 
-			if (activeBuiltin && !opts?.targetTemplateId) {
+			// A built-in, or somebody else's template, is never written to. The row
+			// is cloned, and the save goes on to write this tab's edit to the clone:
+			// until 2027-01 it stopped there, and the copy opened without a change
+			// that had been made.
+			const copyName = opts?.copyName || `${name} (copy)`;
+			const copyOpenTemplate = async (): Promise<string> => {
 				const cloneRes = await fetch(`${context.templatesApiBase}/${activeTemplateId}/clone${qs}`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ name: `${activeTemplateName} (copy)` }),
+					body: JSON.stringify({ name: copyName }),
 				});
 				if (!cloneRes.ok) throw new Error(`Clone failed: ${cloneRes.status}`);
 				const cloneData = await cloneRes.json();
-				targetId = cloneData.id || cloneData.templateId;
-				if (targetId && targetId !== activeTemplateId) {
-					await attachSavedTemplateToPipeline({
-						templateId: targetId,
-						name: `${activeTemplateName} (copy)`,
-						width: currentProject.settings.width,
-						height: currentProject.settings.height,
-					});
-					openEditorAddress(editorHref(context, targetId));
-					return;
-				}
+				const clonedId = cloneData.id || cloneData.templateId;
+				if (!clonedId) throw new Error("No template ID returned from clone");
+				unfinishedCopy = clonedId;
+				return clonedId;
+			};
+			if (isNew) {
+				const createRes = await fetch(`${context.templatesApiBase}${qs}`, {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ name, edit }),
+				});
+				if (!createRes.ok) throw new Error(`Create template failed: ${createRes.status}`);
+				const created = await createRes.json();
+				targetId = created.id || created.templateId;
+				if (!targetId) throw new Error("No template ID returned from create");
+				noteTemplateVersion(targetId, recordSavedRow(targetId, created, edit));
+				startOn(targetId);
+			} else if (activeBuiltin && !opts?.targetTemplateId) {
+				targetId = await copyOpenTemplate();
 			}
 
 			// Synthesize narration (Kokoro) for text-to-speech clips, host the
@@ -1510,6 +1540,7 @@ export function OpenReelEditorHost({
 						...(historyBase ? { history_base: historyBase } : {}),
 					}),
 				});
+			if (targetId === activeTemplateId) noteSaveSent(edit, leavesFilesOut ? "" : savedProjectHash);
 			const heldVersion =
 				opts?.expectedVersion ??
 				heldTemplateVersion(targetId) ??
@@ -1553,9 +1584,9 @@ export function OpenReelEditorHost({
 					) {
 						const name =
 							typeof row?.name === "string" && row.name.trim() ? row.name : activeTemplateName;
-						if (decision === "load-newer" && targetId === activeTemplateId) {
+						if (decision === "load-newer" && targetId === openId) {
 							setSaveState("idle");
-							await loadNewerRef.current?.(serverUpdatedAt);
+							if (!leftRef.current) await loadNewerRef.current?.();
 							return;
 						}
 						enterConflict({
@@ -1567,18 +1598,9 @@ export function OpenReelEditorHost({
 					}
 				}
 			}
-			if (!saveRes.ok && saveRes.status === 404 && !activeOwned && !opts?.targetTemplateId) {
-				const cloneRes = await fetch(`${context.templatesApiBase}/${activeTemplateId}/clone${qs}`, {
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ name: `${activeTemplateName} (copy)` }),
-				});
-				if (!cloneRes.ok) throw new Error(`Clone failed: ${cloneRes.status}`);
-				const cloneData = await cloneRes.json();
-				const clonedId = cloneData.id || cloneData.templateId;
-				if (!clonedId) throw new Error("No template ID returned from clone");
-				openEditorAddress(editorHref(context, clonedId));
-				return;
+			if (!saveRes.ok && saveRes.status === 404 && !activeOwned && !isNew && !opts?.targetTemplateId) {
+				targetId = await copyOpenTemplate();
+				saveRes = await patchEdit(null);
 			}
 			if (!saveRes.ok) {
 				const failure = (await saveRes.clone().json().catch(() => null)) as { error?: unknown } | null;
@@ -1593,31 +1615,42 @@ export function OpenReelEditorHost({
 				edit,
 			);
 			if (savedVersion) noteTemplateVersion(targetId, savedVersion);
+			const madeCopy = unfinishedCopy !== null;
+			unfinishedCopy = null;
 			// Saved somewhere new (Save as): that row holds this project now too.
 			bindProjectToTemplate(currentProject.id, targetId);
 			autoSaveManager.markProjectSaved(savedProjectHash);
 			// An agent's edits in this tab are in the row now too.
 			noteSessionMatchesTemplate();
+			endTurn();
 			if (opts?.resolvingConflict) leaveConflict();
-			setSaveState("saved");
-			setTimeout(() => setSaveState("idle"), 2000);
-			if (targetId !== activeTemplateId) {
+			showSaved();
+			if (targetId !== openId) {
 				// "Save mine as a copy" keeps the copy out of the pipeline's groups.
 				if (!opts?.resolvingConflict) {
 					await attachSavedTemplateToPipeline({
 						templateId: targetId,
-						name: activeTemplateName,
+						name: madeCopy ? copyName : name,
 						edit: edit as Record<string, unknown>,
 					});
 				}
-				openEditorAddress(editorHref(context, targetId));
-				return;
+				if (!opts?.stay && !leftRef.current) {
+					// The page opens it: what was changed while this save was on its way goes
+					// along. Should that fail, the copy has all but that, and is not undone.
+					if (autoSaveManager.hasUnsavedProjectChanges()) {
+						await saveRef
+							.current?.({ targetTemplateId: targetId, attach: false, rethrow: true, resolvingConflict: opts?.resolvingConflict, stay: true })
+							.catch((err) => console.warn("[OpenReelEditorHost] the last change is not in the copy:", err));
+					}
+					openEditorAddress(editorHref(context, targetId));
+				}
+				return targetId;
 			}
 
 			if (opts?.attach !== false) {
 				await attachSavedTemplateToPipeline({
 					templateId: targetId,
-					name: activeTemplateName,
+					name,
 					edit: edit as Record<string, unknown>,
 				});
 			}
@@ -1625,20 +1658,33 @@ export function OpenReelEditorHost({
 			// Fire-and-forget: capture a canvas thumbnail after save
 			if (context.thumbnailUploadUrl) {
 				const thumbUrl = context.thumbnailUploadUrl.replace(":id", targetId);
-				try {
-					const canvas = document.querySelector<HTMLCanvasElement>(".openreel-editor canvas");
-					if (canvas) {
-						canvas.toBlob(async (blob) => {
-							if (!blob) return;
-							const fd = new FormData();
-							fd.append("file", blob, "thumbnail.png");
-							try { await fetch(thumbUrl, { method: "PUT", body: fd }); } catch { /* best-effort */ }
-						}, "image/png");
-					}
-				} catch { /* ignore thumbnail errors */ }
+				const upload = () => {
+					// Another template may be open by the time it is this one's turn.
+					if (activeTemplateIdRef.current !== targetId) return;
+					try {
+						const canvas = document.querySelector<HTMLCanvasElement>(".openreel-editor canvas");
+						if (canvas) {
+							canvas.toBlob(async (blob) => {
+								if (!blob) return;
+								const fd = new FormData();
+								fd.append("file", blob, "thumbnail.png");
+								try { await fetch(thumbUrl, { method: "PUT", body: fd }); } catch { /* best-effort */ }
+							}, "image/png");
+						}
+					} catch { /* ignore thumbnail errors */ }
+				};
+				void thumbnailPace.current.ask(upload, { now: personAsked });
 			}
+			return targetId;
 		} catch (err) {
 			console.error("[OpenReelEditorHost] Save failed:", err);
+			if (unfinishedCopy) {
+				// It has the template as it was, without this tab's edit.
+				await fetch(`${context.templatesApiBase}/${unfinishedCopy}${qs}`, {
+					method: "DELETE",
+					credentials: "include",
+				}).catch(() => undefined);
+			}
 			// "Save failed" alone leaves the user with nothing to act on, and some of
 			// these are actionable — an oversized blob names the data to trim.
 			const conflicted = err instanceof TemplateConflictError;
@@ -1664,8 +1710,12 @@ export function OpenReelEditorHost({
 					? err
 					: new Error(reason, { cause: err });
 			}
+		} finally {
+			endTurn?.();
 		}
-	}, [activeTemplateId, activeTemplateName, activeBuiltin, activeOwned, context, savesLocally, guest, enterConflict, leaveConflict]);
+	}, [activeTemplateId, activeTemplateName, activeBuiltin, activeOwned, canAutoSave, context, savesLocally, guest, enterConflict, leaveConflict, follow, noteSaveSent, activeTemplateIdRef]);
+	const handleSave = useCallback((opts?: SaveOptions) => countSave(saveProject(opts)), [saveProject]);
+	saveRef.current = handleSave;
 
 	const handleUploadExport = useCallback(async (blob: Blob, format: string) => {
 		reportDeviceActivity("Uploading a video");
@@ -1695,18 +1745,28 @@ export function OpenReelEditorHost({
 
 	// Auto-save saves the project where it lives, on the cadence Settings →
 	// General sets: this device for a guest, the template row for an owned
-	// account template. A built-in template is not saved on its own (the first
-	// Save clones it and moves the editor there, which a tick must never do);
-	// its crash-recovery copies still are.
-	const canAutoSave = savesLocally || (activeOwned && !activeBuiltin);
+	// account template. What it may not save by itself, the save says (false).
 	useEffect(() => {
-		if (!canAutoSave) {
-			autoSaveManager.setProjectSaver(null);
-			return;
-		}
-		autoSaveManager.setProjectSaver(() => handleSave({ attach: false, rethrow: true }));
+		autoSaveManager.setProjectSaveGap(savesLocally ? 0 : ACCOUNT_SAVE_GAP_MS);
+		autoSaveManager.setProjectSaver(async () => (await handleSave({ attach: false, rethrow: true })) ?? false);
 		return () => autoSaveManager.setProjectSaver(null);
-	}, [canAutoSave, handleSave]);
+	}, [savesLocally, handleSave]);
+
+	/**
+	 * Save what is open before something else takes its place: an account's only
+	 * when something was changed in it, so that looking at a template writes
+	 * nothing (and makes no copy of a built-in). The template it was saved to; a
+	 * failure is shown, and the caller goes on.
+	 */
+	const saveBeforeLeaving = useCallback(async (opts?: Pick<SaveOptions, "copyName" | "uploadWaitMs">): Promise<string | undefined> => {
+		if (!savesLocally && autoSaveManager.hasUnsavedProjectChanges() === false) return undefined;
+		try {
+			return await handleSave({ ...opts, attach: false, stay: true });
+		} catch (err) {
+			console.warn("[OpenReelEditorHost] Save before leaving the template failed (continuing):", err);
+			return undefined;
+		}
+	}, [savesLocally, handleSave]);
 
 	// `local`: a guest import that already keeps its files on this computer under
 	// this template id (a PowerPoint import, PptxImportDialog), and their names.
@@ -1718,11 +1778,7 @@ export function OpenReelEditorHost({
 		const qs = context.templatesApiQuery ? `?${context.templatesApiQuery}` : "";
 
 		// 1. Save the current template first
-		try {
-			await handleSave({ attach: false });
-		} catch (err) {
-			console.warn("[OpenReelEditorHost] Save before import-as-new failed (continuing):", err);
-		}
+		await saveBeforeLeaving();
 
 		// A guest's new template lives in this browser too.
 		if (guest) {
@@ -1759,7 +1815,7 @@ export function OpenReelEditorHost({
 
 		// 3. Navigate to the new template
 		openEditorAddress(editorHref(context, newId));
-	}, [context, handleSave, guest]);
+	}, [context, saveBeforeLeaving, guest]);
 
 	const handleCreateBlankTemplate = useCallback(async (): Promise<void> => {
 		await handleImportAsNewTemplate(BLANK_TEMPLATE_EDIT, "Untitled template");
@@ -1809,22 +1865,6 @@ export function OpenReelEditorHost({
 		return [...localRows, ...remote];
 	}, [context, guest, listLocalRows]);
 
-	const applyOpenMeta = useCallback(
-		(meta: {
-			id: string;
-			name: string;
-			isBuiltin: boolean;
-			isOwned: boolean;
-		}) => {
-			activeTemplateIdRef.current = meta.id;
-			setActiveTemplateId(meta.id);
-			setActiveTemplateName(meta.name);
-			setActiveBuiltin(meta.isBuiltin);
-			setActiveOwned(meta.isOwned);
-		},
-		[],
-	);
-
 	// A guest's agent opens and saves this device's projects in place
 	// (packages/actioneditor-editor/services/guest-local-template.ts): it reads which one
 	// is open here, and after it opens or names one this editor saves there,
@@ -1836,17 +1876,37 @@ export function OpenReelEditorHost({
 			id: () => activeTemplateIdRef.current,
 			adopt: (meta: { id: string; name: string }) => {
 				if (!isLocalTemplateId(meta.id)) return;
-				applyOpenMeta({ id: meta.id, name: meta.name, isBuiltin: false, isOwned: true });
-				const href = editorHref(context, meta.id);
-				if (`${window.location.pathname}${window.location.search}` !== href) {
-					window.history.replaceState({ templateId: meta.id }, "", href);
-				}
+				follow({ id: meta.id, name: meta.name, isBuiltin: false, isOwned: true });
 			},
 		};
 		return () => {
 			delete w.__mediaEditorLocalTemplate;
 		};
-	}, [guest, context, applyOpenMeta]);
+	}, [guest, follow, activeTemplateIdRef]);
+
+	// An account's agent, and the chat, put projects in this editor too
+	// (packages/actioneditor-editor/editor/host-open-template.ts).
+	useEffect(() => {
+		if (guest) return;
+		const w = window as unknown as Record<string, unknown>;
+		const onScreen: EditorOnScreen = {
+			id: () => activeTemplateIdRef.current,
+			userId: context.userId ?? null,
+			async saveBeforeLeaving() {
+				// An AI app waits for the answer, and gives up on it after a minute.
+				await saveBeforeLeaving({ uploadWaitMs: 45_000 });
+				// What could not be saved, and what was changed while it was. A choice
+				// between two versions goes with the project it was about.
+				autoSaveManager.keepCopyNow();
+				leaveConflict();
+			},
+			follow,
+		};
+		w[EDITOR_ON_SCREEN_KEY] = onScreen;
+		return () => {
+			if (w[EDITOR_ON_SCREEN_KEY] === onScreen) delete w[EDITOR_ON_SCREEN_KEY];
+		};
+	}, [guest, context.userId, saveBeforeLeaving, leaveConflict, follow, activeTemplateIdRef]);
 
 	// A guest's library media that no clip uses goes to This computer as the
 	// library changes, not only at a save (services/guest-library-keep.ts).
@@ -1864,9 +1924,12 @@ export function OpenReelEditorHost({
 	}, [guest]);
 
 	const openExistingInPlace = useCallback(
-		async (otherTemplateId: string, opts?: { push?: boolean }) => {
+		async (otherTemplateId: string) => {
 			const id = otherTemplateId.trim();
-			if (!id || id === activeTemplateIdRef.current) return;
+			if (!id) return;
+			// Open already, unless an agent's new project has taken its place.
+			const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+			if (id === activeTemplateIdRef.current && belongsToTemplate(useProjectStore.getState().project.id, id)) return;
 			// A template in this browser, or a guest switching: the in-place load
 			// reads from the templates API, so a page load serves these instead.
 			if (guest || savesLocally || isLocalTemplateId(id)) {
@@ -1876,58 +1939,46 @@ export function OpenReelEditorHost({
 			const { loadTemplateIntoStore } = await import(
 				"@/lib/ai-director/load-template-into-store"
 			);
-			const { fetchOpenTemplateMeta } = await import(
-				"@/packages/actioneditor-editor/editor/host-open-template"
-			);
-			// The row's name and ownership first, so the host can switch its save
-			// target the moment the store holds the new project. Applied after the
-			// whole load (media hydration included), every save in between wrote the
-			// new template's edit over the previous tab's row.
-			const meta = await fetchOpenTemplateMeta(context, id);
-			await loadTemplateIntoStore({
-				templateId: id,
-				context,
-				hydrateMedia: true,
-				onProjectLoaded: () => applyOpenMeta(meta),
-			});
-			if (opts?.push !== false) {
-				const search = window.location.search;
-				window.history.pushState(
-					{ templateId: id },
-					"",
-					`${context.editorUrlPrefix}/${id}${search}`,
-				);
-			}
+			// The load itself moves this editor there (`follow`).
+			await loadTemplateIntoStore({ templateId: id, context, hydrateMedia: true });
 		},
-		[context, applyOpenMeta, guest, savesLocally],
+		[context, guest, savesLocally, activeTemplateIdRef],
 	);
 
 	/**
 	 * Open the newer version of the template this tab already has open, in
-	 * place. Whatever this tab held is replaced: callers have either checked
-	 * there is nothing unsaved or had the person confirm.
+	 * place. Whatever this tab held is replaced: the person has confirmed that,
+	 * or there is nothing unsaved (`unlessChanged`, which looks once more when
+	 * the newer version is here).
 	 */
-	const loadNewerVersion = useCallback(async (): Promise<void> => {
+	const loadNewerVersion = useCallback(async ({ unlessChanged = false }: { unlessChanged?: boolean } = {}): Promise<void> => {
 		const id = activeTemplateIdRef.current;
 		const { loadTemplateIntoStore } = await import("@/lib/ai-director/load-template-into-store");
-		const { fetchOpenTemplateMeta } = await import("@/packages/actioneditor-editor/editor/host-open-template");
-		const meta = await fetchOpenTemplateMeta(context, id);
+		let loaded = false;
 		await loadTemplateIntoStore({
 			templateId: id,
 			context,
 			hydrateMedia: true,
-			onProjectLoaded: () => applyOpenMeta(meta),
+			// Changed in the meantime: the save of that is refused, and the person is asked.
+			onlyIf: () =>
+				id === activeTemplateIdRef.current &&
+				(!unlessChanged || autoSaveManager.hasUnsavedProjectChanges() === false),
+			onProjectLoaded: () => {
+				loaded = true;
+				// What the tab holds is the row again (the load marked it saved): nothing to
+				// save, nothing in dispute, and a tick that found the newer version must not
+				// put back the hash of the copy it replaced. In the step of the load: what is
+				// changed while its pictures arrive is not let go with the rest.
+				autoSaveManager.markProjectReloaded();
+				dropUnsaved();
+			},
 		});
-		// What the tab holds is the row again (the load marked it saved): nothing to
-		// save, nothing in dispute, and a tick that found the newer version must not
-		// put back the hash of the copy it replaced.
-		autoSaveManager.markProjectReloaded();
-		leaveConflict();
+		if (!loaded) return;
 		const at = syncedTemplate(id)?.updatedAt;
 		const time = at ? new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) : "";
 		toast.info(time ? tRef.current("updatedAt", { time }) : tRef.current("updatedNewer"));
-	}, [context, applyOpenMeta, leaveConflict]);
-	loadNewerRef.current = loadNewerVersion;
+	}, [context, dropUnsaved, activeTemplateIdRef]);
+	loadNewerRef.current = () => loadNewerVersion({ unlessChanged: true });
 
 	/** Banner: keep this tab's edits as a template of their own; the original keeps the newer save. */
 	const saveMineAsCopy = useCallback(async (): Promise<void> => {
@@ -1959,7 +2010,7 @@ export function OpenReelEditorHost({
 			);
 			throw err;
 		}
-	}, [context, activeTemplateName, handleSave]);
+	}, [context, activeTemplateName, handleSave, activeTemplateIdRef]);
 
 	/** Banner: write this tab's version over the newer one, the person having confirmed. */
 	const keepMine = useCallback(async (): Promise<void> => {
@@ -1972,7 +2023,7 @@ export function OpenReelEditorHost({
 		const row = (await rowRes.json()) as { updated_at?: unknown };
 		if (typeof row.updated_at !== "string") throw new Error("The template's version could not be read");
 		await handleSave({ attach: false, rethrow: true, resolvingConflict: true, expectedVersion: row.updated_at });
-	}, [context, handleSave]);
+	}, [context, handleSave, activeTemplateIdRef]);
 
 	// A tab that comes back into view asks whether the row moved on while it
 	// was away. With nothing unsaved it takes the newer version; with changes of
@@ -1990,16 +2041,22 @@ export function OpenReelEditorHost({
 				const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
 				if (useProjectStore.getState().generationInProgress) return;
 				const id = activeTemplateIdRef.current;
-				const held = syncedTemplate(id);
 				// Null: autosave is not watching the project yet, so whether this tab
 				// has changes of its own cannot be told. Its next save carries the
 				// version and settles it.
-				if (!held || autoSaveManager.hasUnsavedProjectChanges() === null) return;
+				if (!syncedTemplate(id) || autoSaveManager.hasUnsavedProjectChanges() === null) return;
 				lastCheck = Date.now();
 				const qs = context.templatesApiQuery ? `?${context.templatesApiQuery}` : "";
-				const res = await fetch(`${context.templatesApiBase}/${id}${qs}`, { credentials: "include" });
-				if (!res.ok || id !== activeTemplateIdRef.current) return;
-				const row = (await res.json()) as { edit?: unknown; updated_at?: unknown; name?: unknown };
+				// In turn with this tab's saves: one that is on its way moves the row on
+				// itself, and was taken for somebody else's.
+				const endTurn = await takeSaveTurn();
+				const row = await fetch(`${context.templatesApiBase}/${id}${qs}`, { credentials: "include" })
+					.then((res) => (res.ok ? (res.json() as Promise<{ edit?: unknown; updated_at?: unknown; name?: unknown }>) : null))
+					.finally(endTurn);
+				const held = syncedTemplate(id);
+				if (!row || !held || conflictRef.current) return;
+				// Another template was opened, or a run has begun, in the meantime.
+				if (id !== activeTemplateIdRef.current || useProjectStore.getState().generationInProgress) return;
 				const serverUpdatedAt = typeof row.updated_at === "string" ? row.updated_at : null;
 				const decision = decideOnNewerRow({
 					serverUpdatedAt,
@@ -2013,7 +2070,7 @@ export function OpenReelEditorHost({
 					noteTemplateVersion(id, serverUpdatedAt);
 					noteTemplateSynced(id, serverUpdatedAt);
 				} else if (decision === "load-newer") {
-					await loadNewerVersion();
+					await loadNewerVersion({ unlessChanged: true });
 				} else {
 					enterConflict({
 						templateId: id,
@@ -2034,7 +2091,7 @@ export function OpenReelEditorHost({
 			document.removeEventListener("visibilitychange", onChange);
 			window.removeEventListener("focus", onChange);
 		};
-	}, [context, savesLocally, activeOwned, activeBuiltin, activeTemplateName, loadNewerVersion, enterConflict]);
+	}, [context, savesLocally, activeOwned, activeBuiltin, activeTemplateName, loadNewerVersion, enterConflict, activeTemplateIdRef]);
 
 	/** Load another saved template without remounting the drawer. */
 	const handleOpenTemplate = useCallback(async (otherTemplateId: string): Promise<void> => {
@@ -2042,37 +2099,50 @@ export function OpenReelEditorHost({
 			// Leaving now would drop this tab's unsaved changes without a word.
 			throw new Error(tRef.current("resolveConflictFirst"));
 		}
-		try {
-			await handleSave({ attach: false });
-		} catch (err) {
-			console.warn("[OpenReelEditorHost] Save before open-template failed (continuing):", err);
-		}
+		await saveBeforeLeaving();
 		await openExistingInPlace(otherTemplateId);
-	}, [handleSave, openExistingInPlace]);
+	}, [saveBeforeLeaving, openExistingInPlace]);
 
+	// Back and Forward between templates opened in place. Ahead of the router
+	// (on the way down to its listener): it would read the template as well, and
+	// hand it to this editor. Every other address is the router's.
 	useEffect(() => {
-		const onPop = () => {
-			const id = window.location.pathname.match(
-				/\/media\/editor\/([^/?#]+)/,
-			)?.[1];
-			if (!id || id === activeTemplateIdRef.current) return;
-			void openExistingInPlace(id, { push: false }).catch((err) => {
+		if (guest) return;
+		const onPop = async (event: PopStateEvent) => {
+			const id = templateInAddress();
+			if (!id || !window.location.pathname.startsWith(`${context.editorUrlPrefix}/`)) return;
+			if (id === activeTemplateIdRef.current) return;
+			event.stopImmediatePropagation();
+			try {
+				if (conflictRef.current) throw new Error(tRef.current("resolveConflictFirst"));
+				await saveBeforeLeaving();
+				// Back or Forward was pressed again meanwhile.
+				if (templateInAddress() !== id) return;
+				await openExistingInPlace(id);
+			} catch (err) {
 				console.warn("[OpenReelEditorHost] popstate open failed:", err);
-			});
+				toast.error(err instanceof Error ? err.message : tRef.current("loadFailed"));
+				// What is open is still the one before.
+				showInAddress(context, activeTemplateIdRef.current, "replaceState");
+			}
 		};
-		window.addEventListener("popstate", onPop);
-		return () => window.removeEventListener("popstate", onPop);
-	}, [openExistingInPlace]);
+		window.addEventListener("popstate", onPop, true);
+		return () => window.removeEventListener("popstate", onPop, true);
+	}, [guest, context, saveBeforeLeaving, openExistingInPlace, activeTemplateIdRef]);
 
 	/** Clone the current template and navigate to the new copy. */
 	const handleCloneTemplate = useCallback(async (cloneName?: string): Promise<void> => {
 		const qs = context.templatesApiQuery ? `?${context.templatesApiQuery}` : "";
 
-		// Save current work first
-		try {
-			await handleSave({ attach: false });
-		} catch (err) {
-			console.warn("[OpenReelEditorHost] Save before clone failed (continuing):", err);
+		// Save current work first. One that is saved as a copy is the copy asked
+		// for, and so is a project that had no template yet.
+		const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+		const savedTo = boundTemplateFor(useProjectStore.getState().project.id)
+			? await saveBeforeLeaving({ copyName: cloneName })
+			: await handleSave({ stay: true, copyName: cloneName, rethrow: true, callerReports: true });
+		if (savedTo && savedTo !== activeTemplateId) {
+			openEditorAddress(editorHref(context, savedTo));
+			return;
 		}
 
 		if (savesLocally) {
@@ -2094,9 +2164,6 @@ export function OpenReelEditorHost({
 		if (!newId) throw new Error("No template ID returned from clone");
 
 		try {
-			const { useProjectStore } = await import(
-				"@/packages/actioneditor-editor/stores/project-store"
-			);
 			const settings = useProjectStore.getState().project.settings;
 			await attachSavedTemplateToPipeline({
 				templateId: newId,
@@ -2109,34 +2176,46 @@ export function OpenReelEditorHost({
 		}
 
 		openEditorAddress(editorHref(context, newId));
-	}, [context, activeTemplateId, activeTemplateName, handleSave, savesLocally]);
+	}, [context, activeTemplateId, activeTemplateName, handleSave, saveBeforeLeaving, savesLocally]);
 
 	/** Delete a template the caller owns. Navigates away when it is the open file. */
 	const handleDeleteTemplate = useCallback(
 		async (id?: string): Promise<void> => {
+			const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+			// What is on screen was never saved: an agent's new project, over the template that was open before it.
+			const isNew = !boundTemplateFor(useProjectStore.getState().project.id);
+			if (!id && isNew) {
+				autoSaveManager.pause();
+				openEditorAddress(editorHref(context, activeTemplateId));
+				return;
+			}
 			const targetId = id || activeTemplateId;
-			// A WordPress site's project goes from the site too (its owner only).
-			if (await getExternalHost()?.projects?.deleteTemplate(targetId)) {
-				if (targetId === activeTemplateId) openEditorAddress(context.backUrl);
-				return;
+			const isOpen = targetId === activeTemplateId && !isNew;
+			// Nothing of it is saved or kept from here on, on the way out either.
+			if (isOpen) autoSaveManager.pause();
+			try {
+				// A WordPress site's project goes from the site too (its owner only).
+				if (await getExternalHost()?.projects?.deleteTemplate(targetId)) {
+					/* and its draft here with it */
+				} else if (isLocalTemplateId(targetId)) {
+					await deleteLocalTemplate(targetId);
+				} else {
+					const qs = context.templatesApiQuery ? `?${context.templatesApiQuery}` : "";
+					const res = await fetch(`${context.templatesApiBase}/${targetId}${qs}`, {
+						method: "DELETE",
+						credentials: "include",
+					});
+					if (!res.ok && res.status !== 204) {
+						const j = (await res.json().catch(() => ({}))) as { error?: string };
+						throw new Error(j.error || `Delete failed (${res.status})`);
+					}
+					await forgetUnsavedCopies(targetId);
+				}
+			} catch (err) {
+				if (isOpen) autoSaveManager.resume();
+				throw err;
 			}
-			if (isLocalTemplateId(targetId)) {
-				await deleteLocalTemplate(targetId);
-				if (targetId === activeTemplateId) openEditorAddress(context.backUrl);
-				return;
-			}
-			const qs = context.templatesApiQuery ? `?${context.templatesApiQuery}` : "";
-			const res = await fetch(`${context.templatesApiBase}/${targetId}${qs}`, {
-				method: "DELETE",
-				credentials: "include",
-			});
-			if (!res.ok && res.status !== 204) {
-				const j = (await res.json().catch(() => ({}))) as { error?: string };
-				throw new Error(j.error || `Delete failed (${res.status})`);
-			}
-			if (targetId === activeTemplateId) {
-				openEditorAddress(context.backUrl);
-			}
+			if (isOpen) openEditorAddress(context.backUrl);
 		},
 		[context, activeTemplateId],
 	);
@@ -2244,6 +2323,9 @@ export function OpenReelEditorHost({
 					onSaveCopy={saveMineAsCopy}
 					onKeepMine={keepMine}
 				/>
+			) : null}
+			{unsaved.offered ? (
+				<UnsavedCopyBanner key={unsaved.offered.copy.id} offer={unsaved.offered} unsaved={unsaved} />
 			) : null}
 			<div className="flex-1 min-h-0 overflow-hidden h-full">
 				<LazyEditorInterface />

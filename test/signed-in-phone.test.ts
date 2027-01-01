@@ -7,8 +7,8 @@
  * experience layout wrote the session cookie through a Server Action on every
  * visit, the action re-rendered the page, and the editor host took the template
  * it was sent again as a new one (two copies of each video in memory). Now the
- * cookie is written only when the request lacked a good one, and the host keeps
- * the template it has while the content is the same. The action took any user
+ * cookie is written only when the request lacked a good one, and the host takes
+ * the template its page gives it once. The action took any user
  * id it was sent and signed a session for it; it now takes only a grant the
  * server signed for the account it verified. The experience error page names no
  * cause it cannot know and prints the message and digest for a screenshot.
@@ -146,51 +146,16 @@ test("the cookie action takes a grant the server signed, never a bare user id", 
 	);
 });
 
-test("the editor host keeps the template it has while the content is the same", async () => {
-	const { keepSameContent } = await import(`../${EXP}/media/editor/[templateId]/same-content`);
-	type Edit = { timeline: { tracks: { clips: unknown[] }[] }; output: { size: { width: number; height: number } } };
-	const first: Edit = {
-		timeline: { tracks: [{ clips: [{ asset: { type: "video", src: "a.mp4" } }] }] },
-		output: { size: { width: 1080, height: 1920 } },
-	};
-
-	let memo = keepSameContent(null, first);
-	assert.equal(memo.output, first);
-	assert.equal(keepSameContent(memo, first), memo, "the same object");
-
-	const resent = structuredClone(first);
-	memo = keepSameContent(memo, resent);
-	assert.equal(memo.output, first, "the same content sent again keeps the first object");
-
-	// The content is read on arrival: the load changing its object is not a new edit.
-	first.timeline.tracks.push({ clips: [] });
-	memo = keepSameContent(memo, structuredClone(resent));
-	assert.equal(memo.output, first);
-
-	const changed = structuredClone(resent);
-	changed.output.size.width = 720;
-	memo = keepSameContent(memo, changed);
-	assert.equal(memo.output, changed, "a changed edit is a new load");
-
-	const empty = keepSameContent(null, undefined);
-	assert.equal(empty.output, undefined);
-	assert.equal(keepSameContent(empty, undefined), empty);
-
-	const cyclic: Record<string, unknown> = {};
-	cyclic.self = cyclic;
-	const unreadable = keepSameContent(null, cyclic);
-	assert.equal(unreadable.output, cyclic, "a value that is not JSON does not throw in render");
-	const other: Record<string, unknown> = {};
-	other.self = other;
-	assert.equal(keepSameContent(unreadable, other).output, other, "and is always new");
-
+test("the editor host takes its page's template once, however often the page is drawn again", () => {
 	const host = src(HOST);
-	assert.match(host, /memo\.current = keepSameContent\(memo\.current, value\);/);
-	assert.match(host, /const loadEdit = useSameContent\(initialEdit\);/);
+	// The renewed cookie, another language and a new address each bring the row again, older by then than what
+	// is on screen (test/browser/editor-goes-along.spec.ts).
+	const route = src("src/routes/workspace/media/editor/$templateId.tsx");
+	assert.match(route, /staleTime: Number\.POSITIVE_INFINITY,(?:\s*\/\/[^\n]*)*\s*gcTime: 0,\s*component: MediaEditorPage,/, "read once, and kept for no later visit");
+	assert.match(host, /const \[opened\] = useState\(page\);/);
+	assert.match(host, /const asRead = \{ \.\.\.opened, edit: opened\.initialEdit, updatedAt: opened\.initialUpdatedAt \?\? null \};/);
 	assert.match(host, /shotstackToOpenReel\(loadEdit as ShotstackEdit,/);
-	assert.match(host, /\}, \[loadEdit, templateId, templateName\]\);/);
-	assert.doesNotMatch(host, /shotstackToOpenReel\(initialEdit/);
-	assert.doesNotMatch(host, /\[initialEdit, templateId, templateName\]/);
+	assert.match(host, /\}, \[opened\]\);/);
 });
 
 test("the experience error page names no cause it cannot know and prints the message and digest", async () => {

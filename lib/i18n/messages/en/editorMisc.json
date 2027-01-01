@@ -222,6 +222,15 @@
 		"keepMine": "Keep mine",
 		"error": "Could not do that: {error}"
 	},
+	"unsavedCopy": {
+		"message": "Changes you made here {when} were not saved.",
+		"messageSavedSince": "Changes you made here {when} were not saved, and this video was saved again since.",
+		"confirm": "This replaces what was changed in this video since then.",
+		"bringBack": "Bring them back",
+		"bringingBack": "Bringing them back…",
+		"discard": "Discard them",
+		"busy": "the editor is busy with a generate run or a preview. Try again when it is done."
+	},
 	"mediaPage": {
 		"createFailed": "Could not create a new template. Please try again."
 	},

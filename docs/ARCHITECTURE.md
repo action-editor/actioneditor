@@ -194,7 +194,7 @@ shared code to the side that is allowed to own it and delete the file's line.
 The editor began as OpenReel (MIT; credited in `THIRD-PARTY-LICENSES.txt`). Its folders were
 renamed to `actioneditor`, but identifiers saved in users' data and browsers keep the old name:
 template keys `openreelTrack`, `openreelTiming`, `openreelClip`, `openreelZone`, `openreelMotion`,
-`openreelMerge`; `__OPENREEL_EXT__`; browser storage `openreel-db`, `openreel-autosave` and `openreel-local-*`;
+`openreelMerge`; `__OPENREEL_EXT__`; browser storage `openreel-db`, `openreel-autosave`, `openreel-unsaved` and `openreel-local-*`;
 `window.__openreelDev`; the `.openreel-editor` CSS scope; `OPENREEL_CLOUD_URL`; `/var/lib/openreel`
 and the ComfyUI node folders on workers. Renaming any of them loses saved work.
 

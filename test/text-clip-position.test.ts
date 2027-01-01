@@ -158,7 +158,8 @@ const clipsOf = (edit: any) =>
 
 	assert.match(loader, /textClipSavedToLive\(textPos,/, "the shared load");
 	assert.match(host, /reconstructTemplateGraphics\(orProject as never,/, "the editor's load");
-	assert.match(host, /textClipSidebandRecord\(/, "the editor's save");
+	assert.match(host, /buildProjectEdit\(/, "the editor's save");
+	assert.match(read("lib/editor/project-edit.ts"), /textClipSidebandRecord\(/, "what the editor's save writes");
 	assert.match(headless, /engineClipsFromSideband\(orProject,/, "the headless load");
 	assert.match(automation, /textClipSidebandRecord\(/, "the automation save");
 	assert.match(sideband, /textClipLiveToSaved\(tc\.transform\.position,/, "the record builder's save");

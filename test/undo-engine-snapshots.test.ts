@@ -126,6 +126,32 @@ test("a change that ends where it started costs no undo press", () => {
 	assert.equal(pushed.length, 0);
 });
 
+test("what the editor finds out about a clip by itself is no step of its own", () => {
+	const engine = fakeEngine([{ id: "model" }]);
+	const { recorder, pushed } = harness(engine, { debounceMs: 10_000 });
+
+	recorder.carry("engine:particles", () => engine.set([{ id: "model", size: 2 }]));
+	recorder.commitPending();
+	assert.equal(pushed.length, 0, "opening a project to look at it gives nothing to undo");
+
+	engine.set([{ id: "model", size: 2, x: 5 }]);
+	recorder.commitPending();
+	assert.equal(pushed.length, 1);
+	assert.deepEqual(pushed[0].beforeSnapshot, [{ id: "model", size: 2 }], "and undoing the next edit keeps it");
+});
+
+test("what it finds out during an edit goes with that edit", () => {
+	const engine = fakeEngine([]);
+	const { recorder, pushed } = harness(engine, { debounceMs: 10_000 });
+
+	engine.set([{ id: "model" }]);
+	recorder.carry("engine:particles", () => engine.set([{ id: "model", size: 2 }]));
+	recorder.commitPending();
+	assert.equal(pushed.length, 1, "the edit is not lost, and is one step");
+	assert.deepEqual(pushed[0].beforeSnapshot, []);
+	assert.deepEqual(pushed[0].afterSnapshot, [{ id: "model", size: 2 }]);
+});
+
 test("the snapshots are detached from the engine's own objects", () => {
 	const live = { id: "a", value: 1 };
 	const engine = fakeEngine([live]);

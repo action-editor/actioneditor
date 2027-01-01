@@ -1,7 +1,7 @@
 "use client";
 
 import { useTranslations } from "use-intl";
-import { useEffect, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 
 /**
  * Shown when this tab holds changes and the template was saved somewhere else
@@ -13,8 +13,48 @@ import { useEffect, useRef, useState } from "react";
  * and the browser automation that tests this, with it.
  */
 
-/** Where a banner across the top of the page ends, in px, for overlays that open at the top. */
+/** Where the banners across the top of the page end, in px, for overlays that open at the top. */
 export const TOP_BANNER_HEIGHT_VAR = "--editor-top-banner-bottom";
+
+/** The banners on screen: this one, and the one that offers unsaved changes (unsaved-copy-banner.tsx). */
+const banners = new Set<HTMLElement>();
+
+function publishBannerBottom(): void {
+	const { style } = document.documentElement;
+	if (banners.size === 0) {
+		style.removeProperty(TOP_BANNER_HEIGHT_VAR);
+		return;
+	}
+	const bottom = Math.max(...[...banners].map((el) => el.getBoundingClientRect().bottom));
+	style.setProperty(TOP_BANNER_HEIGHT_VAR, `${Math.ceil(bottom)}px`);
+}
+
+/**
+ * Toasts open at the top right, where a banner's text is: the save that
+ * raised this one also raises "Could not save", which covered the end of the
+ * sentence it points to. The banners' lower edge is published so the toast
+ * region starts below it (packages/actioneditor-editor/Toast.tsx).
+ */
+export function useTopBannerHeight(ref: RefObject<HTMLElement | null>): void {
+	useEffect(() => {
+		const el = ref.current;
+		if (!el) return;
+		banners.add(el);
+		publishBannerBottom();
+		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(publishBannerBottom) : null;
+		observer?.observe(el);
+		window.addEventListener("resize", publishBannerBottom);
+		return () => {
+			observer?.disconnect();
+			window.removeEventListener("resize", publishBannerBottom);
+			banners.delete(el);
+			publishBannerBottom();
+		};
+	}, [ref]);
+}
+
+export const BANNER_CLASS = "border-b border-amber-8/40 bg-amber-9/15 px-4 py-3 text-2 text-amber-12";
+export const BANNER_BUTTON = "rounded-md px-3 py-1.5 text-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed";
 
 export interface TemplateConflict {
 	templateId: string;
@@ -25,7 +65,7 @@ export interface TemplateConflict {
 
 type ConflictT = ReturnType<typeof useTranslations<"editorMisc.templateConflict">>;
 
-function ago(iso: string, t: ConflictT): string {
+export function ago(iso: string, t: ConflictT): string {
 	const then = new Date(iso).getTime();
 	if (!Number.isFinite(then)) return t("momentAgo");
 	const s = Math.max(0, Math.round((Date.now() - then) / 1000));
@@ -73,36 +113,16 @@ export function TemplateConflictBanner({
 		}
 	};
 
-	// Toasts open at the top right, where this banner's text is: the save that
-	// raised the banner also raises "Could not save", which covered the end of
-	// the sentence it points to. The banner's height is published so the toast
-	// region starts below it (packages/actioneditor-editor/Toast.tsx).
 	const bannerRef = useRef<HTMLDivElement | null>(null);
-	useEffect(() => {
-		const el = bannerRef.current;
-		if (!el) return;
-		const root = document.documentElement;
-		const publish = () => root.style.setProperty(TOP_BANNER_HEIGHT_VAR, `${Math.ceil(el.getBoundingClientRect().bottom)}px`);
-		publish();
-		const observer = typeof ResizeObserver === "function" ? new ResizeObserver(publish) : null;
-		observer?.observe(el);
-		window.addEventListener("resize", publish);
-		return () => {
-			observer?.disconnect();
-			window.removeEventListener("resize", publish);
-			root.style.removeProperty(TOP_BANNER_HEIGHT_VAR);
-		};
-	}, []);
-
-	const button =
-		"rounded-md px-3 py-1.5 text-2 font-medium disabled:opacity-50 disabled:cursor-not-allowed";
+	useTopBannerHeight(bannerRef);
+	const button = BANNER_BUTTON;
 
 	return (
 		<div
 			ref={bannerRef}
 			role="alert"
 			data-testid="template-conflict-banner"
-			className="border-b border-amber-8/40 bg-amber-9/15 px-4 py-3 text-2 text-amber-12"
+			className={BANNER_CLASS}
 		>
 			<p>
 				{t("message", { name: conflict.name, when: ago(conflict.serverUpdatedAt, t) })}

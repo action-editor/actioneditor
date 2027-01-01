@@ -38,6 +38,14 @@ const NARRATION_CONTENT_TYPE = "audio/wav";
 /** TTS-only fields removed when an asset is swapped to plain `audio`. */
 const TTS_ONLY_KEYS = ["text", "voice", "localVoice", "language", "newscaster"] as const;
 
+/**
+ * The narration this page has hosted, by template and hash. Where it went is
+ * written into the edit that is saved, never back into the open project, so
+ * the next save of the same words finds nothing there: until 2027-01 every
+ * save spoke and uploaded them once more.
+ */
+const hostedHere = new Map<string, { audioUrl: string; words: CaptionWord[] }>();
+
 interface EditAsset {
 	type?: string;
 	src?: string;
@@ -101,6 +109,8 @@ export async function uploadNarrationForEdit(
 
 			try {
 				const existing = readNarrationMeta(edit, ti, ci);
+				const hostedKey = `${templateId}|${hash}`;
+				const hosted = hostedHere.get(hostedKey);
 				let audioUrl = "";
 				let words: CaptionWord[] = [];
 
@@ -108,6 +118,8 @@ export async function uploadNarrationForEdit(
 					// Unchanged narration — reuse hosted audio + timings.
 					audioUrl = existing.audioUrl;
 					words = Array.isArray(existing.words) ? existing.words : [];
+				} else if (hosted) {
+					({ audioUrl, words } = hosted);
 				} else {
 					const speech = await generateSpeechWithVisemes(text, { voiceId, speed });
 					words = headttsWordsToSubtitleInputs(speech);
@@ -120,6 +132,7 @@ export async function uploadNarrationForEdit(
 					});
 					if (!url) continue;
 					audioUrl = url;
+					hostedHere.set(hostedKey, { audioUrl, words });
 				}
 
 				// Swap text-to-speech → hosted audio asset.

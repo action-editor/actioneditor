@@ -1273,13 +1273,19 @@ test("the editor sends its version, stops at a newer one, and autosave never mak
 	assert.match(host, /autoSaveManager\.holdProjectSaves\(true\)/);
 	assert.match(host, /<TemplateConflictBanner/);
 	// A failed autosave reaches the tick, which keeps the old hash.
-	assert.match(host, /autoSaveManager\.setProjectSaver\(\(\) => handleSave\(\{ attach: false, rethrow: true \}\)\);/);
-	// Autosave runs only on a row this account owns and is not built in: the
-	// paths that make a row (the built-in clone, the clone on a 404 for someone
-	// else's template) cannot run from a tick.
+	assert.match(host, /autoSaveManager\.setProjectSaver\(async \(\) => \(await handleSave\(\{ attach: false, rethrow: true \}\)\) \?\? false\);/);
+	// Autosave saves the open template only when this account owns it and it is
+	// not built in: the paths that make a copy (the built-in clone, the clone on a
+	// 404 for someone else's template) cannot run from a tick. Asked again once the
+	// save has its turn: another template may be open by then.
 	assert.match(host, /const canAutoSave = savesLocally \|\| \(activeOwned && !activeBuiltin\);/);
-	assert.match(host, /if \(activeBuiltin && !opts\?\.targetTemplateId\) \{/);
-	assert.match(host, /saveRes\.status === 404 && !activeOwned && !opts\?\.targetTemplateId/);
+	assert.match(
+		host,
+		/const nowhereToSave = \(\) =>\s*!personAsked &&\s*!!boundTemplateFor\(openProject\(\)\) &&\s*!\(canAutoSave && belongsToTemplate\(openProject\(\), activeTemplateId\)\);/,
+	);
+	assert.equal(host.match(/if \(nowhereToSave\(\)\) return;/g)?.length, 2);
+	assert.match(host, /\} else if \(activeBuiltin && !opts\?\.targetTemplateId\) \{/);
+	assert.match(host, /saveRes\.status === 404 && !activeOwned && !isNew && !opts\?\.targetTemplateId/);
 	// The Toolbar's save rejects with the reason, and cannot step past the banner.
 	const bridge = host.slice(host.indexOf("w.__mediaEditorHostSave = "), host.indexOf("w.__mediaEditorListTemplates"));
 	assert.match(bridge, /rethrow: true/);
@@ -1307,7 +1313,8 @@ test("the editor sends its version, stops at a newer one, and autosave never mak
 	assert.match(
 		loader,
 		new RegExp(
-			`${markedAtLoad}const marked = !useProjectStore\\.getState\\(\\)\\.generationInProgress;\\n\\s*if \\(marked\\) autoSaveManager\\.markProjectLoaded\\(\\);`,
+			// (Changes brought back from a page that closed are not saved yet, so they are not marked.)
+			`${markedAtLoad}const marked = !useProjectStore\\.getState\\(\\)\\.generationInProgress;\\n\\s*if \\(marked && !restore\\) autoSaveManager\\.markProjectLoaded\\(\\);`,
 		),
 	);
 	assert.match(loader, /if \(keyedAsLoaded && keyed > 0\) autoSaveManager\.markProjectLoaded\(\);/);
@@ -1317,8 +1324,10 @@ test("the editor sends its version, stops at a newer one, and autosave never mak
 		read("packages/actioneditor-editor/stores/engine-project-state.ts"),
 		/autoSaveManager\.carryProjectSaved\(\(\) => \{\n\s*maskEngine\.resize\([^\n]*\n\s*maskEngine\.loadMasks\(/,
 	);
+	const hydrate = read("lib/media/hydrate-project-blobs.ts");
 	assert.match(
-		read("lib/media/hydrate-project-blobs.ts"),
-		/autoSaveManager\.carryProjectSaved\(\(\) => resolveChunkedSources\(store, onProgress\)\);/,
+		hydrate,
+		/const carry: Carry = \(change\) => autoSaveManager\.carryProjectSaved\(change\);\n\s*carry\(\(\) => resolveChunkedSources\(store, onProgress\)\);/,
 	);
+	assert.match(hydrate, /carry\(\(\) =>\n\s*store\.setState\(/, "a file, with the size read from it");
 });

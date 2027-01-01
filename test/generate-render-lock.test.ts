@@ -95,7 +95,7 @@ async function main() {
 	// A save of the open template refuses while a run owns the store; one aimed at
 	// a named template still goes.
 	const host = read("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
-	const save = host.slice(host.indexOf("const handleSave = useCallback"));
+	const save = host.slice(host.indexOf("const saveProject = useCallback"));
 	assert.match(
 		save.slice(0, save.indexOf('setSaveState("saving")')),
 		/generationInProgress && !opts\?\.targetTemplateId[\s\S]*throw new Error/,

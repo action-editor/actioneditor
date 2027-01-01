@@ -14,6 +14,7 @@ import { ActionExecutor, ActionHistory, getMotionTrackingEngine } from "@actione
 import { v4 as uuidv4 } from "uuid";
 import { adoptTemplateMetadata } from "@/lib/ai-director/load-template-into-store";
 import { OPENREEL_EXT_MERGE_KEY } from "@/lib/editor/extensions";
+import { setOpenTemplateLineage } from "../../editor/open-template-lineage";
 import { localMediaIdsIn } from "../../services/local-projects";
 import { useEngineStore } from "../engine-store";
 import { EDIT_HISTORY_MERGE_KEY } from "../history-persistence";
@@ -97,6 +98,8 @@ function clearForNewProject(project: Project): void {
     OPENREEL_EXT_MERGE_KEY,
     EDIT_HISTORY_MERGE_KEY,
   ]);
+  // Not the copy of a merge data row, which the template open before it may be.
+  setOpenTemplateLineage({});
   void loadEngineState(project);
 }
 

@@ -311,6 +311,9 @@ type ProjectStoreLike = {
 	setState: (patch: { project: ProjectLike }) => void;
 };
 
+/** Makes a change that is not an edit: the project counts as saved after it when it did before (services/auto-save.ts). */
+type Carry = (change: () => void) => void;
+
 /**
  * Give a downloaded blob to the item it was fetched for, unless the store has
  * moved on: a different template loaded, the item was removed, or its source
@@ -318,6 +321,7 @@ type ProjectStoreLike = {
  */
 function patchBlob(
 	store: ProjectStoreLike,
+	carry: Carry,
 	id: string,
 	url: string,
 	blob: Blob,
@@ -332,9 +336,11 @@ function patchBlob(
 		return withVideoSize({ ...item, blob, isPlaceholder: false }, size);
 	});
 	if (!hit) return false;
-	store.setState({
-		project: { ...project, mediaLibrary: { ...project.mediaLibrary, items } },
-	});
+	carry(() =>
+		store.setState({
+			project: { ...project, mediaLibrary: { ...project.mediaLibrary, items } },
+		}),
+	);
 	return true;
 }
 
@@ -346,6 +352,7 @@ function patchBlob(
  */
 async function hydrateVideosInBackground(
 	store: ProjectStoreLike,
+	carry: Carry,
 	items: readonly MediaItemLike[],
 ): Promise<void> {
 	for (const item of items) {
@@ -353,7 +360,7 @@ async function hydrateVideosInBackground(
 		if (!url) continue;
 		try {
 			const blob = await fetchMediaBlobShared(url);
-			patchBlob(store, item.id, url, blob, await measureVideoSize(blob));
+			patchBlob(store, carry, item.id, url, blob, await measureVideoSize(blob));
 		} catch (err) {
 			console.warn(
 				`[hydrateProjectMediaForPreview] Background video download failed for ${item.id} (preview streams the URL):`,
@@ -379,8 +386,10 @@ export async function hydrateProjectMediaForPreview(
 	const store = useProjectStore as unknown as ProjectStoreLike;
 	if (!store.getState().project) return { fetched: 0, failed: 0, deferred: 0 };
 	// Pointing clips at the parts that hold them is part of the open, not an
-	// edit: a template that counted as saved still does.
-	autoSaveManager.carryProjectSaved(() => resolveChunkedSources(store, onProgress));
+	// edit: a template that counted as saved still does. So is a file, with the
+	// size read from it.
+	const carry: Carry = (change) => autoSaveManager.carryProjectSaved(change);
+	carry(() => resolveChunkedSources(store, onProgress));
 	const project = store.getState().project;
 	if (!project) return { fetched: 0, failed: 0, deferred: 0 };
 
@@ -398,7 +407,7 @@ export async function hydrateProjectMediaForPreview(
 					stallMs: PREVIEW_EAGER_STALL_MS,
 					totalMs: PREVIEW_EAGER_FETCH_MS,
 				});
-				patchBlob(store, item.id, url, blob);
+				patchBlob(store, carry, item.id, url, blob);
 			}),
 		);
 		const rejected = results.filter(
@@ -412,6 +421,6 @@ export async function hydrateProjectMediaForPreview(
 			);
 		}
 	}
-	if (background.length > 0) void hydrateVideosInBackground(store, background);
+	if (background.length > 0) void hydrateVideosInBackground(store, carry, background);
 	return { fetched: eager.length - failed, failed, deferred: background.length };
 }

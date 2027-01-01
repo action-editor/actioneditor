@@ -222,6 +222,15 @@
 		"keepMine": "Conservar la mía",
 		"error": "No se pudo hacer eso: {error}"
 	},
+	"unsavedCopy": {
+		"message": "Los cambios que hiciste aquí {when} no se guardaron.",
+		"messageSavedSince": "Los cambios que hiciste aquí {when} no se guardaron, y este video se ha vuelto a guardar desde entonces.",
+		"confirm": "Esto reemplaza lo que se cambió en este video desde entonces.",
+		"bringBack": "Recuperarlos",
+		"bringingBack": "Recuperando…",
+		"discard": "Descartarlos",
+		"busy": "el editor está ocupado con una generación o una vista previa. Inténtalo de nuevo cuando termine."
+	},
 	"mediaPage": {
 		"createFailed": "No se pudo crear una plantilla nueva. Inténtalo de nuevo."
 	},

@@ -16,7 +16,7 @@
  * different edit is someone else's work, and the person decides.
  */
 
-import { historyBaseKeys } from "@/packages/actioneditor-editor/stores/history-persistence";
+import { historyBaseKeys, withEditHistoryJson } from "@/packages/actioneditor-editor/stores/history-persistence";
 import { isLocalTemplateId } from "../editor/session";
 import { TEMPLATE_CHANGED } from "./version";
 
@@ -47,6 +47,14 @@ export function editFingerprint(edit: unknown): string {
 		h = Math.imul(h, 0x01000193) >>> 0;
 	}
 	return `${text.length}:${h.toString(16)}`;
+}
+
+/**
+ * The print of an edit but for its undo steps. The row can hold other steps
+ * than the save that wrote it sent: the route keeps those of other sessions.
+ */
+export function contentFingerprint(edit: unknown): string {
+	return editFingerprint(withEditHistoryJson(edit, ""));
 }
 
 export interface SyncedTemplate {
@@ -97,6 +105,21 @@ export function noteTemplateSynced(
 		updatedAt,
 		fingerprint: edit === undefined ? (synced.get(id)?.fingerprint ?? "") : editFingerprint(edit),
 	});
+}
+
+/**
+ * What the editor holds was made on this earlier state of the row: changes
+ * kept in this browser and brought back after the row was saved again
+ * (services/unsaved-copy.ts). Saving them is then refused like any save on an
+ * older version, and the person is asked.
+ */
+export function noteTemplateBasedOn(
+	templateId: string,
+	base: { version: string; print: string; history: string[] | null },
+): void {
+	synced.set(templateId, { updatedAt: base.version, fingerprint: base.print });
+	if (base.history) historyBases.set(templateId, base.history);
+	else historyBases.delete(templateId);
 }
 
 export function syncedTemplate(templateId: string | null | undefined): SyncedTemplate | null {

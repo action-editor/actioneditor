@@ -20,6 +20,7 @@ import {
 	noteSessionProjectReady,
 	sessionHasEdits,
 } from "../editor-session-realm";
+import { editorOnScreen } from "../../editor/host-open-template";
 import { svgScaleShare } from "./graphics";
 import { str } from "../mcp-arg-coercion";
 import { clipLineageDetail } from "../mcp-export-ops";
@@ -70,6 +71,9 @@ export async function editorBegin(
 	const { width, height } = format;
 	const name = str(args.name, "Untitled Template");
 
+	// With an editor on screen this takes the place of what somebody has open there.
+	const onScreen = editorOnScreen();
+	await onScreen?.saveBeforeLeaving();
 	store.getState().createNewProject(name, {
 		width,
 		height,
@@ -85,6 +89,8 @@ export async function editorBegin(
 
 	// Snapshot from here on, not from whenever a human happens to mount the editor.
 	await startSessionAutoSave(store);
+	// The editor on screen gives it a template of its own with the first change. Nothing is in it yet.
+	if (onScreen) (await import("../auto-save")).autoSaveManager.markProjectLoaded();
 
 	// The project exists now, so this realm is the one holding that session — and
 	// every later edit for it routes back here. Adopting earlier would claim a
@@ -126,6 +132,7 @@ export async function editorOpen(
 	const { loadTemplateIntoStore } = await import(
 		"@/lib/ai-director/load-template-into-store"
 	);
+	await editorOnScreen()?.saveBeforeLeaving();
 	await loadTemplateIntoStore({ templateId, context, hydrateMedia: true });
 	// The undo steps saved with the template come back, so this session's save
 	// keeps them instead of replacing them with only its own.

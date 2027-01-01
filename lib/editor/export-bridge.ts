@@ -630,6 +630,9 @@ export async function uploadMediaBlob(opts: {
 const SRT_CONTENT_TYPE = "text/plain";
 const SRT_FILE_EXT = "txt";
 
+/** The caption files this page has uploaded, by template and hash, for the saves after the one that did (as `hostedHere` in lib/narration/sync.ts). */
+const srtsUploadedHere = new Map<string, string>();
+
 interface EditAsset {
 	type?: string;
 	src?: string;
@@ -701,15 +704,18 @@ export async function uploadCaptionSrtsForEdit(
 			}
 
 			try {
-				const blob = new Blob([srt], { type: SRT_CONTENT_TYPE });
-				const url = await uploadMediaBlob({
-					blob,
-					filename: `caption-${wordHash}.${SRT_FILE_EXT}`,
-					contentType: SRT_CONTENT_TYPE,
-					templateId,
-					context,
-				});
+				const key = `${templateId}|${wordHash}`;
+				const url =
+					srtsUploadedHere.get(key) ??
+					(await uploadMediaBlob({
+						blob: new Blob([srt], { type: SRT_CONTENT_TYPE }),
+						filename: `caption-${wordHash}.${SRT_FILE_EXT}`,
+						contentType: SRT_CONTENT_TYPE,
+						templateId,
+						context,
+					}));
 				if (!url) continue;
+				srtsUploadedHere.set(key, url);
 
 				asset.type = "rich-caption";
 				asset.src = url;

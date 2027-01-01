@@ -14,6 +14,7 @@ import {
   getSpeedEngine,
   initializeBackgroundRemovalEngine,
 } from "@actioneditor/core";
+import { autoSaveManager } from "../../services/auto-save";
 import { useEngineStore } from "../engine-store";
 import { EngineHistoryRecorder } from "../engine-history";
 import {
@@ -445,6 +446,15 @@ export const engineHistory = new EngineHistoryRecorder(
 export function startEngineHistory(): void {
   engineHistory.start();
   engineHistory.resyncAll();
+}
+
+/**
+ * Make a `change` to an engine that nobody made: what the editor found out as it
+ * drew a clip (a 3D model's size and parts). Opening a project to look at it is
+ * then no undo step, and nothing to save.
+ */
+export function noteInEngine(type: ClipHistoryEntry["type"], change: () => void): void {
+  autoSaveManager.carryProjectSaved(() => engineHistory.carry(type, change));
 }
 
 // ── Mask undo ────────────────────────────────────────────────────────────────

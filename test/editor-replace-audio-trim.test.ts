@@ -1271,11 +1271,15 @@ test("the agent's add of a shared link's file saves its copy, after an undo and 
 
 test("every save to a template row settles the files from this computer first", () => {
 	const host = read("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
-	const save = host.slice(host.indexOf("const handleSave = useCallback"));
+	const save = host.slice(host.indexOf("const saveProject = useCallback"));
 	const settle = save.indexOf("await settleLocalMediaForSave({");
 	assert.ok(settle > 0, "the host's save settles them");
-	assert.ok(settle < save.indexOf("openReelToShotstack("), "before the template is written");
-	assert.ok(save.lastIndexOf("if (!savesLocally) {", settle) > 0, "not for a guest or a template on this device");
+	assert.ok(settle < save.indexOf("buildProjectEdit("), "before the template is written");
+	assert.match(
+		save.slice(0, settle),
+		/if \(savesLocally\) \{\s*await keepLocalFiles\(\);\s*\} else \{(?:(?!\n\t\t\t\})[\s\S])*$/,
+		"not for a guest or a template on this device",
+	);
 	assert.match(
 		save,
 		/const personAsked =\s*opts\?\.rethrow !== true \|\| !!opts\?\.callerReports \|\| !!opts\?\.resolvingConflict;/,
@@ -1284,5 +1288,6 @@ test("every save to a template row settles the files from this computer first", 
 	const agent = automation.slice(automation.indexOf("export async function saveProjectAsTemplate"));
 	const agentSettle = agent.indexOf("await settleLocalMediaForSave({");
 	assert.ok(agentSettle > 0, "an agent's save settles them");
+	assert.ok(agentSettle < agent.indexOf("await writeProjectAsTemplate("), "before it writes");
 	assert.ok(agentSettle < agent.indexOf("const project = useProjectStore.getState().project;"));
 });

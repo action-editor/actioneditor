@@ -21,6 +21,7 @@ import {
 	type SceneClip,
 	type Transform3D,
 } from "@actioneditor/core";
+import { noteInEngine } from "../../stores/project-store";
 import { CharacterInstance } from "./character-instance";
 import { fetchModelBuffer, resolveObjectSourceUrl } from "./scene3d-asset-cache";
 import {
@@ -635,20 +636,24 @@ export class Scene3DRenderer {
 			return;
 		}
 		object.reportedScale = new THREE.Vector3(scale.x, scale.y, scale.z);
-		const nodes = object.nodesReported
-			? {}
-			: { nodes: object.nodes, meshNames: object.meshNames };
+		const first = !object.nodesReported;
 		object.nodesReported = true;
-		sceneEngine.updateObjectClip(clip.id, {
-			boundsMeters: {
-				x: object.boundsMeters.x * scale.x,
-				y: object.boundsMeters.y * scale.y,
-				z: object.boundsMeters.z * scale.z,
-			},
-			rigging: object.character?.rigging,
-			bodyProfile: object.character?.bodyProfile,
-			...nodes,
-		});
+		const report = () => {
+			sceneEngine.updateObjectClip(clip.id, {
+				boundsMeters: {
+					x: object.boundsMeters.x * scale.x,
+					y: object.boundsMeters.y * scale.y,
+					z: object.boundsMeters.z * scale.z,
+				},
+				rigging: object.character?.rigging,
+				bodyProfile: object.character?.bodyProfile,
+				...(first ? { nodes: object.nodes, meshNames: object.meshNames } : {}),
+			});
+		};
+		// The first follows from the model's being read, and nobody did that. A
+		// later one follows from an edit of the scale, and is part of it.
+		if (first) noteInEngine("engine:object3dClips", report);
+		else report();
 	}
 
 	/**

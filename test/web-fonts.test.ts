@@ -975,7 +975,9 @@ test("SVG and HTML graphics are drawn with their fonts inlined, in the preview, 
 	assert.ok(preview.includes("embedMarkupFonts(svgContent, { prepare: true })"));
 
 	const host = read("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
-	const raster = host.slice(host.indexOf("const plate = solidHtmlPlateColor("));
+	assert.match(host, /await drawHtmlClips\(/, "the editor's open draws them");
+	const drawing = read("lib/editor/html-clip-raster.ts");
+	const raster = drawing.slice(drawing.indexOf("const plate = solidHtmlPlateColor("));
 	assert.ok(
 		raster.indexOf("htmlRasterFontCss(htmlStr, cssStr)") > 0 &&
 			raster.indexOf("htmlRasterFontCss(htmlStr, cssStr)") < raster.indexOf("rasterizeSvgBlobToPng(url, w, h)") &&

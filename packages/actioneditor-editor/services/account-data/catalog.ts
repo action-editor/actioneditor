@@ -169,6 +169,11 @@ export const NOT_EXPORTED: readonly { name: string; owner: string; why: string }
 		why: "recovery snapshots of this browser's own editor sessions; another browser would offer them as lost work",
 	},
 	{
+		name: "openreel-unsaved",
+		owner: "packages/actioneditor-editor/services/unsaved-copy.ts",
+		why: "changes this browser's editor has not saved yet, offered where they were made and deleted once they are saved",
+	},
+	{
 		name: "action-editor-node-link",
 		owner: "lib/node-link/browser-spaces.ts",
 		why: "this browser's own signing key, made non-extractable so it never leaves the browser",

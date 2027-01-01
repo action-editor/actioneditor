@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
+import { installMemoryIndexedDb } from "./helpers/memory-indexeddb";
 import { schemaColumn } from "./helpers/schema-sql";
 import { readSource } from "./helpers/read-source";
 
@@ -126,7 +127,8 @@ test("local projects: saved edits name their blobs with local:// and the sweep k
 		["a", "b"],
 	);
 	const host = src("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
-	assert.match(host, /assignLocalMediaUrls\(currentProject\.id, libraryItems\)/);
+	assert.match(host, /if \(savesLocally\) \{\s*await keepLocalFiles\(\);/);
+	assert.match(src("lib/editor/project-edit.ts"), /assignLocalMediaUrls\(before\.id, before\.mediaLibrary\.items\)/);
 	assert.match(host, /attachLocalMediaBlobs\(orProject\.mediaLibrary\.items\)/);
 	assert.match(host, /if \(!guest\) \{\s*void migrateAssetUrlsInBackground\(/);
 	assert.match(host, /setSessionMode\(guest \? "guest" : "account"\)/);
@@ -773,7 +775,7 @@ test("auto-save saves the project where it lives, once a minute by default, unde
 	const host = src("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
 	assert.match(host, /const canAutoSave = savesLocally \|\| \(activeOwned && !activeBuiltin\);/);
 	// rethrow: a failed save must reach the tick, which then keeps the old hash and retries.
-	assert.match(host, /autoSaveManager\.setProjectSaver\(\(\) => handleSave\(\{ attach: false, rethrow: true \}\)\);/);
+	assert.match(host, /autoSaveManager\.setProjectSaver\(async \(\) => \(await handleSave\(\{ attach: false, rethrow: true \}\)\) \?\? false\);/);
 	assert.equal((host.match(/autoSaveManager\.markProjectSaved\((savedProjectHash)?\);/g) ?? []).length, 2, "both the local and the account save mark it");
 	const panel = src("packages/actioneditor-editor/editor/settings/GeneralPanel.tsx");
 	assert.match(panel, /data-autosave-last/);
@@ -867,81 +869,6 @@ test("a guest's paperclip in the Director picks a picture or video from this com
 });
 
 // ── What a guest's tools make stays on this device, with no account request ──
-
-/**
- * Just enough IndexedDB for local-projects.ts and the media store (actioneditor-core
- * StorageEngine), and for local-sources.ts to open and list its files: a guest's
- * sweep reads them before it frees a blob.
- */
-function installMemoryIndexedDb(): void {
-	const g = globalThis as Record<string, unknown>;
-	if (g.indexedDB) return;
-	// The key path is a field name, or "" for a store whose keys come with each put (unused here).
-	type Store = { keyPath: string; rows: Map<unknown, unknown>; indexes: Map<string, string> };
-	const dbs = new Map<string, Map<string, Store>>();
-	const request = <T,>(run: () => T) => {
-		const req: { result?: T; error: unknown; onsuccess: null | (() => void); onerror: null | (() => void) } = {
-			error: null,
-			onsuccess: null,
-			onerror: null,
-		};
-		setTimeout(() => {
-			try {
-				req.result = run();
-				req.onsuccess?.();
-			} catch (e) {
-				req.error = e;
-				req.onerror?.();
-			}
-		}, 0);
-		return req;
-	};
-	const rowsWhere = (store: Store, key: string | null, query: unknown) =>
-		[...store.rows.values()].filter((r) => query === undefined || (key ? (r as Record<string, unknown>)[key] : r) === query);
-	const objectStore = (store: Store) => ({
-		get: (key: unknown) => request(() => store.rows.get(key)),
-		put: (value: Record<string, unknown>) =>
-			request(() => {
-				store.rows.set(value[store.keyPath], value);
-				return value[store.keyPath];
-			}),
-		delete: (key: unknown) => request(() => void store.rows.delete(key)),
-		getAll: (query?: unknown) => request(() => rowsWhere(store, null, query)),
-		createIndex: (name: string, keyPath: string) => void store.indexes.set(name, keyPath),
-		index: (name: string) => ({ getAll: (query?: unknown) => request(() => rowsWhere(store, store.indexes.get(name) ?? "", query)) }),
-	});
-	g.indexedDB = {
-		open(name: string) {
-			const req: Record<string, unknown> = { error: null };
-			setTimeout(() => {
-				const known = dbs.get(name);
-				const stores = known ?? new Map<string, Store>();
-				dbs.set(name, stores);
-				req.result = {
-					objectStoreNames: { contains: (n: string) => stores.has(n) },
-					createObjectStore: (n: string, opts?: { keyPath?: string }) => {
-						const store: Store = { keyPath: opts?.keyPath ?? "", rows: new Map(), indexes: new Map() };
-						stores.set(n, store);
-						return objectStore(store);
-					},
-					transaction: () => ({
-						objectStore: (n: string) => {
-							const store = stores.get(n);
-							if (!store) throw new Error(`no object store ${n}`);
-							return objectStore(store);
-						},
-						onabort: null,
-						error: null,
-					}),
-					close() {},
-				};
-				if (!known) (req.onupgradeneeded as ((e: unknown) => void) | undefined)?.({ target: req });
-				(req.onsuccess as (() => void) | undefined)?.();
-			}, 0);
-			return req;
-		},
-	};
-}
 
 /** Every request a test makes, but a file: one (a wasm the engines read when imported). */
 function recordRequests() {
@@ -1155,7 +1082,7 @@ test("a guest's editor_open tells the editor on screen in the same step, so its 
 	const host = src("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
 	assert.match(
 		host,
-		/w\.__mediaEditorLocalTemplate = \{\s*id: \(\) => activeTemplateIdRef\.current,\s*adopt: \(meta: \{ id: string; name: string \}\) => \{\s*if \(!isLocalTemplateId\(meta\.id\)\) return;\s*applyOpenMeta\(\{ id: meta\.id, name: meta\.name, isBuiltin: false, isOwned: true \}\);\s*const href = editorHref\(context, meta\.id\);/,
+		/w\.__mediaEditorLocalTemplate = \{\s*id: \(\) => activeTemplateIdRef\.current,\s*adopt: \(meta: \{ id: string; name: string \}\) => \{\s*if \(!isLocalTemplateId\(meta\.id\)\) return;\s*follow\(\{ id: meta\.id, name: meta\.name, isBuiltin: false, isOwned: true \}\);/,
 	);
 	assert.match(host, /if \(!opts\?\.targetTemplateId\) \{\s*assertSaveTarget\(currentProject\.id, activeTemplateId, "OpenReelEditorHost"\);/);
 });

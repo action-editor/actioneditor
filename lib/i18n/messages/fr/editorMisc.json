@@ -222,6 +222,15 @@
 		"keepMine": "Garder la mienne",
 		"error": "Impossible d’effectuer cette action : {error}"
 	},
+	"unsavedCopy": {
+		"message": "Les modifications que vous avez faites ici {when} n’ont pas été enregistrées.",
+		"messageSavedSince": "Les modifications que vous avez faites ici {when} n’ont pas été enregistrées, et cette vidéo a été enregistrée de nouveau depuis.",
+		"confirm": "Cela remplace ce qui a été modifié dans cette vidéo depuis.",
+		"bringBack": "Les récupérer",
+		"bringingBack": "Récupération…",
+		"discard": "Les abandonner",
+		"busy": "l’éditeur est occupé par une génération ou un aperçu. Réessayez quand ce sera terminé."
+	},
 	"mediaPage": {
 		"createFailed": "Impossible de créer un nouveau modèle. Veuillez réessayer."
 	},

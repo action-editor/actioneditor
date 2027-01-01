@@ -222,6 +222,15 @@
 		"keepMine": "Mantieni la mia",
 		"error": "Impossibile completare l’operazione: {error}"
 	},
+	"unsavedCopy": {
+		"message": "Le modifiche che hai fatto qui {when} non sono state salvate.",
+		"messageSavedSince": "Le modifiche che hai fatto qui {when} non sono state salvate, e da allora questo video è stato salvato di nuovo.",
+		"confirm": "Questo sostituisce ciò che è stato modificato in questo video da allora.",
+		"bringBack": "Ripristinale",
+		"bringingBack": "Ripristino…",
+		"discard": "Scartale",
+		"busy": "l’editor è occupato con una generazione o un’anteprima. Riprova quando ha finito."
+	},
 	"mediaPage": {
 		"createFailed": "Impossibile creare un nuovo modello. Riprova."
 	},

@@ -490,8 +490,8 @@ test("a render over the session it may replace leaves it bound, saved and quiet"
 	const other = markRenderedFromSaved("template_render_image", { ok: true, ...fields }, "sess-1") as Record<string, unknown>;
 	assert.match(String(other.savedCopyNote), /Editor session sess-1 has it open/);
 
-	// An agent's save off the editor on screen counts the session saved, with the
-	// hash taken as the edit was written; editor_open does the same after its load.
+	// An agent's save counts the session saved, with the hash taken as the edit
+	// was written; editor_open does the same after its load.
 	const automation = readFileSync(join(process.cwd(), "lib/editor/automation.ts"), "utf8");
 	const save = automation.slice(automation.indexOf("export async function saveProjectAsTemplate"));
 	assert.match(
@@ -500,7 +500,12 @@ test("a render over the session it may replace leaves it bound, saved and quiet"
 	);
 	assert.match(save, /bindProjectToTemplate\(project\.id, templateId\);\s*if \(savedHash\) autoSaveManager\.markProjectSaved\(savedHash\);/);
 	const ops = readSource("packages/actioneditor-editor/services/mcp-editor-ops.ts");
-	assert.match(ops, /\.\.\.\(expectedUpdatedAt \? \{ expectedUpdatedAt \} : \{\}\),\s*markSaved: !visibleEditorOpen\(\),/);
+	// With the editor on screen too, which goes on with the row the save wrote; not with a merge row's fork, which it
+	// leaves alone.
+	assert.match(
+		ops,
+		/\.\.\.\(expectedUpdatedAt \? \{ expectedUpdatedAt \} : \{\}\),\s*markSaved: !visibleEditorOpen\(\) \|\| \(!!onScreen && !rowFork\),/,
+	);
 	assert.match(
 		ops,
 		/noteSessionMatchesTemplate\(\);[\s\S]{0,500}if \(!visibleEditorOpen\(\) && !store\.getState\(\)\.generationInProgress\) \{\s*const \{ autoSaveManager \} = await import\("\.\.\/auto-save"\);\s*autoSaveManager\.markProjectSaved\(\);\s*\}/,

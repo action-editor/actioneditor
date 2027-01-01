@@ -73,9 +73,9 @@ test("host opens existing templates in place", () => {
 	);
 	assert.match(src, /openExistingInPlace/);
 	assert.match(src, /loadTemplateIntoStore/);
-	assert.match(src, /history\.pushState/);
+	assert.match(src, /showInAddress\(context, meta\.id, guest \? "replaceState" : "pushState"\)/);
 	const openFn = src.match(
-		/const handleOpenTemplate = useCallback[\s\S]*?\[handleSave, openExistingInPlace\]/,
+		/const handleOpenTemplate = useCallback[\s\S]*?\[saveBeforeLeaving, openExistingInPlace\]/,
 	);
 	assert.ok(openFn);
 	assert.match(openFn[0], /openExistingInPlace/);

@@ -89,6 +89,9 @@ import {
 /** Set once the dirty/settings subscribers exist; see `initializeAutoSave`. */
 let autoSaveWired = false;
 
+/** How long after the last change the project is saved by itself. */
+const SAVE_AFTER_CHANGE_MS = 4_000;
+
 /**
  * A new edit anywhere invalidates the redo future everywhere.
  *
@@ -1402,6 +1405,9 @@ export function createHistorySlice({
         autoSaveManager.configure({
           enabled: s.autoSave,
           interval: Math.max(1, s.autoSaveInterval) * 60_000,
+          // The shortest setting: a few seconds after each change, and each
+          // minute while the changes go on. A longer one keeps to its interval.
+          saveAfterChange: s.autoSaveInterval <= 1 ? SAVE_AFTER_CHANGE_MS : null,
         });
       };
       applyAutoSaveSettings(useSettingsStore.getState());

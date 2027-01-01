@@ -21,11 +21,15 @@ import { useProjectStore } from "../project-store";
  * too, which a reload opens), and a brand guide's images and a guest's
  * avatars kept in this browser (services/local-brand-media.ts, local-avatars.ts). One file on This computer can be in several
  * projects, and its blob is filed under the first. Only a guest's project or
- * one saved on this device can have any, so an account's template reads
- * nothing. Null when either store cannot be read: then no blob may be freed.
+ * one saved on this device can have any of these. Changes not saved yet can name
+ * a file in an account's template too (services/unsaved-copy.ts): the sweep runs as
+ * the template opens, before the person has said whether they want them back.
+ * Null when a store cannot be read: then no blob may be freed.
  */
 export async function blobsKeptOnThisComputer(projectId: string): Promise<Set<string> | null> {
-  if (getEditorHost().storage.account && !isLocalTemplateId(projectId)) return new Set();
+  const { unsavedCopyBlobIds } = await import("../../services/unsaved-copy");
+  const unsaved = await unsavedCopyBlobIds();
+  if (getEditorHost().storage.account && !isLocalTemplateId(projectId)) return unsaved;
   const [{ localSourceMediaBlobIds }, { localTemplateBlobIds }, { brandMediaBlobIds }, { avatarMediaBlobIds }, { storylineMediaBlobIds }] = await Promise.all([
     import("../../services/local-sources"),
     import("../../services/local-projects"),
@@ -43,8 +47,8 @@ export async function blobsKeptOnThisComputer(projectId: string): Promise<Set<st
     // A guest's storyline stills and clips, which a scene placed on the timeline names.
     storylineMediaBlobIds(),
   ]);
-  if (!files || !projects || !brand || !avatars || !storylines) return null;
-  return new Set([...files, ...projects, ...brand, ...avatars, ...storylines]);
+  if (!files || !projects || !brand || !avatars || !storylines || !unsaved) return null;
+  return new Set([...files, ...projects, ...brand, ...avatars, ...storylines, ...unsaved]);
 }
 
 /**

@@ -23,7 +23,8 @@
  *
  * The consequence is that the baseline has to be reset whenever engine state
  * changes without being an edit — project load, and undo/redo — which
- * {@link EngineHistoryRecorder.resync} does.
+ * {@link EngineHistoryRecorder.resyncAll} does, and {@link EngineHistoryRecorder.carry}
+ * for what the editor itself found out about a clip.
  */
 
 import { historyTime } from "@actioneditor/core";
@@ -185,6 +186,24 @@ class EngineRecorder {
 		this.resync();
 	}
 
+	/**
+	 * Make `change`, which nobody made (what the editor found out about a clip):
+	 * no step of its own. Inside an open window it goes with that edit.
+	 */
+	carry(change: () => void): void {
+		if (this.timer) {
+			change();
+			return;
+		}
+		this.suppressed = true;
+		try {
+			change();
+		} finally {
+			this.suppressed = false;
+		}
+		this.resync();
+	}
+
 	/** Adopt the engine's current state as the baseline, dropping any open window. */
 	resync(): void {
 		if (this.timer) {
@@ -242,6 +261,13 @@ export class EngineHistoryRecorder {
 		if (!recorder) return false;
 		recorder.apply(snapshot);
 		return true;
+	}
+
+	/** Make a `change` to one engine that is not an edit, without a step for it. */
+	carry(type: ClipHistoryEntryType, change: () => void): void {
+		const recorder = this.recorders.get(type);
+		if (recorder) recorder.carry(change);
+		else change();
 	}
 
 	/** Re-baseline every engine, after a project load or an out-of-band write. */

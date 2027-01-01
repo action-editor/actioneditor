@@ -8,6 +8,7 @@ import {
 	waitForEditorReady,
 } from "@/lib/editor/automation";
 import { getEditorHost } from "@/packages/editor-host";
+import { editorOnScreen } from "../../editor/host-open-template";
 import {
 	heldTemplateVersion,
 	noteHeldSessionTemplate,
@@ -333,6 +334,9 @@ export async function editorSaveTemplate(
 	// Without a templateId the project goes back onto the template it was opened
 	// from or first saved to (lib/template/sync.ts resolveMcpSaveTarget). Every
 	// such save used to make a new row, and a new group on the pipeline.
+	const onScreen = editorOnScreen();
+	/** A merge data row's own copy. The editor stays on the template it was made from. */
+	const rowFork = args.asRowFork === true;
 	const {
 		mcpTemplateChangedMessage,
 		resolveMcpSaveTarget,
@@ -394,18 +398,19 @@ export async function editorSaveTemplate(
 		(args.force === true || !id
 			? ""
 			: (heldTemplateVersion(id) ?? syncedTemplate(id)?.updatedAt ?? ""));
-	// Off the editor on screen, the session counts as saved once the row has it
-	// (autosave's hash), so a render of this template can run in this tab
-	// straight after (lib/mcp/visible-editor.ts). On screen, the host marks its
-	// own saves: a person may edit while this one is on the network.
+	// The session counts as saved once the row has it (autosave's hash), so a
+	// render of this template can run in this tab straight after
+	// (lib/mcp/visible-editor.ts), and the editor on screen does not save the
+	// same once more: it goes on with that row (below).
 	// Undo steps the history caps leave out are said in the result.
 	let historyNote: string | undefined;
-	const saveOnto = (id: string | undefined, expectedUpdatedAt: string) =>
+	const saveOnto = (id: string | undefined, expectedUpdatedAt: string, firstSave = false) =>
 		saveProjectAsTemplate(context, name, {
 			templateId: id,
+			firstSave,
 			preserveName: preserveName && !!id,
 			...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
-			markSaved: !visibleEditorOpen(),
+			markSaved: !visibleEditorOpen() || (!!onScreen && !rowFork),
 			onHistoryNote: (note) => {
 				historyNote = note;
 			},
@@ -413,7 +418,7 @@ export async function editorSaveTemplate(
 	let templateId: string;
 	let saved: "created" | "overwrote" = saveId ? "overwrote" : "created";
 	try {
-		templateId = await saveOnto(saveId, versionFor(saveId));
+		templateId = await saveOnto(saveId, versionFor(saveId), !saveId && args.asNew !== true);
 	} catch (err) {
 		if (err instanceof TemplateChangedError && saveId) {
 			// updated_at moves on a rename or a change of projects too. Only a
@@ -452,6 +457,12 @@ export async function editorSaveTemplate(
 		} else {
 			throw err;
 		}
+	}
+	// The editor on screen goes where this session's next save goes. Left behind,
+	// it would save what comes next to the template it had open, which `asNew`
+	// and a named `templateId` leave as it is.
+	if (onScreen && !rowFork && (explicitName || onScreen.id() !== templateId)) {
+		onScreen.follow({ id: templateId, name, isBuiltin: false, isOwned: true });
 	}
 	// This realm's session now has somewhere to be parked: until the first save
 	// there is no template to hibernate onto. (The server learns the same thing

@@ -43,9 +43,12 @@ let active = 0;
 
 async function setStoreGenerationInProgress(value: boolean): Promise<void> {
 	try {
-		const { useProjectStore } = await import(
-			"@/packages/actioneditor-editor/stores/project-store"
-		);
+		const [{ useProjectStore }, { autoSaveManager }] = await Promise.all([
+			import("@/packages/actioneditor-editor/stores/project-store"),
+			import("@/packages/actioneditor-editor/services/auto-save"),
+		]);
+		// What was changed in the last seconds is neither saved nor copied yet, and with the flag up it will not be.
+		if (value) autoSaveManager.keepCopyNow();
 		useProjectStore.getState().setGenerationInProgress?.(value);
 	} catch {
 		// Store may not be present (e.g. SSR / non-editor context) — ignore.

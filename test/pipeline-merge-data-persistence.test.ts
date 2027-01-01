@@ -248,7 +248,7 @@ test("switching pipelines reads the stored settings, and filling the drawer is n
 test("only an explicit Save files the open template under the selected pipeline", () => {
 	const host = read("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
 	assert.match(host, /if \(opts\?\.attach !== false\) \{\n\t\t\t\tawait attachSavedTemplateToPipeline/);
-	assert.match(host, /autoSaveManager\.setProjectSaver\(\(\) => handleSave\(\{ attach: false, rethrow: true \}\)\);/);
+	assert.match(host, /autoSaveManager\.setProjectSaver\(async \(\) => \(await handleSave\(\{ attach: false, rethrow: true \}\)\) \?\? false\);/);
 	const toolbar = read("packages/actioneditor-editor/editor/Toolbar.tsx");
 	assert.match(toolbar, /await hostSave\(\{ attach: false \}\);/);
 });

@@ -5,6 +5,29 @@ export interface AutoSaveConfig {
 	maxSlots: number;
 	enabled: boolean;
 	debounceTime: number;
+	/**
+	 * Save the project where it lives this long after its last change. Null
+	 * leaves that to the interval, which also saves while the changes go on
+	 * without a pause.
+	 */
+	saveAfterChange: number | null;
+}
+
+/**
+ * Keeps in this browser what the project's own save does not have yet, and
+ * offers it when the project is opened again (services/unsaved-copy.ts). The
+ * editor on screen sets it.
+ */
+export interface UnsavedCopyKeeper {
+	/**
+	 * Copy the project as it stands (`hash`), in this step: the page may be
+	 * closing. False when it could not.
+	 */
+	write(hash: string): boolean;
+	/** The project stands as it was last saved (`hash`): the copy is done with. */
+	saved(hash: string): void;
+	/** A project was loaded from where it lives: a copy made until now is of what it took the place of. */
+	loaded(): void;
 }
 
 export interface AutoSaveMetadata {
@@ -36,6 +59,7 @@ const DEFAULT_CONFIG: AutoSaveConfig = {
 	maxSlots: 3,
 	enabled: true,
 	debounceTime: 2000, // 2 seconds
+	saveAfterChange: null,
 };
 
 const AUTO_SAVE_DB_NAME = "openreel-autosave";
@@ -72,15 +96,32 @@ class AutoSaveManager {
 	 * Saves the project where it lives (the host's own Save: this device for a
 	 * guest, the template row for an account). Crash-recovery snapshots are
 	 * written regardless; this is the save a person would otherwise press.
+	 * Answers false when there was nowhere to save it.
 	 */
-	private projectSaver: (() => Promise<void>) | null = null;
+	private projectSaver: (() => Promise<unknown>) | null = null;
+	/** The last save by itself had nowhere to go: the next saver may know where. */
+	private nowhereToSave = false;
 	private lastProjectSaveHash: string = "";
 	private projectSaveInFlight = false;
 	/** Set when the project was replaced by its saved version while a tick's save ran. */
 	private reloadedDuringSave = false;
+	/** Set when a save marked what it wrote itself (`markProjectSaved`) while a tick waited for it. */
+	private markedDuringSave = false;
 	/** Set while the host must not save the project (see `holdProjectSaves`). */
 	private projectSavesHeld = false;
 	private lastProjectSavedAt: number | null = null;
+	/** The save a few seconds after the last change (`saveAfterChange`). */
+	private quickSaveId: ReturnType<typeof setTimeout> | null = null;
+	/** The project changed since the save under way read it, and its turn came meanwhile. */
+	private saveAgain = false;
+	/** The last save by itself failed. The interval tries again, not every change. */
+	private projectSaveFailed = false;
+	/** At least this long between two saves by themselves after a change (`setProjectSaveGap`). */
+	private projectSaveGap = 0;
+	private projectSaveStartedAt = 0;
+	private copyKeeper: UnsavedCopyKeeper | null = null;
+	/** The project as its copy has it, or as it was opened: there is nothing to copy while it stands so. */
+	private keptHash: string = "";
 	/** `session:<id>` for the realm currently writing. Null writes the legacy id. */
 	private scopeKey: string | null = null;
 
@@ -94,16 +135,26 @@ class AutoSaveManager {
 	 * crash-recovery. `markDirty`/`saveIfDirty` no-op until `resume()`.
 	 */
 	pause(): void {
+		// A change of the last two seconds has no copy yet, and the store is about to hold another project.
+		if (this.debounceTimeoutId) this.keepCopyNow();
 		this.paused = true;
-		if (this.debounceTimeoutId) {
-			clearTimeout(this.debounceTimeoutId);
-			this.debounceTimeoutId = null;
-		}
+		this.clearWaits();
 	}
 
 	/** Resume auto-save after a `pause()`. */
 	resume(): void {
+		if (!this.paused) return;
 		this.paused = false;
+		// What was waiting for its save when the run began is still waiting.
+		if (this.hasUnsavedProjectChanges()) this.queueQuickSave();
+	}
+
+	/** The copy and the save that wait for the changes to pause. */
+	private clearWaits(): void {
+		if (this.debounceTimeoutId) clearTimeout(this.debounceTimeoutId);
+		if (this.quickSaveId) clearTimeout(this.quickSaveId);
+		this.debounceTimeoutId = null;
+		this.quickSaveId = null;
 	}
 
 	/**
@@ -113,7 +164,9 @@ class AutoSaveManager {
 	 * `pause()`, which a generation run lifts when it ends.
 	 */
 	holdProjectSaves(held: boolean): void {
+		const wasHeld = this.projectSavesHeld;
 		this.projectSavesHeld = held;
+		if (wasHeld && !held) this.queueQuickSave();
 	}
 
 	async initialize(): Promise<void> {
@@ -229,6 +282,10 @@ class AutoSaveManager {
 
 		// Set up periodic saves: the recovery snapshot, then the project itself.
 		this.intervalId = setInterval(() => void this.runTick(), this.config.interval);
+
+		// Changed before this ran (the editor starts it once it is mounted, and an
+		// agent can be faster), or while auto-save was off: nothing has said so yet.
+		if (this.hasUnsavedProjectChanges()) this.markDirty();
 	}
 
 	/** One interval tick: the recovery snapshot, then the project where it lives. */
@@ -239,20 +296,72 @@ class AutoSaveManager {
 		await this.saveProjectIfChanged();
 	}
 
-	/** The host's own save, called on each tick when the project changed since the last one. */
-	setProjectSaver(saver: (() => Promise<void>) | null): void {
+	/**
+	 * The host's own save, called a few seconds after a change and on each tick
+	 * when the project changed since the last one. It answers false when it
+	 * wrote nothing: the open template is a built-in, which is not saved by
+	 * itself, or the editor is just moving on to another one. The changes then
+	 * stay unsaved, and nobody is told of a failure.
+	 */
+	setProjectSaver(saver: (() => Promise<unknown>) | null): void {
 		this.projectSaver = saver;
+		if (saver && this.nowhereToSave) this.queueQuickSave();
 	}
 
 	/**
-	 * Run the host's save now, changed or not. False when no host save is set
-	 * yet. The WordPress host runs it on open to learn what the editor sends
-	 * for a project it has not changed (integrations/wordpress/components/wp-editor-page.tsx).
+	 * Leave at least this long between two saves a change brings about: each one
+	 * sends the whole project, and somebody who changes something every few
+	 * seconds does not need each of them sent. The interval and a page that is
+	 * left do not wait for it.
+	 */
+	setProjectSaveGap(ms: number): void {
+		this.projectSaveGap = Math.max(0, ms);
+	}
+
+	/** Who keeps a copy of what is not saved yet: the editor on screen, or nobody. */
+	setCopyKeeper(keeper: UnsavedCopyKeeper | null): void {
+		this.copyKeeper = keeper;
+	}
+
+	/**
+	 * Copy what the project's own save does not have, in this step. Nothing to
+	 * do while the project stands as it was saved, opened or last copied; a
+	 * change taken back takes its copy with it. With auto-save off no copy is
+	 * made, unless `evenOff`: one that was there is taken over.
+	 */
+	keepCopyNow({ evenOff = false }: { evenOff?: boolean } = {}): void {
+		if (!this.copyKeeper || this.paused) return;
+		// Neither loaded nor saved here: what changed in it cannot be told.
+		if (!this.lastProjectSaveHash && !this.keptHash) return;
+		const hash = this.projectHash();
+		if (!hash) return;
+		if (hash === this.lastProjectSaveHash) {
+			this.keptHash = hash;
+			this.copyKeeper.saved(hash);
+		} else if ((this.config.enabled || evenOff) && hash !== this.keptHash && this.copyKeeper.write(hash)) {
+			this.keptHash = hash;
+		}
+	}
+
+	/**
+	 * The page is hidden, closes, or the editor is left. The copy first and in
+	 * this step, since a page that closes may not get another; then the
+	 * project's own save, which a page that lives on finishes.
+	 */
+	saveOnLeaving(): void {
+		if (this.paused || !this.config.enabled) return;
+		this.keepCopyNow();
+		void this.saveProjectIfChanged();
+	}
+
+	/**
+	 * Run the host's save now, changed or not. False when it wrote nothing, or
+	 * no host save is set yet. The WordPress host runs it on open to learn what
+	 * the editor sends for a project it has not changed
+	 * (integrations/wordpress/components/wp-editor-page.tsx).
 	 */
 	async saveProjectNow(): Promise<boolean> {
-		if (!this.projectSaver) return false;
-		await this.projectSaver();
-		return true;
+		return !!this.projectSaver && (await this.projectSaver()) !== false;
 	}
 
 	/**
@@ -268,9 +377,23 @@ class AutoSaveManager {
 			if (!next) return;
 			this.lastProjectSaveHash = next;
 			this.lastProjectSavedAt = Date.now();
+			this.markedDuringSave = true;
+			this.projectSaveFailed = false;
 		} catch {
 			/* a project mid-change; the next tick compares again */
+			return;
 		}
+		this.keepCopyAfterSave();
+	}
+
+	/**
+	 * After a save the copy goes, or is made again of what changed while the
+	 * save was on its way. Not while somebody is still at it: a copy ends the
+	 * undo step they are in, and the next pause brings one anyway (`markDirty`).
+	 */
+	private keepCopyAfterSave(): void {
+		if (this.debounceTimeoutId && this.projectHash() !== this.lastProjectSaveHash) return;
+		this.keepCopyNow();
 	}
 
 	/** The project's hash now, for a save to hand back to `markProjectSaved`. Empty when there is none. */
@@ -306,8 +429,20 @@ class AutoSaveManager {
 	markProjectLoaded(): void {
 		// Empty when it cannot be told, which reads as "may have changes".
 		this.lastProjectSaveHash = this.projectHash();
+		this.keptHash = this.lastProjectSaveHash;
+		this.projectSaveFailed = false;
 		// A tick saving the project this load replaced must not put its hash back.
 		if (this.projectSaveInFlight) this.reloadedDuringSave = true;
+		this.copyKeeper?.loaded();
+	}
+
+	/**
+	 * The project was opened with something a save has yet to write (narration
+	 * made as it opened), so it does not count as saved. But nobody has changed
+	 * anything in it: there is nothing to keep a copy of until somebody does.
+	 */
+	markProjectOpened(): void {
+		this.keptHash = this.projectHash();
 	}
 
 	/**
@@ -315,14 +450,19 @@ class AutoSaveManager {
 	 * arriving after the open, a load's masks reaching their engine): when the
 	 * project counted as saved before it, it still does after. Synchronous, so
 	 * no edit can land in between and be counted with it. Both sides are hashed
-	 * in the tick's shape.
+	 * in the tick's shape. What needed no new copy before it needs none after.
+	 * `toSave`: the next save is to write it, and only that second part holds.
 	 */
-	carryProjectSaved(change: () => void): void {
-		const saved = this.hasUnsavedProjectChanges() === false;
+	carryProjectSaved(change: () => void, { toSave = false }: { toSave?: boolean } = {}): void {
+		const before = this.projectHash();
+		const saved = !toSave && !!before && before === this.lastProjectSaveHash;
+		const kept = !!before && before === this.keptHash;
 		change();
-		if (!saved) return;
+		if (!saved && !kept) return;
 		const hash = this.projectHash();
-		if (hash) this.lastProjectSaveHash = hash;
+		if (!hash) return;
+		if (saved) this.lastProjectSaveHash = hash;
+		if (kept) this.keptHash = hash;
 	}
 
 	/**
@@ -374,23 +514,64 @@ class AutoSaveManager {
 
 	private async saveProjectIfChanged(): Promise<void> {
 		if (this.paused || this.projectSavesHeld || !this.config.enabled || !this.projectSaver || !this.getProject) return;
-		if (this.projectSaveInFlight) return;
+		if (this.projectSaveInFlight) {
+			this.saveAgain = true;
+			return;
+		}
 		const hash = this.fullHash(this.getProject());
 		if (!hash || hash === this.lastProjectSaveHash) return;
 		this.projectSaveInFlight = true;
+		const savedBefore = this.projectSaveStartedAt;
+		this.projectSaveStartedAt = Date.now();
+		this.saveAgain = false;
 		this.reloadedDuringSave = false;
+		this.markedDuringSave = false;
 		try {
-			await this.projectSaver();
-			// A failed save throws and keeps the old hash, so the next tick retries.
-			if (!this.reloadedDuringSave) this.lastProjectSaveHash = hash;
+			this.nowhereToSave = (await this.projectSaver()) === false;
+			if (this.nowhereToSave) {
+				this.projectSaveStartedAt = savedBefore;
+				return;
+			}
+			this.projectSaveFailed = false;
+			// A failed save throws and keeps the old hash, so the next tick retries. A
+			// host that marked what it wrote read the project later than this hash did.
+			if (!this.reloadedDuringSave && !this.markedDuringSave) {
+				this.lastProjectSaveHash = hash;
+				this.keepCopyAfterSave();
+			}
 			this.lastProjectSavedAt = Date.now();
 			this.emit("saved", { projectSaved: true, timestamp: this.lastProjectSavedAt });
 		} catch (error) {
+			this.projectSaveFailed = true;
 			console.warn("[AutoSave] Project save failed; the recovery copy stands:", error);
 			this.emit("error", { error, message: "Auto-save could not save the project" });
 		} finally {
 			this.projectSaveInFlight = false;
+			if (this.saveAgain) {
+				this.saveAgain = false;
+				this.queueQuickSave();
+			}
 		}
+	}
+
+	/**
+	 * Save a few seconds from now (`saveAfterChange`), and not before the last
+	 * save is `projectSaveGap` ago. Each change starts the wait again. After a
+	 * save that failed the changes wait for the interval: the person is told
+	 * once a minute that it does not work, not every few seconds. So does a
+	 * project not yet known to be saved (`markProjectOpened`): what came with
+	 * its open, such as a file on its way up, has that long to arrive.
+	 */
+	private queueQuickSave(): void {
+		if (this.quickSaveId) clearTimeout(this.quickSaveId);
+		this.quickSaveId = null;
+		const wait = this.config.saveAfterChange;
+		if (wait === null || !this.intervalId || this.paused || this.projectSaveFailed || !this.lastProjectSaveHash) return;
+		const gapLeft = this.projectSaveStartedAt + this.projectSaveGap - Date.now();
+		this.quickSaveId = setTimeout(() => {
+			this.quickSaveId = null;
+			void this.saveProjectIfChanged();
+		}, Math.max(wait, gapLeft));
 	}
 
 	stop(): void {
@@ -398,10 +579,7 @@ class AutoSaveManager {
 			clearInterval(this.intervalId);
 			this.intervalId = null;
 		}
-		if (this.debounceTimeoutId) {
-			clearTimeout(this.debounceTimeoutId);
-			this.debounceTimeoutId = null;
-		}
+		this.clearWaits();
 	}
 
 	markDirty(): void {
@@ -414,8 +592,11 @@ class AutoSaveManager {
 		}
 
 		this.debounceTimeoutId = setTimeout(() => {
+			this.debounceTimeoutId = null;
 			this.saveIfDirty();
+			this.keepCopyNow();
 		}, this.config.debounceTime);
+		this.queueQuickSave();
 	}
 
 	private async saveIfDirty(): Promise<void> {

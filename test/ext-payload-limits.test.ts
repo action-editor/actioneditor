@@ -242,9 +242,14 @@ function bigMotionTracking(bytes: number): MotionTrackingExt {
 		host.includes("assertExtensionsWithinBudget(extensions)"),
 		"the interactive save checks the budget",
 	);
+	const builder = readFileSync(join(ROOT, "lib/editor/project-edit.ts"), "utf8");
 	assert.ok(
-		host.includes("if (err instanceof ExtensionsTooLargeError) throw err"),
-		"and lets that error past the catch that swallows a missing engine store",
+		host.indexOf("assertExtensionsWithinBudget(extensions)") > host.indexOf("} = buildProjectEdit("),
+		"once the blob is built, outside the catch that lets a missing engine pass (lib/editor/project-edit.ts)",
+	);
+	assert.ok(
+		!builder.includes("assertExtensionsWithinBudget("),
+		"a copy of unsaved changes is kept in this browser whatever its size",
 	);
 	assert.ok(
 		host.includes("{saveError ?? t(\"saveFailed\")}"),
@@ -253,10 +258,10 @@ function bigMotionTracking(bytes: number): MotionTrackingExt {
 
 	const automation = readFileSync(join(ROOT, "lib/editor/automation.ts"), "utf8");
 	const saveFn = automation.slice(
-		automation.indexOf("export async function saveProjectAsTemplate"),
+		automation.indexOf("async function writeProjectAsTemplate"),
 		automation.indexOf("function syncTitleClipsIntoTemplate"),
 	);
-	assert.ok(saveFn.length > 0, "saveProjectAsTemplate still exists");
+	assert.ok(saveFn.length > 0, "writeProjectAsTemplate, what saveProjectAsTemplate does in its turn, still exists");
 	assert.ok(
 		saveFn.includes("collectLiveEngines()"),
 		"the agent/pipeline save collects every engine, not a literal subset",
@@ -285,14 +290,15 @@ function bigMotionTracking(bytes: number): MotionTrackingExt {
 	// history. That matters most when an export is offloaded to a render box,
 	// which renders the saved template rather than this tab's live store.
 	const hostSave = host.slice(
-		host.indexOf("const handleSave = useCallback("),
+		host.indexOf("const saveProject = useCallback("),
 		host.indexOf("const handleUploadExport"),
 	);
-	assert.ok(hostSave.length > 0, "the interactive handleSave still exists");
+	assert.ok(hostSave.includes("buildProjectEdit("), "the interactive save still writes what the builder makes");
+	const build = builder.slice(builder.indexOf("export function buildProjectEdit("));
 	assert.ok(
-		hostSave.includes("commitPendingClipHistory()") &&
-			hostSave.indexOf("commitPendingClipHistory()") <
-				hostSave.indexOf("serializeHistory("),
+		build.includes("commitPendingClipHistory()") &&
+			build.indexOf("commitPendingClipHistory()") < build.indexOf("modules.store.useProjectStore.getState()") &&
+			build.indexOf("modules.store.useProjectStore.getState()") < build.indexOf("serializeHistory(clipUndoStack)"),
 		"the interactive save lands the debounced edit before it reads history too",
 	);
 }

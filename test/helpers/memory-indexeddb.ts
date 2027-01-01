@@ -2,9 +2,10 @@
  * IndexedDB held in memory, for unit tests of the modules that keep things in
  * this browser (packages/actioneditor-editor/services/local-sources.ts,
  * local-projects.ts, media-storage.ts through @actioneditor/core). Requests answer
- * on a later tick, transactions complete once their requests have, key ranges
- * and indexes read as IndexedDB reads them, and a store named in failWrites
- * refuses puts the way a full or refusing browser store does.
+ * on a later tick, transactions complete once their requests have and go one
+ * after the other, key ranges and indexes read as IndexedDB reads them, and a
+ * store named in failWrites refuses puts the way a full or refusing browser
+ * store does: the put fails, and its transaction with it.
  *
  * Call installMemoryIndexedDb() before the first import of such a module.
  */
@@ -104,30 +105,49 @@ function storeApi(store: MemoryStore, issue: Issue) {
 	};
 }
 
-function transaction(stores: Map<string, MemoryStore>) {
+interface MemoryDb {
+	version: number;
+	stores: Map<string, MemoryStore>;
+	/** Until the newest transaction is over. */
+	last: Promise<void>;
+}
+
+function transaction(db: MemoryDb) {
+	const { stores, last: before } = db;
 	let pending = 0;
 	let over = false;
+	let end = () => {};
+	db.last = new Promise((resolve) => {
+		end = resolve;
+	});
 	const tx: Record<string, unknown> = { oncomplete: null, onabort: null, onerror: null, error: null };
-	const settle = () =>
-		setTimeout(() => {
-			if (over || pending > 0) return;
-			over = true;
-			(tx.oncomplete as (() => void) | null)?.();
-		}, 0);
+	const finish = (how: "oncomplete" | "onabort") => {
+		over = true;
+		(tx[how] as (() => void) | null)?.();
+		end();
+	};
+	/** On a later tick, and in its turn. */
+	const soon = (run: () => void) => void before.then(() => setTimeout(() => !over && run(), 0));
+	const settle = () => soon(() => pending === 0 && finish("oncomplete"));
 	const issue: Issue = (run) => {
 		pending += 1;
 		const req: Record<string, unknown> = { result: undefined, error: null, onsuccess: null, onerror: null };
-		setTimeout(() => {
+		soon(() => {
+			let failed: unknown = null;
 			try {
 				req.result = run();
-				(req.onsuccess as (() => void) | null)?.();
 			} catch (err) {
-				req.error = err;
-				(req.onerror as (() => void) | null)?.();
+				failed = err;
 			}
+			req.error = failed;
+			((failed ? req.onerror : req.onsuccess) as (() => void) | null)?.();
 			pending -= 1;
+			if (failed && !over) {
+				tx.error = failed;
+				finish("onabort");
+			}
 			settle();
-		}, 0);
+		});
 		return req;
 	};
 	tx.objectStore = (name: string) => {
@@ -136,9 +156,7 @@ function transaction(stores: Map<string, MemoryStore>) {
 		return storeApi(store, issue);
 	};
 	tx.abort = () => {
-		if (over) return;
-		over = true;
-		(tx.onabort as (() => void) | null)?.();
+		if (!over) finish("onabort");
 	};
 	settle();
 	return tx;
@@ -146,7 +164,7 @@ function transaction(stores: Map<string, MemoryStore>) {
 
 export function installMemoryIndexedDb(): void {
 	const g = globalThis as Record<string, unknown>;
-	const dbs = new Map<string, { version: number; stores: Map<string, MemoryStore> }>();
+	const dbs = new Map<string, MemoryDb>();
 	g.IDBKeyRange = MemoryKeyRange;
 	g.indexedDB = {
 		open(name: string, version?: number) {
@@ -155,9 +173,10 @@ export function installMemoryIndexedDb(): void {
 				let db = dbs.get(name);
 				const oldVersion = db?.version ?? 0;
 				if (!db) {
-					db = { version: 0, stores: new Map() };
+					db = { version: 0, stores: new Map(), last: Promise.resolve() };
 					dbs.set(name, db);
 				}
+				const opened = db;
 				const { stores } = db;
 				req.result = {
 					name,
@@ -167,7 +186,7 @@ export function installMemoryIndexedDb(): void {
 						stores.set(n, store);
 						return storeApi(store, () => ({}));
 					},
-					transaction: () => transaction(stores),
+					transaction: () => transaction(opened),
 					close() {},
 				};
 				const wanted = version ?? Math.max(1, oldVersion);

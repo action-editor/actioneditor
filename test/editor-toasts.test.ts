@@ -128,9 +128,13 @@ test("toasts open below the save-conflict banner, not over its text", () => {
 	// sentence: both open at the top right at the same moment.
 	const banner = read("app/(workspace)/workspace/media/editor/[templateId]/template-conflict-banner.tsx");
 	assert.match(banner, /export const TOP_BANNER_HEIGHT_VAR = "--editor-top-banner-bottom";/);
-	assert.match(banner, /root\.style\.setProperty\(TOP_BANNER_HEIGHT_VAR,/);
-	assert.match(banner, /root\.style\.removeProperty\(TOP_BANNER_HEIGHT_VAR\)/, "gone with the banner");
-	assert.match(banner, /ref=\{bannerRef\}/);
+	assert.match(banner, /style\.setProperty\(TOP_BANNER_HEIGHT_VAR,/);
+	assert.match(banner, /if \(banners\.size === 0\) \{\s*style\.removeProperty\(TOP_BANNER_HEIGHT_VAR\);/, "gone with the last banner");
+	const unsaved = read("app/(workspace)/workspace/media/editor/[templateId]/unsaved-copy-banner.tsx");
+	for (const source of [banner, unsaved]) {
+		assert.match(source, /useTopBannerHeight\(bannerRef\);/);
+		assert.match(source, /ref=\{bannerRef\}/);
+	}
 	const toast = read("packages/actioneditor-editor/Toast.tsx");
 	assert.match(toast, /top: "calc\(max\(1rem, env\(safe-area-inset-top\)\) \+ var\(--editor-top-banner-bottom, 0px\)\)"/);
 });

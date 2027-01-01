@@ -8,11 +8,13 @@ import {
 	openEditorAddress,
 	setEditorSessionMode,
 } from "@/lib/editor/session";
+import { savesEnded } from "@/lib/template/save-turn";
 import {
 	latestLocalTemplate,
 	newLocalTemplateId,
 	readLocalTemplate,
 } from "@/packages/actioneditor-editor/services/local-projects";
+import { unsavedCopyOnThisDevice } from "@/packages/actioneditor-editor/services/unsaved-copy";
 
 type HostModule = typeof import("@/app/(workspace)/workspace/media/editor/[templateId]/editor-host");
 
@@ -24,8 +26,8 @@ interface Opened {
 
 /**
  * Loads the editor bundle and the template to open from this browser: the one
- * in the URL, else the last one saved here, else a fresh blank one (which is
- * not written until the first save). Mounted by the guest page only.
+ * in the URL, else the last one worked on here, else a fresh blank one (which
+ * is not written until the first save). Mounted by the guest page only.
  */
 export default function GuestEditor({ templateId }: { templateId: string | null }) {
 	// Before the editor's first effects run: the host sets the store's copy on
@@ -83,11 +85,18 @@ export default function GuestEditor({ templateId }: { templateId: string | null 
 }
 
 async function openTemplate(templateId: string | null): Promise<Opened | null> {
+	// Left and opened again within the page: its last save may still be on the way.
+	await savesEnded();
 	if (templateId) {
 		const row = await readLocalTemplate(templateId);
 		return row ? { id: row.id, name: row.name, edit: row.edit } : null;
 	}
-	const latest = await latestLocalTemplate();
+	const [latest, unsaved] = await Promise.all([latestLocalTemplate(), unsavedCopyOnThisDevice()]);
+	if (unsaved && unsaved.savedAt > (latest?.updatedAt ?? 0)) {
+		// Left before its last changes were saved, maybe before its first save: the editor offers them.
+		const row = await readLocalTemplate(unsaved.projectId);
+		return { id: unsaved.projectId, name: row?.name ?? unsaved.name, edit: row?.edit ?? BLANK_TEMPLATE_EDIT };
+	}
 	if (latest) return { id: latest.id, name: latest.name, edit: latest.edit };
 	return { id: newLocalTemplateId(), name: "Untitled template", edit: BLANK_TEMPLATE_EDIT };
 }

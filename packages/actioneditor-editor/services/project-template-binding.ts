@@ -13,7 +13,8 @@
  * same synchronous step as the store load, and a save checks its target against
  * the binding. A save that writes the project somewhere new (Save as, an agent's
  * save onto another row) binds that row too, so it stays writable. A project
- * that was never bound (a blank canvas, a generated project) is not checked.
+ * that was never bound (a blank canvas, a generated project) is not checked
+ * here; the editor on screen gives it a row of its own (editor-host.tsx).
  */
 
 const bindings = new Map<string, Set<string>>();
@@ -64,6 +65,11 @@ export function saveTargetMismatch(
 	const set = bindings.get(p);
 	if (!set || set.size === 0 || set.has(t)) return null;
 	return [...set];
+}
+
+/** Whether this project came from this template, or was saved to it. */
+export function belongsToTemplate(projectId: string | null | undefined, templateId: string): boolean {
+	return !!bindings.get(projectId?.trim() ?? "")?.has(templateId);
 }
 
 export class SaveTargetMismatchError extends Error {

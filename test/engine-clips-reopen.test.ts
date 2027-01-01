@@ -596,7 +596,7 @@ test("a guest's model file is kept like any other item: in the names list, by th
 
 test("every open of a saved template goes through reconstructTemplateGraphics", () => {
 	const host = src("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
-	const open = host.slice(host.indexOf("const initializeEditor = useCallback("), host.indexOf("projectStore.loadProject(orProject"));
+	const open = host.slice(host.indexOf("const initializeEditor = useCallback("), host.indexOf("projectStore.loadProject(opened"));
 	const steps = [
 		"shotstackToOpenReel(loadEdit as ShotstackEdit,",
 		"await attachLocalMediaBlobs(orProject.mediaLibrary.items)",
@@ -612,12 +612,19 @@ test("every open of a saved template goes through reconstructTemplateGraphics", 
 		last = i;
 	}
 	assert.doesNotMatch(host, /parseExtensions\(|engineClipsFromSideband\(|deserializeColorGradingMap\(/, "and keeps no copy of its own");
-	const save = host.slice(host.indexOf("const handleSave = useCallback("));
+	const save = host.slice(host.indexOf("const saveProject = useCallback("));
 	assert.ok(
-		save.indexOf("assignLocalMediaUrls(currentProject.id, libraryItems)") < save.indexOf("buildExtensionsFromEngines({"),
-		"the save gives blob-only files their local:// src before the blob names the model's",
+		save.indexOf("await keepLocalFiles();") > 0 && save.indexOf("await keepLocalFiles();") < save.indexOf("buildProjectEdit("),
+		"the save keeps the files that are only in this browser before it names them",
 	);
-	assert.match(save, /mediaLibrary: \{ \.\.\.currentProject\.mediaLibrary, items: libraryItems \},\s*\} as unknown as ProjectLike,/);
+	const builder = src("lib/editor/project-edit.ts");
+	assert.ok(
+		builder.indexOf("project.mediaLibrary.items.map(where === \"device\" ? namedByBlob : withoutLocalSrc)") > 0 &&
+			builder.indexOf("project.mediaLibrary.items.map(where === \"device\" ? namedByBlob : withoutLocalSrc)") <
+				builder.indexOf("extensions = buildExtensionsFromEngines({"),
+		"blob-only files have their local:// src before the blob names the model's",
+	);
+	assert.match(builder, /mediaLibrary: \{ \.\.\.project\.mediaLibrary, items \},\s*\} as unknown as ProjectLike,/);
 
 	const script = src("packages/actioneditor-editor/editor/ScriptViewDialog.tsx");
 	assert.ok(

@@ -222,6 +222,15 @@
 		"keepMine": "Manter a minha",
 		"error": "Não foi possível fazer isso: {error}"
 	},
+	"unsavedCopy": {
+		"message": "As alterações que você fez aqui {when} não foram salvas.",
+		"messageSavedSince": "As alterações que você fez aqui {when} não foram salvas, e este vídeo foi salvo novamente desde então.",
+		"confirm": "Isso substitui o que foi alterado neste vídeo desde então.",
+		"bringBack": "Recuperá-las",
+		"bringingBack": "Recuperando…",
+		"discard": "Descartá-las",
+		"busy": "o editor está ocupado com uma geração ou uma prévia. Tente novamente quando terminar."
+	},
 	"mediaPage": {
 		"createFailed": "Não foi possível criar um novo modelo. Tente novamente."
 	},

@@ -481,7 +481,7 @@ test("both lane drops place through the planner", () => {
 	// The editor shows what the load and the save said.
 	const host = read("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
 	assert.match(host, /onClipNotice: \(notice\) => loadNotices\.push\(notice\)/);
-	assert.match(host, /onClipNotice: \(notice\) => saveNotices\.push\(notice\)/);
+	assert.match(read("lib/editor/project-edit.ts"), /onClipNotice: \(notice\) => notices\.push\(notice\)/);
 	assert.match(host, /reportClipNotices\(loadNotices\)/);
-	assert.match(host, /reportClipNotices\(saveNotices\)/);
+	assert.match(host, /reportClipNotices\(notices\)/);
 });

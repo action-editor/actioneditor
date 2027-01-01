@@ -8,7 +8,7 @@
  *
  *   - save: the record builders over the engine clips (`textClipSidebandRecord`,
  *     `syncShapeClipsIntoSideband`, `syncSvgClipsIntoSideband`), the extension
- *     blob from the engines, then `openReelToShotstack`. `handleSave` in the
+ *     blob from the engines, then `openReelToShotstack`. `saveProject` in the
  *     editor host (Save and autosave) and `saveProjectAsTemplate`
  *     (editor_save_template, a park save, a pipeline save) both run exactly
  *     these; the source checks at the end hold them to it.
@@ -944,18 +944,25 @@ test("the editor and the agent saves run these same steps", () => {
 	}
 
 	// The editor's save: titles, shapes and SVGs from the engines into the
-	// records it saves, then the extension blob, read after it is written.
-	const handleSave = host.slice(host.indexOf("const handleSave"));
-	assert.match(handleSave, /textClipSidebandRecord\(/);
-	assert.match(handleSave, /syncShapeClipsIntoSideband\(/);
-	assert.match(handleSave, /syncSvgClipsIntoSideband\(\s*svgClipData,\s*graphicsEngine\.getAllSVGClips\(\)/);
-	assert.match(handleSave, /textClipData,\s*shapeClipData,\s*svgClipData,/);
-	const extWrite = handleSave.search(/updateMergeValue\(\s*OPENREEL_EXT_MERGE_KEY/);
-	const metadataRead = handleSave.search(/const metadata = useShotstackMetadataStore\.getState\(\)\.getMetadata\(\)/);
-	assert.ok(extWrite > 0 && metadataRead > extWrite, "the saved merge is read after this save's blob is written");
+	// records it saves, and this save's own blob and undo steps among its merge
+	// fields (lib/editor/project-edit.ts, which the copy of unsaved changes uses too).
+	const save = host.slice(host.indexOf("const saveProject = useCallback("));
+	assert.match(save, /\} = buildProjectEdit\(savesLocally \? "device" : "row"\);/);
+	assert.doesNotMatch(host, /openReelToShotstack\(/, "the host keeps no copy of the builder");
+	assert.match(
+		save,
+		/for \(const \[field, value\] of Object\.entries\(mergeValues\)\) \{\s*useShotstackMetadataStore\.getState\(\)\.updateMergeValue\(field, value\);/,
+	);
+	const builder = read("lib/editor/project-edit.ts");
+	assert.match(builder, /textClipSidebandRecord\(/);
+	assert.match(builder, /syncShapeClipsIntoSideband\(/);
+	assert.match(builder, /syncSvgClipsIntoSideband\(\s*svgClipData,\s*graphicsEngine\.getAllSVGClips\(\)/);
+	assert.match(builder, /textClipData,\s*shapeClipData,\s*svgClipData,/);
+	assert.match(builder, /\[OPENREEL_EXT_MERGE_KEY\]: serializeExtensions\(extensions\)/);
+	assert.match(builder, /merge: withMergeValues\([^\n]*, mergeValues\),/, "the saved merge holds this save's blob");
 
 	// The agent's save: the same three, before the blob and the converter.
-	const saveFn = automation.slice(automation.indexOf("export async function saveProjectAsTemplate"));
+	const saveFn = automation.slice(automation.indexOf("async function writeProjectAsTemplate"));
 	const order = [
 		"syncTitleClipsIntoTemplate(project",
 		"syncShapeClipsIntoTemplate(project",

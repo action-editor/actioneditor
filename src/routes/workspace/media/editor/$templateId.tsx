@@ -45,9 +45,12 @@ const getEditorPage = createServerFn({ method: "GET" })
 export const Route = createFileRoute("/workspace/media/editor/$templateId")({
 	loader: ({ params }) => getEditorPage({ data: { templateId: params.templateId } }),
 	// The editor holds the template from here on and saves it itself. Reading
-	// it again behind its back (on focus, on a later navigation) would hand it
-	// an older copy.
+	// it again behind its back (on focus, on a later navigation within the
+	// page) would hand it an older copy.
 	staleTime: Number.POSITIVE_INFINITY,
+	// Nothing is kept once the page is left: coming back reads it again, with
+	// what was saved since.
+	gcTime: 0,
 	component: MediaEditorPage,
 });
 

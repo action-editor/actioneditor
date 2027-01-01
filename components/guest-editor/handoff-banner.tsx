@@ -96,7 +96,8 @@ export function GuestHandoffBanner({
 				urls.set(id, await uploadBlob(blob, `${id}.${ext}`, blob.type || "application/octet-stream"));
 			}
 			setProgress(t("savingTemplate"));
-			await writeLocalTemplate({ ...row, savedToAccountId: "pending" });
+			// Only a note of it: a browser that cannot keep it still hands the project over.
+			await writeLocalTemplate({ ...row, savedToAccountId: "pending" }).catch(() => {});
 			await importAsNewTemplate(rewriteLocalSrcs(row.edit, urls), row.name);
 			setPhase("done");
 		} catch (err) {

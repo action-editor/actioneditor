@@ -222,6 +222,15 @@
 		"keepMine": "保留我的版本",
 		"error": "无法执行该操作：{error}"
 	},
+	"unsavedCopy": {
+		"message": "你{when}在此处所做的更改未保存。",
+		"messageSavedSince": "你{when}在此处所做的更改未保存，此后该视频又保存过。",
+		"confirm": "这将替换此后对该视频所做的更改。",
+		"bringBack": "恢复更改",
+		"bringingBack": "正在恢复…",
+		"discard": "放弃更改",
+		"busy": "编辑器正忙于生成或预览。请在完成后重试。"
+	},
 	"mediaPage": {
 		"createFailed": "无法创建新模板。请重试。"
 	},

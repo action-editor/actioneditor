@@ -197,15 +197,7 @@ async function filesNotUploaded(): Promise<Array<{ name: string; clipIds: string
 	return settleLocalMediaForSave({ wait: true, retry: true, warnEveryTime: false, waitMs: 45_000 });
 }
 
-/**
- * Build all elements into a fresh project and save it as a template.
- * Must run while the editor engines are ready.
- */
-export async function authorTemplateFromSpec(
-	spec: AuthorTemplateSpec,
-	context: MediaEditorContext,
-	onProgress?: (p: AuthorProgress) => void,
-): Promise<{
+export interface AuthoredTemplate {
 	templateId: string;
 	totalDuration: number;
 	elementCount: number;
@@ -213,19 +205,59 @@ export async function authorTemplateFromSpec(
 	height: number;
 	/** What was asked for and is not in the template, one sentence each. */
 	problems: string[];
-}> {
+}
+
+/**
+ * Build all elements into a fresh project and save it as a template. An editor
+ * on screen saves what it has open first, and goes on with the new template.
+ */
+export async function authorTemplateFromSpec(
+	spec: AuthorTemplateSpec,
+	context: MediaEditorContext,
+	onProgress?: (p: AuthorProgress) => void,
+): Promise<AuthoredTemplate> {
+	if ((spec.elements ?? []).length === 0) {
+		throw new Error("At least one element is required to author a template.");
+	}
+	onProgress?.({ phase: "prepare", message: "Preparing editor…", progress: 4 });
+	await waitForEditorReady();
+	const [store, { autoSaveManager }, { editorOnScreen }] = await Promise.all([
+		getStore(),
+		import("@/packages/actioneditor-editor/services/auto-save"),
+		import("@/packages/actioneditor-editor/editor/host-open-template"),
+	]);
+	if (store.getState().generationInProgress) {
+		throw new Error("A Generate run is using the editor. Wait for it to finish (or cancel it), then try again.");
+	}
+	await editorOnScreen()?.saveBeforeLeaving();
+	// Nothing of it is saved by itself before it has a template of its own.
+	autoSaveManager.pause();
+	try {
+		const made = await buildAndSave(spec, context, onProgress);
+		const name = spec.name || "Untitled Template";
+		editorOnScreen()?.follow({ id: made.templateId, name, isBuiltin: false, isOwned: true });
+		return made;
+	} catch (err) {
+		// Half a template. It is saved only when somebody goes on with it.
+		autoSaveManager.markProjectLoaded();
+		throw err;
+	} finally {
+		autoSaveManager.resume();
+	}
+}
+
+async function buildAndSave(
+	spec: AuthorTemplateSpec,
+	context: MediaEditorContext,
+	onProgress?: (p: AuthorProgress) => void,
+): Promise<AuthoredTemplate> {
 	const width = Math.max(2, Math.round(spec.width));
 	const height = Math.max(2, Math.round(spec.height));
 	const elements = spec.elements ?? [];
-	if (elements.length === 0) {
-		throw new Error("At least one element is required to author a template.");
-	}
 
 	const emit = (phase: string, message: string, progress: number) =>
 		onProgress?.({ phase, message, progress });
 
-	emit("prepare", "Preparing editor…", 4);
-	await waitForEditorReady();
 	const store = await getStore();
 
 	store.getState().createNewProject(spec.name || "Untitled Template", {
@@ -361,7 +393,7 @@ export async function authorTemplateFromSpec(
 	}
 
 	emit("saving", "Saving template…", 92);
-	const templateId = await saveProjectAsTemplate(context, spec.name || "Untitled Template");
+	const templateId = await saveProjectAsTemplate(context, spec.name || "Untitled Template", { markSaved: true });
 
 	emit("done", "Template saved", 100);
 	return { templateId, totalDuration, elementCount: built, width, height, problems };

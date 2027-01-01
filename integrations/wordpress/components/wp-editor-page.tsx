@@ -97,7 +97,7 @@ export function WpEditorPage({ templateId }: { templateId: string | null }) {
 			setWpHost({ launch, session, client });
 			const sync = createWpProjectSync({ client, session, rest: launch.rest });
 			setWpProjectSync(sync);
-			setExternalHost(wordpressExternalHost({ site: session.site, sync }));
+			setExternalHost(wordpressExternalHost({ site: session.site, sync, launch }));
 			// Cloud work only when the site sent a launch token (or this tab kept a
 			// session from one): otherwise nothing is sent to /api/hosts/*.
 			const cloud = startWpCloudForLaunch(launch, client);

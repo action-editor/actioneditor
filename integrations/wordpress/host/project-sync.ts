@@ -8,12 +8,14 @@
  * null: the normal app and the guest editor never set it.
  */
 
+import { atMostEvery } from "@/lib/editor/at-most-every";
 import { BLANK_TEMPLATE_EDIT, localMediaIdOf } from "@/lib/editor/session";
 import {
 	cloneLocalTemplate,
 	deleteLocalTemplate,
 	newLocalTemplateId,
 	readLocalTemplate,
+	renameLocalTemplate,
 	writeLocalTemplate,
 } from "@/packages/actioneditor-editor/services/local-projects";
 import { loadMediaBlob, loadMediaRecord, saveMediaBlob } from "@/packages/actioneditor-editor/services/media-storage";
@@ -146,11 +148,12 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 	const refForBlob = (blobId: string): WpMediaRef | null =>
 		mediaMap()[blobId] ?? parseWpCachedMediaId(blobId, siteKey) ?? null;
 
-	const bindingFromProject = (localId: string, p: WpProject, siteEdit: unknown): WpBinding => ({
+	/** `syncedAt`: when the draft the site has now was saved here. What was saved here since is not on the site yet. */
+	const bindingFromProject = (localId: string, p: WpProject, siteEdit: unknown, syncedAt: number): WpBinding => ({
 		localId,
 		projectId: p.id,
 		syncedModified: p.modified,
-		syncedAt: Date.now(),
+		syncedAt,
 		name: p.name,
 		access: p.access,
 		owner: p.owner ?? null,
@@ -236,8 +239,8 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 	/** Write the site's copy into the draft (a new one, or the one already bound) and bind it. */
 	async function openSiteCopy(site: WpProjectWithEdit, localId: string, progress?: Progress): Promise<WpOpened> {
 		const { edit, missing } = await editForThisBrowser(site.edit ?? blankEdit(), localId, progress);
-		await writeLocalTemplate({ id: localId, name: site.name, edit });
-		saveBinding(bindingFromProject(localId, site, site.edit));
+		const row = await writeLocalTemplate({ id: localId, name: site.name, edit });
+		saveBinding(bindingFromProject(localId, site, site.edit, row.updatedAt));
 		openedFromSite.add(localId);
 		if (missing) {
 			set({ notice: `${missing} file${missing === 1 ? "" : "s"} in this project could not be loaded from the Media Library.` });
@@ -414,6 +417,13 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 	}
 
 	let chain: Promise<void> = Promise.resolve();
+	/** The editor saves the draft a few seconds after each change; the site is sent one a minute. */
+	const pace = atMostEvery(60_000);
+	if (typeof document !== "undefined") {
+		document.addEventListener?.("visibilitychange", () => {
+			if (document.visibilityState === "hidden") void pace.flush();
+		});
+	}
 
 	/**
 	 * Called by the editor host after it wrote the draft (every save, manual or
@@ -421,13 +431,30 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 	 * person may save; never overwrites a newer site copy. Never throws: the
 	 * draft is saved, and the bar says what happened on the site.
 	 */
-	function afterLocalSave(args: { localId: string; name: string; edit: Record<string, unknown> }): Promise<void> {
-		const run = chain.then(() => pushToSite(args)).catch((err) => onSiteError(err));
-		chain = run;
-		return run;
+	function afterLocalSave({
+		auto,
+		...args
+	}: { localId: string; name: string; edit: Record<string, unknown>; savedAt: number; auto?: boolean }): Promise<void> {
+		const send = (draft: typeof args) => {
+			const run = chain.then(() => pushToSite(draft)).catch((err) => onSiteError(err));
+			chain = run;
+			return run;
+		};
+		// A copy just opened is saved a few times in a row for its baseline (settleOpened).
+		if (!auto || baselineFor === args.localId) return pace.ask(() => send(args), { now: true });
+		return pace.ask(async () => {
+			// The draft as it is when its turn comes: the site's copy may have taken its place, or it is deleted.
+			const row = await readLocalTemplate(args.localId);
+			if (row) await send({ localId: row.id, name: row.name, edit: row.edit, savedAt: row.updatedAt });
+		});
 	}
 
-	async function pushToSite(args: { localId: string; name: string; edit: Record<string, unknown> }): Promise<void> {
+	async function pushToSite(args: {
+		localId: string;
+		name: string;
+		edit: Record<string, unknown>;
+		savedAt: number;
+	}): Promise<void> {
 		const binding = bindingFor(args.localId);
 		const step = nextSaveStep({
 			binding,
@@ -439,7 +466,7 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 			// The editor's own form of the copy it just opened: nothing to send, only the baseline (withOpenedBaseline).
 			const { edit, kept } = toSiteEdit(args.edit, refForBlob);
 			if (!kept.length) {
-				const settled = withOpenedBaseline(binding, edit, Date.now());
+				const settled = withOpenedBaseline(binding, edit, args.savedAt);
 				saveBinding(settled);
 				baselineHash = settled.syncedHash;
 				return;
@@ -451,7 +478,7 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 		const { edit, kept } = await siteEditFor(args.edit, binding.projectId);
 		if (step.kind === "update" && isUnchanged(binding, edit, name)) {
 			// Nothing new for the site: sending it would only move `modified` and make others' copies stale.
-			saveBinding({ ...binding, syncedAt: Date.now() });
+			saveBinding({ ...binding, syncedAt: args.savedAt });
 			if (args.localId === state.localId) set({ status: { kind: "saved", at: Date.now() }, keptLocal: kept });
 			return;
 		}
@@ -464,7 +491,7 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 						ifModified: step.ifModified,
 						...(name !== binding.name ? { name } : {}),
 					});
-		saveBinding(bindingFromProject(args.localId, saved, edit));
+		saveBinding(bindingFromProject(args.localId, saved, edit, args.savedAt));
 		if (args.localId === state.localId) set({ status: { kind: "saved", at: Date.now() }, keptLocal: kept });
 	}
 
@@ -476,7 +503,7 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 		if (!row) throw new Error("Save the project first.");
 		adoptNew(localId, row.name);
 		set({ binding: bindingFor(localId), status: { kind: "idle" } });
-		await afterLocalSave({ localId, name: row.name, edit: row.edit });
+		await afterLocalSave({ localId, name: row.name, edit: row.edit, savedAt: row.updatedAt });
 	}
 
 	/** "Save a copy" / "Save mine as a copy": the draft here becomes a new project this person owns. */
@@ -494,8 +521,9 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 			const created = await client.createProject({ name, edit });
 			// This draft now belongs to the copy; the original project opens fresh next time.
 			dropBinding((b) => b.localId === localId);
-			saveBinding(bindingFromProject(localId, created, edit));
-			await writeLocalTemplate({ id: localId, name, edit: row.edit });
+			saveBinding(bindingFromProject(localId, created, edit, row.updatedAt));
+			// Only its name: the editor may have saved it here again in the meantime.
+			await renameLocalTemplate(localId, name);
 			try {
 				const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
 				await useProjectStore.getState().renameProject(name);

@@ -71,22 +71,12 @@ export function newLocalTemplateId(): string {
 	return `${LOCAL_TEMPLATE_PREFIX}${rand}`;
 }
 
-let dbPromise: Promise<IDBDatabase | null> | null = null;
+let dbPromise: Promise<IDBDatabase> | null = null;
 
-function openDb(): Promise<IDBDatabase | null> {
-	if (dbPromise) return dbPromise;
-	dbPromise = new Promise((resolve) => {
-		if (typeof indexedDB === "undefined") {
-			resolve(null);
-			return;
-		}
-		let request: IDBOpenDBRequest;
-		try {
-			request = indexedDB.open(DB_NAME, DB_VERSION);
-		} catch {
-			resolve(null);
-			return;
-		}
+/** Rejects when the database cannot be opened, and the next call tries again. */
+function openDb(): Promise<IDBDatabase> {
+	dbPromise ??= new Promise<IDBDatabase>((resolve, reject) => {
+		const request = indexedDB.open(DB_NAME, DB_VERSION);
 		request.onupgradeneeded = () => {
 			const db = request.result;
 			if (!db.objectStoreNames.contains(STORE)) {
@@ -94,34 +84,81 @@ function openDb(): Promise<IDBDatabase | null> {
 				store.createIndex("updatedAt", "updatedAt", { unique: false });
 			}
 		};
-		request.onsuccess = () => resolve(request.result);
-		request.onerror = () => resolve(null);
-		request.onblocked = () => resolve(null);
+		request.onsuccess = () => {
+			const db = request.result;
+			// Closed by the browser, or for a newer version of the site in another tab: opened again when needed.
+			const closed = () => {
+				db.close();
+				dbPromise = null;
+			};
+			db.onclose = closed;
+			db.onversionchange = closed;
+			resolve(db);
+		};
+		request.onerror = () => reject(request.error);
+		request.onblocked = () => reject(new Error("another tab holds the projects"));
+	}).catch((err) => {
+		dbPromise = null;
+		throw err;
 	});
 	return dbPromise;
 }
 
-function run<T>(
+/**
+ * One transaction on the projects, to its end: only then is a write kept (a
+ * full disk is told there). Null where there is no such store at all (a
+ * server, a test).
+ */
+async function transact<T>(
 	mode: IDBTransactionMode,
 	op: (store: IDBObjectStore) => IDBRequest<T>,
 ): Promise<T | null> {
-	return openDb().then(
-		(db) =>
-			new Promise<T | null>((resolve) => {
-				if (!db) {
-					resolve(null);
-					return;
-				}
-				try {
-					const tx = db.transaction(STORE, mode);
-					const req = op(tx.objectStore(STORE));
-					req.onsuccess = () => resolve(req.result as T);
-					req.onerror = () => resolve(null);
-				} catch {
-					resolve(null);
-				}
-			}),
-	);
+	if (typeof indexedDB === "undefined") return null;
+	const db = await openDb();
+	return new Promise<T>((resolve, reject) => {
+		const tx = db.transaction(STORE, mode);
+		const request = op(tx.objectStore(STORE));
+		tx.oncomplete = () => resolve(request.result);
+		tx.onabort = () => reject(tx.error ?? request.error);
+	});
+}
+
+/** What is there. Null when it cannot be read. */
+function read<T>(op: (store: IDBObjectStore) => IDBRequest<T>): Promise<T | null> {
+	return transact("readonly", op).catch(() => null);
+}
+
+/**
+ * Put what `next` makes of a row in its place, in one transaction: nobody
+ * else's write comes in between. Null leaves it as it is. Throws when it could
+ * not be kept: until 2027-01 that was passed over, and a project said to be
+ * saved was not.
+ */
+async function change(
+	id: string,
+	next: (row: LocalTemplateRow | undefined) => LocalTemplateRow | null,
+): Promise<LocalTemplateRow | null> {
+	if (typeof indexedDB === "undefined") return next(undefined);
+	let row: LocalTemplateRow | null = null;
+	try {
+		await transact<LocalTemplateRow | undefined>("readwrite", (store) => {
+			const found = store.get(id);
+			found.onsuccess = () => {
+				row = next(found.result);
+				if (row) store.put(row);
+			};
+			return found;
+		});
+	} catch (err) {
+		const why = err instanceof Error && err.message ? err.message : String(err);
+		throw new Error(`This browser could not keep the project: ${why}`);
+	}
+	return row;
+}
+
+/** The index names the row as it is now. */
+function indexRow(row: LocalTemplateRow): void {
+	upsertIndex({ id: row.id, name: row.name, updatedAt: row.updatedAt, savedToAccountId: row.savedToAccountId });
 }
 
 // ── The localStorage index ──────────────────────────────────────────────
@@ -159,7 +196,7 @@ function upsertIndex(summary: LocalTemplateSummary): void {
 /** Newest first. Reads the index, then reconciles with IndexedDB when it opens. */
 export async function listLocalTemplates(): Promise<LocalTemplateSummary[]> {
 	const fromIndex = readIndex();
-	const rows = await run<LocalTemplateRow[]>("readonly", (s) => s.getAll());
+	const rows = await read<LocalTemplateRow[]>((s) => s.getAll());
 	if (!rows) return fromIndex;
 	const merged = new Map<string, LocalTemplateSummary>();
 	for (const r of rows) {
@@ -178,7 +215,7 @@ export async function listLocalTemplates(): Promise<LocalTemplateSummary[]> {
 
 export async function readLocalTemplate(id: string): Promise<LocalTemplateRow | null> {
 	if (!isLocalTemplateId(id)) return null;
-	return run<LocalTemplateRow | undefined>("readonly", (s) => s.get(id)).then((r) => r ?? null);
+	return (await read<LocalTemplateRow | undefined>((s) => s.get(id))) ?? null;
 }
 
 /**
@@ -201,6 +238,7 @@ export async function latestLocalTemplate(): Promise<LocalTemplateRow | null> {
 	return first ? readLocalTemplate(first.id) : null;
 }
 
+/** Throws when this browser could not keep it. */
 export async function writeLocalTemplate(opts: {
 	id: string;
 	name: string;
@@ -213,22 +251,22 @@ export async function writeLocalTemplate(opts: {
 	/** Made in the background (a clip built from a pipeline): not the one the next visit opens. */
 	background?: boolean;
 }): Promise<LocalTemplateRow> {
-	const existing = await readLocalTemplate(opts.id);
-	const now = Date.now();
-	const library = opts.library ?? existing?.library;
-	const media = opts.media ?? existing?.media;
-	const row: LocalTemplateRow = {
-		id: opts.id,
-		name: opts.name || existing?.name || "Untitled template",
-		edit: opts.edit,
-		createdAt: existing?.createdAt ?? now,
-		updatedAt: now,
-		savedToAccountId: opts.savedToAccountId ?? existing?.savedToAccountId ?? null,
-		...(library ? { library } : {}),
-		...(media ? { media } : {}),
-	};
-	await run("readwrite", (s) => s.put(row));
-	upsertIndex({ id: row.id, name: row.name, updatedAt: row.updatedAt, savedToAccountId: row.savedToAccountId });
+	const row = (await change(opts.id, (existing) => {
+		const now = Date.now();
+		const library = opts.library ?? existing?.library;
+		const media = opts.media ?? existing?.media;
+		return {
+			id: opts.id,
+			name: opts.name || existing?.name || "Untitled template",
+			edit: opts.edit,
+			createdAt: existing?.createdAt ?? now,
+			updatedAt: now,
+			savedToAccountId: opts.savedToAccountId ?? existing?.savedToAccountId ?? null,
+			...(library ? { library } : {}),
+			...(media ? { media } : {}),
+		};
+	})) as LocalTemplateRow;
+	indexRow(row);
 	if (!opts.background) {
 		try {
 			localStorage.setItem(LAST_OWN_SAVE_KEY, row.id);
@@ -240,15 +278,18 @@ export async function writeLocalTemplate(opts: {
 	return row;
 }
 
+/** Another name for the project as it is saved at this moment. Its work is as old as it was. */
 export async function renameLocalTemplate(id: string, name: string): Promise<void> {
-	const row = await readLocalTemplate(id);
-	if (!row) return;
-	await writeLocalTemplate({ ...row, name });
+	const row = await change(id, (found) => (found ? { ...found, name } : null));
+	if (row) indexRow(row);
 }
 
 export async function deleteLocalTemplate(id: string): Promise<void> {
-	await run("readwrite", (s) => s.delete(id));
+	await transact("readwrite", (s) => s.delete(id));
 	writeIndex(readIndex().filter((r) => r.id !== id));
+	// What was changed in it and not saved goes with it: a guest's next visit
+	// would open the project again to offer that.
+	await (await import("./unsaved-copy")).forgetUnsavedCopies(id);
 }
 
 /** Copy a local template to a new local id (the media blobs are shared by reference). */
@@ -291,7 +332,11 @@ export function localMediaEntries(
 
 /** Every blob a `local://` src names in an edit, at any depth (a merge field's JSON included). */
 export function blobIdsNamedIn(edit: unknown): string[] {
-	const text = JSON.stringify(edit ?? null);
+	return blobIdsInText(JSON.stringify(edit ?? null));
+}
+
+/** The same in an edit's JSON. */
+export function blobIdsInText(text: string): string[] {
 	const scheme = localMediaUrl("").replace(/[.*+?^${}()|[\]\\/]/g, "\\$&");
 	return [...text.matchAll(new RegExp(`${scheme}([A-Za-z0-9_-]+)`, "g"))].map((m) => m[1]);
 }
@@ -302,7 +347,7 @@ export function blobIdsNamedIn(edit: unknown): string[] {
  * cannot be read, which a caller about to free blobs takes as "any of them".
  */
 export async function localTemplateBlobIds(): Promise<Set<string> | null> {
-	const rows = await run<LocalTemplateRow[]>("readonly", (s) => s.getAll());
+	const rows = await read<LocalTemplateRow[]>((s) => s.getAll());
 	if (!rows) return null;
 	return new Set(rows.flatMap((row) => blobIdsNamedIn(row.edit)));
 }
@@ -317,7 +362,7 @@ export function editNamesBlob(edit: unknown, blobId: string): boolean {
  * the projects cannot be read, which a caller about to free the blob takes as yes.
  */
 export async function localTemplatesNameBlob(blobId: string): Promise<boolean | null> {
-	const rows = await run<LocalTemplateRow[]>("readonly", (s) => s.getAll());
+	const rows = await read<LocalTemplateRow[]>((s) => s.getAll());
 	if (!rows) return null;
 	return rows.some((row) => editNamesBlob(row.edit, blobId));
 }
@@ -346,6 +391,12 @@ interface MediaItemLike {
 	metadata: MediaMetadata;
 }
 
+/** A file this tab holds by its bytes alone: no address that outlives the page. */
+export function heldOnlyByBlob(item: { blob?: Blob | null; originalUrl?: string | null }): boolean {
+	const url = item.originalUrl ?? "";
+	return !!item.blob && (!url || url.startsWith("blob:") || url.startsWith("data:"));
+}
+
 /**
  * Give every blob-only media item a `local://` src so the saved edit can find
  * its blob again, and make sure that blob is in `openreel-db` under this
@@ -358,9 +409,7 @@ export async function assignLocalMediaUrls<T extends MediaItemLike>(
 	let changed = false;
 	const out: T[] = [];
 	for (const item of items) {
-		const url = item.originalUrl ?? "";
-		const persistable = url && !url.startsWith("blob:") && !url.startsWith("data:");
-		if (persistable || !item.blob) {
+		if (!heldOnlyByBlob(item) || !item.blob) {
 			out.push(item);
 			continue;
 		}

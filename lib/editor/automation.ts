@@ -21,6 +21,7 @@ import { isLocalTemplateId } from "./session";
 import { cloudRenderPluginsPage } from "../desktop/browser-plugins-switch";
 import { getEditorHost } from "@/packages/editor-host";
 import { dimensionsForRatio } from "../mcp/video-format";
+import { takeSaveTurn } from "../template/save-turn";
 import {
 	currentVersionFromRefusal,
 	TEMPLATE_CHANGED,
@@ -946,40 +947,7 @@ export async function exportProjectToBlob(opts: ExportOptions = {}): Promise<Exp
 export async function saveProjectAsTemplate(
 	context: MediaEditorContext,
 	name: string,
-	opts?: {
-		/** PATCH this existing template instead of POSTing a new row. */
-		templateId?: string;
-		/**
-		 * Leave the stored name alone. Used when the only name in memory is the
-		 * empty-project placeholder, so a park save cannot rename a real video
-		 * to Untitled.
-		 */
-		preserveName?: boolean;
-		/**
-		 * Refuse the overwrite if the row has moved on from this `updated_at`;
-		 * throws TemplateChangedError. A hidden realm's park save passes it.
-		 */
-		expectedUpdatedAt?: string;
-		/**
-		 * The store's project is an agent's editor session in a page with no
-		 * editor on screen, where jobs (run one at a time) are its only edits:
-		 * once the row has it, autosave counts it saved (`markProjectSaved` with
-		 * the hash taken as the edit was written), so its check for unsaved edits
-		 * reads false after the save (lib/mcp/visible-editor.ts). Not for an editor
-		 * on screen, where a person can edit while this runs; its host marks its
-		 * own saves.
-		 */
-		markSaved?: boolean;
-		/** Told when the saved edit history leaves steps out (the caps), in a sentence. */
-		onHistoryNote?: (note: string) => void;
-		projectIds?: string[];
-		source?: {
-			provider?: string | null;
-			fileId?: string | null;
-			fileName?: string | null;
-			sourceId?: string | null;
-		};
-	},
+	opts?: SaveAsTemplateOptions,
 ): Promise<string> {
 	// A guest's project is saved on this device, never through the templates
 	// route: there is no account row to write (packages/actioneditor-editor/services/guest-local-template.ts).
@@ -989,9 +957,6 @@ export async function saveProjectAsTemplate(
 		const { notOnThisDeviceMessage } = await import("@/packages/actioneditor-editor/services/guest-local-template");
 		throw new Error(notOnThisDeviceMessage(namedId));
 	}
-	const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
-	const { openReelToShotstack } = await import("@/lib/template/converter");
-
 	// A file a person added from this computer reaches the template only once
 	// it is uploaded (packages/actioneditor-editor/services/local-media-persist.ts): an
 	// agent's save waits for an upload under way (inside a relayed tool call,
@@ -1011,22 +976,78 @@ export async function saveProjectAsTemplate(
 	// under a local:// src, as the editor's own save does, so the saved edit
 	// finds it again after a reload. The store keeps the src. Before the project
 	// is read below, so the edit and the hash taken with it are of one project.
-	if (localOnly) {
-		const { assignLocalMediaUrls } = await import("@/packages/actioneditor-editor/services/local-projects");
-		const before = useProjectStore.getState().project;
-		const local = await assignLocalMediaUrls(before.id, before.mediaLibrary.items);
-		const live = useProjectStore.getState().project;
-		if (local.changed && live.id === before.id) {
-			// By id: an item added while the blobs were written stays.
-			const srcs = new Map(local.items.map((item) => [item.id, item.originalUrl]));
-			const items = live.mediaLibrary.items.map((item) => {
-				const src = srcs.get(item.id);
-				return src && src !== item.originalUrl ? { ...item, originalUrl: src } : item;
-			});
-			useProjectStore.setState({ project: { ...live, mediaLibrary: { ...live.mediaLibrary, items } } });
-		}
-	}
+	if (localOnly) await (await import("./project-edit")).keepLocalFiles();
 
+	// One save at a time in this page, with the editor's own (lib/template/save-turn.ts).
+	const [{ heldTemplateVersion }, { syncedTemplate }, { boundTemplateFor }, { useProjectStore }] = await Promise.all([
+		import("@/packages/actioneditor-editor/services/editor-session-realm"),
+		import("@/lib/template/sync"),
+		import("@/packages/actioneditor-editor/services/project-template-binding"),
+		import("@/packages/actioneditor-editor/stores/project-store"),
+	]);
+	const pageVersion = (id: string | undefined) =>
+		id ? (heldTemplateVersion(id) ?? syncedTemplate(id)?.updatedAt) : undefined;
+	const ownVersion = !!opts?.expectedUpdatedAt && opts.expectedUpdatedAt === pageVersion(namedId);
+	const endTurn = await takeSaveTurn();
+	try {
+		// The editor on screen has given the project a row meanwhile: it does not get a second one.
+		const livesIn = opts?.firstSave ? boundTemplateFor(useProjectStore.getState().project.id) : null;
+		const madeId = livesIn && !isLocalTemplateId(livesIn) ? livesIn : undefined;
+		return await writeProjectAsTemplate(context, name, {
+			...opts,
+			// A save of this page that went first moved the version on: this one goes over that.
+			...(ownVersion ? { expectedUpdatedAt: pageVersion(namedId) } : {}),
+			...(madeId ? { templateId: madeId, expectedUpdatedAt: pageVersion(madeId) } : {}),
+		});
+	} finally {
+		endTurn();
+	}
+}
+
+interface SaveAsTemplateOptions {
+	/** PATCH this existing template instead of POSTing a new row. */
+	templateId?: string;
+	/**
+	 * Leave the stored name alone. Used when the only name in memory is the
+	 * empty-project placeholder, so a park save cannot rename a real video
+	 * to Untitled.
+	 */
+	preserveName?: boolean;
+	/**
+	 * Refuse the overwrite if the row has moved on from this `updated_at`;
+	 * throws TemplateChangedError. A hidden realm's park save passes it.
+	 */
+	expectedUpdatedAt?: string;
+	/** No row is named because the project has none. Should it have one when its turn comes, the save goes there. */
+	firstSave?: boolean;
+	/**
+	 * The project goes on living in the row written here: once the row has it,
+	 * autosave counts it saved (`markProjectSaved` with the hash taken as the
+	 * edit was written, so an edit made while this runs still counts as one).
+	 * With no editor on screen its check for unsaved edits then reads false
+	 * after the save (lib/mcp/visible-editor.ts), and one that is there does
+	 * not save the same once more. Not for a copy the project is not opened from.
+	 */
+	markSaved?: boolean;
+	/** Told when the saved edit history leaves steps out (the caps), in a sentence. */
+	onHistoryNote?: (note: string) => void;
+	projectIds?: string[];
+	source?: {
+		provider?: string | null;
+		fileId?: string | null;
+		fileName?: string | null;
+		sourceId?: string | null;
+	};
+}
+
+async function writeProjectAsTemplate(
+	context: MediaEditorContext,
+	name: string,
+	opts: SaveAsTemplateOptions,
+): Promise<string> {
+	const localOnly = !getEditorHost().storage.account;
+	const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+	const { openReelToShotstack } = await import("@/lib/template/converter");
 	const project = useProjectStore.getState().project;
 
 	// Pipeline-generated text overlays (e.g. the top title layer) live only

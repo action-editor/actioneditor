@@ -30,6 +30,7 @@ import {
 	type StoredChatMessage,
 } from "@/lib/ai-director/chat-store";
 import { loadTemplateIntoStore } from "@/lib/ai-director/load-template-into-store";
+import { editorOnScreen } from "@/packages/actioneditor-editor/editor/host-open-template";
 import { ChatShareDialog } from "./ChatShareDialog";
 import { getEditorHost } from "@/packages/editor-host";
 
@@ -261,6 +262,7 @@ const InlineStudioBody: React.FC<InlineStudioBodyProps> = ({
 			setDeckLoading(true);
 			(async () => {
 				try {
+					await editorOnScreen()?.saveBeforeLeaving();
 					await loadTemplateIntoStore({ templateId: resume.template_id!, context: config.context });
 					// Keep the undo steps saved with the template: the next save
 					// would otherwise replace them with only this session's.

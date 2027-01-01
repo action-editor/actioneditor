@@ -105,7 +105,6 @@
 				"packages/actioneditor-editor/editor/dev-hooks.ts",
 				"packages/actioneditor-editor/editor/generate/controls.tsx",
 				"packages/actioneditor-editor/editor/generate/use-generate-run.ts",
-				"packages/actioneditor-editor/editor/host-open-template.ts",
 				"packages/actioneditor-editor/editor/inspector/PresenterPanel.tsx",
 				"packages/actioneditor-editor/editor/inspector/presenter-context.ts",
 				"packages/actioneditor-editor/services/guest-local-template.ts",

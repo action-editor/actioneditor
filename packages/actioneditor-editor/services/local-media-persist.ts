@@ -23,7 +23,7 @@
  */
 
 import { type MediaItem, type Project, sceneEngine } from "@actioneditor/core";
-import { isLocalTemplateId } from "@/lib/editor/session";
+import { isLocalTemplateId, localMediaIdOf } from "@/lib/editor/session";
 import { getEditorHost } from "@/packages/editor-host";
 import { libraryTextText, pageLocale } from "@/lib/i18n/page-text";
 import { modelMediaIdOf } from "@/lib/editor/engine-clips-reopen";
@@ -88,9 +88,15 @@ const uploaded = new Map<string, Bytes & { url: string }>();
 /** mediaId:reason pairs an autosave has already named. */
 const warned = new Set<string>();
 
-/** A URL a reopened template can fetch. `blob:` dies with the tab. */
+/**
+ * A URL a reopened template can fetch. `blob:` dies with the tab. `local://`
+ * names a file of this browser, which will do for a project saved here, not for
+ * a template in the account (unsaved changes brought back hold files so,
+ * services/unsaved-copy.ts).
+ */
 function persistable(url: string | null | undefined): boolean {
-	return !!url && !url.startsWith("blob:");
+	if (!url || url.startsWith("blob:")) return false;
+	return !localMediaIdOf(url) || savedOnThisDevice();
 }
 
 /**
