@@ -174,6 +174,34 @@ test("a copy on the site has what was sent; what was saved here meanwhile stays,
 	});
 });
 
+test("the site gets a project once a minute, and what waits of one goes out before the next one's", async () => {
+	await quietly(async () => {
+		const { writeLocalTemplate } = await local();
+		const site = await wordpress();
+		const first = await openedFromSite(site);
+		const second = (await site.sync.planOpenSite(10)) as Extract<Awaited<ReturnType<typeof site.sync.planOpenSite>>, { kind: "open" }>;
+		const save = async (localId: string, text: string) => {
+			const row = await writeLocalTemplate({ id: localId, name: "Ad", edit: edit(text) });
+			return site.sync.afterLocalSave({ localId, name: "Ad", edit: row.edit, savedAt: row.updatedAt, auto: true });
+		};
+		const sent = async (texts: string[]) => {
+			for (let i = 0; i < 200 && site.sent.length < texts.length; i++) await later();
+			assert.deepEqual(site.sent.map(({ text }) => text), texts);
+		};
+		await save(first, "One");
+		await sent(["One"]);
+		await save(first, "One, changed");
+		await save(first, "One, changed again");
+		await later();
+		await sent(["One"]);
+		// Another project is open now, and saved: the first one's turn is not taken by it.
+		await save(second.opened.localId, "Two");
+		await sent(["One", "One, changed again"]);
+		await site.sync.afterLocalSave({ localId: second.opened.localId, name: "Ad", edit: edit("Two, saved by hand"), savedAt: Date.now() });
+		await sent(["One", "One, changed again", "Two, saved by hand"]);
+	});
+});
+
 test("what the person's AI app opens is the one a reload opens, and the one the bar is about", async () => {
 	const { wordpressExternalHost } = await import("../integrations/wordpress/components/external-host");
 	const current: string[] = [];

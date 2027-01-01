@@ -105,6 +105,11 @@
 	"fork": {
 		"confirmUnfork": "Use the pipeline template for this row again? The fork stays in your gallery."
 	},
+	"rowPreview": {
+		"duringRun": "A Generate run is using the editor. Try again when it finishes.",
+		"anotherOpened": "Another template was opened meanwhile, so nothing was saved for this row.",
+		"anotherRowSaving": "Another row is still being saved as its own template. Try again when that is done."
+	},
 	"processing": {
 		"waiting": "Waiting to start…",
 		"complete": "Complete",

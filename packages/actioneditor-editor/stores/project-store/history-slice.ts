@@ -81,6 +81,7 @@ import {
 import { adoptPhotoProjectsFromEngine } from "./photo-helpers";
 import {
   getAutoSaveProject,
+  ownMergeFields,
   syncEffectsBridgeFromProject,
   syncTransitionBridgeFromProject,
 } from "./helpers";
@@ -1432,6 +1433,13 @@ export function createHistorySlice({
           autoSaveManager.markDirty();
         },
       );
+      // And the merge fields, which can change without it.
+      useShotstackMetadataStore.subscribe(({ metadata }, { metadata: before }) => {
+        if (metadata.merge === before.merge) return;
+        if (JSON.stringify(ownMergeFields(metadata)) !== JSON.stringify(ownMergeFields(before))) {
+          autoSaveManager.markDirty();
+        }
+      });
     },
     checkForRecovery: async () => {
       const { project } = get();

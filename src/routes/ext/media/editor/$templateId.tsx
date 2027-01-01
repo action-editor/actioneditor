@@ -3,6 +3,7 @@ import { createFileRoute, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import { GhlGate } from "@/app/(embeds)/ext/ghl-gate";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
+import { originOf } from "@/lib/bulk-generate/lineage";
 import { loadEditorBilling } from "@/lib/editor/billing";
 import { getTemplateByIdForUser } from "@/lib/editor/template-routes";
 import { requireGhlEditorSession } from "@/lib/ghl/editor-session";
@@ -38,6 +39,7 @@ const getGhlEditorPage = createServerFn({ method: "GET" })
 				isOwned: !row.is_builtin && row.user_id === internalUserId,
 				edit: row.edit as { [key: string]: Json },
 				updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
+				origin: originOf(row),
 			},
 			billing: {
 				entitled: billing.entitled,
@@ -98,6 +100,7 @@ function GhlMediaEditorPage() {
 					isOwned={template.isOwned}
 					initialEdit={template.edit as Record<string, unknown>}
 					initialUpdatedAt={template.updatedAt}
+					origin={template.origin}
 					context={context}
 					entitled={billing.entitled}
 					entitledVia={billing.entitledVia}

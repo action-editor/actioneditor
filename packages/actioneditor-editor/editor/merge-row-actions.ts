@@ -83,14 +83,15 @@ export async function ensureMergeRowsLoaded(opts: {
 export async function previewMergeRow(row: MergeRow | null): Promise<void> {
 	const values = row ? mergeRowRenderValues(row) : null;
 	const spec = row ? resolveMergeAiSpec(row) : null;
-	await loadRowIntoEditor(values, {
+	const shown = await loadRowIntoEditor(values, {
+		rowId: row?.id,
 		hops: row?.aiContent?.hops,
 		targetKey: spec && spec.kind !== "invalid" ? spec.targetKey : undefined,
 		storylineId: row?.aiContent?.storylineId,
 		generationId: row?.aiContent?.generationId,
 		storylineSpec: spec?.kind === "storyline" ? spec : undefined,
 	});
-	useMergeDataStore.getState().loadRow(row?.id ?? null);
+	if (shown) useMergeDataStore.getState().loadRow(row?.id ?? null);
 }
 
 export async function persistMergeRows(opts: {

@@ -29,6 +29,7 @@ import { useShotstackMetadataStore } from "../stores/shotstack-metadata-store";
 import { EDIT_HISTORY_MERGE_KEY, restoreEditHistory, savedHistoryJson } from "../stores/history-persistence";
 import { toast } from "../stores/notification-store";
 import { boundTemplateFor } from "../services/project-template-binding";
+import { leaveRowPreview } from "./generate/row-preview";
 import { adoptTemplateMetadata } from "@/lib/ai-director/load-template-into-store";
 import { OPENREEL_EXT_MERGE_KEY } from "@/lib/editor/extensions";
 import { noteHistoryBase } from "@/lib/template/sync";
@@ -250,6 +251,8 @@ export const ScriptViewDialog: React.FC<ScriptViewDialogProps> = ({
       const { reconstructTemplateGraphics } = await import("@/lib/editor/reconstruct-template-graphics");
       await reconstructTemplateGraphics(orProject as never);
       const replacedTemplateId = boundTemplateFor(useProjectStore.getState().project?.id);
+      // A table row goes with the project it is shown on.
+      leaveRowPreview();
       useProjectStore.getState().loadProject(orProject as any);
       // The undo steps saved with the template were made on the project replaced
       // here, so none is this page's to undo now: said so, its next save keeps

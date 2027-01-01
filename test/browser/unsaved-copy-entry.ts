@@ -13,22 +13,35 @@ import { createRoot, type Root } from "react-dom/client";
 import { IntlProvider } from "use-intl";
 import { OpenReelEditorHost } from "../../app/(workspace)/workspace/media/editor/[templateId]/editor-host";
 import { loadTemplateIntoStore } from "../../lib/ai-director/load-template-into-store";
+import { originOf, type TemplateOrigin } from "../../lib/bulk-generate/lineage";
+import { withGenerationLock } from "../../lib/editor/generation-queue";
 import { GUEST_EDITOR_CONTEXT, setEditorSessionMode } from "../../lib/editor/session";
 import { authorTemplateFromSpec } from "../../lib/editor/template-author";
 import messages from "../../lib/i18n/messages/en";
-import { getHostOpenTemplate } from "../../packages/actioneditor-editor/editor/host-open-template";
+import { isRowPreviewActive } from "../../packages/actioneditor-editor/editor/generate/row-preview";
+import { editorOnScreen, getHostOpenTemplate } from "../../packages/actioneditor-editor/editor/host-open-template";
+import { previewMergeRow } from "../../packages/actioneditor-editor/editor/merge-row-actions";
 import { autoSaveManager } from "../../packages/actioneditor-editor/services/auto-save";
 import { editorAddText } from "../../packages/actioneditor-editor/services/mcp-editor-ops/graphics";
 import { editorBegin, editorOpen } from "../../packages/actioneditor-editor/services/mcp-editor-ops/lifecycle";
 import { editorSaveTemplate } from "../../packages/actioneditor-editor/services/mcp-editor-ops/render-save";
+import { guestEditorHost } from "../../packages/actioneditor-editor/services/guest-local-template";
+import { listLocalTemplates, readLocalTemplate } from "../../packages/actioneditor-editor/services/local-projects";
+import { defaultMcpRelayHandlers } from "../../packages/actioneditor-editor/services/mcp-relay-handlers";
+import { useEditorTabsStore } from "../../packages/actioneditor-editor/stores/editor-tabs-store";
 import { useEngineStore } from "../../packages/actioneditor-editor/stores/engine-store";
+import { useGenerateVideoStore } from "../../packages/actioneditor-editor/stores/generate-video-store";
+import { useMergeDataStore } from "../../packages/actioneditor-editor/stores/merge-data-store";
 import { useProjectStore } from "../../packages/actioneditor-editor/stores/project-store";
+import { useSettingsStore } from "../../packages/actioneditor-editor/stores/settings-store";
+import { useShotstackMetadataStore } from "../../packages/actioneditor-editor/stores/shotstack-metadata-store";
 
 export interface OpenedRow {
 	id: string;
 	name: string;
 	edit: Record<string, unknown>;
 	updatedAt: string | null;
+	origin?: TemplateOrigin;
 	isBuiltin?: boolean;
 	isOwned?: boolean;
 	guest?: boolean;
@@ -65,6 +78,7 @@ const hostProps = (row: OpenedRow): HostProps => ({
 	isOwned: row.isOwned ?? true,
 	initialEdit: row.edit,
 	initialUpdatedAt: row.updatedAt,
+	origin: row.origin,
 	context: { ...(row.guest ? GUEST_EDITOR_CONTEXT : ACCOUNT_CONTEXT) } as HostProps["context"],
 	guest: row.guest ?? false,
 });
@@ -102,7 +116,7 @@ async function open(row: OpenedRow): Promise<void> {
 }
 
 /** The router of `openPage`. */
-let site: { invalidate(): Promise<void> } | null = null;
+let site: { invalidate(): Promise<void>; state: { matches: Array<{ isFetching: unknown }> } } | null = null;
 
 /** Opens the template in the address as the site does: its router reads the row, and hears of every change of the address. */
 async function openPage(): Promise<void> {
@@ -116,7 +130,7 @@ async function openPage(): Promise<void> {
 		gcTime: 0,
 		loader: async ({ params }): Promise<OpenedRow> => {
 			const row = await (await fetch(`/page/${params.templateId}`)).json();
-			return { id: row.id, name: row.name, edit: row.edit, updatedAt: row.updated_at, isBuiltin: row.is_builtin, isOwned: row.mine && !row.is_builtin };
+			return { id: row.id, name: row.name, edit: row.edit, updatedAt: row.updated_at, origin: originOf(row), isBuiltin: row.is_builtin, isOwned: row.mine && !row.is_builtin };
 		},
 		component: () => React.createElement(OpenReelEditorHost, hostProps(route.useLoaderData() as OpenedRow)),
 	});
@@ -138,18 +152,106 @@ const agent = {
 		authorTemplateFromSpec({ name, ...UPRIGHT, elements: [{ type: "text", text }] }, ACCOUNT_CONTEXT as never),
 };
 
+/** An AI app in a guest's tab, by the table that tab runs every tool from: a guest's are done another way in part. */
+const guestAgent = {
+	begin: (name: string) => defaultMcpRelayHandlers.editor_begin({ name, ...UPRIGHT }, () => {}),
+	open: (templateId: string) => defaultMcpRelayHandlers.editor_open({ templateId }, () => {}),
+};
+
+/**
+ * The AI app is there before the editor has opened the template: it is a page that was loaded again, and the next call
+ * comes meanwhile. The store holds an empty project until then.
+ */
+async function callWhileOpening(row: OpenedRow, call: () => Promise<unknown>): Promise<void> {
+	const opened = open(row);
+	while (!guestEditorHost() && !editorOnScreen()) await new Promise((r) => setTimeout(r, 1));
+	if (firstTitle()) throw new Error("the template is open already");
+	await call();
+	await opened;
+}
+
+/** The projects kept on this device, and the texts on each one's timeline. */
+async function onThisDevice(): Promise<Record<string, string[]>> {
+	const rows = await Promise.all((await listLocalTemplates()).map(({ id }) => readLocalTemplate(id)));
+	const texts = (edit: unknown) => [...JSON.stringify((edit as { timeline?: unknown }).timeline).matchAll(/"text":"([^"]+)"/g)].map((m) => m[1]);
+	return Object.fromEntries(rows.flatMap((row) => (row ? [[row.id, [...new Set(texts(row.edit))]]] : [])));
+}
+
 const api = {
 	open,
 	openPage,
 	agent,
+	guestAgent,
+	callWhileOpening,
+	onThisDevice,
 	title: () => firstTitle()?.text ?? null,
+	titles: () => useEngineStore.getState().getTitleEngine()?.getAllTextClips().map((clip) => clip.text).sort(),
 	retitle(text: string) {
 		const clip = firstTitle();
 		if (!clip) throw new Error("no title");
 		useProjectStore.getState().updateTextContent(clip.id, text);
 	},
+	/** A person adds a text. What an AI app adds (`agent.addText`) keeps the project in its hands. */
+	addText(text: string) {
+		const { project, createTextClip } = useProjectStore.getState();
+		const row = project.timeline.tracks.find((track) => track.type === "text");
+		if (!row || !createTextClip(row.id, 0, text, 4)) throw new Error("no text row");
+	},
+	/** The first title shows what this column of the table says. */
+	bindTitle(field: string) {
+		const id = firstTitle()?.id ?? "";
+		useEngineStore.getState().getTitleEngine()?.updateTextClip(id, { mergeKey: field });
+		useProjectStore.getState().updateTextContent(id, firstTitle()?.text ?? "");
+	},
 	undo: async () => void (await useProjectStore.getState().undo()),
+	/** A row of the Merge Data table on the canvas, as its picker puts one there. Null takes it off. */
+	async showRow(values: Record<string, string> | null, id = "row-1") {
+		const row = values && { id, values };
+		if (row) useMergeDataStore.getState().setData({ rows: [row] });
+		await previewMergeRow(row);
+	},
+	/** The editor's rail shows this pipeline: the table is its, and a template saved as something new is filed under it. */
+	onPipeline(pipelineId: string) {
+		useMergeDataStore.getState().setPipelineId(pipelineId);
+		useGenerateVideoStore.setState({ pipelineId });
+	},
+	/** The open template has a tab, as an account's has, and that has the picker of its rows. */
+	showTab(id: string) {
+		const tabs = useEditorTabsStore.getState();
+		tabs.upsertTab({ sessionId: "tab-1", templateId: id, name: id, surface: "tab", status: "live", realmOnline: true, lastEditAt: "" });
+		tabs.setActiveSession("tab-1");
+	},
+	/** Whether a row is on the canvas, and the one its picker and the Save menu say is. */
+	rowShown: () => isRowPreviewActive(),
+	rowPicked: () => useMergeDataStore.getState().loadedRowId,
+	/** A Generate run: it has a template of its own in the store until it ends, and puts back what it found. */
+	generate: (id: string, meanwhile?: () => unknown) =>
+		withGenerationLock(async () => {
+			await loadTemplateIntoStore({ templateId: id, context: ACCOUNT_CONTEXT as never });
+			await meanwhile?.();
+		}),
+	/** "Clone" in the project menu. */
+	clone: () => (window as unknown as { __mediaEditorCloneTemplate: () => Promise<void> }).__mediaEditorCloneTemplate(),
+	/** The save an export on another machine makes first, and the template it says it went to. */
+	saveForExport: () =>
+		(window as unknown as { __mediaEditorHostSave: (save: { attach: boolean; inPlace: boolean }) => Promise<string | undefined> }).__mediaEditorHostSave({
+			attach: false,
+			inPlace: true,
+		}),
+	/** Another tab comes to the front, and this one again. */
+	hideTab() {
+		for (const state of ["hidden", "visible"]) {
+			Object.defineProperty(document, "visibilityState", { configurable: true, value: state });
+			document.dispatchEvent(new Event("visibilitychange"));
+		}
+	},
+	/** What a merge field shows without a row, as a panel beside the canvas sets it: the project itself is not touched. */
+	setFallback: (field: string, text: string) => useShotstackMetadataStore.getState().updateMergeValue(field, text),
+	/** The files in the project's library. */
+	files: () => useProjectStore.getState().project.mediaLibrary.items.length,
 	unsaved: () => autoSaveManager.hasUnsavedProjectChanges(),
+	/** Settings → General. */
+	autoSave: (on: boolean) => useSettingsStore.getState().setAutoSave(on),
 	/** The editor knows the size of the project's 3D object: it has drawn it. */
 	measured: () => !!sceneEngine.getAllObjectClips()[0]?.boundsMeters,
 	steps: () => useProjectStore.getState().clipUndoStack.length,
@@ -164,8 +266,11 @@ const api = {
 	openFromMenu: async (id: string) => void (await getHostOpenTemplate()?.(id)),
 	/** Something on the site writes the address as it is, through the router, which then catches up with it. */
 	writeAddress: () => window.history.replaceState(window.history.state, "", window.location.href),
-	/** The language was changed, or a cookie written: the page is asked for its data again. */
-	refresh: async () => void (await site?.invalidate()),
+	/** The language was changed, or a cookie written: the page is asked for its data again, and has the answer. */
+	async refresh() {
+		await site?.invalidate();
+		while (site?.state.matches.some((match) => match.isFetching)) await new Promise((r) => setTimeout(r, 10));
+	},
 	/** Another page of the site, without a reload. */
 	leave: () => root?.unmount(),
 };

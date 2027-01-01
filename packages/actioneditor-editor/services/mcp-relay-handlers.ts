@@ -2346,9 +2346,9 @@ const editorBegin: McpRelayHandler = async (args, onProgress) => {
 	// project must not land on that one: the open project is saved first, and
 	// the new one gets its own row (services/guest-local-template.ts).
 	if (getEditorHost().storage.account) return ops.editorBegin(next, onProgress);
-	const { guestBeginDeps, keepGuestProjectBeforeBegin, startGuestProjectOnThisDevice } = await import("./guest-local-template");
-	const deps = await guestBeginDeps(buildImageRenderContext());
-	const keptTemplateId = await keepGuestProjectBeforeBegin(deps);
+	const { guestLeaveDeps, keepGuestProjectBeforeLeaving, startGuestProjectOnThisDevice } = await import("./guest-local-template");
+	const deps = await guestLeaveDeps(buildImageRenderContext());
+	const keptTemplateId = await keepGuestProjectBeforeLeaving(deps);
 	const out = await ops.editorBegin(next, onProgress);
 	const templateId = await startGuestProjectOnThisDevice(deps);
 	return {
@@ -2361,6 +2361,10 @@ const editorOpen: McpRelayHandler = async (args, onProgress) => {
 	const ops = await import("./mcp-editor-ops");
 	const context = buildImageRenderContext();
 	const next = await ensureGroupSlotForkFromArgs(args);
+	if (!getEditorHost().storage.account) {
+		const { guestLeaveDeps, keepGuestProjectBeforeLeaving } = await import("./guest-local-template");
+		await keepGuestProjectBeforeLeaving(await guestLeaveDeps(context));
+	}
 	return ops.editorOpen(context, next, onProgress);
 };
 const editorState: McpRelayHandler = async () => {

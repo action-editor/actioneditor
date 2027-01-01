@@ -78,9 +78,11 @@ import {
 	type OpenTemplateMeta,
 	openTemplateMeta,
 } from "@/packages/actioneditor-editor/editor/host-open-template";
+import { setOpenTemplateLineage } from "@/packages/actioneditor-editor/editor/open-template-lineage";
 import { ensureTTSLoaded, generateTTS } from "@/lib/editor/service-bridge";
 import { exportAndUpload, uploadCaptionSrtsForEdit, uploadMediaBlob, type ExportProgress } from "@/lib/editor/export-bridge";
 import { adoptTemplateMetadata, fetchTemplateRow } from "@/lib/ai-director/load-template-into-store";
+import type { TemplateOrigin } from "@/lib/bulk-generate/lineage";
 import { useShotstackMetadataStore } from "@/packages/actioneditor-editor/stores/shotstack-metadata-store";
 import {
 	serializeHistory,
@@ -96,7 +98,7 @@ import {
 	assertExtensionsWithinBudget,
 } from "@/lib/editor/extensions";
 import { atMostEvery } from "@/lib/editor/at-most-every";
-import { buildProjectEdit, keepLocalFiles, loadProjectEdit } from "@/lib/editor/project-edit";
+import { buildProjectEdit, isShownRow, keepLocalFiles, loadProjectEdit, rowShown, takeRowOff } from "@/lib/editor/project-edit";
 import { forgetUnsavedCopies } from "@/packages/actioneditor-editor/services/unsaved-copy";
 import { useInternalUserId, usePagePresence } from "../../components/use-page-presence";
 import { reportDeviceActivity } from "@/lib/device/activity";
@@ -121,6 +123,8 @@ interface Props {
 	 * it was based on, so a tab left open cannot write over a newer save.
 	 */
 	initialUpdatedAt?: string | null;
+	/** Where the template comes from, as its row says. A project kept on this device has none. */
+	origin?: TemplateOrigin;
 	context: MediaEditorContext;
 	entitled?: boolean;
 	entitledVia?: "paid" | "project_member" | null;
@@ -175,12 +179,14 @@ type SaveState = "idle" | "saving" | "saved" | "error";
 /** What a save is asked to do (`handleSave`, which says what each of them means). */
 interface SaveOptions {
 	targetTemplateId?: string;
+	forRow?: string;
 	attach?: boolean;
 	rethrow?: boolean;
 	callerReports?: boolean;
 	expectedVersion?: string;
 	resolvingConflict?: boolean;
 	stay?: boolean;
+	inPlace?: boolean;
 	copyName?: string;
 	uploadWaitMs?: number;
 }
@@ -590,6 +596,8 @@ function TemplateEditor({
 	const [activeOwned, setActiveOwned] = useState(opened.isOwned ?? false);
 	/** The editor was left: a save still on its way ends without touching the page. */
 	const leftRef = useRef(false);
+	/** Something else is being opened here: nor does a save take the page elsewhere then. */
+	const leavingRef = useRef(0);
 
 	// Record this editor tab as a device session (so it appears in the Devices
 	// panel) and enable push-on-change activity reporting from the export flow.
@@ -779,6 +787,7 @@ function TemplateEditor({
 
 			setHostInitStatus("loadingTemplate");
 			const asRead = { ...opened, edit: opened.initialEdit, updatedAt: opened.initialUpdatedAt ?? null };
+			const { origin } = opened;
 			const { templateId, templateName, edit: loadEdit, updatedAt } = guest
 				? asRead
 				: await asSavedByNow(asRead, context);
@@ -1098,12 +1107,15 @@ function TemplateEditor({
 			// its metadata and history are the ones that describe its project.
 			const applyLoadedTemplate = async () => {
 				const projectStore = useProjectStore.getState();
+				// A row that an editor closed during a run has left on this template.
+				takeRowOff();
 				adoptTemplateMetadata(useShotstackMetadataStore as never, orProject._shotstack, [
 					OPENREEL_EXT_MERGE_KEY,
 					EDIT_HISTORY_MERGE_KEY,
 				]);
 				// A save of this project may only go to this template's row.
 				bindProjectToTemplate(orProject.id, templateId);
+				setOpenTemplateLineage({ templateId, ...origin });
 				// With a library list of its own: what arrives later (a video's file and
 				// size, an address that lasts) is also patched into `orProject`, in
 				// place. In a list both had, that changed the open project before it
@@ -1283,7 +1295,10 @@ function TemplateEditor({
 	// toast). `expectedVersion` saves over that version of the row, and
 	// `resolvingConflict` is the banner's own save. A built-in, or somebody
 	// else's template, is saved as a copy of one's own (named `copyName`), which
-	// then opens; `stay` leaves that to the caller, who opens something else.
+	// then opens; `stay` leaves that to the caller, who opens something else, and
+	// with `inPlace` the editor goes on there without a page load, which would end
+	// what the caller has under way (an export). `forRow` is the table row whose
+	// own template it goes to: that one has the project as the row is shown on it.
 	// A project that has no template yet (an agent started it here) gets one of
 	// its own, and the editor goes on there. `uploadWaitMs` is how long a file on
 	// its way up is waited for. Resolves with the template it was saved to, or
@@ -1300,42 +1315,41 @@ function TemplateEditor({
 			if (opts?.rethrow) throw err;
 			return;
 		}
-		const { isRowPreviewActive } = await import(
-			"@/packages/actioneditor-editor/editor/generate/row-preview"
-		);
-		const { isOpenTemplateFork } = await import(
-			"@/packages/actioneditor-editor/editor/open-template-lineage"
-		);
-		const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
-		const assertOwnProject = () => {
-			if (
-				isRowPreviewActive() &&
-				!isOpenTemplateFork() &&
-				!opts?.targetTemplateId
-			) {
-				throw new Error(tRef.current("rowPreviewed"));
-			}
-			// A generation run has its own project in the shared store, and this save
-			// writes to the open template. The lock pauses autosave and restores the
-			// session; this covers the button, and a run that found the editor still
-			// loading and so has nothing to restore.
-			if (useProjectStore.getState().generationInProgress && !opts?.targetTemplateId) {
-				throw new Error(tRef.current("generateRendering"));
-			}
-		};
-		assertOwnProject();
 		// Autosave is the one caller passing rethrow alone. It saves a few seconds
 		// after each change, so it says "Saved" once a minute and not that it is saving.
 		const personAsked =
 			opts?.rethrow !== true || !!opts?.callerReports || !!opts?.resolvingConflict;
+		// What is changed under a table row may suit that row alone, so it is not
+		// saved by itself. Asked before anything is waited for: the row is taken off
+		// as the editor is left.
+		const underRow = () => rowShown() && !opts?.targetTemplateId;
+		if (!personAsked && underRow()) return;
+		const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+		await loadProjectEdit();
+		/** Whether something stands in the open project's place. The person is told so; a save by itself is left for later. */
+		const isCovered = (): boolean => {
+			let by: "rowPreviewed" | "generateRendering" | null = underRow() ? "rowPreviewed" : null;
+			// A generation run has its own project in the shared store, and this save
+			// writes to the open template. The lock pauses autosave and restores the
+			// session; this covers the button, and a run that found the editor still
+			// loading and so has nothing to restore.
+			if (useProjectStore.getState().generationInProgress && !opts?.targetTemplateId) by = "generateRendering";
+			if (by && personAsked) throw new Error(tRef.current(by));
+			return by !== null;
+		};
+		if (isCovered()) return;
 		// What is in the store: the open template's project, one that has no template
 		// yet, or another template's, for as long as it takes this editor to hear of
 		// it. Without being asked it writes to no template but the open one, and not
 		// to that when it is a built-in or somebody else's.
 		const openProject = () => useProjectStore.getState().project.id;
 		const startedWith = openProject();
+		const loadsThen = autoSaveManager.loads;
+		/** Another project was loaded since. It may go by the same id: a built-in opened again, while the save is of the copy made of it. */
+		const isAnother = () => openProject() !== startedWith || autoSaveManager.loads !== loadsThen;
 		const nowhereToSave = () =>
 			!personAsked &&
+			!opts?.targetTemplateId &&
 			!!boundTemplateFor(openProject()) &&
 			!(canAutoSave && belongsToTemplate(openProject(), activeTemplateId));
 		if (nowhereToSave()) return;
@@ -1351,7 +1365,6 @@ function TemplateEditor({
 		// The copy this save made of a template it may not write to, until it holds this tab's edit.
 		let unfinishedCopy: string | null = null;
 		try {
-			await loadProjectEdit();
 			if (savesLocally) {
 				await keepLocalFiles();
 			} else {
@@ -1376,9 +1389,9 @@ function TemplateEditor({
 			endTurn = await takeSaveTurn();
 			// Waiting for uploads and for its turn can take a while: a run may have
 			// begun, or another project taken the place of the one to save.
-			assertOwnProject();
+			if (isCovered()) return;
 			if (nowhereToSave()) return;
-			if (openProject() !== startedWith) {
+			if (isAnother()) {
 				if (!personAsked) return;
 				throw new Error("Refused to save: another project took the place of the one to save");
 			}
@@ -1390,11 +1403,17 @@ function TemplateEditor({
 				mergeValues,
 				notices,
 				leavesFilesOut,
-			} = buildProjectEdit(savesLocally ? "device" : "row");
+			} = buildProjectEdit(savesLocally ? "device" : "row", opts?.forRow);
 			// What this save writes, for marking it saved once the row has it: an
 			// edit made while the save is on the network is not in it. In the step
 			// that built the edit, so the two are of one project.
 			const savedProjectHash = autoSaveManager.projectHash();
+			// A save that takes long may find another project in this one's place. A run
+			// only borrows the store, and puts this one back.
+			const generating = () => useProjectStore.getState().generationInProgress;
+			const isReplaced = () => !generating() && isAnother();
+			/** Whether the page goes to the template this save made: not away from what was opened since, or is about to be. */
+			const goesThere = () => !opts?.stay && !leftRef.current && !leavingRef.current && !generating() && !isReplaced();
 			// The store and this callback's template id can disagree for as long as a
 			// tab switch takes: the next template is in the store before the host has
 			// re-rendered with its id. Writing then puts one template's edit over the
@@ -1421,12 +1440,12 @@ function TemplateEditor({
 
 			/** The template whose project this is: another one than this callback's for a new project, once it has its own. */
 			let openId = activeTemplateId;
-			/** The new project lives there from here on, and the editor with it. */
-			const startOn = (id: string) => {
+			/** The project lives there from here on, and the editor with it. */
+			const startOn = (id: string, as = name) => {
 				openId = id;
 				bindProjectToTemplate(currentProject.id, id);
 				noteHeldSessionTemplate(id);
-				follow({ id, name, isBuiltin: false, isOwned: true });
+				follow({ id, name: as, isBuiltin: false, isOwned: true });
 			};
 			let targetId = opts?.targetTemplateId?.trim() || activeTemplateId;
 
@@ -1436,11 +1455,11 @@ function TemplateEditor({
 				const localId = isLocalTemplateId(targetId) && !isNew ? targetId : newLocalTemplateId();
 				// A guest's library media that no clip uses goes to This computer now,
 				// and the row lists it so the next open puts it back in the library.
-				const generating = useProjectStore.getState().generationInProgress;
+				const inRun = generating();
 				const keptLibrary = guest
 					? await keepLibraryForSave(
 							{ ...currentProject, mediaLibrary: { ...currentProject.mediaLibrary, items: libraryItems } },
-							{ generating },
+							{ generating: inRun },
 						)
 					: undefined;
 				if (localId === activeTemplateId) noteSaveSent(edit, savedProjectHash);
@@ -1451,7 +1470,7 @@ function TemplateEditor({
 					...(keptLibrary ? { library: keptLibrary } : {}),
 					// What each file the edit holds by `local://` src is called; while a
 					// generation run has the store, the row keeps the list it has.
-					...(generating ? {} : { media: localMediaEntries(libraryItems) }),
+					...(inRun ? {} : { media: localMediaEntries(libraryItems) }),
 				});
 				if (isNew) startOn(localId);
 				autoSaveManager.markProjectSaved(savedProjectHash);
@@ -1464,7 +1483,7 @@ function TemplateEditor({
 					auto: !personAsked,
 				});
 				showSaved();
-				if (localId !== openId && !opts?.stay && !leftRef.current) openEditorAddress(editorHref(context, localId));
+				if (localId !== openId && goesThere()) openEditorAddress(editorHref(context, localId));
 				return localId;
 			}
 
@@ -1586,14 +1605,16 @@ function TemplateEditor({
 							typeof row?.name === "string" && row.name.trim() ? row.name : activeTemplateName;
 						if (decision === "load-newer" && targetId === openId) {
 							setSaveState("idle");
-							if (!leftRef.current) await loadNewerRef.current?.();
+							if (!leftRef.current && !isReplaced()) await loadNewerRef.current?.();
 							return;
 						}
-						enterConflict({
-							templateId: targetId,
-							name,
-							serverUpdatedAt: serverUpdatedAt || new Date().toISOString(),
-						});
+						if (!isReplaced()) {
+							enterConflict({
+								templateId: targetId,
+								name,
+								serverUpdatedAt: serverUpdatedAt || new Date().toISOString(),
+							});
+						}
 						throw new TemplateConflictError(name);
 					}
 				}
@@ -1619,30 +1640,36 @@ function TemplateEditor({
 			unfinishedCopy = null;
 			// Saved somewhere new (Save as): that row holds this project now too.
 			bindProjectToTemplate(currentProject.id, targetId);
-			autoSaveManager.markProjectSaved(savedProjectHash);
-			// An agent's edits in this tab are in the row now too.
-			noteSessionMatchesTemplate();
+			if (!isReplaced()) {
+				autoSaveManager.markProjectSaved(savedProjectHash);
+				// An agent's edits in this tab are in the row now too.
+				noteSessionMatchesTemplate();
+			}
 			endTurn();
 			if (opts?.resolvingConflict) leaveConflict();
 			showSaved();
 			if (targetId !== openId) {
-				// "Save mine as a copy" keeps the copy out of the pipeline's groups.
-				if (!opts?.resolvingConflict) {
+				// "Save mine as a copy" keeps the copy out of the pipeline's groups, and a
+				// table row's own template is that row's: no group is made from it.
+				if (!opts?.resolvingConflict && !(opts?.targetTemplateId && opts.attach === false)) {
 					await attachSavedTemplateToPipeline({
 						templateId: targetId,
 						name: madeCopy ? copyName : name,
 						edit: edit as Record<string, unknown>,
 					});
 				}
-				if (!opts?.stay && !leftRef.current) {
-					// The page opens it: what was changed while this save was on its way goes
-					// along. Should that fail, the copy has all but that, and is not undone.
-					if (autoSaveManager.hasUnsavedProjectChanges()) {
-						await saveRef
-							.current?.({ targetTemplateId: targetId, attach: false, rethrow: true, resolvingConflict: opts?.resolvingConflict, stay: true })
-							.catch((err) => console.warn("[OpenReelEditorHost] the last change is not in the copy:", err));
-					}
-					openEditorAddress(editorHref(context, targetId));
+				// What was changed while this save was on its way goes along, unless it was
+				// changed for another table row. Should that fail, the copy has all but that,
+				// and is not undone.
+				const forRow = opts?.forRow;
+				if (goesThere() && (!forRow || isShownRow(forRow)) && autoSaveManager.hasUnsavedProjectChanges()) {
+					await saveRef
+						.current?.({ targetTemplateId: targetId, forRow, attach: false, rethrow: true, resolvingConflict: opts?.resolvingConflict, stay: true })
+						.catch((err) => console.warn("[OpenReelEditorHost] the last change is not in the copy:", err));
+				}
+				if (goesThere()) {
+					if (opts?.inPlace) startOn(targetId, madeCopy ? copyName : name);
+					else openEditorAddress(editorHref(context, targetId));
 				}
 				return targetId;
 			}
@@ -1755,18 +1782,35 @@ function TemplateEditor({
 	/**
 	 * Save what is open before something else takes its place: an account's only
 	 * when something was changed in it, so that looking at a template writes
-	 * nothing (and makes no copy of a built-in). The template it was saved to; a
-	 * failure is shown, and the caller goes on.
+	 * nothing (and makes no copy of a built-in, with narration made as it opened
+	 * either). The template it was saved to; a failure is shown, and the caller
+	 * goes on.
 	 */
 	const saveBeforeLeaving = useCallback(async (opts?: Pick<SaveOptions, "copyName" | "uploadWaitMs">): Promise<string | undefined> => {
-		if (!savesLocally && autoSaveManager.hasUnsavedProjectChanges() === false) return undefined;
+		leavingRef.current++;
+		const since = Date.now();
 		try {
-			return await handleSave({ ...opts, attach: false, stay: true });
-		} catch (err) {
-			console.warn("[OpenReelEditorHost] Save before leaving the template failed (continuing):", err);
-			return undefined;
+			await loadProjectEdit();
+			// A save on its way goes first: it may have all there is, also of what was
+			// changed under a table row ("Save as this row's template").
+			await savesEnded();
+			// Nothing is saved under a table row. What was changed is kept, and offered
+			// when this template is opened again; the row stays, should the other one not open.
+			if (rowShown()) {
+				autoSaveManager.keepCopyNow({ evenOff: true });
+				return undefined;
+			}
+			if (!savesLocally && autoSaveManager.hasUnsavedProjectChanges() === false) return undefined;
+			if (!canAutoSave && autoSaveManager.standsAsOpened()) return undefined;
+			const uploadWaitMs = opts?.uploadWaitMs === undefined ? undefined : Math.max(0, opts.uploadWaitMs - (Date.now() - since));
+			return await handleSave({ ...opts, uploadWaitMs, attach: false, stay: true }).catch((err) => {
+				console.warn("[OpenReelEditorHost] Save before leaving the template failed (continuing):", err);
+				return undefined;
+			});
+		} finally {
+			leavingRef.current--;
 		}
-	}, [savesLocally, handleSave]);
+	}, [savesLocally, canAutoSave, handleSave]);
 
 	// `local`: a guest import that already keeps its files on this computer under
 	// this template id (a PowerPoint import, PptxImportDialog), and their names.
@@ -1939,8 +1983,20 @@ function TemplateEditor({
 			const { loadTemplateIntoStore } = await import(
 				"@/lib/ai-director/load-template-into-store"
 			);
-			// The load itself moves this editor there (`follow`).
-			await loadTemplateIntoStore({ templateId: id, context, hydrateMedia: true });
+			// The load itself moves this editor there (`follow`). It is open from then
+			// on, while its files are still on their way: a save goes by it, and may
+			// take the page to the copy it makes.
+			leavingRef.current++;
+			let onTheWay = true;
+			const arrived = () => {
+				if (onTheWay) leavingRef.current--;
+				onTheWay = false;
+			};
+			try {
+				await loadTemplateIntoStore({ templateId: id, context, hydrateMedia: true, onProjectLoaded: arrived });
+			} finally {
+				arrived();
+			}
 		},
 		[context, guest, savesLocally, activeTemplateIdRef],
 	);
@@ -1953,15 +2009,20 @@ function TemplateEditor({
 	 */
 	const loadNewerVersion = useCallback(async ({ unlessChanged = false }: { unlessChanged?: boolean } = {}): Promise<void> => {
 		const id = activeTemplateIdRef.current;
-		const { loadTemplateIntoStore } = await import("@/lib/ai-director/load-template-into-store");
+		const [{ loadTemplateIntoStore }, { useProjectStore }] = await Promise.all([
+			import("@/lib/ai-director/load-template-into-store"),
+			import("@/packages/actioneditor-editor/stores/project-store"),
+		]);
 		let loaded = false;
 		await loadTemplateIntoStore({
 			templateId: id,
 			context,
 			hydrateMedia: true,
 			// Changed in the meantime: the save of that is refused, and the person is asked.
+			// And a project an AI app has begun here since is not this template's.
 			onlyIf: () =>
 				id === activeTemplateIdRef.current &&
+				belongsToTemplate(useProjectStore.getState().project.id, id) &&
 				(!unlessChanged || autoSaveManager.hasUnsavedProjectChanges() === false),
 			onProjectLoaded: () => {
 				loaded = true;
@@ -1970,7 +2031,8 @@ function TemplateEditor({
 				// put back the hash of the copy it replaced. In the step of the load: what is
 				// changed while its pictures arrive is not let go with the rest.
 				autoSaveManager.markProjectReloaded();
-				dropUnsaved();
+				// Only what somebody let go: a change made in the last moment before the load is offered.
+				if (!unlessChanged) dropUnsaved();
 			},
 		});
 		if (!loaded) return;
@@ -2039,8 +2101,13 @@ function TemplateEditor({
 			checking = true;
 			try {
 				const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
-				if (useProjectStore.getState().generationInProgress) return;
 				const id = activeTemplateIdRef.current;
+				// Not while a run has the store, and not for a project an AI app has begun in the template's place.
+				const holdsIt = () => {
+					const { generationInProgress, project } = useProjectStore.getState();
+					return !generationInProgress && belongsToTemplate(project.id, id);
+				};
+				if (!holdsIt()) return;
 				// Null: autosave is not watching the project yet, so whether this tab
 				// has changes of its own cannot be told. Its next save carries the
 				// version and settles it.
@@ -2056,7 +2123,7 @@ function TemplateEditor({
 				const held = syncedTemplate(id);
 				if (!row || !held || conflictRef.current) return;
 				// Another template was opened, or a run has begun, in the meantime.
-				if (id !== activeTemplateIdRef.current || useProjectStore.getState().generationInProgress) return;
+				if (id !== activeTemplateIdRef.current || !holdsIt()) return;
 				const serverUpdatedAt = typeof row.updated_at === "string" ? row.updated_at : null;
 				const decision = decideOnNewerRow({
 					serverUpdatedAt,
@@ -2153,7 +2220,10 @@ function TemplateEditor({
 			return;
 		}
 
-		const cloneRes = await fetch(`${context.templatesApiBase}/${activeTemplateId}/clone${qs}`, {
+		// A first Save of a built-in that was on its way has made a copy, and that one has the changes.
+		// One's own template is the one to copy, whichever table row it was saved for meanwhile.
+		const from = (canAutoSave ? null : boundTemplateFor(useProjectStore.getState().project.id)) ?? activeTemplateId;
+		const cloneRes = await fetch(`${context.templatesApiBase}/${from}/clone${qs}`, {
 			method: "POST",
 			headers: { "Content-Type": "application/json" },
 			body: JSON.stringify({ name: cloneName || `${activeTemplateName} (copy)` }),
@@ -2176,7 +2246,7 @@ function TemplateEditor({
 		}
 
 		openEditorAddress(editorHref(context, newId));
-	}, [context, activeTemplateId, activeTemplateName, handleSave, saveBeforeLeaving, savesLocally]);
+	}, [context, activeTemplateId, activeTemplateName, handleSave, saveBeforeLeaving, savesLocally, canAutoSave]);
 
 	/** Delete a template the caller owns. Navigates away when it is the open file. */
 	const handleDeleteTemplate = useCallback(
@@ -2231,12 +2301,14 @@ function TemplateEditor({
 		// version before a save that failed.
 		// Rejects with the reason on failure: every caller (the Save button, the
 		// render's save, Merge Data's row save) shows it, so the corner does not.
-		// Only these two options pass: a caller cannot name a version or step past
-		// the conflict banner.
-		w.__mediaEditorHostSave = (arg?: { targetTemplateId?: string; attach?: boolean }) =>
+		// Only these options pass: a caller cannot name a version or step past the
+		// conflict banner.
+		w.__mediaEditorHostSave = (arg?: Pick<SaveOptions, "targetTemplateId" | "forRow" | "attach" | "inPlace">) =>
 			handleSave({
 				targetTemplateId: arg?.targetTemplateId,
+				forRow: arg?.forRow,
 				attach: arg?.attach,
+				inPlace: arg?.inPlace,
 				rethrow: true,
 				callerReports: true,
 			});

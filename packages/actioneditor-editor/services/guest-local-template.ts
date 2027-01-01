@@ -17,6 +17,7 @@
 
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 import { isLocalTemplateId } from "@/lib/editor/session";
+import { mcpRowShownMessage } from "@/lib/template/sync";
 import type { LocalTemplateRow } from "./local-projects";
 
 /** What the guest editor on screen puts on `window` (editor-host.tsx). */
@@ -84,6 +85,8 @@ export interface GuestSaveDeps {
 	/** The template the project was last loaded from or saved to (project-template-binding.ts). */
 	boundTemplateFor(projectId: string): string | null;
 	host(): GuestEditorHostHooks | null;
+	/** Whether the project is shown as a Merge Data row fills it: what is in the store then is that row's, not every row's. */
+	rowShown(): boolean;
 	readRow: ReadRow;
 	/** saveProjectAsTemplate: for a guest it writes this device's copy and returns its id. */
 	save(name: string, opts: { templateId?: string; preserveName: boolean; markSaved?: boolean }): Promise<string>;
@@ -117,9 +120,11 @@ function localOrNull(id: string | null | undefined): string | null {
  * editor_save_template for a guest. Saves onto the project the editor has
  * open (or a copy with `asNew`), on this device; a templateId naming any
  * other template is refused, since writing the open project over another of
- * this device's projects would lose that one.
+ * this device's projects would lose that one. So is a save while a Merge Data
+ * row is shown, as an account's is.
  */
 export async function saveGuestTemplate(args: Record<string, unknown>, deps: GuestSaveDeps): Promise<GuestSaveResult> {
+	if (deps.rowShown()) throw new Error(mcpRowShownMessage(false));
 	const project = deps.project();
 	const host = deps.host();
 	const openId =
@@ -173,17 +178,20 @@ export async function saveGuestTemplate(args: Record<string, unknown>, deps: Gue
 
 /** The real wiring: the store, the binding, the editor on screen, IndexedDB, the agent save. */
 export async function guestSaveDeps(context: MediaEditorContext): Promise<GuestSaveDeps> {
-	const [{ useProjectStore }, { boundTemplateFor }, { saveProjectAsTemplate }, { visibleEditorOpen }] =
+	const [{ useProjectStore }, { boundTemplateFor }, { saveProjectAsTemplate }, { visibleEditorOpen }, { loadProjectEdit, rowShown }] =
 		await Promise.all([
 			import("../stores/project-store"),
 			import("./project-template-binding"),
 			import("@/lib/editor/automation"),
 			import("@/lib/mcp/visible-editor"),
+			import("@/lib/editor/project-edit"),
 		]);
+	await loadProjectEdit();
 	return {
 		project: () => useProjectStore.getState().project,
 		boundTemplateFor,
 		host: guestEditorHost,
+		rowShown,
 		readRow,
 		// Off the editor on screen, the session counts as saved once written, as
 		// an account's agent save does. On screen it does too when the save went
@@ -194,25 +202,28 @@ export async function guestSaveDeps(context: MediaEditorContext): Promise<GuestS
 	};
 }
 
-export interface GuestBeginDeps extends GuestSaveDeps {
-	/** Whether the open project has anything on its timeline. */
-	hasClips(): boolean;
-	/** False only when autosave knows the open project is saved as it stands. */
-	mayHaveUnsavedEdits(): boolean;
+export interface GuestLeaveDeps extends GuestSaveDeps {
+	/** Whether the editor holds this project with changes that are not saved yet. */
+	hasUnsavedEdits(templateId: string): boolean;
+	/** Keep what no save has, to be offered when the project is opened again. */
+	keepCopy(): void;
 }
 
 /**
- * Before editor_begin replaces the project in a guest's editor on screen: the
- * project open there is saved onto its own row, so the new one does not cost
- * its last edits. An empty project that was never saved is left unsaved.
+ * Before editor_begin or editor_open puts another project in a guest's editor
+ * on screen: what is changed in the one open there and not saved yet is saved
+ * onto its own row, and what may not be (changed under a table row) or was
+ * changed meanwhile is kept. Nothing is written while the editor is still
+ * opening that project: the store holds an empty one until then, and an AI app
+ * that called in that second emptied the guest's last video (seen 2027-01-01).
  */
-export async function keepGuestProjectBeforeBegin(deps: GuestBeginDeps): Promise<string | null> {
-	const host = deps.host();
-	const openId = localOrNull(host?.id());
-	if (!host || !openId || !deps.mayHaveUnsavedEdits()) return null;
-	if (!deps.hasClips() && !(await deps.readRow(openId))) return null;
-	await deps.save(deps.project().name, { templateId: openId, preserveName: true, markSaved: true });
-	return openId;
+export async function keepGuestProjectBeforeLeaving(deps: GuestLeaveDeps): Promise<string | null> {
+	const openId = localOrNull(deps.host()?.id());
+	if (!openId) return null;
+	const save = !deps.rowShown() && deps.hasUnsavedEdits(openId);
+	if (save) await deps.save(deps.project().name, { templateId: openId, preserveName: true, markSaved: true });
+	deps.keepCopy();
+	return save ? openId : null;
 }
 
 /**
@@ -231,17 +242,22 @@ export async function startGuestProjectOnThisDevice(deps: GuestSaveDeps): Promis
 	return templateId;
 }
 
-/** guestSaveDeps plus what editor_begin asks of the open project. */
-export async function guestBeginDeps(context: MediaEditorContext): Promise<GuestBeginDeps> {
-	const [save, { useProjectStore }, { autoSaveManager }] = await Promise.all([
+/** guestSaveDeps plus what editor_begin and editor_open ask of the open project. */
+export async function guestLeaveDeps(context: MediaEditorContext): Promise<GuestLeaveDeps> {
+	const [save, { holdsOwnProject }, { autoSaveManager }] = await Promise.all([
 		guestSaveDeps(context),
-		import("../stores/project-store"),
+		import("@/lib/editor/project-edit"),
 		import("./auto-save"),
 	]);
 	return {
 		...save,
-		hasClips: () => useProjectStore.getState().project.timeline.tracks.some((track) => track.clips.length > 0),
-		mayHaveUnsavedEdits: () => autoSaveManager.hasUnsavedProjectChanges() !== false,
+		// Not known counts as changed once it is not as it was opened: a template
+		// whose narration is made as it opens has no saved state to compare with.
+		hasUnsavedEdits: (templateId) =>
+			holdsOwnProject(templateId) &&
+			autoSaveManager.hasUnsavedProjectChanges() !== false &&
+			!autoSaveManager.standsAsOpened(),
+		keepCopy: () => autoSaveManager.keepCopyNow({ evenOff: true }),
 	};
 }
 

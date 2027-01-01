@@ -149,6 +149,14 @@ export async function getStore(): Promise<ProjectStore> {
 	return mod.useProjectStore;
 }
 
+/** Waits for an editor on screen that is still opening its template: the store holds an empty project until then. */
+export async function editorHasOpened(store: ProjectStore): Promise<void> {
+	const started = Date.now();
+	while (store.getState().editorInitializing && Date.now() - started < 15_000) {
+		await new Promise((r) => setTimeout(r, 50));
+	}
+}
+
 /** Store access for mutations — waits for host init and refuses during generate. */
 export async function getStoreForMutation(): Promise<ProjectStore> {
 	// Before anything else: is this call even about the project loaded here? One
@@ -156,10 +164,7 @@ export async function getStoreForMutation(): Promise<ProjectStore> {
 	// agent's work. See editor-session-realm.ts.
 	assertActiveJobSession();
 	const store = await getStore();
-	const started = Date.now();
-	while (store.getState().editorInitializing && Date.now() - started < 15_000) {
-		await new Promise((r) => setTimeout(r, 50));
-	}
+	await editorHasOpened(store);
 	if (store.getState().generationInProgress) {
 		throw new Error(
 			"A generate/reframe run currently owns the editor store. Wait for it to finish (or cancel it), then retry editor_* tools.",
@@ -311,17 +316,15 @@ export async function importAndGetMediaId(
 	store: ProjectStore,
 	file: File,
 ): Promise<string> {
-	const before = new Set(
-		store.getState().project.mediaLibrary.items.map((m) => m.id),
-	);
 	const res = await store.getState().importMedia(file);
 	if (!res.success)
 		throw new Error(
 			`Failed to import media: ${res.error?.message ?? "unknown"}`,
 		);
-	const items = store.getState().project.mediaLibrary.items;
-	const created =
-		items.find((m) => !before.has(m.id)) ?? items[items.length - 1];
+	// By its own id: another file can arrive while this one is read.
+	const created = store
+		.getState()
+		.project.mediaLibrary.items.find((m) => m.id === res.actionId);
 	if (!created) throw new Error("Media item not found after import");
 	return created.id;
 }

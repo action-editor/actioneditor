@@ -241,6 +241,70 @@ test("only the open template's own project is copied or saved for it", async () 
 	assert.equal(ed.holdsOwnProject(OTHER), true);
 });
 
+test("a table row on the canvas is in no edit, and building one leaves it there", async () => {
+	const ed = await editor();
+	const { loadRowIntoEditor } = await import("../packages/actioneditor-editor/editor/generate/row-preview");
+	const { useEngineStore } = await import("../packages/actioneditor-editor/stores/engine-store");
+	const inEngines = () => {
+		const { getTitleEngine, getGraphicsEngine } = useEngineStore.getState();
+		return plain([getTitleEngine()?.exportTextClips(), getGraphicsEngine()?.getAllShapeClips(), getGraphicsEngine()?.getAllSVGClips()]);
+	};
+	const textsOf = (edit: unknown) => clipsOf(edit).flatMap(({ asset }) => (asset.type === "text" ? [asset.text] : []));
+	await ed.open();
+	const own = contentFingerprint(plain(ed.buildProjectEdit("row").edit));
+	await loadRowIntoEditor({ HEADLINE: "From the row" });
+	const withTheRow = inEngines();
+	assert.ok(JSON.stringify(withTheRow).includes("From the row"));
+	assert.deepEqual([ed.rowShown(), ed.holdsOwnProject(TPL)], [true, true]);
+	assert.equal(autoSaveManager.hasUnsavedProjectChanges(), false, "looking at a row changes nothing");
+	assert.equal(contentFingerprint(plain(ed.buildProjectEdit("row").edit)), own);
+	assert.deepEqual(inEngines(), withTheRow, "the canvas still draws the row");
+
+	// What is changed under it is in the edit, and the editor does not move.
+	ed.s().updateTextContent(ed.title().id, "Changed under the row");
+	assert.equal(autoSaveManager.hasUnsavedProjectChanges(), true);
+	const before = { project: ed.s().project, engines: inEngines(), hash: autoSaveManager.projectHash() };
+	const edit = plain(ed.buildProjectEdit("device").edit);
+	assert.deepEqual(textsOf(edit), ["Changed under the row", "{{ HEADLINE }}"]);
+	assert.ok(!JSON.stringify(edit).includes("From the row"));
+	assert.equal(ed.s().project, before.project, "the store was not written: the canvas plays from it");
+	assert.deepEqual(inEngines(), before.engines);
+	assert.equal(autoSaveManager.projectHash(), before.hash);
+
+	// A Generate run puts the project back as it was, so it takes nothing off and shows no other row.
+	ed.useProjectStore.setState({ generationInProgress: true } as never);
+	try {
+		assert.deepEqual([ed.rowShown(), ed.takeRowOff()], [false, false]);
+		await assert.rejects(loadRowIntoEditor({ HEADLINE: "Another" }), /A Generate run is using the editor/);
+	} finally {
+		ed.useProjectStore.setState({ generationInProgress: false } as never);
+	}
+	assert.equal(ed.rowShown(), true);
+
+	// Off the canvas, the project is what the edit had.
+	assert.equal(ed.takeRowOff(), true);
+	assert.deepEqual([ed.rowShown(), ed.takeRowOff()], [false, false]);
+	assert.ok(!JSON.stringify(inEngines()).includes("From the row"));
+	assert.equal(contentFingerprint(plain(ed.buildProjectEdit("device").edit)), contentFingerprint(edit));
+	assert.equal(autoSaveManager.hasUnsavedProjectChanges(), true, "the change under it is still to be saved");
+});
+
+test("the edit for a row's own template has that row as it is shown", async () => {
+	const ed = await editor();
+	const { loadRowIntoEditor } = await import("../packages/actioneditor-editor/editor/generate/row-preview");
+	await ed.open();
+	const headlineIn = (forRow?: string) => {
+		const { merge } = plain(ed.buildProjectEdit("row", forRow).edit) as unknown as { merge: Array<{ find: string; replace: string }> };
+		return merge.find((m) => m.find === "HEADLINE")?.replace;
+	};
+	const own = headlineIn();
+	await loadRowIntoEditor({ HEADLINE: "From the row" }, { rowId: "row-1" });
+	assert.deepEqual([ed.isShownRow("row-1"), ed.isShownRow("row-2")], [true, false]);
+	assert.deepEqual([headlineIn("row-1"), headlineIn("row-2"), headlineIn()], ["From the row", own, own]);
+	assert.equal(ed.takeRowOff(), true);
+	assert.deepEqual([ed.isShownRow("row-1"), headlineIn("row-1")], [false, own]);
+});
+
 test("changes brought back are in the editor, with their undo steps, as changes still to be saved", async () => {
 	const ed = await editor();
 	await ed.open();

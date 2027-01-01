@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
-import { buildProjectEdit, hasFilesOnlyHere, holdsOwnProject, loadProjectEdit } from "@/lib/editor/project-edit";
+import { buildProjectEdit, hasFilesOnlyHere, holdsOwnProject, loadProjectEdit, takeRowOff } from "@/lib/editor/project-edit";
 import { isLocalTemplateId } from "@/lib/editor/session";
 import {
 	contentFingerprint,
@@ -105,6 +105,7 @@ export function useUnsavedCopy({
 	const userId = context.userId ?? null;
 
 	// The tab is hidden, closed or reloaded, or the editor is left within the page.
+	// A table row on the canvas stays there: the copy is made without it.
 	useEffect(() => {
 		const onLeaving = () => autoSaveManager.saveOnLeaving();
 		const onHidden = () => {
@@ -115,7 +116,10 @@ export function useUnsavedCopy({
 		return () => {
 			document.removeEventListener("visibilitychange", onHidden);
 			window.removeEventListener("pagehide", onLeaving);
-			onLeaving();
+			// The project outlives the editor, and a row on it does not. What was
+			// changed under the row is offered when the template is opened again.
+			if (takeRowOff()) autoSaveManager.keepCopyNow();
+			else onLeaving();
 		};
 	}, []);
 

@@ -21,6 +21,29 @@ export interface TemplateLineage {
 	groupId?: string;
 }
 
+/** Where a template comes from: a table row's own ("fork") names the row, the pipeline and the template it is made from. */
+export interface TemplateOrigin {
+	kind: TemplateKind;
+	lineage: TemplateLineage | null;
+	parentTemplateId: string | null;
+	pipelineId: string | null;
+	mergeRowId: string | null;
+	templateGroupId: string | null;
+}
+
+/** As the template's row in the database says it. */
+export function originOf(row: Record<string, unknown>): TemplateOrigin {
+	const id = (value: unknown) => (typeof value === "string" ? value : null);
+	return {
+		kind: row.kind === "fork" || row.kind === "instance" ? row.kind : "master",
+		lineage: row.lineage && typeof row.lineage === "object" ? (row.lineage as TemplateLineage) : null,
+		parentTemplateId: id(row.parent_template_id),
+		pipelineId: id(row.pipeline_id),
+		mergeRowId: id(row.merge_row_id),
+		templateGroupId: id(row.template_group_id),
+	};
+}
+
 export function mergeFallbacks(
 	merge: Array<{ find?: string; replace?: string }> | undefined,
 ): Record<string, string> {

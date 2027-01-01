@@ -15,6 +15,7 @@
  */
 
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
+import { originOf } from "@/lib/bulk-generate/lineage";
 import { getEditorHost } from "@/packages/editor-host";
 
 /**
@@ -61,31 +62,7 @@ async function noteOpenedRow(templateId: string, templateData: any): Promise<voi
 	const { setOpenTemplateLineage } = await import(
 		"@/packages/actioneditor-editor/editor/open-template-lineage"
 	);
-	setOpenTemplateLineage({
-		templateId,
-		kind: typeof templateData.kind === "string" ? templateData.kind : "master",
-		lineage:
-			templateData.lineage && typeof templateData.lineage === "object"
-				? templateData.lineage
-				: null,
-		parentTemplateId:
-			typeof templateData.parent_template_id === "string"
-				? templateData.parent_template_id
-				: null,
-		pipelineId:
-			typeof templateData.pipeline_id === "string"
-				? templateData.pipeline_id
-				: null,
-		mergeRowId:
-			typeof templateData.merge_row_id === "string"
-				? templateData.merge_row_id
-				: null,
-		templateGroupId:
-			typeof templateData.template_group_id === "string"
-				? templateData.template_group_id
-				: null,
-		undoneKeys: [],
-	});
+	setOpenTemplateLineage({ templateId, ...originOf(templateData) });
 }
 
 export async function loadTemplateIntoStore(opts: {
@@ -201,6 +178,7 @@ export async function loadTemplateIntoStore(opts: {
 		{ autoSaveManager },
 		{ noteHistoryBase },
 		{ editorOnScreen, openTemplateMeta },
+		{ leaveRowPreview },
 	] = await Promise.all([
 		import("@/packages/actioneditor-editor/stores/project-store"),
 		import("@/packages/actioneditor-editor/stores/shotstack-metadata-store"),
@@ -210,10 +188,13 @@ export async function loadTemplateIntoStore(opts: {
 		import("@/packages/actioneditor-editor/services/auto-save"),
 		import("@/lib/template/sync"),
 		import("@/packages/actioneditor-editor/editor/host-open-template"),
+		import("@/packages/actioneditor-editor/editor/generate/row-preview"),
 	]);
 	if (restore && useProjectStore.getState().generationInProgress) {
 		throw new Error("A Generate run holds the editor");
 	}
+	// A table row on the canvas goes first. Under a Generate run it stays: the run puts back what it found.
+	leaveRowPreview();
 	// What is open here and not saved yet is copied before it goes: nothing
 	// saves it on the way of Back and Forward, or when an agent opens another one.
 	if (!restore) autoSaveManager.keepCopyNow();

@@ -10,6 +10,7 @@ import {
   getMediaBridge,
   initializeMediaBridge,
 } from "../../bridges/media-bridge";
+import { autoSaveManager } from "../../services/auto-save";
 import { saveMediaBlob, deleteMediaBlob } from "../../services/media-storage";
 import { checkHeadroom, readDiskHeadroom } from "@actioneditor/core";
 import type {
@@ -26,6 +27,15 @@ import { blobsKeptOnThisComputer } from "./helpers";
  * with a humanoid rig, so it lands here too and the renderer reads the rig.
  */
 export const MODEL_FILE_PATTERN = /\.(glb|gltf|vrm)$/i;
+
+/** Another project came into the store while a file was read for the one before it. */
+const PROJECT_GONE = {
+  success: false as const,
+  error: {
+    code: "INVALID_PARAMS" as const,
+    message: "Another template was opened while the file was being read. Open the one it is for and add it there.",
+  },
+};
 
 export function createMediaSlice({
   set,
@@ -109,11 +119,13 @@ export function createMediaSlice({
             },
           };
 
+          const current = get().project;
+          if (current.id !== project.id) return PROJECT_GONE;
           const projectWithModel = {
-            ...project,
+            ...current,
             mediaLibrary: {
-              ...project.mediaLibrary,
-              items: [...project.mediaLibrary.items, modelItem],
+              ...current.mediaLibrary,
+              items: [...current.mediaLibrary.items, modelItem],
             },
             modifiedAt: Date.now(),
           };
@@ -255,16 +267,21 @@ export function createMediaSlice({
           sourceFile: { name: file.name, size: file.size, lastModified: file.lastModified },
         };
 
+        // The project as it is by now. Until 2027-01 the one from before the file
+        // was read went back, and what was changed in those seconds was gone.
+        const current = get().project;
+        if (current.id !== project.id) return PROJECT_GONE;
         const updatedProject = {
-          ...project,
+          ...current,
           mediaLibrary: {
-            ...project.mediaLibrary,
-            items: [...project.mediaLibrary.items, newMediaItem],
+            ...current.mediaLibrary,
+            items: [...current.mediaLibrary.items, newMediaItem],
           },
           modifiedAt: Date.now(),
         };
 
-        set({ project: updatedProject });
+        if (opts?.preview) autoSaveManager.carryProjectSaved(() => set({ project: updatedProject }));
+        else set({ project: updatedProject });
 
         // The preflight above catches the common case, but a parallel import or
         // another tab can still consume the last of the quota between the check
@@ -516,14 +533,17 @@ export function createMediaSlice({
             : {}),
         };
 
-        const existingIndex = project.mediaLibrary.items.findIndex((item) => item.id === mediaId);
+        // As it is by now, as an import does.
+        const current = get().project;
+        if (current.id !== project.id) return PROJECT_GONE;
+        const existingIndex = current.mediaLibrary.items.findIndex((item) => item.id === mediaId);
         const updatedItems = existingIndex !== -1
-          ? project.mediaLibrary.items.map((item) => item.id === mediaId ? updatedItem : item)
-          : [...project.mediaLibrary.items, updatedItem];
+          ? current.mediaLibrary.items.map((item) => item.id === mediaId ? updatedItem : item)
+          : [...current.mediaLibrary.items, updatedItem];
 
         set({
           project: {
-            ...project,
+            ...current,
             mediaLibrary: {
               items: updatedItems,
             },

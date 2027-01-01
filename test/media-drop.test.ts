@@ -11,6 +11,7 @@
  */
 
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -24,7 +25,9 @@ import {
 import { StorageEngine } from "../packages/actioneditor-core/src/storage/storage-engine";
 import { getMediaBridge } from "../packages/actioneditor-editor/bridges/media-bridge";
 import { placeMediaOnLane } from "../packages/actioneditor-editor/editor/timeline/media-drop";
+import { importLocalFile } from "../packages/actioneditor-editor/services/local-media-persist";
 import { editorAddMedia } from "../packages/actioneditor-editor/services/mcp-editor-ops";
+import { importAndGetMediaId } from "../packages/actioneditor-editor/services/mcp-editor-ops/shared";
 import { useNotificationStore } from "../packages/actioneditor-editor/stores/notification-store";
 import { useProjectStore } from "../packages/actioneditor-editor/stores/project-store";
 
@@ -484,4 +487,109 @@ test("both lane drops place through the planner", () => {
 	assert.match(read("lib/editor/project-edit.ts"), /onClipNotice: \(notice\) => notices\.push\(notice\)/);
 	assert.match(host, /reportClipNotices\(loadNotices\)/);
 	assert.match(host, /reportClipNotices\(notices\)/);
+});
+
+// ── What happens while a file is read ───────────────────────────────────────
+
+/** Reads a file as the editor does, and answers when the decoder is let go. */
+function slowDecoder(): { asked: Promise<void>; go: () => void } {
+	const read = bridge.importFile as (file: File) => Promise<unknown>;
+	let go = () => {};
+	let heard = () => {};
+	const asked = new Promise<void>((resolve) => {
+		heard = resolve;
+	});
+	bridge.importFile = async (file: File) => {
+		heard();
+		await new Promise<void>((resolve) => {
+			go = resolve;
+		});
+		return read(file);
+	};
+	return {
+		asked,
+		go: () => {
+			bridge.importFile = read;
+			go();
+		},
+	};
+}
+
+const loadTemplate = (id: string) => {
+	const project = quiet(() => shotstackToOpenReel(template(), { projectId: id } as never));
+	useProjectStore.setState({ project: project as never, editorInitialized: true } as never);
+	s().actionHistory.clear();
+};
+const footage = () => s().project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.mediaId);
+const clipFile = () => new File([new Uint8Array(2_000)], "clip.mp4", { type: "video/mp4" });
+
+test("what is changed while a file is read stays: an import and a replacement put back nothing old", async () => {
+	for (const what of ["import", "replace"] as const) {
+		loadTemplate("one");
+		const clip = footage();
+		assert.ok(clip);
+		const decoder = slowDecoder();
+		const reading = what === "import" ? s().importMedia(clipFile()) : s().replaceMediaAsset(clip.mediaId, clipFile());
+		await decoder.asked;
+		// Somebody goes on working: a clip is moved, and made lighter on the canvas.
+		assert.equal((await s().moveClip(clip.id, 3)).success, true);
+		s().updateClipTransform(clip.id, { opacity: 0.5 });
+		decoder.go();
+		assert.equal((await reading).success, true, what);
+		assert.deepEqual([footage()?.startTime, footage()?.transform.opacity], [3, 0.5], what);
+		const items = s().project.mediaLibrary.items;
+		assert.equal(items.length, what === "import" ? 2 : 1);
+		assert.ok(items.some((item) => item.name === "clip.mp4"), `${what}: the file is in the library`);
+	}
+});
+
+test("another template is opened while a file is read: it stays open, and gets nothing of the file", async () => {
+	for (const what of ["import", "replace"] as const) {
+		loadTemplate("one");
+		const clip = footage();
+		assert.ok(clip);
+		const decoder = slowDecoder();
+		const reading = what === "import" ? s().importMedia(clipFile()) : s().replaceMediaAsset(clip.mediaId, clipFile());
+		await decoder.asked;
+		loadTemplate("two");
+		const before = s().project;
+		decoder.go();
+		const answer = await reading;
+		assert.equal(answer.success, false, what);
+		assert.match(answer.error?.message ?? "", /^Another template was opened while the file was being read/);
+		assert.equal(s().project, before, `${what}: the template opened since`);
+	}
+});
+
+test("a file added while another is still being read: each place gets its own", async () => {
+	const ways: Array<(file: File) => Promise<{ name: string } | null | undefined>> = [
+		// From this computer, and by an AI app.
+		importLocalFile,
+		async (file) => s().getMediaItem(await importAndGetMediaId(useProjectStore as never, file)),
+	];
+	for (const add of ways) {
+		loadTemplate("one");
+		const read = bridge.importFile;
+		const decoder = slowDecoder();
+		const first = add(clipFile());
+		await decoder.asked;
+		bridge.importFile = read;
+		const second = await add(new File([new Uint8Array(2_000)], "picture.png", { type: "image/png" }));
+		decoder.go();
+		assert.deepEqual([(await first)?.name, second?.name], ["clip.mp4", "picture.png"]);
+	}
+});
+
+test("whoever adds a file finds it by the id the import answers with, never as the newest in the library", () => {
+	const sources = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z", "--", "app", "components", "lib", "packages"], {
+		encoding: "utf8",
+	})
+		.split("\0")
+		.filter((path) => /\.tsx?$/.test(path) && !/\.test\.tsx?$/.test(path));
+	const adding = sources.map((path) => [path, read(path)]).filter(([, text]) => text.includes("importMedia("));
+	assert.ok(adding.length > 20, "the files that add media");
+	for (const [path, text] of adding) {
+		assert.doesNotMatch(text, /\bitems\s*\.find\(\s*\(?(\w+)\)? => !\w+\.has\(\1\.id\)/, `${path}: the first one that was not there before`);
+		assert.doesNotMatch(text, /\b(\w*[iI]tems)(?:\[(?:[\w.]+\.)?\1\.length - 1\]|\??\.at\(-1\))/, `${path}: the last one`);
+	}
 });

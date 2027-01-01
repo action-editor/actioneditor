@@ -329,12 +329,11 @@ export async function resolveMedia(
 		const file = new File([blob], name.includes(".") ? name : `${name}.${ext}`, {
 			type: mime,
 		});
-		const before = new Set(s.project.mediaLibrary.items.map((i) => i.id));
 		const imported = await useProjectStore.getState().importMedia(file);
 		if (!imported.success) return null;
 		const created = useProjectStore
 			.getState()
-			.project.mediaLibrary.items.find((i) => !before.has(i.id));
+			.project.mediaLibrary.items.find((i) => i.id === imported.actionId);
 		if (!created) return null;
 		setMediaOriginalUrl(created.id, absolute);
 		return created.id;

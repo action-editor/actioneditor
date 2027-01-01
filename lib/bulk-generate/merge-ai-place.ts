@@ -9,7 +9,9 @@ import { assembleTimelineClips } from "@/lib/ai-content/chain";
 import { spliceClipMeta } from "@/lib/caption/srt";
 import { createEditCopies } from "@/lib/clip/copies";
 import { readClipMergeKey, withClipMergeKey } from "@/lib/clip/merge";
+import { type ClipOnTrack, laterShotId, laterShotsOn, savedWithShots } from "@/lib/clip/row-shots";
 import { type FootageRun, readClipTiming, withClipTiming } from "@/lib/clip/timing";
+import { OPENREEL_EXT_MERGE_KEY, parseExtensions } from "@/lib/editor/extensions";
 import type { ShotstackEdit } from "./combine";
 import {
 	isHttpMediaUrl,
@@ -52,6 +54,51 @@ function hopClipsForAssemble(hops: MergeAiHop[]) {
 	}));
 }
 
+/** A clip as the rules for a row's shots read it. One that a column fills plays what the template was saved with. */
+function onTrack(clip: Record<string, unknown>, { merge }: ShotstackEdit): ClipOnTrack {
+	const asset = clip.asset as { src?: string; trim?: unknown } | undefined;
+	const key = readClipMergeKey(clip) ?? wholeMergeKey(asset?.src);
+	const saved = key ? merge?.find((m) => normalizeMergeKey(m.find) === key)?.replace : asset?.src;
+	return { id: clip.id, start: Number(clip.start) || 0, length: Number(clip.length) || 0, file: saved, from: Number(asset?.trim) || 0, bound: !!key };
+}
+
+/** Whether the template was saved with these shots of the row (`savedWithShots`). Asked before the row's values are put in. */
+export function hasTheseShots(edit: ShotstackEdit, hops: readonly MergeAiHop[]): boolean {
+	const record = edit.merge?.find((m) => m.find === OPENREEL_EXT_MERGE_KEY)?.replace;
+	const tracks = (edit.timeline?.tracks ?? []).map(({ clips = [] }) => clips.map((clip) => onTrack(clip as Record<string, unknown>, edit)));
+	return savedWithShots(hops.map(({ url }) => url), tracks, (record && parseExtensions(record)?.aiScenes) || {});
+}
+
+/**
+ * A row's own template is saved as it shows that row, with every shot of its AI
+ * scene: the first in the bound clip, the others after it. What the row has now
+ * plays in the place of all of them (put in the bound clip alone, until 2027-01,
+ * the others played once more after it). So these go, and the bound clip is as
+ * long as the scene was. What followed one of them follows that clip.
+ */
+export function takeOutLaterShots(edit: ShotstackEdit, targetKey: string): void {
+	const slot = findBoundClip(edit, targetKey)?.clip;
+	const slotId = slot?.id;
+	if (!slot || typeof slotId !== "string" || !slotId) return;
+	const tracks = (edit.timeline?.tracks ?? []) as Array<{ clips?: Array<Record<string, unknown>> }>;
+	const gone: Array<Record<string, unknown>> = [];
+	for (const [trackIndex, { clips = [] }] of tracks.entries()) {
+		const shots = laterShotsOn(clips.map((clip) => onTrack(clip, edit)), slotId);
+		for (const at of [...shots].sort((a, b) => b - a)) {
+			gone.push(...clips.splice(at, 1));
+			spliceClipMeta(edit, trackIndex, at, 1, 0);
+		}
+	}
+	if (gone.length === 0) return;
+	const ends = [slot, ...gone].map((clip) => onTrack(clip, edit)).map(({ start, length }) => start + length);
+	slot.length = Math.max(...ends) - (Number(slot.start) || 0);
+	const goneIds = new Set(gone.map((clip) => clip.id));
+	for (const clip of tracks.flatMap((track) => track.clips ?? [])) {
+		const timing = readClipTiming(clip);
+		if (timing?.afterClipId && goneIds.has(timing.afterClipId)) Object.assign(clip, withClipTiming(clip, { ...timing, afterClipId: slotId }));
+	}
+}
+
 /**
  * Replace the clip bound to `targetKey` with one clip per finished hop.
  * Returns a reason when the gate is closed; null on success (or no-op).
@@ -69,6 +116,7 @@ export function expandBoundVideoToHops(
 	const ready = hops.filter((h) => isHttpMediaUrl(h.url) && h.status !== "failed");
 	if (ready.length === 0) return "No finished clips to place";
 
+	takeOutLaterShots(edit, targetKey);
 	const found = findBoundClip(edit, targetKey);
 	if (!found) {
 		if (ready.length === 1) return null;
@@ -87,7 +135,7 @@ export function expandBoundVideoToHops(
 	// clip has, and the bound clip's extension data under it (lib/clip/copies.ts).
 	const copies = createEditCopies(edit);
 	const baseId = typeof original.id === "string" && original.id ? original.id : copies.claimClipId("ai-hop");
-	const ids = placed.map((_, i) => (i === 0 ? baseId : copies.claimClipId(`${baseId}-hop-${i}`)));
+	const ids = placed.map((_, i) => (i === 0 ? baseId : copies.claimClipId(laterShotId(baseId, i))));
 	runs?.push({ ids, start: baseStart, length: Number(original.length) || 0 });
 	const ownTiming = readClipTiming(original);
 

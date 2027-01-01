@@ -452,9 +452,7 @@ export async function importLocalFile(
 	file: File,
 	opts: { audioLane?: boolean } = {},
 ): Promise<MediaItem | null> {
-	const store = useProjectStore.getState();
-	const before = new Set(store.project.mediaLibrary.items.map((i) => i.id));
-	const result = await store.importMedia(file);
+	const result = await useProjectStore.getState().importMedia(file);
 	if (!result.success) {
 		toast.error(
 			libraryTextText("uploads.couldNotAdd", { name: file.name }),
@@ -462,9 +460,10 @@ export async function importLocalFile(
 		);
 		return null;
 	}
+	// By its own id: another file can arrive while this one is read.
 	const created = useProjectStore
 		.getState()
-		.project.mediaLibrary.items.find((i) => !before.has(i.id));
+		.project.mediaLibrary.items.find((i) => i.id === result.actionId);
 	if (!created) return null;
 	if (opts.audioLane && !mediaItemHasSound(created)) {
 		await useProjectStore.getState().deleteMedia(created.id);

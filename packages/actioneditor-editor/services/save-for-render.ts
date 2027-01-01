@@ -81,12 +81,12 @@ export async function saveHeldTemplateForRender(
 	if (state.generationInProgress) return skip("generating");
 	const { syncedTemplate } = await import("@/lib/template/sync");
 	const version = () => heldTemplateVersion(templateId) ?? syncedTemplate(templateId)?.updatedAt ?? null;
+	// Said first: the render has the template, whether or not it was changed under the row.
+	const { rowInTemplatesPlace } = await import("../editor/generate/row-preview");
+	if (rowInTemplatesPlace()) return skip("row-preview");
 	// Null (autosave cannot tell) counts as unsaved: a save that changes nothing
 	// still writes the row, but a render missing edits is worse.
 	if (!sessionHasEdits() && autoSaveManager.hasUnsavedProjectChanges() === false) return answer("unchanged");
-	const { isRowPreviewActive } = await import("../editor/generate/row-preview");
-	const { isOpenTemplateFork } = await import("../editor/open-template-lineage");
-	if (isRowPreviewActive() && !isOpenTemplateFork()) return skip("row-preview");
 
 	if (onScreen) {
 		const hooks = window as unknown as EditorHostHooks;
@@ -137,6 +137,7 @@ export async function saveHeldTemplateForRender(
 	const saveOver = (expected: string) =>
 		saveProjectAsTemplate(context, "", {
 			templateId,
+			projectId: state.project.id,
 			preserveName: true,
 			expectedUpdatedAt: expected,
 			markSaved: true,
@@ -165,8 +166,11 @@ export async function saveHeldTemplateForRender(
 		}
 		return answer("failed", { reason: reasonOf(err) });
 	}
-	noteHeldSessionTemplate(templateId);
-	noteSessionMatchesTemplate();
+	// Not where the session went on to another template while this was written.
+	if (useProjectStore.getState().project.id === state.project.id) {
+		noteHeldSessionTemplate(templateId);
+		noteSessionMatchesTemplate();
+	}
 	return answer("saved", { savedVersion: version() });
 }
 

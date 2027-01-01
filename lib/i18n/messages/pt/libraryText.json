@@ -105,6 +105,11 @@
 	"fork": {
 		"confirmUnfork": "Usar o modelo do pipeline para esta linha de novo? A bifurcação permanece na sua galeria."
 	},
+	"rowPreview": {
+		"duringRun": "Uma geração está usando o editor. Tente de novo quando ela terminar.",
+		"anotherOpened": "Outro modelo foi aberto enquanto isso, então nada foi salvo para esta linha.",
+		"anotherRowSaving": "Outra linha ainda está sendo salva como modelo próprio. Tente de novo quando terminar."
+	},
 	"processing": {
 		"waiting": "Aguardando para começar…",
 		"complete": "Concluído",

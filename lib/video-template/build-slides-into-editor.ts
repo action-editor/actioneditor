@@ -78,11 +78,9 @@ async function importAndGetMediaId(
 	store: ProjectStore["useProjectStore"],
 	file: File,
 ): Promise<string> {
-	const before = new Set(store.getState().project.mediaLibrary.items.map((m) => m.id));
 	const res = await store.getState().importMedia(file);
 	if (!res.success) throw new Error(`Failed to import media: ${res.error?.message ?? "unknown"}`);
-	const items = store.getState().project.mediaLibrary.items;
-	const created = items.find((m) => !before.has(m.id)) ?? items[items.length - 1];
+	const created = store.getState().project.mediaLibrary.items.find((m) => m.id === res.actionId);
 	if (!created) throw new Error("Media item not found after import");
 	return created.id;
 }

@@ -240,9 +240,9 @@ export async function loadClipProject(opts: LoadClipOptions): Promise<LoadClipRe
 	// make out, is fetched again (past the browser's cache) before giving up:
 	// the same file has imported on a second try within seconds.
 	const what = opts.sourceVideoUrl.startsWith("blob:") ? "the trimmed clip" : "the source file";
-	let imported = false;
+	let importedId: string | undefined;
 	let lastProblem = "";
-	for (let attempt = 1; attempt <= CLIP_IMPORT_ATTEMPTS && !imported; attempt++) {
+	for (let attempt = 1; attempt <= CLIP_IMPORT_ATTEMPTS && !importedId; attempt++) {
 		if (attempt > 1) {
 			console.warn(`[openreel-automation] Import of ${what} failed (${lastProblem}); attempt ${attempt} of ${CLIP_IMPORT_ATTEMPTS}`);
 			await new Promise((resolve) => setTimeout(resolve, 750 * (attempt - 1)));
@@ -264,18 +264,18 @@ export async function loadClipProject(opts: LoadClipOptions): Promise<LoadClipRe
 
 		const importResult = await useProjectStore.getState().importMedia(file);
 		if (importResult.success) {
-			imported = true;
+			importedId = importResult.actionId;
 			break;
 		}
 		lastProblem = `${importResult.error?.message || "Unknown error"}; ${videoBlob.size} bytes, ${videoBlob.type || "no type"}`;
 	}
-	if (!imported) {
+	if (!importedId) {
 		throw new Error(`Failed to import media: ${what} did not import after ${CLIP_IMPORT_ATTEMPTS} tries (${lastProblem})`);
 	}
 
 	// Find the imported media item
 	const project = useProjectStore.getState().project;
-	const mediaItem = project.mediaLibrary.items[project.mediaLibrary.items.length - 1];
+	const mediaItem = project.mediaLibrary.items.find((item) => item.id === importedId);
 	if (!mediaItem) throw new Error("Media item not found after import");
 
 	// Set originalUrl so the template converter can persist the video source.
@@ -957,6 +957,9 @@ export async function saveProjectAsTemplate(
 		const { notOnThisDeviceMessage } = await import("@/packages/actioneditor-editor/services/guest-local-template");
 		throw new Error(notOnThisDeviceMessage(namedId));
 	}
+	// Taken now: this save waits below, for an upload and for its turn.
+	const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+	const projectId = opts?.projectId ?? useProjectStore.getState().project.id;
 	// A file a person added from this computer reaches the template only once
 	// it is uploaded (packages/actioneditor-editor/services/local-media-persist.ts): an
 	// agent's save waits for an upload under way (inside a relayed tool call,
@@ -979,11 +982,10 @@ export async function saveProjectAsTemplate(
 	if (localOnly) await (await import("./project-edit")).keepLocalFiles();
 
 	// One save at a time in this page, with the editor's own (lib/template/save-turn.ts).
-	const [{ heldTemplateVersion }, { syncedTemplate }, { boundTemplateFor }, { useProjectStore }] = await Promise.all([
+	const [{ heldTemplateVersion }, { syncedTemplate }, { boundTemplateFor }] = await Promise.all([
 		import("@/packages/actioneditor-editor/services/editor-session-realm"),
 		import("@/lib/template/sync"),
 		import("@/packages/actioneditor-editor/services/project-template-binding"),
-		import("@/packages/actioneditor-editor/stores/project-store"),
 	]);
 	const pageVersion = (id: string | undefined) =>
 		id ? (heldTemplateVersion(id) ?? syncedTemplate(id)?.updatedAt) : undefined;
@@ -991,9 +993,9 @@ export async function saveProjectAsTemplate(
 	const endTurn = await takeSaveTurn();
 	try {
 		// The editor on screen has given the project a row meanwhile: it does not get a second one.
-		const livesIn = opts?.firstSave ? boundTemplateFor(useProjectStore.getState().project.id) : null;
+		const livesIn = opts?.firstSave ? boundTemplateFor(projectId) : null;
 		const madeId = livesIn && !isLocalTemplateId(livesIn) ? livesIn : undefined;
-		return await writeProjectAsTemplate(context, name, {
+		return await writeProjectAsTemplate(context, name, projectId, {
 			...opts,
 			// A save of this page that went first moved the version on: this one goes over that.
 			...(ownVersion ? { expectedUpdatedAt: pageVersion(namedId) } : {}),
@@ -1007,6 +1009,8 @@ export async function saveProjectAsTemplate(
 interface SaveAsTemplateOptions {
 	/** PATCH this existing template instead of POSTing a new row. */
 	templateId?: string;
+	/** The project this save is of, for a caller that chose where it goes some time before. Else the one open now. */
+	projectId?: string;
 	/**
 	 * Leave the stored name alone. Used when the only name in memory is the
 	 * empty-project placeholder, so a park save cannot rename a real video
@@ -1043,11 +1047,26 @@ interface SaveAsTemplateOptions {
 async function writeProjectAsTemplate(
 	context: MediaEditorContext,
 	name: string,
+	projectId: string,
 	opts: SaveAsTemplateOptions,
 ): Promise<string> {
 	const localOnly = !getEditorHost().storage.account;
-	const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+	const { nothingOpenedYet, useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
 	const { openReelToShotstack } = await import("@/lib/template/converter");
+	const { rowInTemplatesPlace } = await import("@/packages/actioneditor-editor/editor/generate/row-preview");
+	const { mcpRowShownMessage } = await import("@/lib/template/sync");
+	// The person can open another template while a save waits, and a Generate run
+	// can take the store: that project went over this save's template (until 2027-01).
+	// So did the texts and files of a table row, put on the canvas meanwhile.
+	const sameProject = () => {
+		if (useProjectStore.getState().project.id !== projectId) {
+			throw new Error(
+				"Nothing was saved: the editor went on to another project before this save was written. Open the one you mean again (editor_open) and save it there.",
+			);
+		}
+		if (rowInTemplatesPlace()) throw new Error(mcpRowShownMessage(!localOnly));
+	};
+	sameProject();
 	const project = useProjectStore.getState().project;
 
 	// Pipeline-generated text overlays (e.g. the top title layer) live only
@@ -1111,6 +1130,8 @@ async function writeProjectAsTemplate(
 		console.warn("[openreel-automation] edit history sync skipped:", e);
 	}
 
+	// Again: what was written into it above came from the page's engines.
+	sameProject();
 	const edit = openReelToShotstack(project as any);
 	// What autosave hashes, as this edit was written (after the syncs above,
 	// which write the engines' clips into the project).
@@ -1124,6 +1145,13 @@ async function writeProjectAsTemplate(
 
 	const qs = context.templatesApiQuery ? `?${context.templatesApiQuery}` : "";
 	const overwriteId = opts?.templateId?.trim();
+	// A page that has not opened a template yet has an empty project in the store.
+	// A tool that named a template then wrote that over it (until 2027-01).
+	if (overwriteId && nothingOpenedYet()) {
+		throw new Error(
+			`Nothing was saved: this editor has not opened a template yet, so it holds an empty project. Open ${overwriteId} first (editor_open), or try again in a moment if the page is still opening it.`,
+		);
+	}
 	if (localOnly) {
 		const { localMediaEntries, newLocalTemplateId, writeLocalTemplate } = await import(
 			"@/packages/actioneditor-editor/services/local-projects"
@@ -1975,8 +2003,7 @@ export async function addOverlayLayers(opts: AddOverlayLayersOptions): Promise<n
 						const layerDuration = Math.max(0.5, (span.end - span.start) - startOffset - endOffset);
 
 						// Find the imported media item
-						const mediaItems = storeAfterMedia.project.mediaLibrary.items;
-						const mediaItem = mediaItems[mediaItems.length - 1];
+						const mediaItem = storeAfterMedia.project.mediaLibrary.items.find((m) => m.id === mediaResult.actionId);
 						if (!mediaItem) continue;
 
 						await storeAfterMedia.addClip(newTrack.id, mediaItem.id, layerStart);

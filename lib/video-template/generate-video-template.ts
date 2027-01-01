@@ -487,9 +487,6 @@ export async function narrateCatalogDeck(
 			const file = new File([tts.blob], `narration-${i + 1}.wav`, {
 				type: tts.blob.type || "audio/wav",
 			});
-			const beforeMedia = new Set(
-				useProjectStore.getState().project.mediaLibrary.items.map((m) => m.id),
-			);
 			const imported = await useProjectStore.getState().importMedia(file);
 			if (!imported.success) {
 				t += step(sceneLen);
@@ -497,7 +494,7 @@ export async function narrateCatalogDeck(
 			}
 			const media = useProjectStore
 				.getState()
-				.project.mediaLibrary.items.find((m) => !beforeMedia.has(m.id));
+				.project.mediaLibrary.items.find((m) => m.id === imported.actionId);
 			if (!media) {
 				t += step(sceneLen);
 				continue;

@@ -10,6 +10,10 @@
  * It is a preview. Save writes tokens, fallbacks and timing policy — never this
  * row's name or URLs — so switching rows or clearing puts the authored template
  * back exactly as it was.
+ *
+ * The row outlives this button, which goes and comes back as the editor changes
+ * its layout (a phone turned on its side): it is taken off by the person, by
+ * another project in the template's place, or when the editor is left.
  */
 
 import { ChevronDown, Eye, EyeOff, Loader2, Plus } from "lucide-react";
@@ -26,7 +30,6 @@ import { createPortal } from "react-dom";
 import { mergeRowValues } from "@/lib/bulk-generate/merge-data";
 import { useMergeDataStore } from "../stores/merge-data-store";
 import { toast } from "../stores/notification-store";
-import { clearRowPreviewCache } from "./generate/row-preview";
 import { getEditorHost } from "@/packages/editor-host";
 import {
 	ensureMergeRowsLoaded,
@@ -63,8 +66,6 @@ export const MergeRowPicker: React.FC<{
 	const [menuBox, setMenuBox] = useState<{ top: number; left: number } | null>(
 		null,
 	);
-
-	useEffect(() => clearRowPreviewCache, []);
 
 	useEffect(() => {
 		if (!getEditorHost().libraries.account || !pipelineId || !groupId) return;
@@ -178,15 +179,8 @@ export const MergeRowPicker: React.FC<{
 								onClick={async () => {
 									setBusy(true);
 									try {
-										const { prepareSaveOntoRowFork } = await import(
-											"./save-as-row-fork"
-										);
-										const { forkId } = await prepareSaveOntoRowFork();
-										const w = window as unknown as Record<string, unknown>;
-										const hostSave = w.__mediaEditorHostSave as
-											| ((arg?: { targetTemplateId?: string }) => Promise<void>)
-											| undefined;
-										await hostSave?.({ targetTemplateId: forkId });
+										const { saveAsRowsTemplate } = await import("./save-as-row-fork");
+										await saveAsRowsTemplate();
 										setOpen(false);
 									} catch (err) {
 										toast.error(

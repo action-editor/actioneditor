@@ -961,7 +961,7 @@ export const editorRecipeTools: ToolDef[] = [
 	{
 		name: "editor_preview_merge_row",
 		description:
-			'Preview one Merge Data row on the open template, or list the rows and their values. Pass rowId or index (1-based). Omit both to list every row. Pass add:true with values ({ HOOK: "...", NAME: "..." }) to append a row on this template\'s group and preview it. Preview swaps the row into the canvas only — editor_save_template still writes the template, not this row\'s cells.',
+			'Preview one Merge Data row on the open template, or list the rows and their values. Pass rowId or index (1-based). Omit both to list every row. Pass add:true with values ({ HOOK: "...", NAME: "..." }) to append a row on this template\'s group and preview it. Preview swaps the row into the canvas only; editor_save_template is refused until the person picks "No row".',
 		runtime: "browser",
 		inputSchema: {
 			type: "object",

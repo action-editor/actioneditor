@@ -48,7 +48,7 @@ const importStill = async (file: File) => {
 		waveformData: null,
 	};
 	useProjectStore.setState({ project: { ...project, mediaLibrary: { ...project.mediaLibrary, items: [...project.mediaLibrary.items, item] } } as never });
-	return { success: true };
+	return { success: true, actionId: item.id };
 };
 
 const draw = async (args: Record<string, unknown>): Promise<Result> =>

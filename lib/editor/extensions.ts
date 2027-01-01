@@ -262,6 +262,8 @@ export interface AiSceneExt {
 	sourceGenerationId?: string;
 	sourceStorylineId?: string;
 	sourceOutputId?: string;
+	/** The files of the table row's shots it was laid out with, as the row had them (`lib/clip/row-shots.ts`). */
+	rowShots?: string[];
 	/** Timeline hops in play order; parallel to {@link segments}. */
 	clipIds: string[];
 	segments: AiSceneSegment[];

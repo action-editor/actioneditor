@@ -947,7 +947,7 @@ test("the editor and the agent saves run these same steps", () => {
 	// records it saves, and this save's own blob and undo steps among its merge
 	// fields (lib/editor/project-edit.ts, which the copy of unsaved changes uses too).
 	const save = host.slice(host.indexOf("const saveProject = useCallback("));
-	assert.match(save, /\} = buildProjectEdit\(savesLocally \? "device" : "row"\);/);
+	assert.match(save, /\} = buildProjectEdit\(savesLocally \? "device" : "row", opts\?\.forRow\);/);
 	assert.doesNotMatch(host, /openReelToShotstack\(/, "the host keeps no copy of the builder");
 	assert.match(
 		save,

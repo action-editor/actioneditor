@@ -176,11 +176,6 @@ export const TalkingPortraitInspectorSection: React.FC<
 		(file: File | undefined) => {
 			if (!file) return;
 			void (async () => {
-				const before = new Set(
-					useProjectStore
-						.getState()
-						.project.mediaLibrary.items.map((i) => i.id),
-				);
 				const res = await useProjectStore.getState().importMedia(file);
 				if (!res.success) {
 					toast.error(t("importFailed"), res.error?.message);
@@ -188,7 +183,7 @@ export const TalkingPortraitInspectorSection: React.FC<
 				}
 				const created = useProjectStore
 					.getState()
-					.project.mediaLibrary.items.find((i) => !before.has(i.id));
+					.project.mediaLibrary.items.find((i) => i.id === res.actionId);
 				if (!created) return;
 				patchTalkingPortrait(clipId, {
 					stillMediaId: created.id,

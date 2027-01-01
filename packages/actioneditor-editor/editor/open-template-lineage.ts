@@ -53,6 +53,11 @@ export function isOpenTemplateFork(): boolean {
 	return open.kind === "fork" || open.kind === "instance";
 }
 
+/** Whether the open template is this table row's own. Another row on it is a preview, as on any template. */
+export function isRowsOwnTemplate(templateId: string, rowId: string | null | undefined): boolean {
+	return isOpenTemplateFork() && open.templateId === templateId && (!open.mergeRowId || !rowId || open.mergeRowId === rowId);
+}
+
 export function persistableOpenLineage(): TemplateLineage | null {
 	const lineage = open.lineage;
 	if (!lineage) return null;

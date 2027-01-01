@@ -1518,6 +1518,7 @@ export const BulkGenerateSection: React.FC<{
 			const values = row ? mergeRowRenderValues(row) : null;
 			const spec = row ? resolveMergeAiSpec(row) : null;
 			void loadRowIntoEditor(values, {
+				rowId: row?.id,
 				hops: row?.aiContent?.hops,
 				targetKey: spec && spec.kind !== "invalid" ? spec.targetKey : undefined,
 				storylineId: row?.aiContent?.storylineId,

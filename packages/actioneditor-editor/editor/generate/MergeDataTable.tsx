@@ -51,6 +51,7 @@ import {
 	useTableFileImport,
 } from "./useTableFileImport";
 import { useMergeDataStore } from "../../stores/merge-data-store";
+import { useProjectStore } from "../../stores/project-store";
 import { uploadToSource } from "../../services/pipeline-source-upload";
 import { toast } from "../../stores/notification-store";
 import { LibraryFilePicker } from "../LibraryFilePicker";
@@ -357,6 +358,8 @@ export const MergeDataTable: React.FC<{
 	const uploadFolder = useMergeDataStore((s) => s.uploadFolder);
 	const setUploadFolder = useMergeDataStore((s) => s.setUploadFolder);
 	const loadedRowId = useMergeDataStore((s) => s.loadedRowId);
+	/** A run has its own project on the canvas: no row can be shown on the template's. */
+	const runOnCanvas = useProjectStore((s) => s.generationInProgress);
 	const addRow = useMergeDataStore((s) => s.addRow);
 	const deleteRow = useMergeDataStore((s) => s.deleteRow);
 	const moveRow = useMergeDataStore((s) => s.moveRow);
@@ -656,13 +659,14 @@ export const MergeDataTable: React.FC<{
 													<div className="space-y-0.5">
 														<button
 															type="button"
+															disabled={runOnCanvas}
 															onClick={() => selectRow(row.id)}
 															title={
 																loaded
 																	? t("stopPreview")
 																	: t("previewRow")
 															}
-															className={`flex w-full items-center gap-1 rounded px-1 py-0.5 text-9px font-mono transition-colors ${
+															className={`flex w-full items-center gap-1 rounded px-1 py-0.5 text-9px font-mono disabled:opacity-50 transition-colors ${
 																loaded
 																	? "bg-primary/20 text-primary"
 																	: "text-text-muted hover:text-text-primary"

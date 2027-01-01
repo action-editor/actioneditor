@@ -105,6 +105,11 @@
 	"fork": {
 		"confirmUnfork": "Usare di nuovo il modello della pipeline per questa riga? La copia resta nella tua galleria."
 	},
+	"rowPreview": {
+		"duringRun": "Una generazione sta usando l’editor. Riprova quando termina.",
+		"anotherOpened": "Nel frattempo è stato aperto un altro modello, quindi non è stato salvato nulla per questa riga.",
+		"anotherRowSaving": "Un’altra riga è ancora in fase di salvataggio come modello proprio. Riprova quando ha finito."
+	},
 	"processing": {
 		"waiting": "In attesa di iniziare…",
 		"complete": "Completato",

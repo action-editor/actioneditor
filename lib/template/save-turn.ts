@@ -38,7 +38,11 @@ export async function takeSaveTurn(): Promise<() => void> {
 	return end;
 }
 
-/** Counts a save as under way until it ends, saved or not. It takes its turn late: files on their way up go first. */
+/**
+ * Counts a save as under way until it ends, saved or not. It takes its turn
+ * late: files on their way up go first. And it goes on after its row is written:
+ * the template is filed in its pipeline, which another page would cut off.
+ */
 export function countSave<T>(save: Promise<T>): Promise<T> {
 	underWay.add(save);
 	const ended = () => void underWay.delete(save);

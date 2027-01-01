@@ -26,6 +26,7 @@ import {
 	type ProjectStore,
 	type Report,
 	countClipsOnTracksOfType,
+	editorHasOpened,
 	getStore,
 	markMcpOwnsStore,
 	noop,
@@ -313,6 +314,8 @@ export async function editorSaveTemplate(
 	pipelineId?: string;
 	nextStep: unknown;
 }> {
+	// A page that was loaded again, and an AI app that goes on at once.
+	await editorHasOpened(await getStore());
 	// A guest's project is saved on this device and nowhere else.
 	if (!getEditorHost().storage.account) {
 		const { guestSaveDeps, saveGuestTemplate } = await import("../guest-local-template");
@@ -325,7 +328,7 @@ export async function editorSaveTemplate(
 		const { attachGuestTemplateToPipeline } = await import("../guest-local-template");
 		return { ...out, ...(await attachGuestTemplateToPipeline(out, args, await rememberDestinationPipeline(args))) };
 	}
-	const { isRowPreviewActive } = await import(
+	const { rowInTemplatesPlace } = await import(
 		"@/packages/actioneditor-editor/editor/generate/row-preview"
 	);
 	const { getOpenTemplateLineage, isOpenTemplateFork } = await import(
@@ -335,54 +338,35 @@ export async function editorSaveTemplate(
 	// from or first saved to (lib/template/sync.ts resolveMcpSaveTarget). Every
 	// such save used to make a new row, and a new group on the pipeline.
 	const onScreen = editorOnScreen();
-	/** A merge data row's own copy. The editor stays on the template it was made from. */
-	const rowFork = args.asRowFork === true;
 	const {
+		mcpRowShownMessage,
 		mcpTemplateChangedMessage,
 		resolveMcpSaveTarget,
 		syncedTemplate,
 		versionIfOnlyRowFieldsChanged,
 	} = await import("@/lib/template/sync");
-	const { boundTemplateFor } = await import("../project-template-binding");
+	const { belongsToTemplate, boundTemplateFor } = await import("../project-template-binding");
+	const store = await getStore();
+	// The project this save is of. The person can open another while it runs.
+	const project = store.getState().project;
+	const { width, height } = project.settings;
 	const target = resolveMcpSaveTarget({
 		explicitId: str(args.templateId),
 		asNew: args.asNew === true,
-		boundTemplateId: boundTemplateFor(
-			(await getStore()).getState().project.id,
-		),
+		boundTemplateId: boundTemplateFor(project.id),
 	});
 	const overwriteId = target.templateId;
 	const open = getOpenTemplateLineage();
-	if (
-		isRowPreviewActive() &&
-		!isOpenTemplateFork() &&
-		args.asRowFork !== true
-	) {
-		throw new Error(
-			"A Merge Data row is previewed on the pipeline template. Call pipeline_fork_row and save onto that fork — do not overwrite the master.",
-		);
-	}
-	const store = await getStore();
+	if (rowInTemplatesPlace()) throw new Error(mcpRowShownMessage(true));
 	const explicitName = str(args.name).trim();
-	const projectName = store.getState().project.name.trim();
+	const projectName = project.name.trim();
 	const placeholderName =
 		!projectName ||
 		projectName === "Untitled" ||
 		projectName === "Untitled Template";
 	const name =
 		explicitName || (placeholderName ? "" : projectName) || "Untitled Template";
-	let saveId = overwriteId;
-	if (
-		args.asRowFork === true &&
-		isRowPreviewActive() &&
-		!isOpenTemplateFork()
-	) {
-		const { prepareSaveOntoRowFork } = await import(
-			"@/packages/actioneditor-editor/editor/save-as-row-fork"
-		);
-		const forked = await prepareSaveOntoRowFork();
-		saveId = forked.forkId;
-	}
+	const saveId = overwriteId;
 	// A reload that did not know the template's name leaves the project called
 	// Untitled. Writing that back over an existing row is how Isolation A became
 	// Untitled a minute after it was saved.
@@ -407,10 +391,11 @@ export async function editorSaveTemplate(
 	const saveOnto = (id: string | undefined, expectedUpdatedAt: string, firstSave = false) =>
 		saveProjectAsTemplate(context, name, {
 			templateId: id,
+			projectId: project.id,
 			firstSave,
 			preserveName: preserveName && !!id,
 			...(expectedUpdatedAt ? { expectedUpdatedAt } : {}),
-			markSaved: !visibleEditorOpen() || (!!onScreen && !rowFork),
+			markSaved: !visibleEditorOpen() || !!onScreen,
 			onHistoryNote: (note) => {
 				historyNote = note;
 			},
@@ -458,26 +443,28 @@ export async function editorSaveTemplate(
 			throw err;
 		}
 	}
-	// The editor on screen goes where this session's next save goes. Left behind,
-	// it would save what comes next to the template it had open, which `asNew`
-	// and a named `templateId` leave as it is.
-	if (onScreen && !rowFork && (explicitName || onScreen.id() !== templateId)) {
-		onScreen.follow({ id: templateId, name, isBuiltin: false, isOwned: true });
+	// Not where another template was opened meanwhile: the editor and the session are that one's.
+	if (belongsToTemplate(store.getState().project.id, templateId)) {
+		// The editor on screen goes where this session's next save goes. Left behind,
+		// it would save what comes next to the template it had open, which `asNew`
+		// and a named `templateId` leave as it is.
+		if (onScreen && (explicitName || onScreen.id() !== templateId)) {
+			onScreen.follow({ id: templateId, name, isBuiltin: false, isOwned: true });
+		}
+		// This realm's session now has somewhere to be parked: until the first save
+		// there is no template to hibernate onto. (The server learns the same thing
+		// from the result; see bindEditorSessionTemplate.)
+		noteHeldSessionTemplate(templateId);
+		noteSessionMatchesTemplate();
 	}
-	// This realm's session now has somewhere to be parked: until the first save
-	// there is no template to hibernate onto. (The server learns the same thing
-	// from the result; see bindEditorSessionTemplate.)
-	noteHeldSessionTemplate(templateId);
-	noteSessionMatchesTemplate();
 	// The work is persisted, so the page may own the store again. Without this the
 	// claim lingers for 30 minutes and the editor opens blank on the template the
 	// agent just wrote.
 	releaseMcpStore();
 	const { nextStepAfterEditorSave } = await import("@/lib/mcp/workflow");
-	const { width, height } = store.getState().project.settings;
 	const { canvasRatioId } = await import("@/lib/bulk-generate/row-templates");
 	const ratioId = canvasRatioId(width, height);
-	if (isOpenTemplateFork() || args.asRowFork === true || open.kind === "fork") {
+	if (isOpenTemplateFork() || open.kind === "fork") {
 		return {
 			ok: true,
 			templateId,

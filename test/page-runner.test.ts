@@ -504,7 +504,7 @@ test("a render over the session it may replace leaves it bound, saved and quiet"
 	// leaves alone.
 	assert.match(
 		ops,
-		/\.\.\.\(expectedUpdatedAt \? \{ expectedUpdatedAt \} : \{\}\),\s*markSaved: !visibleEditorOpen\(\) \|\| \(!!onScreen && !rowFork\),/,
+		/\.\.\.\(expectedUpdatedAt \? \{ expectedUpdatedAt \} : \{\}\),\s*markSaved: !visibleEditorOpen\(\) \|\| !!onScreen,/,
 	);
 	assert.match(
 		ops,

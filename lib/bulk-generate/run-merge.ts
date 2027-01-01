@@ -16,6 +16,7 @@
 
 import { spliceClipMeta } from "@/lib/caption/srt";
 import { isBackgroundClip } from "@/lib/editor/background-track";
+import { hasLaterShots } from "@/lib/clip/row-shots";
 import { AFTER_FOOTAGE_SLACK_SEC, EDGE_SEC, type FootageGap, type FootageRun, readClipTiming, resolveEditTiming, timedClipId, withClipTiming } from "@/lib/clip/timing";
 import { readClipMergeKey, withClipMergeKey } from "@/lib/clip/merge";
 import { createEditCopies } from "@/lib/clip/copies";
@@ -37,7 +38,7 @@ import {
 	type MergeData,
 	type MergeRow,
 } from "./merge-data";
-import { expandBoundVideoToHops } from "./merge-ai-place";
+import { expandBoundVideoToHops, hasTheseShots, takeOutLaterShots } from "./merge-ai-place";
 import {
 	isMergeAiReady,
 	mergeRowRenderValues,
@@ -959,15 +960,25 @@ export async function runMergeGenerate(
 					spec?.kind === "storyline" &&
 					isMergeAiReady(job.row.aiContent, spec) &&
 					(job.row.aiContent?.hops?.length ?? 0) > 0;
+				// The row's own template may have been saved with the shots of an AI scene.
+				// The row's are these: they stay as somebody left them there. Or they are
+				// others, or a file: that plays in the place of all of them.
+				const hasShots = spec?.kind === "storyline" && hasTheseShots(edit, job.row.aiContent?.hops ?? []);
+				const putIn = { ...ratioValues };
+				if (hasShots) delete putIn[normalizeMergeKey(spec.targetKey)];
 				if (
-					mergeValueIsReal(CLIP_SRC_MERGE_KEY, ratioValues[CLIP_SRC_MERGE_KEY] ?? "") ||
-					(hopsReady && normalizeMergeKey(spec.targetKey) === CLIP_SRC_MERGE_KEY)
+					mergeValueIsReal(CLIP_SRC_MERGE_KEY, putIn[CLIP_SRC_MERGE_KEY] ?? "") ||
+					(hopsReady && !hasShots && normalizeMergeKey(spec.targetKey) === CLIP_SRC_MERGE_KEY)
 				) {
 					slot = ensureFootageSlot(edit);
 				}
 
+				for (const [key, value] of Object.entries(putIn)) {
+					const saved = edit.merge?.find((m) => normalizeMergeKey(m.find) === normalizeMergeKey(key))?.replace;
+					if (value.trim() && saved !== value.trim()) takeOutLaterShots(edit, key);
+				}
 				// A blank (or unreadable) cell leaves the template's authored fallback.
-				applyRowValuesToMerge(edit, ratioValues);
+				applyRowValuesToMerge(edit, putIn);
 
 				// A joined clip: every stretch on the timeline, end to end.
 				const runs: FootageRun[] = [];
@@ -988,7 +999,7 @@ export async function runMergeGenerate(
 					}
 				}
 
-				if (hopsReady) {
+				if (hopsReady && !hasShots) {
 					const placeErr = expandBoundVideoToHops(
 						edit,
 						spec.targetKey,
@@ -1002,7 +1013,7 @@ export async function runMergeGenerate(
 				// Measure every source-length clip against the media this row actually
 				// resolved to, then lay out fill / after / from-end clips around it.
 				const sourceDurations: Record<string, number> = {};
-				const rowValues = new Set(Object.values(ratioValues).map((value) => value.trim()));
+				const rowValues = new Set(Object.values(putIn).map((value) => value.trim()));
 				for (const [trackIndex, track] of (edit.timeline?.tracks ?? []).entries()) {
 					for (const [clipIndex, stClip] of (track.clips ?? []).entries()) {
 						const id = timedClipId(stClip as Record<string, unknown>, trackIndex, clipIndex);
@@ -1039,7 +1050,8 @@ export async function runMergeGenerate(
 				if (!spanDurations && slot?.composedSlide && slot.clipId && footageUrl && footage?.durationSec) {
 					fitComposedFootage(edit, slot.clipId, footage.durationSec);
 				}
-				const timing = resolveEditTiming(edit, { sourceDurations, runs, keepsLength });
+				const laidOut = runs.length === 0 && hasLaterShots((edit.timeline?.tracks ?? []).flatMap((track) => track.clips ?? []));
+				const timing = resolveEditTiming(edit, { sourceDurations, runs, keepsLength, laidOut });
 				if (timing.timedClipCount > 0) {
 					edit.output = {
 						...(edit.output as Record<string, unknown>),

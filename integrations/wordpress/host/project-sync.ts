@@ -419,6 +419,8 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 	let chain: Promise<void> = Promise.resolve();
 	/** The editor saves the draft a few seconds after each change; the site is sent one a minute. */
 	const pace = atMostEvery(60_000);
+	/** The draft whose turn has not come yet. */
+	let waiting: string | null = null;
 	if (typeof document !== "undefined") {
 		document.addEventListener?.("visibilitychange", () => {
 			if (document.visibilityState === "hidden") void pace.flush();
@@ -440,9 +442,14 @@ export function createWpProjectSync(opts: { client: WpSiteClient; session: WpSes
 			chain = run;
 			return run;
 		};
+		// Only the newest that waits is sent: another draft's last changes go out before this one's.
+		if (waiting && waiting !== args.localId) void pace.flush();
+		waiting = null;
 		// A copy just opened is saved a few times in a row for its baseline (settleOpened).
 		if (!auto || baselineFor === args.localId) return pace.ask(() => send(args), { now: true });
+		waiting = args.localId;
 		return pace.ask(async () => {
+			waiting = null;
 			// The draft as it is when its turn comes: the site's copy may have taken its place, or it is deleted.
 			const row = await readLocalTemplate(args.localId);
 			if (row) await send({ localId: row.id, name: row.name, edit: row.edit, savedAt: row.updatedAt });

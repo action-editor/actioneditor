@@ -17,6 +17,7 @@
  * would leave the open inspector showing stale prompts. So both, always.
  */
 
+import type { Project } from "@actioneditor/core";
 import { useMemo } from "react";
 import { findSceneForClip } from "@/lib/ai-scene/group";
 import {
@@ -200,6 +201,24 @@ export function writeAiScene(sceneId: string, scene: AiSceneExt | null): void {
 		if (scene) draft.aiScenes[sceneId] = scene;
 		else delete draft.aiScenes[sceneId];
 	});
+}
+
+/** `project` with this in its blob in the place of the scene by that id, or with none by it, for a reader: neither store is written. */
+export function withAiScene(project: Project, sceneId: string, scene: AiSceneExt | null): Project {
+	const shot = (project as unknown as { _shotstack?: { merge?: Array<{ find: string; replace: string }> } })._shotstack;
+	const ext = parseRaw(shot?.merge?.find((m) => m?.find === OPENREEL_EXT_MERGE_KEY)?.replace ?? null);
+	if (!ext?.aiScenes?.[sceneId]) return project;
+	const aiScenes = { ...ext.aiScenes };
+	if (scene) aiScenes[sceneId] = scene;
+	else delete aiScenes[sceneId];
+	const replace = serializeExtensions({ ...ext, aiScenes });
+	return {
+		...project,
+		_shotstack: {
+			...shot,
+			merge: shot?.merge?.map((m) => (m?.find === OPENREEL_EXT_MERGE_KEY ? { ...m, replace } : m)),
+		},
+	} as Project;
 }
 
 /** Insert or replace one image recipe, keyed by its clip. `null` deletes it. */

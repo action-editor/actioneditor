@@ -7,6 +7,9 @@ import { getEffectsBridge } from "../../bridges/effects-bridge";
 import { getTransitionBridge } from "../../bridges/transition-bridge";
 import { useEngineStore } from "../engine-store";
 import { collectEngineProjectState } from "../engine-project-state";
+import { EDIT_HISTORY_MERGE_KEY } from "../history-persistence";
+import { type ShotstackMetadata, useShotstackMetadataStore } from "../shotstack-metadata-store";
+import { OPENREEL_EXT_MERGE_KEY } from "@/lib/editor/extensions";
 import { isLocalTemplateId } from "@/lib/editor/session";
 import { getEditorHost } from "@/packages/editor-host";
 import { stripDeadPlaceholders } from "../../services/media-hygiene";
@@ -73,6 +76,32 @@ export function getAutoSaveProject(): Project {
     pluginClips: graphicsEngine?.getAllPluginClips() || [],
     ...collectEngineProjectState(),
   };
+}
+
+/** The store still holds the project it began with, and nothing is in it: no template was opened here, and no video begun. */
+export function nothingOpenedYet(): boolean {
+  const project = getAutoSaveProject();
+  if (project.id !== useProjectStore.getInitialState().project.id) return false;
+  const { textClips, shapeClips, svgClips, stickerClips, lottieClips, pluginClips, particles, sceneClips, object3dClips } = project;
+  return [
+    ...project.timeline.tracks.map((track) => track.clips),
+    project.timeline.subtitles,
+    textClips, shapeClips, svgClips, stickerClips, lottieClips, pluginClips, particles, sceneClips, object3dClips,
+  ].every((list) => !list?.length);
+}
+
+/**
+ * The template's merge fields as people made them. One can change without the
+ * project: a caption's style made a field, another fallback, a fork's value
+ * taken back. Without the two a save writes by itself, which hold the undo
+ * steps and what the engines have.
+ */
+export function ownMergeFields(
+  metadata: ShotstackMetadata = useShotstackMetadataStore.getState().metadata,
+): NonNullable<ShotstackMetadata["merge"]> {
+  return (metadata.merge ?? []).filter(
+    ({ find }) => find !== EDIT_HISTORY_MERGE_KEY && find !== OPENREEL_EXT_MERGE_KEY,
+  );
 }
 
 /**

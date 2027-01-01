@@ -422,13 +422,11 @@ export function createPhotoSlice({ set, get }: ProjectStoreContext): Pick<
         const file = new File([blob], photoExportName(project.name), {
           type: blob.type || "image/png",
         });
-        const before = new Set(
-          get().project.mediaLibrary.items.map((i) => i.id),
-        );
-        await get().importMedia(file);
+        const imported = await get().importMedia(file);
         return (
-          get().project.mediaLibrary.items.find((i) => !before.has(i.id)) ??
-          null
+          get().project.mediaLibrary.items.find(
+            (i) => i.id === imported.actionId,
+          ) ?? null
         );
       } catch (err) {
         console.error("[ProjectStore] Could not export the composite", err);

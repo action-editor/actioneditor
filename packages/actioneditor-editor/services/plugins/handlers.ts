@@ -294,11 +294,10 @@ export function makePluginHandlers(ctx: PluginHandlerContext): PluginCallHandler
 				const { useProjectStore } = await import("../../stores/project-store");
 				const store = useProjectStore.getState();
 				if (!store.project) fail("No project is open.");
-				const before = new Set(store.project.mediaLibrary.items.map((m) => m.id));
 				// The kind is the name's ending, never what the plugin says the bytes are; the editor's import decodes them or refuses.
 				const result = await store.importMedia(new File([blob], name, { type }));
 				if (!result.success) fail(result.error?.message ?? "The editor could not import that file.");
-				const added = useProjectStore.getState().project?.mediaLibrary.items.find((m) => !before.has(m.id));
+				const added = useProjectStore.getState().project?.mediaLibrary.items.find((m) => m.id === result.actionId);
 				if (!added) fail("The editor could not import that file.");
 				return { id: added.id, name: added.name, kind: added.type };
 			});

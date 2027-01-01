@@ -847,15 +847,18 @@ test("off screen, the page saves the way an agent's save does: over the version 
 	const offScreen = page.slice(page.indexOf('if (!getEditorHost().storage.account) return answer("failed"'));
 	assert.match(
 		offScreen,
-		/saveProjectAsTemplate\(context, "", \{\s*templateId,\s*preserveName: true,\s*expectedUpdatedAt: expected,\s*markSaved: true,\s*\}\)/,
+		/saveProjectAsTemplate\(context, "", \{\s*templateId,\s*projectId: state\.project\.id,\s*preserveName: true,\s*expectedUpdatedAt: expected,\s*markSaved: true,\s*\}\)/,
 	);
 	assert.ok(!/force/.test(offScreen));
 	// A refusal because only the row's fields moved is retried once over the new version.
 	assert.match(offScreen, /if \(!\(err instanceof TemplateChangedError\)\) throw err;[\s\S]{0,300}const current = await versionIfOnlyRowFieldsChanged\(\{[\s\S]{0,200}if \(!current\) throw err;\s*await saveOver\(current\);/);
 	assert.match(offScreen, /if \(err instanceof TemplateChangedError\) \{[\s\S]{0,200}return answer\("conflict"/);
-	assert.match(offScreen, /noteHeldSessionTemplate\(templateId\);\s*noteSessionMatchesTemplate\(\);\s*return answer\("saved", \{ savedVersion: version\(\) \}\);/);
-	// The checks come first, in this order.
-	const order = ['skip("not-held")', 'skip("generating")', 'answer("unchanged")', 'skip("row-preview")', "if (onScreen) {"].map((s) => page.indexOf(s));
+	assert.match(
+		offScreen,
+		/if \(useProjectStore\.getState\(\)\.project\.id === state\.project\.id\) \{\s*noteHeldSessionTemplate\(templateId\);\s*noteSessionMatchesTemplate\(\);\s*\}\s*return answer\("saved", \{ savedVersion: version\(\) \}\);/,
+	);
+	// The checks come first, in this order. A row on the canvas counts as no change, and is said all the same.
+	const order = ['skip("not-held")', 'skip("generating")', 'skip("row-preview")', 'answer("unchanged")', "if (onScreen) {"].map((s) => page.indexOf(s));
 	assert.ok(order.every((at, i) => at > 0 && (i === 0 || at > order[i - 1])), JSON.stringify(order));
 });
 
@@ -905,7 +908,7 @@ test("the editor's Export saves the template as it starts, without waiting on th
 	const save = toolbar.slice(toolbar.indexOf("async function saveWhenExportStarts("), toolbar.indexOf("export const Toolbar"));
 	// Only this account's own template, no Merge Data row previewed, something unsaved.
 	assert.match(save, /if \(w\.__mediaEditorCanTagCurrent !== true \|\| typeof hostSave !== "function"\) return;/);
-	assert.match(save, /if \(isRowPreviewActive\(\) && !isOpenTemplateFork\(\)\) return;/);
+	assert.match(save, /if \(rowInTemplatesPlace\(\)\) return;/);
 	assert.match(save, /if \(autoSaveManager\.hasUnsavedProjectChanges\(\) === false\) return;/);
 	assert.match(save, /await hostSave\(\{ attach: false \}\);/);
 	// A conflict is the banner's to say; any other failure is a warning, and the export goes on.

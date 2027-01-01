@@ -13,7 +13,9 @@ import {
 } from "../lib/bulk-generate/run-merge";
 import { readClipMergeKey, withClipMergeKey } from "../lib/clip/merge";
 import { normalizeMergeData } from "../lib/bulk-generate/merge-data";
-import { withClipTiming } from "../lib/clip/timing";
+import { readCaptionMeta, writeCaptionMeta } from "../lib/caption/srt";
+import { readClipTiming, withClipTiming } from "../lib/clip/timing";
+import { OPENREEL_EXT_MERGE_KEY, serializeExtensions } from "../lib/editor/extensions";
 import {
 	assignedRatios,
 	missingRatioTemplates,
@@ -764,6 +766,127 @@ test("ready hops skip prepareRowAi and expand onto CLIP_SRC", async () => {
 	} finally {
 		restore();
 	}
+});
+
+/** What Generate makes of a template for a row with these AI shots, or with this file; each is called by its name and its seconds. */
+async function madeFor(template: unknown, { shots = [], file = "" }: { shots?: string[]; file?: string }) {
+	const { hashMergeAiSpec, resolveMergeAiSpec } = await import("../lib/bulk-generate/merge-ai-spec");
+	const urlOf = (name: string) => `https://cdn.test/${name}.mp4`;
+	const secondsOf = (url: string) => Number(/-(\d+)\.mp4$/.exec(url)?.[1] ?? 4);
+	const values = file ? { CLIP_SRC: urlOf(file) } : { AI_PROMPT: "Walk", AI_IMAGE: "https://cdn.test/s.jpg" };
+	const mergeData = normalizeMergeData({ rows: [{ id: "a", values }] });
+	const spec = file ? null : resolveMergeAiSpec(mergeData.rows[0]);
+	if (spec) {
+		const hops = shots.map(urlOf).map((url) => ({ url, durationSec: secondsOf(url), status: "done" as const }));
+		mergeData.rows[0].aiContent = { specHash: hashMergeAiSpec(spec), status: "ready", hops };
+	}
+	const { created, restore } = stubFetch({ t916: structuredClone(template) });
+	try {
+		const { errors } = await runMergeGenerate({
+			context: CONTEXT,
+			templatesByRatio: { "9:16": "t916" },
+			ratios: [RATIOS[0]],
+			mergeData,
+			baseName: "Camp",
+			measureDuration: async (url) => secondsOf(url),
+		});
+		assert.deepEqual(errors, []);
+	} finally {
+		restore();
+	}
+	return created[0].edit as {
+		merge: Array<{ find: string; replace: string }>;
+		timeline: { tracks: Array<{ clips: Array<{ id?: string; start: number; length: number; asset: { src?: string; text?: string; trim?: number; volume?: number } }> }> };
+	};
+}
+
+test("a row's own template, saved with the shots of an AI scene, gets the row's in the place of those, and not before them", async () => {
+	// An intro, the row's footage, a clip of the author's own after it, a title over each, and an outro with a caption.
+	const template = elasticTemplate("v");
+	const ownClip = { asset: { type: "video", src: "https://cdn.test/own-3.mp4" }, start: 9, length: 3 };
+	template.timeline.tracks[0].clips.splice(2, 0, withClipTiming(ownClip, { length: "source", anchor: "after", afterClipId: "src" }, "own"));
+	const title = (text: string, start: number) => ({ asset: { type: "text", text }, start, length: 2 });
+	template.timeline.tracks.push({ clips: [title("Over it", 6), title("Over the author's own", 10)] } as never);
+	writeCaptionMeta(template, 0, 3, { words: [{ text: "Bye", start: 0, end: 1 }] } as never);
+	const videoOf = ({ merge, timeline }: Awaited<ReturnType<typeof madeFor>>) => {
+		const plays = merge.find((m) => m.find === "CLIP_SRC")?.replace;
+		const fileOf = ({ src, text }: { src?: string; text?: string }) => (src === "{{ CLIP_SRC }}" ? plays : (src ?? text));
+		return {
+			clips: timeline.tracks.map(({ clips }) => clips.map(({ id, start, length, asset }) => [id, start, length, fileOf(asset)])),
+			follows: timeline.tracks.flatMap(({ clips }) => clips.map((clip) => readClipTiming(clip)?.afterClipId)),
+			plays,
+			caption: timeline.tracks[0].clips.map((_, i) => readCaptionMeta({ merge }, 0, i)?.words?.[0].text),
+		};
+	};
+
+	const own = await madeFor(template, { shots: ["a-4", "b-5", "c-3"] });
+	assert.deepEqual(
+		own.timeline.tracks[0].clips.map(({ start, asset }) => [start, asset.src?.split("/").at(-1)]),
+		[[0, "v-intro.png"], [5, "a-4.mp4"], [9, "b-5.mp4"], [14, "c-3.mp4"], [17, "own-3.mp4"], [20, "v-cta.png"]],
+	);
+	// As the editor saves it: the clip the table fills has the token, and the first shot is the fallback.
+	own.timeline.tracks[0].clips[1].asset.src = "{{ CLIP_SRC }}";
+	for (const row of [
+		{ shots: ["a-4", "b-5", "c-3"] },
+		{ shots: ["d-4", "e-2", "f-6"] },
+		{ shots: ["d-1", "e-2", "f-3", "g-4"] },
+		{ shots: ["d-4", "e-5"] },
+		{ shots: ["d-8"] },
+		{ file: "d-8" },
+	]) {
+		assert.deepEqual(videoOf(await madeFor(own, row)), videoOf(await madeFor(template, row)), JSON.stringify(row));
+	}
+
+	// What was cut off one of them goes with it. A copy put after the outro is a clip of the person's own.
+	const { clips } = own.timeline.tracks[0];
+	clips.splice(4, 0, { ...clips[3], id: "cut", start: 15, length: 2, asset: { ...clips[3].asset, trim: 1 } });
+	clips[3].length = 1;
+	clips.push(withClipTiming({ ...clips[2], id: "copy", start: 25 }, null));
+	const made = await madeFor(own, { shots: ["d-4", "e-5"] });
+	assert.deepEqual(
+		made.timeline.tracks.map((track) => track.clips.map(({ asset }) => asset.src?.split("/").at(-1) ?? asset.text)),
+		[["v-intro.png", "d-4.mp4", "e-5.mp4", "own-3.mp4", "v-cta.png", "b-5.mp4"], ["Over it", "Over the author's own"]],
+	);
+});
+
+test("a row's own template keeps the shots it was saved with as somebody left them, until the row has others", async () => {
+	const template = elasticTemplate("v");
+	const follows = { length: "fixed", anchor: "after", afterClipId: "src" } as const;
+	template.timeline.tracks[0].clips.splice(2, 0, withClipTiming({ asset: { type: "image", src: "https://cdn.test/card.png" }, start: 9, length: 2 }, follows, "card"));
+	const shots = ["a-4", "b-5", "c-3"];
+	const own = await madeFor(template, { shots });
+	const { clips } = own.timeline.tracks[0];
+	// As the editor saves it: the clip the table fills has the token, and the card comes after that clip, by name.
+	const [, first, second, third, card] = clips;
+	first.asset.src = "{{ CLIP_SRC }}";
+	Object.assign(card, withClipTiming(card, follows));
+	const shown = ({ timeline }: { timeline: (typeof own)["timeline"] }) =>
+		timeline.tracks[0].clips.map(({ start, length, asset }) => [start, length, asset.src?.split("/").at(-1), asset.volume]);
+	assert.deepEqual(shown(own).map(([start]) => start), [0, 5, 9, 14, 17, 19]);
+	assert.deepEqual(shown(await madeFor(own, { shots })), shown(own));
+	assert.deepEqual(shown(await madeFor(own, {})), shown(own), "the row has no shots at the moment");
+
+	// The second quieter and cut, another file in the place of the third, and a copy of that right behind it.
+	Object.assign(second, { length: 3, asset: { ...second.asset, volume: 0.2 } });
+	third.asset.src = "https://cdn.test/mine-3.mp4";
+	clips.push(withClipTiming({ ...third, id: "copy", start: 17 }, null));
+	const scene = { id: "preview-scene-src", mode: "i2v" as const, clipIds: [], segments: [], rowShots: shots.map((name) => `https://cdn.test/${name}.mp4`) };
+	own.merge.push({ find: OPENREEL_EXT_MERGE_KEY, replace: serializeExtensions({ v: 1, aiScenes: { [scene.id]: scene } }) });
+	assert.deepEqual(shown(await madeFor(own, { shots })), shown(own), "what was done to them");
+	const without = structuredClone(own);
+	without.timeline.tracks[0].clips.splice(1, 1);
+	assert.deepEqual(shown(await madeFor(without, { shots })), shown(without), "without the first of them");
+	// It has others now: they play in the place of them all, and the copy, a clip of the person's own, goes on right behind them.
+	assert.deepEqual(
+		shown(await madeFor(own, { shots: ["d-4", "e-2"] })).map(([start, , file]) => [start, file]),
+		[[0, "v-intro.png"], [5, "d-4.mp4"], [9, "e-2.mp4"], [11, "card.png"], [14, "v-cta.png"], [11, "mine-3.mp4"]],
+	);
+
+	// A new one has the row's file from the start, and is laid out for it nevertheless: as long as the shot is.
+	const fresh = elasticTemplate("v");
+	fresh.merge[1].replace = "https://cdn.test/f-7.mp4";
+	fresh.timeline.tracks[0].clips.splice(1, 1, { asset: { type: "video", src: "{{ CLIP_SRC }}" }, start: 5, length: 4 });
+	assert.deepEqual(shown(await madeFor(fresh, { shots: ["f-7"] })).map(([start, length]) => [start, length]), [[0, 5], [5, 7], [12, 5]]);
 });
 
 test("invalid AI_STORYLINE JSON skips that row instead of using flat columns", async () => {

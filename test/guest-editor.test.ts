@@ -1097,6 +1097,7 @@ test("a guest's editor_save_template saves the open project, refuses another one
 		project: () => ({ id: "local_open", name: projectName }),
 		boundTemplateFor: () => "local_open",
 		host: () => ({ id: () => "local_open", adopt: (m: { id: string; name: string }) => void adopted.push(m) }),
+		rowShown: () => false,
 		readRow: async (id: string) => (rows.get(id) ?? null) as never,
 		save: async (name: string, opts: { templateId?: string; preserveName: boolean }) => {
 			saves.push({ name, ...opts });
@@ -1128,6 +1129,10 @@ test("a guest's editor_save_template saves the open project, refuses another one
 	const written = saves.length;
 	await assert.rejects(saveGuestTemplate({ templateId: "local_other" }, deps), /local_other is not the project open in this editor \(local_open\)/);
 	await assert.rejects(saveGuestTemplate({ templateId: "tpl_1" }, deps), /Template tpl_1 is not on this device/);
+	// A Merge Data row is shown: its texts are not every row's, in a copy of the project either.
+	for (const args of [{}, { asNew: true, name: "Trip copy" }]) {
+		await assert.rejects(saveGuestTemplate(args, { ...deps, rowShown: () => true }), /a Merge Data row is shown on this template(?!.*pipeline_fork_row).*"No row"/);
+	}
 	assert.equal(saves.length, written);
 	// editor_save_template goes here for a guest, before any account step.
 	assert.match(
@@ -1137,13 +1142,15 @@ test("a guest's editor_save_template saves the open project, refuses another one
 });
 
 test("a guest's editor_begin keeps the open project and gives the new one its own place on this device", async () => {
-	const { keepGuestProjectBeforeBegin, startGuestProjectOnThisDevice } = await import("../packages/actioneditor-editor/services/guest-local-template");
+	const { keepGuestProjectBeforeLeaving, startGuestProjectOnThisDevice } = await import("../packages/actioneditor-editor/services/guest-local-template");
 	const rows = new Map<string, { id: string; name: string }>([["local_open", { id: "local_open", name: "Summer Sale promo" }]]);
 	const saves: Array<{ name: string; templateId?: string; preserveName: boolean; markSaved?: boolean }> = [];
 	let openId: string | null = "local_open";
 	let projectName = "Summer Sale promo";
-	let clips = true;
 	let unsaved = true;
+	let rowShown = false;
+	/** How many saves there were as what no save has was kept aside. */
+	const kept: number[] = [];
 	const deps = {
 		project: () => ({ id: "p1", name: projectName }),
 		boundTemplateFor: () => null,
@@ -1160,12 +1167,19 @@ test("a guest's editor_begin keeps the open project and gives the new one its ow
 			rows.set(id, { id, name: opts.preserveName ? (rows.get(id)?.name ?? name) : name });
 			return id;
 		},
-		hasClips: () => clips,
-		mayHaveUnsavedEdits: () => unsaved,
+		rowShown: () => rowShown,
+		hasUnsavedEdits: (id: string) => unsaved && id === openId,
+		keepCopy: () => void kept.push(saves.length),
 	};
-	// The open project's last edits are saved onto its own row first.
-	assert.equal(await keepGuestProjectBeforeBegin(deps), "local_open");
+	// The open project's last edits are saved onto its own row first, and what came meanwhile is kept aside.
+	assert.equal(await keepGuestProjectBeforeLeaving(deps), "local_open");
 	assert.deepEqual(saves.at(-1), { name: "Summer Sale promo", templateId: "local_open", preserveName: true, markSaved: true });
+	assert.deepEqual(kept, [1]);
+	// Changed while a Merge Data row is shown: kept aside, and not saved for every row.
+	rowShown = true;
+	assert.equal(await keepGuestProjectBeforeLeaving(deps), null);
+	assert.deepEqual([saves.length, kept], [1, [1, 1]]);
+	rowShown = false;
 	// editor_begin has replaced the project: it gets a row of its own, and the editor saves there from now on.
 	projectName = "Winter promo";
 	const fresh = await startGuestProjectOnThisDevice(deps);
@@ -1173,21 +1187,29 @@ test("a guest's editor_begin keeps the open project and gives the new one its ow
 	assert.equal(openId, "local_new2", "the next save, the agent's or autosave, no longer lands on the old project");
 	assert.equal(rows.get("local_open")?.name, "Summer Sale promo");
 	assert.equal(rows.get("local_new2")?.name, "Winter promo");
-	// Nothing to keep: already saved, or an empty project that never had a row.
+	// Never saved, and changed: it gets its row now.
+	openId = "local_never_saved";
+	assert.equal(await keepGuestProjectBeforeLeaving(deps), "local_never_saved");
+	assert.ok(rows.has("local_never_saved"));
+	// Nothing to keep: it is saved as it stands, or the editor is still opening it.
 	unsaved = false;
 	const before = saves.length;
-	assert.equal(await keepGuestProjectBeforeBegin(deps), null);
-	unsaved = true;
-	clips = false;
-	openId = "local_never_saved";
-	assert.equal(await keepGuestProjectBeforeBegin(deps), null);
+	assert.equal(await keepGuestProjectBeforeLeaving(deps), null);
 	assert.equal(saves.length, before);
 	// No editor on screen: nothing to point anywhere.
 	assert.equal(await startGuestProjectOnThisDevice({ ...deps, host: () => null }), null);
+	const copies = kept.length;
+	assert.equal(await keepGuestProjectBeforeLeaving({ ...deps, host: () => null }), null);
+	assert.equal(kept.length, copies);
 	// The begin handler does both, for a guest only.
 	assert.match(
 		src("packages/actioneditor-editor/services/mcp-relay-handlers.ts"),
-		/if \(getEditorHost\(\)\.storage\.account\) return ops\.editorBegin\(next, onProgress\);[\s\S]{0,400}const keptTemplateId = await keepGuestProjectBeforeBegin\(deps\);\s*const out = await ops\.editorBegin\(next, onProgress\);\s*const templateId = await startGuestProjectOnThisDevice\(deps\);/,
+		/if \(getEditorHost\(\)\.storage\.account\) return ops\.editorBegin\(next, onProgress\);[\s\S]{0,400}const keptTemplateId = await keepGuestProjectBeforeLeaving\(deps\);\s*const out = await ops\.editorBegin\(next, onProgress\);\s*const templateId = await startGuestProjectOnThisDevice\(deps\);/,
+	);
+	// And opening another one keeps the open project too.
+	assert.match(
+		src("packages/actioneditor-editor/services/mcp-relay-handlers.ts"),
+		/if \(!getEditorHost\(\)\.storage\.account\) \{\s*const \{ guestLeaveDeps, keepGuestProjectBeforeLeaving \} = await import\("\.\/guest-local-template"\);\s*await keepGuestProjectBeforeLeaving\(await guestLeaveDeps\(context\)\);\s*\}\s*return ops\.editorOpen\(context, next, onProgress\);/,
 	);
 });
 

@@ -105,6 +105,11 @@
 	"fork": {
 		"confirmUnfork": "Réutiliser le modèle du pipeline pour cette ligne ? La copie reste dans votre galerie."
 	},
+	"rowPreview": {
+		"duringRun": "Une génération utilise l’éditeur. Réessayez quand elle sera terminée.",
+		"anotherOpened": "Un autre modèle a été ouvert entre-temps : rien n’a été enregistré pour cette ligne.",
+		"anotherRowSaving": "Une autre ligne est encore en cours d’enregistrement comme modèle propre. Réessayez quand ce sera terminé."
+	},
 	"processing": {
 		"waiting": "En attente de démarrage…",
 		"complete": "Terminé",

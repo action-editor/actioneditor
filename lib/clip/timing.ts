@@ -195,7 +195,7 @@ export const EDGE_SEC = 0.05;
 export const AFTER_FOOTAGE_SLACK_SEC = 1;
 
 /** A stretch of footage: where the template has it, and where this row's footage puts it. */
-interface Stretch {
+export interface Stretch {
 	from: number;
 	to: number;
 	newFrom: number;
@@ -204,8 +204,13 @@ interface Stretch {
 
 const roundMs = (n: number) => Math.round(n * 1000) / 1000;
 
+interface StretchAt {
+	stretch: Stretch;
+	after: boolean;
+}
+
 /** The stretch a clip from `at` to `end` starts over, else the one that ended last before it. */
-function stretchAt(stretches: readonly Stretch[], at: number, end: number): { stretch: Stretch; after: boolean } | null {
+export function stretchAt(stretches: readonly Stretch[], at: number, end: number): StretchAt | null {
 	let over: Stretch | null = null;
 	let ended: Stretch | null = null;
 	for (const s of stretches) {
@@ -216,6 +221,12 @@ function stretchAt(stretches: readonly Stretch[], at: number, end: number): { st
 	}
 	if (over) return { stretch: over, after: false };
 	return ended ? { stretch: ended, after: true } : null;
+}
+
+/** Where a clip that starts at `start` goes with that stretch: as far from its start, or from its end. */
+export function startWith(at: StretchAt | null, start: number): number {
+	if (!at) return start;
+	return at.after ? at.stretch.newTo + (start - at.stretch.to) : at.stretch.newFrom + (start - at.stretch.from);
 }
 
 /**
@@ -229,10 +240,8 @@ function stretchAt(stretches: readonly Stretch[], at: number, end: number): { st
 function placeAround(clip: TimedClipInput, stretches: readonly Stretch[]): ResolvedClipTime {
 	const end = clip.start + clip.length;
 	const at = stretchAt(stretches, clip.start, end);
-	let start = clip.start;
-	if (at) start = at.after ? at.stretch.newTo + (clip.start - at.stretch.to) : at.stretch.newFrom + (clip.start - at.stretch.from);
 	const floor = at ? at.stretch.newFrom : 0;
-	start = Math.max(floor, start);
+	const start = Math.max(floor, startWith(at, clip.start));
 
 	let last: Stretch | null = null;
 	for (const s of stretches) {
@@ -426,12 +435,7 @@ function layOut(inputs: readonly TimedClipInput[]): ResolvedTiming {
 			const target = targetOf(src);
 			const before = target ? stretchOf.get(target) : undefined;
 			const from = before ? before.to : src.start;
-			let newFrom = src.start;
-			if (before) newFrom = before.newTo;
-			else {
-				const at = stretchAt(stretches, src.start, src.start + src.length);
-				if (at) newFrom = at.after ? at.stretch.newTo + (src.start - at.stretch.to) : at.stretch.newFrom + (src.start - at.stretch.from);
-			}
+			let newFrom = before ? before.newTo : startWith(stretchAt(stretches, src.start, src.start + src.length), src.start);
 			newFrom = Math.max(newFrom, before || stretches.length === 0 || from >= stretches[stretches.length - 1].to - EDGE_SEC ? floor : 0);
 			const stretch: Stretch = { from, to: from + src.length, newFrom, newTo: newFrom + value };
 			stretches.push(stretch);
@@ -648,6 +652,8 @@ export interface ResolveEditTimingOptions {
 	runs?: readonly FootageRun[];
 	/** Something the edit does not hold yet (a voice) may go on after the footage, so the video does not end with it. */
 	keepsLength?: boolean;
+	/** It was saved as it was laid out (a row's own template, with the shots of the row's AI scene): every clip keeps its time. */
+	laidOut?: boolean;
 }
 
 export interface ResolveEditTimingResult {
@@ -788,7 +794,7 @@ export function resolveEditTiming(
 	).length;
 
 	const resolved: ResolvedTiming =
-		timedClipCount > 0
+		timedClipCount > 0 && !opts.laidOut
 			? resolveClipTimings(inputs, opts.runs)
 			: {
 					duration: inputs.reduce((max, c) => Math.max(max, c.start + c.length), 0),

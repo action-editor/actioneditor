@@ -169,7 +169,8 @@ export const MediaRecordPanel: React.FC<MediaRecordPanelProps> = ({
     setIsImporting(true);
     for (const file of picked) {
       try {
-        await importMedia(file);
+        const added = await importMedia(file);
+        if (!added.success) throw new Error(added.error?.message);
         toast.success(t("recordingImported"), file.name, { key: `recording:${file.name}` });
       } catch (err) {
         console.error("[MediaRecordPanel] Failed to add a saved recording:", err);
@@ -233,6 +234,8 @@ export const MediaRecordPanel: React.FC<MediaRecordPanelProps> = ({
           });
         });
 
+        // Refused, and not thrown: the disk is full, or another template was opened meanwhile.
+        if (!result.success) throw new Error(result.error?.message);
         // Keyed by file: the popup-closed poll can run this again while an
         // import is still going, and each pass used to add its own toast.
         toast.success(t("recordingImported"), stream.filename, {

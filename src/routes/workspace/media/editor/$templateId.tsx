@@ -2,6 +2,7 @@ import { OpenReelEditorHost } from "@/src/browser-only";
 import { createFileRoute, notFound } from "@tanstack/react-router";
 import { createServerFn } from "@tanstack/react-start";
 import type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
+import { originOf } from "@/lib/bulk-generate/lineage";
 import { loadEditorBilling } from "@/lib/editor/billing";
 import { getTemplateByIdForUser } from "@/lib/editor/template-routes";
 import { requireExperienceContext } from "@/lib/experience/context";
@@ -31,6 +32,7 @@ const getEditorPage = createServerFn({ method: "GET" })
 				isOwned: !row.is_builtin && row.user_id === internalUserId,
 				edit: row.edit as { [key: string]: Json },
 				updatedAt: typeof row.updated_at === "string" ? row.updated_at : null,
+				origin: originOf(row),
 			},
 			billing: {
 				entitled: billing.entitled,
@@ -76,6 +78,7 @@ function MediaEditorPage() {
 					isOwned={template.isOwned}
 					initialEdit={template.edit as Record<string, unknown>}
 					initialUpdatedAt={template.updatedAt}
+					origin={template.origin}
 					context={buildEditorContext(internalUserId)}
 					entitled={billing.entitled}
 					entitledVia={billing.entitledVia}

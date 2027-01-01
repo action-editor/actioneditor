@@ -56,7 +56,6 @@ interface Modules {
 	engines: LiveEngineModules;
 	files: typeof import("@/packages/actioneditor-editor/services/local-media-persist");
 	rowPreview: typeof import("@/packages/actioneditor-editor/editor/generate/row-preview");
-	lineage: typeof import("@/packages/actioneditor-editor/editor/open-template-lineage");
 }
 
 type Item = Project["mediaLibrary"]["items"][number];
@@ -66,32 +65,54 @@ let modules: Modules | null = null;
 /** Load what building the edit needs. The editor does it as it opens, so that a page that closes has it. */
 export async function loadProjectEdit(): Promise<void> {
 	if (modules) return;
-	const [store, engines, files, rowPreview, lineage] = await Promise.all([
+	const [store, engines, files, rowPreview] = await Promise.all([
 		import("@/packages/actioneditor-editor/stores/project-store"),
 		loadLiveEngineModules(),
 		import("@/packages/actioneditor-editor/services/local-media-persist"),
 		import("@/packages/actioneditor-editor/editor/generate/row-preview"),
-		import("@/packages/actioneditor-editor/editor/open-template-lineage"),
 	]);
-	modules = { store, engines, files, rowPreview, lineage };
+	modules = { store, engines, files, rowPreview };
 }
 
 /**
- * Whether the store holds this template as the person edits it: not the
- * project of a Generate run, not a row shown in the template's place, not
- * another template that is just being opened.
+ * Whether the store holds this template as the person edits it, a table row
+ * shown on it or not: not the project of a Generate run, not another template
+ * that is just being opened.
  */
 export function holdsOwnProject(templateId: string): boolean {
 	if (!modules) return false;
 	const { project, generationInProgress } = modules.store.useProjectStore.getState();
 	if (generationInProgress) return false;
-	if (modules.rowPreview.isRowPreviewActive() && !modules.lineage.isOpenTemplateFork()) return false;
 	return boundTemplateFor(project.id) !== null && saveTargetMismatch(project.id, templateId) === null;
+}
+
+/**
+ * Whether the open template is shown as a table row fills it. What is changed
+ * then may suit that row alone, so nothing saves it into the template by
+ * itself: it is kept beside it, and offered when the template is opened again.
+ * Not a project that has no template yet: no other row is made from it, and
+ * there is nothing to keep a copy beside. It is saved, without the row.
+ */
+export function rowShown(): boolean {
+	if (!modules?.rowPreview.rowInTemplatesPlace()) return false;
+	return boundTemplateFor(modules.store.useProjectStore.getState().project.id) !== null;
+}
+
+/** Whether the row on the canvas is this one of the table. */
+export const isShownRow = (rowId: string): boolean => modules?.rowPreview.shownRowId() === rowId;
+
+/** Take a table row off the canvas, in this step: the editor is left. Whether there was one in the template's place. */
+export function takeRowOff(): boolean {
+	const shown = rowShown();
+	modules?.rowPreview.leaveRowPreview();
+	return shown;
 }
 
 /** Whether a clip's file is only in this browser, so that the account's template is saved without it. */
 export function hasFilesOnlyHere(): boolean {
-	return !!modules && modules.files.mediaOnlyInThisBrowser().length > 0;
+	if (!modules) return false;
+	const { rowPreview, files } = modules;
+	return rowPreview.withoutRow((project) => files.mediaOnlyInThisBrowser(project).length > 0);
 }
 
 /**
@@ -115,7 +136,7 @@ export async function keepLocalFiles(): Promise<void> {
 }
 
 export interface BuiltProjectEdit {
-	/** The store's project it was built from. */
+	/** The store's project it was built from, without a table row that is shown on it, unless it is for that row. */
 	project: Project;
 	/** Its library as the edit names it. */
 	items: Item[];
@@ -171,14 +192,23 @@ function withMergeValues(
 	return [...out, ...left.values()];
 }
 
-/** The store's project as an edit, in one step. `loadProjectEdit` has to have run. */
-export function buildProjectEdit(where: ProjectEditFor): BuiltProjectEdit {
+/**
+ * The store's project as an edit, in one step, and without the table row that
+ * may be shown on it. With that row, as it is shown, when the edit goes to the
+ * own template of `forRow`. `loadProjectEdit` has to have run.
+ */
+export function buildProjectEdit(where: ProjectEditFor, forRow?: string): BuiltProjectEdit {
 	if (!modules) throw new Error("The editor's modules are not loaded yet");
 	// A property edit sits in a 600ms debounce before it reaches the undo stack,
 	// and the last thing a person touches is exactly the edit most likely still
 	// pending. Land it first, or the history written is missing the newest step.
 	modules.store.commitPendingClipHistory();
-	const { project, clipUndoStack } = modules.store.useProjectStore.getState();
+	const loaded = modules;
+	return loaded.rowPreview.withoutRow((project) => editOf(project, where, loaded), forRow);
+}
+
+function editOf(project: Project, where: ProjectEditFor, modules: Modules): BuiltProjectEdit {
+	const { clipUndoStack } = modules.store.useProjectStore.getState();
 	const shot = (project as unknown as ORProject)._shotstack ?? {};
 	const metadata = useShotstackMetadataStore.getState().getMetadata();
 	const items = project.mediaLibrary.items.map(where === "device" ? namedByBlob : withoutLocalSrc);

@@ -32,9 +32,6 @@ export async function importPickedLibraryFile(file: {
 	const res = await fetch(file.url);
 	if (!res.ok) throw new Error(`Could not download ${file.name}`);
 	const blob = await res.blob();
-	const before = new Set(
-		useProjectStore.getState().project.mediaLibrary.items.map((item) => item.id),
-	);
 	const imported = await useProjectStore
 		.getState()
 		.importMedia(
@@ -48,7 +45,7 @@ export async function importPickedLibraryFile(file: {
 	const created =
 		useProjectStore
 			.getState()
-			.project.mediaLibrary.items.find((item) => !before.has(item.id)) ?? null;
+			.project.mediaLibrary.items.find((item) => item.id === imported.actionId) ?? null;
 	if (!created) return null;
 	useProjectStore.setState((state) => ({
 		project: {

@@ -81,6 +81,8 @@ export interface ImportMediaOptions {
   originalUrl?: string;
   /** The bytes are already kept under `id`: nothing is written, and no room is needed. */
   stored?: boolean;
+  /** Fetched to show what a table row looks like: no change to the project that is to be saved. */
+  preview?: boolean;
 }
 
 /** What {@link ProjectState.planExtendTrim} decided about a trim. */

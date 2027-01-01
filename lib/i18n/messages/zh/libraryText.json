@@ -105,6 +105,11 @@
 	"fork": {
 		"confirmUnfork": "要为此行重新使用流水线模板吗？分叉会保留在你的模板库中。"
 	},
+	"rowPreview": {
+		"duringRun": "一次生成运行正在使用编辑器。请在完成后重试。",
+		"anotherOpened": "其间打开了另一个模板，因此没有为此行保存任何内容。",
+		"anotherRowSaving": "另一行仍在保存为其专属模板。请在完成后重试。"
+	},
 	"processing": {
 		"waiting": "等待开始…",
 		"complete": "已完成",

@@ -245,14 +245,11 @@ async function importUrlAsMedia(
 			asVideo ? "component-clip.mp4" : "component-still.jpg",
 			{ type: mime },
 		);
-		const before = new Set(
-			useProjectStore.getState().project.mediaLibrary.items.map((i) => i.id),
-		);
 		const imported = await useProjectStore.getState().importMedia(file);
 		if (!imported.success) return null;
 		const created = useProjectStore
 			.getState()
-			.project.mediaLibrary.items.find((i) => !before.has(i.id));
+			.project.mediaLibrary.items.find((i) => i.id === imported.actionId);
 		if (!created) return null;
 		setMediaOriginalUrl(created.id, src);
 		return created.id;

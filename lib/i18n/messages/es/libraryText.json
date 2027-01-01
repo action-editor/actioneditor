@@ -105,6 +105,11 @@
 	"fork": {
 		"confirmUnfork": "¿Volver a usar la plantilla del pipeline para esta fila? La bifurcación se queda en tu galería."
 	},
+	"rowPreview": {
+		"duringRun": "Una ejecución de generación está usando el editor. Inténtalo de nuevo cuando termine.",
+		"anotherOpened": "Mientras tanto se abrió otra plantilla, así que no se guardó nada para esta fila.",
+		"anotherRowSaving": "Otra fila se está guardando todavía como plantilla propia. Inténtalo de nuevo cuando termine."
+	},
 	"processing": {
 		"waiting": "Esperando para empezar…",
 		"complete": "Completado",

@@ -251,6 +251,10 @@ test("saved elsewhere since: the changes are offered as older ones, and the save
 	await expect(page.getByTestId("template-conflict-banner")).toBeVisible({ timeout: 15_000 });
 	expect(titleIn(account.rows.get("mine")?.edit)).toBe("Theirs");
 	expect(account.saves.every((save) => save.status === 409)).toBe(true);
+	// Kept as a copy, which opens.
+	await page.getByRole("button", { name: "Save mine as a copy" }).click();
+	await page.waitForURL("**/app/media/editor/made-1");
+	expect(account.titles()).toEqual({ mine: "Theirs", "made-1": "Mine" });
 });
 
 for (const [whose, row] of [

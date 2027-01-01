@@ -96,13 +96,11 @@ async function importAndGetMediaId(
 	store: ProjectStore["useProjectStore"],
 	file: File,
 ): Promise<string> {
-	const before = new Set(store.getState().project.mediaLibrary.items.map((m) => m.id));
 	const res = await store.getState().importMedia(file);
 	if (!res.success) {
 		throw new Error(`Failed to import media: ${res.error?.message ?? "unknown"}`);
 	}
-	const items = store.getState().project.mediaLibrary.items;
-	const created = items.find((m) => !before.has(m.id)) ?? items[items.length - 1];
+	const created = store.getState().project.mediaLibrary.items.find((m) => m.id === res.actionId);
 	if (!created) throw new Error("Media item not found after import");
 	return created.id;
 }
@@ -221,10 +219,11 @@ export async function authorTemplateFromSpec(
 	}
 	onProgress?.({ phase: "prepare", message: "Preparing editor…", progress: 4 });
 	await waitForEditorReady();
-	const [store, { autoSaveManager }, { editorOnScreen }] = await Promise.all([
+	const [store, { autoSaveManager }, { editorOnScreen }, { leaveRowPreview }] = await Promise.all([
 		getStore(),
 		import("@/packages/actioneditor-editor/services/auto-save"),
 		import("@/packages/actioneditor-editor/editor/host-open-template"),
+		import("@/packages/actioneditor-editor/editor/generate/row-preview"),
 	]);
 	if (store.getState().generationInProgress) {
 		throw new Error("A Generate run is using the editor. Wait for it to finish (or cancel it), then try again.");
@@ -232,6 +231,8 @@ export async function authorTemplateFromSpec(
 	await editorOnScreen()?.saveBeforeLeaving();
 	// Nothing of it is saved by itself before it has a template of its own.
 	autoSaveManager.pause();
+	// A table row goes with the project it is shown on.
+	leaveRowPreview();
 	try {
 		const made = await buildAndSave(spec, context, onProgress);
 		const name = spec.name || "Untitled Template";

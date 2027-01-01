@@ -92,6 +92,8 @@ class AutoSaveManager {
 	private isDirty: boolean = false;
 	private paused: boolean = false;
 	private getProject: (() => Project) | null = null;
+	/** What a save writes beside the project (`attachProject`). */
+	private getBeside: (() => unknown) | null = null;
 	/**
 	 * Saves the project where it lives (the host's own Save: this device for a
 	 * guest, the template row for an account). Crash-recovery snapshots are
@@ -103,6 +105,10 @@ class AutoSaveManager {
 	private nowhereToSave = false;
 	private lastProjectSaveHash: string = "";
 	private projectSaveInFlight = false;
+	/** The save by itself under way, or the last one: it ends when that has, saved or not. */
+	private projectSave: Promise<void> = Promise.resolve();
+	/** How often a project was loaded into the store. A save that had to wait reads this: the one in there now may go by the same id. */
+	loads = 0;
 	/** Set when the project was replaced by its saved version while a tick's save ran. */
 	private reloadedDuringSave = false;
 	/** Set when a save marked what it wrote itself (`markProjectSaved`) while a tick waited for it. */
@@ -122,6 +128,8 @@ class AutoSaveManager {
 	private copyKeeper: UnsavedCopyKeeper | null = null;
 	/** The project as its copy has it, or as it was opened: there is nothing to copy while it stands so. */
 	private keptHash: string = "";
+	/** The project as it was opened, whether or not that is as it is saved (`markProjectOpened`). */
+	private openedHash: string = "";
 	/** `session:<id>` for the realm currently writing. Null writes the legacy id. */
 	private scopeKey: string | null = null;
 
@@ -261,9 +269,12 @@ class AutoSaveManager {
 	 * shape every hash here compares. The store attaches it as it loads, because
 	 * an open is marked before the timer starts (the editor mounts after its
 	 * load, and an agent's page may never start it). `start` attaches it too.
+	 * `getBeside`: what a save writes that is not in the project, and can be
+	 * changed without it.
 	 */
-	attachProject(getProject: () => Project): void {
+	attachProject(getProject: () => Project, getBeside: (() => unknown) | null = null): void {
 		this.getProject = getProject;
+		this.getBeside = getBeside;
 	}
 
 	start(getProject: () => Project): void {
@@ -355,6 +366,18 @@ class AutoSaveManager {
 	}
 
 	/**
+	 * Something is about to stand in the project's place, such as a row of the
+	 * table: what was changed until now is saved first, as it would be a few
+	 * seconds later. Resolves when it is, or after `atMostMs`.
+	 */
+	async saveFirst(atMostMs: number): Promise<void> {
+		if (!this.hasUnsavedProjectChanges()) return;
+		// One that is under way may have read the project before the last change.
+		const saved = this.saveProjectIfChanged().then(() => this.saveProjectIfChanged());
+		await Promise.race([saved, new Promise((resolve) => setTimeout(resolve, atMostMs))]);
+	}
+
+	/**
 	 * Run the host's save now, changed or not. False when it wrote nothing, or
 	 * no host save is set yet. The WordPress host runs it on open to learn what
 	 * the editor sends for a project it has not changed
@@ -427,9 +450,11 @@ class AutoSaveManager {
 	 * with its engines' clips: a mark of the store's bare project never matched.
 	 */
 	markProjectLoaded(): void {
+		this.loads++;
 		// Empty when it cannot be told, which reads as "may have changes".
 		this.lastProjectSaveHash = this.projectHash();
 		this.keptHash = this.lastProjectSaveHash;
+		this.openedHash = this.lastProjectSaveHash;
 		this.projectSaveFailed = false;
 		// A tick saving the project this load replaced must not put its hash back.
 		if (this.projectSaveInFlight) this.reloadedDuringSave = true;
@@ -442,7 +467,15 @@ class AutoSaveManager {
 	 * anything in it: there is nothing to keep a copy of until somebody does.
 	 */
 	markProjectOpened(): void {
+		this.loads++;
 		this.keptHash = this.projectHash();
+		this.openedHash = this.keptHash;
+	}
+
+	/** Whether the project stands as it was opened: nobody has changed anything in it. */
+	standsAsOpened(): boolean {
+		const hash = this.projectHash();
+		return !!hash && hash === this.openedHash;
 	}
 
 	/**
@@ -457,12 +490,14 @@ class AutoSaveManager {
 		const before = this.projectHash();
 		const saved = !toSave && !!before && before === this.lastProjectSaveHash;
 		const kept = !!before && before === this.keptHash;
+		const opened = !!before && before === this.openedHash;
 		change();
-		if (!saved && !kept) return;
+		if (!saved && !kept && !opened) return;
 		const hash = this.projectHash();
 		if (!hash) return;
 		if (saved) this.lastProjectSaveHash = hash;
 		if (kept) this.keptHash = hash;
+		if (opened) this.openedHash = hash;
 	}
 
 	/**
@@ -498,7 +533,7 @@ class AutoSaveManager {
 	private fullHash(project: Project): string {
 		let text: string;
 		try {
-			text = JSON.stringify(project, (key, value) =>
+			text = JSON.stringify([project, this.getBeside?.()], (key, value) =>
 				NOT_EDITS.has(key) ? undefined : value,
 			);
 		} catch {
@@ -512,12 +547,14 @@ class AutoSaveManager {
 		return `${text.length}:${h.toString(16)}`;
 	}
 
-	private async saveProjectIfChanged(): Promise<void> {
+	private saveProjectIfChanged(): Promise<void> {
+		if (this.projectSaveInFlight) this.saveAgain = true;
+		else this.projectSave = this.writeProjectIfChanged();
+		return this.projectSave;
+	}
+
+	private async writeProjectIfChanged(): Promise<void> {
 		if (this.paused || this.projectSavesHeld || !this.config.enabled || !this.projectSaver || !this.getProject) return;
-		if (this.projectSaveInFlight) {
-			this.saveAgain = true;
-			return;
-		}
 		const hash = this.fullHash(this.getProject());
 		if (!hash || hash === this.lastProjectSaveHash) return;
 		this.projectSaveInFlight = true;

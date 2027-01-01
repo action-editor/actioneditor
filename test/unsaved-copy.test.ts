@@ -233,6 +233,8 @@ interface Bench {
 	pass(ms: number): Promise<void>;
 	/** Make the saves fail, or not. */
 	fail(on: boolean): void;
+	/** Let each save take this long from now on. */
+	slow(ms: number): void;
 }
 
 /** The manager is one object for all tests: each of them starts an hour after the last. */
@@ -247,6 +249,7 @@ async function withEditor(config: Partial<AutoSaveConfig>, run: (bench: Bench) =
 	console.warn = console.error = () => {};
 	let open = project("opened");
 	let failing = false;
+	let wait = 0;
 	const saves: string[] = [];
 	const kept: string[] = [];
 	// Microtasks and setImmediate go on by themselves: only the clock stands still.
@@ -258,6 +261,7 @@ async function withEditor(config: Partial<AutoSaveConfig>, run: (bench: Bench) =
 	};
 	autoSaveManager.setProjectSaver(async () => {
 		saves.push(open.name);
+		if (wait) await new Promise((resolve) => setTimeout(resolve, wait));
 		if (failing) throw new Error("no connection");
 	});
 	autoSaveManager.setCopyKeeper({
@@ -283,6 +287,9 @@ async function withEditor(config: Partial<AutoSaveConfig>, run: (bench: Bench) =
 			},
 			fail(on) {
 				failing = on;
+			},
+			slow(ms) {
+				wait = ms;
 			},
 		});
 	} finally {
@@ -311,6 +318,56 @@ test("a change is copied after two seconds and saved after four, once", async ()
 		await pass(120_000);
 		assert.deepEqual(saves, ["two"], "nothing more to save");
 	});
+});
+
+test("what was changed is saved before something covers the project, and that is not waited for without end", async () => {
+	await withEditor({}, async ({ saves, change, pass, slow }) => {
+		autoSaveManager.setProjectSaveGap(10_000);
+		await autoSaveManager.saveFirst(3_000);
+		assert.deepEqual(saves, [], "nothing was changed");
+		change("one");
+		await autoSaveManager.saveFirst(3_000);
+		assert.deepEqual(saves, ["one"]);
+
+		let ended = 0;
+		const first = () => void autoSaveManager.saveFirst(3_000).then(() => ended++);
+		// One is under way, and has not what was changed since.
+		slow(1_000);
+		change("two");
+		first();
+		await pass(500);
+		change("three");
+		first();
+		assert.deepEqual([saves, ended], [["one", "two"], 0]);
+		await pass(1_500);
+		assert.deepEqual([saves, ended], [["one", "two", "three"], 2]);
+
+		slow(10_000);
+		change("four");
+		first();
+		await pass(2_500);
+		assert.deepEqual([saves.at(-1), ended], ["four", 2]);
+		await pass(500);
+		assert.equal(ended, 3);
+		await pass(7_000);
+	});
+});
+
+test("a save that had to wait can tell whether the project was loaded anew, under the same id too", async () => {
+	await withEditor({}, async ({ change }) => {
+		const { loads } = autoSaveManager;
+		change("one");
+		autoSaveManager.markProjectSaved();
+		assert.equal(autoSaveManager.loads, loads);
+		autoSaveManager.markProjectLoaded();
+		autoSaveManager.markProjectOpened();
+		assert.equal(autoSaveManager.loads, loads + 2);
+	});
+	const host = read("app/(workspace)/workspace/media/editor/[templateId]/editor-host.tsx");
+	const save = host.slice(host.indexOf("const saveProject = useCallback"), host.indexOf("const handleSave = useCallback"));
+	const [before, after] = save.split("endTurn = await takeSaveTurn();");
+	assert.match(before, /const loadsThen = autoSaveManager\.loads;\s+.*\s+const isAnother = \(\) => openProject\(\) !== startedWith \|\| autoSaveManager\.loads !== loadsThen;/);
+	assert.match(after, /^[\s\S]{0,400}if \(isAnother\(\)\) \{[\s\S]*buildProjectEdit\(/, "asked once it is its turn, before the project is read");
 });
 
 test("an account's template is not sent more often than the gap says, and a page that is left does not wait for it", async () => {

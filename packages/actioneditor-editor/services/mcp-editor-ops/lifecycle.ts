@@ -71,9 +71,12 @@ export async function editorBegin(
 	const { width, height } = format;
 	const name = str(args.name, "Untitled Template");
 
-	// With an editor on screen this takes the place of what somebody has open there.
+	// With an editor on screen this takes the place of what somebody has open there,
+	// and of a table row shown on it.
+	const { leaveRowPreview } = await import("../../editor/generate/row-preview");
 	const onScreen = editorOnScreen();
 	await onScreen?.saveBeforeLeaving();
+	leaveRowPreview();
 	store.getState().createNewProject(name, {
 		width,
 		height,

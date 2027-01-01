@@ -441,6 +441,21 @@ test("the standalone tab uploads into the chosen folder", () => {
 	);
 });
 
+test("a recording the editor refuses is not announced as added, and a take that streamed in is still uploaded", () => {
+	const panel = read("packages/actioneditor-editor/editor/MediaRecordPanel.tsx");
+	// An import answers that it was refused, for a full disk or another template opened meanwhile. It does not throw.
+	const adding = panel.split(/= await importMedia\(/).slice(1);
+	assert.equal(adding.length, 2, "takes the recorder saved, and takes that stream in from its window");
+	for (const after of adding) {
+		const refused = after.search(/if \(!\w+\.success\) throw new Error\(/);
+		assert.ok(refused > 0 && refused < after.indexOf("toast.success("), "asked before it is announced");
+		assert.ok(refused < after.indexOf("toast.error("), "and said");
+	}
+	const refused = adding[1].indexOf(".success) throw");
+	assert.ok(adding[1].indexOf("takes.push(") < refused, "the take can still be downloaded");
+	assert.ok(adding[1].indexOf("uploadAndPersistRecording({") < refused, "and goes to the folder picked for it");
+});
+
 test("the popup path hands the folder to the editor that uploads", () => {
 	const page = read("app/(embeds)/recorder/page.tsx");
 	assert.ok(

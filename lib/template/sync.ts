@@ -270,6 +270,20 @@ export function mcpTemplateChangedMessage(currentUpdatedAt?: string | null): str
 }
 
 /**
+ * What an agent reads when it saves while a Merge Data row is shown in the
+ * template's place. A guest's rows have no templates of their own.
+ */
+export function mcpRowShownMessage(account: boolean): string {
+	return [
+		"Nothing was saved: a Merge Data row is shown on this template, and a save would write that row's texts and files, and what was changed for it, into every row's video.",
+		...(account
+			? ["For this row alone: pipeline_fork_row gives the row its own template; open that one (editor_open) and make the change there."]
+			: []),
+		'For every row: ask the person to choose "No row" in the editor\'s row menu, then save again.',
+	].join(" ");
+}
+
+/**
  * After a refused save: read the row, and when its edit is still the one this
  * page last loaded or saved, return the row's version to save onto. Null when
  * the edit differs (or cannot be read): that is a real conflict.

@@ -142,8 +142,7 @@ async function insertSegmentClip(
 		// Reuse the first video track for continuity with the main clip.
 		const videoTrack = fresh.project.timeline.tracks.find((t) => t.type === "video");
 		if (!videoTrack) return false;
-		const mediaItems = fresh.project.mediaLibrary.items;
-		const mediaItem = mediaItems[mediaItems.length - 1];
+		const mediaItem = fresh.project.mediaLibrary.items.find((m) => m.id === mediaResult.actionId);
 		if (!mediaItem) return false;
 
 		await fresh.addClip(videoTrack.id, mediaItem.id, startTime);

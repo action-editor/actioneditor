@@ -247,12 +247,11 @@ export async function installEditorDevHooks(): Promise<void> {
 			ctx.fillRect(0, 0, width, height);
 			const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
 			if (!blob) return null;
-			const before = new Set(useProjectStore.getState().project.mediaLibrary.items.map((m) => m.id));
 			const imported = await useProjectStore
 				.getState()
 				.importMedia(new File([blob], "host-plate.png", { type: "image/png" }));
 			if (!imported.success) return null;
-			const media = useProjectStore.getState().project.mediaLibrary.items.find((m) => !before.has(m.id));
+			const media = useProjectStore.getState().project.mediaLibrary.items.find((m) => m.id === imported.actionId);
 			if (!media) return null;
 			const trackId = await ensureTrack("image", 0, seconds);
 			if (!trackId) return null;

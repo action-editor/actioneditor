@@ -403,7 +403,8 @@ test("a saved session hands the store back to the page", () => {
 		"there is an explicit release, not just the 30-minute expiry",
 	);
 	assert.ok(
-		/saveProjectAsTemplate\(context, name(?:,[\s\S]*?)?\);\s*(\/\/[^\n]*\n\s*)*releaseMcpStore\(\);/.test(
+		// One tab in: after every save, also one during which another template was opened.
+		/saveProjectAsTemplate\(context, name(?:,[\s\S]*?)?\);\s*\n\t\}\n(\t\/\/[^\n]*\n)*\treleaseMcpStore\(\);/.test(
 			ops,
 		),
 		"a successful save releases the claim so the editor opens on the template",

@@ -125,7 +125,7 @@ import { InspirationPanel } from "./InspirationPanel";
 import { MonetizationPanel } from "./MonetizationPanel";
 import {
 	getOpenTemplateLineage,
-	isOpenTemplateFork,
+	isRowsOwnTemplate,
 } from "./open-template-lineage";
 import { ProjectSwitcher } from "./ProjectSwitcher";
 import { SocialAccountsPanel } from "./SocialAccountsPanel";
@@ -344,8 +344,8 @@ async function saveWhenExportStarts(t: ToolbarT): Promise<void> {
 	const hostSave = w.__mediaEditorHostSave;
 	if (w.__mediaEditorCanTagCurrent !== true || typeof hostSave !== "function") return;
 	try {
-		const { isRowPreviewActive } = await import("./generate/row-preview");
-		if (isRowPreviewActive() && !isOpenTemplateFork()) return;
+		const { rowInTemplatesPlace } = await import("./generate/row-preview");
+		if (rowInTemplatesPlace()) return;
 		const { autoSaveManager } = await import("../services/auto-save");
 		if (autoSaveManager.hasUnsavedProjectChanges() === false) return;
 		// Saving to export is not filing the template under a pipeline.
@@ -355,6 +355,21 @@ async function saveWhenExportStarts(t: ToolbarT): Promise<void> {
 		if ((err as { name?: unknown } | null)?.name === "TemplateConflictError") return;
 		toast.warning(t("exportRun.exportingUnsaved"), err instanceof Error ? err.message : String(err));
 	}
+}
+
+/**
+ * Save for a machine that renders the saved template, and say which one that is: a project that had none yet, or a
+ * built-in, is saved to a new one, where the editor goes on without leaving the page the export runs in. Null when it
+ * has none.
+ */
+async function saveToRender(noEditor: string): Promise<string | null> {
+	const hostSave = (
+		window as unknown as { __mediaEditorHostSave?: (arg: { attach: boolean; inPlace: boolean }) => Promise<string | undefined> }
+	).__mediaEditorHostSave;
+	if (!hostSave) throw new Error(noEditor);
+	// Saving to render is not filing the template under a pipeline. Nothing comes back
+	// when a newer version was opened instead: the open one it is then.
+	return (await hostSave({ attach: false, inPlace: true })) ?? useMergeDataStore.getState().templateId ?? null;
 }
 
 export const Toolbar: React.FC<ToolbarProps> = ({
@@ -464,7 +479,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 	const [isSaving, setIsSaving] = useState(false);
 	const [saveSuccess, setSaveSuccess] = useState(false);
 	const loadedRowId = useMergeDataStore((s) => s.loadedRowId);
-	const previewingMaster = Boolean(loadedRowId) && !isOpenTemplateFork();
+	const previewingMaster = Boolean(loadedRowId) && !isRowsOwnTemplate(project.id, loadedRowId);
 	const [isSocialOpen, setIsSocialOpen] = useState(false);
 	const [isMonetizationOpen, setIsMonetizationOpen] = useState(false);
 	const openInspiration = useInspirationStore((s) => s.open);
@@ -702,8 +717,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 					storageDestinations: enabledDests,
 					folderId,
 					made: true,
-					// The host's open template (set on the first load too, which the
-					// lineage is not), else the lineage's.
+					// The host's open template, else the one that was loaded last.
 					exportOfTemplate:
 						useMergeDataStore.getState().templateId ??
 						getOpenTemplateLineage().templateId ??
@@ -1069,17 +1083,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 			// `runHostSave` turns a failed save into a toast and returns normally,
 			// which is right for the Save button and wrong here: enqueuing after a
 			// failed save would render the previous version of the template.
-			const hostSave = (window as unknown as Record<string, unknown>)
-				.__mediaEditorHostSave as
-				| ((arg?: { targetTemplateId?: string; attach?: boolean }) => Promise<void>)
-				| undefined;
-			if (!hostSave) {
-				throw new Error(t("exportRun.cannotSave"));
-			}
-			// Saving to render is not filing the template under a pipeline.
-			await hostSave({ attach: false });
-
-			const { templateId } = getOpenTemplateLineage();
+			const templateId = await saveToRender(t("exportRun.cannotSave"));
 			if (!templateId) {
 				throw new Error(t("exportRun.saveAsTemplateFirst"));
 			}
@@ -1612,27 +1616,24 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 		return () => window.removeEventListener(EXPORT_DIALOG_EVENT, onRequest);
 	}, []);
 
-	const runHostSave = async (opts?: { targetTemplateId?: string }) => {
-		const w = window as unknown as Record<string, unknown>;
-		const hostSave = w.__mediaEditorHostSave as
-			| ((arg?: { targetTemplateId?: string }) => Promise<void>)
-			| undefined;
-		if (!hostSave) return;
+	/** The buttons show that it saves for as long as `save` takes, and the corner why it failed. */
+	const showSave = async (save: () => Promise<unknown>, failed: string) => {
 		setIsSaving(true);
 		setSaveSuccess(false);
 		try {
-			await hostSave(opts);
+			await save();
 			setSaveSuccess(true);
 			setTimeout(() => setSaveSuccess(false), 2000);
 		} catch (err) {
 			console.error("[Toolbar] Save failed:", err);
-			toast.error(
-				t("save.failed"),
-				err instanceof Error ? err.message : String(err),
-			);
+			toast.error(failed, err instanceof Error ? err.message : String(err));
 		} finally {
 			setIsSaving(false);
 		}
+	};
+	const runHostSave = async () => {
+		const hostSave = (window as unknown as { __mediaEditorHostSave?: () => Promise<unknown> }).__mediaEditorHostSave;
+		if (hostSave) await showSave(() => hostSave(), t("save.failed"));
 	};
 
 	const saveButton = (
@@ -1678,20 +1679,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 						<button
 							type="button"
 							disabled={isSaving}
-							onClick={async () => {
-								try {
-									const { prepareSaveOntoRowFork } = await import(
-										"./save-as-row-fork"
-									);
-									const { forkId } = await prepareSaveOntoRowFork();
-									await runHostSave({ targetTemplateId: forkId });
-								} catch (err) {
-									toast.error(
-										t("save.rowFailed"),
-										err instanceof Error ? err.message : String(err),
-									);
-								}
-							}}
+							onClick={() => void showSave(async () => (await import("./save-as-row-fork")).saveAsRowsTemplate(), t("save.rowFailed"))}
 							className="px-2 py-2 rounded-lg bg-amber-9/20 text-amber-12 hover:bg-amber-10/30 text-11px font-medium disabled:opacity-50"
 						>
 							{t("save.asRow")}
@@ -2511,12 +2499,7 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 						: activePipelineId
 						? async (settings, at, runOn) => {
 								// Whatever renders it loads the saved template at that time, so save now.
-								const hostSave = (window as unknown as Record<string, unknown>).__mediaEditorHostSave as
-									| ((arg?: { targetTemplateId?: string; attach?: boolean }) => Promise<void>)
-									| undefined;
-								if (!hostSave) throw new Error(t("runLater.cannotSave"));
-								await hostSave({ attach: false });
-								const { templateId } = getOpenTemplateLineage();
+								const templateId = await saveToRender(t("runLater.cannotSave"));
 								if (!templateId) throw new Error(t("runLater.saveAsTemplateFirst"));
 								await scheduleToolCallLater(
 									"template_render_video",

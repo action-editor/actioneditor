@@ -26,7 +26,7 @@ import {
   watchClipHistory,
   wireHistory,
 } from "./project-store/clip-history";
-import { getAutoSaveProject } from "./project-store/helpers";
+import { getAutoSaveProject, ownMergeFields } from "./project-store/helpers";
 import { createLifecycleSlice } from "./project-store/lifecycle-slice";
 import { createMediaSlice } from "./project-store/media-slice";
 import { createTracksSlice } from "./project-store/tracks-slice";
@@ -61,13 +61,14 @@ export {
   MAX_CLIP_HISTORY_ENTRIES,
   attachMaskHistory,
 } from "./project-store/clip-history";
+export { nothingOpenedYet } from "./project-store/helpers";
 export { MODEL_FILE_PATTERN } from "./project-store/media-slice";
 export { engineClipsOnTrack } from "./project-store/tracks-slice";
 
 // Now, not when the timer starts: an open marks its project loaded before the
 // editor mounts (or on a page that never starts it), and that mark has to hash
 // the project as the tick will.
-autoSaveManager.attachProject(getAutoSaveProject);
+autoSaveManager.attachProject(getAutoSaveProject, ownMergeFields);
 
 /**
  * Point the SpeedEngine's edit hook at the undo stack.
@@ -78,45 +79,51 @@ autoSaveManager.attachProject(getAutoSaveProject);
  */
 getSpeedEngine().setEditListener(beginSpeedSnapshot);
 
+/**
+ * Furthest end among the clips the engines own. They live outside
+ * `track.clips`, so a title or shape that outlasts the footage is invisible
+ * to anything reading the timeline alone.
+ */
+function engineContentEnd(): number {
+  let end = 0;
+  const consider = (clips: Array<{ startTime: number; duration: number }>) => {
+    for (const clip of clips) {
+      if (clip.duration >= BACKGROUND_SENTINEL_SEC) continue;
+      const clipEnd = clip.startTime + clip.duration;
+      if (clipEnd > end) end = clipEnd;
+    }
+  };
+  try {
+    consider(sceneEngine.getAllSceneClips());
+    const engines = useEngineStore.getState();
+    const titleEngine = engines.getTitleEngine();
+    if (titleEngine) consider(titleEngine.getAllTextClips());
+    const graphicsEngine = engines.getGraphicsEngine();
+    if (graphicsEngine) {
+      consider(graphicsEngine.getAllShapeClips());
+      consider(graphicsEngine.getAllSVGClips());
+      consider(graphicsEngine.getAllStickerClips());
+      consider(graphicsEngine.getAllLottieClips());
+      consider(graphicsEngine.getAllPluginClips());
+    }
+  } catch {
+    // Engines aren't up yet (headless render, early boot) — the timeline
+    // tracks alone are a safe under-estimate.
+  }
+  return end;
+}
+
+/** `project` with its backdrop as long as its content, the engines' clips included. The same one when it is already. */
+export function fitBackdrop(project: Project): Project {
+  return syncBackgroundTrackLength(project, engineContentEnd());
+}
+
 export const useProjectStore = create<ProjectState>()(
   subscribeWithSelector((set, get) => {
     const actionHistory = new ActionHistory();
     const actionExecutor = new ActionExecutor(actionHistory);
     wireHistory(actionHistory);
 
-    /**
-     * Furthest end among the clips the engines own. They live outside
-     * `track.clips`, so a title or shape that outlasts the footage is invisible
-     * to anything reading the timeline alone.
-     */
-    const engineContentEnd = (): number => {
-      let end = 0;
-      const consider = (clips: Array<{ startTime: number; duration: number }>) => {
-        for (const clip of clips) {
-          if (clip.duration >= BACKGROUND_SENTINEL_SEC) continue;
-          const clipEnd = clip.startTime + clip.duration;
-          if (clipEnd > end) end = clipEnd;
-        }
-      };
-      try {
-        consider(sceneEngine.getAllSceneClips());
-        const engines = useEngineStore.getState();
-        const titleEngine = engines.getTitleEngine();
-        if (titleEngine) consider(titleEngine.getAllTextClips());
-        const graphicsEngine = engines.getGraphicsEngine();
-        if (graphicsEngine) {
-          consider(graphicsEngine.getAllShapeClips());
-          consider(graphicsEngine.getAllSVGClips());
-          consider(graphicsEngine.getAllStickerClips());
-          consider(graphicsEngine.getAllLottieClips());
-          consider(graphicsEngine.getAllPluginClips());
-        }
-      } catch {
-        // Engines aren't up yet (headless render, early boot) — the timeline
-        // tracks alone are a safe under-estimate.
-      }
-      return end;
-    };
 
     /**
      * Write a mutated project, re-stretching any background layer to the new
@@ -127,7 +134,7 @@ export const useProjectStore = create<ProjectState>()(
      * content and MCP edits the same timeline the editor does.
      */
     const commitProject = (project: Project) => {
-      const synced = syncBackgroundTrackLength(project, engineContentEnd());
+      const synced = fitBackdrop(project);
       // Callers rely on a fresh reference to trigger subscribers, and the sync
       // returns the original when it has nothing to change.
       set({ project: synced === project ? { ...project } : synced });
