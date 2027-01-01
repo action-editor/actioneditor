@@ -58,6 +58,7 @@ export async function POST(
 				roomId,
 				glbUrl: body.glbUrl,
 				photos: body.photos,
+				startedWith: body.startedWith,
 			});
 			return Response.json({ ok: true, glbUrl, usedBlender: true, set: await ownerSet(supabase, setId) });
 		}

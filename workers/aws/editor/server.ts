@@ -644,6 +644,7 @@ async function handleConnections(req: IncomingMessage, res: ServerResponse, url:
 					durationSec: typeof copy.durationSec === "number" ? copy.durationSec : undefined,
 					ratioId: str(copy.ratioId) || undefined,
 					pipelineId: str(copy.pipelineId) || undefined,
+					footageGaps: Array.isArray(copy.footageGaps) ? copy.footageGaps : undefined,
 				});
 				return send(res, 200, { ok: true, ...sent });
 			} finally {

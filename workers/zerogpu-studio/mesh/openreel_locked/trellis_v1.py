@@ -213,6 +213,84 @@ def backdrop_mask(rgb):
 	return mask
 
 
+# The opening of a handle shows the backdrop but is not joined to the picture's edge, so the key keeps it and the 3D
+# model of a cup had a filled handle. A white label on a white backdrop looks much the same, so an opening must match
+# the backdrop almost exactly and have product as thin as a handle on one part of its rim, and the thicker product on
+# the rest, beside it or below. A label on a bottle is thin on two sides, and one at a product's foot has it above.
+# A handle also stands out from the product: a label in the corner of a box leaves the outline full.
+OPENING_MATCH = 3.0  # Lab: a print has the light of the product on it
+OPENING_SAME = 0.7  # how much of it must match so
+OPENING_SHARE = (0.004, 0.5)  # of the product
+OPENING_THIN = 1.0  # a handle is no thicker than this many times the radius of its opening
+OPENING_FULL = 0.985  # an outline that fills this much of its convex hull has no handle
+OPENING_RIM = (0.35, 0.97)  # how much of the rim is handle: a label's margins are thin nowhere, or all round
+
+
+def _held_from_one_side(hole, rim, thick):
+	"""Whether the thick part of an opening's rim is one arc that is not above it. `thick` is per point of `rim`."""
+	import numpy as np
+	from scipy import ndimage
+
+	cy, cx = ndimage.center_of_mass(hole)
+	ys, xs = np.nonzero(rim)
+	turn = ((np.arctan2(ys - cy, xs - cx) / (2 * np.pi)) % 1 * 72).astype(int) % 72  # clockwise from the right, 5 degrees each
+	count = np.bincount(turn, minlength=72)
+	arc = np.bincount(turn, weights=thick, minlength=72) * 2 > count
+	if arc.all() or not arc.any():
+		return False
+	at = int(np.flatnonzero(~arc)[0])
+	runs = [len(r) for r in "".join("x" if a else " " for a in np.roll(arc, -at)).split()]
+	if sum(n >= 2 for n in runs) != 1:
+		return False
+	where = np.flatnonzero(arc) * 2 * np.pi / 72
+	return np.sin(where).mean() > -0.7 * np.hypot(np.sin(where).mean(), np.cos(where).mean())
+
+
+def _stands_out(kept, hole):
+	"""Whether the product that holds this opening has an outline with something standing out from it."""
+	import numpy as np
+	from scipy import ndimage
+	from scipy.spatial import ConvexHull
+
+	ids, _count = ndimage.label(kept)
+	whole = ids == np.bincount(ids[hole]).argmax()
+	edge = np.argwhere(whole & ~ndimage.binary_erosion(whole))
+	hull = ConvexHull(edge)  # through the middles of its pixels: in 2D `volume` is its area and `area` its length
+	return ndimage.binary_fill_holes(whole).sum() < OPENING_FULL * (hull.volume + hull.area / 2 + 1)
+
+
+def _openings(rgb, mask):
+	"""The subject mask with the openings of its handles taken out."""
+	import numpy as np
+	from scipy import ndimage
+
+	h, w = mask.shape
+	lab = _srgb_to_lab(ndimage.uniform_filter(rgb, (3, 3, 1)))
+	band = max(2, min(h, w) // 64)
+	border = [lab[:band], lab[-band:], lab[:, :band], lab[:, -band:]]
+	dist = np.linalg.norm(lab - np.median(np.concatenate([b.reshape(-1, 3) for b in border]), axis=0), axis=2)
+	kept = mask > 0.5
+	if not kept.any():
+		return mask
+	reach = ndimage.distance_transform_edt(kept)
+	ids, _count = ndimage.label((dist < KEY_FAR) & kept)
+	sizes = np.bincount(ids.ravel())
+	out = mask
+	for piece in np.flatnonzero((sizes >= OPENING_SHARE[0] * kept.sum()) & (sizes <= OPENING_SHARE[1] * kept.sum())):
+		if piece == 0:
+			continue
+		hole = ids == piece
+		inner = ndimage.binary_erosion(hole, iterations=2)
+		if not inner.any() or (dist[inner] < OPENING_MATCH).mean() < OPENING_SAME:
+			continue
+		rim = ndimage.binary_dilation(hole) & ~hole
+		thick = reach[rim] >= OPENING_THIN * np.sqrt(sizes[piece] / np.pi)
+		if OPENING_RIM[0] <= 1 - thick.mean() <= OPENING_RIM[1] and _held_from_one_side(hole, rim, thick) and _stands_out(kept, hole):
+			soft = np.clip((dist - KEY_NEAR) / (KEY_FAR - KEY_NEAR), 0.0, 1.0)
+			out = np.where(ndimage.binary_dilation(hole), np.minimum(out, soft), out).astype(np.float32)
+	return out
+
+
 # A product's shadow is the backdrop with less light on it, so the key keeps it and the 3D model stands on a
 # piece of floor. Sizes are in pixels of a still brought to about 512 on its long side.
 SHADOW_OWN_COLOUR = 0.75  # how much of the cutout must have a colour of its own
@@ -224,7 +302,8 @@ SHADOW_RIM = 4
 
 
 def without_shadow(rgb, mask):
-	"""The subject mask (backdrop_mask) less the soft shadow a product throws on its backdrop.
+	"""The subject mask (backdrop_mask) less the soft shadow a product throws on its backdrop, and less
+	the openings of its handles.
 
 	Shadow is what has the backdrop's colour in less light, is reached from the backdrop without crossing an
 	edge, and lies in the lower part. A white or grey product looks like that itself, so a product without a
@@ -240,6 +319,7 @@ def without_shadow(rgb, mask):
 		return np.hypot(*np.mgrid[-r : r + 1, -r : r + 1]) <= r + 0.3
 
 	rgb = np.clip(np.asarray(rgb, np.float32), 0.0, 1.0)
+	mask = _openings(rgb, mask)
 	h, w = rgb.shape[:2]
 	k = max(1, round(max(h, w) / 512))
 	small = ndimage.uniform_filter(rgb, (k, k, 1))[k // 2 :: k, k // 2 :: k]

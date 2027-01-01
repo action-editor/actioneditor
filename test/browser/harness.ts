@@ -1,4 +1,5 @@
 import { readFile } from "node:fs/promises";
+import { createRequire } from "node:module";
 import path from "node:path";
 import type { Page } from "@playwright/test";
 import type { OutputFile } from "esbuild";
@@ -123,6 +124,15 @@ export async function addSpecBundle(page: Page, bundle: SpecBundle): Promise<voi
 		return route.fulfill({ status: 200, contentType: "application/json", body: bundle.map });
 	});
 	await page.addScriptTag({ url });
+}
+
+/** The app's own stylesheet, for a page whose layout matters to its test. */
+export async function appCss(): Promise<string> {
+	const require = createRequire(import.meta.url);
+	const tailwind = require("@tailwindcss/postcss");
+	const postcss = createRequire(require.resolve("@tailwindcss/postcss"))("postcss");
+	const from = path.join(import.meta.dirname, "..", "..", "app", "globals.css");
+	return (await postcss([(tailwind.default ?? tailwind)()]).process(await readFile(from, "utf8"), { from })).css;
 }
 
 const CONTENT_TYPES: Record<string, string> = {

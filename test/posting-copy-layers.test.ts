@@ -4,7 +4,7 @@
  */
 import assert from "node:assert/strict";
 import test from "node:test";
-import { copyIsCurrent, readCopy, resolveCopy, setLayer, staleAgainstGeneral, toTagList, writeCopy, type PostCopy } from "../lib/posting/copy";
+import { adoptAiCopy, copyIsCurrent, readCopy, resolveCopy, setLayer, staleAgainstGeneral, toTagList, writeCopy, type PostCopy } from "../lib/posting/copy";
 import { platformInfo, platformLimits } from "../lib/posting/platforms";
 import { resolvePost } from "../lib/posting/resolve-post";
 
@@ -138,7 +138,6 @@ test("old-key writers win: a copy the old keys no longer match is rebuilt from t
 });
 
 test("AI copy writes General plus the platforms that differ, and keeps a person's own text", async () => {
-	const { adoptAiCopy } = await import("../lib/posting/copy");
 	let meta = writeCopy({}, setLayer(setLayer(base, { layer: "account", accountId: "mine" }, { caption: "Written by me" }), { layer: "account", accountId: "quiet" }, null));
 	meta = writeCopy(meta, { ...readCopy(meta), accounts: { ...readCopy(meta).accounts, quiet: { settings: { privacy: "private" } } } });
 	const generated = {
@@ -166,7 +165,6 @@ test("AI copy writes General plus the platforms that differ, and keeps a person'
 });
 
 test("a platform whose caption failed shows General, and General is the first caption that was written", async () => {
-	const { adoptAiCopy } = await import("../lib/posting/copy");
 	const generated = {
 		platforms: [
 			{ platform: "facebook", title: "", description: "", tags: [], call_to_action: "" },
@@ -200,7 +198,6 @@ test("a platform whose caption failed shows General, and General is the first ca
 });
 
 test("AI asked for some platforms only writes those layers and keeps General", async () => {
-	const { adoptAiCopy } = await import("../lib/posting/copy");
 	const meta = writeCopy({ platforms: [{ platform: "youtube" }, { platform: "tiktok" }] }, base);
 	const out = adoptAiCopy(meta, { platforms: [{ platform: "x", description: "Only X", tags: ["x"] }] }, { onlyPlatforms: true });
 	const copy = readCopy(out);
@@ -261,7 +258,6 @@ test("a save that changed the layers but sent the old keys back unchanged keeps 
 });
 
 test("a video nobody wrote copy for never posts as the row it was made from", async () => {
-	const { adoptAiCopy } = await import("../lib/posting/copy");
 	const item = (clip_title: string, social_meta: Record<string, unknown> = {}) => ({ source_video_url: "https://cdn.example.com/v.mp4", clip_title, social_meta });
 	const posted = (it: ReturnType<typeof item>, platform = "youtube") => {
 		const { caption, title } = resolvePost(it, platform, {}, undefined, "a1");
@@ -276,4 +272,25 @@ test("a video nobody wrote copy for never posts as the row it was made from", as
 	// Copy written for one platform goes to General too when the video had no text but its row's name.
 	const written = adoptAiCopy({}, { platforms: [{ platform: "tiktok", title: "Coffee argument", description: "Corner coffee wins." }] }, { onlyPlatforms: true, clipTitle: "row 1 · 9:16" });
 	assert.equal((written.copy as PostCopy).general.caption, "Corner coffee wins.");
+});
+
+test("a person's platform text stays over new AI copy after the row was read back from the database", () => {
+	// Postgres keeps a jsonb object's keys by length, then by letter.
+	const stored = (value: unknown): unknown => {
+		if (Array.isArray(value)) return value.map(stored);
+		if (!value || typeof value !== "object") return value;
+		const keys = Object.keys(value).sort((a, b) => a.length - b.length || (a < b ? -1 : 1));
+		return Object.fromEntries(keys.map((k) => [k, stored((value as Record<string, unknown>)[k])]));
+	};
+	const ids = ["youtube", "instagram", "x", "tiktok"];
+	const answer = (word: string) => ({ platforms: ["all", ...ids].map((platform) => ({ platform, title: `${word} ${platform}`, description: `${word} for ${platform}`, tags: [] })) });
+	const first = adoptAiCopy({}, answer("First"));
+	const row = stored(writeCopy(first, setLayer(readCopy(first), { layer: "platform", platform: "youtube" }, { caption: "Written by me", by: "person" }))) as Record<string, unknown>;
+	assert.ok(copyIsCurrent(row));
+	const again = readCopy(adoptAiCopy(row, answer("Second")));
+	assert.equal(again.platforms?.youtube?.caption, "Written by me");
+	assert.equal(again.platforms?.x?.caption, "Second for x");
+	// An older tool that changes a text through the old keys is still noticed.
+	const entries = (row.platforms as Array<Record<string, unknown>>).map((e) => (e.platform === "x" ? { ...e, description: "Other" } : e));
+	assert.equal(copyIsCurrent({ ...row, platforms: entries }), false);
 });

@@ -37,6 +37,7 @@ import {
   getActiveSubtitles,
   renderSubtitleToCanvas,
   drawFrameWithTransform,
+  applyAdjustmentLayersToCanvas,
   applyEffectsToFrame,
   getAnimatedTransform,
   applyEmphasisAnimation,
@@ -1608,6 +1609,8 @@ export function usePlaybackLoop({
               );
             }
 
+            // Adjustment layers grade what is drawn so far, as in a paused frame.
+            await applyAdjustmentLayersToCanvas(ctx, offscreenCanvasRef.current!, currentPlayhead);
             drawPreviewParticles(ctx, currentPlayhead, canvas.width, canvas.height);
 
             const activeSubtitles = getActiveSubtitles(

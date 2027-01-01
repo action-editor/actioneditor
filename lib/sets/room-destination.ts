@@ -104,7 +104,7 @@ export async function attachGeneratedRoomFromJob(opts: {
 					set: m.set,
 					roomId,
 					glbUrl: glb,
-					photos: mergeFilledPhotos(room.photos, raw.photos),
+					photos: mergeFilledPhotos(room.photos, raw.photos, (opts.args.room as { photos?: unknown } | undefined)?.photos),
 					generating: m.set.generating_room_ids,
 				});
 			} else {

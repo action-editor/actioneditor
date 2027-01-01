@@ -9,10 +9,8 @@ import type {
   ShapeType,
   FillStyle,
   StrokeStyle,
-  GradientStyle,
   GraphicConversionPayload,
   GraphicConversionTarget,
-  Point2D,
   ViewBox,
   ArrowProperties,
   CreateShapeParams,
@@ -33,7 +31,7 @@ import {
   PLACEHOLDER_SVG_CONTENT,
   PLACEHOLDER_SVG_VIEWBOX,
 } from "./types";
-import { cornerRadii, evenPen } from "./shape-outline";
+import { drawShape } from "./shape-draw";
 import { stickerLibrary } from "./sticker-library";
 import { embedSvgFonts } from "./svg-font-embed";
 import { LayerCanvas } from "../video/layer-canvas";
@@ -563,7 +561,7 @@ export class GraphicsEngine {
 
       switch (graphic.type) {
         case "shape":
-          this.renderShape(ctx, graphic as ShapeClip, drawn.scale, width, height);
+          drawShape(ctx, graphic as ShapeClip, drawn.scale, width, height);
           break;
         case "svg":
           await this.renderSVG(
@@ -584,104 +582,6 @@ export class GraphicsEngine {
     } finally {
       if (shared) this.layerCanvasInUse = false;
     }
-  }
-
-  private renderShape(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    shape: ShapeClip,
-    scale: Transform["scale"],
-    width: number,
-    height: number,
-  ): void {
-    const { style, shapeType } = shape;
-    // The clip's own opacity (applyTransform set it, fades animate it); the
-    // fill's and the outline's are on top of it, never instead of it.
-    const clipAlpha = ctx.globalAlpha;
-    const baseSize = Math.min(width, height);
-    const shapeSize = baseSize * 0.15;
-    const halfSize = shapeSize / 2;
-
-    ctx.save();
-
-    if (style.shadow) {
-      ctx.shadowColor = style.shadow.color;
-      ctx.shadowBlur = style.shadow.blur;
-      ctx.shadowOffsetX = style.shadow.offsetX;
-      ctx.shadowOffsetY = style.shadow.offsetY;
-    }
-
-    ctx.beginPath();
-
-    switch (shapeType) {
-      case "rectangle":
-        if (style.cornerRadius && style.cornerRadius > 0) {
-          ctx.roundRect(-halfSize, -halfSize, shapeSize, shapeSize, cornerRadii(style.cornerRadius, scale, halfSize));
-        } else {
-          ctx.rect(-halfSize, -halfSize, shapeSize, shapeSize);
-        }
-        break;
-      case "circle":
-        this.drawCircle(ctx, 0, 0, halfSize);
-        break;
-      case "ellipse":
-        this.drawEllipse(ctx, 0, 0, halfSize, halfSize);
-        break;
-      case "triangle":
-        this.drawTriangle(ctx, 0, 0, shapeSize, shapeSize);
-        break;
-      case "arrow":
-        this.drawArrow(ctx, 0, 0, shapeSize, shapeSize);
-        break;
-      case "line":
-        this.drawLine(ctx, -halfSize, 0, halfSize, 0);
-        break;
-      case "star":
-        this.drawStar(
-          ctx,
-          0,
-          0,
-          halfSize,
-          style.points || 5,
-          style.innerRadius || 0.5,
-        );
-        break;
-      case "polygon":
-        if (shape.points && shape.points.length > 0) {
-          this.drawPolygonCentered(ctx, shape.points, shapeSize);
-        }
-        break;
-    }
-
-    if (style.fill.type !== "none") {
-      ctx.globalAlpha = clipAlpha * style.fill.opacity;
-      if (style.fill.type === "gradient" && style.fill.gradient) {
-        ctx.fillStyle = this.createGradient(
-          ctx,
-          style.fill.gradient,
-          shapeSize,
-          shapeSize,
-        );
-      } else {
-        ctx.fillStyle = style.fill.color || "#000000";
-      }
-      ctx.fill();
-    }
-
-    if (style.stroke.width > 0) {
-      ctx.globalAlpha = clipAlpha * style.stroke.opacity;
-      ctx.strokeStyle = style.stroke.color;
-      ctx.lineWidth = style.stroke.width;
-      ctx.lineCap = style.stroke.lineCap || "butt";
-      ctx.lineJoin = style.stroke.lineJoin || "miter";
-      if (style.stroke.dashArray) {
-        ctx.setLineDash(style.stroke.dashArray);
-        ctx.lineDashOffset = style.stroke.dashOffset || 0;
-      }
-      if (style.stroke.even) evenPen(ctx, scale);
-      ctx.stroke();
-    }
-
-    ctx.restore();
   }
 
   /**
@@ -836,144 +736,6 @@ export class GraphicsEngine {
       imgWidth,
       imgHeight,
     );
-  }
-
-  private drawCircle(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    radius: number,
-  ): void {
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-  }
-
-  private drawEllipse(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    radiusX: number,
-    radiusY: number,
-  ): void {
-    ctx.ellipse(cx, cy, radiusX, radiusY, 0, 0, Math.PI * 2);
-  }
-
-  private drawTriangle(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    width: number,
-    height: number,
-  ): void {
-    ctx.moveTo(cx, cy - height / 2);
-    ctx.lineTo(cx + width / 2, cy + height / 2);
-    ctx.lineTo(cx - width / 2, cy + height / 2);
-    ctx.closePath();
-  }
-
-  private drawArrow(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    width: number,
-    height: number,
-  ): void {
-    const headWidth = height * 0.6;
-    const headLength = width * 0.3;
-    const tailWidth = height * 0.3;
-
-    const left = cx - width / 2;
-    const right = cx + width / 2;
-    const headStart = right - headLength;
-
-    ctx.moveTo(left, cy - tailWidth / 2);
-    ctx.lineTo(headStart, cy - tailWidth / 2);
-    ctx.lineTo(headStart, cy - headWidth / 2);
-    ctx.lineTo(right, cy);
-    ctx.lineTo(headStart, cy + headWidth / 2);
-    ctx.lineTo(headStart, cy + tailWidth / 2);
-    ctx.lineTo(left, cy + tailWidth / 2);
-    ctx.closePath();
-  }
-
-  private drawLine(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    x1: number,
-    y1: number,
-    x2: number,
-    y2: number,
-  ): void {
-    ctx.moveTo(x1, y1);
-    ctx.lineTo(x2, y2);
-  }
-
-  private drawStar(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    cx: number,
-    cy: number,
-    outerRadius: number,
-    points: number,
-    innerRadiusRatio: number,
-  ): void {
-    const innerRadius = outerRadius * innerRadiusRatio;
-    const step = Math.PI / points;
-
-    ctx.moveTo(cx, cy - outerRadius);
-
-    for (let i = 0; i < points * 2; i++) {
-      const radius = i % 2 === 0 ? outerRadius : innerRadius;
-      const angle = -Math.PI / 2 + i * step;
-      ctx.lineTo(cx + Math.cos(angle) * radius, cy + Math.sin(angle) * radius);
-    }
-
-    ctx.closePath();
-  }
-
-  private drawPolygonCentered(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    points: Point2D[],
-    size: number,
-  ): void {
-    if (points.length < 2) return;
-
-    const halfSize = size / 2;
-    ctx.moveTo(points[0].x * size - halfSize, points[0].y * size - halfSize);
-    for (let i = 1; i < points.length; i++) {
-      ctx.lineTo(points[i].x * size - halfSize, points[i].y * size - halfSize);
-    }
-    ctx.closePath();
-  }
-
-  private createGradient(
-    ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-    gradient: GradientStyle,
-    width: number,
-    height: number,
-  ): CanvasGradient {
-    let canvasGradient: CanvasGradient;
-
-    if (gradient.type === "linear") {
-      const angle = ((gradient.angle || 0) * Math.PI) / 180;
-      const x1 = width / 2 - (Math.cos(angle) * width) / 2;
-      const y1 = height / 2 - (Math.sin(angle) * height) / 2;
-      const x2 = width / 2 + (Math.cos(angle) * width) / 2;
-      const y2 = height / 2 + (Math.sin(angle) * height) / 2;
-      canvasGradient = ctx.createLinearGradient(x1, y1, x2, y2);
-    } else {
-      canvasGradient = ctx.createRadialGradient(
-        width / 2,
-        height / 2,
-        0,
-        width / 2,
-        height / 2,
-        Math.max(width, height) / 2,
-      );
-    }
-
-    for (const stop of gradient.stops) {
-      canvasGradient.addColorStop(stop.offset, stop.color);
-    }
-
-    return canvasGradient;
   }
 
   private getAnimatedGraphicState(

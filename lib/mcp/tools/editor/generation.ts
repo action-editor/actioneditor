@@ -434,12 +434,12 @@ export const editorGenerationTools: ToolDef[] = [
 				strengthX: {
 					type: "number",
 					description:
-						"Tab only: horizontal drift in px (12 if omitted); a value of 1 or less is scaled by 48.",
+						"Tab only: horizontal drift in px (12 if omitted).",
 				},
 				strengthY: {
 					type: "number",
 					description:
-						"Tab only: vertical drift in px (8 if omitted); a value of 1 or less is scaled by 48.",
+						"Tab only: vertical drift in px (8 if omitted).",
 				},
 				add: {
 					type: "boolean",

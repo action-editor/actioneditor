@@ -97,6 +97,15 @@ export function historyTime(): number {
   return newestTime;
 }
 
+/**
+ * Steps of a saved project keep the time of the computer that made them. Where its
+ * clock was ahead of this one's, a new step would be the older one, and undo would
+ * take back a saved step first. From here on every step is later than `time`.
+ */
+export function historyTimeAfter(time: number): void {
+  if (time > newestTime) newestTime = time;
+}
+
 export class ActionHistory {
   private undoStack: HistoryEntry[] = [];
   private redoStack: HistoryEntry[] = [];

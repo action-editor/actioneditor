@@ -285,7 +285,7 @@ async function roomGenerate(set: SetPublic, body: Record<string, unknown>): Prom
 	if (body.op === "attach") {
 		const glbUrl = typeof body.glbUrl === "string" ? body.glbUrl : "";
 		if (!localMediaIdOf(glbUrl)) throw new LocalLibraryError("A set kept on this computer keeps its model on this computer.", 400);
-		const photos = withLocalSetMedia(() => mergeFilledPhotos(room.photos, body.photos)) as SetPhoto[];
+		const photos = withLocalSetMedia(() => mergeFilledPhotos(room.photos, body.photos, body.startedWith)) as SetPhoto[];
 		const rooms = set.rooms.map((r) => (r.id === roomId ? { ...r, glbUrl, photos } : r));
 		const saved = await putSet(
 			set,

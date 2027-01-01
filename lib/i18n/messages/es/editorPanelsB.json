@@ -153,6 +153,8 @@
 		"previewTag": "· vista previa",
 		"libraryHint": "Toca un objeto para verlo y luego Usar para adjuntar uno o más.",
 		"previewMesh": "Ver esta malla",
+		"inUse": "En uso",
+		"useModel": "Usar {name}",
 		"meshCount": "{count, plural, one {# malla} other {# mallas}}",
 		"use": "Usar",
 		"chooseModels": "Elegir modelos 3D",

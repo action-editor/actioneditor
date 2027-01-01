@@ -1065,7 +1065,12 @@
 		"stillBuilding": "Cette annonce est encore en préparation.",
 		"loadFailed": "Impossible de charger cette annonce. Actualisez la page et réessayez.",
 		"loading": "Chargement de la visite…",
-		"capturePointer": "Cliquez sur la vue pour capturer le pointeur"
+		"capturePointer": "Cliquez sur la vue pour capturer le pointeur",
+		"dragToLook": "Faites glisser pour regarder autour de vous",
+		"walkForward": "Avancer",
+		"walkBack": "Reculer",
+		"walkLeft": "Pas à gauche",
+		"walkRight": "Pas à droite"
 	},
 	"connectOwn": {
 		"tabTitle": "Connectez vos comptes sociaux",

@@ -153,6 +153,8 @@
 		"previewTag": "· aperçu",
 		"libraryHint": "Touchez un objet pour l’afficher, puis Utiliser pour en joindre un ou plusieurs.",
 		"previewMesh": "Afficher ce maillage",
+		"inUse": "Utilisé",
+		"useModel": "Utiliser {name}",
 		"meshCount": "{count, plural, one {# maillage} other {# maillages}}",
 		"use": "Utiliser",
 		"chooseModels": "Choisir des modèles 3D",

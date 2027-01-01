@@ -11,6 +11,7 @@ import {
 	type Clip,
 	DEFAULT_PARTICLE_CONFIG,
 	type EasingType,
+	getAdjustmentLayerEngine,
 	getMasterClock,
 	getParticleEngine,
 	type ParticleEffect,
@@ -260,7 +261,7 @@ function particles(config: Partial<ParticleEffect["config"]>) {
 }
 
 /** A caption over the middle of the canvas, on a box that nothing shows through. */
-function caption(text: string) {
+function caption(text: string, padding: number | undefined = 12) {
 	const { project } = store();
 	const made = {
 		id: "caption",
@@ -268,11 +269,23 @@ function caption(text: string) {
 		startTime: 0,
 		endTime: LENGTH,
 		style: { fontFamily: "Arial", fontSize: 40, color: "#ffffff", backgroundColor: "#004080", position: "center" },
-		captionStyle: { font: { family: "Arial", size: 40, color: "#ffffff" }, background: { color: "#004080", opacity: 1, padding: 12 } },
+		captionStyle: { font: { family: "Arial", size: 40, color: "#ffffff" }, background: { color: "#004080", opacity: 1, padding } },
 	};
 	useProjectStore.setState({
 		project: { ...project, modifiedAt: Date.now() + ++count, timeline: { ...project.timeline, subtitles: [made as never] } },
 	});
+}
+
+/** A layer over the whole video that turns what is beneath it grey. */
+function adjustment(startTime = 0) {
+	const engine = getAdjustmentLayerEngine();
+	const layer = engine.createAdjustmentLayer("adjust", startTime, {
+		duration: LENGTH,
+		effects: [
+			{ id: "grey", type: "saturation", params: { value: 0 }, enabled: true },
+		],
+	});
+	return layer.id;
 }
 
 function withoutTransform<T extends { transform?: unknown; style?: unknown }>({ transform: _t, style: _s, ...rest }: T) {
@@ -558,7 +571,7 @@ function drawn(): number {
 	return new Uint32Array(previewed().data.buffer).reduce((n, p) => n + ((p & 0xffffff) === 0 ? 0 : 1), 0);
 }
 
-const api = { open, drawn, media, graphic, particles, caption, compare, comparePlaying, fromTheStart, catchUp, stopWhileDecoding, stopWhileStarting, saveWhilePlaying, spoilGpu, given: () => given, detail, pixel };
+const api = { open, drawn, media, graphic, particles, adjustment, caption, compare, comparePlaying, fromTheStart, catchUp, stopWhileDecoding, stopWhileStarting, saveWhilePlaying, spoilGpu, given: () => given, detail, pixel };
 
 declare global {
 	interface Window {

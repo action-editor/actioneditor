@@ -153,6 +153,8 @@
 		"previewTag": "· anteprima",
 		"libraryHint": "Tocca un oggetto per l’anteprima, poi Usa per allegarne uno o più.",
 		"previewMesh": "Anteprima di questa mesh",
+		"inUse": "In uso",
+		"useModel": "Usa {name}",
 		"meshCount": "{count, plural, one {# mesh} other {# mesh}}",
 		"use": "Usa",
 		"chooseModels": "Scegli modelli 3D",

@@ -23,6 +23,8 @@ import type { Action } from "../packages/actioneditor-core/src/types/actions";
 import {
 	DEFAULT_MAX_SNAPSHOT_BYTES,
 	EngineHistoryRecorder,
+	HeldState,
+	HOLD_AS_TEXT_BYTES,
 	type EngineHistoryTarget,
 } from "../packages/actioneditor-editor/stores/engine-history";
 import { describeClipHistoryEntry } from "../packages/actioneditor-editor/stores/history-order";
@@ -253,6 +255,27 @@ test("a state too large to keep is refused rather than kept", () => {
 	engine.set([{ small: true }, { alsoSmall: true }]);
 	recorder.commitPending();
 	assert.equal(pushed.length, 1);
+});
+
+test("a tracking result of many megabytes is undone and redone, and its text is kept once", () => {
+	const track = (x: number) => [{ path: `${x}`.repeat(HOLD_AS_TEXT_BYTES + 10) }];
+	const engine = fakeEngine([]);
+	const { recorder, pushed } = harness(engine);
+	engine.set(track(1));
+	recorder.commitPending();
+	engine.set(track(2));
+	recorder.commitPending();
+	assert.equal(pushed.length, 2);
+	assert.ok(pushed[0].afterSnapshot instanceof HeldState);
+	assert.equal(pushed[1].beforeSnapshot, pushed[0].afterSnapshot);
+
+	recorder.restore("engine:particles", pushed[1].beforeSnapshot);
+	assert.deepEqual(engine.read(), track(1));
+	recorder.restore("engine:particles", pushed[0].beforeSnapshot);
+	assert.deepEqual(engine.read(), []);
+	recorder.restore("engine:particles", pushed[1].afterSnapshot);
+	assert.deepEqual(engine.read(), track(2));
+	assert.equal(serializeHistory(pushed), "[]", "the saved history leaves it out, as before");
 });
 
 test("the size limit leaves room for a real edit", () => {

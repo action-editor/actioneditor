@@ -315,12 +315,17 @@ function sameText(a: CopyLayer, b: CopyLayer): boolean {
 	);
 }
 
-/** The text fields of the old keys, to compare what writeCopy mirrored with what is stored. */
+/**
+ * The text fields of the old keys, to compare what writeCopy mirrored with what is stored. Only the first
+ * platform's place says something (it is General's): the database keeps the layers' keys in an order of its
+ * own, and read back from it, no copy matched and a person's text lost the mark that protects it from AI copy.
+ */
 function legacyFingerprint(meta: Record<string, unknown>): string {
 	const entries = (Array.isArray(meta.platforms) ? meta.platforms : []) as Array<Record<string, unknown>>;
 	const perAccount = (meta.per_account ?? {}) as Record<string, Record<string, unknown>>;
-	return JSON.stringify({
-		p: entries.map((e) => [e?.platform ?? "", e?.title ?? "", e?.description ?? "", e?.tags ?? [], e?.youtube_title ?? "", e?.pinterest_title ?? ""]),
+	const [first, ...others] = entries.map((e) => stableJson([e?.platform ?? "", e?.title ?? "", e?.description ?? "", e?.tags ?? [], e?.youtube_title ?? "", e?.pinterest_title ?? ""]));
+	return stableJson({
+		p: [first ?? null, ...others.sort()],
 		a: Object.keys(perAccount)
 			.sort()
 			.map((id) => [id, perAccount[id]?.content ?? "", perAccount[id]?.hashtags ?? "", perAccount[id]?.settings ?? {}]),

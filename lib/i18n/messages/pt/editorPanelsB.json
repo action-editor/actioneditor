@@ -153,6 +153,8 @@
 		"previewTag": "· prévia",
 		"libraryHint": "Toque em um objeto para ver a prévia e depois em Usar para anexar um ou mais.",
 		"previewMesh": "Ver prévia desta malha",
+		"inUse": "Em uso",
+		"useModel": "Usar {name}",
 		"meshCount": "{count, plural, one {# malha} other {# malhas}}",
 		"use": "Usar",
 		"chooseModels": "Escolher modelos 3D",

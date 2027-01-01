@@ -21,7 +21,7 @@ import {
   type Subtitle,
   renderAnimatedCaption,
   drawViewportImage,
-  evenPen,
+  drawShape,
   viewportRect,
   captionPopScale,
   layoutCaptionRow,
@@ -1577,139 +1577,13 @@ const renderShapeOnly = (
   canvasWidth: number,
   canvasHeight: number,
 ): void => {
-  const { shapeType, style, transform } = shapeClip;
-
+  const { transform } = shapeClip;
   ctx.save();
-
-  const posX = transform.position.x * canvasWidth;
-  const posY = transform.position.y * canvasHeight;
-
-  ctx.translate(posX, posY);
+  ctx.translate(transform.position.x * canvasWidth, transform.position.y * canvasHeight);
   ctx.rotate((transform.rotation * Math.PI) / 180);
   ctx.scale(transform.scale.x, transform.scale.y);
   ctx.globalAlpha = transform.opacity;
-
-  if (style.shadow?.blur && style.shadow.blur > 0) {
-    ctx.shadowColor = style.shadow.color || "#000000";
-    ctx.shadowBlur = style.shadow.blur;
-    ctx.shadowOffsetX = style.shadow.offsetX || 0;
-    ctx.shadowOffsetY = style.shadow.offsetY || 0;
-  }
-
-  const shapeSize = Math.min(canvasWidth, canvasHeight) * 0.15;
-  const halfSize = shapeSize / 2;
-
-  ctx.fillStyle = style.fill?.color || "#3b82f6";
-  ctx.strokeStyle = style.stroke?.color || "#1d4ed8";
-  // In project pixels, as the export draws it on a canvas of any size.
-  ctx.lineWidth = style.stroke?.width || 2;
-
-  if (style.stroke?.dashArray && style.stroke.dashArray.length > 0) {
-    ctx.setLineDash(style.stroke.dashArray);
-  }
-
-  // Outward bleed (in device px, converted to local units) for stroke-less
-  // rectangles. Two rectangles whose edges meet exactly share a fractional
-  // device pixel, and canvas anti-aliasing blends that seam with the
-  // background — showing a thin gap "between the two colors". Expanding each
-  // fill by ~0.75px makes neighbors overlap by a hair, hiding the seam. Skipped
-  // when a stroke is present so the outline geometry stays accurate.
-  const hasVisibleStroke = !!(
-    style.stroke?.width &&
-    style.stroke.width > 0 &&
-    (style.stroke?.opacity ?? 1) > 0 &&
-    style.stroke.color &&
-    style.stroke.color !== "transparent"
-  );
-  const sxAbs = Math.abs(transform.scale.x) || 1;
-  const syAbs = Math.abs(transform.scale.y) || 1;
-  const bleedPx = hasVisibleStroke ? 0 : 0.75;
-  const bx = bleedPx / sxAbs;
-  const by = bleedPx / syAbs;
-
-  ctx.beginPath();
-
-  switch (shapeType) {
-    case "rectangle": {
-      const radius = style.cornerRadius || 0;
-      if (radius > 0) {
-        const sx = transform.scale.x;
-        const sy = transform.scale.y;
-        // Compensate for non-uniform scale so corners stay circular.
-        // DOMPointInit radii {x, y} are pre-divided by each axis scale so
-        // the visual result is a uniform radius after ctx.scale() applies.
-        const compensated = (sx !== 0 && sy !== 0 && Math.abs(sx - sy) > 0.001)
-          ? [{ x: radius / sx, y: radius / sy }]
-          : [Math.min(radius, halfSize)];
-        ctx.roundRect(
-          -halfSize - bx,
-          -halfSize - by,
-          shapeSize + bx * 2,
-          shapeSize + by * 2,
-          compensated,
-        );
-      } else {
-        ctx.rect(-halfSize - bx, -halfSize - by, shapeSize + bx * 2, shapeSize + by * 2);
-      }
-      break;
-    }
-    case "circle":
-    case "ellipse": {
-      ctx.ellipse(0, 0, halfSize, halfSize, 0, 0, Math.PI * 2);
-      break;
-    }
-    case "triangle": {
-      ctx.moveTo(0, -halfSize);
-      ctx.lineTo(halfSize, halfSize);
-      ctx.lineTo(-halfSize, halfSize);
-      ctx.closePath();
-      break;
-    }
-    case "star": {
-      const points = style.points || 5;
-      const innerRadius = (style.innerRadius || 0.5) * halfSize;
-      for (let i = 0; i < points * 2; i++) {
-        const radius = i % 2 === 0 ? halfSize : innerRadius;
-        const angle = (i * Math.PI) / points - Math.PI / 2;
-        const x = Math.cos(angle) * radius;
-        const y = Math.sin(angle) * radius;
-        if (i === 0) ctx.moveTo(x, y);
-        else ctx.lineTo(x, y);
-      }
-      ctx.closePath();
-      break;
-    }
-    case "arrow": {
-      ctx.moveTo(-halfSize, 0);
-      ctx.lineTo(halfSize * 0.3, 0);
-      ctx.lineTo(halfSize * 0.3, -halfSize * 0.4);
-      ctx.lineTo(halfSize, 0);
-      ctx.lineTo(halfSize * 0.3, halfSize * 0.4);
-      ctx.lineTo(halfSize * 0.3, 0);
-      ctx.closePath();
-      break;
-    }
-    case "line": {
-      ctx.moveTo(-halfSize, 0);
-      ctx.lineTo(halfSize, 0);
-      break;
-    }
-    default: {
-      ctx.rect(-halfSize - bx, -halfSize - by, shapeSize + bx * 2, shapeSize + by * 2);
-    }
-  }
-
-  if (style.fill?.type !== "none") {
-    ctx.globalAlpha = transform.opacity * (style.fill?.opacity ?? 1);
-    ctx.fill();
-  }
-
-  if (style.stroke?.width && style.stroke.width > 0) {
-    ctx.globalAlpha = transform.opacity * (style.stroke?.opacity ?? 1);
-    if (style.stroke.even) evenPen(ctx, transform.scale);
-    ctx.stroke();
-  }
-
+  drawShape(ctx, shapeClip, transform.scale, canvasWidth, canvasHeight);
   ctx.restore();
 };
 
@@ -1862,7 +1736,7 @@ export function computeCaptionRect(
   const lineHeight = fontSize * 1.4;
   const totalHeight = Math.max(lineHeight, lines.length * lineHeight);
   const longestLine = lines.reduce((m, l) => Math.max(m, l.trim().length), 0);
-  const padX = cs?.background?.padding ?? 10;
+  const padX = cs?.background?.padding || 10;
   const estTextWidth = Math.max(fontSize * 3, longestLine * fontSize * 0.55);
   const width = Math.min(canvasWidth * 0.92, estTextWidth + padX * 2);
   const height = totalHeight + padX;
@@ -1961,7 +1835,7 @@ const renderStaticSubtitle = (
     const metrics = ctx.measureText(line);
     const bgPadX = cs?.background?.padding || 10;
     const bgWidth = metrics.width + bgPadX * 2;
-    const bgHeight = lineHeight + (cs?.background?.padding || 0);
+    const bgHeight = lineHeight + bgPadX;
     const bgRadius = cs?.background?.borderRadius || cs?.border?.radius || 0;
     const bgOpacity = cs?.background?.opacity;
 
@@ -2434,9 +2308,12 @@ export const applyAdjustmentLayersToCanvas = async (
     const effects = layer.effects.filter((e) => e.enabled);
     if (effects.length === 0 || layer.opacity <= 0) continue;
 
+    // Each is as large as the picture, and playing makes them 30 times a second: closed here, not left to the garbage collector.
+    let frame: ImageBitmap | null = null;
+    let result: ImageBitmap | null = null;
     try {
-      const frame = await createImageBitmap(canvas as never);
-      const result = await effectsBridge.processEffectsWith(effects, frame);
+      frame = await createImageBitmap(canvas as never);
+      result = await effectsBridge.processEffectsWith(effects, frame);
       if (!result || result.width <= 0 || result.height <= 0) continue;
 
       ctx.save();
@@ -2452,9 +2329,18 @@ export const applyAdjustmentLayersToCanvas = async (
       ctx.restore();
     } catch {
       /* one failing layer must not blank the preview */
+    } finally {
+      frame?.close();
+      result?.close();
     }
   }
 };
+
+/** Whether a layer that changes the picture is still to come from `time` on: the browser's own player cannot draw one. */
+export const adjustmentLayersFrom = (time: number): boolean =>
+  getAdjustmentLayerEngine()
+    .getAllLayers()
+    .some((l) => l.enabled && l.opacity > 0 && l.startTime + l.duration > time && l.effects.some((e) => e.enabled));
 
 export interface TransitionRenderInfo {
   clipA: {

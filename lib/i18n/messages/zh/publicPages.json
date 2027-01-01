@@ -1065,7 +1065,12 @@
 		"stillBuilding": "此房源仍在构建中。",
 		"loadFailed": "无法加载此房源。请刷新后重试。",
 		"loading": "正在加载漫游…",
-		"capturePointer": "点击视图以捕获指针"
+		"capturePointer": "点击视图以捕获指针",
+		"dragToLook": "拖动以环顾四周",
+		"walkForward": "向前走",
+		"walkBack": "向后退",
+		"walkLeft": "向左移动",
+		"walkRight": "向右移动"
 	},
 	"connectOwn": {
 		"tabTitle": "连接你的社交账号",

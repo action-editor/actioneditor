@@ -56,19 +56,25 @@ export interface EngineHistoryOptions {
 }
 
 /**
- * Per-entry ceiling on a snapshot, in bytes of JSON.
- *
- * Every entry holds two whole engine states, and the stack holds up to a
- * thousand entries. Motion tracking is the one that can get genuinely large — a
- * keyframe per frame, per track — and a long session of re-tracking would
- * otherwise grow the stack by hundreds of megabytes of history nobody is going to
- * step back through.
- *
- * 4 MB per side is far above a realistic edit and far below a problem.
+ * A state larger than this, in bytes of JSON, is held as its text: as objects it
+ * takes several times the memory. Motion tracking gets there, with a keyframe per
+ * frame and track: about ten minutes of footage.
  */
-export const DEFAULT_MAX_SNAPSHOT_BYTES = 4 * 1024 * 1024;
+export const HOLD_AS_TEXT_BYTES = 4 * 1024 * 1024;
+
+/** Ceiling on one state, in bytes of JSON. An edit over it is not undoable. */
+export const DEFAULT_MAX_SNAPSHOT_BYTES = 64 * 1024 * 1024;
+
+/** Ceiling on all the states one engine holds as text since its project was opened. */
+const MAX_HELD_BYTES = 256 * 1024 * 1024;
+
+/** A large state in an entry. Two entries in a row share the one between them. */
+export class HeldState {
+	constructor(readonly json: string) {}
+}
 
 function clone(value: unknown): unknown {
+	if (value instanceof HeldState) return JSON.parse(value.json);
 	return value === undefined ? undefined : JSON.parse(JSON.stringify(value));
 }
 
@@ -90,6 +96,9 @@ class EngineRecorder {
 	private suppressed = false;
 	/** So an over-budget engine warns once, not on every edit. */
 	private warnedOversize = false;
+	/** The newest state held as text, and the bytes of all of them. */
+	private held: HeldState | null = null;
+	private heldBytes = 0;
 
 	constructor(
 		private readonly target: EngineHistoryTarget,
@@ -143,7 +152,8 @@ class EngineRecorder {
 
 		const limit = this.options.maxSnapshotBytes ?? DEFAULT_MAX_SNAPSHOT_BYTES;
 		const bytes = Math.max(beforeJson.length, afterJson.length);
-		if (bytes > limit) {
+		const more = [beforeJson, afterJson].reduce((sum, json) => sum + (json.length > HOLD_AS_TEXT_BYTES && json !== this.held?.json ? json.length : 0), 0);
+		if (bytes > limit || this.heldBytes + more > MAX_HELD_BYTES) {
 			// Warned rather than thrown: refusing the entry loses one undo step,
 			// where letting the stack grow unbounded loses the session.
 			if (!this.warnedOversize) {
@@ -164,10 +174,20 @@ class EngineRecorder {
 			trackId: TIMELINE_LIST_ID,
 			// Only the create/delete paths read clipData, which these never take.
 			clipData: [] as unknown as ClipHistoryEntry["clipData"],
-			beforeSnapshot: before,
-			afterSnapshot: after,
+			beforeSnapshot: this.hold(before, beforeJson),
+			afterSnapshot: this.hold(after, afterJson),
 			timestamp,
 		});
+	}
+
+	/** What an entry keeps of a state: itself, or its text when it is large. */
+	private hold(state: unknown, json: string): unknown {
+		if (json.length <= HOLD_AS_TEXT_BYTES) return state;
+		if (this.held?.json !== json) {
+			this.held = new HeldState(json);
+			this.heldBytes += json.length;
+		}
+		return this.held;
 	}
 
 	/**
@@ -201,6 +221,13 @@ class EngineRecorder {
 		} finally {
 			this.suppressed = false;
 		}
+		this.resync();
+	}
+
+	/** Another project is open: its history starts empty. */
+	startOver(): void {
+		this.held = null;
+		this.heldBytes = 0;
 		this.resync();
 	}
 
@@ -272,6 +299,6 @@ export class EngineHistoryRecorder {
 
 	/** Re-baseline every engine, after a project load or an out-of-band write. */
 	resyncAll(): void {
-		for (const recorder of this.recorders.values()) recorder.resync();
+		for (const recorder of this.recorders.values()) recorder.startOver();
 	}
 }

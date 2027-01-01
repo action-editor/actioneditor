@@ -12,6 +12,7 @@ import { getEffectsBridge } from "../../bridges/effects-bridge";
 import type { ProjectState, ProjectStoreContext } from "./state";
 import {
   beginPropertySnapshot,
+  commitPendingClipHistory,
   updateClipInPlaceWithoutHistory,
 } from "./clip-history";
 
@@ -58,6 +59,10 @@ export function createEffectsSlice({ set, get }: ProjectStoreContext): Pick<
 
       const effect = effectsBridge.getEffect(clipId, result.effectId);
       if (effect) {
+        // An edit of the clip still waiting to be recorded is the step before this
+        // one. Recorded after it, that step held the effect too, and a redo of both
+        // gave the clip the effect twice.
+        commitPendingClipHistory();
         const { project, actionExecutor } = get();
         const coreEffect = { id: effect.id, type: effect.type, enabled: effect.enabled, params: effect.params };
         const updatedTracks = project.timeline.tracks.map((track) => ({
@@ -164,6 +169,7 @@ export function createEffectsSlice({ set, get }: ProjectStoreContext): Pick<
         return false;
       }
 
+      commitPendingClipHistory();
       const { project, actionExecutor } = get();
       const updatedTracks = project.timeline.tracks.map((track) => ({
         ...track,

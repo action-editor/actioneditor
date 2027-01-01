@@ -153,6 +153,8 @@
 		"previewTag": "· preview",
 		"libraryHint": "Tap an object to preview it, then Use to attach one or more.",
 		"previewMesh": "Preview this mesh",
+		"inUse": "In use",
+		"useModel": "Use {name}",
 		"meshCount": "{count, plural, one {# mesh} other {# meshes}}",
 		"use": "Use",
 		"chooseModels": "Choose 3D models",

@@ -801,7 +801,7 @@ const action = (type: string): Action =>
 		"the clip stack has a cap too; it used to grow without bound",
 	);
 	assert.ok(
-		/clipUndoStack: next\.slice\(next\.length - MAX_CLIP_HISTORY_ENTRIES\)/.test(storeSource),
+		/clipUndoStack: clipUndoStack\.slice\(clipUndoStack\.length - MAX_CLIP_HISTORY_ENTRIES\)/.test(storeSource),
 		"and trims the oldest entries, keeping the most recent",
 	);
 }

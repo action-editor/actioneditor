@@ -11,6 +11,8 @@ import path from "node:path";
 import test from "node:test";
 import { cleanDiskPost, DiskLibrary } from "../lib/desktop/node/library";
 import { deviceQueueRow, isHostedVideoUrl } from "../lib/mcp/tools/queue-add-video";
+import { PIPELINE_BUNDLE_FORMAT, PIPELINE_BUNDLE_VERSION, readPipelineManifest } from "../lib/pipeline/bundle/format";
+import { footageGapsFromSocialMeta } from "../lib/render/gate";
 import { createConnections } from "../workers/gpu-panel/connections.mjs";
 import { sendRouteFor } from "../packages/actioneditor-editor/services/send-post-to-account";
 
@@ -78,6 +80,18 @@ test("a video sent by its row's name keeps it on the board, and out of the post"
 	assert.equal((row.social_meta as { platforms: Array<{ title: string }> }).platforms[0].title, "");
 });
 
+test("a video sent to the account keeps its note about missing footage", () => {
+	const gaps = [{ fromSec: 3, toSec: 6 }];
+	const row = (footageGaps: unknown) => deviceQueueRow({ userId: "u", pipelineId: "p", videoUrl: "https://cdn/x.mp4", title: "T", description: "", hashtags: [], footageGaps });
+	assert.deepEqual(footageGapsFromSocialMeta(row(gaps).social_meta), gaps);
+	assert.deepEqual(footageGapsFromSocialMeta(row([{ fromSec: 6, toSec: 3 }, null, "x"]).social_meta), []);
+	// Both ways there carry it: the signed-in page and the AWS machine, and a pipeline's zip.
+	assert.match(read("packages/actioneditor-editor/services/send-post-to-account.ts"), /footageGaps: post\.footageGaps/);
+	assert.match(read("workers/aws/editor/server.ts"), /footageGaps: Array\.isArray\(copy\.footageGaps\)/);
+	const zip = { format: PIPELINE_BUNDLE_FORMAT, version: PIPELINE_BUNDLE_VERSION, name: "P", generationSettings: {}, files: [], templates: [], posts: [{ dir: "posts/0/", title: "T", createdAt: 1, footageGaps: gaps }] };
+	assert.deepEqual(readPipelineManifest(JSON.stringify(zip)).posts[0].footageGaps, gaps);
+});
+
 test("queue_add_video makes a review row whose copy every network falls back to", () => {
 	const row = deviceQueueRow({
 		userId: "u1",
@@ -99,6 +113,7 @@ test("queue_add_video makes a review row whose copy every network falls back to"
 	assert.equal(meta.platforms[0].title, "T");
 	assert.equal(meta.platforms[0].description, "D");
 	assert.equal(meta.platforms[0].tags.length, 2);
+	assert.equal("render_check" in (row.social_meta as object), false);
 	assert.equal(isHostedVideoUrl("https://cdn/x.mp4"), true);
 	assert.equal(isHostedVideoUrl("http://cdn/x.mp4"), false);
 	assert.equal(isHostedVideoUrl("https://127.0.0.1:9/x.mp4"), false);
@@ -136,7 +151,7 @@ test("the AWS machine sends a video to its account's review queue with the perma
 	);
 	const to = new URL(await c.actionEditorStart("https://1.2.3.4/__ae/connect/actioneditor/callback"));
 	await c.actionEditorFinish(new URLSearchParams({ state: to.searchParams.get("state") || "", code: "c" }));
-	const sent = await c.sendToReview({ filePath: file, name: "v.mp4", type: "video/mp4", title: "T", description: "D", hashtags: ["#a"], durationSec: 15, ratioId: "9:16" });
+	const sent = await c.sendToReview({ filePath: file, name: "v.mp4", type: "video/mp4", title: "T", description: "D", hashtags: ["#a"], durationSec: 15, ratioId: "9:16", footageGaps: [{ fromSec: 3, toSec: 6 }] });
 	assert.equal(sent.queueItemId, "q9");
 	assert.equal(sent.pipelineName, "From my computer");
 	const queued = tools.find((t) => t.name === "queue_add_video");
@@ -147,6 +162,7 @@ test("the AWS machine sends a video to its account's review queue with the perma
 		hashtags: ["#a"],
 		durationSec: 15,
 		ratioId: "9:16",
+		footageGaps: [{ fromSec: 3, toSec: 6 }],
 	});
 });
 

@@ -1065,7 +1065,12 @@
 		"stillBuilding": "Este anuncio todavía se está creando.",
 		"loadFailed": "No se pudo cargar este anuncio. Actualiza la página e inténtalo de nuevo.",
 		"loading": "Cargando recorrido…",
-		"capturePointer": "Haz clic en la vista para capturar el puntero"
+		"capturePointer": "Haz clic en la vista para capturar el puntero",
+		"dragToLook": "Arrastra para mirar alrededor",
+		"walkForward": "Avanzar",
+		"walkBack": "Retroceder",
+		"walkLeft": "Paso a la izquierda",
+		"walkRight": "Paso a la derecha"
 	},
 	"connectOwn": {
 		"tabTitle": "Conecta tus cuentas sociales",

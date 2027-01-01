@@ -750,9 +750,15 @@ export function watchClipHistory(): void {
       // here rather than at each of the two dozen push sites. The replacement
       // keeps the length, so the guard above ends the second notification.
       const openGroup = actionHistory.getCurrentGroupId();
-      if (openGroup && clipTop && !clipTop.groupId) {
+      const stamped = openGroup && clipTop && !clipTop.groupId ? { ...clipTop, groupId: openGroup } : clipTop;
+      // An edit is recorded a moment after it was made, and one made since may be
+      // on the stack before it. Undo goes back by time, so it takes its own place:
+      // a pin moved before its clip was undone after it, and the clip stayed moved.
+      let at = next.length - 1;
+      while (at > 0 && next[at - 1].timestamp > stamped.timestamp) at--;
+      if (stamped !== clipTop || at < next.length - 1) {
         useProjectStore.setState({
-          clipUndoStack: [...next.slice(0, -1), { ...clipTop, groupId: openGroup }],
+          clipUndoStack: [...next.slice(0, at), stamped, ...next.slice(at, -1)],
         });
       }
       const actionTop = actionHistory.peekRedo();
@@ -762,9 +768,11 @@ export function watchClipHistory(): void {
 
       // Trimming shortens the stack, so the guard above ends the second round of
       // notifications rather than letting this recurse.
-      if (next.length > MAX_CLIP_HISTORY_ENTRIES) {
+      // The stack as it is now, with the step in its own place and in its group.
+      const { clipUndoStack } = useProjectStore.getState();
+      if (clipUndoStack.length > MAX_CLIP_HISTORY_ENTRIES) {
         useProjectStore.setState({
-          clipUndoStack: next.slice(next.length - MAX_CLIP_HISTORY_ENTRIES),
+          clipUndoStack: clipUndoStack.slice(clipUndoStack.length - MAX_CLIP_HISTORY_ENTRIES),
         });
       }
     },

@@ -65,7 +65,7 @@ export async function sendPostToAccount(
 /** An MP4 and its copy into the account's review queue, with no post on this device behind it (a pipeline zip's). */
 export async function sendVideoToAccount(
 	blob: Blob,
-	post: Pick<LocalPost, "title" | "description" | "hashtags" | "durationSec" | "ratioId">,
+	post: Pick<LocalPost, "title" | "description" | "hashtags" | "durationSec" | "ratioId" | "footageGaps">,
 	opts: { guest: boolean; pipelineId?: string | null },
 ): Promise<SentToAccount> {
 	const route = currentSendRoute(opts.guest);
@@ -77,6 +77,7 @@ export async function sendVideoToAccount(
 		hashtags: post.hashtags,
 		...(post.durationSec ? { durationSec: post.durationSec } : {}),
 		...(post.ratioId ? { ratioId: post.ratioId } : {}),
+		...(post.footageGaps?.length ? { footageGaps: post.footageGaps } : {}),
 		...(opts.pipelineId ? { pipelineId: opts.pipelineId } : {}),
 	};
 

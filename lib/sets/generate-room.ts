@@ -299,6 +299,8 @@ export async function attachSetRoomFromTab(opts: {
 	roomId: string;
 	glbUrl: unknown;
 	photos: unknown;
+	/** The room's photos as `op: "tab"` gave them. */
+	startedWith?: unknown;
 }): Promise<{ glbUrl: string }> {
 	const room = opts.set.rooms.find((r) => r.id === opts.roomId);
 	if (!room) throw new SetAccessError("Room not found", 404);
@@ -315,7 +317,7 @@ export async function attachSetRoomFromTab(opts: {
 		set: opts.set,
 		roomId: room.id,
 		glbUrl,
-		photos: mergeFilledPhotos(room.photos, walls),
+		photos: mergeFilledPhotos(room.photos, walls, opts.startedWith),
 		generating: opts.set.generating_room_ids,
 	});
 	return { glbUrl };

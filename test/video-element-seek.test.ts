@@ -153,6 +153,8 @@ test("a seek aims just inside the frame, and never past the end of the file", ()
 	assert.equal(seekMoment(2, 10), 2 + INSIDE_FRAME_S);
 	assert.equal(seekMoment(10, 10), 10);
 	assert.equal(seekMoment(9.999, 10), 10);
+	// A clip that goes on after its file has ended holds the last picture: a browser stops at the end.
+	assert.equal(seekMoment(12, 10), 10);
 	// A file that has not reported its length yet.
 	assert.equal(seekMoment(2, Number.NaN), 2 + INSIDE_FRAME_S);
 });

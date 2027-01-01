@@ -153,6 +153,8 @@
 		"previewTag": "· 预览",
 		"libraryHint": "点按对象进行预览，然后点“使用”附加一个或多个。",
 		"previewMesh": "预览此网格",
+		"inUse": "使用中",
+		"useModel": "使用 {name}",
 		"meshCount": "{count, plural, other {# 个网格}}",
 		"use": "使用",
 		"chooseModels": "选择 3D 模型",

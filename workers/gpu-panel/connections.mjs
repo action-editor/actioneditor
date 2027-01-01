@@ -287,7 +287,7 @@ export function createConnections(dir, opts = {}) {
 	 * with its copy, so the account's posting and auto-posting take over
 	 * (through our shared HighLevel or the owner's own). Uploads it as
 	 * saveFile("actioneditor") does, then queue_add_video.
-	 * @param {{ filePath: string, name: string, type: string, title: string, description: string, hashtags: string[], durationSec?: number, ratioId?: string, pipelineId?: string }} input
+	 * @param {{ filePath: string, name: string, type: string, title: string, description: string, hashtags: string[], durationSec?: number, ratioId?: string, pipelineId?: string, footageGaps?: unknown[] }} input
 	 * @returns {Promise<{ queueItemId: string, pipelineId: string, pipelineName: string, reviewUrl: string }>}
 	 */
 	async function sendToReview(input) {
@@ -301,6 +301,7 @@ export function createConnections(dir, opts = {}) {
 			...(input.durationSec ? { durationSec: input.durationSec } : {}),
 			...(input.ratioId ? { ratioId: input.ratioId } : {}),
 			...(input.pipelineId ? { pipelineId: input.pipelineId } : {}),
+			...(input.footageGaps?.length ? { footageGaps: input.footageGaps } : {}),
 		});
 		const queueItemId = added?.item?.id;
 		if (!queueItemId) throw new Error("Action Editor did not add the video to the review queue.");

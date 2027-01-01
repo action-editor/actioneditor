@@ -153,6 +153,8 @@
 		"previewTag": "· プレビュー",
 		"libraryHint": "オブジェクトをタップしてプレビューし、「使用」で1つ以上を添付します。",
 		"previewMesh": "このメッシュをプレビュー",
+		"inUse": "使用中",
+		"useModel": "{name} を使う",
 		"meshCount": "{count, plural, other {# 個のメッシュ}}",
 		"use": "使用",
 		"chooseModels": "3Dモデルを選択",

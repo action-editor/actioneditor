@@ -261,9 +261,13 @@ export function qcExpectationsFromSocialMeta(meta: unknown): RenderExpectations 
 
 /** Where a review item's video has no footage: generate recorded it (`social_meta.render_check.footageGaps`). */
 export function footageGapsFromSocialMeta(meta: unknown): FootageGap[] {
-	const raw = (meta as { render_check?: { footageGaps?: unknown } } | null | undefined)?.render_check?.footageGaps;
+	return readFootageGaps((meta as { render_check?: { footageGaps?: unknown } } | null | undefined)?.render_check?.footageGaps);
+}
+
+/** The stretches in a list from outside: the ones that are stretches, 20 at most. */
+export function readFootageGaps(raw: unknown): FootageGap[] {
 	if (!Array.isArray(raw)) return [];
-	return raw.flatMap((g) => {
+	return raw.slice(0, 20).flatMap((g) => {
 		const fromSec = Number(g?.fromSec);
 		const toSec = Number(g?.toSec);
 		return Number.isFinite(fromSec) && Number.isFinite(toSec) && toSec > fromSec ? [{ fromSec, toSec }] : [];

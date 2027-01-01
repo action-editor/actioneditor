@@ -1065,7 +1065,12 @@
 		"stillBuilding": "This listing is still being built.",
 		"loadFailed": "This listing could not be loaded. Refresh and try again.",
 		"loading": "Loading tour…",
-		"capturePointer": "Click the view to capture the pointer"
+		"capturePointer": "Click the view to capture the pointer",
+		"dragToLook": "Drag to look around",
+		"walkForward": "Walk forward",
+		"walkBack": "Walk back",
+		"walkLeft": "Step left",
+		"walkRight": "Step right"
 	},
 	"connectOwn": {
 		"tabTitle": "Connect your social accounts",

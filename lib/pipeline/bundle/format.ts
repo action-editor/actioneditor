@@ -18,7 +18,9 @@
  * here without a zip at all.
  */
 
+import type { FootageGap } from "@/lib/clip/timing";
 import { LOCAL_MEDIA_SCHEME } from "@/lib/editor/session";
+import { readFootageGaps } from "@/lib/render/gate";
 
 export const PIPELINE_BUNDLE_FORMAT = "actioneditor.pipeline-bundle";
 export const PIPELINE_BUNDLE_VERSION = 1;
@@ -70,6 +72,8 @@ export interface PipelineBundlePost {
 	durationSec?: number;
 	width?: number;
 	height?: number;
+	/** Where the video has no footage. */
+	footageGaps?: FootageGap[];
 	createdAt: number;
 }
 
@@ -198,6 +202,7 @@ function readBundlePost(raw: unknown): PipelineBundlePost | null {
 		...(num(p.durationSec) ? { durationSec: num(p.durationSec) } : {}),
 		...(num(p.width) ? { width: num(p.width) } : {}),
 		...(num(p.height) ? { height: num(p.height) } : {}),
+		...(readFootageGaps(p.footageGaps).length ? { footageGaps: readFootageGaps(p.footageGaps) } : {}),
 		createdAt: num(p.createdAt) ?? 0,
 	};
 }

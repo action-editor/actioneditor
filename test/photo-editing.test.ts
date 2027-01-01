@@ -25,6 +25,7 @@ import {
   type PhotoProject,
 } from "../packages/actioneditor-core/src/photo/types";
 import { photoContentIdsIn } from "../packages/actioneditor-editor/services/media-orphan-sweep";
+import { HeldState } from "../packages/actioneditor-editor/stores/engine-history";
 import { readSource } from "./helpers/read-source";
 
 const here = dirname(fileURLToPath(import.meta.url));
@@ -147,6 +148,9 @@ test("the sweep's walk reaches ids nested inside a history entry", () => {
     ]),
     ["old-pixels", "new-pixels"],
   );
+  // A large snapshot is held as its text.
+  const held = new HeldState('[{"layers":[{"contentMediaId":"held-pixels"}]}]');
+  assert.deepEqual(photoContentIdsIn([{ beforeSnapshot: held }]), ["held-pixels"]);
   assert.deepEqual(photoContentIdsIn(null), []);
 
   let deep: Record<string, unknown> = { contentMediaId: "too-deep" };

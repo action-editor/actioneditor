@@ -239,7 +239,7 @@ export interface MachineSaveTo {
 	sendToReview?(
 		blob: Blob,
 		name: string,
-		copy: { title: string; description: string; hashtags: string[]; durationSec?: number; ratioId?: string; pipelineId?: string },
+		copy: { title: string; description: string; hashtags: string[]; durationSec?: number; ratioId?: string; pipelineId?: string; footageGaps?: { fromSec: number; toSec: number }[] },
 	): Promise<{ ok: true; queueItemId: string; pipelineId: string; pipelineName: string; reviewUrl: string } | { ok: false; error: string }>;
 	/** The machine's settings page, where connections are made. */
 	settingsUrl: string;

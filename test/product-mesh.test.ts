@@ -511,6 +511,49 @@ print(json.dumps(dict(
 )))
 `;
 
+/** Cups and a basket with an opening, and a box with printed panels in the backdrop's colour: what stays of the openings, and what is lost of the product. */
+const OPENING_CHECK = `
+import importlib.util, json, sys
+import numpy as np
+from scipy import ndimage
+spec = importlib.util.spec_from_file_location("trellis_v1", sys.argv[1])
+T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
+N = 512
+y, x = np.mgrid[0:N, 0:N].astype(np.float32)
+def box(x0, y0, x1, y1): return (x > x0) & (x < x1) & (y > y0) & (y < y1)
+def cut(solid, colour, back, print_=None, shade=.12):
+    rgb = np.ones((N, N, 3)) * back
+    rgb[solid] = (np.array(colour) * (.8 + .3 * np.clip((220 - x) / 300, -.5, .5))[..., None])[solid]
+    if print_ is not None: rgb[print_] = (back * (1 - shade * np.clip((x - 150) / 250, 0, 1)))[print_][:, None]
+    rgb = ndimage.gaussian_filter(rgb, (.8, .8, 0)) + np.random.default_rng(1).normal(0, .003, rgb.shape)
+    rgb = np.clip(rgb, 0, 1).astype(np.float32)
+    kept = T.without_shadow(rgb, T.backdrop_mask(rgb)) > .5
+    whole = solid | print_ if print_ is not None else solid
+    opening = ndimage.binary_erosion(ndimage.binary_fill_holes(whole) & ~whole, iterations=3)
+    lost = ndimage.binary_erosion(whole, iterations=3) & ~kept
+    return [round(float(kept[opening].mean()), 4) if opening.any() else 0, round(float(lost.sum() / whole.sum()), 4)]
+r = np.hypot((x - 310) / 75, (y - 260) / 80); a = np.hypot((x - 256) / 90, (y - 190) / 110)
+ring = np.hypot(x - 345, y - 230)
+mug = box(130, 150, 310, 380) | ((ring < 58) & (ring > 38))
+cup = box(130, 150, 310, 380) | ((r < 1) & (r > .62) & (x >= 305))
+basket = box(120, 190, 392, 380) | ((a < 1) & (a > .82) & (y <= 192))
+pack = box(130, 110, 380, 400)
+bottle = box(170, 60, 342, 460)
+out = {}
+for name, back in dict(grey=.83, white=.97, blank=1.0).items():
+    out["cup, " + name] = cut(cup, (.7, .1, .1), back)
+    out["black cup, " + name] = cut(cup, (.06, .06, .06), back)
+    out["mug, " + name] = cut(mug, (.06, .06, .06), back)
+    out["basket, " + name] = cut(basket, (.45, .28, .12), back)
+    for label, where in dict(panel=box(180, 180, 330, 330), frame=box(148, 128, 362, 382), side=box(145, 150, 365, 260)).items():
+        out[label + ", " + name] = cut(pack, (.1, .3, .7), back, where)
+    # Labels as light as the backdrop, on something as narrow as a bottle.
+    for shade in (0, .02, .05):
+        for label, where in dict(wide=box(180, 200, 332, 320), middle=box(200, 200, 312, 330), foot=box(185, 300, 327, 448), corner=box(210, 66, 336, 200)).items():
+            out[f"{label} label {shade}, {name}"] = cut(bottle, (.1, .3, .2), back, where, shade)
+print(json.dumps(out))
+`;
+
 const NODES = "workers/ai-image-video/comfy/custom_nodes/openreel_locked";
 
 /** What the check prints about the cutout's code, or nothing where no Python here has numpy and scipy. */
@@ -537,6 +580,13 @@ test("the shaded floor at a product's foot is not cut out with it, and its legs,
 		assert.ok(floor < (product === "duck" ? 0.03 : 0.005), `${product}: ${floor} of floor left`);
 		assert.ok(lost < 0.004, `${product}: ${lost} of it lost`);
 	}
+});
+
+test("the opening of a handle is not cut out with the product, and a label in the backdrop's colour stays", async (t) => {
+	assert.equal(read(`${NODES}/trellis_v1.py`), read("workers/zerogpu-studio/mesh/openreel_locked/trellis_v1.py"));
+	const cut = await askPython<Record<string, [number, number]>>(OPENING_CHECK);
+	if (!cut) return t.skip("no Python with numpy and scipy here");
+	for (const [product, [opening, lost]] of Object.entries(cut)) assert.ok(opening < 0.02 && lost < 0.002, `${product}: ${opening} of the opening kept, ${lost} of it lost`);
 });
 
 test("a product's shadow is not cut out with it, and a white or grey product keeps its cutout", async (t) => {

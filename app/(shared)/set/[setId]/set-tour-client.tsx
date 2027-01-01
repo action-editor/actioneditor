@@ -11,6 +11,13 @@ import {
 	tourFaceSpecs,
 	tourUvTransform,
 } from "@/lib/sets/tour-mesh";
+import {
+	type Look,
+	lookWithFinger,
+	lookWithMouse,
+	walkerCamera,
+	walkStep,
+} from "@/lib/sets/tour-walk";
 import { EYE_HEIGHT, type SetRoom } from "@/lib/sets/types";
 
 type TourPayload = {
@@ -26,7 +33,13 @@ type TourPayload = {
 
 const SPEED = 2.4;
 const SPRINT = 4.2;
-const LOOK = 0.0022;
+/** The phone's walking buttons; `z` 1 is ahead, `x` 1 is to the right. */
+const WALK_BUTTONS = [
+	{ arrow: "←", label: "walkLeft", x: -1, z: 0 },
+	{ arrow: "↑", label: "walkForward", x: 0, z: 1 },
+	{ arrow: "↓", label: "walkBack", x: 0, z: -1 },
+	{ arrow: "→", label: "walkRight", x: 1, z: 0 },
+] as const;
 
 function loadTexture(loader: THREE.TextureLoader, url: string): Promise<THREE.Texture | null> {
 	return new Promise((resolve) => {
@@ -181,6 +194,9 @@ export function SetTourClient({ setId }: { setId: string }) {
 	const [hint, setHint] = useState<"hintDefault" | "hintWalker" | "hintFirstPerson">("hintDefault");
 	const [locked, setLocked] = useState(false);
 	const stickRef = useRef({ x: 0, z: 0 });
+	const stopWalking = () => {
+		stickRef.current = { x: 0, z: 0 };
+	};
 
 	useEffect(() => {
 		const mount = mountRef.current;
@@ -191,7 +207,7 @@ export function SetTourClient({ setId }: { setId: string }) {
 		let resize: ResizeObserver | null = null;
 
 		const keys = { w: false, a: false, s: false, d: false, shift: false, e: false };
-		const look = { yaw: 0, pitch: 0 };
+		const look: Look = { yaw: 0, pitch: 0 };
 		let room: SetRoom | null = null;
 		let rooms: SetRoom[] = [];
 		const roomRoots = new Map<string, THREE.Object3D>();
@@ -332,18 +348,35 @@ export function SetTourClient({ setId }: { setId: string }) {
 			};
 
 			const canvas = renderer.domElement;
+			// A finger cannot capture the pointer: it drags the view instead.
+			canvas.style.touchAction = "none";
+			let drag: { id: number; x: number; y: number } | null = null;
+			let lastPointer = "mouse";
+			canvas.addEventListener("pointerdown", (e) => {
+				lastPointer = e.pointerType;
+				if (e.pointerType === "mouse" || drag) return;
+				drag = { id: e.pointerId, x: e.clientX, y: e.clientY };
+				canvas.setPointerCapture(e.pointerId);
+			});
+			canvas.addEventListener("pointermove", (e) => {
+				if (!drag || e.pointerId !== drag.id) return;
+				Object.assign(look, lookWithFinger(look, e.clientX - drag.x, e.clientY - drag.y));
+				drag = { id: drag.id, x: e.clientX, y: e.clientY };
+			});
+			const endDrag = (e: PointerEvent) => {
+				if (drag?.id === e.pointerId) drag = null;
+			};
+			canvas.addEventListener("pointerup", endDrag);
+			canvas.addEventListener("pointercancel", endDrag);
 			canvas.addEventListener("click", () => {
-				void canvas.requestPointerLock();
+				if (lastPointer !== "mouse") return;
+				void canvas.requestPointerLock?.();
 			});
 			const onLock = () => setLocked(document.pointerLockElement === canvas);
 			document.addEventListener("pointerlockchange", onLock);
 			canvas.addEventListener("mousemove", (e) => {
 				if (document.pointerLockElement !== canvas) return;
-				look.yaw -= e.movementX * LOOK;
-				look.pitch = Math.max(
-					-1.2,
-					Math.min(1.2, look.pitch - e.movementY * LOOK),
-				);
+				Object.assign(look, lookWithMouse(look, e.movementX, e.movementY));
 			});
 
 			const onDown = (e: KeyboardEvent) => onKey(e, true);
@@ -359,12 +392,11 @@ export function SetTourClient({ setId }: { setId: string }) {
 				const speed = (keys.shift ? SPRINT : SPEED) * dt;
 				const forward = (keys.w ? 1 : 0) - (keys.s ? 1 : 0) + stickRef.current.z;
 				const strafe = (keys.d ? 1 : 0) - (keys.a ? 1 : 0) + stickRef.current.x;
-				const fx = Math.sin(look.yaw);
-				const fz = Math.cos(look.yaw);
+				const step = walkStep(look.yaw, forward, strafe);
 				const next = {
-					x: pos.x + (fx * forward + Math.cos(look.yaw) * strafe) * speed,
+					x: pos.x + step.x * speed,
 					y: pos.y,
-					z: pos.z + (fz * forward + -Math.sin(look.yaw) * strafe) * speed,
+					z: pos.z + step.z * speed,
 				};
 				const resolved = resolveMove(room, { x: pos.x, y: pos.y - EYE_HEIGHT, z: pos.z }, {
 					x: next.x,
@@ -390,11 +422,8 @@ export function SetTourClient({ setId }: { setId: string }) {
 				if (third) {
 					third.position.set(pos.x, resolved.y, pos.z);
 					third.rotation.y = look.yaw + Math.PI;
-					camera.position.set(
-						pos.x - Math.sin(look.yaw) * 2.2,
-						pos.y + 0.35,
-						pos.z - Math.cos(look.yaw) * 2.2,
-					);
+					const behind = walkerCamera(pos, look.yaw);
+					camera.position.set(behind.x, pos.y + 0.35, behind.z);
 					camera.lookAt(pos.x, pos.y, pos.z);
 				} else {
 					camera.position.copy(pos);
@@ -468,49 +497,28 @@ export function SetTourClient({ setId }: { setId: string }) {
 
 				</p>
 			) : null}
-			<div className="absolute left-3 bottom-3 text-11px text-white/80 bg-black/50 rounded-md px-2 py-1">
-				{locked ? t(hint) : t("capturePointer")}
+			<div className="absolute left-3 bottom-20 md:bottom-3 text-11px text-white/80 bg-black/50 rounded-md px-2 py-1">
+				<span className="pointer-coarse:hidden">{locked ? t(hint) : t("capturePointer")}</span>
+				<span className="hidden pointer-coarse:inline">{t("dragToLook")}</span>
 			</div>
 			<div className="absolute right-3 bottom-3 md:hidden flex gap-2">
-				<button
-					type="button"
-					className="w-14 h-14 rounded-full bg-white/15 text-white"
-					onPointerDown={() => {
-						stickRef.current = { x: 0, z: 1 };
-					}}
-					onPointerUp={() => {
-						stickRef.current = { x: 0, z: 0 };
-					}}
-					onPointerLeave={() => {
-						stickRef.current = { x: 0, z: 0 };
-					}}
-				>
-					↑
-				</button>
-				<button
-					type="button"
-					className="w-14 h-14 rounded-full bg-white/15 text-white"
-					onPointerDown={() => {
-						stickRef.current = { x: -1, z: 0 };
-					}}
-					onPointerUp={() => {
-						stickRef.current = { x: 0, z: 0 };
-					}}
-				>
-					←
-				</button>
-				<button
-					type="button"
-					className="w-14 h-14 rounded-full bg-white/15 text-white"
-					onPointerDown={() => {
-						stickRef.current = { x: 1, z: 0 };
-					}}
-					onPointerUp={() => {
-						stickRef.current = { x: 0, z: 0 };
-					}}
-				>
-					→
-				</button>
+				{WALK_BUTTONS.map((b) => (
+					<button
+						key={b.arrow}
+						type="button"
+						aria-label={t(b.label)}
+						className="w-14 h-14 rounded-full bg-white/15 text-white select-none touch-none"
+						onPointerDown={() => {
+							stickRef.current = { x: b.x, z: b.z };
+						}}
+						onPointerUp={stopWalking}
+						onPointerLeave={stopWalking}
+						onPointerCancel={stopWalking}
+						onContextMenu={(e) => e.preventDefault()}
+					>
+						{b.arrow}
+					</button>
+				))}
 			</div>
 		</div>
 	);

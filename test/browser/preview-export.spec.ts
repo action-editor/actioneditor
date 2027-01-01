@@ -68,7 +68,8 @@ async function open(page: Page, width = 540, height = 960) {
 		graphic: (spec: Parameters<Api["graphic"]>[0], keys?: Parameters<Api["graphic"]>[1]) =>
 			page.evaluate(([s, k]) => window.__same.graphic(s, k), [spec, keys] as const),
 		particles: (config: Parameters<Api["particles"]>[0]) => page.evaluate((c) => window.__same.particles(c), config),
-		caption: (text: string) => page.evaluate((c) => window.__same.caption(c), text),
+		adjustment: (from?: number) => page.evaluate((t) => window.__same.adjustment(t), from),
+		caption: (text: string, padding?: number) => page.evaluate(([c, p]) => window.__same.caption(c, p), [text, padding] as const),
 		pixel: (x: number, y: number) => page.evaluate(([a, b]) => window.__same.pixel(a, b), [x, y] as const),
 		drawn: () => page.evaluate(() => window.__same.drawn()),
 		detail: (time: number) => page.evaluate((t) => window.__same.detail(t), time),
@@ -342,6 +343,65 @@ test("what lies over a rounded card plays whole where it reaches beyond the card
 	await graphic({ kind: "text", text: "Wider than its card", with: { transform: { ...card, scale: { x: 1, y: 1 } } } });
 	await same([1]);
 	await samePlaying(1);
+});
+
+test("every kind of shape is drawn as it is exported", async ({ page }) => {
+	const { graphic, same } = await open(page, 960, 540);
+	const at = (x: number, y: number) => ({ position: { x, y }, scale: { x: 2, y: 2 }, rotation: 20 }) as never;
+	await graphic({ kind: "shape", shape: "arrow", with: { transform: at(0.2, 0.25) } });
+	await graphic({ kind: "shape", shape: "star", with: { transform: at(0.5, 0.25) } });
+	await graphic({ kind: "shape", shape: "polygon", with: { transform: at(0.8, 0.25), points: [{ x: 0.5, y: 0 }, { x: 1, y: 0.4 }, { x: 0.8, y: 1 }, { x: 0.2, y: 1 }, { x: 0, y: 0.4 }] } });
+	const gradient = { type: "linear", angle: 0, stops: [{ offset: 0, color: "#ff0000" }, { offset: 1, color: "#0000ff" }] };
+	await graphic({ kind: "shape", with: { transform: at(0.2, 0.75), style: { fill: { type: "gradient", gradient, opacity: 1 }, stroke: { color: "#ffffff", width: 0, opacity: 1 } } as never } });
+	await graphic({ kind: "shape", shape: "triangle", with: { transform: at(0.5, 0.75), style: { fill: { type: "solid", color: "#20a060", opacity: 0.5 }, stroke: { color: "#ffffff", width: 4, opacity: 1 } } as never } });
+	await graphic({ kind: "shape", shape: "circle", with: { transform: at(0.8, 0.75) } });
+	await same([1]);
+});
+
+test("a caption's box is as high as it is exported, whatever its margin", async ({ page }) => {
+	const { media, caption, same } = await open(page);
+	await media(BACKDROP);
+	for (const padding of [0, 12, 40]) {
+		await caption("In a box", padding);
+		await same([1]);
+	}
+});
+
+test("an adjustment layer changes the picture while it plays too", async ({ page }) => {
+	const { media, adjustment, same, samePlaying, pixel } = await open(page);
+	await media({ kind: "footage", size: [540, 960] });
+	await same([1]);
+	// The yellow mark turns grey.
+	const blueOff = async () => { const [r, , b] = await pixel(360, 300); return r - b; };
+	expect(await blueOff()).toBeGreaterThan(150);
+	await adjustment();
+	await same([2]);
+	expect(await blueOff(), "the layer changes the picture").toBeLessThan(30);
+	// Each picture made for it is as large as the canvas: none may be left open.
+	await page.evaluate(() => {
+		const count = { made: 0, closed: 0 };
+		const make = window.createImageBitmap;
+		const close = ImageBitmap.prototype.close;
+		Object.assign(window, { __pictures: count });
+		window.createImageBitmap = (async (...args: Parameters<typeof make>) => {
+			count.made++;
+			return make(...args);
+		}) as typeof make;
+		ImageBitmap.prototype.close = function () {
+			if (this.width) count.closed++;
+			close.call(this);
+		};
+	});
+	await samePlaying(1);
+	const { made, closed } = await page.evaluate(() => (window as unknown as { __pictures: { made: number; closed: number } }).__pictures);
+	expect(made, "pictures made while playing").toBeGreaterThan(10);
+	expect(made - closed, "pictures left open").toBeLessThan(10);
+});
+
+test("a clip that goes on after its file has ended holds the last picture", async ({ page }) => {
+	const { media, same } = await open(page);
+	await media({ kind: "footage", size: [540, 960], clip: { inPoint: 5, outPoint: 13 } });
+	await same([1, 4, 6]);
 });
 
 test("an outline is as wide on a canvas of any size", async ({ page }) => {

@@ -23,6 +23,7 @@
  */
 
 import type { MediaRecord } from "@actioneditor/core";
+import { HeldState } from "../stores/engine-history";
 
 export interface OrphanSweepInput {
 	/** Media the project currently lists. */
@@ -104,6 +105,8 @@ export function collectRecoverableMediaIds(
  */
 export function photoContentIdsIn(value: unknown, depth = 0): string[] {
 	if (depth > 8 || value == null || typeof value !== "object") return [];
+	// A large state is held as its text.
+	if (value instanceof HeldState) return photoContentIdsIn(JSON.parse(value.json), depth + 1);
 	if (Array.isArray(value)) {
 		return value.flatMap((item) => photoContentIdsIn(item, depth + 1));
 	}

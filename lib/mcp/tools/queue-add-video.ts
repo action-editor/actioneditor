@@ -14,6 +14,7 @@ import { resolvePipelineQueueActor, PipelineAccessError } from "@/lib/pipeline/a
 import { contentTitle, normalizeTagList } from "@/lib/social/copy-text";
 import { writeCopy } from "@/lib/posting/copy";
 import type { QueuePostKind } from "@/lib/posting/post-kind";
+import { readFootageGaps } from "@/lib/render/gate";
 import { type McpToolContext, type ToolDef, McpToolError, optString, reqString } from "../types";
 
 /** The pipeline videos from a machine land in when none is named. */
@@ -30,7 +31,9 @@ export function deviceQueueRow(opts: {
 	durationSec?: number;
 	ratioId?: string;
 	sourceName?: string;
+	footageGaps?: unknown;
 }): Record<string, unknown> {
+	const gaps = readFootageGaps(opts.footageGaps);
 	const tags = normalizeTagList([...opts.hashtags]);
 	return {
 		user_id: opts.userId,
@@ -47,6 +50,7 @@ export function deviceQueueRow(opts: {
 			source: "device",
 			platforms: [{ platform: "all", title: contentTitle(opts.title), description: opts.description, tags }],
 			...(opts.ratioId ? { reframe_ratio: opts.ratioId } : {}),
+			...(gaps.length ? { render_check: { footageGaps: gaps } } : {}),
 		},
 		selected_account_ids: [],
 		pipeline_id: opts.pipelineId,
@@ -166,6 +170,11 @@ export const queueAddVideoTools: ToolDef[] = [
 				pipelineId: { type: "string", description: "Optional: the pipeline whose review queue it joins. Editor access needed." },
 				durationSec: { type: "number" },
 				ratioId: { type: "string", description: "e.g. 9:16" },
+				footageGaps: {
+					type: "array",
+					items: { type: "object", properties: { fromSec: { type: "number" }, toSec: { type: "number" } }, required: ["fromSec", "toSec"] },
+					description: "Where the video has no footage; its card says so.",
+				},
 			},
 			required: ["videoUrl"],
 		},
@@ -198,7 +207,7 @@ export const queueAddVideoTools: ToolDef[] = [
 			const { data: item, error } = await ctx.supabase
 				.from("pipeline_queue")
 				.insert(
-					deviceQueueRow({ userId, pipelineId, videoUrl, title, description, hashtags, durationSec, ratioId }),
+					deviceQueueRow({ userId, pipelineId, videoUrl, title, description, hashtags, durationSec, ratioId, footageGaps: args.footageGaps }),
 				)
 				.select("id, status, pipeline_id")
 				.single();

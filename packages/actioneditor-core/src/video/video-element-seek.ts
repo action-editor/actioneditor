@@ -62,11 +62,13 @@ export const INSIDE_FRAME_S = 0.002;
 
 /**
  * The moment to seek to for the picture at `time`: just inside the frame, and
- * never past the end of the file.
+ * never past the end of the file. A clip that goes on after its file has ended
+ * holds the last picture, as the other decoders do: a browser stops at the end,
+ * which then counted as the wrong moment, and the frame came out black.
  */
 export function seekMoment(time: number, duration: number): number {
   const inside = time + INSIDE_FRAME_S;
-  return Number.isFinite(duration) && duration > 0 ? Math.min(inside, Math.max(time, duration)) : inside;
+  return Number.isFinite(duration) && duration > 0 ? Math.min(inside, duration) : inside;
 }
 
 export const DEFAULT_SEEK_TIMINGS: VideoSeekTimings = {

@@ -33,6 +33,7 @@
  * can load no image from another site; into an account they are uploaded.
  */
 
+import type { FootageGap } from "@/lib/clip/timing";
 import { isLocalTemplateId } from "@/lib/editor/session";
 import {
 	brandImagePath,
@@ -126,6 +127,7 @@ export interface TransferPost {
 	durationSec?: number;
 	width?: number;
 	height?: number;
+	footageGaps?: FootageGap[];
 	createdAt: number;
 	/** The MP4, when it can be read. */
 	video: () => Promise<Blob | null>;
@@ -288,6 +290,7 @@ async function devicePosts(pipelineId: string): Promise<TransferPost[]> {
 			...(p.durationSec ? { durationSec: p.durationSec } : {}),
 			...(p.width ? { width: p.width } : {}),
 			...(p.height ? { height: p.height } : {}),
+			...(p.footageGaps?.length ? { footageGaps: p.footageGaps } : {}),
 			createdAt: p.createdAt,
 			video: async () => {
 				if (p.video) return p.video;

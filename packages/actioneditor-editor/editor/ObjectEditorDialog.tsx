@@ -535,7 +535,7 @@ export function ObjectEditorDialog({
 					<p className="text-11px text-text-secondary mb-1">{t("modelsHeading")}</p>
 					{models.length > 0 ? (
 						<ul className="mb-1.5 rounded-lg border border-border divide-y divide-border bg-background-secondary">
-							{models.map((m) => (
+							{models.map((m, i) => (
 								<li key={m.url} className="flex items-center gap-2 px-2 py-1.5">
 									<button
 										type="button"
@@ -547,6 +547,22 @@ export function ObjectEditorDialog({
 											<span className="ml-1 text-10px text-text-muted">{t("previewTag")}</span>
 										) : null}
 									</button>
+									{/* The object uses the first one (mergeObjectMedia). */}
+									{models.length < 2 ? null : i === 0 ? (
+										<span className="shrink-0 px-1.5 text-10px text-text-muted">{t("inUse")}</span>
+									) : (
+										<button
+											type="button"
+											aria-label={t("useModel", { name: m.name || t("model") })}
+											onClick={() => {
+												setModels((prev) => [m, ...prev.filter((x) => x.url !== m.url)]);
+												setPreviewUrl(m.url);
+											}}
+											className="shrink-0 rounded px-1.5 py-0.5 text-10px text-primary"
+										>
+											{t("use")}
+										</button>
+									)}
 									<button
 										type="button"
 										title={t("remove")}

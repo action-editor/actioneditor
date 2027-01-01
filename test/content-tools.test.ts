@@ -346,11 +346,11 @@ const CANVAS = { width: 1080, height: 1920 };
 
 	// editor_add_shape covers every shape the renderer can draw, so the tool and
 	// the engine can't disagree about what exists.
-	const renderer = read("packages/actioneditor-core/src/graphics/graphics-engine.ts");
+	const renderer = read("packages/actioneditor-core/src/graphics/shape-draw.ts");
 	for (const shape of enumOf("editor_add_shape", "shape")) {
 		assert.ok(
 			renderer.includes(`case "${shape}":`),
-			`editor_add_shape offers "${shape}" but renderShape cannot draw it`,
+			`editor_add_shape offers "${shape}" but drawShape cannot draw it`,
 		);
 	}
 

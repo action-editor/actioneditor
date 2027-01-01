@@ -3,6 +3,8 @@
  * to/from the EDIT_HISTORY merge field for cross-session persistence.
  */
 
+import { historyTimeAfter } from "@actioneditor/core";
+import { HeldState } from "./engine-history";
 import type { ClipHistoryEntry } from "./project/types";
 
 /** Merge field key used to store serialized edit history. */
@@ -108,11 +110,13 @@ export function serializeHistory(stack: ClipHistoryEntry[]): string {
 		for (const entry of stack) {
 			let bytes: number;
 			try {
+				// Far over the cap: not worth reading through on every change of the stack.
+				if (entry.beforeSnapshot instanceof HeldState || entry.afterSnapshot instanceof HeldState) throw new Error("too large");
 				const text = JSON.stringify(entry);
 				// An entry with no JSON of its own is `null` in the array.
 				bytes = text === undefined ? 4 : text.length;
 			} catch {
-				// Unserializable (a cycle, a Blob) — the same decision as too large.
+				// Unserializable (a cycle, a Blob), or held as text for its size.
 				bytes = Number.POSITIVE_INFINITY;
 			}
 			if (bytes <= MAX_PERSISTED_ENTRY_BYTES) {
@@ -345,6 +349,8 @@ export function restoreEditHistory(
 		return !isSupersededEntry(as) && !have.has(hasTime(as) ? historyEntryKey(as) : untimedKey(as));
 	});
 	if (back.length === 0) return 0;
+	// Before the stack is set: what listens to it may record a step.
+	for (const entry of back) historyTimeAfter(entry.timestamp);
 	state.setClipUndoStack([...back, ...state.clipUndoStack]);
 	return back.length;
 }

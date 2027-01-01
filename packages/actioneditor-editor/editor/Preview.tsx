@@ -90,6 +90,7 @@ import {
   type ClipTransform,
   type GraphicClipUnion,
   formatTime,
+  adjustmentLayersFrom,
   renderTextClipToCanvas,
   getActiveTextClips,
   getActiveShapeClips,
@@ -1954,7 +1955,7 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
             !track.hidden,
         ),
       );
-      if (hasScene3d) {
+      if (hasScene3d || adjustmentLayersFrom(startPosition)) {
         return { canUse: false, clips: [] };
       }
       const videoTracks = tracks.filter((t) => t.type === "video" && !t.hidden);

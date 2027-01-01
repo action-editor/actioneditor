@@ -18,6 +18,19 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 	assert.equal(merged.find((p) => p.face === "NegX")?.url, "https://x/fill.jpg");
 }
 
+// A photo taken off while the room was being built stays off; a face that had none is still filled.
+{
+	const made = [{ url: "https://x/made.jpg", face: "PosX", name: "PosX wall" }, { url: "https://x/fill.jpg", face: "NegX", name: "NegX fill" }];
+	const start = [{ url: "https://x/z.jpg", face: "PosZ" }, { url: "https://x/p.jpg", face: "PosX" }];
+	assert.deepEqual(mergeFilledPhotos([{ url: "https://x/z.jpg", face: "PosZ" }], made, start).map((p) => p.face).sort(), ["NegX", "PosZ"]);
+	assert.equal(mergeFilledPhotos([...start] as never, made, start).find((p) => p.face === "PosX")?.url, "https://x/made.jpg");
+	// Every way a finished room is filed says what it started with.
+	assert.match(read("lib/sets/room-destination.ts"), /mergeFilledPhotos\(room\.photos, raw\.photos, \(opts\.args\.room/);
+	assert.match(read("packages/actioneditor-editor/services/hf-studio-room.ts"), /startedWith: room\.photos/);
+	assert.match(read("app/api/sets/[setId]/generate-room/route.ts"), /startedWith: body\.startedWith/);
+	assert.match(read("packages/actioneditor-editor/services/local-library.ts"), /mergeFilledPhotos\(room\.photos, body\.photos, body\.startedWith\)/);
+}
+
 {
 	const walls = [
 		{ url: "https://x/z.jpg", face: "PosZ" },

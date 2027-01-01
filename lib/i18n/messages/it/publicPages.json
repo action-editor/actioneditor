@@ -1065,7 +1065,12 @@
 		"stillBuilding": "Questo annuncio è ancora in preparazione.",
 		"loadFailed": "Impossibile caricare questo annuncio. Aggiorna la pagina e riprova.",
 		"loading": "Caricamento del tour…",
-		"capturePointer": "Fai clic sulla vista per catturare il puntatore"
+		"capturePointer": "Fai clic sulla vista per catturare il puntatore",
+		"dragToLook": "Trascina per guardarti intorno",
+		"walkForward": "Avanti",
+		"walkBack": "Indietro",
+		"walkLeft": "Passo a sinistra",
+		"walkRight": "Passo a destra"
 	},
 	"connectOwn": {
 		"tabTitle": "Collega i tuoi account social",

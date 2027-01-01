@@ -531,16 +531,21 @@ export function cuboidBakeSpec(room: SetRoom): Record<string, unknown> {
  * A room's photos with the surfaces a bake made laid over them, face by face. A made picture remembers the
  * person's own photo it stands in for: with that gone, each bake edited the last one's result, and after a few
  * the walls were all white outlines and dots (2026-12-26).
+ *
+ * `startedWith`: the room's photos as the bake was given them. A photo that the person has taken off since
+ * stays off: its made picture came back with the finished walls.
  */
-export function mergeFilledPhotos(existing: SetPhoto[], incoming: unknown): SetPhoto[] {
+export function mergeFilledPhotos(existing: SetPhoto[], incoming: unknown, startedWith?: unknown): SetPhoto[] {
 	if (!Array.isArray(incoming)) return assignPhotoFaces(existing);
 	let next = assignPhotoFaces(existing);
+	const had = Array.isArray(startedWith) ? new Set(startedWith.map((p) => (p as Partial<SetPhoto> | null)?.face)) : null;
+	const takenOff = new Set(SET_FACES.filter((f) => had?.has(f) && !next.some((p) => p.face === f)));
 	for (const raw of incoming) {
 		if (!raw || typeof raw !== "object") continue;
 		const row = raw as Record<string, unknown>;
 		const url = typeof row.url === "string" ? row.url.trim() : "";
 		const face = isSetFace(row.face) ? row.face : null;
-		if (!url || !face) continue;
+		if (!url || !face || takenOff.has(face)) continue;
 		// The photo the bake drew it from: the person's own on that face, the newest of two (roomSources).
 		const own = next.filter((p) => p.face === face && !isMadePhoto(p)).at(-1);
 		const before = own ?? next.filter((p) => p.face === face).at(-1);

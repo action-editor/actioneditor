@@ -223,6 +223,7 @@ export async function runRoomOnHuggingFace(opts: {
 			op: "attach",
 			glbUrl: savedUrl,
 			photos: walls,
+			startedWith: room.photos,
 		});
 		return { glbUrl: filed.glbUrl, set: filed.set, skipped, unsaved };
 	} catch (e) {

@@ -3,6 +3,7 @@ export { ActionExecutor } from "./action-executor";
 export {
   ActionHistory,
   historyTime,
+  historyTimeAfter,
   type HistoryEntry,
   type ActionGroup,
   type HistorySnapshot,
