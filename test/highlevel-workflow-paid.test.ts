@@ -1269,6 +1269,16 @@ test("a charge: one price in dollars under the run's id, and each answer read fo
 	for (const answer of [{ status: 500, body: "<html>" }, { status: 504, body: {} }, { status: 201, body: {} }, { status: 201, body: "not json" }, { status: 200, body: { success: false, chargeId: "x" } }, "no answer"] as const) {
 		assert.equal(await kind(answer), "unknown", JSON.stringify(answer));
 	}
+	// Its documentation puts `success` and the charge's id beside 201. The first real one had "Transaction Successful", and not both of these.
+	for (const body of [{ message: "Transaction Successful" }, { message: "Transaction Successful", success: "true", chargeId: 7 }, { success: true }]) {
+		assert.deepEqual(await sendCharge("tok", one, highLevel({ post: [{ status: 201, body }] }).fetch), { kind: "charged", chargeId: null }, JSON.stringify(body));
+	}
+	// 201 is not enough by itself: a charge that failed may be answered with it.
+	for (const body of [{ message: "Transaction Failed" }, { message: "Transaction Unsuccessful" }, { message: "Transaction Successful", success: false }, { chargeId: "x" }]) {
+		assert.equal(await kind({ status: 201, body }), "unknown", JSON.stringify(body));
+	}
+	assert.equal(await kind({ status: 500, body: { message: "Transaction Successful" } }), "unknown");
+	assert.deepEqual(await sendCharge("tok", one, highLevel({ post: [{ status: 201, body: { message: "Transaction Successful", chargeId: "ch8" } }] }).fetch), { kind: "charged", chargeId: "ch8" });
 });
 
 test("looking a charge up: 'none' is only said of a whole list that names every run", async () => {
@@ -1691,6 +1701,35 @@ test("a charge with no answer is never sent twice within an hour, and not at all
 	assert.ok(sentAt.length >= 3, `sent ${sentAt.length} times`);
 	for (let n = 1; n < sentAt.length; n++) assert.ok(sentAt[n] - sentAt[n - 1] >= 60, `${sentAt.join(", ")}: an hour apart at least`);
 	assert.ok(sentAt.length < 3 || (sentAt[3] ?? 999) - sentAt[2] >= 6 * 60, `${sentAt.join(", ")}: then six hours`);
+});
+
+test("a charge HighLevel says it made is charged, also when the answer does not name it: never sent again, and looked up to be given back", async () => {
+	const db = world({ paid_runs: [charge()], mcp_jobs: [rendered] });
+	const id = String(charges(db)[0].id);
+	const listed: unknown[] = [];
+	const hl = highLevel({ post: [{ status: 201, body: { message: "Transaction Successful" } }], list: () => listed });
+	const s = settler(db, hl);
+	const now = () => [charges(db)[0].status, charges(db)[0].charge_id, charges(db)[0].error, charges(db)[0].next_try_at];
+	await s.run();
+	assert.deepEqual(now(), ["charged", null, null, null]);
+	for (let n = 0; n < 30; n++) {
+		s.later(HOUR);
+		await s.run();
+	}
+	assert.equal(hl.of("POST").length, 1, "its list may come late");
+	// Not listed is not the same as not taken: the money may be gone from the wallet.
+	assert.match(String(await cancelPaidCharge(db.client, id, s.deps)), /does not list it/);
+	assert.deepEqual([now(), hl.of("DELETE").length], [["charged", null, null, null], 0]);
+	listed.push({ chargeId: "ch3", transactionType: "charge", refunded: false, meta: { eventId: id } });
+	assert.equal(await cancelPaidCharge(db.client, id, s.deps), null);
+	assert.deepEqual([charges(db)[0].status, charges(db)[0].charge_id, hl.of("DELETE").map((d) => d.url.split("/").at(-1))], ["refunded", "ch3", ["ch3"]]);
+});
+
+test("trying a refused charge again says that it went through, as HighLevel really answers it", async () => {
+	const db = world({ paid_runs: [charge({ status: "owed", attempts: 3, sent_at: new Date(Date.now() - HOUR).toISOString(), next_try_at: new Date(Date.now() + HOUR).toISOString(), error: "HighLevel answered 400: Agency wallet has insufficient funds" })] });
+	const s = settler(db, highLevel({ post: [{ status: 201, body: { message: "Transaction Successful" } }] }));
+	assert.equal(await retryPaidCharge(db.client, String(charge().id), s.deps), null);
+	assert.deepEqual([charges(db)[0].status, charges(db)[0].error, charges(db)[0].attempts], ["charged", null, 4]);
 });
 
 test("a charge with no answer is not sent again because the app was away for a moment", async () => {

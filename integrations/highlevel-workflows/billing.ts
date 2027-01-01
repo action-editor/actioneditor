@@ -5,6 +5,8 @@
  *   - Nothing says that a second charge with the same event id is refused. A call whose answer is not
  *     known may have charged, so it is looked up by its event id before it is sent again (settle.ts).
  *   - 429 is refused before the call runs: nothing was charged.
+ *   - A charge that was made is answered with 201, `success` and `chargeId`. The first real one (January 2027) said
+ *     "Transaction Successful" and had not both of these, so its words count too, and a charge may have no id here.
  *   - A charge may be booked on a newer meter than the one the call names, so a look-up names no meter.
  *   - Which wallet pays, the agency's or the location's, is decided by the agency's own setting in HighLevel.
  */
@@ -71,12 +73,14 @@ export interface NewCharge {
 	units: number;
 }
 
-/** Make a charge. `unknown`: it may have been made. */
-export async function sendCharge(token: string, charge: NewCharge, fetchImpl: typeof fetch = fetch): Promise<{ kind: "charged"; chargeId: string } | NotKnown> {
+/** Make a charge. `unknown`: it may have been made. `chargeId` is null when HighLevel made it without saying its id: `findCharge` has it. */
+export async function sendCharge(token: string, charge: NewCharge, fetchImpl: typeof fetch = fetch): Promise<{ kind: "charged"; chargeId: string | null } | NotKnown> {
 	const { unitMicros, ...rest } = charge;
 	const answer = await call(token, "", { method: "POST", body: { ...rest, price: unitMicros / 1_000_000 } }, fetchImpl);
-	if (answer && (answer.status === 200 || answer.status === 201) && answer.body.success === true && typeof answer.body.chargeId === "string" && answer.body.chargeId) {
-		return { kind: "charged", chargeId: answer.body.chargeId };
+	if (answer && (answer.status === 200 || answer.status === 201)) {
+		const { success, chargeId } = answer.body;
+		// The status alone does not say it: a server may answer 201 to a charge that failed.
+		if (success === true || (success !== false && /\bsuccess/i.test(answer.message))) return { kind: "charged", chargeId: typeof chargeId === "string" && chargeId ? chargeId : null };
 	}
 	return notKnown(answer);
 }

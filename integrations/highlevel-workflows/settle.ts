@@ -248,7 +248,7 @@ async function change(supabase: SupabaseClient, row: Pick<PaidCharge, "id" | "st
 }
 
 /** HighLevel holds the charge, or gave it back: written whatever the row says by now, save that a charge given back stays so. */
-async function closeCharge(supabase: SupabaseClient, id: string, end: { status: "charged" | "refunded"; chargeId: string; note?: string }): Promise<void> {
+async function closeCharge(supabase: SupabaseClient, id: string, end: { status: "charged" | "refunded"; chargeId: string | null; note?: string }): Promise<void> {
 	const at = new Date().toISOString();
 	const patch = {
 		status: end.status,
@@ -267,7 +267,7 @@ async function closeCharge(supabase: SupabaseClient, id: string, end: { status: 
 		failed = error.message;
 	}
 	// The row still says it was sent: the next look finds the charge by its event id.
-	throw new Error(`charge ${end.chargeId} is ${end.status}, which could not be written: ${failed}`);
+	throw new Error(`charge ${end.chargeId ?? "without an id"} is ${end.status}, which could not be written: ${failed}`);
 }
 
 /** The location's token, or why there is none: `gone` when the connection itself has ended. */
@@ -401,6 +401,8 @@ export async function cancelPaidCharge(supabase: SupabaseClient, id: string, dep
 	let chargeId = row.charge_id;
 	if (!chargeId) {
 		const seen = await findCharge(access.token, id, deps.fetch);
+		// HighLevel said that it took this one: the money may be gone from the wallet, so the run is not written down as free.
+		if (seen.kind === "none" && row.status === "charged") return "HighLevel said that it took this charge, but does not list it. Try again later, or give it back in HighLevel.";
 		if (seen.kind === "none") return open ? OPEN : drop();
 		if (seen.kind !== "found") return "message" in seen ? seen.message : "HighLevel is busy. Try again in a minute.";
 		chargeId = seen.chargeId;

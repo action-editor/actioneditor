@@ -298,7 +298,9 @@ still charged.
    answered that nothing was run. Not ended within a day: its job is cancelled, and it is released.
 2. The charges that are due are sent one after another (`billing.ts`). HighLevel does not say that it
    refuses a second charge with the same event id, so one that was sent before is looked up first,
-   and one whose answer is not known is not sent again within an hour.
+   and one whose answer is not known is not sent again within an hour. An answer that says it succeeded
+   counts also without the `success` and `chargeId` of its documentation, as the first real one came: such a
+   run is `charged` without a `charge_id`, and is looked up when it is to be given back.
 3. A charge HighLevel refused is `owed`: tried again after 10 minutes, an hour, 6 hours, then every
    day. So is one that cannot be sent because the app is gone from the location, or that HighLevel
    never answered for: looked at again every 6 hours. No new paid run starts at that location until it
