@@ -410,6 +410,32 @@ test("a Space that was told to be quiet is up: nobody restarts it for a step tha
 	}
 });
 
+test("a Space where a step runs is called every few minutes, so that it does not fall asleep under it", async () => {
+	const { sweepWorkflowSpaceJobs } = await import("../integrations/highlevel-workflows/space");
+	const other = workflowMachineId("company", "co-long-run");
+	const running = (id: string, instance: string): Row => ({ ...waits(id, 40 * MIN, instance), status: "running" });
+	const tables: Tables = {
+		mcp_jobs: [running("a", other), running("b", other), running("pool", workflowPoolId("clore", "editor", "company", "co1")), { ...waits("over", 40 * MIN, HOUSE_SPACE), status: "done" }],
+		worker_instances: [spaceMachine({ instance_id: other, last_seen_at: iso(NOW) })],
+		ghl_workflow_backends: [await connected(other)],
+	};
+	const called: string[] = [];
+	const pass = (now: number) => sweepWorkflowSpaceJobs(workflowDb(tables), now, async (id) => called.push(id));
+	assert.deepEqual(await pass(NOW), { waiting: 0, failed: 0 });
+	assert.deepEqual(called, [other], "once for both of its steps, though it is awake");
+	assert.ok(tables.mcp_jobs.every((j) => j.status === (j.id === "over" ? "done" : "running")));
+	// The real call is remembered: the next ones are three minutes apart.
+	const { wakeWorkflowSpace } = await import("../integrations/highlevel-workflows/space");
+	await wakeWorkflowSpace(workflowDb(tables), other, NOW, (async () => new Response("ok")) as never);
+	await pass(NOW + 3 * MIN - 1_000);
+	assert.deepEqual(called, [other]);
+	await pass(NOW + 3 * MIN);
+	assert.deepEqual(called, [other, other]);
+	tables.mcp_jobs = tables.mcp_jobs.map((j) => ({ ...j, status: "done" }));
+	await pass(NOW + 30 * MIN);
+	assert.equal(called.length, 2, "nothing runs there any more, and it may sleep");
+});
+
 test("no scope's long line hides the waiting steps of another scope's Space", async () => {
 	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
 	const { sweepWorkflowSpaceJobs, SPACE_START_WAIT_MS } = await import("../integrations/highlevel-workflows/space");

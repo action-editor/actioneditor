@@ -273,6 +273,9 @@ export function toolStaleAfterMs(tool?: string | null, claimedBy?: string | null
 	if (laneForTool(tool) === "blender") return COMFY_STALE_AFTER_MS;
 	// A page that translates keeps the two minutes.
 	if (tool === TRANSLATE_TOOL && claimedByMachine(claimedBy)) return TRANSLATE_STALE_AFTER_MS;
+	// A caption that a machine writes with its own model, as it does clip ideas: loading it may take three minutes with
+	// nothing new to say (START_TIMEOUT_MS in workers/ai-image-video/src/machine-llm.mjs).
+	if (tool === "generate_social_meta" && claimedByMachine(claimedBy)) return LLM_STALE_AFTER_MS;
 	return JOB_STALE_AFTER_MS;
 }
 

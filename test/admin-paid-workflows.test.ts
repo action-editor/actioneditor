@@ -274,7 +274,7 @@ test("the view: the settings as they are saved now, this site's own connections 
 	assert.deepEqual([v.charges[1].minuteMicros, v.charges[1].seconds], [null, null]);
 });
 
-test("the view: a run priced by the minute with that price and its length, and the dearest a run can cost", async () => {
+test("the view: a run priced by the minute with that price and how long its machine worked, and the dearest a run can cost", async () => {
 	const prices: WorkflowPrices = { render: { minute: 100_000, least: 50_000, most: 60_000_000 }, translateAi: 20_000 };
 	// As a database answers: whole numbers of 8 bytes as text or as numbers, by its version.
 	const v = await viewOf({ settings: { workflowPaidPrices: prices }, tables: { paid_runs: [charge({ unit_micros: "160000", minute_micros: "100000", least_micros: "50000", seconds: 92.4 })] } });
@@ -322,6 +322,9 @@ test("a run that costs more than one agency may have started and not paid is sai
 	// This site's own models: what a machine of its costs is the whole price.
 	const own = await viewOf({ settings: { workflowPaidPrices: { ...PRICES, clipsMachine: 100_000, translateMachine: 30_000 } } });
 	assert.deepEqual([own.aiSteps, own.dearestMicros], [[], 30_000 * LANGUAGE_CHOICES.length]);
+	// By the minute all languages are one run, with one highest price.
+	const timed = await viewOf({ settings: { workflowPaidPrices: { translateMachine: { minute: 20_000, least: 20_000, most: 1_000_000 } } } });
+	assert.equal(timed.dearestMicros, 1_000_000);
 });
 
 test("what an AI key was used for is added up past the 1,000 rows a database answers at once, and says when that is not all", async () => {
@@ -764,7 +767,7 @@ test("the page: this site's own models write unless a step is given to an AI acc
 	const prices: WorkflowPrices = { ...PRICES, translateMachine: 10_000 };
 	const labels = (over: Partial<PaidAdminView>) => [...page({ prices, meter: METER, house: [houseView("clore")], ...over }).matchAll(/<label for="[^"]+" class="[^"]*">([^<]+)<\/label>/g)].map((m) => m[1].replaceAll("&#x27;", "'"));
 	const own = words(page({ prices, meter: METER, aiSteps: [], house: [houseView("clore")] }));
-	assert.match(own, /Write a caption, Generate clip ideas, and Translate text are written by this site's own open models, on the machine that does the run: they need no AI account, and each has one price\./);
+	assert.match(own, /Write a caption, Generate clip ideas, and Translate text are written by this site's own open models, on the machine that does the run: they need no AI account, and the machine's price is all that a run costs\./);
 	assert.doesNotMatch(own, /An AI account is to write/, "nothing is missing without one");
 	assert.match(own, /At the saved prices one run costs \$0\.01 to \$0\.30 \(a translation: for each language\)\./);
 	assert.match(own, /Not needed: this site's own models write captions, clip ideas and translations on the machines above\./);
@@ -870,10 +873,12 @@ test("the page: each run with its state in words, Cancel while there is somethin
 	for (const [n, said] of ["Nothing is charged yet", "To be charged in a few minutes", "has not said yet whether it took the charge", "Charged", "Not paid yet", "Nothing is charged for this run", "given back"].entries()) assert.ok(rows[n].includes(said), rows[n]);
 	assert.match(rows[0], /North Dental Render a template Machine \$0\.10/);
 	assert.match(rows[7], /loc1 Translate text AI \$0\.06 3 × \$0\.02 Not paid yet\. It is tried again after .+ HighLevel answered 400: Wallet is empty/);
-	// By the minute: the most it can cost until it has ended, then its length and what that costs.
+	// By the minute: the most it can cost until it has ended, then how long its machine worked and what that costs.
 	const timed = { minuteMicros: 100_000 };
 	const byMinute = words(page({ charges: [run("held", { ...timed, micros: 2_000_000 }), run("charged", { ...timed, micros: 160_000, seconds: 92.4 }), run("due", { ...timed, micros: 50_000 })] }));
-	inOrder(byMinute, ["At most $2.00 $0.10 a minute Not finished", "Machine $0.16 1 min 33 s, $0.10 a minute Charged", "Machine $0.05 $0.10 a minute Finished"]);
+	inOrder(byMinute, ["At most $2.00 $0.10 a minute Not finished", "Machine $0.16 1 min 33 s of work, $0.10 a minute Charged", "Machine $0.05 $0.10 a minute Finished"]);
+	// At one price too: it is what a price by the minute can be set from.
+	assert.match(words(page({ charges: [run("charged", { seconds: 1_204.5 })] })), /Machine \$0\.10 20 min 5 s of work Charged/);
 });
 
 test("the page: the charges for workflow runs themselves are a list of their own, under that of the paid runs", () => {
@@ -1111,6 +1116,34 @@ test("in the page: who writes a step is chosen beside its price, and is saved wi
 	assert.ok(labels().includes("Write a caption") && !labels().includes("Write a caption: the AI account"));
 	await save();
 	assert.deepEqual([steps(), prices().copyAi], [["clips"], 100_000], "the account's price is kept for when it writes again");
+});
+
+test("in the page: what a model writes can have a price for each minute too, for a translation's languages together", async (t) => {
+	const { setting, field, type, press, button, section, said } = await opened(t, { settings: { workflowPaid: true, workflowPaidMeter: METER, workflowPaidPrices: { translateMachine: 20_000, copyMachine: 50_000 }, workflowPaidAiSteps: [] } });
+	const prices = () => setting("workflowPaidPrices").value as WorkflowPrices;
+	const one = () => section("1. Prices");
+	const choose = (step: string, what: string, value: string) => type(one().querySelector(`[aria-label="${step}: ${what}"]`) as HTMLSelectElement, value);
+	const labels = () => [...one().querySelectorAll("label")].map((l) => l.textContent);
+	const translate = "Translate text, for each language";
+	const option = one().querySelector(`[aria-label="${translate}: what the price is for"] option`);
+	assert.equal(option?.textContent, "for each language");
+	assert.match(words(one().innerHTML), /At the saved prices one run costs \$0\.02 to \$0\.05 \(a translation: for each language\)\./);
+	await choose(translate, "what the price is for", "minute");
+	assert.ok(labels().includes("Translate text") && !labels().includes(translate), "its price is not for a language any more");
+	assert.match(one().textContent ?? "", /Up to 5,000 characters, into all languages of the run together\./);
+	await type(field("Highest for a run"), "1");
+	await press(button("Save the prices"));
+	assert.match(said(one()).join(), /“Translate text: lowest for a run” needs an amount in dollars above 0/);
+	await type(field("Lowest for a run"), "0.02");
+	await press(button("Save the prices"));
+	assert.deepEqual([prices(), said(one())], [{ translateMachine: { minute: 20_000, least: 20_000, most: 1_000_000 }, copyMachine: 50_000 }, ["Saved."]]);
+	assert.match(words(one().innerHTML), /At the saved prices one run costs \$0\.02 to \$1\.00\./);
+	// An AI account's price is for a run, and has no place beside one by the minute.
+	await choose("Write a caption", "who writes it", "account");
+	const beside = () => /Not offered beside a price for each minute of the machine: this one is for a run\./.test(one().textContent ?? "");
+	assert.equal(beside(), false);
+	await choose("Write a caption", "what the price is for", "minute");
+	assert.equal(beside(), true);
 });
 
 test("in the page: a render's price is changed to one for each minute, and back to one for each run", async (t) => {
@@ -1651,18 +1684,25 @@ test("the price page: a step that this site's own models write has one price, an
 	}
 });
 
-test("the price page by the minute: the price, what a run costs at least and at most, and how the length counts", () => {
+test("the price page by the minute: the price, what a run costs at least and at most, and what a minute is of", () => {
 	const timed = { ...PRICES, render: { minute: 100_000, least: 50_000, most: 2_000_000 }, transcribe: { minute: 12_500, least: 10_000, most: 1_500_000 } };
 	const text = pricesPage(timed);
 	inOrder(text, [
-		"A finished run has one price, or a price for each minute of the video or audio, up to the limits named below.",
+		"A finished run has one price, or a price for each minute that the machine works on it, up to the limits named below.",
 		"Render a template $0.10 a minute, from $0.05 to $2.00 for a run",
-		"Transcribe a source A recording of up to 2 hours $0.0125 a minute, from $0.01 to $1.50 for a run",
+		"Transcribe a source $0.0125 a minute, from $0.01 to $1.50 for a run",
 		"Narrate text Up to 400 characters $0.05",
-		"A price a minute counts every second of the finished video or audio, or of the recording that was transcribed, rounded up to a whole cent. A run without a length, such as an image, costs the lowest price shown.",
+		"A price a minute is for the time that the machine works on a run: every second counts, rounded up to a whole cent, and waiting for a machine is free. A run that takes long is not stopped for that. It costs more, up to the highest price shown, and may take up to a day.",
 		"What is never charged",
 	]);
 	assert.doesNotMatch(pricesPage(PRICES), /minute/i, "nothing of it while each run has one price");
+	// What a model writes: a translation's languages are one run then. With an account of ours only their own key can be used beside it.
+	const minute = { minute: 20_000, least: 20_000, most: 1_000_000 };
+	const written: WorkflowPrices = { copyMachine: minute, copyAi: 40_000, translateMachine: minute };
+	inOrder(pricesPage(written, "en", []), ["Write a caption $0.02 a minute, from $0.02 to $1.00 for a run", "Translate text, all languages together Up to 5,000 characters $0.02 a minute, from $0.02 to $1.00 for a run"]);
+	const beside = pricesPage(written, "en", ["copy"]);
+	assert.match(beside, /Write a caption \$0\.02 a minute, from \$0\.02 to \$1\.00 for a run with your own AI key/);
+	assert.doesNotMatch(beside, /with Acme Video's AI|\$0\.04/);
 	for (const locale of LOCALES) {
 		const there = pricesPage(timed, locale);
 		for (const micros of [100_000, 50_000, 2_000_000, 12_500, 10_000, 1_500_000]) assert.ok(there.includes(workflowUsd(micros)), `${locale} ${workflowUsd(micros)}`);

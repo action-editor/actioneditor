@@ -9,12 +9,12 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resultRefOf } from "@/lib/mcp/job-results";
 import { readJobFollowingRetries, runsAgainSoon } from "@/lib/mcp/retry-chain";
-import { list, readClipIdeas, readFileUrl, spokenSample, spokenUrl, translationsOf } from "./logic";
+import { list, readClipIdeas, readFileUrl, spokenUrl, translationsOf } from "./logic";
 
 /** `jobId` is the job that does the work now: a failed one may have been run again under a new id. */
 export type JobOutcome =
 	| { state: "waiting"; jobId: string; userId: string; startedAt: number | null; /** Pieces of a transcript, once known. */ pieces: number }
-	| { state: "done"; jobId: string; result: unknown }
+	| { state: "done"; jobId: string; result: unknown; /** How long the machine worked on it. Null: not known. */ seconds: number | null }
 	| { state: "failed"; jobId: string; error: string; /** A machine had started it. */ started: boolean }
 	/** There is no such job any more. */
 	| { state: "gone" }
@@ -27,6 +27,7 @@ interface JobRow {
 	user_id: string;
 	status: string;
 	started_at: string | null;
+	finished_at?: string | null;
 	progress: { chunksTotal?: unknown } | null;
 }
 
@@ -64,54 +65,57 @@ async function endedOutcome(supabase: SupabaseClient, first: JobRow, now: number
 		supabase,
 		first.id,
 		first.user_id,
-		"id, user_id, tool, status, result, error, attempts, instance_id, started_at, updated_at, progress",
+		"id, user_id, tool, status, result, error, attempts, instance_id, started_at, finished_at, updated_at, progress",
 	);
 	if (error || !row) return { state: "unread" };
 	if (row.status === "done") {
 		// A large result is kept in a table of its own; its place on the row means it was not read.
-		return resultRefOf(row.result) ? { state: "unread" } : { state: "done", jobId, result: row.result };
+		return resultRefOf(row.result) ? { state: "unread" } : { state: "done", jobId, result: row.result, seconds: workedFor(row) };
 	}
 	if (row.status !== "error" || runsAgainSoon(row, now)) return waiting(row, jobId);
 	return { state: "failed", jobId, error: failureText(row.error) || "The job failed.", started: jobId !== first.id || !!row.started_at };
 }
 
-/** The longest length that is believed: a run goes on for a day at most (settle.ts). */
+/** The longest time that is believed: a run goes on for a day at most (settle.ts). */
 const DAY_SEC = 24 * 60 * 60;
 
-/** What a finished run gave, as a length: of the video or audio it made, or of the recording it wrote down. Null when it is not known, and for what has none. */
-function lengthOf(r: Record<string, unknown>): number | null {
-	const seconds = typeof r.durationSec === "number" ? Math.round(r.durationSec * 1000) / 1000 : 0;
+/**
+ * How long the machine that did a job worked on it, in seconds: from when it took it, so without the wait for a machine and
+ * without a try before this one, which starts the clock again. Null when that is not known.
+ */
+function workedFor(row: Pick<JobRow, "started_at" | "finished_at">): number | null {
+	const seconds = (Date.parse(row.finished_at ?? "") - Date.parse(row.started_at ?? "")) / 1000;
 	return seconds > 0 ? Math.min(seconds, DAY_SEC) : null;
 }
 
 /**
- * Whether what a finished job answered is worth its price, and how long it is; otherwise why not, and whether the
- * run counts as one that cost us work and gave nothing. An unknown action's result counts as nothing.
+ * Whether what a finished job answered is worth its price; otherwise why not, and whether the run counts as one
+ * that cost us work and gave nothing. An unknown action's result counts as nothing.
  */
-export function worthCharging(action: string, result: unknown): { ok: true; seconds: number | null } | { ok: false; why: string; ran: boolean } {
+export function worthCharging(action: string, result: unknown): { ok: true } | { ok: false; why: string; ran: boolean } {
 	const r = (result && typeof result === "object" ? result : {}) as Record<string, unknown>;
 	const nothing = (why: string, ran = true) => ({ ok: false as const, why, ran });
-	const good = (seconds: number | null = null) => ({ ok: true as const, seconds });
+	const good = { ok: true as const };
 	switch (action) {
 		case "add_source":
 			if (r.reused === true) return nothing("The file had a transcript already.", false);
 			// Our machine listened to all of it to find that out.
 			if (r.noSpeech === true) return nothing("The file has no speech.");
-			return Number(r.wordCount) > 0 ? good(lengthOf(r)) : nothing("The transcript has no words.");
+			return Number(r.wordCount) > 0 ? good : nothing("The transcript has no words.");
 		case "generate_clip_ideas":
 			if (readClipIdeas(r).length === 0) return nothing("No clip ideas were found.");
-			return r.source === "model" || r.source === "mixed" ? good() : nothing("The AI found no clip ideas; the ones listed come from the pauses in the speech, or from where the picture changes.");
+			return r.source === "model" || r.source === "mixed" ? good : nothing("The AI found no clip ideas; the ones listed come from the pauses in the speech, or from where the picture changes.");
 		case "write_social_copy":
 			if (r.groundedIn === "none") return nothing("There was nothing to write a caption from.");
 			// Not socialMeta: it also holds the text the video had before.
-			return list(r.written).length > 0 ? good() : nothing("The AI wrote no caption.");
+			return list(r.written).length > 0 ? good : nothing("The AI wrote no caption.");
 		case "render_template":
-			return readFileUrl(r) ? good(lengthOf(r)) : nothing("The render gave no file.");
+			return readFileUrl(r) ? good : nothing("The render gave no file.");
 		case "narrate":
-			return spokenUrl(r) ? good(lengthOf(spokenSample(r) ?? r)) : nothing("The voice gave no audio file.");
+			return spokenUrl(r) ? good : nothing("The voice gave no audio file.");
 		case "translate":
 			// The machine answers every language it was asked for, or fails (translate-box.mjs runTranslateJob).
-			return translationsOf(r).length > 0 ? good() : nothing("The translation came back empty.");
+			return translationsOf(r).length > 0 ? good : nothing("The translation came back empty.");
 		default:
 			return nothing("This step is not one that is charged.");
 	}

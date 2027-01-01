@@ -9,7 +9,8 @@
  *
  * How a job ended is read where a paid run's charge reads it (job-outcome.ts), so a contact that goes on
  * as failed is never charged for. One whose job ended with nothing useful goes on as done, uncharged.
- * What its workflow run costs itself is written down here, once HighLevel took the contact (run-fee.ts).
+ * What its workflow run costs itself is written down here as soon as its job has ended well (run-fee.ts), whether or not
+ * HighLevel then takes the contact: the step is done, however long it took.
  *
  * A step that can take long but had its answer at once (refused, failed, or with nothing to wait for) is
  * held by HighLevel all the same: such a contact is sent on a few seconds after that answer.
@@ -111,10 +112,13 @@ export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.no
 			const job = jobs.get(run.job_id) as JobOutcome;
 			try {
 				const step = await stepAnswer(supabase, run, job, now);
-				if (!step || !(await resumeRun(supabase, url, run, step, location?.locationRowId ?? null, post))) continue;
-				resumed += 1;
-				if (job.state !== "done" || !location || run.result?.sentHere) continue;
-				await chargeWorkflowRun(supabase, { action: run.key, data: run.result?.data ?? {}, extras: run.extras ?? {}, location }, job.result);
+				if (!step) continue;
+				// Before the contact goes on: nobody looks at the row again once HighLevel has taken it. A contact that is sent
+				// on once more later finds it written down.
+				if (job.state === "done" && location && !run.result?.sentHere) {
+					await chargeWorkflowRun(supabase, { action: run.key, data: run.result?.data ?? {}, extras: run.extras ?? {}, location }, job.result);
+				}
+				if (await resumeRun(supabase, url, run, step, location?.locationRowId ?? null, post)) resumed += 1;
 			} catch (e) {
 				console.warn("[highlevel-workflows] step", run.id, "not sent on:", e instanceof Error ? e.message : e);
 			}

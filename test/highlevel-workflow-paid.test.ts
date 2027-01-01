@@ -47,8 +47,8 @@ import { DEFAULT_MODEL_DETAIL } from "../lib/llm/own-keys/workflow-models";
 import { SITE_SETTING_DEFAULTS, type SiteSettings, setSiteSettingsSnapshot } from "../lib/site/settings";
 import { type AccountKind, accountRef, kindOfJob, type PaidAccounts } from "../lib/site/paid-accounts";
 import { HIGHLEVEL_WAY } from "../lib/site/paid-ways";
-import { lengthInWords, microsFromUsd, parseWorkflowMeter, parseWorkflowPrices, priceOfLength, type WorkflowPriceKey, type WorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
-import { type AiSteps, meterOfAction, parseAiSteps, parseWorkflowMeters, pricesInUse, RUN_ACTION, WRITTEN_STEPS, wholeRunPrice, workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
+import { microsFromUsd, parseWorkflowMeter, parseWorkflowPrices, priceOfTime, timeInWords, type WorkflowPriceKey, type WorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
+import { type AiSteps, meterOfAction, parseAiSteps, parseWorkflowMeters, perLanguage, pricesInUse, RUN_ACTION, WRITTEN_STEPS, wholeRunPrice, workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
 import { fakeRest } from "./helpers/fake-rest";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
 import { paidRun, playPaidRuns } from "./helpers/paid-runs-db";
@@ -177,11 +177,12 @@ test("prices and the meter: anything unknown or out of range is refused whole", 
 /** $0.10 a minute, from $0.05 to $2.00 a run. */
 const BY_MINUTE = { minute: 100_000, least: 50_000, most: 2_000_000 };
 
-test("a price by the minute: for a render, a transcript and a narration alone, with both ends", () => {
-	const all = { render: BY_MINUTE, transcribe: { ...BY_MINUTE, least: 2_000_000 }, voice: 50_000 };
+test("a price by the minute: for whatever a machine does, never for an AI account, with both ends", () => {
+	const all = { render: BY_MINUTE, transcribe: { ...BY_MINUTE, least: 2_000_000 }, voice: 50_000, copyMachine: BY_MINUTE, clipsMachine: BY_MINUTE, translateMachine: BY_MINUTE };
 	assert.deepEqual(parseWorkflowPrices({ ...all, render: { ...BY_MINUTE, more: 1 } }), all, "only its three amounts are kept");
 	for (const bad of [
-		{ copyMachine: BY_MINUTE },
+		{ copyAi: BY_MINUTE },
+		{ clipsAi: BY_MINUTE },
 		{ translateAi: BY_MINUTE },
 		{ render: { ...BY_MINUTE, least: 2_000_001 } },
 		{ render: { ...BY_MINUTE, minute: 0 } },
@@ -195,14 +196,14 @@ test("a price by the minute: for a render, a transcript and a narration alone, w
 });
 
 test("what a run costs by the minute: every second counts, up to a whole cent, between the least and the most", () => {
-	const cost = (seconds: number | null) => priceOfLength(BY_MINUTE, seconds);
+	const cost = (seconds: number | null) => priceOfTime(BY_MINUTE, seconds);
 	assert.deepEqual([60, 90, 92.4, 600].map(cost), [100_000, 150_000, 160_000, 1_000_000]);
 	assert.deepEqual([36, 36.001, 42].map(cost), [60_000, 70_000, 70_000], "a cent once it is begun");
-	assert.deepEqual([null, 0, -5, Number.NaN, 0.04, 29].map(cost), Array(6).fill(50_000), "no length, or a very short one");
+	assert.deepEqual([null, 0, -5, Number.NaN, 0.04, 29].map(cost), Array(6).fill(50_000), "no time that is known, or a very short one");
 	assert.deepEqual([1_200, 7_200, 86_400].map(cost), Array(3).fill(2_000_000));
-	assert.equal(priceOfLength({ minute: 5_000, least: 1_000, most: 1_000_000 }, 180), 20_000, "1.5 cents are 2");
-	assert.equal(priceOfLength({ minute: 5_000, least: 1_000, most: 12_345 }, 180), 12_345, "never more than the most");
-	assert.deepEqual([null, 0.4, 59.2, 60, 61, 3_725].map(lengthInWords), ["", "1 s", "1 min", "1 min", "1 min 1 s", "62 min 5 s"]);
+	assert.equal(priceOfTime({ minute: 5_000, least: 1_000, most: 1_000_000 }, 180), 20_000, "1.5 cents are 2");
+	assert.equal(priceOfTime({ minute: 5_000, least: 1_000, most: 12_345 }, 180), 12_345, "never more than the most");
+	assert.deepEqual([null, 0.4, 59.2, 60, 61, 3_725].map(timeInWords), ["", "1 s", "1 min", "1 min", "1 min 1 s", "62 min 5 s"]);
 });
 
 test("a price by the minute among the others: both its ends are what a run can cost, and it is no price of a whole run", () => {
@@ -210,8 +211,28 @@ test("a price by the minute among the others: both its ends are what a run can c
 	assert.deepEqual(workflowRunPrices(prices, ACCOUNT), [50_000, 60_000, 100_000, 2_000_000]);
 	assert.deepEqual([workflowRunPrices(prices, ACCOUNT, "render"), workflowRunPrices(prices, ACCOUNT, "copy"), workflowRunPrices(prices, ACCOUNT, "clips")], [[50_000, 2_000_000], [60_000, 100_000], []]);
 	assert.deepEqual(workflowPriceLines(prices, ACCOUNT).map((l) => [l.step, l.machine, l.ai]), [["render", BY_MINUTE, null], ["voice", 50_000, null], ["copy", 60_000, 40_000]]);
-	assert.deepEqual([wholeRunPrice("render", prices, ACCOUNT), wholeRunPrice("copy", prices, ACCOUNT), wholeRunPrice("translate", prices, ACCOUNT)], [null, 100_000, null], "asked before the run, when its length is not known");
+	assert.deepEqual([wholeRunPrice("render", prices, ACCOUNT), wholeRunPrice("copy", prices, ACCOUNT), wholeRunPrice("translate", prices, ACCOUNT)], [null, 100_000, null], "asked before the run, when nobody knows how long it takes");
 	assert.deepEqual(anyPaidOffer({ render: BY_MINUTE, voice: BY_MINUTE }, ACCOUNT), { machine: true, ai: false, kinds: ["render", "voice"], both: [], own: [] });
+});
+
+test("a machine that writes by the minute: with this site's own models, never beside an AI account's price for a run", () => {
+	const prices: WorkflowPrices = { copyMachine: BY_MINUTE, copyAi: 40_000, clipsMachine: BY_MINUTE, translateMachine: BY_MINUTE, translateAi: 20_000 };
+	const lines = (ai: AiSteps) => workflowPriceLines(prices, ai).map((l) => [l.step, l.machine, l.ai, perLanguage(l)]);
+	assert.deepEqual(lines(OWN), [["copy", BY_MINUTE, null, false], ["clips", BY_MINUTE, null, false], ["translate", BY_MINUTE, null, false]], "by the minute all languages of a translation are one work");
+	assert.deepEqual(lines(ACCOUNT), [["copy", BY_MINUTE, null, false], ["clips", BY_MINUTE, null, false], ["translate", null, 20_000, true]]);
+	assert.equal(perLanguage({ step: "translate", machine: 20_000 }), true);
+	const offer = (action: string, aiSteps: AiSteps) => paidOffer(action, prices, aiSteps);
+	assert.deepEqual([offer("write_social_copy", OWN), offer("write_social_copy", ACCOUNT)], [{ machine: true, ai: false, own: true }, { machine: true, ai: false }], "with an account the machine still works with their key");
+	const quote = (action: string, parts: Parameters<typeof paidQuote>[2], data: Row = {}) => {
+		const q = paidQuote(action, ["writing", "render"], parts, data, { prices, meter: METER, aiSteps: parts.own ? OWN : ACCOUNT }) as { refusal?: string; units: number; unitMicros: number; minute: unknown };
+		return q.refusal ?? [q.units, q.unitMicros, q.minute];
+	};
+	assert.deepEqual(quote("write_social_copy", { machine: true, ai: false, own: true }), [1, 2_000_000, BY_MINUTE]);
+	assert.equal(quote("write_social_copy", { machine: true, ai: true }), PAID_REFUSALS.notOffered);
+	// Three languages are one job: its time is what counts, not three times of it.
+	const text = "Good morning everybody, and thank you very much for coming to our open house today.";
+	assert.deepEqual(quote("translate", { machine: true, ai: false, own: true }, { text, languages: ["es", "fr", "it"] }), [1, 2_000_000, BY_MINUTE]);
+	assert.deepEqual(quote("translate", { machine: true, ai: false, own: true }, { text, languages: ["en"] }), [0, 2_000_000, BY_MINUTE], "nothing to do stays nothing to pay");
 });
 
 test("meters of single steps: theirs before the one for all, and a step with neither has no price to be offered at", () => {
@@ -1319,7 +1340,7 @@ test("has-funds and giving back", async () => {
 // ── What a finished job is worth ────────────────────────────────────────────
 
 test("a run is charged only for something useful", () => {
-	const ok = { ok: true, seconds: null };
+	const ok = { ok: true };
 	assert.deepEqual(worthCharging("add_source", { ok: true, wordCount: 120 }), ok);
 	assert.deepEqual(worthCharging("add_source", { ok: true, wordCount: 120, reused: true }), { ok: false, why: "The file had a transcript already.", ran: false });
 	assert.deepEqual(worthCharging("add_source", { ok: true, wordCount: 0, noSpeech: true }), { ok: false, why: "The file has no speech.", ran: true }, "our machine listened to it");
@@ -1344,15 +1365,19 @@ test("a run is charged only for something useful", () => {
 	assert.equal(worthCharging("run_saved_call", { url: "https://f/a.mp4" }).ok, false);
 });
 
-test("how long a finished run's video, audio or recording is, where its job says so", () => {
-	const seconds = (action: string, result: Row) => (worthCharging(action, result) as { seconds?: number | null }).seconds;
-	assert.equal(seconds("render_template", { url: "https://f/a.mp4", durationSec: 92.40049 }), 92.4);
-	assert.equal(seconds("add_source", { wordCount: 5, durationSec: 3_600 }), 3_600);
-	assert.equal(seconds("narrate", { samples: [{ error: "no" }, { previewUrl: "https://f/a.wav", durationSec: 12.5 }], durationSec: 99 }), 12.5, "of the sample that was made");
-	assert.equal(seconds("narrate", { url: "https://f/a.wav", durationSec: 8 }), 8);
-	for (const durationSec of [undefined, null, 0, -3, "92", Number.NaN]) assert.equal(seconds("render_template", { url: "https://f/a.png", durationSec }), null, String(durationSec));
-	assert.equal(seconds("render_template", { url: "https://f/a.mp4", durationSec: 1e12 }), 86_400, "none is longer than a run may go on");
-	assert.equal(seconds("write_social_copy", { written: ["x"], groundedIn: "transcript", durationSec: 60 }), null, "a caption has no length");
+test("how long the machine worked on a finished job: from when it took it to its end, whatever the length of what it made", async () => {
+	const seconds = async (over: Row) => {
+		const db = world({ mcp_jobs: [job({ status: "done", result: { url: "https://f/a.mp4", durationSec: 30 }, created_at: "2026-12-30T11:00:00.000Z", ...over })] });
+		const out = (await jobOutcomes(db.client, ["j1"])).get("j1");
+		return out?.state === "done" ? out.seconds : out?.state;
+	};
+	const started_at = "2026-12-30T12:00:00.000Z";
+	assert.equal(await seconds({ started_at, finished_at: "2026-12-30T12:20:04.500Z" }), 1_204.5, "the hour it waited for a machine is not counted");
+	assert.equal(await seconds({ started_at, finished_at: "2027-01-09T12:00:00.000Z" }), 86_400, "none is longer than a run may go on");
+	for (const over of [{ started_at, finished_at: null }, { started_at: null, finished_at: started_at }, { started_at, finished_at: started_at }, { started_at, finished_at: "2026-12-30T11:59:59.000Z" }, { started_at, finished_at: "soon" }, { started_at }]) {
+		assert.equal(await seconds(over), null, JSON.stringify(over));
+	}
+	assert.equal(await seconds({ started_at, finished_at: null, status: "running" }), "waiting");
 });
 
 test("the caption step passes on the General copy of what was written", async () => {
@@ -1374,7 +1399,7 @@ test("a job run again under a new id is one job; one not answered for is unread"
 		],
 	});
 	const jobs = await jobOutcomes(db.client, ["a", "b", "c", "d", "e"], at);
-	assert.deepEqual(jobs.get("a"), { state: "done", jobId: "a2", result: { url: "u" } });
+	assert.deepEqual(jobs.get("a"), { state: "done", jobId: "a2", result: { url: "u" }, seconds: null });
 	assert.deepEqual(jobs.get("b"), { state: "failed", jobId: "b", error: "bad template", started: true });
 	assert.equal(jobs.get("c")?.state, "waiting", "the queue is about to run it again");
 	assert.deepEqual(jobs.get("d"), { state: "waiting", jobId: "d", userId: "u1", startedAt: null, pieces: 12 });
@@ -1435,36 +1460,55 @@ test("a finished run is charged once, whatever the site's switch says by then", 
 	assert.equal(hl.asked.length, 1);
 });
 
-test("a run priced by the minute: the most it can cost is put aside, and what its length costs is charged", async () => {
+/** When a job that took this long began and ended: it ended now. */
+const took = (seconds: number | null) => ({ started_at: seconds === null ? null : new Date(Date.now() - seconds * 1000).toISOString(), finished_at: new Date().toISOString() });
+
+test("a run priced by the minute: the most it can cost is put aside, and what the machine's time on it costs is charged", async () => {
 	settings({ workflowPaidPrices: { ...PRICES, render: BY_MINUTE } });
 	/** One render from its step to its charge. */
-	const whole = async (result: Row) => {
+	const whole = async (seconds: number | null) => {
 		const db = world({ mcp_jobs: [job({ status: "queued", started_at: null })] });
 		assert.equal((await step(db, "render_template", RENDER)).answer.branchId, "done");
 		const [held] = charges(db);
 		assert.deepEqual([held.unit_micros, held.minute_micros, held.least_micros, held.seconds, held.meter_id], [2_000_000, 100_000, 50_000, null, METER.id]);
-		// What the agency reads as this month's costs, and what its limit counts, until the length is known.
+		// What the agency reads as this month's costs, and what its limit counts, until the run has ended.
 		assert.equal(charges(db).reduce((sum, c) => sum + Number(c.unit_micros) * c.units, 0), 2_000_000);
-		Object.assign(db.tables.mcp_jobs[0], { status: "done", result });
+		// The video is two hours long each time: only the machine's time counts.
+		Object.assign(db.tables.mcp_jobs[0], { status: "done", result: { url: "https://f/a.mp4", durationSec: 7_200 }, ...took(seconds) });
 		const hl = highLevel();
 		await settler(db, hl).run();
 		const [run] = charges(db);
 		return { run: [run.status, run.unit_micros, run.seconds], sent: hl.of("POST").map((p) => [p.body?.price, p.body?.units, p.body?.description]) };
 	};
-	assert.deepEqual(await whole({ url: "https://f/a.mp4", durationSec: 92.4 }), { run: ["charged", 160_000, 92.4], sent: [[0.16, 1, "Render a template: machine, 1 min 33 s"]] });
-	assert.deepEqual(await whole({ url: "https://f/a.mp4", durationSec: 7_200 }), { run: ["charged", 2_000_000, 7_200], sent: [[2, 1, "Render a template: machine, 120 min"]] });
-	assert.deepEqual(await whole({ url: "https://f/a.png" }), { run: ["charged", 50_000, null], sent: [[0.05, 1, "Render a template: machine"]] }, "an image");
+	assert.deepEqual(await whole(92), { run: ["charged", 160_000, 92], sent: [[0.16, 1, "Render a template: machine, 1 min 32 s"]] });
+	assert.deepEqual(await whole(1_200), { run: ["charged", 2_000_000, 1_200], sent: [[2, 1, "Render a template: machine, 20 min"]] });
+	assert.deepEqual(await whole(20_000), { run: ["charged", 2_000_000, 20_000], sent: [[2, 1, "Render a template: machine, 333 min 20 s"]] }, "never more than the most");
+	assert.deepEqual(await whole(null), { run: ["charged", 50_000, null], sent: [[0.05, 1, "Render a template: machine"]] }, "its time is not known");
 });
 
-test("a run put aside at one price keeps it, whatever its length and whatever the prices are by then", async () => {
-	const db = world({ paid_runs: [charge()], mcp_jobs: [job({ status: "done", result: { url: "https://f/a.mp4", durationSec: 600 } })] });
+test("a translation by the minute: one charge for the time of all its languages, not one for each", async () => {
+	settings({ workflowPaidPrices: { translateMachine: BY_MINUTE }, workflowPaidAiSteps: [] });
+	const db = world({ mcp_jobs: [job({ tool: "translate", status: "queued", started_at: null })] });
+	const text = "Good morning everybody, and thank you very much for coming to our open house today. We are happy to see you here.";
+	const { answer } = await step(db, "translate", { text, languages: ["es", "fr", "it"], aiKey: "paid" });
+	assert.equal(answer.branchId, "done", String(answer.reason));
+	assert.deepEqual(charges(db).map((c) => [c.units, c.unit_micros, c.minute_micros]), [[1, 2_000_000, 100_000]]);
+	Object.assign(db.tables.mcp_jobs[0], { status: "done", result: { results: ["es", "fr", "it"].map((language) => ({ language, text: "x" })) }, ...took(300) });
+	const hl = highLevel();
+	await settler(db, hl).run();
+	assert.deepEqual([charges(db)[0].status, hl.of("POST").map((p) => [p.body?.price, p.body?.units])], ["charged", [[0.5, 1]]]);
+});
+
+test("a run put aside at one price keeps it, however long it took and whatever the prices are by then", async () => {
+	const ended = { status: "done", result: { url: "https://f/a.mp4" } };
+	const db = world({ paid_runs: [charge()], mcp_jobs: [job({ ...ended, ...took(600) })] });
 	settings({ workflowPaidPrices: { ...PRICES, render: BY_MINUTE } });
 	const hl = highLevel();
 	await settler(db, hl).run();
 	assert.deepEqual([charges(db)[0].status, charges(db)[0].unit_micros, charges(db)[0].seconds], ["charged", 100_000, 600]);
-	assert.deepEqual([hl.of("POST")[0].body?.price, hl.of("POST")[0].body?.description], [0.1, "Render a template: machine"], "the length says nothing about this price");
+	assert.deepEqual([hl.of("POST")[0].body?.price, hl.of("POST")[0].body?.description], [0.1, "Render a template: machine"], "its time says nothing about this price");
 	// And the other way round.
-	const timed = world({ paid_runs: [charge({ unit_micros: 2_000_000, minute_micros: 100_000, least_micros: 50_000 })], mcp_jobs: [job({ status: "done", result: { url: "https://f/a.mp4", durationSec: 600 } })] });
+	const timed = world({ paid_runs: [charge({ unit_micros: 2_000_000, minute_micros: 100_000, least_micros: 50_000 })], mcp_jobs: [job({ ...ended, ...took(600) })] });
 	settings({ workflowPaidPrices: { render: 10_000 } });
 	await settler(timed, highLevel()).run();
 	assert.equal(charges(timed)[0].unit_micros, 1_000_000);
@@ -1554,7 +1598,12 @@ test("a run that takes too long is stopped and not charged", async () => {
 	assert.deepEqual(await stopped({ action: "add_source" }, { progress: { chunksTotal: PAID_LIMITS.transcriptPieces } }), ["held", "running", null]);
 	assert.deepEqual(await stopped({ action: "add_source" }, { progress: { chunksTotal: 145 } }), ["released", "error", "The file is longer than two hours, the most a paid transcript may have."]);
 	assert.deepEqual(await stopped({}, { started_at: ago(8 * HOUR + MINUTE) }), ["released", "error", "The run took longer than 8 hours."]);
-	assert.deepEqual(await stopped({ created_at: ago(24 * HOUR + MINUTE) }, { status: "pending", started_at: null }), ["released", "error", "The run did not finish within a day."]);
+	const DAY_OVER = ["released", "error", "The run did not finish within a day."];
+	assert.deepEqual(await stopped({ created_at: ago(24 * HOUR + MINUTE) }, { status: "pending", started_at: null }), DAY_OVER);
+	// By the minute it costs more and goes on: only the day that its contact is held for ends it.
+	const timed = { unit_micros: 2_000_000, minute_micros: 100_000, least_micros: 50_000 };
+	assert.deepEqual(await stopped({ ...timed, action: "add_source" }, { progress: { chunksTotal: 400 }, started_at: ago(20 * HOUR) }), ["held", "running", null]);
+	assert.deepEqual(await stopped({ ...timed, created_at: ago(24 * HOUR + MINUTE) }, { started_at: ago(23 * HOUR) }), DAY_OVER);
 
 	// It ended while it was being stopped: how is read at the next pass.
 	const db = world({ paid_runs: [charge()], mcp_jobs: [job({ started_at: ago(8 * HOUR + MINUTE) })] });

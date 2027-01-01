@@ -15,21 +15,18 @@ export const WORKFLOW_PRICE_MAX_MICROS = 200 * MICROS_PER_USD;
 export const WORKFLOW_PRICE_KEYS = ["render", "transcribe", "voice", "copyMachine", "copyAi", "clipsMachine", "clipsAi", "translateMachine", "translateAi"] as const;
 export type WorkflowPriceKey = (typeof WORKFLOW_PRICE_KEYS)[number];
 
-/**
- * The parts that may be priced by the minute: their run ends with a length (the video or audio it made, the recording
- * it wrote down), and this site's AI, whose price is one for a run, adds nothing to them.
- */
-export const MINUTE_PRICE_KEYS = ["render", "transcribe", "voice"] as const satisfies readonly WorkflowPriceKey[];
+/** The parts that may be priced by the minute: those a machine does. An AI account's price is one for a run. */
+export const MINUTE_PRICE_KEYS = ["render", "transcribe", "voice", "copyMachine", "clipsMachine", "translateMachine"] as const satisfies readonly WorkflowPriceKey[];
 export type MinutePriceKey = (typeof MINUTE_PRICE_KEYS)[number];
 
-/** A price by the minute, in micros, with the least and the most that one run costs. */
+/** A price for each minute that the machine works on a run, in micros, with the least and the most that one run costs. */
 export interface MinutePrice {
 	minute: number;
 	least: number;
 	most: number;
 }
 
-/** Micros for one finished run, whatever its length (a translation: for each language), or a price by the minute. */
+/** Micros for one finished run, however long it took (a translation: for each language), or a price by the minute. */
 export type WorkflowPrice = number | MinutePrice;
 export type WorkflowPrices = Partial<Record<MinutePriceKey, WorkflowPrice> & Record<Exclude<WorkflowPriceKey, MinutePriceKey>, number>>;
 
@@ -62,14 +59,14 @@ export function priceEnds(price: WorkflowPrice): { least: number; most: number }
 
 const MICROS_PER_CENT = MICROS_PER_USD / 100;
 
-/** What a run of this length costs by the minute: every second counts, up to a whole cent. The least when it has no length that is known, such as an image. */
-export function priceOfLength({ minute, least, most }: MinutePrice, seconds: number | null): number {
+/** What a run costs by the minute when its machine worked this long: every second counts, up to a whole cent. The least when that time is not known. */
+export function priceOfTime({ minute, least, most }: MinutePrice, seconds: number | null): number {
 	const micros = seconds !== null && Number.isFinite(seconds) && seconds > 0 ? Math.round((seconds * minute) / 60) : 0;
 	return Math.min(most, Math.max(least, Math.ceil(micros / MICROS_PER_CENT) * MICROS_PER_CENT));
 }
 
-/** A length as people read it: "1 min 32 s", a part of a second counted as a whole one. Empty when there is none. */
-export function lengthInWords(seconds: number | null): string {
+/** A time as people read it: "1 min 32 s", a part of a second counted as a whole one. Empty when there is none. */
+export function timeInWords(seconds: number | null): string {
 	const whole = seconds === null ? 0 : Math.ceil(seconds);
 	return [whole >= 60 ? `${Math.floor(whole / 60)} min` : "", whole % 60 ? `${whole % 60} s` : ""].filter(Boolean).join(" ");
 }

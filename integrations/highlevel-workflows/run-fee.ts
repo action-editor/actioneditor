@@ -3,8 +3,8 @@
  * site are in it, and whatever they run on, so also on the location's or its agency's own machines and keys, and at an
  * agency that never turned paid runs on. What a step uses of this site has its own price beside it (paid.ts). Server only.
  *
- * It is written down when a step of ours is done, where its contact goes on (actions.ts, resume.ts), and the database
- * says whether that is a new run (charge_workflow_run). From then on it is a charge like that of a paid step: sent, tried
+ * It is written down when a step of ours is done, in the call (actions.ts) or once its job has ended (resume.ts), and the
+ * database says whether that is a new run (charge_workflow_run). From then on it is a charge like that of a paid step: sent, tried
  * again and given back by settle.ts, and listed in /admin.
  *
  * It never stops a step, and none waits for the wallet because of it: a location whose wallet is empty goes on. That charge

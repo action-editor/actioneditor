@@ -108,6 +108,9 @@ For every run that is not a paid one:
   confirm as paused is named on the settings page, or in the log when another account took its place.
   A Space works for one scope: a second agency that connects the same account gets one of its own
   (`spaceRepoFor`).
+- Hugging Face puts a Space to sleep a while after its last visitor: after 48 hours on CPU Basic, after
+  the time its owner set on a paid card. A job that works there is no visitor, so upkeep calls a Space
+  every three minutes while one runs (`sweepWorkflowSpaceJobs`), and no longer.
 - All of one account's editor work (voice, renders, transcripts) runs on one machine of a pool, one job
   after the other, so another machine is rented only while a second account's step waits.
 - A machine that is turned off takes no other job: its page is offered none (`/api/mcp/jobs`), and it is
@@ -178,11 +181,13 @@ has opened the app yet, the step runs as the agency admin who turned paid runs o
 | `translate`, for each language | `translateMachine` | or `translateAi` |
 
 The table names the prices (`lib/site/workflow-paid.ts`); a part without one is not offered. Who writes
-captions, clip ideas and translations is "Who writes it", below. `render`,
-`transcribe` and `voice` can have a price by the minute instead of one for the run: of the video or
-audio that was made, or of the recording that was written down, not of the time a machine worked.
-Every second counts, up to a whole cent, between a least and a most for the run. The length is what the
-finished job says (`durationSec`); one that is not known, and a picture, cost the least. With an AI key
+captions, clip ideas and translations is "Who writes it", below. Each machine part can have a price by
+the minute instead of one for the run: of the time the machine worked on it, from when it took the job to
+when the job ended (`seconds` of `JobOutcome`). The wait for a machine and a try before the one that
+worked are not counted. Every second counts, up to a whole cent, between a least and a most for the run; a
+time that is not known costs the least. By the minute a translation is one piece of work for all its
+languages, and an AI account's price, which is one for a run, is not added to a machine's: such a step is
+then offered for the machine alone. With an AI key
 of the location or its agency on this site's machine, only the machine is paid for. Not as a paid run:
 every other action, a call another site sent on, and a location without an agency.
 
@@ -210,8 +215,9 @@ an hour; when none has minutes left, the step takes Failed and nothing is charge
   not answer, with the reason and "Nothing was run or charged." (`PAID_REFUSALS`, `PAID_FAILURES` in
   `paid.ts`). A reason names no amount: the location reads it.
 - **Limits** (`PAID_LIMITS`, `PAID_AI_LIMITS`). One run: a translation of 5,000 characters, a
-  narration of 400, 10 clip ideas (5 when the step says no number), a transcript of two hours, a job
-  of 8 hours. A location: 100 waiting runs (a Drip step before the action spreads a large list), and
+  narration of 400, 10 clip ideas (5 when the step says no number) and, at one price for a run, a
+  transcript of two hours and a job of 8 hours. By the minute a long run costs more instead of being
+  stopped (`pastLimit` in `settle.ts`); what ends it is the day its contact is held for. A location: 100 waiting runs (a Drip step before the action spreads a large list), and
   20 runs in 24 hours that used this site's machine or AI and ended with nothing, unless more were
   finished. An agency: its monthly limit, and `workflowPaidUnpaidMicros` for all it started and has
   not paid.
@@ -327,8 +333,8 @@ own, `workflowPaidRunMeter`, or the one of the steps). It is empty by default: a
   that waits longer between two steps of ours is charged a second time, and one that the contact goes
   through twice in a day only once. HighLevel may also send a number of the run (`extras.statusId`); steps
   with the same one are the same run after a day too. Without a contact, a workflow is one run a day.
-- **It counts when a step has worked.** For a step that waits for a job that is when HighLevel took the
-  contact on (`resume.ts`). A step does not count that failed, took Limit reached, found nothing or had
+- **It counts when a step has worked.** For a step that waits for a job that is when the job has ended
+  well, whether or not HighLevel then takes the contact on (`resume.ts`). A step does not count that failed, took Limit reached, found nothing or had
   nothing to do, or that only tells how things stand (`free` in `catalog.ts`: Get account status). A
   source that was added counts, whatever its transcript came to. Nor does a step count whose end this
   server is not told: a long step at an agency's own Action Editor site, or on a site that resumes no

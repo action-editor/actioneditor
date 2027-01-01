@@ -40,7 +40,7 @@ export function wayPrice(way: string, run: PricedStep, site: { ways: WayPrices |
 
 `wayPrice` answers what a run costs in a way, in millionths of a US dollar (a translation: for each language), or null when it has no price there. The prices are two site settings: `workflowPaidPrices` has HighLevel's, one for the machine and one for the AI account of a run, and `workflowPaidWays` has the runs the other ways sell, each with its price, or null for "the same as HighLevel's".
 
-HighLevel's price for a render, a transcript or a narration can also be one by the minute (`MinutePrice` in `lib/site/workflow-paid.ts`): of the video or audio that was made, or of the recording. What such a run costs is known only when it has ended. HighLevel is told the price then, but a way that is paid before the run cannot use one, so `wayPrice` answers null for "the same as HighLevel's" there, and the run needs a price of its own.
+HighLevel's price for what a machine does can also be one by the minute (`MinutePrice` in `lib/site/workflow-paid.ts`): of the time the machine works on the run. What such a run costs is known only when it has ended. HighLevel is told the price then, but a way that is paid before the run cannot use one, so `wayPrice` answers null for "the same as HighLevel's" there, and the run needs a price of its own.
 
 `RUN_ACTION` and `runFee` in `lib/site/workflow-price-table.ts` are for the price of a workflow run itself: the name its charge has in `paid_runs`, and what HighLevel charges for it, on which meter, or null.
 
@@ -99,7 +99,7 @@ The way's `limits` say how many runs of one payer may go on at once (`open`), ho
 A run that is not in the table of `lib/site/workflow-price-table.ts` has to be a step of HighLevel's workflows first. That table is also the page where HighLevel's customers read the prices.
 
 1. Its step, in `integrations/highlevel-workflows`: its fields and texts (`ACTIONS` in `catalog.ts`), what it needs to run on (`actionNeeds` in `backends.ts`), what it does (`actions.ts`), and the most that one paid run may take (`paidInput` in `paid.ts`).
-2. The names of its prices in `WORKFLOW_PRICE_KEYS` (`lib/site/workflow-paid.ts`): one for the machine and, for a text that a model writes, one for an AI account. One that may be by the minute stands in `MINUTE_PRICE_KEYS` too, and its finished job has to say how long the result is (`worthCharging` in `job-outcome.ts` of the integration).
+2. The names of its prices in `WORKFLOW_PRICE_KEYS` (`lib/site/workflow-paid.ts`): one for the machine and, for a text that a model writes, one for an AI account. The machine's stands in `MINUTE_PRICE_KEYS` too: it may be by the minute that the machine works, which every job tells by itself.
 3. Its line in `STEPS` (`lib/site/workflow-price-table.ts`), with its action and the same names. `aiAlone` is for one that needs no machine when an AI account writes it.
 4. In `/admin`: a field for each price in `PRICE_FIELDS`, and the run's name in `RUNS` (`src/screens/admin-paid-prices.tsx`).
 5. For the people who read the prices, in all eight languages: its name as `paidPrice_…` in `lib/i18n/messages/en/highLevelWorkflows.json`, and the most that one run may take under `upTo` in `lib/i18n/messages/en/workflowPrices.json`.

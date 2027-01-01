@@ -10,6 +10,7 @@ import { OTHER_WAYS, type PaidWay, type WayPrices } from "@/lib/site/paid-ways";
 import { microsFromUsd, parseWorkflowMeter, priceEnds, type WorkflowMeter, type WorkflowPrice, type WorkflowPriceKey, type WorkflowPrices, workflowUsd } from "@/lib/site/workflow-paid";
 import {
 	type AiSteps,
+	perLanguage,
 	PRICED_STEPS,
 	type PricedStep,
 	stepParts,
@@ -30,18 +31,20 @@ const PORTAL_APPS = "https://marketplace.gohighlevel.com/apps";
 // ── 1. Prices ───────────────────────────────────────────────────────────────
 
 /**
- * What a step's price is called here, and the most that one run is. `byMinute`: what a minute is of, for a price that can be set by it.
- * `own`: what is to be done before this site's own models write it.
+ * What a step's price is called here, and the most that one run is. `each`: what one price is for, where that is not a run.
+ * `minute`: what is said instead for a price by the minute. `own`: what is to be done before this site's own models write it.
  */
-const PRICE_OF: Record<PricedStep, { label: string; hint?: string; byMinute?: string; own?: string }> = {
-	render: { label: "Render a template", byMinute: "Of the finished video. An image has no length, so it costs the lowest price." },
-	transcribe: { label: "Add a source and transcribe it", hint: "A recording of up to 2 hours.", byMinute: "Of the recording, which can be up to 2 hours long." },
-	voice: { label: "Narrate text", hint: "Up to 400 characters.", byMinute: "Of the finished audio. 400 characters, the most a step takes, are about half a minute." },
+const PRICE_OF: Record<PricedStep, { label: string; hint?: string; each?: string; minute?: { label?: string; hint: string }; own?: string }> = {
+	render: { label: "Render a template" },
+	transcribe: { label: "Add a source and transcribe it", hint: "A recording of up to 2 hours.", minute: { hint: "Also a recording of more than 2 hours." } },
+	voice: { label: "Narrate text", hint: "Up to 400 characters." },
 	copy: { label: "Write a caption" },
 	clips: { label: "Generate clip ideas", hint: "Up to 10 ideas." },
 	translate: {
 		label: "Translate text, for each language",
 		hint: "Up to 5,000 characters.",
+		each: "language",
+		minute: { label: "Translate text", hint: "Up to 5,000 characters, into all languages of the run together." },
 		own: "First turn on Pause execution for “Translate text” in HighLevel's developer portal. Without it a contact goes on before its text is there, and the run is charged all the same.",
 	},
 };
@@ -49,9 +52,10 @@ const PRICE_OF: Record<PricedStep, { label: string; hint?: string; byMinute?: st
 const isWritten = (step: PricedStep): step is WrittenStep => (WRITTEN_STEPS as readonly string[]).includes(step);
 
 /** The prices a step has fields for, with their labels: one, or for a text that an AI account writes on a machine one for each of the two. */
-function priceFields(step: PricedStep, aiSteps: AiSteps): Array<{ key: WorkflowPriceKey; label: string }> {
-	const { label } = PRICE_OF[step];
+function priceFields(step: PricedStep, aiSteps: AiSteps, shown: (key: WorkflowPriceKey) => TypedPrice): Array<{ key: WorkflowPriceKey; label: string }> {
+	const { label: name, minute } = PRICE_OF[step];
 	const { machine, ai } = stepParts(step, aiSteps);
+	const label = (machine && shown(machine).byMinute && minute?.label) || name;
 	const [first, second] = machine && ai ? [`${label}: the machine`, `${label}: the AI account`] : [label, label];
 	return [...(machine ? [{ key: machine, label: first }] : []), ...(ai ? [{ key: ai, label: second }] : [])];
 }
@@ -117,8 +121,11 @@ function priceFrom(typed: TypedPrice, label: string): WorkflowPrice | undefined 
 	return { minute, least, most };
 }
 
-/** The price of a step that a model writes: whose model, chosen beside it, and what the AI account's part adds when that writes on a machine. */
-function WrittenPrice({
+/**
+ * The price of a step: an amount for each run or, for what a machine does, for each minute that it works. For a text that
+ * a model writes also whose model that is, and what an AI account adds when it writes on a machine.
+ */
+function StepPrice({
 	step,
 	aiSteps,
 	shown,
@@ -126,51 +133,53 @@ function WrittenPrice({
 	onChange,
 	onWriter,
 }: {
-	step: WrittenStep;
+	step: PricedStep;
 	aiSteps: AiSteps;
 	shown: (key: WorkflowPriceKey) => TypedPrice;
 	busy: boolean;
-	onChange: (key: WorkflowPriceKey, amount: string) => void;
+	onChange: (key: WorkflowPriceKey, change: Partial<TypedPrice>) => void;
 	onWriter: (byAccount: boolean) => void;
 }) {
-	const { label, hint, own } = PRICE_OF[step];
-	const [first, second] = priceFields(step, aiSteps);
-	const hints = [hint, aiSteps.includes(step) ? undefined : own].filter((line) => line !== undefined);
-	const writer = (
-		<select className={`${INPUT} w-52`} aria-label={`${label}: who writes it`} value={aiSteps.includes(step) ? "account" : "own"} disabled={busy} onChange={(e) => onWriter(e.target.value === "account")}>
-			<option value="own">by this site's own models</option>
-			<option value="account">by an AI account</option>
-		</select>
+	const { label, hint, each = "run", minute, own } = PRICE_OF[step];
+	const [first, second] = priceFields(step, aiSteps, shown);
+	const typed = shown(first.key);
+	const byOwn = isWritten(step) && !aiSteps.includes(step);
+	const hints = [(typed.byMinute && minute?.hint) || hint, byOwn ? own : undefined].filter((line) => line !== undefined);
+	const choices = (
+		<>
+			{stepParts(step, aiSteps).machine && (
+				<select className={`${INPUT} w-40`} aria-label={`${label}: what the price is for`} value={typed.byMinute ? "minute" : "run"} disabled={busy} onChange={(e) => onChange(first.key, { byMinute: e.target.value === "minute" })}>
+					<option value="run">{`for each ${each}`}</option>
+					<option value="minute">for each minute</option>
+				</select>
+			)}
+			{isWritten(step) && (
+				<select className={`${INPUT} w-52`} aria-label={`${label}: who writes it`} value={byOwn ? "own" : "account"} disabled={busy} onChange={(e) => onWriter(e.target.value === "account")}>
+					<option value="own">by this site's own models</option>
+					<option value="account">by an AI account</option>
+				</select>
+			)}
+		</>
 	);
 	return (
 		<div className="flex flex-col gap-2">
-			<Field label={first.label} hint={hints.join(" ")} value={shown(first.key).amount} busy={busy} onChange={(value) => onChange(first.key, value)} after={writer} />
+			<Field label={first.label} hint={hints.join(" ")} value={typed.amount} busy={busy} onChange={(amount) => onChange(first.key, { amount })} after={choices} />
+			{typed.byMinute && (
+				<fieldset className="flex min-w-0 flex-wrap gap-3 pl-3" aria-label={first.label}>
+					<Field label="Lowest for a run ($)" value={typed.least} busy={busy} onChange={(least) => onChange(first.key, { least })} />
+					<Field label="Highest for a run ($)" value={typed.most} busy={busy} onChange={(most) => onChange(first.key, { most })} />
+				</fieldset>
+			)}
 			{second && (
 				<div className="pl-3">
-					<Field label={second.label} hint="Added to the machine's price, and offered only when that is set too." value={shown(second.key).amount} busy={busy} onChange={(value) => onChange(second.key, value)} />
+					<Field
+						label={second.label}
+						hint={typed.byMinute ? "Not offered beside a price for each minute of the machine: this one is for a run." : "Added to the machine's price, and offered only when that is set too."}
+						value={shown(second.key).amount}
+						busy={busy}
+						onChange={(amount) => onChange(second.key, { amount })}
+					/>
 				</div>
-			)}
-		</div>
-	);
-}
-
-/** The price of a step that a machine does: an amount for each run or, where a run has a length, for each minute. */
-function PriceField({ step, typed, busy, onChange }: { step: PricedStep; typed: TypedPrice; busy: boolean; onChange: (change: Partial<TypedPrice>) => void }) {
-	const { label, hint, byMinute } = PRICE_OF[step];
-	const per = (
-		<select className={`${INPUT} w-40`} aria-label={`${label}: what the price is for`} value={typed.byMinute ? "minute" : "run"} disabled={busy} onChange={(e) => onChange({ byMinute: e.target.value === "minute" })}>
-			<option value="run">for each run</option>
-			<option value="minute">for each minute</option>
-		</select>
-	);
-	return (
-		<div className="flex flex-col gap-2">
-			<Field label={label} hint={typed.byMinute ? byMinute : hint} value={typed.amount} busy={busy} onChange={(value) => onChange({ amount: value })} after={per} />
-			{typed.byMinute && (
-				<fieldset className="flex min-w-0 flex-wrap gap-3 pl-3" aria-label={label}>
-					<Field label="Lowest for a run ($)" value={typed.least} busy={busy} onChange={(least) => onChange({ least })} />
-					<Field label="Highest for a run ($)" value={typed.most} busy={busy} onChange={(most) => onChange({ most })} />
-				</fieldset>
 			)}
 		</div>
 	);
@@ -199,7 +208,7 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 			const now = await actions.reload();
 			const next: Partial<Record<WorkflowPriceKey, WorkflowPrice>> = { ...now.prices };
 			// What was typed for a writer that is not chosen any more has no field, and is not saved.
-			for (const { key, label } of PRICED_STEPS.flatMap((step) => priceFields(step, aiSteps))) {
+			for (const { key, label } of PRICED_STEPS.flatMap((step) => priceFields(step, aiSteps, shown))) {
 				const typed = draft[key];
 				if (!typed) continue;
 				const price = priceFrom(typed, label);
@@ -225,10 +234,10 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 				In dollars, for one finished run, up to the limit under a field. A field left empty is not offered. A run that fails or finds nothing is free, but its machine and its AI account still cost this site money, so leave room for those in the prices.
 			</p>
 			<p className={MUTED}>
-				{new Intl.ListFormat("en").format(WRITTEN_STEPS.map((step) => RUNS[step].name))} are written by this site's own open models, on the machine that does the run: they need no AI account, and each has one price. For each of them you can choose an AI account instead, which bills you for what it reads and writes.
+				{new Intl.ListFormat("en").format(WRITTEN_STEPS.map((step) => RUNS[step].name))} are written by this site's own open models, on the machine that does the run: they need no AI account, and the machine's price is all that a run costs. For each of them you can choose an AI account instead, which bills you for what it reads and writes.
 			</p>
 			<p className={MUTED}>
-				{new Intl.ListFormat("en").format(PRICED_STEPS.filter((step) => PRICE_OF[step].byMinute).map((step) => PRICE_OF[step].label))} can have a price for each minute instead: not of the time a machine works, but of the video, audio or recording. Every second counts, up to a whole cent, and a run never costs less than its lowest price or more than its highest. Until it has finished, its highest price counts toward the agency's monthly limit.
+				What a machine does can have a price for each minute instead: for the time that the machine works on a run, not for the wait before it. Every second counts, up to a whole cent, and a run never costs less than its lowest price or more than its highest. Such a run may take up to a day, and costs more the longer it takes; at one price for a run, the machine is stopped after 8 hours. Until a run has finished, its highest price counts toward the agency's monthly limit. The charges at the end of this page say how long each run took.
 			</p>
 			<form className="flex flex-col gap-3" onSubmit={save}>
 				<Field
@@ -239,11 +248,9 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 					onChange={setRunDraft}
 				/>
 				<div className="grid gap-3 sm:grid-cols-2">
-					{PRICED_STEPS.map((step) => {
-						if (isWritten(step)) return <WrittenPrice key={step} step={step} aiSteps={aiSteps} shown={shown} busy={busy} onChange={(key, value) => type(key, { amount: value })} onWriter={(byAccount) => setWriters((w) => ({ ...w, [step]: byAccount }))} />;
-						const [{ key }] = priceFields(step, aiSteps);
-						return <PriceField key={step} step={step} typed={shown(key)} busy={busy} onChange={(change) => type(key, change)} />;
-					})}
+					{PRICED_STEPS.map((step) => (
+						<StepPrice key={step} step={step} aiSteps={aiSteps} shown={shown} busy={busy} onChange={type} onWriter={(byAccount) => setWriters((w) => ({ ...w, [step]: byAccount }))} />
+					))}
 				</div>
 				{OTHER_WAYS.map((way) => (
 					<OtherWay
@@ -271,7 +278,7 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 			{runs.length > 0 && (
 				<p className="text-2">
 					At the saved prices one run costs {range(runs)}
-					{workflowPriceLines(prices, view.aiSteps).some((l) => l.step === "translate") ? " (a translation: for each language)" : ""}.
+					{workflowPriceLines(prices, view.aiSteps).some(perLanguage) ? " (a translation: for each language)" : ""}.
 				</p>
 			)}
 		</Section>

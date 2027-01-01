@@ -273,6 +273,20 @@ test("a machine that was started for a translation has the time to fetch its pro
 	assert.ok(isStepStuck({ ...row, progress: { ...row.progress, stepAt: now - TRANSLATE_STALE_AFTER_MS - 1 } }, now));
 });
 
+test("a machine that writes a caption has the time to start its model; a page that writes one keeps two minutes", async () => {
+	const { isStepStuck, LLM_STALE_AFTER_MS, toolStaleAfterMs, JOB_STALE_AFTER_MS } = await import("../lib/mcp/job-staleness");
+	assert.equal(toolStaleAfterMs("generate_social_meta", "hfspace-c-house"), LLM_STALE_AFTER_MS);
+	assert.equal(toolStaleAfterMs("generate_social_meta", "hfspace-c-house"), toolStaleAfterMs("clip_generate_ideas", "hfspace-c-house"), "the same model on the same machine");
+	for (const claimedBy of ["dev_tab", null]) assert.equal(toolStaleAfterMs("generate_social_meta", claimedBy), JOB_STALE_AFTER_MS);
+	// The machine gives up by itself first, with its own reason.
+	const [, minutes] = /const START_TIMEOUT_MS = (\d+) \* 60_000;/.exec(read("workers/ai-image-video/src/machine-llm.mjs")) ?? [];
+	assert.ok(Number(minutes) * 60_000 > JOB_STALE_AFTER_MS && Number(minutes) * 60_000 < LLM_STALE_AFTER_MS, String(minutes));
+	const now = 10_000_000_000;
+	const row = { status: "running", tool: "generate_social_meta", claimed_by: "hfspace-c-house", progress: { progress: 5, message: "Starting the model…", stepAt: now - 3 * 60_000 } };
+	assert.ok(!isStepStuck(row, now));
+	assert.ok(isStepStuck({ ...row, progress: { ...row.progress, stepAt: now - LLM_STALE_AFTER_MS - 1 } }, now));
+});
+
 test("the job list carries who checks in and how often", async () => {
 	const { checkInFor } = await import("../lib/mcp/job-queue-server");
 	const base = { status: "running", tool: "source_transcribe", args: {}, progress: {} };

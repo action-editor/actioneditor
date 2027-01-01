@@ -11,7 +11,7 @@ import { accountRef, accountTakes } from "@/lib/site/paid-accounts";
 import { HIGHLEVEL_WAY, OTHER_WAYS, PAID_WAYS, wayPrice } from "@/lib/site/paid-ways";
 import { publicSite } from "@/lib/site/public-site";
 import type { SiteSettings } from "@/lib/site/settings";
-import { lengthInWords, workflowUsd } from "@/lib/site/workflow-paid";
+import { timeInWords, workflowUsd } from "@/lib/site/workflow-paid";
 import { meterOfRun, meterOfStep, type PricedStep, runFee, wholeRunParts, workflowPriceLines, workflowRunPrices } from "@/lib/site/workflow-price-table";
 import { Accounts, Broken } from "@/src/screens/admin-paid-accounts";
 import { amount, dollars, Field, type FocusNext, NotReadAgain, type PaidActions, range, Section, useWork, when } from "@/src/screens/admin-paid-parts";
@@ -499,11 +499,8 @@ function Charge({
 					{c.minuteMicros !== null && c.status === "held" ? "At most " : ""}
 					{workflowUsd(c.micros)}
 				</div>
-				{c.minuteMicros !== null && (
-					<div className="text-gray-11">
-						{c.seconds === null ? "" : `${lengthInWords(c.seconds)}, `}
-						{workflowUsd(c.minuteMicros)} a minute
-					</div>
+				{(c.seconds !== null || c.minuteMicros !== null) && (
+					<div className="text-gray-11">{[c.seconds === null ? "" : `${timeInWords(c.seconds)} of work`, c.minuteMicros === null ? "" : `${workflowUsd(c.minuteMicros)} a minute`].filter(Boolean).join(", ")}</div>
 				)}
 				{(c.units > 1 || c.feeMicros > 0) && (
 					<div className="text-gray-11">

@@ -93,7 +93,11 @@ test("a price by the minute is shown with what a run costs at least and at most,
 	const timed = { ...MONEY, prices: { ...MONEY?.prices, render: { minute: 100_000, least: 50_000, most: 2_000_000 } } } as PaidView["money"];
 	const html = card({ ...PAID, on: true, agencyOn: true, money: timed }, true);
 	assert.match(html, /<span>Render a template<\/span><span>\$0\.10 a minute, from \$0\.05 to \$2\.00 for a run<\/span>/);
-	assert.match(html, /A price a minute is for each minute of the finished video or audio, or of the recording that is transcribed\. While such a run works, its highest price counts toward the limit\./);
+	assert.match(html, /A price a minute is for each minute that the machine works on a run, not for the wait before it\. A run that takes long costs more, up to its highest price\. While it works, that highest price counts toward the limit\./);
+	// A translation's languages are one run then, and its name does not say "for each language".
+	const translation = (translateMachine: unknown, locale = "en") => card({ ...PAID, on: true, agencyOn: true, money: { ...MONEY, aiSteps: [], prices: { translateMachine } } as unknown as PaidView["money"] }, true, locale);
+	assert.match(translation(20_000), /<span>Translate text, for each language<\/span>/);
+	for (const locale of LOCALES) assert.ok(translation({ minute: 20_000, least: 20_000, most: 1_000_000 }, locale).includes(`<span>${messagesOf(locale).highLevelWorkflows.paidPrice_translateMinute}</span>`), locale);
 	assert.doesNotMatch(card({ ...PAID, on: true, agencyOn: true, money: MONEY }, true), /a minute/i);
 	for (const locale of LOCALES) {
 		const text = card({ ...PAID, on: true, agencyOn: true, money: timed }, true, locale);

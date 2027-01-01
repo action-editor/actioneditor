@@ -23,7 +23,7 @@ import { siteName } from "@/lib/site/name";
 import { olderDatabase } from "@/lib/site/paid-runs";
 import { HIGHLEVEL_WAY } from "@/lib/site/paid-ways";
 import { refreshSiteSettings, siteSettings } from "@/lib/site/settings";
-import { priceOfLength } from "@/lib/site/workflow-paid";
+import { priceOfTime } from "@/lib/site/workflow-paid";
 import { meterOfAction, RUN_ACTION } from "@/lib/site/workflow-price-table";
 import { deleteCharge, findCharge, sendCharge } from "./billing";
 import { type JobOutcome, jobOutcomes, worthCharging } from "./job-outcome";
@@ -138,7 +138,7 @@ async function endHeldRun(supabase: SupabaseClient, row: PaidCharge, job: JobOut
 	if (job.state === "done") {
 		const worth = worthCharging(row.action, job.result);
 		if (!worth.ok) await releaseCharge(supabase, row.id, worth);
-		else if (await stepWaitsFor(supabase, row.job_id)) await finishCharge(supabase, row.id, now, { seconds: worth.seconds, ...costOf(row, worth.seconds) });
+		else if (await stepWaitsFor(supabase, row.job_id)) await finishCharge(supabase, row.id, now, { seconds: job.seconds, ...costOf(row, job.seconds) });
 		else await releaseCharge(supabase, row.id, { ran: false, why: "The step had answered that the run was not started." });
 		return;
 	}
@@ -146,10 +146,10 @@ async function endHeldRun(supabase: SupabaseClient, row: PaidCharge, job: JobOut
 	if (why) await stopRun(supabase, row, job, why);
 }
 
-/** What a run priced by the minute costs, now that its length is known. Nothing for one price, which stays. */
+/** What a run priced by the minute costs, now that it is known how long its machine worked. Nothing for one price, which stays. */
 function costOf(row: PaidCharge, seconds: number | null): { unit_micros?: number } {
 	if (row.minute_micros === null || row.least_micros === null) return {};
-	return { unit_micros: priceOfLength({ minute: Number(row.minute_micros), least: Number(row.least_micros), most: Number(row.unit_micros) }, seconds) };
+	return { unit_micros: priceOfTime({ minute: Number(row.minute_micros), least: Number(row.least_micros), most: Number(row.unit_micros) }, seconds) };
 }
 
 /**
@@ -164,10 +164,12 @@ async function stepWaitsFor(supabase: SupabaseClient, jobId: string): Promise<bo
 
 type WaitingJob = Extract<JobOutcome, { state: "waiting" }>;
 
-/** Why a run that is still going is stopped now, or null. */
+/** Why a run that is still going is stopped now, or null. By the minute a long one costs more, so only the day that its contact is held for ends it. */
 function pastLimit(row: PaidCharge, job: WaitingJob, now: number): string | null {
-	if (row.action === "add_source" && job.pieces > PAID_LIMITS.transcriptPieces) return "The file is longer than two hours, the most a paid transcript may have.";
-	if (job.startedAt !== null && now - job.startedAt > PAID_LIMITS.runningMs) return `The run took longer than ${PAID_LIMITS.runningMs / HOUR} hours.`;
+	if (row.minute_micros === null) {
+		if (row.action === "add_source" && job.pieces > PAID_LIMITS.transcriptPieces) return "The file is longer than two hours, the most a paid transcript may have.";
+		if (job.startedAt !== null && now - job.startedAt > PAID_LIMITS.runningMs) return `The run took longer than ${PAID_LIMITS.runningMs / HOUR} hours.`;
+	}
 	return now - Date.parse(row.created_at) > RUN_LIMIT_MS ? "The run did not finish within a day." : null;
 }
 

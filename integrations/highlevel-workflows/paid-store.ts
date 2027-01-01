@@ -156,10 +156,10 @@ export interface PaidCharge {
 	/** What one unit costs. By the minute it is the most it can, until the run has ended. */
 	unit_micros: number;
 	units: number;
-	/** By the minute: micros for each, and the least a run costs. Null: one price, whatever the length. */
+	/** By the minute of its machine's work: micros for each, and the least a run costs. Null: one price, however long it takes. */
 	minute_micros: number | null;
 	least_micros: number | null;
-	/** How long what the run made or wrote down is, once it has ended and when it is known. */
+	/** How long the machine worked on it, once it has ended and when it is known. */
 	seconds: number | null;
 	status: "held" | "due" | "sending" | "charged" | "owed" | "released" | "refunded";
 	ran: boolean;
@@ -310,8 +310,8 @@ export async function stepOfCharge(supabase: SupabaseClient, locationId: string,
 }
 
 /**
- * The run ended with something useful: it is to be charged now. `end`: how long that is, and by the minute what it costs,
- * in place of the most it could. Null: the row was not held any more. Throws when it cannot be written.
+ * The run ended with something useful: it is to be charged now. `end`: how long the machine worked on it, and by the minute
+ * what it costs, in place of the most it could. Null: the row was not held any more. Throws when it cannot be written.
  */
 export async function finishCharge(supabase: SupabaseClient, id: string, now = Date.now(), end: { seconds?: number | null; unit_micros?: number } = {}): Promise<true | null> {
 	const at = new Date(now).toISOString();

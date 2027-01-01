@@ -4,7 +4,7 @@ import { type FormEvent, useState } from "react";
 import { useFormatter, useTranslations } from "use-intl";
 import { useSiteTexts } from "@/lib/i18n/use-site-texts";
 import { MICROS_PER_USD, type WorkflowPrices } from "@/lib/site/workflow-paid";
-import { type AiSteps, pricedSteps, type WorkflowPriceLine, workflowPriceLines } from "@/lib/site/workflow-price-table";
+import { type AiSteps, pricedSteps, priceName, type WorkflowPriceLine, workflowPriceLines } from "@/lib/site/workflow-price-table";
 import { openExternalUrl } from "@/packages/actioneditor-editor/editor/open-external-url";
 import { box, button, input, link, muted, row, type Sent } from "./workflow-backends-card";
 
@@ -225,7 +225,7 @@ export function WorkflowPaidCard({
 									<h4 style={{ fontSize: 13, margin: "12px 0 0" }}>{t("paidPricesHeading")}</h4>
 									{prices.map((line) => (
 										<div key={line.step} style={row}>
-											<span>{t(`paidPrice_${line.step}`)}</span>
+											<span>{t(priceName(line))}</span>
 											<span>{costs(line)}</span>
 										</div>
 									))}

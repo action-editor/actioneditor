@@ -5,7 +5,7 @@ import { elided, useSiteTexts } from "@/lib/i18n/use-site-texts";
 import { siteName } from "@/lib/site/name";
 import { siteSettings } from "@/lib/site/settings";
 import { workflowUsd } from "@/lib/site/workflow-paid";
-import { stepHasPlace, type WorkflowPriceLine, workflowPriceLines, WRITTEN_STEPS } from "@/lib/site/workflow-price-table";
+import { priceName, stepHasPlace, type WorkflowPriceLine, workflowPriceLines, WRITTEN_STEPS } from "@/lib/site/workflow-price-table";
 import { getLocale, getTranslations } from "@/src/web/intl-server";
 
 /**
@@ -93,8 +93,8 @@ function Offered({ site, lines, once }: { site: string; lines: WorkflowPriceLine
 					{lines.map((line) => (
 						<tr key={line.step} className="border-t border-gray-a4 align-top">
 							<th scope="row" className="py-2 pr-4 font-medium text-gray-12">
-								{tSettings(`paidPrice_${line.step}`)}
-								{line.step !== "render" && line.step !== "copy" && <span className="block text-2 font-normal text-gray-11">{t(`upTo.${line.step}`)}</span>}
+								{tSettings(priceName(line))}
+								{limited(line) && <span className="block text-2 font-normal text-gray-11">{t(`upTo.${line.step}`)}</span>}
 							</th>
 							<td className="py-2 text-gray-12">
 								<Price site={site} line={line} />
@@ -121,6 +121,11 @@ function Offered({ site, lines, once }: { site: string; lines: WorkflowPriceLine
 	);
 }
 
+/** Whether the page names the most that one run of a step takes. By the minute a recording has none: a longer one costs more. */
+function limited(line: WorkflowPriceLine): line is WorkflowPriceLine & { step: "transcribe" | "voice" | "clips" | "translate" } {
+	return line.step !== "render" && line.step !== "copy" && (line.step !== "transcribe" || typeof line.machine === "number");
+}
+
 /** What others may add to the prices. */
 function Extra({ site }: { site: string }) {
 	const t = useSiteTexts(useTranslations("workflowPrices"), site);
@@ -137,12 +142,12 @@ function Price({ site, line: { step, machine, ai, own } }: { site: string; line:
 	const t = useSiteTexts(useTranslations("workflowPrices"), site);
 	const tSettings = useSiteTexts(useTranslations("highLevelWorkflows"), site);
 	if (machine === null) return <>{workflowUsd(ai ?? 0)}</>;
-	if (typeof machine !== "number") return <>{tSettings("paidPriceMinute", { price: workflowUsd(machine.minute), least: workflowUsd(machine.least), most: workflowUsd(machine.most) })}</>;
-	if (own || !(WRITTEN_STEPS as readonly string[]).includes(step)) return <>{workflowUsd(machine)}</>;
+	const price = typeof machine === "number" ? workflowUsd(machine) : tSettings("paidPriceMinute", { price: workflowUsd(machine.minute), least: workflowUsd(machine.least), most: workflowUsd(machine.most) });
+	if (own || !(WRITTEN_STEPS as readonly string[]).includes(step)) return <>{price}</>;
 	return (
 		<>
-			<div>{t("withOwnKey", { price: workflowUsd(machine) })}</div>
-			{ai !== null && <div>{t("withSiteAi", { price: workflowUsd(machine + ai) })}</div>}
+			<div>{t("withOwnKey", { price })}</div>
+			{ai !== null && typeof machine === "number" && <div>{t("withSiteAi", { price: workflowUsd(machine + ai) })}</div>}
 		</>
 	);
 }

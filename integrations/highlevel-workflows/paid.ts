@@ -1,6 +1,6 @@
 /**
  * Paid workflow runs: a step that runs on this site's own machines or AI, for one price a finished run or
- * for each minute of what it made, charged to the wallet HighLevel bills for the location.
+ * for each minute its machine worked on it, charged to the wallet HighLevel bills for the location.
  *
  * Only a step that says so is paid: `paid` in Where it runs (this site's machines), in AI key (this
  * site's AI), or in both. Automatic never becomes paid, and neither does a missing connection. This site's
@@ -18,8 +18,8 @@ import { WORKFLOW_HOUSE } from "@/lib/fleet/workflow-stamp";
 import { DEFAULT_MODEL_DETAIL } from "@/lib/llm/own-keys/workflow-models";
 import { siteName } from "@/lib/site/name";
 import { accountRef, accountsFor, accountTakes, kindOfJob, PAID_AI_PROVIDERS, PAID_MACHINE_PROVIDERS, type PaidAccounts, waysOf } from "@/lib/site/paid-accounts";
-import { lengthInWords, type MinutePrice, priceEnds, WORKFLOW_PRICE_KEYS, type WorkflowMeter, type WorkflowPriceKey, type WorkflowPrices } from "@/lib/site/workflow-paid";
-import { type AiSteps, PRICED_STEPS, RUN_ACTION, stepAction, stepHasPlace, stepOfAction, stepParts, type StepParts } from "@/lib/site/workflow-price-table";
+import { type MinutePrice, priceEnds, timeInWords, WORKFLOW_PRICE_KEYS, type WorkflowMeter, type WorkflowPriceKey, type WorkflowPrices } from "@/lib/site/workflow-paid";
+import { aiOffered, type AiSteps, PRICED_STEPS, RUN_ACTION, stepAction, stepHasPlace, stepOfAction, stepParts, type StepParts } from "@/lib/site/workflow-price-table";
 import { type BackendProvider, isOwnModelsChoice, type KindPick, RUNNABLE, type WorkKind, writtenByMachine } from "./backends";
 import { actionDef } from "./catalog";
 import { NARRATION_CHARACTERS, text } from "./logic";
@@ -39,8 +39,9 @@ export const PAID_LIMITS = {
 	/** Runs of one location in 24 hours that used our machines or AI and ended with nothing. */
 	failed: 20,
 	/**
-	 * Pieces of a transcript, 50 seconds each: two hours. A file heard in parts (split when it was
-	 * added, or too large to read at once) names no such pieces; runningMs is its limit.
+	 * This and the next one are for a run that has one price, however long it takes: by the minute a longer one costs
+	 * more, and is not stopped (settle.ts pastLimit). Pieces of a transcript, 50 seconds each: two hours. A file heard in
+	 * parts (split when it was added, or too large to read at once) names no such pieces; runningMs is its limit.
 	 */
 	transcriptPieces: 144,
 	/** A job of ours still running after this long is cancelled. */
@@ -100,7 +101,7 @@ export function paidOffer(action: string, prices: WorkflowPrices | null, aiSteps
 	const has = (key: WorkflowPriceKey | undefined) => !!key && prices?.[key] !== undefined && ready(key);
 	const machine = has(priced.machine);
 	// An account writes captions and clip ideas only in a page on this site's own machine; a translation needs none.
-	return { machine, ai: has(priced.ai) && (machine || !priced.machine), ...(machine && priced.own ? { own: true } : {}) };
+	return { machine, ai: has(priced.ai) && (machine || !priced.machine) && aiOffered(priced, prices), ...(machine && priced.own ? { own: true } : {}) };
 }
 
 /** What can be chosen in the steps, of all actions together. */
@@ -185,9 +186,9 @@ export interface PaidQuote {
 	meterId: string;
 	/** What one unit costs; by the minute, the most it can. */
 	unitMicros: number;
-	/** 1, or the number of languages. 0: nothing is left to do, and the step's text is its answer. */
+	/** 1, or for a translation with one price the number of its languages. 0: nothing is left to do, and the step's text is its answer. */
 	units: number;
-	/** Set when the run is priced by the minute: what it costs is known when it has ended. */
+	/** Set when the run is priced by the minute that its machine works on it: what it costs is known when it has ended. */
 	minute: MinutePrice | null;
 }
 
@@ -222,7 +223,9 @@ export function paidQuote(action: string, kinds: readonly WorkKind[], parts: Pai
 	const ai = priceEnds(parts.ai ? price(priced.ai) : 0);
 	const { least, most } = priceEnds(machine);
 	if (least + ai.least < site.meter.minMicros || most + ai.most > site.meter.maxMicros) return { refusal: PAID_REFUSALS.price };
-	return { ...input, meterId: site.meter.id, unitMicros: most + ai.most, minute: typeof machine === "number" ? null : machine };
+	const minute = typeof machine === "number" ? null : machine;
+	// All languages of a translation are one job, and by the minute its time is what counts.
+	return { ...input, units: minute ? Math.min(input.units, 1) : input.units, meterId: site.meter.id, unitMicros: most + ai.most, minute };
 }
 
 /** A step's input as one price covers it: how long a text, how many ideas, which languages. */
@@ -376,9 +379,9 @@ export function chargedFor(action: string): string {
 	return action === RUN_ACTION ? "Workflow run" : (actionDef(action)?.name ?? action);
 }
 
-/** What the charge says in HighLevel's wallet: "Write a caption: machine and AI", and by the minute also how long it was: "Render a template: machine, 1 min 32 s". A workflow run's own says only "Workflow run". */
+/** What the charge says in HighLevel's wallet: "Write a caption: machine and AI", and by the minute also how long the machine worked: "Render a template: machine, 1 min 32 s". A workflow run's own says only "Workflow run". */
 export function chargeDescription(action: string, parts: Pick<PaidParts, "machine" | "ai">, seconds: number | null = null): string {
 	const used = [parts.machine && "machine", parts.ai && "AI"].filter(Boolean).join(" and ");
-	const about = [used, lengthInWords(seconds)].filter(Boolean).join(", ");
+	const about = [used, timeInWords(seconds)].filter(Boolean).join(", ");
 	return [chargedFor(action), about].filter(Boolean).join(": ");
 }

@@ -84,13 +84,30 @@ export interface WorkflowPriceLine {
 	own: boolean;
 }
 
+/**
+ * Whether an AI account's price counts for a step. It writes captions and clip ideas on the site's machine only, and its
+ * price is added to that one's: with none, or with one by the minute, which has its own least and most, it is not offered.
+ */
+export function aiOffered(parts: StepParts, prices: WorkflowPrices | null): boolean {
+	return !parts.machine || typeof prices?.[parts.machine] === "number";
+}
+
+/** Whether a step's price is for each language: a translation's, unless it is by the minute, which counts the work on all of them together. */
+export function perLanguage({ step, machine }: Pick<WorkflowPriceLine, "step" | "machine">): boolean {
+	return step === "translate" && (machine === null || typeof machine === "number");
+}
+
+/** The name a step has beside its price, as a text of highLevelWorkflows.json: a translation's says what its price is for. */
+export function priceName(line: Pick<WorkflowPriceLine, "step" | "machine">): `paidPrice_${PricedStep}` | "paidPrice_translateMinute" {
+	return line.step === "translate" && !perLanguage(line) ? "paidPrice_translateMinute" : `paidPrice_${line.step}`;
+}
+
 /** The steps offered at these prices. */
 export function workflowPriceLines(prices: WorkflowPrices | null, aiSteps: AiSteps): WorkflowPriceLine[] {
 	return PRICED_STEPS.map((step) => {
 		const parts = stepParts(step, aiSteps);
 		const machine = (parts.machine && prices?.[parts.machine]) ?? null;
-		// An AI account writes captions and clip ideas on the site's machine only: with no price for that, its own counts for nothing.
-		const ai = parts.machine && machine === null ? null : ((parts.ai && (prices?.[parts.ai] as number | undefined)) ?? null);
+		const ai = (parts.ai && aiOffered(parts, prices) && (prices?.[parts.ai] as number | undefined)) || null;
 		return { step, machine, ai, own: parts.own === true };
 	}).filter((line) => line.machine !== null || line.ai !== null);
 }
@@ -131,7 +148,7 @@ export function wholeRunParts(step: PricedStep, aiSteps: AiSteps): { machine: bo
 /**
  * Micros for a run that is all this site's: its machine, and the AI account that writes it when one does (a
  * translation: for each language). Null when a part has no price, or one by the minute: this is asked before the run,
- * when nobody knows its length.
+ * when nobody knows how long it takes.
  */
 export function wholeRunPrice(step: PricedStep, prices: WorkflowPrices | null, aiSteps: AiSteps): number | null {
 	return stepPriceKeys(step, aiSteps)

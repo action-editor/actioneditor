@@ -12,7 +12,9 @@
  *   (lib/fleet/machine-owner.ts), and such a job goes nowhere else.
  * - A stamped job that waits while the Space sleeps wakes it; one whose Space
  *   is not heard from in SPACE_START_WAIT_MS fails: it is never handed to another
- *   machine, ours least of all.
+ *   machine, ours least of all. While a job runs, its Space is called every few
+ *   minutes: Hugging Face puts one to sleep that long after its last visitor, as
+ *   its owner set it, and a job that works there is no visitor.
  * - This site's own Spaces, for paid runs, are kept the same way (WORKFLOW_HOUSE). Only
  *   a paid run's step goes on to another account, which is this site's own too (house.ts).
  */
@@ -56,6 +58,8 @@ export const SPACE_START_WAIT_MS = 20 * 60_000;
 export const SPACE_QUIET_MS = 3 * 60_000;
 
 const WAKE_EVERY_MS = 60_000;
+/** How often a Space whose job runs is called, so that it does not fall asleep under it. Hugging Face's shortest sleep time is five minutes. */
+const AWAKE_EVERY_MS = 3 * 60_000;
 const HF_API = "https://huggingface.co/api";
 
 /**
@@ -342,7 +346,7 @@ export async function pauseWorkflowSpace(
 
 const lastWake = new Map<string, number>();
 
-/** Any request wakes a sleeping Space; theirs is private, so it carries their token. At most once a minute. */
+/** Any request wakes a sleeping Space, and keeps one awake; theirs is private, so it carries their token. At most once a minute. */
 export async function wakeWorkflowSpace(
 	supabase: SupabaseClient,
 	instanceId: string,
@@ -441,25 +445,30 @@ interface SpaceJob {
 	until: number;
 }
 
-/** The jobs that wait for each Space, oldest first. While one Space's line fills a whole read, the others are read without it. */
-async function waitingForSpaces(supabase: SupabaseClient, now: number): Promise<Map<string, SpaceJob[]>> {
+/** The jobs that wait for each Space, oldest first, and the Spaces where one runs. While one Space's line fills a whole read, the others are read without it. */
+async function jobsOfSpaces(supabase: SupabaseClient, now: number): Promise<{ lines: Map<string, SpaceJob[]>; atWork: Set<string> }> {
 	const lines = new Map<string, SpaceJob[]>();
+	const atWork = new Set<string>();
 	for (let reads = 0; reads < 20; reads++) {
 		let q = supabase
 			.from("mcp_jobs")
-			.select("id, created_at, args")
-			.eq("status", "pending")
-			// Only what waits for a Space: a Clore or SaladCloud pool's jobs are pool.ts's, and can wait for hours.
+			.select("id, status, created_at, args")
+			.in("status", ["pending", "running"])
+			// Only what is for a Space: a Clore or SaladCloud pool's jobs are pool.ts's, and can wait for hours.
 			.like(STAMPED_FOR, `${WORKFLOW_SPACE_PREFIX}%`);
 		if (lines.size > 0) q = q.not(STAMPED_FOR, "in", `(${[...lines.keys()].join(",")})`);
 		const { data, error } = await q.order("created_at", { ascending: true }).limit(READ_ROWS);
-		if (error) throw new Error(`waiting jobs not read: ${error.message}`);
-		const rows = (data ?? []) as Array<{ id: string; created_at: string; args: Record<string, unknown> | null }>;
+		if (error) throw new Error(`jobs of Spaces not read: ${error.message}`);
+		const rows = (data ?? []) as Array<{ id: string; status: string; created_at: string; args: Record<string, unknown> | null }>;
 		const found = new Map<string, SpaceJob[]>();
 		for (const row of rows) {
 			const stamp = row.args?.[WORKFLOW_MACHINE_ARG] as { instance?: unknown; exp?: unknown } | undefined;
 			const instanceId = typeof stamp?.instance === "string" ? stamp.instance : "";
 			if (!isWorkflowMachineId(instanceId)) continue;
+			if (row.status === "running") {
+				atWork.add(instanceId);
+				continue;
+			}
 			const until = Number(stamp?.exp);
 			const line = found.get(instanceId) ?? [];
 			line.push({
@@ -472,7 +481,7 @@ async function waitingForSpaces(supabase: SupabaseClient, now: number): Promise<
 		for (const [instanceId, line] of found) lines.set(instanceId, line);
 		if (rows.length < READ_ROWS || found.size === 0) break;
 	}
-	return lines;
+	return { lines, atWork };
 }
 
 /** Rows whose `column` is one of `values`, a hundred at a time. */
@@ -489,16 +498,16 @@ async function rowsOf<T>(supabase: SupabaseClient, table: string, columns: strin
 }
 
 /**
- * Upkeep: wake Spaces whose workflow jobs wait, and end the jobs whose Space is not heard from in time. No job is
- * handed to a machine other than the one it is stamped for, save a paid run's, which another account of this site's own
- * may do instead (endSteps).
+ * Upkeep: wake Spaces whose workflow jobs wait, keep those awake where one runs, and end the jobs whose Space is not
+ * heard from in time. No job is handed to a machine other than the one it is stamped for, save a paid run's, which
+ * another account of this site's own may do instead (endSteps).
  */
 export async function sweepWorkflowSpaceJobs(
 	supabase: SupabaseClient,
 	now = Date.now(),
 	wake: (instanceId: string) => Promise<unknown> = (id) => wakeWorkflowSpace(supabase, id, now),
 ): Promise<{ waiting: number; failed: number }> {
-	const lines = await waitingForSpaces(supabase, now);
+	const { lines, atWork } = await jobsOfSpaces(supabase, now);
 	const ids = [...lines.keys()];
 	const machines = new Map((await rowsOf<Record<string, unknown>>(supabase, "worker_instances", "*", "instance_id", ids)).map((m) => [String(m.instance_id), m]));
 	const silent = ids.filter((id) => !spaceNow({}, machines.get(id), now).up);
@@ -549,6 +558,7 @@ export async function sweepWorkflowSpaceJobs(
 		await fail(instanceId, over, "Your Hugging Face Space for HighLevel workflows did not start within 20 minutes. Open it on huggingface.co to see why, then run the step again.");
 		if (over.length < jobs.length) wakes.push(wake(instanceId).catch(() => undefined));
 	}
+	for (const instanceId of atWork) if (now - (lastWake.get(instanceId) ?? 0) >= AWAKE_EVERY_MS) wakes.push(wake(instanceId).catch(() => undefined));
 	// Side by side: Hugging Face may take seconds to answer for each.
 	await Promise.all(wakes);
 	return { waiting: [...lines.values()].reduce((n, line) => n + line.length, 0), failed };

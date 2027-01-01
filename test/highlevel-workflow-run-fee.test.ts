@@ -289,7 +289,7 @@ const paused = (over: Row = {}): Row => ({
 });
 const RENDERED = { id: "j1", user_id: "u1", tool: "template_render_video", status: "done", result: { url: "https://f/a.mp4" }, error: null, attempts: 0, started_at: ago(MINUTE), updated_at: ago(MINUTE) };
 
-test("a step that takes long counts when its job ended well and HighLevel took the contact, not before", async () => {
+test("a step that takes long counts once its job has ended well, also when HighLevel does not take the contact, and once however often it is sent on", async () => {
 	const db = world({ ghl_workflow_runs: [paused()], mcp_jobs: [{ ...RENDERED, status: "running", result: null }] });
 	let takes = false;
 	const go = (later = 0) => resumeFinishedRuns(db.client, Date.now() + later, (async () => (takes ? { ok: true, status: 200, error: "" } : { ok: false, status: 500, error: "busy" })) as never);
@@ -297,10 +297,11 @@ test("a step that takes long counts when its job ended well and HighLevel took t
 	assert.equal(charges(db).length, 0, "still rendering");
 	Object.assign(db.tables.mcp_jobs[0], RENDERED);
 	await go();
-	assert.deepEqual([db.tables.ghl_workflow_runs[0].status, charges(db).length], ["paused", 0], "HighLevel did not take it, and the next round sends it again");
+	const written = [["due", PENNY, "s1"]];
+	assert.deepEqual([db.tables.ghl_workflow_runs[0].status, ofRuns(db).map((c) => [c.status, c.unit_micros, c.run_id])], ["paused", written], "HighLevel did not take it, and the step is done");
 	takes = true;
 	assert.equal(await go(HOUR), 1);
-	assert.deepEqual([db.tables.ghl_workflow_runs[0].status, ofRuns(db).map((c) => [c.status, c.unit_micros, c.run_id])], ["done", [["due", PENNY, "s1"]]]);
+	assert.deepEqual([db.tables.ghl_workflow_runs[0].status, ofRuns(db).map((c) => [c.status, c.unit_micros, c.run_id])], ["done", written], "sent on again, and not written down again");
 	await go(2 * HOUR);
 	assert.equal(charges(db).length, 1);
 });
