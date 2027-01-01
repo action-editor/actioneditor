@@ -40,12 +40,14 @@ export function Out({ href, children, inText = false }: { href: string; children
 function Post({ post, embedded }: { post: RankedPost; embedded: boolean }) {
 	const t = useTranslations("business.posts");
 	const plan = useTranslations("business.plan");
+	const format = useFormatter();
+	const month = post.older && post.postedAt ? format.dateTime(new Date(post.postedAt), { month: "long", year: "numeric", timeZone: "UTC" }) : "";
 	const embed = embedded && post.url ? embedFor(post.url) : null;
 	const words = post.text || t("untitled");
 	return (
 		<li className="ael-cp-post">
 			<div className="ael-cp-post-top">
-				<p className="ael-cp-small">{[profilePlatformLabel(post.platform), post.account, post.kind].filter(Boolean).join(" · ")}</p>
+				<p className="ael-cp-small">{[profilePlatformLabel(post.platform), post.account, month, post.kind].filter(Boolean).join(" · ")}</p>
 				{post.times === null ? null : <p className="ael-cp-times">{t("times", { times: timesTold(post.times) })}</p>}
 				<p className="ael-cp-small">{NUMBERS.flatMap((n) => (post[n] === null ? [] : [t(n, { count: post[n] ?? 0 })])).join(" · ")}</p>
 			</div>

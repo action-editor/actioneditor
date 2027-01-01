@@ -63,6 +63,8 @@ export interface RankedPost {
 	built?: Built;
 	/** How long the video is, where the service says. */
 	seconds?: number;
+	/** From before the months that count, shown because nothing newer did well: it is shown with its month. */
+	older?: true;
 }
 
 /** What posts of one kind usually get: the middle of how many times its account's usual each got. */

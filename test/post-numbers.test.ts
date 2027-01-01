@@ -11,7 +11,7 @@ import { highLevelPosts } from "../integrations/highlevel/posts";
 import { readUploadPostPosts } from "../integrations/upload-post/posts";
 import { webPosts } from "../lib/business/answers";
 import type { RankedPost } from "../lib/business/plan";
-import { bestPosts, goneQuiet, inTurn, isStrong, keepWebPosts, marketPosts, paceOf, postedLately, postNumbers, postsToLearnFrom, quietSince, rankPosts, readMarketPosts, readNext, readOwnPosts, readPublicPosts, recentPosts, shownPosts, withOlder } from "../lib/business/post-numbers";
+import { bestPosts, goneQuiet, inTurn, isStrong, keepWebPosts, marketPosts, olderPosts, paceOf, postedLately, postNumbers, postsToLearnFrom, quietSince, rankPosts, readMarketPosts, readNext, readOwnPosts, readPublicPosts, recentPosts, shownPosts, withOlder } from "../lib/business/post-numbers";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 import { seal } from "../lib/credentials/seal";
 import { saveSiteApify, siteApifySettings } from "../lib/site-ai/apify";
@@ -396,6 +396,14 @@ test("web numbers stand in only for an account no service gave a number of", () 
 	// "b" is read by a service that gave no numbers; "c" is old; what is said of "d" stands on another page.
 	const rows = [web("a"), web("b"), web("c", { posted_at: ago(400) }), web("d", { source_url: "https://news.example/best" }), ...measured, row("b", 1, { likes: null, comments: null })];
 	assert.deepEqual(bestPosts(rows, name, 6, NOW).posts.map((p) => [p.account, p.times, p.sourceUrl]), [["a", 8, ""], ["b", null, at("b")]]);
+});
+
+test("an account with nothing new shows the old posts many saw, marked as old", () => {
+	const name = (id: string) => ({ name: id, platform: "youtube" });
+	const rows = [row("a", 300, { views: 21929 }), row("a", 400, { views: 10180 }), row("a", 500, { views: 249 }), row("b", 250, { views: 2026 }), row("a", 350, { views: 90000, via: "web" })];
+	assert.deepEqual(bestPosts(rows, name, 6, NOW).posts, []);
+	assert.deepEqual(olderPosts(rows, name, 6).map((p) => [p.account, p.views, p.times, p.older]), [["a", 21929, null, true], ["b", 2026, null, true], ["a", 10180, null, true]]);
+	assert.equal(olderPosts(rows, name, 2).length, 2);
 });
 
 test("one account does not fill a list with posts nobody can measure, and a post is there once", () => {

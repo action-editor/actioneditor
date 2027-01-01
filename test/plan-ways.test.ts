@@ -119,6 +119,12 @@ test("the calculator says where its numbers come from, and never opens a shop wi
 	assert.ok(!(["counted", "none", "guess", "priced"] as const).some((key) => draw("estimator", { currency: "USD", order: 9 }, {}).includes(words[key])), "a page that is no plan");
 });
 
+test("an old post is shown with its month, and a new one without", () => {
+	const own = (more: Record<string, unknown>) => part("own", { ownPosts: [{ ...SAMPLE_PLAN.report.ownPosts[0], postedAt: "2025-12-31T23:30:00.000Z", ...more }] });
+	assert.ok(own({ older: true, times: null }).includes("December 2025"));
+	assert.ok(!own({}).includes("2025"));
+});
+
 test("an offer whose product is not on sale is not shown on a plan, and an empty block of offers is none", () => {
 	const product = (name: string, more: Partial<PlanPackage> = {}): PlanPackage => ({ name, summary: `What ${name} is`, id: `0000000${name.length}-0000-4000-8000-000000000000`, linkName: name.toLowerCase(), path: `/buy/${name.toLowerCase()}`, amount: "97", currency: "USD", monthly: false, listed: true, ...more }) as PlanPackage;
 	const card = (name: string, link: string) => ({ name, badge: "", price: "$1", period: "", line: "", points: [], note: "", button: "", link });

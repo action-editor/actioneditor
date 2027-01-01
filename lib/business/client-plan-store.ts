@@ -32,7 +32,7 @@ import { askForPlan, askForUses, type KnownPage, type Made, readPlan, type Uses 
 import { clipsOwn, rankWays } from "./plan-ways";
 import { type Day, READ_ON, today, turnOf } from "./plan-week";
 import { accountId, keepWeek } from "./plan-week-store";
-import { bestPosts, inTurn, isStrong, marketPosts, marketSample, marketWork, type Nothing, paceOf, postedLately, type PostRow, quietSince, readMarketPosts, readPublicPosts, recentPosts, searchedCost, shownPosts, type Where, withOlder } from "./post-numbers";
+import { bestPosts, inTurn, isStrong, marketPosts, marketSample, marketWork, type Nothing, olderPosts, paceOf, postedLately, type PostRow, quietSince, readMarketPosts, readPublicPosts, recentPosts, searchedCost, shownPosts, type Where, withOlder } from "./post-numbers";
 import { type IndustryAccount, mainArea, readPage, readWebsite, WORLD } from "./profile";
 import { askWhatPeopleAsk, mixed } from "./questions";
 import { addIndustry, industryNames, listIndustries, placesById } from "./store";
@@ -401,10 +401,12 @@ export async function keepPosts(db: SupabaseClient, pageId: string, week: string
 	await keepWeek(db, pageId, week, kept.accounts, rows);
 }
 
-/** Pure: the best of a plan's own posts, to show. */
+/** Pure: the best of a plan's own posts, to show; of a business that stopped posting, its best from before. */
 function bestOwn(rows: readonly PostRow[], accounts: readonly PlanAccount[]): ClientReport["ownPosts"] {
 	const about = new Map(accounts.map((a) => [accountId(a), { name: a.handle, platform: a.platform }]));
-	return bestPosts(rows, (id) => about.get(id) ?? { name: "", platform: "" }, POSTS_SHOWN).posts;
+	const named = (id: string) => about.get(id) ?? { name: "", platform: "" };
+	const { posts } = bestPosts(rows, named, POSTS_SHOWN);
+	return posts.length ? posts : olderPosts(rows, named, POSTS_SHOWN);
 }
 /** Pure: what the readings of a plan's profiles showed of those a visitor finds nothing on, or nothing new. */
 const knownOf = (rows: readonly PostRow[], accounts: readonly PlanAccount[]): KnownPage[] =>

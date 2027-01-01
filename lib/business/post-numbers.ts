@@ -171,6 +171,26 @@ const counted = (r: PostRow): boolean => [r.views, r.likes, r.comments, r.shares
 
 const isRecent = (r: PostRow, now: number): boolean => !r.posted_at || now - Date.parse(r.posted_at) < COUNTED;
 
+const size = (r: PostRow): number => r.views ?? reactions(r) ?? 0;
+// More people saw a post with a thousand views than one with a thousand likes, but nobody knows how many saw that one.
+const bySize = (a: PostRow, b: PostRow): number => Number(b.views !== null) - Number(a.views !== null) || size(b) - size(a);
+
+/** Pure: posts by their numbers alone, every account's best before any account's second. */
+function seenMost(rows: readonly PostRow[], about: (accountId: string) => About): RankedPost[] {
+	const accounts = [...new Set(rows.map((r) => r.account_id))];
+	const each = accounts.map((id) => rows.filter((r) => r.account_id === id).sort(bySize)).sort((a, b) => bySize(a[0], b[0]));
+	return inTurn(each, (r) => postKey(r.url)).map((r) => toRanked(r, about, null));
+}
+
+/** Pure: the posts many saw, however old, by their numbers alone: for an account with nothing newer to show. */
+export const olderPosts = (rows: readonly PostRow[], about: (accountId: string) => About, max: number): RankedPost[] =>
+	seenMost(
+		rows.filter((r) => r.via !== WEB && r.url !== "" && r.posted_at && manySaw(r)),
+		about,
+	)
+		.slice(0, max)
+		.map((p) => ({ ...p, older: true }));
+
 /**
  * Pure: the posts to show: first those measured against what their account usually gets, then the others, by
  * their numbers alone and with every account's best before any account's second. Those are posts many saw of an
@@ -184,12 +204,7 @@ export function bestPosts(rows: readonly PostRow[], about: (accountId: string) =
 	const accounts = [...new Set(rows.map((r) => r.account_id))];
 	const measured = new Set(accounts.filter((id) => against(real.filter((r) => r.account_id === id), now).length > 0));
 	const others = [...real.filter((r) => manySaw(r) && r.url !== "" && !measured.has(r.account_id) && isRecent(r, now)), ...web];
-	const size = (r: PostRow) => r.views ?? reactions(r) ?? 0;
-	// More people saw a post with a thousand views than one with a thousand likes, but nobody knows how many saw that one.
-	const bySize = (a: PostRow, b: PostRow) => Number(b.views !== null) - Number(a.views !== null) || size(b) - size(a);
-	const each = accounts.map((id) => others.filter((r) => r.account_id === id).sort(bySize)).filter((posts) => posts.length > 0).sort((a, b) => bySize(a[0], b[0]));
-	const seen = inTurn(each, (r) => postKey(r.url)).map((r) => toRanked(r, about, null));
-	return { posts: [...rankPosts(real, about, max, now), ...seen].slice(0, max), used: [...real, ...web] };
+	return { posts: [...rankPosts(real, about, max, now), ...seenMost(others, about)].slice(0, max), used: [...real, ...web] };
 }
 
 /** Pure: lists as one, the first of each, then the second of each; what is in more than one is there once. */

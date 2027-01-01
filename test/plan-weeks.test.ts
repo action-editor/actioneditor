@@ -119,6 +119,10 @@ test("the block shows each network's last week, how it compares and every number
 	// Without a number yet it is there only for whoever can do something about it.
 	assert.equal(drawn([]), "");
 	assert.match(drawn([], { waits: true }), /By week.*Analysis/s);
+	// Weeks in which nothing was posted are no news to a visitor; whoever works on the plan sees they were read.
+	const silent = [week("youtube", now, { posts: 0, views: null, likes: null, comments: null })];
+	assert.equal(drawn(silent), "");
+	assert.match(drawn(silent, { waits: true }), /By week.*Nothing was posted\./s);
 });
 
 let db: FakeTables;

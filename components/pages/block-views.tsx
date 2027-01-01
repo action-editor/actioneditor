@@ -481,6 +481,8 @@ const planCalendar = fromPipeline("calendar", ({ dates }, props) => {
 
 const planNumbers: View = ({ props, context: { plan } }) => {
 	if (!plan?.weeks.length) return plan?.waits ? titled(props, <PlanWaits what="numbers" />) : null;
+	// That nothing was posted is no news to a visitor; whoever works on the plan sees that it was read.
+	if (!plan.waits && !plan.weeks.some((w) => w.posts)) return null;
 	return titled(props, <PlanNumbers weeks={plan.weeks} max={num(props, "max") || 8} />);
 };
 

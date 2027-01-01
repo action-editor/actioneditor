@@ -750,6 +750,23 @@ test("a plan is told which kinds of post work, and its page shows them, in its o
 	assert.deepEqual(await said(), ["Spanish", [], false]);
 });
 
+test("a business that stopped posting has its best posts from before on its plan, and newer ones take their place", async () => {
+	const db = world();
+	await typed(db);
+	await saveOwnKey(db.client, MAKER, "anthropic", KEY);
+	const own = (n: number, days: number, views: number) => ({ ...post("instagram:janehomes", n, views), url: `https://www.instagram.com/p/old${n}`, posted_at: new Date(Date.now() - days * 86_400_000).toISOString() });
+	await keepPosts(db.client, OWN_PAGE, "2026-12-28", [own(1, 300, 21929), own(2, 400, 10180), own(3, 500, 249)]);
+	reply = () => answer();
+	await run(db, MAKER);
+	const shown = async () => (await shownResearch(db.client, OWN_PAGE, "x")).research?.report.ownPosts.map((p) => [p.views, p.older, p.times]);
+	assert.deepEqual(await shown(), [[21929, true, null], [10180, true, null]]);
+	await freshenReport(db.client, MAKER, OWN_PAGE);
+	assert.deepEqual(await shown(), [[21929, true, null], [10180, true, null]]);
+	await keepPosts(db.client, OWN_PAGE, "2026-12-28", [own(4, 1, 5000)]);
+	await freshenReport(db.client, MAKER, OWN_PAGE);
+	assert.deepEqual(await shown(), [[5000, undefined, null]]);
+});
+
 test("posts read while Claude writes are not lost to the ones it saw on the web, and one failed reading says nothing of a page that had posts", async () => {
 	const db = world();
 	await typed(db);
