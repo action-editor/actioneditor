@@ -3,15 +3,16 @@
 /**
  * The storyboard card: the plan as rows the user edits before anything is
  * built. Format picker, title, lines, the spoken script when the voice
- * explains, a media chip, move and remove. Every edit changes the draft
- * directly; no model call. Build goes back through the chat so the flow stays
- * in one place. The five settings open one panel inside the card: Voice and
- * Style change the draft directly, Length, Shape and Brand answer through the
- * chat with the controls the thread would have shown.
+ * explains, a media chip, move and remove, and a button for one more slide.
+ * Every edit changes the draft directly; no model call. Build goes back
+ * through the chat so the flow stays in one place. The five settings open one
+ * panel inside the card: Voice and Style change the draft directly, Length,
+ * Shape and Brand answer through the chat with the controls the thread would
+ * have shown.
  */
 
-import { ArrowDown, ArrowUp, Loader2, Play, RefreshCw, Trash2, Undo2, Volume2 } from "lucide-react";
-import { type ReactNode, useEffect, useState } from "react";
+import { ArrowDown, ArrowUp, Loader2, Play, Plus, RefreshCw, Trash2, Undo2, Volume2 } from "lucide-react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { useTranslations } from "use-intl";
 import type { DirectorAskKind } from "@/lib/ai-director/choice-prompts";
 import type { StoryboardSettings } from "@/lib/ai-director/turn";
@@ -26,11 +27,18 @@ import {
 	voiceSpeaks,
 } from "./director-voice";
 import {
+	linesOn,
+	MAX_SLIDES,
 	SLIDE_FORMATS,
+	slideHasImage,
+	slideNeeds,
 	slideSeconds,
 	type SlideFormat,
 	type SlidePlanItem,
+	waitsForScript,
+	withScripts,
 } from "@/lib/template/components/slide-plan";
+import { withNewSlide } from "@/lib/ai-director/deck-length";
 import { aiShotsPending, filePending, type ShotMediaState } from "@/lib/ai-director/storyboard-media";
 import type { StoryboardCard as StoryboardCardData } from "@/lib/ai-director/turn";
 
@@ -46,6 +54,14 @@ export interface StoryboardSettingsPatch extends Partial<StoryboardSettings> {
 	narration?: "off" | "read" | "explain";
 	voiceId?: string | null;
 	karaoke?: boolean;
+}
+
+/** What comes with a change of the slides. */
+export interface StoryboardSlidesChange {
+	/** With one slide more the plan is longer. */
+	targetSeconds?: number;
+	/** The field it was typed in: all that is typed there in one go is one step for Undo. */
+	typedIn?: string;
 }
 
 type StoryboardT = ReturnType<typeof useTranslations<"tourHub.storyboard">>;
@@ -109,6 +125,43 @@ function voiceLabel(t: StoryboardT, card: StoryboardCardData): string {
 const inputClass =
 	"w-full rounded border border-border bg-background-secondary px-1.5 py-1 text-1 text-text-primary focus:border-primary/60 focus:outline-none disabled:opacity-50";
 
+const sameWords = (a: string, b: string): boolean => a.replace(/\s+/g, " ").trim() === b.replace(/\s+/g, " ").trim();
+
+/**
+ * The words of a slide, in one line, or in as many as `rows` says at least. The
+ * plan keeps them without the spaces around them, so what is being typed is
+ * shown as it is typed as long as it says the same: given back at once, every
+ * space and every line break was gone before the next letter.
+ */
+function Words({
+	value,
+	onWords,
+	rows,
+	...field
+}: {
+	value: string;
+	onWords: (words: string) => void;
+	rows?: number;
+	"data-slide"?: string;
+	"aria-label": string;
+	placeholder?: string;
+	disabled?: boolean;
+	className: string;
+}) {
+	const [typed, setTyped] = useState<string | null>(null);
+	const shown = typed !== null && sameWords(typed, value) ? typed : value;
+	const props = {
+		...field,
+		value: shown,
+		onChange: (e: { target: { value: string } }) => {
+			setTyped(e.target.value);
+			onWords(e.target.value);
+		},
+		onBlur: () => setTyped(null),
+	};
+	return rows === undefined ? <input {...props} /> : <textarea rows={Math.max(rows, Math.min(4, shown.split("\n").length))} {...props} />;
+}
+
 export function StoryboardCard({
 	card,
 	disabled,
@@ -126,7 +179,7 @@ export function StoryboardCard({
 	canUndo?: boolean;
 	/** The slide whose line is being synthesized right now. */
 	hearing?: number | null;
-	onChange: (slides: SlidePlanItem[]) => void;
+	onChange: (slides: SlidePlanItem[], more?: StoryboardSlidesChange) => void;
 	onAction: (action: StoryboardAction, index?: number) => void;
 	onSettings?: (patch: StoryboardSettingsPatch) => void;
 	onHear?: (index: number) => void;
@@ -171,29 +224,53 @@ export function StoryboardCard({
 	const voiceOf = (id: string | undefined) => groups.flatMap((g) => g.voices).find((v) => v.id === id);
 	const aiPending = aiShotsPending(slides).length;
 	const generating = Object.values(card.media ?? {}).some((m) => m.status === "generating" || m.status === "queued");
-	const filesNeeded = filePending(slides).length;
+	const needFiles = new Set(filePending(slides).map((p) => p.index));
 	const pendingByIndex = new Map(
 		card.pending
 			// AI shots are handled by the media stage; only file picks block the card.
 			.filter((p) => !(slides[p.index]?.imageFrom === "ai" || slides[p.index]?.videoFrom === "ai"))
 			.map((p) => [p.index, p.reason]),
 	);
-	const update = (index: number, patch: Partial<SlidePlanItem>) => {
-		onChange(slides.map((slide, i) => (i === index ? { ...slide, ...patch } : slide)));
+	const update = (index: number, patch: Partial<SlidePlanItem>, more?: StoryboardSlidesChange) => {
+		onChange(slides.map((slide, i) => (i === index ? { ...slide, ...patch } : slide)), more);
+	};
+	const write = (index: number, patch: Partial<SlidePlanItem>) => update(index, patch, { typedIn: `${index} ${Object.keys(patch)[0]}` });
+	/** A slide that shows a picture gets one made by AI, unless the person takes a file. No picture is made or asked for when it shows none. */
+	const setFormat = (index: number, format: SlideFormat) => {
+		const { imageFrom, mediaUrl } = slides[index];
+		update(index, { format, imageFrom: mediaUrl ? imageFrom : slideHasImage(format) ? (imageFrom ?? "ai") : undefined });
+	};
+	// The next slide to work on: a new one is ready to be written, and a slide that is moved can be moved on.
+	const list = useRef<HTMLOListElement>(null);
+	const next = useRef<{ index: number; to: string[] } | null>(null);
+	useEffect(() => {
+		const slide = next.current && list.current?.children[next.current.index];
+		if (!slide || !next.current) return;
+		const fields = next.current.to.map((name) => slide.querySelector<HTMLElement>(`[data-slide="${name}"]:enabled`));
+		next.current = null;
+		fields.find(Boolean)?.focus();
+	});
+	const full = slides.length >= MAX_SLIDES;
+	const add = () => {
+		const more = withNewSlide(card);
+		next.current = { index: slides.length, to: ["title"] };
+		onChange(more.slides, { targetSeconds: more.targetSeconds });
 	};
 	const move = (index: number, dir: -1 | 1) => {
 		const to = index + dir;
 		if (to < 0 || to >= slides.length) return;
-		const next = [...slides];
-		[next[index], next[to]] = [next[to], next[index]];
-		onChange(next);
+		const moved = [...slides];
+		[moved[index], moved[to]] = [moved[to], moved[index]];
+		next.current = { index: to, to: dir < 0 ? ["up", "down"] : ["down", "up"] };
+		onChange(moved);
 	};
 	const remove = (index: number) => {
 		if (slides.length <= 1) return;
 		onChange(slides.filter((_, i) => i !== index));
 	};
 	const explains = card.narration.mode === "explain";
-	const canBuild = !disabled && !generating && filesNeeded === 0 && slides.length > 0;
+	const said = withScripts(slides, card.narration);
+	const canBuild = !disabled && !generating && needFiles.size === 0 && slides.length > 0 && !slides.some((slide) => slideNeeds(slide));
 	const buildLabel = generating ? t("generating") : aiPending ? t("generateAndBuild") : t("build");
 
 	return (
@@ -204,17 +281,19 @@ export function StoryboardCard({
 					{t("summary", { count: slides.length, estimate: clock(card.estimatedSeconds), target: clock(card.targetSeconds) })}
 				</span>
 			</div>
-			<ol className="flex flex-col gap-2">
+			<ol ref={list} className="flex flex-col gap-2">
 				{slides.map((slide, index) => {
 					const isAi = slide.imageFrom === "ai" || slide.videoFrom === "ai";
 					const chip = isAi ? mediaStatusLabel(t, card.media?.[index], slide) : mediaChip(t, slide);
-					const pending = pendingByIndex.get(index);
+					const needs = slideNeeds(slide);
+					const pending = needs ? t(needs === "number" ? "slideNeedsNumber" : "slideEmpty") : pendingByIndex.get(index);
 					const state = card.media?.[index];
 					const busy = state?.status === "generating" || state?.status === "queued";
 					const thumb = slide.videoFrom === "ai" ? slide.videoUrl : slide.imageFrom === "ai" ? slide.mediaUrl : undefined;
 					return (
 						<li
-							key={`${index}-${slide.title}`}
+							// biome-ignore lint/suspicious/noArrayIndexKey: a slide has no id, and with its title in the key the field was made anew at every letter typed in it
+							key={index}
 							className="rounded-lg border border-border bg-background-secondary/60 p-1.5"
 						>
 							<div className="flex items-center gap-1">
@@ -225,7 +304,7 @@ export function StoryboardCard({
 									aria-label={t("slideFormat", { n: index + 1 })}
 									value={slide.format}
 									disabled={disabled}
-									onChange={(e) => update(index, { format: e.target.value as SlideFormat })}
+									onChange={(e) => setFormat(index, e.target.value as SlideFormat)}
 									className="min-w-0 flex-1 rounded border border-border bg-background-secondary px-1 py-0.5 text-11px text-text-primary disabled:opacity-50"
 								>
 									{SLIDE_FORMATS.map((format) => (
@@ -235,11 +314,12 @@ export function StoryboardCard({
 									))}
 								</select>
 								<span className="shrink-0 text-10px text-text-muted">
-									~{clock(slideSeconds(slide, card.narration))}
+									~{clock(slideSeconds(said[index], card.narration))}
 								</span>
 								<button
 									type="button"
 									title={t("moveUp")}
+									data-slide="up"
 									disabled={disabled || index === 0}
 									onClick={() => move(index, -1)}
 									className="rounded p-0.5 text-text-muted hover:text-text-primary disabled:opacity-30"
@@ -249,6 +329,7 @@ export function StoryboardCard({
 								<button
 									type="button"
 									title={t("moveDown")}
+									data-slide="down"
 									disabled={disabled || index === slides.length - 1}
 									onClick={() => move(index, 1)}
 									className="rounded p-0.5 text-text-muted hover:text-text-primary disabled:opacity-30"
@@ -265,50 +346,45 @@ export function StoryboardCard({
 									<Trash2 size={12} />
 								</button>
 							</div>
-							<input
+							<Words
+								data-slide="title"
 								aria-label={t("slideTitle", { n: index + 1 })}
 								value={slide.title}
+								placeholder={t("titlePlaceholder")}
 								disabled={disabled}
-								onChange={(e) => update(index, { title: e.target.value })}
+								onWords={(title) => write(index, { title })}
 								className={`${inputClass} mt-1 font-medium`}
 							/>
 							{slide.format !== "section" && (
-								<textarea
+								<Words
 									aria-label={t("slideLines", { n: index + 1 })}
 									value={slide.lines.join("\n")}
-									rows={Math.min(4, Math.max(1, slide.lines.length))}
+									placeholder={t("linesPlaceholder", { count: linesOn(slide.format) })}
+									rows={1}
 									disabled={disabled}
-									onChange={(e) =>
-										update(index, {
-											lines: e.target.value
-												.split("\n")
-												.map((line) => line.trimEnd())
-												.filter((line, i, all) => line.length > 0 || i === all.length - 1)
-												.slice(0, 4),
-										})
-									}
+									onWords={(lines) => write(index, { lines: lines.split("\n") })}
 									className={`${inputClass} mt-1 resize-none leading-snug`}
 								/>
 							)}
 							{slide.format === "stat" && (
-								<input
+								<Words
 									aria-label={t("slideNumber", { n: index + 1 })}
 									value={slide.stat ?? ""}
 									placeholder={t("bigNumber")}
 									disabled={disabled}
-									onChange={(e) => update(index, { stat: e.target.value.slice(0, 24) })}
+									onWords={(stat) => write(index, { stat })}
 									className={`${inputClass} mt-1`}
 								/>
 							)}
 							{explains && (
 								<div className="mt-1 flex items-start gap-1">
-									<textarea
+									<Words
 										aria-label={t("slideScript", { n: index + 1 })}
 										value={slide.spoken ?? ""}
-										placeholder={t("scriptPlaceholder")}
+										placeholder={t(waitsForScript(slide) ? "scriptOrRead" : "scriptPlaceholder")}
 										rows={2}
 										disabled={disabled}
-										onChange={(e) => update(index, { spoken: e.target.value, spokenSec: undefined })}
+										onWords={(spoken) => write(index, { spoken, spokenSec: undefined })}
 										className={`${inputClass} resize-none italic leading-snug text-text-secondary`}
 									/>
 									{onHear && (
@@ -326,15 +402,13 @@ export function StoryboardCard({
 								</div>
 							)}
 							{isAi && (
-								<textarea
+								<Words
 									aria-label={slide.videoFrom === "ai" ? t("shotPrompt", { n: index + 1 }) : t("picturePrompt", { n: index + 1 })}
 									value={(slide.videoFrom === "ai" ? slide.videoPrompt : slide.imagePrompt) ?? ""}
 									placeholder={slide.videoFrom === "ai" ? t("shotPlaceholder") : t("picturePlaceholder")}
 									rows={2}
 									disabled={disabled || busy}
-									onChange={(e) =>
-										update(index, slide.videoFrom === "ai" ? { videoPrompt: e.target.value } : { imagePrompt: e.target.value })
-									}
+									onWords={(words) => write(index, slide.videoFrom === "ai" ? { videoPrompt: words } : { imagePrompt: words })}
 									className={`${inputClass} mt-1 resize-none leading-snug`}
 								/>
 							)}
@@ -354,26 +428,26 @@ export function StoryboardCard({
 										</span>
 									)}
 									{isAi && (
-										<>
-											<button
-												type="button"
-												title={thumb || state?.status === "failed" ? t("generateAgain") : t("generateNowTitle")}
-												disabled={disabled || busy}
-												onClick={() => onAction("regenerate", index)}
-												className="flex items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-10px text-text-primary hover:border-primary/50 disabled:opacity-40"
-											>
-												<RefreshCw size={10} />
-												{thumb || state?.status === "failed" ? t("regenerate") : t("generateNow")}
-											</button>
-											<button
-												type="button"
-												disabled={disabled || busy}
-												onClick={() => onAction("file", index)}
-												className="rounded-full border border-border px-1.5 py-0.5 text-10px text-text-primary hover:border-primary/50 disabled:opacity-40"
-											>
-												{t("useFile")}
-											</button>
-										</>
+										<button
+											type="button"
+											title={thumb || state?.status === "failed" ? t("generateAgain") : t("generateNowTitle")}
+											disabled={disabled || busy}
+											onClick={() => onAction("regenerate", index)}
+											className="flex items-center gap-1 rounded-full border border-border px-1.5 py-0.5 text-10px text-text-primary hover:border-primary/50 disabled:opacity-40"
+										>
+											<RefreshCw size={10} />
+											{thumb || state?.status === "failed" ? t("regenerate") : t("generateNow")}
+										</button>
+									)}
+									{(isAi || needFiles.has(index)) && (
+										<button
+											type="button"
+											disabled={disabled || busy}
+											onClick={() => onAction("file", index)}
+											className="rounded-full border border-border px-1.5 py-0.5 text-10px text-text-primary hover:border-primary/50 disabled:opacity-40"
+										>
+											{t("useFile")}
+										</button>
 									)}
 									{pending && <span className="text-10px text-amber-11">{pending}</span>}
 								</div>
@@ -382,6 +456,21 @@ export function StoryboardCard({
 					);
 				})}
 			</ol>
+			<button
+				type="button"
+				disabled={disabled || full}
+				onClick={add}
+				className={`mt-2 flex w-full items-center justify-center gap-1 rounded-lg border border-dashed border-border px-2 py-1.5 text-11px text-text-secondary ${full ? "" : "hover:border-primary/50 hover:text-text-primary disabled:opacity-40"}`}
+			>
+				{full ? (
+					t("slidesFull", { max: MAX_SLIDES })
+				) : (
+					<>
+						<Plus size={12} />
+						{t("addSlide")}
+					</>
+				)}
+			</button>
 			<div className="mt-2 flex items-center gap-1.5">
 				<button
 					type="button"

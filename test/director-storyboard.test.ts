@@ -17,6 +17,7 @@ import { structuredRetryHint } from "../lib/ai-director/structured";
 import {
 	FORMAT_LABEL,
 	formatOf,
+	MAX_SLIDES,
 	parseSlidePlan,
 	SLIDE_FORMATS,
 	slidePlanScenes,
@@ -101,6 +102,22 @@ test("thin formats fall back to bullets and a stat without a number is an error"
 	assert.equal(formatOf("big number"), "stat");
 	assert.equal(formatOf("name card"), "lower_third");
 	assert.equal(formatOf("nonsense"), null);
+});
+
+test("a slide with nothing but a title shows it alone, and not a second time as its own bullet", () => {
+	const plan = parseSlidePlan([
+		{ format: "bullets", title: "Where to park" },
+		{ format: "two_column", title: "Two ways in" },
+		{ format: "bullets", title: "Where to park", lines: ["Behind the house"] },
+	]);
+	const shown = (narration?: Parameters<typeof slidePlanScenes>[1]) => slidePlanScenes(plan.slides, narration).scenes;
+	assert.deepEqual(shown().map(({ kind, values }) => [kind, values]), [
+		["section", { TITLE: "Where to park" }],
+		["section", { TITLE: "Two ways in" }],
+		["title_bullets", { TITLE: "Where to park", BODY: "Behind the house" }],
+	]);
+	// Read aloud, the lines come with the words; a title alone has none that could.
+	assert.deepEqual(shown({ mode: "read", karaoke: false }).map(({ motion }) => motion), [undefined, undefined, { BODY: { recipe: "with_speech" } }]);
 });
 
 test("explain narration does not wait on a script for title and section cards", () => {
@@ -213,6 +230,19 @@ test("a slide's number stays the one it was shown with through a whole patch", (
 	// A slide added at the end takes the next number, so a later step can name it.
 	assert.equal(after({ op: "add", title: "A" }, { op: "rewrite", index: 6, title: "B" }).order, "Hook Quote Stat List Ask B");
 	assert.deepEqual(after(remove(2), remove(2)), { order: "Hook Stat List Ask", skipped: ["remove: slide 2 was removed"] });
+});
+
+test("a slide for which a plan has no room is not added, and none of the others goes for it", () => {
+	const slides: SlidePlanItem[] = Array.from({ length: MAX_SLIDES }, (_, i) => ({ format: "bullets", title: `${i + 1}`, lines: [] }));
+	const after = (...ops: Array<Record<string, unknown>>) => {
+		const { slides: now, done, skipped } = applyPatch(slides, validatePatch({ ops }));
+		return { count: now.length, last: now.at(-1)?.title, done: done.map((step) => step.op), skipped };
+	};
+	const add = (title: string, index?: number) => ({ op: "add", title, index });
+	const noRoom = "add: a plan has at most 12 slides";
+	assert.deepEqual(after(add("Parking", 3), { op: "rewrite", index: 1, title: "Hook" }), { count: 12, last: "12", done: ["rewrite"], skipped: [noRoom] });
+	// One that goes makes room for one, whichever is named first.
+	assert.deepEqual(after(add("Parking"), add("Prices"), { op: "remove", index: 2 }), { count: 12, last: "Parking", done: ["add", "remove"], skipped: [noRoom] });
 });
 
 // ─── Clip board ──────────────────────────────────────────────────────────────
@@ -584,12 +614,17 @@ test("a box deck retries a bad outline with the reason and reads the review thro
 
 import { detectIntent, detectIntentHeuristic, wantsPipeline } from "../lib/ai-director/intent";
 import {
+	buildStoryboard,
 	commitSlidePlanArgs,
 	buildPatchPrompt,
 	deckSlidePlanArgs,
 	describeStoryboardReply,
+	runStoryboardTurn,
 	storyboardCardFromArgs,
 } from "../lib/ai-director/storyboard-flow";
+import { setOwnKeysState } from "../lib/llm/own-keys/client";
+import { trimDeckToTarget, withNewSlide } from "../lib/ai-director/deck-length";
+import { slideNeeds, withScripts } from "../lib/template/components/slide-plan";
 import { buildPatchDeckPrompt, opsFromPatch, patchCanSay } from "../lib/ai-director/interpreter";
 import { decoderSafeSchema, toolPickSchemaFor, BROWSER_TOOL_ALLOW_LIST } from "../lib/ai-director/agent-loop";
 
@@ -690,6 +725,92 @@ test("the card is read from slide_plan args and described without a model", () =
 	assert.match(prompt, /^PLAN:\n1\. title "DeFi"/);
 	assert.match(prompt, /3\. clip \[clip\] "In his words"/);
 	assert.match(prompt, /USER: swap slides 2 and 3/);
+});
+
+/** A plan of four slides with a voice that explains each, and one more as the card's button adds it. */
+function withOneMore() {
+	const slides = ["Hook", "Prices", "Hours", "Where"].map((title) => ({ format: "bullets", title, lines: [title], spoken: `${"word ".repeat(12)}.` }));
+	const args: Record<string, unknown> = { name: "Our shop", slides, narration: "explain", targetSeconds: 20 };
+	const card = storyboardCardFromArgs(args);
+	return { card, more: { ...args, ...withNewSlide(card) } as Record<string, unknown> & { slides: SlidePlanItem[] } };
+}
+
+test("a slide added on the card has its place from the start, and nothing is built or made for the plan until something is on it", async () => {
+	const { card, more } = withOneMore();
+	const now = storyboardCardFromArgs(more);
+	assert.deepEqual(now.slides.map((s) => s.title), ["Hook", "Prices", "Hours", "Where", ""]);
+	assert.deepEqual(now.pending, [{ index: 4, reason: "Slide 5 is empty: write something on it, or remove it." }]);
+	assert.equal(now.targetSeconds, Math.max(20, Math.round((card.estimatedSeconds * 5) / 4)), "as much longer as a slide is");
+	assert.match(describeStoryboardReply(now, { fresh: false }), / Before it can build: Slide 5 is empty: write something on it, or remove it\. Change/);
+
+	// Said before the AI picture of another slide is made, in words that say all of it.
+	more.slides[1] = { ...more.slides[1], format: "text_and_image", imageFrom: "ai" };
+	more.slides[3] = { ...more.slides[3], format: "stat" };
+	const turn = await buildStoryboard({ message: "Build it", request: "Build it" } as never, more, "");
+	assert.equal(turn.reply, "Before I can build: Slide 4 needs its number; Slide 5 is empty: write something on it, or remove it.");
+	assert.deepEqual([turn.slideDraft, turn.waiting, turn.backgroundJobs], [more, true, undefined]);
+	assert.deepEqual(turn.storyboard?.slides.map((s) => s.format), ["bullets", "text_and_image", "bullets", "stat", "bullets"]);
+
+	const needs = (slide: Partial<SlidePlanItem>) => slideNeeds({ format: "bullets", title: "", lines: [], ...slide });
+	assert.deepEqual([needs({}), needs({ title: "Parking" }), needs({ lines: ["Behind the house"] }), needs({ format: "cta", cta: "Call us" })], ["words", null, null, null]);
+	assert.deepEqual([needs({ format: "stat", title: "Spaces" }), needs({ format: "stat", stat: "40" })], ["number", null]);
+	assert.deepEqual([needs({ format: "full_image" }), needs({ format: "clip" }), needs({ format: "text_and_image" })], [null, null, "words"]);
+	// A model or an AI app is told of a big number without one, as before.
+	assert.equal(parseSlidePlan(more.slides).slides.length, 4);
+});
+
+test("the voice reads a slide that was added without a script, and says all of it", () => {
+	const { more } = withOneMore();
+	more.slides[4] = { format: "bullets", title: "Parking", lines: ["Behind the house", "Free all day"] };
+	const ready = storyboardCardFromArgs(more);
+	assert.deepEqual(ready.pending, []);
+	const said = withScripts(ready.slides, ready.narration);
+	assert.equal(said[4]?.spoken, "Parking. Behind the house. Free all day");
+	const long = { ...more, slides: [...more.slides.slice(0, 4), { ...more.slides[4], lines: ["word ".repeat(30)] }] };
+	assert.ok(storyboardCardFromArgs(long).estimatedSeconds > ready.estimatedSeconds + 5, "and the plan is as long as that takes");
+	assert.deepEqual(said.slice(0, 4), ready.slides.slice(0, 4), "the others say what was written for them");
+	assert.deepEqual(trimDeckToTarget(said, ready.narration, ready.targetSeconds).changed, [], "and lose nothing for it");
+	assert.equal(withScripts(ready.slides, { ...ready.narration, mode: "read" }), ready.slides);
+	// Silent by itself, or a picture with nothing to read.
+	const quiet: SlidePlanItem[] = [{ format: "title", title: "Our shop", lines: [] }, { format: "full_image", title: "", lines: [] }];
+	assert.deepEqual(withScripts(quiet, ready.narration).map((s) => s.spoken), [undefined, undefined]);
+	// Who types a script may begin with any word. A model that says "read" means how, not what.
+	more.slides[4].spoken = "read";
+	assert.equal(storyboardCardFromArgs(more).slides[4]?.spoken, "read");
+	assert.equal(parseSlidePlan(more.slides).slides[4]?.spoken, undefined);
+});
+
+test("slides asked for in the chat make the plan longer as well, and only the ones that were added are told of", async () => {
+	const page = globalThis as { window?: unknown; fetch: typeof fetch };
+	const { fetch: before } = page;
+	const ops: Array<Record<string, unknown>> = [];
+	const ask = async (slideDraft: Record<string, unknown>) => {
+		const turn = await runStoryboardTurn({ message: "Add slides about parking", request: "Add slides about parking", slideDraft });
+		assert.ok(turn?.storyboard);
+		return { said: turn.reply.split(" Updated: ")[0], card: turn.storyboard, draft: turn.slideDraft };
+	};
+	page.window = { localStorage: { getItem: (key: string) => (key === "ec.directorModel" ? "ownkey" : null), setItem: () => {} } };
+	setOwnKeysState({ configured: true, providers: [{ id: "anthropic", label: "Claude", keyUrl: "", connected: true, hint: "abcd", status: "ok", lastError: null }], uses: { director: { provider: "anthropic", model: "claude-sonnet-4-5" } } });
+	page.fetch = (async (url: unknown) => Response.json(String(url).includes("/own-key/") ? { text: JSON.stringify({ ops }) } : { result: { ok: true, committed: false, plan: "" } })) as typeof fetch;
+	try {
+		const { more } = withOneMore();
+		ops.push({ op: "add", title: "Parking", lines: ["Behind the house"], spoken: "word ".repeat(40) });
+		const { slides, ...plan } = more;
+		const four = { ...plan, slides: slides.slice(0, 4) };
+		const longer = await ask(four);
+		assert.equal(longer.said, "Added a slide at the end.");
+		assert.equal(longer.card.targetSeconds, longer.card.estimatedSeconds);
+		assert.equal(longer.draft?.targetSeconds, longer.card.estimatedSeconds);
+		assert.ok(longer.card.estimatedSeconds > storyboardCardFromArgs(four).estimatedSeconds + 10);
+
+		const full = { ...plan, slides: Array.from({ length: MAX_SLIDES }, () => slides[0]) };
+		const same = await ask(full);
+		assert.deepEqual([same.said, same.card.slides.length, same.draft?.targetSeconds], ["Skipped add: a plan has at most 12 slides.", 12, plan.targetSeconds]);
+	} finally {
+		page.fetch = before;
+		setOwnKeysState(null);
+		delete page.window;
+	}
 });
 
 test("the editor interpreter maps patch steps onto deck ops and leaves styling to the op grammar", () => {

@@ -62,6 +62,22 @@ export function trimDeckToTarget(
 	return { slides: next, removedSeconds: Math.max(0, Math.round(before - total)), changed: [...changed] };
 }
 
+/**
+ * One more slide at the end of the plan on its card: empty, and the plan as much
+ * longer as its slides are on average. Kept to its old length, Build would cut
+ * what the voice says on the others.
+ */
+export function withNewSlide(plan: { slides: SlidePlanItem[]; targetSeconds: number; estimatedSeconds: number }): {
+	slides: SlidePlanItem[];
+	targetSeconds: number;
+} {
+	const count = plan.slides.length;
+	return {
+		slides: [...plan.slides, { format: "bullets", title: "", lines: [] }],
+		targetSeconds: Math.max(plan.targetSeconds, Math.round((plan.estimatedSeconds * (count + 1)) / Math.max(1, count))),
+	};
+}
+
 /** A deck ends on a call to action; add one when the writer left it out. */
 const CTA_WORDS =
 	/\b(follow|subscribe|link in bio|sign ?up|join|try|free trial|visit|learn more|get started|start (now|your)|download|comment|claim|book a|shop|buy|register|apply now)\b/i;

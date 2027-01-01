@@ -97,8 +97,8 @@ import { rememberPublishCard } from "@/lib/ai-director/storyboard-flow";
 import { wantsPipeline } from "@/lib/ai-director/intent";
 import { detectLookRequest } from "@/lib/ai-director/look";
 import type { SlidePlanItem } from "@/lib/template/components/slide-plan";
-import { StoryboardCard, type StoryboardAction, type StoryboardSettingsPatch } from "./StoryboardCard";
-import { remapShotStatesBySlides } from "@/lib/ai-director/storyboard-media";
+import { StoryboardCard, type StoryboardAction, type StoryboardSettingsPatch, type StoryboardSlidesChange } from "./StoryboardCard";
+import { filePending, remapShotStatesBySlides } from "@/lib/ai-director/storyboard-media";
 import {
   finishStoryboardDraft,
   loadOpenStoryboardDraft,
@@ -359,7 +359,11 @@ export const TourHub: React.FC = () => {
   const slideDraftRef = useRef<Record<string, unknown> | null>(null);
   /** Earlier drafts of the open storyboard, oldest first, for Undo. */
   const draftHistoryRef = useRef<Record<string, unknown>[]>([]);
+  /** The slide of the card whose "Use a file" was pressed last, until a file is picked. */
+  const fileForSlideRef = useRef<number | null>(null);
   const [draftVersions, setDraftVersions] = useState(0);
+  /** The field of the card that was changed last, by typing in it. */
+  const typedInRef = useRef<string | null>(null);
   /** The ai_director_chats row holding the open draft, so a refresh restores it. */
   const draftChatIdRef = useRef<string | null>(null);
   const draftSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -1163,7 +1167,8 @@ export const TourHub: React.FC = () => {
               }).then((turn) => {
                 const keep = turn.waiting || (turn.backgroundJobs?.length ?? 0) > 0;
                 const before = slideDraftRef.current;
-                taskRef.current = keep ? turn.transcript : "";
+                // A plan with no notes beside it is still what the next message is about.
+                taskRef.current = keep ? turn.transcript || (turn.slideDraft ? " " : "") : "";
                 slideDraftRef.current = keep ? (turn.slideDraft ?? null) : null;
                 for (const job of turn.backgroundJobs ?? []) watchJob(job);
                 turnAsk = turn.ask;
@@ -1334,7 +1339,8 @@ export const TourHub: React.FC = () => {
           files = local.slice(0, 40).map((f) => ({ fileId: f.id, provider: "Local", name: f.name, sourceId: LOCAL_SOURCE_ID, contentType: f.type }));
           from = files.length ? "pipeline" : "none";
         }
-        setOfferFiles(files);
+        // A file taken from the list leaves the others on it, for the next slide.
+        setOfferFiles((offered) => (files.length > 0 && files.every((file) => offered.includes(file)) ? offered : files));
         sources = { files, pipelineId: pipelineId || null, from };
         fileNote = formatDirectorClipFiles({ files, pipelineId, from });
         const chosenBrand = formatBrandGuideForPrompt(lookRef.current);
@@ -1428,7 +1434,11 @@ export const TourHub: React.FC = () => {
         pickedFilesRef.current = [answer.file];
         setPickedFiles([answer.file]);
       }
-      void send(answer.text, answer.label);
+      // It goes on the slide whose button was pressed, as long as that one still waits for a file.
+      const slide = answer.file ? fileForSlideRef.current : null;
+      if (answer.file) fileForSlideRef.current = null;
+      const waiting = filePending((slideDraftRef.current?.slides as SlidePlanItem[] | undefined) ?? []);
+      void send(waiting.some((p) => p.index === slide) ? `${answer.text} for slide ${Number(slide) + 1}` : answer.text, answer.label);
     },
     [running, send, workPlace.pipelineId],
   );
@@ -1467,39 +1477,41 @@ export const TourHub: React.FC = () => {
   /**
    * A card edit changes the draft the next turn sends, and the card's own
    * numbers. Slides or deck-wide settings; the previous draft goes on the
-   * history so Undo can bring it back.
+   * history so Undo can bring it back, `whole`: what was added since goes.
+   * Letter after letter in the same field is one step of it.
    */
   const updateStoryboardArgs = useCallback(
-    (id: string, patch: Record<string, unknown>, opts: { history?: boolean } = {}) => {
+    (id: string, patch: Record<string, unknown>, opts: { history?: boolean; whole?: boolean; typedIn?: string } = {}) => {
       const draft = slideDraftRef.current;
-      const args = { ...(draft ?? {}), ...patch };
-      if (draft && opts.history !== false) {
+      const args = opts.whole ? patch : { ...(draft ?? {}), ...patch };
+      const typedIn = opts.typedIn ? `${id} ${opts.typedIn}` : null;
+      const typesOn = typedIn !== null && typedIn === typedInRef.current;
+      typedInRef.current = typedIn;
+      if (draft && opts.history !== false && !typesOn) {
         draftHistoryRef.current = pushDraftHistory(draftHistoryRef.current, draft);
         setDraftVersions(draftHistoryRef.current.length);
       }
       if (draft) slideDraftRef.current = args;
-      let nextCard: StoryboardCardData | null = null;
-      setMessages((prev) =>
-        prev.map((m) => {
-          if (m.id !== id || !m.storyboard) return m;
-          const slides = Array.isArray(args.slides) ? (args.slides as SlidePlanItem[]) : m.storyboard.slides;
-          // AI shot states follow their slides across moves and removals.
-          if (slides !== m.storyboard.slides) remapShotStatesBySlides(m.storyboard.slides, slides);
-          nextCard = storyboardCardFromArgs(args, {
-            title: m.storyboard.title,
-            targetSeconds: m.storyboard.targetSeconds,
-            profile: m.storyboard.profile,
-            review: m.storyboard.review,
-          });
-          return { ...m, storyboard: nextCard };
-        }),
-      );
-      persistDraft(nextCard);
+      const shown = messagesRef.current.find((m) => m.id === id)?.storyboard;
+      if (!shown) return;
+      const slides = Array.isArray(args.slides) ? (args.slides as SlidePlanItem[]) : shown.slides;
+      // AI shot states follow their slides across moves and removals.
+      if (slides !== shown.slides) remapShotStatesBySlides(shown.slides, slides);
+      // Made here, and not where the messages are updated: React may do that later, and a plan saved without its card is put away as finished.
+      const card = storyboardCardFromArgs(args, {
+        title: shown.title,
+        targetSeconds: typeof args.targetSeconds === "number" || opts.whole ? undefined : shown.targetSeconds,
+        profile: shown.profile,
+        review: shown.review,
+      });
+      updateMessage(id, { storyboard: card });
+      persistDraft(card);
     },
-    [persistDraft],
+    [persistDraft, updateMessage],
   );
   const updateStoryboard = useCallback(
-    (id: string, slides: SlidePlanItem[]) => updateStoryboardArgs(id, { slides }),
+    (id: string, slides: SlidePlanItem[], { targetSeconds, typedIn }: StoryboardSlidesChange = {}) =>
+      updateStoryboardArgs(id, { slides, ...(targetSeconds ? { targetSeconds } : {}) }, { typedIn }),
     [updateStoryboardArgs],
   );
 
@@ -1570,13 +1582,14 @@ export const TourHub: React.FC = () => {
       if (action === "undo") {
         const previous = draftHistoryRef.current.pop();
         setDraftVersions(draftHistoryRef.current.length);
-        if (previous) updateStoryboardArgs(id, previous, { history: false });
+        if (previous) updateStoryboardArgs(id, previous, { history: false, whole: true });
         return;
       }
       if (action === "file" && index != null) {
-        // The shot switches to a source file; the picker fills the first slot that needs one.
+        // The slide switches to a source file, and the one that is picked below goes on it.
+        fileForSlideRef.current = index;
         const slides = (slideDraftRef.current?.slides as SlidePlanItem[] | undefined) ?? [];
-        if (slides[index]) {
+        if (slides[index] && filePending([slides[index]]).length === 0) {
           updateStoryboard(
             id,
             slides.map((slide, i) =>
@@ -1673,13 +1686,15 @@ export const TourHub: React.FC = () => {
 
   // A draft left open in an earlier session comes back when the panel opens.
   useEffect(() => {
-    if (!isOpen || draftRestoredRef.current || taskRef.current || helpMode !== "do") return;
+    // The plan is one of the pipeline the chat works in, so that has to be known first.
+    if (!isOpen || !placeLoaded || draftRestoredRef.current || taskRef.current || helpMode !== "do") return;
     const onApp = onAppPage();
     if (!onApp) return;
-    draftRestoredRef.current = true;
     let live = true;
     void loadOpenStoryboardDraft(workPlace.pipelineId || null).then((found) => {
-      if (!live || !found || taskRef.current) return;
+      if (!live) return;
+      draftRestoredRef.current = true;
+      if (!found || taskRef.current) return;
       const { chatId, state } = found;
       draftChatIdRef.current = chatId;
       slideDraftRef.current = state.slideDraft;
@@ -1703,7 +1718,7 @@ export const TourHub: React.FC = () => {
     return () => {
       live = false;
     };
-  }, [isOpen, helpMode, workPlace.pipelineId, pushMessage, canned]);
+  }, [isOpen, placeLoaded, helpMode, workPlace.pipelineId, pushMessage, canned]);
 
   // ── Saved conversations ──
   const messagesRef = useRef(messages);
@@ -2189,7 +2204,7 @@ export const TourHub: React.FC = () => {
                           disabled={running}
                           canUndo={draftVersions > 0}
                           hearing={hearing}
-                          onChange={(slides) => updateStoryboard(m.id, slides)}
+                          onChange={(slides, more) => updateStoryboard(m.id, slides, more)}
                           onAction={(action, index) => storyboardAction(m.id, action, index)}
                           onSettings={(patch) => updateStoryboardSettings(m.id, patch)}
                           onHear={(index) => void hearSlide(m.id, index)}

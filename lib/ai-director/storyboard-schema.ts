@@ -15,6 +15,7 @@
 
 import {
 	formatOf,
+	MAX_SLIDES,
 	SLIDE_FORMATS,
 	type SlideFormat,
 	type SlidePlanItem,
@@ -439,7 +440,9 @@ export interface PatchResult {
 	slides: SlidePlanItem[];
 	/** A new whole-video length, when a step set one. */
 	targetSeconds?: number;
-	/** Steps that pointed at a slide that is not there. */
+	/** The steps that were made. */
+	done: PatchStep[];
+	/** The others, each with its reason: there is no such slide, or no room for one more. */
 	skipped: string[];
 }
 
@@ -478,8 +481,12 @@ export function applyPatch(slides: SlidePlanItem[], patch: Patch): PatchResult {
 	const inserted: Array<{ before: number; slide: SlidePlanItem }> = [];
 	const moves: Array<{ slide: number; to: number }> = [];
 	const removed = new Set<number>();
+	const done: PatchStep[] = [];
 	const skipped: string[] = [];
 	let targetSeconds: number | undefined;
+	// One slide too many is not added: none of the others goes for it.
+	const leaving = new Set(patch.ops.flatMap((step) => (step.op === "remove" && step.index && step.index <= slides.length ? [step.index] : [])));
+	let room = MAX_SLIDES - slides.length + leaving.size;
 	const at = (step: PatchStep): number | null => {
 		const i = (step.index ?? 0) - 1;
 		if (i < 0 || i >= shown.length) {
@@ -547,12 +554,18 @@ export function applyPatch(slides: SlidePlanItem[], patch: Patch): PatchResult {
 		return next;
 	};
 	for (const step of patch.ops) {
+		const before = skipped.length;
 		switch (step.op) {
 			case "set_length": {
 				targetSeconds = step.seconds;
 				break;
 			}
 			case "add": {
+				if (room <= 0) {
+					skipped.push(`add: a plan has at most ${MAX_SLIDES} slides`);
+					break;
+				}
+				room--;
 				const format = step.format ?? (step.videoPrompt || step.videoUrl ? "clip" : step.imagePrompt ? "text_and_image" : "bullets");
 				const fresh = fill(
 					{ format, title: step.title ?? "", lines: step.lines ?? [] },
@@ -598,10 +611,11 @@ export function applyPatch(slides: SlidePlanItem[], patch: Patch): PatchResult {
 				break;
 			}
 		}
+		if (skipped.length === before) done.push(step);
 	}
 	const out = slideOrder(shown.length, moves).flatMap((i) => [
 		...inserted.filter((row) => row.before === i).map((row) => row.slide),
 		...(removed.has(i) ? [] : [shown[i]]),
 	]);
-	return { slides: out.slice(0, 14), targetSeconds, skipped };
+	return { slides: out.slice(0, MAX_SLIDES), targetSeconds, done, skipped };
 }

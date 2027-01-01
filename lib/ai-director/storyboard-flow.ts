@@ -15,10 +15,12 @@ import { browserAiText } from "@/lib/i18n/page-text";
 import {
 	parseSlideNarration,
 	parseSlidePlan,
+	slideNeeds,
 	slidePlanScenes,
-	slideSeconds,
 	type SlideNarration,
 	type SlidePlanItem,
+	type SlidePlanPending,
+	withScripts,
 } from "../template/components/slide-plan";
 import { backgroundJobsFromDetails, renderedVideosFromNote, type DirectorBackgroundJob, type RenderedVideo } from "./background-jobs";
 import { gatherEvidence, withoutDraftMeta } from "./evidence";
@@ -47,7 +49,7 @@ import { HOOK_BODY_PAYOFF_ID, savedRecipesFromSetting } from "./style-recipes";
 import type { ClipLink } from "@/lib/clip/links/types";
 import type { VisionOverview } from "@/lib/source/vision/details-shape";
 import { claimStrengthDirectiveFromAgent, normalizeClaimStrength } from "../pipeline/agent/claim-strength";
-import { ensureCtaSlide, trimDeckToTarget } from "./deck-length";
+import { deckSeconds, ensureCtaSlide, trimDeckToTarget } from "./deck-length";
 import { type DirectorClipFile, directorMediaKind } from "./clip-sources";
 import type { DirectorAskKind } from "./choice-prompts";
 import {
@@ -86,7 +88,7 @@ import {
 	clearShot,
 	recordNamedAsset,
 } from "./storyboard-media";
-import { applyPatch, PATCH_SCHEMA, type Patch, validatePatch } from "./storyboard-schema";
+import { applyPatch, PATCH_SCHEMA, type Patch, type PatchStep, validatePatch } from "./storyboard-schema";
 import { startMediaStageInOrder } from "./topic-video-jobs";
 import { completeStructuredWith, parseLooseJson, StructuredOutputError } from "./structured";
 import type { DirectorAgentTurn, PublishCard, StoryboardCard, StoryboardSettings } from "./turn";
@@ -225,32 +227,46 @@ export function storyboardCardFromArgs(
 	args: Record<string, unknown>,
 	extra: Partial<Pick<StoryboardCard, "title" | "targetSeconds" | "profile" | "review">> = {},
 ): StoryboardCard {
-	const parsed = parseSlidePlan(args.slides);
+	const slides = draftSlides(args);
 	const spoken = parseSlideNarration(args);
 	// A voice is on the card from the start, so the build is never held for
 	// the voice question; the chip still lets the user change it.
 	const narration: SlideNarration =
 		spoken.mode !== "off" && !spoken.voiceId ? { ...spoken, voiceId: DEFAULT_DIRECTOR_VOICE } : spoken;
-	const built = slidePlanScenes(parsed.slides, narration);
-	const estimated = parsed.slides.reduce((sum, slide) => sum + slideSeconds(slide, narration), 0);
+	const unfinished = slides.flatMap((slide, index): SlidePlanPending[] => {
+		const needs = slideNeeds(slide);
+		if (!needs) return [];
+		return [{ index, reason: needs === "number" ? `Slide ${index + 1} needs its number.` : `Slide ${index + 1} is empty: write something on it, or remove it.` }];
+	});
+	const said = withScripts(slides, narration);
+	const built = slidePlanScenes(said, narration);
+	const estimated = deckSeconds(said, narration);
 	const ratios = Array.isArray(args.ratios)
 		? (args.ratios as unknown[]).filter((r): r is string => typeof r === "string")
 		: ["9:16", "16:9"];
 	return {
 		title: extra.title ?? (typeof args.name === "string" ? args.name : "Slideshow"),
-		slides: parsed.slides,
+		slides,
 		narration,
 		ratios: ratios.length ? ratios : ["9:16", "16:9"],
 		targetSeconds:
 			extra.targetSeconds ?? (typeof args.targetSeconds === "number" && args.targetSeconds > 0 ? args.targetSeconds : Math.round(estimated)),
 		estimatedSeconds: Math.round(estimated),
-		pending: built.pending,
+		pending: [...unfinished, ...built.pending.filter((p) => !unfinished.some((slide) => slide.index === p.index))],
 		...(extra.profile ? { profile: extra.profile } : {}),
 		...(extra.review ? { review: extra.review } : {}),
 		media: shotMediaStates(),
 		settings: storyboardSettingsFromArgs(args),
 	};
 }
+
+/** The draft's slides, by the numbers the card shows: one that somebody is still filling in is among them. */
+function draftSlides(draft: Record<string, unknown>): SlidePlanItem[] {
+	return parseSlidePlan(draft.slides, { unfinished: true }).slides;
+}
+
+/** What a plan still waits for, in one sentence. */
+const waitsFor = (reasons: string[]): string => `${reasons.map((reason) => reason.replace(/\.$/, "")).join("; ")}.`;
 
 /** The deck-wide choices as the card shows them, with the defaults filled in. */
 /** The voice a narrated deck starts with until the user picks another. */
@@ -290,13 +306,8 @@ export function describeStoryboardReply(card: StoryboardCard, opts: { fresh: boo
 	const aiPending = aiShotsPending(card.slides).length;
 	const generating = Object.values(card.media ?? {}).filter((m) => m.status === "generating" || m.status === "queued").length;
 	const files = filePending(card.slides);
-	const pending = files.length
-		? ` Before it can build: ${card.pending
-				.filter((p) => files.some((f) => f.index === p.index))
-				.map((p) => p.reason)
-				.slice(0, 3)
-				.join("; ")}.`
-		: "";
+	const waiting = card.pending.filter((p) => slideNeeds(card.slides[p.index]) || files.some((f) => f.index === p.index));
+	const pending = waiting.length ? ` Before it can build: ${waitsFor(waiting.slice(0, 3).map((p) => p.reason))}` : "";
 	const mediaNote = generating
 		? ` ${generating} AI ${generating === 1 ? "shot is" : "shots are"} generating; Build starts when they land.`
 		: aiPending
@@ -1036,7 +1047,7 @@ async function continueStoryboard(
 	transcript: string,
 ): Promise<DirectorAgentTurn | null> {
 	const text = opts.request.trim();
-	const slides = parseSlidePlan(draft.slides).slides;
+	const slides = draftSlides(draft);
 	if (slides.length === 0) return null;
 
 	const voice = voiceAnswer(text);
@@ -1064,7 +1075,7 @@ async function continueStoryboard(
 		return propose(opts, { ...draft, ratios }, transcript, { fresh: false, lead: `Shape: ${ratios.join(" and ")}.` });
 	}
 	if (/\b(make|turn|switch)\b.*\b(them|those|the shots?|it)\b.*\b(pictures?|images?|stills?)\b/i.test(text)) {
-		const slides = parseSlidePlan(draft.slides).slides.map((s) =>
+		const slides = draftSlides(draft).map((s) =>
 			s.videoFrom === "ai" && !s.videoUrl
 				? { ...s, videoFrom: undefined, videoPrompt: undefined, imageFrom: "ai" as const, imagePrompt: s.imagePrompt ?? s.videoPrompt }
 				: s,
@@ -1167,12 +1178,14 @@ async function continueStoryboard(
 		});
 		return stage.backgroundJobs.length ? { ...turn, backgroundJobs: stage.backgroundJobs } : turn;
 	}
-	const useFile = /^use\s+(.+)$/i.exec(text);
+	// The card's button names the slide it was pressed on.
+	const useFile = /^use\s+(.+?)(?:\s+for slide (\d+))?$/i.exec(text);
 	if (useFile && opts.files?.length) {
 		const name = useFile[1].replace(/\s+as the .*$/i, "").trim().toLowerCase();
 		const file = opts.files.find((f) => f.name.toLowerCase() === name) ?? opts.files[opts.files.length - 1];
 		const isVideo = directorMediaKind(file) === "video";
-		const slot = filePending(slides).find((p) => p.kind === (isVideo ? "video" : "image"));
+		const open = filePending(slides).filter((p) => p.kind === (isVideo ? "video" : "image"));
+		const slot = open.find((p) => p.index === Number(useFile[2]) - 1) ?? open[0];
 		if (slot) {
 			if (!file.url) {
 				return {
@@ -1239,8 +1252,13 @@ async function continueStoryboard(
 	if (applied.targetSeconds && lastDeckRequest) {
 		return writeAndPresent(opts, lastDeckRequest, applied.targetSeconds, transcript, keptFrom(draft));
 	}
-	const lead = [summarizePatch(patch), ...applied.skipped.map((s) => `Skipped ${s}.`)].filter(Boolean).join(" ");
-	return propose(opts, { ...draft, slides: applied.slides }, transcript, { fresh: false, lead });
+	const lead = [summarizePatch(applied.done), ...applied.skipped.map((s) => `Skipped ${s}.`)].filter(Boolean).join(" ");
+	const args: Record<string, unknown> = { ...draft, slides: applied.slides };
+	// With a slide more the plan is longer, as from the card's own button (`withNewSlide`).
+	if (applied.slides.length > slides.length && typeof draft.targetSeconds === "number") {
+		args.targetSeconds = Math.max(draft.targetSeconds, storyboardCardFromArgs(args).estimatedSeconds);
+	}
+	return propose(opts, args, transcript, { fresh: false, lead });
 }
 
 const PATCH_SYSTEM =
@@ -1262,8 +1280,8 @@ Ops: reorder (index, to), rewrite (index, title, lines, spoken), set_format (ind
 Reply with JSON only: {"ops":[{"op":"rewrite","index":2,"title":"...","lines":["..."]}]}`;
 }
 
-function summarizePatch(patch: Patch): string {
-	const bits = patch.ops.map((step) => {
+function summarizePatch(steps: PatchStep[]): string {
+	const bits = steps.map((step) => {
 		switch (step.op) {
 			case "reorder":
 				return `moved slide ${step.index} to ${step.to}`;
@@ -1326,11 +1344,16 @@ export async function buildStoryboard(
 ): Promise<DirectorAgentTurn> {
 	let draft = draftIn;
 	const card = storyboardCardFromArgs(draft);
+	// Asked before any picture is made: nothing is built until each slide has its words.
+	const unfinished = card.pending.filter((p) => slideNeeds(card.slides[p.index]));
+	if (unfinished.length > 0) {
+		return { reply: `Before I can build: ${waitsFor(unfinished.map((p) => p.reason))}`, transcript, waiting: true, slideDraft: draft, storyboard: card };
+	}
 	const needFiles = filePending(card.slides);
 	if (needFiles.length > 0) {
 		const reasons = card.pending.filter((p) => needFiles.some((f) => f.index === p.index)).map((p) => p.reason);
 		return {
-			reply: `Before I can build: ${reasons.join("; ")}. Pick a file below, or press "Use a file" on that slide.`,
+			reply: `Before I can build: ${waitsFor(reasons)} Pick a file below, or press "Use a file" on that slide.`,
 			transcript,
 			waiting: true,
 			slideDraft: draft,
@@ -1371,7 +1394,7 @@ export async function buildStoryboard(
 	}
 	if (card.pending.length > 0) {
 		return {
-			reply: `Before I can build: ${card.pending.map((p) => p.reason).join("; ")}.`,
+			reply: `Before I can build: ${waitsFor(card.pending.map((p) => p.reason))}`,
 			transcript,
 			waiting: true,
 			slideDraft: draft,
@@ -1380,7 +1403,7 @@ export async function buildStoryboard(
 	}
 	// Deterministic last pass: fit the narration to the target, and translate
 	// when a language was chosen.
-	let slides = card.slides;
+	let slides = withScripts(card.slides, card.narration);
 	const leadNotes: string[] = [];
 	const trimmed = trimDeckToTarget(slides, card.narration, card.targetSeconds);
 	if (trimmed.removedSeconds > 0) {
@@ -1400,10 +1423,10 @@ export async function buildStoryboard(
 	if (!committed.ok || !/"committed"\s*:\s*true/.test(committed.detail)) {
 		const body = jsonAfterPrefix(committed.detail);
 		const pending = Array.isArray(body?.pending)
-			? (body?.pending as Array<{ reason?: string }>).map((p) => p.reason).filter(Boolean)
+			? (body?.pending as Array<{ reason?: string }>).flatMap((p) => p.reason || [])
 			: [];
 		const reply = pending.length
-			? `Before I can build: ${pending.join("; ")}.`
+			? `Before I can build: ${waitsFor(pending)}`
 			: committed.ok
 				? "The plan did not build. Check the card and try Build again."
 				: committed.summary;
@@ -1568,7 +1591,7 @@ export async function handleJobNote(
 	const shot = takeShotJob(jobId);
 	if (!shot || !draft) return null;
 	const url = /\burl=(https?:\/\/\S+)/.exec(note)?.[1];
-	const slides = parseSlidePlan(draft.slides).slides;
+	const slides = draftSlides(draft);
 	const target = slides[shot.index];
 	if (!target) return null;
 	if (!url) {

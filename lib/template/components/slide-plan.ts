@@ -38,6 +38,9 @@ export type SlideMediaSide = "start" | "end";
 /** Crop a clip to fill the slide, or letterbox it whole. */
 export type SlideMediaFit = "cover" | "contain";
 
+/** As many slides as a plan holds. */
+export const MAX_SLIDES = 12;
+
 /** One AI video segment. Wan renders short shots; a slide uses one. */
 export const AI_VIDEO_SECONDS = 5;
 
@@ -142,9 +145,15 @@ const TEXT_FORMATS = new Set<SlideFormat>([
 ]);
 /** Formats a plan can hold even when the voice has nothing extra to say. */
 const WORDLESS_FORMATS = new Set<SlideFormat>(["title", "section"]);
+/** Formats that are whole without a word on them: the picture is the slide. */
+const NEED_NO_WORDS = new Set<SlideFormat>(["full_image", "clip", "video", "video_and_image", "ai_video"]);
 
 export function slideHasVideo(format: SlideFormat): boolean {
 	return VIDEO_FORMATS.has(format);
+}
+
+export function slideHasImage(format: SlideFormat): boolean {
+	return IMAGE_FORMATS.has(format);
 }
 
 function text(value: unknown, max: number): string {
@@ -197,9 +206,10 @@ export function formatOf(value: unknown): SlideFormat | null {
 	return null;
 }
 
-function spokenOf(value: unknown): string | undefined {
+/** What the voice says. A model sometimes names the narration mode here instead; who types may begin with any word. */
+function spokenOf(value: unknown, typed: boolean): string | undefined {
 	const spoken = text(value, 600);
-	if (!spoken || spoken === "read" || spoken === "explain" || spoken === "off") return undefined;
+	if (!spoken || (!typed && (spoken === "read" || spoken === "explain" || spoken === "off"))) return undefined;
 	return spoken;
 }
 
@@ -246,14 +256,19 @@ function videoFromOf(rec: Record<string, unknown>, format: SlideFormat): SlideVi
 	return text(rec.videoPrompt, 10) && !text(rec.videoUrl ?? rec.clipUrl, 10) ? "ai" : "source";
 }
 
-export function parseSlidePlan(raw: unknown): {
+/**
+ * The slides of a plan, from a model, an AI app or the card. On the card
+ * somebody is still at it (`unfinished`): a big number that has no number yet
+ * keeps its place there, and says what it needs (`slideNeeds`).
+ */
+export function parseSlidePlan(raw: unknown, { unfinished = false } = {}): {
 	slides: SlidePlanItem[];
 	errors: string[];
 } {
 	const rows = Array.isArray(raw) ? raw : [];
 	const slides: SlidePlanItem[] = [];
 	const errors: string[] = [];
-	for (let i = 0; i < rows.length && slides.length < 12; i++) {
+	for (let i = 0; i < rows.length && slides.length < MAX_SLIDES; i++) {
 		const row = rows[i];
 		if (!row || typeof row !== "object") {
 			errors.push(`Slide ${i + 1} is empty.`);
@@ -271,14 +286,14 @@ export function parseSlidePlan(raw: unknown): {
 			rec.imageFrom === "ai" || rec.imageFrom === "source" ? rec.imageFrom : undefined;
 		const stat = text(rec.stat ?? rec.number, 24) || undefined;
 		const cta = text(rec.cta ?? rec.callToAction, 80) || undefined;
-		if (format === "stat" && !stat) {
+		if (format === "stat" && !stat && !unfinished) {
 			errors.push(`Slide ${i + 1} is a big number without the number.`);
 			continue;
 		}
 		slides.push({
 			format,
 			title,
-			lines: TEXT_FORMATS.has(format) ? lines : lines.slice(0, 1),
+			lines: lines.slice(0, linesOn(format)),
 			imageFrom,
 			imagePrompt: text(rec.imagePrompt, 400) || undefined,
 			mediaUrl: text(rec.mediaUrl ?? rec.imageUrl, 500) || undefined,
@@ -287,7 +302,7 @@ export function parseSlidePlan(raw: unknown): {
 			videoUrl: text(rec.videoUrl ?? rec.clipUrl, 500) || undefined,
 			fromSec: seconds(rec.fromSec),
 			toSec: seconds(rec.toSec),
-			spoken: spokenOf(rec.spoken ?? rec.script),
+			spoken: spokenOf(rec.spoken ?? rec.script, unfinished),
 			mediaSide:
 				rec.mediaSide === "start" || rec.mediaSide === "end" ? rec.mediaSide : undefined,
 			fit: rec.fit === "contain" || rec.fit === "cover" ? rec.fit : undefined,
@@ -300,8 +315,17 @@ export function parseSlidePlan(raw: unknown): {
 			...(normalizeSlideGraphics(rec.graphics).length > 0 ? { graphics: normalizeSlideGraphics(rec.graphics) } : {}),
 		});
 	}
-	if (rows.length > 12) errors.push("A plan keeps the first 12 slides.");
+	if (rows.length > MAX_SLIDES) errors.push(`A plan keeps the first ${MAX_SLIDES} slides.`);
 	return { slides, errors };
+}
+
+/** How many lines a slide of this format keeps under its title. */
+export const linesOn = (format: SlideFormat): number => (TEXT_FORMATS.has(format) ? 4 : 1);
+
+/** What a slide on the card still needs before it can be built: its words, or the number it is for. */
+export function slideNeeds(slide: SlidePlanItem): "words" | "number" | null {
+	if (slide.format === "stat") return slide.stat ? null : "number";
+	return slide.title || slide.lines.length || slide.cta || NEED_NO_WORDS.has(slide.format) ? null : "words";
 }
 
 function slotValueOf(raw: unknown): string | string[] | undefined {
@@ -401,6 +425,21 @@ function speaksForItself(slide: SlidePlanItem): boolean {
 	return VIDEO_FORMATS.has(slide.format) && slide.videoFrom !== "ai";
 }
 
+/** Whether a voice that explains has nothing to say on a slide that is not silent by itself. */
+export function waitsForScript(slide: SlidePlanItem): boolean {
+	return !VIDEO_FORMATS.has(slide.format) && !WORDLESS_FORMATS.has(slide.format) && !(slide.spoken ?? "").trim();
+}
+
+/**
+ * The same slides, where the voice reads what is on a slide that waits for a
+ * script. For the card: who adds a slide there need not write it twice. A model
+ * or an AI app is asked for the longer words instead (`slidePlanScenes`).
+ */
+export function withScripts(slides: SlidePlanItem[], narration: SlideNarration): SlidePlanItem[] {
+	if (narration.mode !== "explain") return slides;
+	return slides.map((slide) => (waitsForScript(slide) ? { ...slide, spoken: readAloud(slide) || undefined } : slide));
+}
+
 /** How long a slide plays before the voice is measured. */
 export function slideSeconds(slide: SlidePlanItem, narration?: SlideNarration): number {
 	let base = 5;
@@ -496,6 +535,7 @@ function withVoice(
 	};
 	if (
 		narration.mode === "read" &&
+		scene.values.BODY &&
 		(slide.format === "bullets" || slide.format === "text_and_image")
 	) {
 		next.motion = { ...scene.motion, BODY: { recipe: "with_speech" } };
@@ -532,11 +572,7 @@ export function slidePlanScenes(
 	const pending: SlidePlanPending[] = [];
 	slides.forEach((slide, index) => {
 		const n = index + 1;
-		const scriptMissing =
-			narration.mode === "explain" &&
-			!VIDEO_FORMATS.has(slide.format) &&
-			!WORDLESS_FORMATS.has(slide.format) &&
-			!(slide.spoken ?? "").trim();
+		const scriptMissing = narration.mode === "explain" && waitsForScript(slide);
 		if (scriptMissing) {
 			pending.push({
 				index,
@@ -584,7 +620,12 @@ export function slidePlanScenes(
 			sceneSlide.push(index);
 		};
 		const bullets = () => {
-			const body = (slide.lines.length ? slide.lines : [slide.title]).slice(0, 4);
+			// A title with nothing under it stands alone, and is not its own bullet.
+			if (slide.title && slide.lines.length === 0) {
+				push({ kind: "section", values: { TITLE: slide.title } });
+				return;
+			}
+			const body = slide.lines.slice(0, 4);
 			push({
 				kind: "title_bullets",
 				values: {
