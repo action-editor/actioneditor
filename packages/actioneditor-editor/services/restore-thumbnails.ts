@@ -5,6 +5,10 @@
  * guest project, a template from the backend) has every video with its file
  * and no pictures, and the clip shows as a plain bar. This draws them again
  * for any item that has its file and none of its own, once the file is there.
+ *
+ * What was drawn is known by the file, not by the item: unsaved changes that
+ * are brought back come as a project of their own, with new items for the very
+ * files that are here (`withFilesHere`), and show the same pictures.
  */
 
 type ThumbnailItem = {
@@ -16,10 +20,12 @@ type ThumbnailItem = {
 	isPlaceholder?: boolean;
 };
 
-/** Items that have a file to draw from and no thumbnails, and were not tried for this file already. */
+type Drawn = readonly { timestamp: number; dataUrl: string }[];
+
+/** Items that have a file to draw from and no thumbnails. Not those whose file gave none when it was tried. */
 export function itemsMissingThumbnails<T extends ThumbnailItem>(
 	items: readonly T[],
-	tried: WeakSet<Blob>,
+	drawn: WeakMap<Blob, Drawn>,
 ): T[] {
 	return items.filter(
 		(item) =>
@@ -28,24 +34,23 @@ export function itemsMissingThumbnails<T extends ThumbnailItem>(
 			!item.isPlaceholder &&
 			!item.thumbnailUrl &&
 			!item.filmstripThumbnails?.length &&
-			!tried.has(item.blob),
+			drawn.get(item.blob)?.length !== 0,
 	);
 }
 
 /**
- * The items with the drawn thumbnails on the one they were drawn for, or null
- * when that item is gone, its file changed, or it got thumbnails meanwhile.
+ * The items with the drawn thumbnails on each that has the file they were drawn
+ * from, or null when none has it any more, or all got thumbnails meanwhile.
  */
 export function withThumbnails<T extends ThumbnailItem>(
 	items: readonly T[],
-	id: string,
 	blob: Blob,
-	thumbs: readonly { timestamp: number; dataUrl: string }[],
+	thumbs: Drawn,
 ): T[] | null {
 	if (thumbs.length === 0) return null;
 	let hit = false;
 	const next = items.map((item) => {
-		if (item.id !== id || item.blob !== blob || item.thumbnailUrl || item.filmstripThumbnails?.length) {
+		if (item.blob !== blob || item.thumbnailUrl || item.filmstripThumbnails?.length) {
 			return item;
 		}
 		hit = true;
@@ -73,9 +78,9 @@ type StoreLike<T extends ThumbnailItem> = {
  */
 export function watchMissingThumbnails<T extends ThumbnailItem>(
 	store: StoreLike<T>,
-	draw: (blob: Blob, type: "video" | "image") => Promise<{ timestamp: number; dataUrl: string }[]>,
+	draw: (blob: Blob, type: "video" | "image") => Promise<Drawn>,
 ): () => void {
-	const tried = new WeakSet<Blob>();
+	const drawn = new WeakMap<Blob, Drawn>();
 	let running = false;
 	let stopped = false;
 
@@ -85,19 +90,22 @@ export function watchMissingThumbnails<T extends ThumbnailItem>(
 		try {
 			for (;;) {
 				if (stopped) return;
-				const [item] = itemsMissingThumbnails(store.getState().project.mediaLibrary.items, tried);
+				const [item] = itemsMissingThumbnails(store.getState().project.mediaLibrary.items, drawn);
 				if (!item?.blob) return;
 				const blob = item.blob;
-				tried.add(blob);
-				let thumbs: { timestamp: number; dataUrl: string }[] = [];
-				try {
-					thumbs = await draw(blob, item.type as "video" | "image");
-				} catch {
-					// Best effort: the clip still plays and previews without them.
+				let thumbs = drawn.get(blob);
+				if (!thumbs) {
+					try {
+						thumbs = await draw(blob, item.type as "video" | "image");
+					} catch {
+						// Best effort: the clip still plays and previews without them.
+						thumbs = [];
+					}
+					drawn.set(blob, thumbs);
 				}
 				if (stopped) return;
 				const project = store.getState().project;
-				const items = withThumbnails(project.mediaLibrary.items, item.id, blob, thumbs);
+				const items = withThumbnails(project.mediaLibrary.items, blob, thumbs);
 				if (items) {
 					store.setState({
 						project: { ...project, mediaLibrary: { ...project.mediaLibrary, items } } as never,

@@ -30,7 +30,7 @@ const video = (id: string, blob: Blob | null, extra: Partial<Item> = {}): Item =
 test("only items with a file and no thumbnails of their own are drawn", () => {
 	const a = new Blob(["a"]);
 	const b = new Blob(["b"]);
-	const tried = new WeakSet<Blob>();
+	const drawn = new WeakMap<Blob, { timestamp: number; dataUrl: string }[]>();
 	const items = [
 		video("reopened", a),
 		video("no-file", null),
@@ -40,11 +40,14 @@ test("only items with a file and no thumbnails of their own are drawn", () => {
 		{ ...video("image", b), type: "image" },
 	];
 	assert.deepEqual(
-		itemsMissingThumbnails(items, tried).map((i) => i.id),
+		itemsMissingThumbnails(items, drawn).map((i) => i.id),
 		["reopened", "image"],
 	);
-	tried.add(a);
-	assert.deepEqual(itemsMissingThumbnails(items, tried).map((i) => i.id), ["image"]);
+	// A file that gave no pictures is not tried again. One that gave some is no reason to leave an item without them.
+	drawn.set(a, []);
+	assert.deepEqual(itemsMissingThumbnails(items, drawn).map((i) => i.id), ["image"]);
+	drawn.set(a, [{ timestamp: 0, dataUrl: "data:a" }]);
+	assert.deepEqual(itemsMissingThumbnails(items, drawn).map((i) => i.id), ["reopened", "image"]);
 });
 
 test("drawn thumbnails go on the item only while it still has the file they were drawn from", () => {
@@ -53,25 +56,23 @@ test("drawn thumbnails go on the item only while it still has the file they were
 		{ timestamp: 0, dataUrl: "data:0" },
 		{ timestamp: 1, dataUrl: "data:1" },
 	];
-	const out = withThumbnails([video("v", blob)], "v", blob, thumbs);
+	const out = withThumbnails([video("v", blob)], blob, thumbs);
 	assert.equal(out?.[0].thumbnailUrl, "data:0");
 	assert.deepEqual(out?.[0].filmstripThumbnails, [
 		{ timestamp: 0, url: "data:0" },
 		{ timestamp: 1, url: "data:1" },
 	]);
-	assert.equal(withThumbnails([video("v", new Blob(["other"]))], "v", blob, thumbs), null);
-	assert.equal(withThumbnails([video("gone", blob)], "v", blob, thumbs), null);
-	assert.equal(withThumbnails([video("v", blob)], "v", blob, []), null);
+	assert.equal(withThumbnails([video("v", new Blob(["other"]))], blob, thumbs), null);
+	assert.equal(withThumbnails([video("v", blob, { thumbnailUrl: "data:own" })], blob, thumbs), null);
+	assert.equal(withThumbnails([video("v", blob)], blob, []), null);
+	// The same file, in a project that was put in the place of the first.
+	assert.equal(withThumbnails([video("other-id", blob)], blob, thumbs)?.[0].thumbnailUrl, "data:0");
 });
 
-test("the watcher draws a file present at load and one that lands later, each once, and leaves modifiedAt alone", async () => {
-	const atLoad = new Blob(["load"]);
-	const later = new Blob(["later"]);
-	let state = {
-		project: { modifiedAt: 1, mediaLibrary: { items: [video("a", atLoad), video("b", null)] } },
-	};
+const projectStore = (...items: Item[]) => {
+	let state = { project: { modifiedAt: 1, mediaLibrary: { items } } };
 	const listeners = new Set<(s: typeof state) => void>();
-	const store = {
+	return {
 		getState: () => state,
 		setState: (patch: { project: never }) => {
 			state = { ...state, ...(patch as { project: typeof state.project }) };
@@ -81,7 +82,18 @@ test("the watcher draws a file present at load and one that lands later, each on
 			listeners.add(l);
 			return () => listeners.delete(l);
 		},
+		load: (...next: Item[]) => {
+			state = { project: { ...state.project, mediaLibrary: { items: next } } };
+			for (const l of listeners) l(state);
+		},
+		pictures: () => state.project.mediaLibrary.items.map((item) => item.thumbnailUrl),
 	};
+};
+
+test("the watcher draws a file present at load and one that lands later, each once, and leaves modifiedAt alone", async () => {
+	const atLoad = new Blob(["load"]);
+	const later = new Blob(["later"]);
+	const store = projectStore(video("a", atLoad), video("b", null));
 	const drawn: Blob[] = [];
 	const stop = watchMissingThumbnails(store, async (blob) => {
 		drawn.push(blob);
@@ -89,19 +101,43 @@ test("the watcher draws a file present at load and one that lands later, each on
 	});
 	await new Promise((r) => setTimeout(r, 0));
 	assert.deepEqual(drawn, [atLoad]);
-	assert.equal(state.project.mediaLibrary.items[0].thumbnailUrl, "data:1");
+	assert.deepEqual(store.pictures(), ["data:1", null]);
 
 	// A background download hands item b its file.
-	store.setState({
-		project: {
-			...state.project,
-			mediaLibrary: { items: [state.project.mediaLibrary.items[0], video("b", later)] },
-		} as never,
-	});
+	store.load(store.getState().project.mediaLibrary.items[0], video("b", later));
 	await new Promise((r) => setTimeout(r, 0));
 	assert.deepEqual(drawn, [atLoad, later]);
-	assert.equal(state.project.mediaLibrary.items[1].thumbnailUrl, "data:2");
-	assert.equal(state.project.modifiedAt, 1);
+	assert.deepEqual(store.pictures(), ["data:1", "data:2"]);
+	assert.equal(store.getState().project.modifiedAt, 1);
+	stop();
+});
+
+test("a project put in the place of another shows the pictures of the files it has in common, none drawn twice", async () => {
+	const seen = new Blob(["seen"]);
+	const broken = new Blob(["broken"]);
+	const slow = new Blob(["slow"]);
+	const store = projectStore(video("a", seen), video("b", broken), video("c", slow));
+	const drawn: Blob[] = [];
+	let finish = () => {};
+	const stop = watchMissingThumbnails(store, async (blob) => {
+		drawn.push(blob);
+		if (blob === broken) throw new Error("cannot be read");
+		if (blob === slow) {
+			await new Promise<void>((resolve) => {
+				finish = resolve;
+			});
+		}
+		return [{ timestamp: 0, dataUrl: `data:${blob === seen ? "seen" : "slow"}` }];
+	});
+	await new Promise((r) => setTimeout(r, 0));
+	assert.deepEqual(store.pictures(), ["data:seen", null, null]);
+
+	// What is brought back has the files that are here on items of its own, while the last file is still being drawn.
+	store.load(video("a2", seen), video("b2", broken), video("c2", slow));
+	finish();
+	await new Promise((r) => setTimeout(r, 0));
+	assert.deepEqual(store.pictures(), ["data:seen", null, "data:slow"]);
+	assert.deepEqual(drawn, [seen, broken, slow]);
 	stop();
 });
 

@@ -206,11 +206,14 @@ test("what is brought back has the files that are here, and fetches none of them
 	fetched.length = 0;
 	await open(page, account, "mine");
 	await expect.poll(() => editor(page, (e) => e.colourShown())).toBe("255,136,0");
+	const pictureOnItsClip = page.locator("[data-tour='timeline'] img[src^='data:image']");
+	await expect(pictureOnItsClip).toHaveCount(1);
 	await page.getByRole("button", { name: "Bring them back" }).click();
 	await expect(offer(page)).toHaveCount(0);
 	expect(await editor(page, (e) => e.title())).toBe("Typed just before");
 	await page.waitForTimeout(300);
 	expect(await editor(page, (e) => e.colourShown())).toBe("255,136,0");
+	await expect(pictureOnItsClip).toHaveCount(1);
 	// The video was still on its way, to what was open before.
 	expect(await editor(page, (e) => e.videoSize())).toBe(null);
 	arrive();
