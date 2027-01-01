@@ -129,14 +129,14 @@ export function together(a: Estimate, b: Estimate): Estimate {
 	};
 }
 
-/** Where the posts of now come from: counted from theirs; none, since no profile was given; or the page's own, since theirs were not counted. */
-export type NowFrom = "counted" | "none" | "guess";
+/** Where the posts of now come from: counted from theirs; none, since no profile was given; or the page's own, an example: theirs could not be read, or there were none in those weeks, and no plan opens with a 0 about somebody's own work. */
+export type NowFrom = "counted" | "none" | "example";
 /** What a calculator starts from as "now". `usual`: the page's own numbers, which only a plan can say more about (`from`). */
 export function postsNow(plan: Pick<PlanResearch, "accounts" | "report"> | undefined, usual: Pace): { now: Pace; from: NowFrom | null } {
 	if (!plan) return { now: usual, from: null };
 	const { pace } = plan.report;
-	if (pace) return { now: pace, from: "counted" };
-	return plan.accounts.length ? { now: usual, from: "guess" } : { now: { posts: 0, accounts: 0 }, from: "none" };
+	if (pace?.posts) return { now: pace, from: "counted" };
+	return plan.accounts.length ? { now: usual, from: "example" } : { now: { posts: 0, accounts: 0 }, from: "none" };
 }
 
 const GOAL_WAYS: Partial<Record<Goal, readonly Way[]>> = { "sell-products": ["products"], "sell-services": ["services"], "get-leads": ["leads"], "monetize-social": ["views", "newsletter"] };

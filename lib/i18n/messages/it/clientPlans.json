@@ -230,7 +230,7 @@
 		"known": "Sull'account che hai già si parte da quello che i tuoi post ottengono di solito. I posti nuovi partono più in basso.",
 		"counted": "Contato dai tuoi post delle ultime quattro settimane.",
 		"none": "Non è stato indicato nessun profilo social, quindi si parte da 0. Se pubblichi già, cambialo.",
-		"guess": "I tuoi post non sono stati contati, quindi questi due numeri sono una stima. Scrivi quanto pubblichi ora.",
+		"example": "Questi due numeri sono un esempio da cui partire. Scrivi quanto pubblichi ora.",
 		"priced": "L'ordine medio parte da un prezzo del tuo sito. Cambialo con il tuo.",
 		"rates": {
 			"views": "Visualizzazioni di un post su un account che hai già",

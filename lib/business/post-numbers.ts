@@ -21,6 +21,7 @@ import { postKey, samePage, subjectOf, WEB, type WebPost } from "./answers";
 import type { Pace } from "./client-plan";
 import { finishedAt, industryAccounts } from "./lookup";
 import { type Built, type PostNumbers, type RankedPost, type Study, studied } from "./plan";
+import { LONG, type Published } from "./plan-ways";
 import { reactions } from "./plan-week";
 import { mainArea } from "./profile";
 import { readProfile } from "./store";
@@ -279,11 +280,11 @@ export function quietSince(rows: readonly PostRow[], accountId: string): string 
 	return newest && Date.parse(latest(theirs) ?? "") - Date.parse(newest) > QUIET ? new Date(newest).toISOString().slice(0, 10) : "";
 }
 
-/** Pure: the addresses of what each account had posted in the two months before it was read; null when none was. */
-export function postedLately(rows: readonly PostRow[]): string[] | null {
+/** Pure: what each account had posted, and how long before it was read; null when none was. */
+export function publishedPosts(rows: readonly PostRow[]): Published[] | null {
 	const real = rows.filter((r) => r.via !== WEB && r.posted_at);
 	const read = new Map([...new Set(real.map((r) => r.account_id))].map((id) => [id, Date.parse(latest(real.filter((r) => r.account_id === id)) ?? "")]));
-	return real.length ? real.filter((r) => (read.get(r.account_id) ?? 0) - Date.parse(r.posted_at ?? "") < 60 * DAY).map((r) => r.url) : null;
+	return real.length ? real.map((r) => ({ url: r.url, days: ((read.get(r.account_id) ?? 0) - Date.parse(r.posted_at ?? "")) / DAY, episode: (r.seconds ?? 0) >= LONG * 60 })) : null;
 }
 
 const FOUR_WEEKS = 28 * DAY;

@@ -17,7 +17,7 @@ export const estimatorBlock = defineBlock({
 	fields: [
 		{ key: "title", label: "Title", kind: "text", max: 160 },
 		{ key: "sub", label: "Text under the title", kind: "textarea", max: 600 },
-		{ key: "nowPosts", label: "Now: posts a week on each account", kind: "number", min: 0, max: 21, help: "On a client's plan, what was counted from their own posts takes the place of these two, and 0 where no profile was given." },
+		{ key: "nowPosts", label: "Now: posts a week on each account", kind: "number", min: 0, max: 21, help: "On a client's plan, what was counted from their own posts takes the place of these two, and 0 where no profile was given. Where nothing was counted they are shown as an example." },
 		{ key: "nowAccounts", label: "Now: accounts", kind: "number", min: 0, max: 10 },
 		{
 			key: "choices",

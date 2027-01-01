@@ -11,7 +11,7 @@ import { highLevelPosts } from "../integrations/highlevel/posts";
 import { readUploadPostPosts } from "../integrations/upload-post/posts";
 import { webPosts } from "../lib/business/answers";
 import type { RankedPost } from "../lib/business/plan";
-import { bestPosts, goneQuiet, inTurn, isStrong, keepWebPosts, marketPosts, olderPosts, paceOf, postedLately, postNumbers, postsToLearnFrom, quietSince, rankPosts, readMarketPosts, readNext, readOwnPosts, readPublicPosts, recentPosts, shownPosts, withOlder } from "../lib/business/post-numbers";
+import { bestPosts, goneQuiet, inTurn, isStrong, keepWebPosts, marketPosts, olderPosts, paceOf, postNumbers, postsToLearnFrom, publishedPosts, quietSince, rankPosts, readMarketPosts, readNext, readOwnPosts, readPublicPosts, recentPosts, shownPosts, withOlder } from "../lib/business/post-numbers";
 import { saveProviderConnection } from "../lib/credentials/provider-credentials";
 import { seal } from "../lib/credentials/seal";
 import { saveSiteApify, siteApifySettings } from "../lib/site-ai/apify";
@@ -421,7 +421,10 @@ test("a profile with nothing new for three months went quiet, and how often a bu
 	const rows = [row("old", 95), row("old", 400), row("new", 10), row("told", 200, { via: "web" }), row("then", 100, { read_at: ago(100) })];
 	assert.deepEqual(["old", "new", "told", "none"].map((id) => quietSince(rows, id)), [ago(95).slice(0, 10), "", "", ""]);
 	assert.equal(quietSince(rows, "then"), "", "nobody looked since, so nobody knows");
-	assert.deepEqual([postedLately(rows)?.map((url) => url.split("/").at(-1)), postedLately([rows[3]])], [["new10", "then100"], null]);
+	// What was posted, as it was when somebody looked; a long video is an episode, which clips can be cut from.
+	const told = (of: Parameters<typeof publishedPosts>[0]) => publishedPosts(of)?.map((p) => [p.url.split("/").at(-1), Math.round(p.days), p.episode]) ?? null;
+	assert.deepEqual([told(rows), told([rows[3]])], [[["old95", 95, false], ["old400", 400, false], ["new10", 10, false], ["then100", 0, false]], null]);
+	assert.deepEqual(told([row("new", 3, { seconds: 480 }), row("new", 4, { seconds: 479 })]), [["new3", 3, true], ["new4", 4, false]]);
 	const days = (id: string, ...each: number[]) => each.map((n) => row(id, n));
 	assert.equal(paceOf([row("told", 1, { via: "web" })]), null);
 	// Eight in four weeks; none in them; and one of whom only the posts of ten days were read.

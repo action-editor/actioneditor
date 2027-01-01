@@ -230,7 +230,7 @@
 		"known": "En la cuenta que ya tienes se parte de lo que suelen conseguir tus publicaciones. Los lugares nuevos empiezan más abajo.",
 		"counted": "Contado a partir de tus publicaciones de las últimas cuatro semanas.",
 		"none": "No se indicó ningún perfil social, así que empieza en 0. Si ya publicas, cámbialo.",
-		"guess": "No se contaron tus publicaciones, así que estos dos números son una suposición. Pon lo que publicas ahora.",
+		"example": "Estos dos números son un ejemplo para empezar. Pon lo que publicas ahora.",
 		"priced": "El pedido medio parte de un precio de tu sitio web. Cámbialo por el tuyo.",
 		"rates": {
 			"views": "Visualizaciones por publicación en una cuenta que ya tienes",

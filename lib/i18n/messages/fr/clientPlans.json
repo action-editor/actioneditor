@@ -230,7 +230,7 @@
 		"known": "Sur le compte que vous avez, on part de ce que vos publications obtiennent d'habitude. Les nouveaux endroits partent de plus bas.",
 		"counted": "Compté à partir de vos publications des quatre dernières semaines.",
 		"none": "Aucun profil social n'a été indiqué, donc cela commence à 0. Si vous publiez déjà, changez-le.",
-		"guess": "Vos publications n'ont pas été comptées : ces deux nombres sont une supposition. Indiquez ce que vous publiez aujourd'hui.",
+		"example": "Ces deux nombres sont un exemple pour commencer. Indiquez ce que vous publiez aujourd'hui.",
 		"priced": "Le panier moyen part d'un prix affiché sur votre site. Remplacez-le par le vôtre.",
 		"rates": {
 			"views": "Vues d'une publication sur un compte que vous avez",

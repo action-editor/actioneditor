@@ -1127,12 +1127,13 @@ test("the calculator opens with the ways of the plan's goals, else those with a 
 	assert.deepEqual([firstWays([], free), firstWays([], INPUT)], [["services"], [...WAYS]]);
 });
 
-test("the calculator starts from what is posted now: counted, none where no profile was given, else a guess that is called one", () => {
+test("the calculator starts from what is posted now: counted, none where no profile was given, else an example that is called one", () => {
 	const usual = { posts: 2, accounts: 1 };
 	const from = (accounts: number, pace?: ClientReport["pace"]) => postsNow({ accounts: Array(accounts).fill({}), report: { pace } } as never, usual);
 	assert.deepEqual(postsNow(undefined, usual), { now: usual, from: null }, "a page that is no plan says what its owner typed");
-	assert.deepEqual([from(0), from(2), from(2, null)], [{ now: { posts: 0, accounts: 0 }, from: "none" }, { now: usual, from: "guess" }, { now: usual, from: "guess" }]);
-	assert.deepEqual(from(3, { posts: 0, accounts: 2 }), { now: { posts: 0, accounts: 2 }, from: "counted" });
+	assert.deepEqual([from(0), from(2), from(2, null)], [{ now: { posts: 0, accounts: 0 }, from: "none" }, { now: usual, from: "example" }, { now: usual, from: "example" }]);
+	// Nobody is shown a 0 about their own work: read, with nothing in those weeks, is an example too.
+	assert.deepEqual([from(3, { posts: 0, accounts: 2 }), from(3, { posts: 0.5, accounts: 2 })], [{ now: usual, from: "example" }, { now: { posts: 0.5, accounts: 2 }, from: "counted" }]);
 });
 
 test("a business's usual views are the middle of what its ranked posts are compared with", () => {

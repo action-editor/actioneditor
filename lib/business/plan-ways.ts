@@ -30,6 +30,13 @@ export interface Recording {
 	about: string;
 }
 
+/** Something a business published. `days`: how long before it was looked for. `episode`: long enough to cut clips from, and on its own pages. */
+export interface Published {
+	url: string;
+	days: number;
+	episode: boolean;
+}
+
 /** A campaign picked for a business, as its report keeps it: the rest is read when the plan is shown, since campaigns end. */
 export interface PickedCampaign {
 	id: string;
@@ -42,14 +49,19 @@ export const LONG = 8;
 const DAY = 86_400_000;
 
 /**
- * Pure: whether to tell a business to cut its own recordings: it has at least two, and still publishes. `posted`: the
- * addresses of what it posted in the two months before that was read; without a reading (null) a recording of the last
- * half year says so.
+ * Pure: whether to tell a business to cut its own recordings: it has at least two, and still publishes. Four things in two
+ * months say so, and so does a show of its own that goes on, which may have one episode a month and nothing else: one in
+ * those two months and another within the half year. `posted`: the posts that were read; where none could be (null), a
+ * recording of the last half year is enough.
  */
-export function clipsOwn(recordings: readonly Recording[], posted: readonly string[] | null, now = Date.now()): boolean {
+export function clipsOwn(recordings: readonly Recording[], posted: readonly Published[] | null, now = Date.now()): boolean {
 	if (recordings.length < 2) return false;
-	const within = (days: number) => recordings.filter((r) => r.publishedOn !== "" && now - Date.parse(r.publishedOn) < days * DAY);
-	return posted ? new Set([...posted, ...within(60).map((r) => r.url)].map((url) => postKey(url))).size >= 4 : within(180).length > 0;
+	const all = [...(posted ?? []), ...recordings.filter((r) => r.publishedOn).map((r): Published => ({ url: r.url, days: (now - Date.parse(r.publishedOn)) / DAY, episode: !r.show }))];
+	// A recording that is one of the posts is one thing, not two.
+	const within = (days: number, of = all) => new Set(of.filter((p) => p.days < days).map((p) => postKey(p.url))).size;
+	if (!posted) return within(180) > 0;
+	const episodes = all.filter((p) => p.episode);
+	return within(60) >= 4 || (within(60, episodes) > 0 && within(180, episodes) > 1);
 }
 
 /** Pure: the ways there is something to show for, in the order Claude gave them, and those it left out after them. */

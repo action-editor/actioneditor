@@ -32,7 +32,7 @@ import { askForPlan, askForUses, type KnownPage, type Made, readPlan, type Uses 
 import { clipsOwn, rankWays } from "./plan-ways";
 import { type Day, READ_ON, today, turnOf } from "./plan-week";
 import { accountId, keepWeek } from "./plan-week-store";
-import { bestPosts, inTurn, isStrong, marketPosts, marketSample, marketWork, type Nothing, olderPosts, paceOf, postedLately, type PostRow, quietSince, readMarketPosts, readPublicPosts, recentPosts, searchedCost, shownPosts, type Where, withOlder } from "./post-numbers";
+import { bestPosts, inTurn, isStrong, marketPosts, marketSample, marketWork, type Nothing, olderPosts, paceOf, type PostRow, publishedPosts, quietSince, readMarketPosts, readPublicPosts, recentPosts, searchedCost, shownPosts, type Where, withOlder } from "./post-numbers";
 import { type IndustryAccount, mainArea, readPage, readWebsite, WORLD } from "./profile";
 import { askWhatPeopleAsk, mixed } from "./questions";
 import { addIndustry, industryNames, listIndustries, placesById } from "./store";
@@ -579,7 +579,7 @@ function withWebPosts(rows: readonly PostRow[], accounts: readonly PlanAccount[]
 /** Pure: the ways to use the app that suit a business, and what there is to show with them. */
 function usesOf(uses: Uses | null, rows: readonly PostRow[], goals: readonly Goal[]): Pick<ClientReport, "ways" | "recordings" | "campaigns" | "order"> {
 	if (!uses) return {};
-	const own = clipsOwn(uses.recordings, postedLately(rows));
+	const own = clipsOwn(uses.recordings, publishedPosts(rows));
 	return { ...(uses.order ? { order: uses.order } : {}), ways: rankWays(uses.ways, { own, campaigns: uses.campaigns.length > 0 }, goals), recordings: own ? uses.recordings : [], campaigns: uses.campaigns };
 }
 

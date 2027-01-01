@@ -11,24 +11,31 @@ import { BLOCK_VIEWS } from "../components/pages/block-views";
 import { packageCards } from "../components/pages/packages";
 import type { PlanPackage, PlanResearch } from "../lib/business/client-plan";
 import { SAMPLE_PLAN } from "../lib/business/client-plan-sample";
-import { clipsOwn, rankWays, type Recording } from "../lib/business/plan-ways";
+import { clipsOwn, type Published, rankWays, type Recording } from "../lib/business/plan-ways";
 import messages from "../lib/i18n/messages/en";
 import { clientPlanSeed } from "../lib/pages/client-plan-seed";
 
 const NOW = Date.parse("2026-12-31T12:00:00Z");
 const day = (days: number) => new Date(NOW - days * 86_400_000).toISOString().slice(0, 10);
 const recording = (n: number, days: number | null): Recording => ({ title: `Episode ${n}`, url: `https://show.example/${n}`, minutes: 40, publishedOn: days === null ? "" : day(days), show: "", about: "" });
-const posts = (n: number) => Array.from({ length: n }, (_, i) => `https://www.instagram.com/p/${i}`);
+const posts = (n: number) => Array.from({ length: n }, (_, i): Published => ({ url: `https://www.instagram.com/p/${i}`, days: 7 * i, episode: false }));
 
-test("a business is told to cut its own recordings only when it has some and still publishes", () => {
+test("a business is told to cut its own recordings only when it has some and still publishes, if only an episode a month", () => {
 	const two = [recording(1, 400), recording(2, 500)];
+	const guest = (n: number, days: number): Recording => ({ ...recording(n, days), show: "Another Show" });
 	assert.equal(clipsOwn([recording(1, 1)], posts(4), NOW), false, "one is not enough");
 	assert.equal(clipsOwn(two, posts(4), NOW), true);
 	assert.equal(clipsOwn(two, posts(3), NOW), false, "three posts in two months");
 	assert.equal(clipsOwn(two, [], NOW), false, "read, and nothing new");
-	assert.equal(clipsOwn([recording(1, 5), recording(2, 20)], posts(2), NOW), true, "its recordings are things it published");
+	assert.equal(clipsOwn(two, [...posts(3), { ...posts(1)[0], url: "https://www.instagram.com/p/old", days: 61 }], NOW), false, "the fourth came before them");
+	assert.equal(clipsOwn([guest(1, 5), guest(2, 20)], posts(2), NOW), true, "interviews it gave are things it published");
 	// A recording that is one of the posts read is one thing, not two.
-	assert.equal(clipsOwn([recording(1, 5), recording(2, 200)], [...posts(2), "https://show.example/1"], NOW), false);
+	assert.equal(clipsOwn([guest(1, 5), guest(2, 200)], [...posts(2), { url: "https://show.example/1", days: 5, episode: false }], NOW), false);
+	// A show that goes on: so say the episodes that were found, or the long videos among its posts, where older ones were found.
+	assert.equal(clipsOwn([recording(1, 92), recording(2, 29), recording(3, 275)], [], NOW), true, "an episode a month, and quiet accounts");
+	const videos = (...days: number[]) => days.map((n): Published => ({ url: `https://www.youtube.com/watch?v=video${n}`, days: n, episode: true }));
+	assert.deepEqual([clipsOwn(two, videos(12, 43), NOW), clipsOwn(two, videos(12), NOW)], [true, false]);
+	for (const [name, found] of Object.entries({ "one after a long time": [recording(1, 29), recording(2, 400)], "a show that ended": [recording(1, 61), recording(2, 92)], "somebody else's show": [guest(1, 20), guest(2, 50)], "the same episode twice": [recording(1, 29), recording(1, 29)] })) assert.equal(clipsOwn(found, [], NOW), false, name);
 	// Where no post could be read, the recordings say it.
 	assert.deepEqual([clipsOwn([recording(1, 179), recording(2, 900)], null, NOW), clipsOwn([recording(1, 181), recording(2, null)], null, NOW)], [true, false]);
 });
@@ -106,17 +113,18 @@ test("the calculator says where its numbers come from, and never opens a shop wi
 	assert.deepEqual([value(euros, "Visitors who buy (%)"), value(euros, "Average order (USD)"), euros.includes(words.priced)], ["3", "20", false]);
 	const now = (change: Partial<PlanResearch>) => {
 		const html = start(change);
-		return [value(html, "Posts a week in each place"), value(html, "Your own accounts"), (["counted", "none", "guess"] as const).filter((key) => html.includes(words[key])).join()];
+		return [value(html, "Posts a week in each place"), value(html, "Your own accounts"), (["counted", "none", "example"] as const).filter((key) => html.includes(words[key])).join()];
 	};
 	assert.deepEqual(now({ accounts: [], report: { ...report, pace: undefined } }), ["0", "0", "none"]);
-	assert.deepEqual(now({ report: { ...report, pace: undefined } }), ["2", "1", "guess"]);
+	assert.deepEqual(now({ report: { ...report, pace: undefined } }), ["2", "1", "example"]);
+	assert.deepEqual(now({ report: { ...report, pace: { posts: 0, accounts: 2 } } }), ["2", "1", "example"], "read, with nothing in those weeks");
 	assert.deepEqual(now({ report: { ...report, pace: { posts: 3, accounts: 2 } } }), ["3", "2", "counted"]);
 	// What the plan adds, as the sum behind it: how often, in how many places, seen how often.
 	const said = (choice: Record<string, unknown>, change: Partial<PlanResearch> = { accounts: [], report: { ...report, pace: undefined } }) => start(change, { cpm: 20, choices: [{ name: "Posting", posts: 5, accounts: 5, pages: 0, ads: 0, ...choice }] }).replace(/<[^>]+>/g, "").replace(/\s+/g, " ");
 	assert.ok(said({}).includes("5 posts a week in each of 5 places, at about 100 views a post: about 10,800 more views a month."));
 	assert.ok(said({ posts: 7, accounts: 1, ads: 3000 }).includes("1 post a day in 1 place, at about 100 views a post: about 3,030 more views a month. Ads bring about 150,000 more."));
 	assert.ok(!/views a post:/.test(said({ posts: 0 })));
-	assert.ok(!(["counted", "none", "guess", "priced"] as const).some((key) => draw("estimator", { currency: "USD", order: 9 }, {}).includes(words[key])), "a page that is no plan");
+	assert.ok(!(["counted", "none", "example", "priced"] as const).some((key) => draw("estimator", { currency: "USD", order: 9 }, {}).includes(words[key])), "a page that is no plan");
 });
 
 test("an old post is shown with its month, and a new one without", () => {

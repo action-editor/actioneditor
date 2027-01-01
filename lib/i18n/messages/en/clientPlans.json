@@ -230,7 +230,7 @@
 		"known": "Views on the account you have start from what your posts usually get. New places start lower.",
 		"counted": "Counted from your posts of the last four weeks.",
 		"none": "No social profile was given, so this starts at 0. If you post already, change it.",
-		"guess": "Your posts were not counted, so these two are a guess. Change them to what you post now.",
+		"example": "These two are an example to start from. Change them to what you post now.",
 		"priced": "The average order starts from a price on your website. Change it to yours.",
 		"rates": {
 			"views": "Views of a post on an account you have",
