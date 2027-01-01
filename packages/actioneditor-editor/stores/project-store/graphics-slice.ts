@@ -20,6 +20,7 @@ import type { ClipHistoryEntry } from "../project/index";
 import { recordStepTrack } from "../history-track";
 import { lottieSourceForNewClip } from "@/lib/media/lottie-source";
 import {
+  historyTime,
   sceneEngine,
   DEFAULT_GRAPHIC_TRANSFORM,
   contentRowInsertIndex,
@@ -109,7 +110,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
         clipId: shapeClip.id,
         trackId,
         clipData: { ...shapeClip }, // Store full clip data for redo reconstruction
-        timestamp: Date.now(),
+        timestamp: historyTime(),
       };
 
       // Trigger re-render by updating project state
@@ -297,7 +298,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
           clipId: svgClip.id,
           trackId,
           clipData: { ...svgClip }, // Store full SVG clip including svgContent for redo
-          timestamp: Date.now(),
+          timestamp: historyTime(),
         };
 
         // Trigger re-render by updating project state
@@ -399,7 +400,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
             clipId: clip.id,
             trackId: clip.trackId,
             clipData: { ...clip },
-            timestamp: Date.now(),
+            timestamp: historyTime(),
           } as ClipHistoryEntry,
         ],
         clipRedoStack: [],
@@ -497,7 +498,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
               trackId: clipData.trackId || '',
               clipData: clipData as any,
               hadEmptyTrackUndo: hadEmptyTrack,
-              timestamp: Date.now(),
+              timestamp: historyTime(),
               sideband,
               // For undo to put back if a save left it out (history-track.ts).
               ...recordStepTrack(pruned.timeline.tracks, clipData.trackId),
@@ -539,7 +540,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
               clipId,
               trackId: clipData.trackId || '',
               clipData: clipData as any,
-              timestamp: Date.now(),
+              timestamp: historyTime(),
               sideband,
               ...recordStepTrack(pruned.timeline.tracks, clipData.trackId),
             }],
@@ -578,7 +579,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
               clipId,
               trackId: clipData.trackId || '',
               clipData: clipData as any,
-              timestamp: Date.now(),
+              timestamp: historyTime(),
               ...recordStepTrack(project.timeline.tracks, clipData.trackId),
             }],
             clipRedoStack: [],
@@ -672,7 +673,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
             clipId: clip.id,
             trackId: clip.trackId,
             clipData: { ...clip },
-            timestamp: Date.now(),
+            timestamp: historyTime(),
           } as ClipHistoryEntry,
         ],
         clipRedoStack: [],
@@ -707,7 +708,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
                   clipId,
                   trackId: clipData.trackId ?? "",
                   clipData: { ...clipData },
-                  timestamp: Date.now(),
+                  timestamp: historyTime(),
                   ...recordStepTrack(get().project.timeline.tracks, clipData.trackId),
                 } as ClipHistoryEntry,
               ],
@@ -778,7 +779,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
             clipId: clip.id,
             trackId: clip.trackId,
             clipData: { ...clip },
-            timestamp: Date.now(),
+            timestamp: historyTime(),
           } as ClipHistoryEntry,
         ],
         clipRedoStack: [],
@@ -834,7 +835,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
                   clipId,
                   trackId: clipData.trackId ?? "",
                   clipData: { ...clipData },
-                  timestamp: Date.now(),
+                  timestamp: historyTime(),
                   ...recordStepTrack(get().project.timeline.tracks, clipData.trackId),
                 } as ClipHistoryEntry,
               ],
@@ -868,7 +869,7 @@ export function createGraphicsSlice({ set, get }: ProjectStoreContext): Pick<
               clipId,
               trackId: clipData.trackId || '',
               clipData: clipData as any,
-              timestamp: Date.now(),
+              timestamp: historyTime(),
               sideband,
               ...recordStepTrack(pruned.timeline.tracks, clipData.trackId),
             }],

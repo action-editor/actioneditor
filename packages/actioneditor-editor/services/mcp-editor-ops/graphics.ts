@@ -25,6 +25,8 @@ import {
 	bumpTimelineDuration,
 	getStore,
 	getStoreForMutation,
+	rowForNewClip,
+	rowNamedFor,
 } from "./shared";
 import { textRuns } from "./styling";
 
@@ -39,7 +41,6 @@ export async function editorAddText(args: Record<string, unknown>) {
 
 	const start = Math.max(0, num(args.start, 0));
 	const duration = num(args.duration, 5);
-	const trackId = str(args.trackId) || (await addTrackAndGet(store, "text", 0));
 
 	const style: Partial<TextStyle> = {
 		fontSize: Math.round(
@@ -61,6 +62,9 @@ export async function editorAddText(args: Record<string, unknown>) {
 		typeof args.animation === "string" && args.animation
 			? requireTextAnimation(args.animation, "animation", "editor_add_text")
 			: null;
+	const { trackId, trackNote } = await rowForNewClip(store, args.trackId, "text", () =>
+		addTrackAndGet(store, "text", 0),
+	);
 	const clip = store
 		.getState()
 		.createTextClip(trackId, start, text, duration, style);
@@ -85,7 +89,7 @@ export async function editorAddText(args: Record<string, unknown>) {
 	}
 
 	bumpTimelineDuration(store, start + duration);
-	return { ok: true, clipId: clip.id, trackId, start, duration };
+	return { ok: true, clipId: clip.id, trackId, start, duration, ...(trackNote ? { trackNote } : {}) };
 }
 
 // ── svg graphics ──────────────────────────────────────────────────────────────
@@ -159,6 +163,12 @@ export function getSvgViewBox(
 		}
 	}
 	return { w: 100, h: 100 };
+}
+
+/** The size of an SVG clip as editor_set_props takes it: a share of the canvas's width, not a multiple of its viewBox. */
+export function svgScaleShare(store: ProjectStore, clipId: string, { scale }: Pick<Transform, "scale">): { x: number; y: number } {
+	const share = (by: number) => Math.round((1000 * by * getSvgViewBox(store, clipId).w) / store.getState().project.settings.width) / 1000;
+	return { x: share(scale.x), y: share(scale.y) };
 }
 
 function persistSvgClipData(
@@ -385,7 +395,11 @@ export async function editorPluginClip(args: Record<string, unknown>) {
 		const natural = kind.naturalDuration?.(normalizeClipData(kind, checked.data ?? {}));
 		const duration = Math.max(0.1, num(args.duration, natural ?? 5));
 		const { ensureTrack } = await import("../../editor/motion/editor-clips");
-		const trackId = str(args.trackId) || (await ensureTrack("graphics", start, duration));
+		const { trackId, trackNote } = await rowForNewClip(store, args.trackId, "graphics", async () => {
+			const made = await ensureTrack("graphics", start, duration);
+			if (!made) throw new Error("Failed to add a graphics row for the clip.");
+			return made;
+		});
 		const clip = await store.getState().createPluginClip({
 			kind: kindId,
 			data: checked.data,
@@ -403,6 +417,7 @@ export async function editorPluginClip(args: Record<string, unknown>) {
 			ok: true,
 			op,
 			...describe(final),
+			...(trackNote ? { trackNote } : {}),
 			...(checked.corrected.length ? { corrected: checked.corrected } : {}),
 			...(checked.ignored.length ? { ignored: checked.ignored } : {}),
 		};
@@ -515,13 +530,15 @@ export async function editorAddLottie(args: Record<string, unknown>) {
 		);
 	}
 
+	// Without a row the store takes the graphics row that is there, else adds one, once the file has been read.
+	const named = rowNamedFor(store, args.trackId, "graphics");
 	const clip = await s().createLottieClip({
 		animationJson,
 		url: url || undefined,
 		mediaId: mediaId || undefined,
 		startTime: Math.max(0, num(args.start, 0)),
 		duration: typeof args.duration === "number" ? args.duration : undefined,
-		trackId: str(args.trackId) || undefined,
+		trackId: named.trackId,
 		transform: placement(DEFAULT_GRAPHIC_TRANSFORM),
 		loop: args.loop !== false,
 		playbackRate: Math.max(0.1, num(args.playbackRate, 1)),
@@ -537,6 +554,7 @@ export async function editorAddLottie(args: Record<string, unknown>) {
 		start: clip.startTime,
 		duration: clip.duration,
 		loop: clip.loop,
+		...(clip.trackId ? named.note(clip.trackId) : {}),
 		nextStep:
 			"Call editor_render_preview at a time in the MIDDLE of the clip — frame zero of most Lottie files is empty or a held pose, so a still from the start looks like nothing rendered.",
 	};
@@ -567,8 +585,9 @@ export async function editorAddSvg(args: Record<string, unknown>) {
 
 	const start = Math.max(0, num(args.start, 0));
 	const duration = num(args.duration, 5);
-	const trackId =
-		str(args.trackId) || (await addTrackAndGet(store, "graphics", 0));
+	const { trackId, trackNote } = await rowForNewClip(store, args.trackId, "graphics", () =>
+		addTrackAndGet(store, "graphics", 0),
+	);
 
 	const svgClip = store.getState().importSVG(svg, trackId, start, duration);
 	if (!svgClip) throw new Error("Failed to import SVG");
@@ -624,5 +643,6 @@ export async function editorAddSvg(args: Record<string, unknown>) {
 		duration,
 		animation: animation.id,
 		whiteboardHand: handAdded,
+		...(trackNote ? { trackNote } : {}),
 	};
 }

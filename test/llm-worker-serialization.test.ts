@@ -548,6 +548,77 @@ async function main() {
 		}
 	}
 
+	// ── 17. What the questions of a message begin with is read on its own, once for each load ──
+	{
+		const asked: Array<{ said: string[]; words: unknown; form: boolean }> = [];
+		const w = createWorker(
+			(i, request, engine) => {
+				asked.push({ said: (request.messages as Array<{ content: string }>).map(({ content }) => content), words: request.max_tokens, form: Boolean(request.response_format) });
+				return growing((prompt) => (prompt === "fills it" ? 2600 : 1))(i, request, engine);
+			},
+			{ startMb: 1209, delayMs: 0 },
+		);
+		const about = (requestId: number, content: string, beginning = "TOOLS ", system = "You help.") => w.send({
+			type: "complete",
+			requestId,
+			messages: [{ role: "system", content: system }, { role: "user", content }],
+			options: { maxTokens: 300, schema: { type: "object" }, beginning },
+		});
+		const last = () => asked.splice(0).map(({ said, words, form }) => [...said, words, form]);
+		w.send({ type: "init", modelUrl: "m.gguf" });
+		about(0, "TOOLS one");
+		about(1, "TOOLS two");
+		await w.settle();
+		assert.deepEqual(last(), [
+			["You help.", "TOOLS ", 1, false],
+			["You help.", "TOOLS one", 300, true],
+			["You help.", "TOOLS two", 300, true],
+		]);
+		assert.deepEqual(w.messages.filter((m) => m.type === "result").map((m) => m.requestId), [0, 1], "one answer each");
+		// Another beginning, or other words before it: that is not what was read. Nor is it read when the question begins otherwise.
+		about(2, "TOOLS three", "TOOLS ", "You help more.");
+		about(3, "Other words");
+		await w.settle();
+		assert.deepEqual(last(), [
+			["You help more.", "TOOLS ", 1, false],
+			["You help more.", "TOOLS three", 300, true],
+			["You help.", "Other words", 300, true],
+		]);
+		// The model was loaded again: it knows nothing any more.
+		w.send(ask(4, "fills it"));
+		about(5, "TOOLS four", "TOOLS ", "You help more.");
+		await w.settle();
+		assert.equal(w.loads(), 2);
+		assert.deepEqual(last().slice(1), [
+			["You help more.", "TOOLS ", 1, false],
+			["You help more.", "TOOLS four", 300, true],
+		]);
+
+		// It fails on its own: the question is asked all the same.
+		const picky = createWorker((i, request) => {
+			if (request.max_tokens === 1) throw new Error("Failed to parse input at pos 0");
+			return okCompletion(i);
+		});
+		picky.send({ type: "init", modelUrl: "m.gguf" });
+		for (const requestId of [0, 1]) picky.send({ type: "complete", requestId, messages: [{ role: "user", content: `TOOLS ${requestId}` }], options: { beginning: "TOOLS " } });
+		await picky.settle();
+		assert.deepEqual(picky.messages.filter((m) => m.type === "result").map((m) => m.content), ["answer-1", "answer-2"]);
+
+		// Stopped while it was read: that question is not asked, and the next one reads it.
+		const read: unknown[] = [];
+		const stopped = createWorker((i, request) => {
+			read.push(request.max_tokens);
+			if (i > 0) return okCompletion(i);
+			stopped.send({ type: "abort", requestId: 0 });
+			throw new Error("Operation aborted");
+		});
+		stopped.send({ type: "init", modelUrl: "m.gguf" });
+		for (const requestId of [0, 1, 2]) stopped.send({ type: "complete", requestId, messages: [{ role: "user", content: `TOOLS ${requestId}` }], options: { maxTokens: 300, beginning: "TOOLS " } });
+		await stopped.settle();
+		assert.deepEqual(read, [1, 1, 300, 300]);
+		assert.deepEqual(stopped.messages.filter((m) => m.type === "result").map((m) => m.requestId), [1, 2]);
+	}
+
 	console.log("llm-worker-serialization tests passed");
 }
 

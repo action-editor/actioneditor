@@ -102,6 +102,23 @@
 	"clipPlaces": {
 		"missing": "Je ne compte que {kind, select, title {{count, plural, one {# titre} other {# titres}}} picture {{count, plural, one {# image} other {# images}}} video {{count, plural, one {# vidéo} other {# vidéos}}} other {{count, plural, one {# clip} other {# clips}}}} sur la timeline. Redites-le-moi avec le bon numéro."
 	},
+	"director": {
+		"done": "C’est fait.",
+		"failed": "Cela n’a pas fonctionné. Redites-le-moi autrement, ou une chose à la fois.",
+		"nothingWaiting": "Aucune vidéo terminée n’attend de partir ici. Créez-en une d’abord : appuyez sur Générer dans le pipeline. Elle apparaît ensuite dans Publier, où vous choisissez les comptes et l’heure et où vous l’approuvez.",
+		"whichSeconds": "De quelle seconde à quelle seconde ? La vidéo dure {length} s.",
+		"welcome": "Très bien. Si quelque chose doit encore changer, dites-moi comment ce doit être.",
+		"whatICan": "Je modifie la vidéo ouverte ici. Dites par exemple : « Coupe les 3 premières secondes », « Agrandis le titre », « Ralentis le deuxième clip », « Ajoute des sous-titres » ou « Mets la vidéo en noir et blanc ». Vous pouvez annuler chaque modification.",
+		"gap": "À {times}, plus aucun clip n’est visible. Dites « ferme le trou » pour retirer ce temps de la vidéo.",
+		"noGap": "Il n’y a pas de trou entre les clips.",
+		"silences": "Je ne peux pas encore couper les silences moi-même. Sélectionnez le clip, ouvrez « Coupe auto des silences » dans ses réglages et appuyez sur « Analyser ». Coupez ensuite ce qui a été trouvé.",
+		"oneSound": "Je ne peux couper que tout le son d’un clip, pas une voix ou un bruit en particulier. Dites-moi quel clip, ou de quelle seconde à quelle seconde il doit être muet.",
+		"noSuchSound": "La bibliothèque intégrée n’a pas de son de ce genre. Elle contient des whooshs, des impacts, des clics, des carillons, des bips, des pops, des glitchs, des montées et des lasers. Vous pouvez aussi ajouter votre propre fichier audio.",
+		"noCaptions": "Il n’y a pas encore de sous-titres à cet endroit. Dites « ajoute des sous-titres » et j’écrirai ce qui est dit dans la vidéo.",
+		"noTitleThen": "Aucun titre n’est visible à ce moment-là.",
+		"titleAround": "Ce titre est visible avant et après ce moment, et je ne peux pas couper un titre en deux. Dites-moi s’il doit finir à {start} s ou commencer à {end} s.",
+		"inThePicture": "Cela fait partie de l’image elle-même et je ne peux pas l’enlever. Je peux recadrer le clip pour que ce soit hors du cadre, ou le couvrir d’une forme : dites-moi laquelle des deux solutions, et où cela se trouve."
+	},
 	"look": {
 		"lookedAt": "J’ai regardé la vidéo à {times}.",
 		"failed": "Je n’ai pas pu regarder la vidéo : {reason}"

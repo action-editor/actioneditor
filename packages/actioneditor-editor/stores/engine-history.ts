@@ -26,6 +26,7 @@
  * {@link EngineHistoryRecorder.resync} does.
  */
 
+import { historyTime } from "@actioneditor/core";
 import type { ClipHistoryEntry, ClipHistoryEntryType } from "./project/index";
 import { TIMELINE_LIST_ID } from "./project/index";
 
@@ -108,7 +109,7 @@ class EngineRecorder {
 
 	private onChange(): void {
 		if (this.suppressed) return;
-		this.lastEditAt = Date.now();
+		this.lastEditAt = historyTime();
 		if (this.timer) clearTimeout(this.timer);
 		this.timer = setTimeout(() => this.commit(), this.options.debounceMs);
 	}

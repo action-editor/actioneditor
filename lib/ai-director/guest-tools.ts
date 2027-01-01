@@ -1187,7 +1187,7 @@ export async function guestToolCatalogText(): Promise<string> {
 export async function guestToolSchemaText(name: string): Promise<string | null> {
 	const tools = await guestToolDescriptors();
 	const tool = tools.find((t) => t.name === name.trim());
-	return tool ? schemaTextFor(tool) : null;
+	return tool ? schemaTextFor(tool, false) : null;
 }
 
 export async function guestToolInputSchema(name: string): Promise<Record<string, unknown> | null> {

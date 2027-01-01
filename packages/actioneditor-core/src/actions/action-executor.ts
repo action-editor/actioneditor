@@ -33,6 +33,7 @@ import type {
 } from "../utils/immutable-updates";
 import { LAST_ADDED } from "../types/actions";
 import { trackTypeDef } from "../types/track-types";
+import { readClipSpeed } from "../audio/clip-audio-params";
 import { ActionValidator } from "./action-validator";
 import { ActionHistory } from "./action-history";
 import { InverseActionGenerator } from "./inverse-action-generator";
@@ -132,6 +133,13 @@ export class ActionExecutor {
    * not come back with it.
    */
   private clipIdsByAction: WeakMap<object, string> = new WeakMap();
+  /**
+   * The id every other add gave what it made: an effect, a transition, a
+   * caption. For the same reason, and so that undoing several adds of one group
+   * removes each of them: read when the group is undone, "the last added" was
+   * the newest one every time, and the others stayed on the clip.
+   */
+  private addedIdsByAction: WeakMap<object, string> = new WeakMap();
 
   constructor(history?: ActionHistory) {
     this.validator = new ActionValidator();
@@ -169,7 +177,7 @@ export class ActionExecutor {
       await this.applyAction(action as TimelineAction, project);
       this.history.push(
         action,
-        this.pinAddedClip(action, this.pinAddedTrack(action, inverseAction)),
+        this.pinAdded(action, this.pinAddedClip(action, this.pinAddedTrack(action, inverseAction))),
       );
       console.log("[ActionExecutor] Action applied & pushed to history:", action.type, "| History size:", this.history.getUndoStackSize());
 
@@ -224,8 +232,8 @@ export class ActionExecutor {
    * action plus the project as it stood beforehand; history gets the same entry
    * and the same inverse it would have gotten from {@link execute}.
    *
-   * `addedId` registers the id of a newly created thing, which is what the
-   * `__LAST_ADDED__` marker in the generated inverse resolves against.
+   * `addedId` is the id of a newly created thing: the generated inverse is
+   * pointed at it ({@link pinAdded}), in place of its `__LAST_ADDED__` marker.
    */
   recordApplied(action: Action, projectBefore: Project, addedId?: string): void {
     let inverseAction: Action | null = null;
@@ -243,8 +251,9 @@ export class ActionExecutor {
     }
     if (addedId) {
       this.lastAddedIds.set(action.type.split("/")[0], addedId);
+      this.addedIdsByAction.set(action, addedId);
     }
-    this.history.push(action, inverseAction);
+    this.history.push(action, this.pinAdded(action, inverseAction));
   }
 
   async executeMany(
@@ -264,7 +273,8 @@ export class ActionExecutor {
     return results;
   }
 
-  async undo(project: Project): Promise<ActionResult> {
+  /** `after`: how far back the group is undone; see {@link ActionHistory.undoGroup}. */
+  async undo(project: Project, after?: number): Promise<ActionResult> {
     if (!this.history.canUndo()) {
       return {
         success: false,
@@ -275,7 +285,7 @@ export class ActionExecutor {
       };
     }
 
-    const inverseActions = this.history.undoGroup();
+    const inverseActions = this.history.undoGroup(after);
     if (inverseActions.length === 0) {
       return {
         success: false,
@@ -303,7 +313,8 @@ export class ActionExecutor {
     }
   }
 
-  async redo(project: Project): Promise<ActionResult> {
+  /** `before`: how far the group is redone; see {@link ActionHistory.redoGroup}. */
+  async redo(project: Project, before?: number): Promise<ActionResult> {
     if (!this.history.canRedo()) {
       return {
         success: false,
@@ -314,7 +325,7 @@ export class ActionExecutor {
       };
     }
 
-    const actions = this.history.redoGroup();
+    const actions = this.history.redoGroup(before);
     if (actions.length === 0) {
       return {
         success: false,
@@ -370,6 +381,19 @@ export class ActionExecutor {
     const clipId = this.clipIdsByAction.get(action);
     if (!clipId) return inverse;
     return { ...inverse, params: { ...inverse.params, clipId } } as Action;
+  }
+
+  /**
+   * Point any other add's inverse at the very thing that add made, as
+   * {@link pinAddedTrack} and {@link pinAddedClip} do for theirs.
+   */
+  private pinAdded(action: Action, inverse: Action | null): Action | null {
+    const id = inverse ? this.addedIdsByAction.get(action) : undefined;
+    if (!inverse || !id) return inverse;
+    const params = Object.fromEntries(
+      Object.entries(inverse.params).map(([key, value]) => [key, value === LAST_ADDED ? id : value]),
+    );
+    return { ...inverse, params } as Action;
   }
 
   private resolveSpecialMarkers(action: Action): Action {
@@ -848,11 +872,17 @@ export class ActionExecutor {
         if (clip) {
           const splitTime = params.time;
           const splitOffset = splitTime - clip.startTime;
+          // The length is seconds of the video, the in and out points are seconds
+          // of the file: at 2x, the second before the cut plays two of them. A
+          // reversed clip begins at its out point.
+          const { speed, reversed } = readClipSpeed(clip);
+          const played = splitOffset * speed;
+          const cut = reversed ? clip.outPoint - played : clip.inPoint + played;
 
           const clip1 = {
             ...clip,
             duration: splitOffset,
-            outPoint: clip.inPoint + splitOffset,
+            ...(reversed ? { inPoint: cut } : { outPoint: cut }),
           };
 
           // A redo brings the right half back under its first id, as clip/add
@@ -864,7 +894,7 @@ export class ActionExecutor {
             id: clip2Id,
             startTime: splitTime,
             duration: clip.duration - splitOffset,
-            inPoint: clip.inPoint + splitOffset,
+            ...(reversed ? { outPoint: cut } : { inPoint: cut }),
           };
 
           timeline.tracks = timeline.tracks.map((track: MutableTrack) => ({
@@ -1151,7 +1181,7 @@ export class ActionExecutor {
         // owns the id) passes it through verbatim, so redo restores the same
         // effect the bridge is still holding rather than a fresh id beside it.
         const newEffect = params.effect ?? {
-          id: nextId("effect"),
+          id: this.addedIdsByAction.get(action) ?? nextId("effect"),
           type: params.effectType,
           params: params.params || {},
           enabled: true,
@@ -1166,6 +1196,7 @@ export class ActionExecutor {
           ),
         }));
         this.lastAddedIds.set("effect", newEffect.id);
+        this.addedIdsByAction.set(action, newEffect.id);
         break;
       }
 
@@ -1456,7 +1487,7 @@ export class ActionExecutor {
           );
           if (track) {
             const newTransition: Transition = {
-              id: nextId("transition"),
+              id: this.addedIdsByAction.get(action) ?? nextId("transition"),
               clipAId: params.clipAId,
               clipBId: params.clipBId,
               // A no-op once `Transition.type` is `TransitionId` too.
@@ -1468,6 +1499,7 @@ export class ActionExecutor {
             };
             track.transitions = [...(track.transitions || []), newTransition];
             this.lastAddedIds.set("transition", newTransition.id);
+            this.addedIdsByAction.set(action, newTransition.id);
           }
         }
         break;
@@ -1621,13 +1653,14 @@ export class ActionExecutor {
           endTime: number;
         };
         const newSubtitle = {
-          id: nextId("subtitle"),
+          id: this.addedIdsByAction.get(action) ?? nextId("subtitle"),
           text: params.text,
           startTime: params.startTime,
           endTime: params.endTime,
         };
         timeline.subtitles = [...(timeline.subtitles || []), newSubtitle];
         this.lastAddedIds.set("subtitle", newSubtitle.id);
+        this.addedIdsByAction.set(action, newSubtitle.id);
         break;
       }
 

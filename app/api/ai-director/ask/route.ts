@@ -1,6 +1,7 @@
 import type { AppRequest } from "@/src/web/http";
 import { cookies } from "@/src/web/request";
 import { readSessionCookie, SESSION_COOKIE } from "@/lib/ghl/sso";
+import { CLOUD_PROMPT_CHARS, CLOUD_SCHEMA_CHARS } from "@/lib/ai-director/cloud-question";
 import { machinesStillThere, offerJob } from "@/lib/fleet/job-offer";
 import { chooseDirectorQuestionBox, directorAskTarget, qwen9bQuestionBox } from "@/lib/fleet/scheduler";
 import { loadMachinesFor, loadOccupancy } from "@/lib/fleet/registry";
@@ -106,7 +107,7 @@ export async function POST(request: AppRequest) {
 	}
 	const prompt = typeof body.prompt === "string" ? body.prompt.trim() : "";
 	if (!prompt) return Response.json({ error: "prompt is required" }, { status: 400 });
-	if (prompt.length > 12_000) {
+	if (prompt.length > CLOUD_PROMPT_CHARS) {
 		return Response.json({ error: "prompt is too long" }, { status: 400 });
 	}
 	const systemPrompt =
@@ -115,7 +116,7 @@ export async function POST(request: AppRequest) {
 		body.schema && typeof body.schema === "object" && !Array.isArray(body.schema)
 			? (body.schema as Record<string, unknown>)
 			: null;
-	if (schema && JSON.stringify(schema).length > 24_000) {
+	if (schema && JSON.stringify(schema).length > CLOUD_SCHEMA_CHARS) {
 		return Response.json({ error: "schema is too long" }, { status: 400 });
 	}
 	const supabase = getServiceSupabase();

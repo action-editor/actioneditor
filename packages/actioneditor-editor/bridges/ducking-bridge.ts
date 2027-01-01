@@ -115,10 +115,16 @@ async function collectSpeechRegions(
 export async function applyDucking(
 	params: ApplyDuckingParams,
 ): Promise<ApplyDuckingResult> {
+	return (await prepareDucking(params))();
+}
+
+/** Listens to the trigger track, and changes nothing yet: what comes back writes the envelope. */
+export async function prepareDucking(
+	params: ApplyDuckingParams,
+): Promise<() => ApplyDuckingResult> {
 	const { clipId, sourceTrackId, settings, onProgress } = params;
 
-	const found = findClip(clipId);
-	if (!found) throw new Error("Clip to duck not found");
+	if (!findClip(clipId)) throw new Error("Clip to duck not found");
 
 	const regions = await collectSpeechRegions(
 		sourceTrackId,
@@ -132,6 +138,17 @@ export async function applyDucking(
 	}
 
 	onProgress?.("Writing volume envelope…");
+	return () => writeDucking(clipId, sourceTrackId, settings, regions);
+}
+
+function writeDucking(
+	clipId: string,
+	sourceTrackId: string,
+	settings: DuckingSettings,
+	regions: TimeRange[],
+): ApplyDuckingResult {
+	const found = findClip(clipId);
+	if (!found) throw new Error("Clip to duck not found");
 	const points = buildDuckingAutomation(regions, {
 		clipStartTime: found.clip.startTime,
 		clipDuration: found.clip.duration,

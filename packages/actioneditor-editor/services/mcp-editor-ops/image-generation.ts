@@ -8,6 +8,7 @@ import { waitForEditorReady } from "@/lib/editor/automation";
 import { clamp01, num, requireStr, str } from "../mcp-arg-coercion";
 import {
 	type MediaEditorContext,
+	type NewClipRow,
 	type ProjectStore,
 	type Report,
 	addClipAndGet,
@@ -18,6 +19,7 @@ import {
 	importAndGetMediaId,
 	markMcpOwnsStore,
 	noop,
+	rowForNewClip,
 	setClipTiming,
 	setMediaOriginalUrl,
 	withSynthHeartbeat,
@@ -185,11 +187,11 @@ export async function addGeneratedVideo(
 	// The track, the clip, its length and place are one undo step.
 	const history = store.getState().actionHistory;
 	history.beginGroup("Add generated clip");
-	let trackId: string;
+	let row: NewClipRow;
 	let clipId: string;
 	try {
-		trackId = str(args.trackId) || (await addTrackAndGet(store, "video", 0));
-		clipId = await addClipAndGet(store, trackId, mediaId, start);
+		row = await rowForNewClip(store, args.trackId, "video", () => addTrackAndGet(store, "video", 0));
+		clipId = await addClipAndGet(store, row.trackId, mediaId, start);
 		setClipTiming(store, clipId, start, durationSec, 0);
 		const width = store.getState().project.settings.width;
 		const height = store.getState().project.settings.height;
@@ -212,7 +214,7 @@ export async function addGeneratedVideo(
 		url,
 		added: true,
 		clipId,
-		trackId,
+		...row,
 		start,
 		duration: durationSec,
 		durationSec,

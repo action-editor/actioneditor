@@ -255,12 +255,12 @@ export const editorEditingTools: ToolDef[] = [
 					type: ["string", "null"],
 					description: "Box colour behind the text. null removes it.",
 				},
-				strokeColor: { type: "string", description: "Outline colour." },
+				strokeColor: { type: ["string", "null"], description: "Outline colour. null removes the outline." },
 				strokeWidth: {
 					type: "number",
 					description: "Outline width in px (0 = none).",
 				},
-				shadowColor: { type: "string" },
+				shadowColor: { type: ["string", "null"], description: "null removes the shadow." },
 				shadowBlur: { type: "number", description: "px." },
 				shadowOffsetX: { type: "number", description: "px." },
 				shadowOffsetY: { type: "number", description: "px." },
@@ -601,8 +601,7 @@ export const editorEditingTools: ToolDef[] = [
 				ratio: {
 					type: "string",
 					enum: ["9:16", "1:1", "16:9", "4:5", "4:3"],
-					description: "Target ratio for autoReframe.",
-					default: "9:16",
+					description: "Shape to crop to: cut from the middle, or with autoReframe following the subject (9:16 if left out).",
 				},
 				trackingSpeed: {
 					type: "number",

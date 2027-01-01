@@ -102,6 +102,23 @@
 	"clipPlaces": {
 		"missing": "I count only {kind, select, title {{count, plural, one {# title} other {# titles}}} picture {{count, plural, one {# picture} other {# pictures}}} video {{count, plural, one {# video} other {# videos}}} other {{count, plural, one {# clip} other {# clips}}}} on the timeline. Tell me again, with the right number."
 	},
+	"director": {
+		"done": "Done.",
+		"failed": "That did not work. Tell me again in other words, or one thing at a time.",
+		"nothingWaiting": "No finished video is waiting to go out here. Make one first: press Generate in the pipeline. It then shows under Publish, where you pick the accounts and the time and approve it.",
+		"whichSeconds": "From which second to which second? The video is {length} s long.",
+		"welcome": "All right. If something should still be different, tell me how it should be.",
+		"whatICan": "I change the video that is open here. For example, say: “Cut the first 3 seconds”, “Make the title bigger”, “Slow the second clip down”, “Add captions” or “Make the video black and white”. You can undo every change.",
+		"gap": "At {times} no clip plays now. Say “close the gap” to cut that time out of the video.",
+		"noGap": "There is no gap between the clips.",
+		"silences": "I can’t cut out silences myself yet. Select the clip, open “Auto Cut Silence” in its settings and press “Analyze”. Then cut what it finds.",
+		"oneSound": "I can only mute all the sound of a clip, not one voice or noise in it. Tell me the clip, or from which second to which second it should be silent.",
+		"noSuchSound": "The built-in library has no such sound. It has whooshes, impacts, clicks, chimes, beeps, pops, glitches, risers and lasers. You can also add a sound file of your own.",
+		"noCaptions": "There are no captions there yet. Say “add captions” and I will write down what is said in the video.",
+		"noTitleThen": "No title is seen at that time.",
+		"titleAround": "That title is seen before and after that time, and I can’t cut a title in two. Tell me whether it should end at {start} s or begin at {end} s.",
+		"inThePicture": "That is part of the picture itself, and I can’t take it out. I can crop the clip so that it lies outside the frame, or put a shape over it: tell me which of the two, and where it is."
+	},
 	"look": {
 		"lookedAt": "I looked at {times}.",
 		"failed": "I could not look at the video: {reason}"

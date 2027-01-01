@@ -832,7 +832,6 @@ async function generateCaptionsNow(
 	}
 
 	report("Building captions…", 95);
-	const trackId = await ensureCaptionsTrack(store, targetTrackId);
 	const style =
 		captionStyle ??
 		defaultCaptionStyle(store.getState().project, animationStyle);
@@ -843,7 +842,7 @@ async function generateCaptionsNow(
 		0,
 		animationStyle,
 		style,
-	).map((sub) => ({ ...sub, trackId, captionGroupId: groupId }));
+	).map((sub) => ({ ...sub, captionGroupId: groupId }));
 	let notTranslated: string | undefined;
 	if (language) {
 		const { translateSubtitles } = await import("./caption-translate");
@@ -857,11 +856,20 @@ async function generateCaptionsNow(
 		});
 	}
 
-	if (replace) {
-		const stale = cuesToReplace(store.getState().project, trackId, range);
-		if (stale.length > 0) store.getState().removeSubtitles(stale);
+	// The row where it is new, the old cues and the new ones: one step to take back.
+	const { actionHistory } = store.getState();
+	let trackId: string;
+	actionHistory.beginGroup("Add captions");
+	try {
+		trackId = await ensureCaptionsTrack(store, targetTrackId);
+		if (replace) {
+			const stale = cuesToReplace(store.getState().project, trackId, range);
+			if (stale.length > 0) store.getState().removeSubtitles(stale);
+		}
+		await store.getState().addSubtitles(subtitles.map((sub) => ({ ...sub, trackId })));
+	} finally {
+		actionHistory.endGroup();
 	}
-	await store.getState().addSubtitles(subtitles);
 
 	report("Captions added", 100);
 	return {

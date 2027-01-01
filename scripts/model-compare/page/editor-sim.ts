@@ -315,8 +315,12 @@ function run(tool: string, args: Args, changed: (code: string) => void): Record<
 				const matches = SOUNDS.filter((s) => (!str(args.category) || s.category === str(args.category)) && (!said.trim() || s.category === "music" || said.includes(s.subcategory)));
 				return { ok: true, op: "list", count: matches.length, sounds: matches, truncated: false, nextStep: "Insert one with op:'add' and its soundId." };
 			}
-			const sound = SOUNDS.find((s) => s.id === str(args.soundId));
-			if (!sound) throw new Error(`No sound "${str(args.soundId)}" in the catalog. Call op:'list' first.`);
+			// As the tool itself: one that names no id takes the sound that fits what it says of it (mcp-editor-ops/sound-choice.ts).
+			const kinds = [args.subcategory, args.mood, args.search].flat().map((one) => str(one).toLowerCase()).filter(Boolean);
+			const sound = str(args.soundId)
+				? SOUNDS.find((s) => s.id === str(args.soundId))
+				: SOUNDS.filter((s) => !str(args.category) || s.category === str(args.category)).find((s) => !kinds.length || kinds.some((kind) => s.id.includes(kind) || s.mood.includes(kind)));
+			if (!sound) throw new Error(str(args.soundId) ? `No sound "${str(args.soundId)}" in the catalog. Call op:'list' first.` : "editor_add_sound add requires soundId, or what kind of sound it is: category, subcategory, mood, search.");
 			const { track, clip } = add("audio", "media", { ...args, duration: numOr(args.duration, sound.duration) }, { props: { sound: sound.id, volume: numOr(args.volume, 1) } });
 			changed(`added:sound:${sound.id}`);
 			return { ok: true, op: "add", clipId: clip.id, trackId: track.id, soundId: sound.id, duration: clip.duration };

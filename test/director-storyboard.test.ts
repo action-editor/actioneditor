@@ -591,7 +591,7 @@ import {
 	storyboardCardFromArgs,
 } from "../lib/ai-director/storyboard-flow";
 import { buildPatchDeckPrompt, opsFromPatch, patchCanSay } from "../lib/ai-director/interpreter";
-import { decoderSafeSchema, TOOL_PICK_SCHEMA, BROWSER_TOOL_ALLOW_LIST } from "../lib/ai-director/agent-loop";
+import { decoderSafeSchema, toolPickSchemaFor, BROWSER_TOOL_ALLOW_LIST } from "../lib/ai-director/agent-loop";
 
 test("the regex router reads the common requests without a model", () => {
 	const intent = (text: string, ctx = {}) => detectIntentHeuristic(text, ctx)?.intent ?? null;
@@ -790,7 +790,7 @@ test("several changes to the open deck land on the slides the user saw", async (
 });
 
 test("a browser model picks from the allow-list and tool schemas lose what decoders reject", () => {
-	const pick = TOOL_PICK_SCHEMA as { properties: { tool: { enum: unknown[] } } };
+	const pick = toolPickSchemaFor(BROWSER_TOOL_ALLOW_LIST) as { properties: { tool: { enum: unknown[] } } };
 	assert.ok(pick.properties.tool.enum.includes("editor_set_text"));
 	assert.ok(pick.properties.tool.enum.includes(null));
 	assert.ok(BROWSER_TOOL_ALLOW_LIST.length < 40);

@@ -20,6 +20,7 @@ import {
 	SPEED_MAX,
 	SPEED_MIN,
 } from "@actioneditor/core";
+import { tileMusicBed } from "../../editor/generate/music-bed";
 import { commitPendingClipHistory } from "../../stores/project-store";
 import {
 	num,
@@ -30,6 +31,7 @@ import {
 } from "../mcp-arg-coercion";
 import {
 	type MediaEditorContext,
+	type NewClipRow,
 	type Report,
 	addClipAndGet,
 	addTrackAndGet,
@@ -39,13 +41,15 @@ import {
 	importAndGetMediaId,
 	markMcpOwnsStore,
 	noop,
+	rowForNewClip,
 	setClipTiming,
 	setMediaOriginalUrl,
 	withSynthHeartbeat,
 } from "./shared";
+import { soundAsSaid } from "./sound-choice";
 import { unwrap } from "./timeline";
 import {
-	applyDuckingArg,
+	prepareDuckingArg,
 	findClipOrThrow,
 	normalizeAudioEffectParams,
 	parseAutomationPoints,
@@ -73,14 +77,47 @@ export async function editorSetAudio(
 	const s = () => store.getState();
 	const applied: string[] = [];
 
-	// ── level and pan ─────────────────────────────────────────────────────────
-	if (args.volume !== undefined) {
-		// 0..4 rather than 0..1: the fader allows up to about +12dB, matching the
-		// mixer's range, and clamping to 1 would silently cap a deliberate boost.
-		const volume = Math.max(
-			0,
-			Math.min(4, requireNum(args.volume, "volume", "editor_set_audio")),
+	// Read before anything is changed: what cannot be done is refused as a whole.
+	// "Too loud" came with a volume and a ducking that found no voice, was told as
+	// failed, and had changed the volume. An unknown effect had emptied the chain.
+	// 0..4 rather than 0..1: the fader allows up to about +12dB, matching the
+	// mixer's range, and clamping to 1 would silently cap a deliberate boost.
+	const volume =
+		args.volume === undefined
+			? null
+			: Math.max(0, Math.min(4, requireNum(args.volume, "volume", "editor_set_audio")));
+	const pan =
+		args.pan === undefined
+			? null
+			: Math.max(-1, Math.min(1, requireNum(args.pan, "pan", "editor_set_audio")));
+	if (args.effects !== undefined && !Array.isArray(args.effects)) {
+		throw new Error("effects must be an array of { type, params?, enabled? }");
+	}
+	const effects = (args.effects as Array<Record<string, unknown>> | undefined)?.map((entry, index) => {
+		const type = requireOneOf(
+			entry?.type,
+			CHAINED_AUDIO_EFFECT_TYPES,
+			"effects[].type",
+			"editor_set_audio",
 		);
+		return {
+			id: `${type}-${Date.now()}-${index}-${Math.random().toString(36).slice(2, 8)}`,
+			type,
+			params: normalizeAudioEffectParams(type, entry.params),
+			enabled: entry.enabled !== false,
+		} as unknown as Effect;
+	});
+	const points =
+		args.volumeAutomation === undefined || args.volumeAutomation === null
+			? null
+			: parseAutomationPoints(args.volumeAutomation, clip.duration);
+	const duck =
+		args.ducking === undefined
+			? null
+			: await prepareDuckingArg(store, clipId, args.ducking, report);
+
+	// ── level and pan ─────────────────────────────────────────────────────────
+	if (volume !== null) {
 		if (!s().setClipVolume(clipId, volume)) {
 			throw new Error(
 				`Could not set the volume on ${clipId} — its track may be locked.`,
@@ -89,11 +126,7 @@ export async function editorSetAudio(
 		applied.push("volume");
 	}
 
-	if (args.pan !== undefined) {
-		const pan = Math.max(
-			-1,
-			Math.min(1, requireNum(args.pan, "pan", "editor_set_audio")),
-		);
+	if (pan !== null) {
 		if (!s().setClipPan(clipId, pan)) {
 			throw new Error(
 				`Could not set the pan on ${clipId} — its track may be locked.`,
@@ -121,13 +154,7 @@ export async function editorSetAudio(
 	}
 
 	// ── the DSP chain ─────────────────────────────────────────────────────────
-	if (args.effects !== undefined) {
-		if (!Array.isArray(args.effects)) {
-			throw new Error(
-				"effects must be an array of { type, params?, enabled? }",
-			);
-		}
-
+	if (effects) {
 		// Replacing by default keeps a retry idempotent; appending would stack a
 		// second compressor on every attempt.
 		const replace = args.replaceEffects !== false;
@@ -141,39 +168,23 @@ export async function editorSetAudio(
 			}
 		}
 
-		for (const entry of args.effects as Array<Record<string, unknown>>) {
-			const type = requireOneOf(
-				entry?.type,
-				CHAINED_AUDIO_EFFECT_TYPES,
-				"effects[].type",
-				"editor_set_audio",
-			);
-			const effect = {
-				id: `${type}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-				type,
-				params: normalizeAudioEffectParams(type, entry.params),
-				enabled: entry.enabled !== false,
-			} as unknown as Effect;
+		for (const effect of effects) {
 			if (!s().addAudioEffect(clipId, effect)) {
-				throw new Error(`Could not add the "${type}" effect to ${clipId}.`);
+				throw new Error(`Could not add the "${effect.type}" effect to ${clipId}.`);
 			}
 		}
 		applied.push(replace ? "effects (replaced)" : "effects (appended)");
 	}
 
 	// ── volume envelope ───────────────────────────────────────────────────────
-	if (args.volumeAutomation !== undefined) {
-		const raw = args.volumeAutomation;
-		if (raw === null) {
-			s().setClipVolumeAutomation(clipId, null);
-			applied.push("volumeAutomation (cleared)");
-		} else {
-			const points = parseAutomationPoints(raw, clip.duration);
-			if (!s().setClipVolumeAutomation(clipId, points)) {
-				throw new Error(`Could not set the volume envelope on ${clipId}.`);
-			}
-			applied.push("volumeAutomation");
+	if (args.volumeAutomation === null) {
+		s().setClipVolumeAutomation(clipId, null);
+		applied.push("volumeAutomation (cleared)");
+	} else if (points) {
+		if (!s().setClipVolumeAutomation(clipId, points)) {
+			throw new Error(`Could not set the volume envelope on ${clipId}.`);
 		}
+		applied.push("volumeAutomation");
 	}
 
 	// ── ducking ───────────────────────────────────────────────────────────────
@@ -181,8 +192,8 @@ export async function editorSetAudio(
 	// an explicit `volumeAutomation` in the same call means the more specific
 	// request wins rather than the ordering being accidental.
 	let ducking: unknown = null;
-	if (args.ducking !== undefined) {
-		ducking = await applyDuckingArg(store, clipId, args.ducking, report);
+	if (duck) {
+		ducking = duck();
 		applied.push(
 			args.ducking === null || args.ducking === false
 				? "ducking (removed)"
@@ -233,12 +244,17 @@ const SOUND_CATEGORIES = [
 /** How many catalog entries one `list` returns before it needs narrowing. */
 const SOUND_LIST_LIMIT = 40;
 
+/** Over two hours of music, 16 s at a time: more is a length in milliseconds. */
+const MOST_PIECES = 500;
+
 /**
  * editor_add_sound — the built-in music and SFX catalog.
  *
  * Two ops rather than one: the catalog is generated in the browser at runtime, so
  * an agent has no way to know an id exists. Without `list` the only usable call
  * would be a guess, which is why this is a discovery tool that also inserts.
+ * An `add` that names no id takes the sound that fits what it says of it
+ * (sound-choice.ts), and music asked for longer than it lasts is repeated.
  *
  * `add` uploads the generated WAV like any other produced media. The blobs live
  * in this tab's engine only, so a template saved with a catalog sound and opened
@@ -267,11 +283,12 @@ export async function editorAddSound(
 		tags: sound.tags,
 	});
 
+	const category =
+		args.category === undefined
+			? undefined
+			: requireOneOf(args.category, SOUND_CATEGORIES, "category", "editor_add_sound");
+
 	if (op === "list") {
-		const category =
-			args.category === undefined
-				? undefined
-				: requireOneOf(args.category, SOUND_CATEGORIES, "category", "list");
 		const moodArg = Array.isArray(args.mood)
 			? args.mood
 			: args.mood === undefined
@@ -326,8 +343,17 @@ export async function editorAddSound(
 		};
 	}
 
-	const soundId = requireStr(args.soundId, "soundId", "editor_add_sound add");
-	const sound = engine.getSound(soundId);
+	const named = str(args.soundId);
+	const said = [args.subcategory, args.mood, args.search].flat().map((one) => str(one)).filter(Boolean);
+	if (!named && !category && !said.length) {
+		throw new Error("editor_add_sound add requires soundId, or what kind of sound it is: category, subcategory, mood, search.");
+	}
+	const sound = named ? engine.getSound(named) : soundAsSaid(engine.search({ category }), said);
+	if (!sound && !named) {
+		const kinds = category === "music" ? MUSIC_GENRES : SFX_CATEGORIES;
+		throw new Error(`Nothing in the catalog fits "${said.join(", ") || category}". There is: ${kinds.filter(({ id }) => engine.search({ category, subcategory: id }).length > 0).map(({ id }) => id).join(", ")}. op:'list' shows every sound.`);
+	}
+	const soundId = sound?.id ?? named;
 	if (!sound) {
 		const near = engine
 			.search({ searchQuery: soundId })
@@ -341,6 +367,15 @@ export async function editorAddSound(
 			}`,
 		);
 	}
+	const starts = (Array.isArray(args.start) && args.start.length ? args.start : [args.start]).map((one) => Math.max(0, num(one, 0)));
+	const [start] = starts;
+	// The catalog's own duration, so a 0.5s whoosh does not become a 5s clip of
+	// mostly silence.
+	const duration = Math.max(0.1, num(args.duration, sound.duration));
+	// Music of 16 s under a minute of video fell silent after 16 s.
+	const goesOn = (sound.category === "music" || sound.category === "ambient") && duration > sound.duration + 0.05;
+	const pieces = goesOn ? tileMusicBed(duration, sound.duration) : [{ start: 0, duration }];
+	if (pieces.length > MOST_PIECES) throw new Error(`duration is in seconds: ${duration} would repeat "${sound.name}" ${pieces.length} times.`);
 	// A built-in sound is synthesized the first time it is used.
 	report({ phase: "prepare", message: `Making ${sound.name}…`, progress: 10 });
 	const blob = await engine.getSoundBlob(soundId);
@@ -371,31 +406,34 @@ export async function editorAddSound(
 	const mediaId = await importAndGetMediaId(store, file);
 	setMediaOriginalUrl(store, mediaId, url);
 
-	const start = Math.max(0, num(args.start, 0));
-	// The catalog's own duration, so a 0.5s whoosh does not become a 5s clip of
-	// mostly silence.
-	const duration = Math.max(0.1, num(args.duration, sound.duration));
 	const volume =
 		args.volume === undefined
 			? undefined
 			: Math.max(0, Math.min(4, num(args.volume, 1)));
+	const [fadeIn, fadeOut] = [args.fadeIn, args.fadeOut].map((seconds) => Math.max(0, num(seconds, 0)));
 
 	// A track, a clip, its timing and its level are one edit, so one undo step.
 	const history = s().actionHistory;
 	history.beginGroup(`Add ${sound.name}`);
-	let trackId: string;
-	let clipId: string;
+	let row: NewClipRow;
+	const clipIds: string[] = [];
 	try {
-		trackId = str(args.trackId) || (await addTrackAndGet(store, "audio", 0));
-		clipId = await addClipAndGet(store, trackId, mediaId, start);
-		setClipTiming(store, clipId, start, duration, 0);
-		if (volume !== undefined) s().setClipVolume(clipId, volume);
+		row = await rowForNewClip(store, args.trackId, "audio", () => addTrackAndGet(store, "audio", 0));
+		for (const [i, piece] of starts.flatMap((from) => pieces.map((one) => ({ ...one, start: from + one.start }))).entries()) {
+			const clipId = await addClipAndGet(store, row.trackId, mediaId, piece.start);
+			setClipTiming(store, clipId, piece.start, piece.duration, 0);
+			if (volume !== undefined) s().setClipVolume(clipId, volume);
+			// Repeated music comes in with its first piece and goes away with its last.
+			const fades = { fadeIn: i % pieces.length === 0 ? fadeIn : 0, fadeOut: (i + 1) % pieces.length === 0 ? fadeOut : 0 };
+			if (fades.fadeIn || fades.fadeOut) unwrap(await s().setClipAudioFade(clipId, fades), `Could not set the fades on ${clipId}`);
+			clipIds.push(clipId);
+		}
 	} finally {
 		history.endGroup();
 	}
 
 	markMcpOwnsStore();
-	bumpTimelineDuration(store, start + duration);
+	bumpTimelineDuration(store, Math.max(...starts) + duration);
 	report({ phase: "done", message: `${sound.name} added`, progress: 100 });
 	return {
 		ok: true,
@@ -403,11 +441,15 @@ export async function editorAddSound(
 		...describeSound(sound),
 		mediaId,
 		url,
-		clipId,
-		trackId,
+		clipId: clipIds[0],
+		// One after the other, or one at each start.
+		...(clipIds.length > 1 ? { clipIds } : {}),
+		...row,
 		start,
 		duration,
 		...(volume === undefined ? {} : { volume }),
+		...(fadeIn ? { fadeIn } : {}),
+		...(fadeOut ? { fadeOut } : {}),
 		nextStep:
 			"Shape it with editor_set_audio (fades, ducking under narration, EQ) or editor_edit_clip trim.",
 	};
@@ -433,14 +475,26 @@ export async function editorSetSpeed(args: Record<string, unknown>) {
 	const s = () => store.getState();
 	const engine = getSpeedEngine();
 	const applied: string[] = [];
+	const span = Math.max(0, clip.outPoint - clip.inPoint) || clip.duration;
+
+	// Asked for before anything is changed. "Freeze the last frame" came as speed 0 with a freeze where the clip had
+	// ended: it was made ten times as long, no frame was held, and the answer was "ok" (Qwen 3.5 4B, 2026-12-31).
+	if (typeof args.speed === "number" && args.speed <= 0) {
+		throw new Error(`speed ${args.speed} is none: 1 is as it was recorded and ${SPEED_MIN} the slowest. To hold one frame leave speed out and send freezeFrames.`);
+	}
+	if (args.freezeFrames !== undefined) {
+		const plays = typeof args.speed === "number" ? span / Math.min(SPEED_MAX, Math.max(SPEED_MIN, args.speed)) : clip.duration;
+		const held = Array.isArray(args.freezeFrames) ? args.freezeFrames.map((one) => Number((one as { time?: unknown } | null)?.time)) : [];
+		const late = held.find((time) => time >= plays - 0.001);
+		if (late !== undefined) {
+			throw new Error(`No frame of ${clipId} plays at ${late} s: \`time\` counts from the start of the clip, which is ${Number(plays.toFixed(2))} s long. To hold its last frame, first make it longer (editor_edit_clip trim, a later outPoint), then freeze just before the end it had.`);
+		}
+	}
 
 	// The engine needs an entry before keyframes or freezes can be added to it, and
 	// its `originalDuration` is the clip's source span — what a ramp is measured
 	// against, and what the effective duration is integrated over.
-	engine.initializeClip(
-		clipId,
-		Math.max(0, clip.outPoint - clip.inPoint) || clip.duration,
-	);
+	engine.initializeClip(clipId, span);
 
 	if (args.speed !== undefined || args.reversed !== undefined) {
 		const speed =
@@ -486,12 +540,12 @@ export async function editorSetSpeed(args: Record<string, unknown>) {
 		}
 		const freezes = parseFreezeFrames(args.freezeFrames, clip);
 		for (const freeze of freezes) {
-			// `sourceTime` and `startTime` are the same value here: the frame held is
-			// the one that would have played at that point, which is what an agent
-			// asking to "freeze at 2s" means.
+			// The frame held is the one that would have played at that point, which is
+			// what an agent asking to "freeze at 2s" means. In a clip that plays at
+			// twice its speed that is the one of second 4.
 			engine.createFreezeFrame(
 				clipId,
-				freeze.time,
+				engine.getSourceTimeAtPlaybackTime(clipId, freeze.time),
 				freeze.time,
 				freeze.duration,
 			);

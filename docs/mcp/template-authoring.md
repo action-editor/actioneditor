@@ -103,12 +103,12 @@ editor_generate_mesh      → worker TRELLIS character GLB (Mixamo rig + speech/
 editor_generate_product_mesh → worker TRELLIS packshot (no Mixamo) → editor_add_object3d
 editor_animate_scene      → worker Wan 2.2 14B I2V (walk) or T2V (`backend: t2v`) for silent scenes; with `script`/`cast` Wan 2.2 S2V (motion + lip-sync in one pass, needs the start still) — 2D, not the 3D rig. ~5s motion per clip (81 frames); continueFrom last frame to chain. talking hop typically 16–21 min GPU on a 3090 (do not pass Chrome instanceId). ratio 16:9 / 9:16 / 1:1 under 832×480 cap. Do not raise generate size for sharpness.
 editor_upscale_video      → worker Real-ESRGAN (Video2X sidecar) 2×/4× after Wan unloads. Pass the scene url. 832×480 → ~1664×960 in ~1–2 min.
-editor_add_sound          → built-in music + SFX catalog
+editor_add_sound          → built-in music + SFX catalog: say what it is to sound like, no id is needed
 editor_add_scene3d / editor_add_object3d → live Three.js world (metres). Prefer op:'take' for corners; op:'speech' for existing audio
 editor_add_shape          → rectangle/circle/ellipse/triangle/arrow/line/polygon/star, or an emoji
 editor_add_captions       → word-timed karaoke captions (explicit words or plain text)
 editor_captions_from_audio → Whisper STT from existing clip (best-effort)
-editor_captions_io        → import/export SRT, edit or restyle individual cues
+editor_captions_io        → import/export SRT, edit or restyle individual cues, take them along with clips that changed (retime)
 editor_add_voiceover      → narration voiceover (Kokoro / clone) + auto karaoke captions, NO presenter
 editor_add_presenter      → AI presenter/avatar narrates script — voice + on-screen character
 editor_add_particle       → particle effect on clip (best-effort)
@@ -223,7 +223,7 @@ editor_set_props          → transform, alignment, blending, 3D, emphasis — a
 editor_set_text           → restyle an existing text clip (typography, stroke, shadow, spacing, runs: words in their own style)
 editor_set_effects        → filter chain, colour grading, 3D LUT, chroma key, background removal
 editor_set_mask           → mask a clip (shape or bezier, feather, expansion, invert)
-editor_set_crop           → crop, or autoReframe to follow the subject into a new ratio
+editor_set_crop           → crop by its edges or to a ratio, or autoReframe to follow the subject into a new ratio
 editor_set_speed          → base speed, reverse, speed ramps, freeze frames
 editor_set_audio          → volume, pan, fades, EQ/compressor/reverb/delay, automation, ducking
 editor_auto_edit          → cut silence, detect beats, split or sync to the beat
@@ -243,6 +243,8 @@ editor_animate_text       → text animation presets
 On `editor_set_text`, `runs` replaces the clip's word styles (`[]` or `null` clears them). Changing only `text` keeps them on their words where it can. Prefer one clip with runs to several clips placed side by side: it wraps, centres and animates as one title.
 
 **Note:** Graphics clips take keyframes and motion paths too, but their position keyframes are 0..1 of the canvas like text, where media's are pixels from the centre (pass `units` to write either; see [Position and scale](#position-and-scale)). `editor_set_transition` is the preset in/out path, not the only way to animate SVG.
+
+**Taking something off again.** `editor_set_transition` with `type: "none"` and both clips of the cut removes the transition between them; `entry: "none"` or `exit: "none"` removes how one clip or title comes in or goes away and leaves the other side. `editor_set_keyframes { clipId, keyframes: [], clear: ["scale.x", "scale.y"] }` ends a zoom (add `"position.x"`, `"position.y"` for a pan) and leaves entrances and exits. `editor_set_text` takes `null` for `shadowColor`, `strokeColor` and `backgroundColor`. The first two answer with an error when there was nothing of that kind to take off, so do not report a removal then. To change only how long something takes, say `"same"`: `type: "same"` for a cut, `entry: "same"` or `exit: "same"` for one side, with the new `duration`.
 
 **Motion tracking.** Two calls: `editor_track_motion { op: "track", clipId, x, y, width, height }`
 analyses the clip, then `{ op: "attach", elementId, offsetX, offsetY }` pins another clip to
@@ -387,6 +389,14 @@ Other tracks do not move, so a caption or B-roll on another lane can fall out of
 sync. Use `delete` when you want to keep timing; use `rippleDelete` when you are
 cutting something out of a sequence. After `rippleDelete`, later clips on that
 track have new start times — re-read `editor_state` before addressing them.
+
+**Captions do not go along with a clip** that is moved, trimmed, copied or played
+at another speed. Say afterwards where each stretch is heard now:
+`editor_captions_io { op: "retime", parts: [{ from: 0, to: 6, start: 0, end: 3 }] }`
+for a first clip of 6 s that plays twice as fast. The words keep their place in
+it, a stretch without `start` and `end` loses its captions, one that is named
+twice has them twice, and what is in no part stays. Do it before you cut out the
+time that is left over with `rippleDeleteRange`, which takes the captions in it away.
 
 To take a stretch of **time** out of the whole video, use `rippleDeleteRange`
 with `start` and `end` in seconds (no `clipId`). Every track moves together:

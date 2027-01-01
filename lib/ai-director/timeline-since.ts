@@ -11,9 +11,12 @@
 
 interface Row {
 	id: string;
+	kind?: string;
 	start?: number;
 	duration?: number;
 	text?: string;
+	/** Its file, of a clip on a track for sound (agent-loop.ts). */
+	name?: string;
 }
 
 interface Track extends Row {
@@ -26,6 +29,9 @@ interface Track extends Row {
 /** What `editor_state` answers, as far as this file reads it. */
 export interface TimelineState {
 	name?: string;
+	width?: number;
+	height?: number;
+	duration?: number;
 	tracks?: Track[];
 	textClips?: Row[];
 }

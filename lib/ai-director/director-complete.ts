@@ -30,6 +30,7 @@ import {
 	isBrowserDirectorChoice,
 	resolveDirectorModelChoice,
 } from "./model-choice";
+import { CLOUD_PROMPT_CHARS, CLOUD_SCHEMA_CHARS } from "./cloud-question";
 import { OwnKeyError } from "../llm/own-keys/client";
 import { completeWithOwnKeyHere, ownKeyProviderName, resolveOwnKeyHere } from "../llm/own-keys/here";
 import { forgetUnlockDeclines } from "../llm/own-keys/unlock";
@@ -41,6 +42,8 @@ import type { DeckProfile } from "./slide-deck";
 export interface DirectorCompleteOpts {
 	prompt: string;
 	systemPrompt?: string;
+	/** What this prompt and the ones after it begin with: a model in this browser reads it once. */
+	beginning?: string;
 	maxTokens?: number;
 	temperature?: number;
 	/** Qwen 3.8 design pass. The writer and every follow-up leave this unset. */
@@ -51,8 +54,21 @@ export interface DirectorCompleteOpts {
 	 * Keep one frozen schema object per call site so grammar caches hit.
 	 */
 	schema?: Record<string, unknown>;
+	/**
+	 * The question is written for the cloud model (the open loop's, with every tool by name): when the cloud
+	 * does not take it, BrowserAnswersError is thrown instead of asking this browser's model the same.
+	 */
+	cloudOnly?: boolean;
 	signal?: AbortSignal;
 	onStatus?: (text: string) => void;
+}
+
+/** The cloud did not take a `cloudOnly` question: this browser's model answers, and is asked in its own way (director-runtime.ts). */
+export class BrowserAnswersError extends Error {
+	constructor() {
+		super("Built In AI answers in this browser now. Send your message again.");
+		this.name = "BrowserAnswersError";
+	}
 }
 
 /**
@@ -67,8 +83,12 @@ let turnNoted = false;
 /** The person closed the unlock question for this message: its later steps do not ask again. */
 let turnKeyLocked = false;
 
+/** The cloud handed one of this message's questions back: the others go to this browser's model at once. */
+let turnInBrowser = false;
+
 export function setDirectorTurn(turn: { threadId: string; turn: number } | null): void {
 	currentTurn = turn;
+	turnInBrowser = false;
 	turnNoted = false;
 	turnKeyLocked = false;
 	// A new message asks about a download again, even right after a "Not now",
@@ -213,6 +233,7 @@ async function completeLocal(
 						if (signal.aborted) throw new Error("Stopped");
 						return engine.complete(opts.prompt, {
 							systemPrompt: opts.systemPrompt,
+							beginning: opts.beginning,
 							maxTokens: opts.maxTokens,
 							temperature: opts.temperature,
 							thinking: opts.thinking === true,
@@ -261,6 +282,13 @@ async function completeWithBrowserQwen(opts: DirectorCompleteOpts): Promise<stri
 	lastTier = webgpu ? "browser-gpu" : "browser-cpu";
 	opts.onStatus?.(browserQwenNote(device) ?? "Loading Built In AI…");
 	return completeLocal(BROWSER_DIRECTOR_MODEL_ID, opts, "AI Director", { builtinHint: false });
+}
+
+/** This browser's model answers for Built In AI, unless the question was written for the cloud's alone. */
+async function answerHere(opts: DirectorCompleteOpts): Promise<string> {
+	if (!opts.cloudOnly) return completeWithBrowserQwen(opts);
+	lastTier = (await browserGpuUsable()) ? "browser-gpu" : "browser-cpu";
+	throw new BrowserAnswersError();
 }
 
 /** WebGPU the browser model can use: a real adapter, plus the JSPI build wllama's GPU wasm needs. */
@@ -456,6 +484,9 @@ export async function completeDirectorPrompt(opts: DirectorCompleteOpts): Promis
 		return completeLocal(choice, opts, "AI Director", { builtinHint: true });
 	}
 
+	const tooLongForCloud = opts.prompt.length > CLOUD_PROMPT_CHARS || (opts.schema ? JSON.stringify(opts.schema).length > CLOUD_SCHEMA_CHARS : false);
+	if (turnInBrowser || tooLongForCloud) return answerHere(opts);
+
 	// After a key that did not work, its line stays up until the box reports.
 	if (!keyFailed) opts.onStatus?.("Waiting for Built In AI…");
 	const res = await fetch("/api/ai-director/ask", {
@@ -488,7 +519,8 @@ export async function completeDirectorPrompt(opts: DirectorCompleteOpts): Promis
 			turnNoted = true;
 			announceTrialUsed({ bucket: out.bucket, remaining: 0, limit: 0, exhausted: true });
 		}
-		return completeWithBrowserQwen(opts);
+		turnInBrowser = currentTurn !== null;
+		return answerHere(opts);
 	}
 	if (res.ok) turnNoted = true;
 	if (!res.ok) throw new Error(data?.error || "Built In AI failed");
@@ -508,6 +540,6 @@ export async function completeDirectorPrompt(opts: DirectorCompleteOpts): Promis
 		if (opts.signal?.aborted) throw err;
 		const message = err instanceof Error ? err.message : String(err);
 		if (/still queued/i.test(message)) throw err;
-		return completeWithBrowserQwen(opts);
+		return answerHere(opts);
 	}
 }

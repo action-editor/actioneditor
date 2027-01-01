@@ -102,6 +102,23 @@
 	"clipPlaces": {
 		"missing": "Solo cuento {kind, select, title {{count, plural, one {# título} other {# títulos}}} picture {{count, plural, one {# imagen} other {# imágenes}}} video {{count, plural, one {# video} other {# videos}}} other {{count, plural, one {# clip} other {# clips}}}} en la línea de tiempo. Dímelo de nuevo con el número correcto."
 	},
+	"director": {
+		"done": "Listo.",
+		"failed": "Eso no funcionó. Dímelo de nuevo con otras palabras, o una cosa a la vez.",
+		"nothingWaiting": "Aquí no hay ningún video terminado que esté esperando para salir. Primero crea uno: pulsa Generar en el pipeline. Después aparece en Publicar, donde eliges las cuentas y la hora y lo apruebas.",
+		"whichSeconds": "¿De qué segundo a qué segundo? El video dura {length} s.",
+		"welcome": "Muy bien. Si algo todavía debe ser distinto, dime cómo debe quedar.",
+		"whatICan": "Cambio el video que está abierto aquí. Por ejemplo, di: «Corta los primeros 3 segundos», «Haz el título más grande», «Ralentiza el segundo clip», «Añade subtítulos» o «Pon el video en blanco y negro». Puedes deshacer cada cambio.",
+		"gap": "En {times} ya no se ve ningún clip. Di «cierra el hueco» para quitar ese tiempo del video.",
+		"noGap": "No hay ningún hueco entre los clips.",
+		"silences": "Todavía no puedo quitar los silencios yo mismo. Selecciona el clip, abre «Cortar silencios automáticamente» en sus ajustes y pulsa «Analizar». Después corta lo que encuentre.",
+		"oneSound": "Solo puedo silenciar todo el sonido de un clip, no una voz o un ruido en particular. Dime qué clip, o de qué segundo a qué segundo debe estar en silencio.",
+		"noSuchSound": "En la biblioteca integrada no hay ningún sonido así. Hay zumbidos de transición, impactos, clics, campanillas, pitidos, burbujas, glitches, subidas de tensión y láseres. También puedes añadir un archivo de sonido tuyo.",
+		"noCaptions": "Ahí todavía no hay subtítulos. Di «añade subtítulos» y escribiré lo que se dice en el vídeo.",
+		"noTitleThen": "En ese momento no se ve ningún título.",
+		"titleAround": "Ese título se ve antes y después de ese momento, y no puedo cortar un título en dos. Dime si debe terminar en {start} s o empezar en {end} s.",
+		"inThePicture": "Eso forma parte de la propia imagen y no puedo quitarlo. Puedo recortar el clip para que quede fuera del encuadre o taparlo con una forma: dime cuál de las dos cosas y dónde está."
+	},
 	"look": {
 		"lookedAt": "Miré el video en {times}.",
 		"failed": "No pude mirar el video: {reason}"

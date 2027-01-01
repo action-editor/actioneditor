@@ -396,8 +396,10 @@ for (const [finding, closures] of Object.entries(UNAVAILABLE)) {
 		ops.indexOf("\nexport async function", start + 10),
 	);
 
+	const chosen = body.indexOf("const soundId = sound?.id ?? named");
+	assert.ok(chosen > 0, "one sound is chosen: the one named, or the one that fits what is said");
 	assert.ok(
-		/await engine\.getSoundBlob\(/.test(body.slice(body.indexOf('requireStr(args.soundId'))),
+		/await engine\.getSoundBlob\(soundId\)/.test(body.slice(chosen)) && !/getSoundBlob\(/.test(body.slice(0, chosen)),
 		"only the sound being added is synthesized, and it is waited for",
 	);
 	assert.ok(

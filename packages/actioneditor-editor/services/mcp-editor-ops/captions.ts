@@ -13,11 +13,13 @@ import { requireCaptionAnimation } from "../mcp-registered-ids";
 import { joinCaptionWords } from "@/packages/actioneditor-core/src/text/caption-layout";
 import type { LinkedSpace } from "@/lib/node-link/browser-spaces";
 import {
+	type ProjectStore,
 	type Report,
 	addTrackAndGet,
 	bumpTimelineDuration,
 	getStore,
 	noop,
+	rowForNewClip,
 	setMediaOriginalUrl,
 } from "./shared";
 
@@ -30,6 +32,33 @@ export interface WordTiming {
 	text: string;
 	start: number;
 	end: number;
+}
+
+/**
+ * Words of a file, in its own seconds, as the clip plays them: second `t` of the file is heard at
+ * `startTime + (t - inPoint) / speed`, and what is cut off is not heard.
+ */
+export function wordsAsPlayed(clip: Pick<Clip, "startTime" | "duration" | "inPoint" | "speed">, words: ReadonlyArray<WordTiming>): WordTiming[] {
+	const speed = clip.speed && clip.speed > 0 ? clip.speed : 1;
+	const end = clip.startTime + clip.duration;
+	const at = (second: number) => clip.startTime + (second - (clip.inPoint || 0)) / speed;
+	return words
+		.map((w) => ({ text: w.text, start: at(w.start), end: at(w.end) }))
+		.filter((w) => w.end > clip.startTime && w.start < end)
+		.map((w) => ({ ...w, start: Math.max(clip.startTime, w.start), end: Math.min(end, w.end) }));
+}
+
+/** The captions, and their row where it is new, are one step to take back: undo left an empty row behind. */
+async function addOnRow<Row extends { trackId: string }>(store: ProjectStore, cues: ReadonlyArray<object>, row: () => Promise<Row>): Promise<Row> {
+	const { actionHistory } = store.getState();
+	actionHistory.beginGroup("Add captions");
+	try {
+		const on = await row();
+		await store.getState().addSubtitles(cues.map((cue) => ({ ...cue, trackId: on.trackId })) as never);
+		return on;
+	} finally {
+		actionHistory.endGroup();
+	}
 }
 
 export function buildSubtitlesFromWords(
@@ -154,15 +183,6 @@ export async function editorAddCaptions(args: Record<string, unknown>) {
 		"animationStyle",
 		"editor_add_captions",
 	);
-	// Ensure a captions track exists (create when requested or none present).
-	const existing = store
-		.getState()
-		.project.timeline.tracks.find((t) => t.type === "captions");
-	let trackId = str(args.trackId) || existing?.id || "";
-	if (!trackId || args.newTrack === true) {
-		trackId = await addTrackAndGet(store, "captions");
-	}
-
 	let words: WordTiming[] = [];
 	if (Array.isArray(args.words) && args.words.length > 0) {
 		words = (args.words as Array<Record<string, unknown>>)
@@ -183,13 +203,12 @@ export async function editorAddCaptions(args: Record<string, unknown>) {
 		throw new Error(
 			"Provide words[{text,start,end}] or text (+start,duration)",
 		);
-
 	const { width, height } = store.getState().project.settings;
 	const sized = resolveCaptionFontSize(args.fontSize, { width, height });
 	const built = buildSubtitlesFromWords(words, {
 		wordsPerChunk: Math.round(num(args.wordsPerChunk, 8)),
 		maxChunkDuration: num(args.maxChunkDuration, 5),
-		trackId,
+		trackId: "",
 		fontFamily: str(args.fontFamily, "Arial"),
 		fontSize: sized.fontSize,
 		color: str(args.color, "#ffffff"),
@@ -201,8 +220,14 @@ export async function editorAddCaptions(args: Record<string, unknown>) {
 	});
 	const { translateSubtitles } = await import("../caption-translate");
 	const subs = await translateSubtitles(built, str(args.language));
-	// One undo step for the whole caption pass, not one per cue.
-	await store.getState().addSubtitles(subs as never);
+	// The captions row that is there, else a new one; always a new one when asked for.
+	const newRow = args.newTrack === true;
+	const { trackId, trackNote } = await addOnRow(store, subs, () =>
+		rowForNewClip(store, newRow ? "" : args.trackId, "captions", async () => {
+			const existing = store.getState().project.timeline.tracks.find((t) => t.type === "captions");
+			return (newRow ? undefined : existing?.id) ?? addTrackAndGet(store, "captions");
+		}),
+	);
 
 	const end = words[words.length - 1].end;
 	bumpTimelineDuration(store, end);
@@ -212,13 +237,13 @@ export async function editorAddCaptions(args: Record<string, unknown>) {
 		count: subs.length,
 		wordCount: words.length,
 		...(sized.corrected ? { fontSizeCorrected: sized.corrected } : {}),
+		...(trackNote ? { trackNote } : {}),
 	};
 }
 
 /**
  * Words a Sources transcript already holds for the clip's file, moved onto the
- * timeline: file time `t` plays at `clip.startTime + (t - inPoint) / speed`.
- * Null when the file was not transcribed here, so Whisper runs as before.
+ * timeline. Null when the file was not transcribed here, so Whisper runs as before.
  */
 async function captionsFromLocalTranscript(
 	store: Awaited<ReturnType<typeof getStore>>,
@@ -236,24 +261,14 @@ async function captionsFromLocalTranscript(
 	const { normalizeTranscriptWords } = await import("@/lib/transcript/words");
 	const words = normalizeTranscriptWords(localTranscriptWords(row));
 	if (!words.length) return null;
-	const inPoint = clip.inPoint || 0;
-	const speed = clip.speed && clip.speed > 0 ? clip.speed : 1;
-	const clipEnd = clip.startTime + clip.duration;
-	const placed: WordTiming[] = [];
-	for (const w of words) {
-		const start = clip.startTime + (w.start - inPoint) / speed;
-		const end = clip.startTime + (w.end - inPoint) / speed;
-		if (end <= clip.startTime || start >= clipEnd) continue;
-		placed.push({ text: w.text, start: Math.max(clip.startTime, start), end: Math.min(clipEnd, end) });
-	}
+	const placed = wordsAsPlayed(clip, words);
 	if (!placed.length) return null;
 	report({ phase: "stt", message: "Local Browser · Using the transcript from Sources", progress: 60 });
-	const trackId = await addTrackAndGet(store, "captions");
 	const { width, height } = store.getState().project.settings;
 	const built = buildSubtitlesFromWords(placed, {
 		wordsPerChunk: 8,
 		maxChunkDuration: 5,
-		trackId,
+		trackId: "",
 		fontFamily: "Arial",
 		fontSize: fontSize ?? defaultCaptionFontSize(width, height),
 		color: "#ffffff",
@@ -267,7 +282,7 @@ async function captionsFromLocalTranscript(
 	const subs = await translateSubtitles(built, language, {
 		onStatus: (message) => report({ phase: "translating", message, progress: 80 }),
 	});
-	await store.getState().addSubtitles(subs as never);
+	const { trackId } = await addOnRow(store, subs, async () => ({ trackId: await addTrackAndGet(store, "captions") }));
 	report({ phase: "done", message: "Local Browser · Captions added from the transcript", progress: 100 });
 	return { ok: true, trackId, count: subs.length, wordCount: placed.length, reusedTranscript: true };
 }
@@ -276,9 +291,35 @@ export async function editorCaptionsFromAudio(
 	args: Record<string, unknown>,
 	report: Report = noop,
 ) {
-	const store = await getStore();
 	const clipId = str(args.clipId);
-	if (!clipId) throw new Error("clipId (an audio/video clip) is required");
+	if (!clipId) return captionsOfTheVideo(args, report);
+	const made = await captionsOfAClip(clipId, args, report);
+	// All that is said in the file can be in what was cut off.
+	if (!made.count) throw new Error("No speech was found in this part of the file, so there is nothing to caption.");
+	return made;
+}
+
+/** Every clip that is heard, as the captions panel does it: one row, in place of the captions that were there. */
+async function captionsOfTheVideo(args: Record<string, unknown>, report: Report) {
+	const { defaultCaptionStyle, generateCaptions } = await import("../caption-generation");
+	const { project } = (await getStore()).getState();
+	const { fontSize, corrected } = resolveCaptionFontSize(args.fontSize, project.settings);
+	const style = defaultCaptionStyle(project, "word-highlight");
+	const [start, end] = [args.start, args.end].map((time) => (typeof time === "number" ? time : null));
+	if (start !== null && end !== null && end <= start) throw new Error("`end` has to be after `start`, in seconds of the video.");
+	const { subtitleIds: _, skipped, ...made } = await generateCaptions({
+		source: { kind: "timeline" },
+		replace: true,
+		...(start !== null || end !== null ? { range: { start: start ?? 0, end: end ?? Number.MAX_SAFE_INTEGER } } : {}),
+		language: str(args.language),
+		captionStyle: { ...style, font: { ...style.font, size: fontSize } },
+		onProgress: ({ message, progress }) => report({ phase: "transcribing", message, progress }),
+	});
+	return { ok: true, ...made, ...(skipped.length ? { skipped } : {}), ...(corrected ? { fontSizeCorrected: corrected } : {}) };
+}
+
+async function captionsOfAClip(clipId: string, args: Record<string, unknown>, report: Report) {
+	const store = await getStore();
 	const s = store.getState();
 	const clip = s.project.timeline.tracks
 		.flatMap((t) => t.clips)
@@ -324,7 +365,6 @@ export async function editorCaptionsFromAudio(
 	});
 	const { transcribeMediaUrl } = await import("@/lib/transcript/browser");
 	const { transcribeStatusMessage } = await import("@/lib/transcript/status");
-	const base = clip.startTime;
 	const mediaUrl = URL.createObjectURL(blob);
 	const mediaType = blob.type.startsWith("audio/") ? "audio" : "video";
 	let cueCount = 0;
@@ -348,12 +388,11 @@ export async function editorCaptionsFromAudio(
 	};
 	const placeWords = async (list: WordTiming[]) => {
 		if (list.length === 0) return;
-		if (!trackId) trackId = await addTrackAndGet(store, "captions");
 		const built = buildSubtitlesFromWords(list, captionStyle());
 		const { translateSubtitles } = await import("../caption-translate");
 		const subs = await translateSubtitles(built, language);
 		cueCount += subs.length;
-		await store.getState().addSubtitles(subs as never);
+		({ trackId } = await addOnRow(store, subs, async () => ({ trackId: trackId || (await addTrackAndGet(store, "captions")) })));
 	};
 	// Words placed so far, by text and start. A chunk's words up to its
 	// `settledUntil` stay as they are; later ones may still be replaced by the
@@ -368,7 +407,7 @@ export async function editorCaptionsFromAudio(
 			placedWords.add(`${w.text}|${w.start}`);
 			placedThrough = Math.max(placedThrough, w.end);
 		}
-		await placeWords(fresh.map((w) => ({ text: w.text, start: base + w.start, end: base + w.end })));
+		await placeWords(wordsAsPlayed(clip, fresh));
 	};
 	type CaptionsAnswer = { ok: true; trackId: string; count: number; wordCount: number; ranOn?: string } & typeof corrected;
 	// This device: Whisper in this tab, words placed as each chunk settles.
@@ -476,15 +515,7 @@ export async function editorCaptionsFromAudio(
 			})),
 		);
 		// Chunks this tab finished before it failed are on the track already.
-		await placeWords(
-			words
-				.filter((w) => w.start >= placedThrough)
-				.map((w) => ({
-					text: w.text,
-					start: base + w.start,
-					end: base + w.end,
-				})),
-		);
+		await placeNew(words.filter((w) => w.start >= placedThrough), Number.POSITIVE_INFINITY);
 		if (words.length === 0) throw err;
 		report({ phase: "done", message: "Cloud · Captions added", progress: 100 });
 		return {

@@ -486,6 +486,47 @@ test("redoing clip adds puts each clip back under its own id, and edits recorded
 	assert.deepEqual(added().map((c) => c.id), after.map((c) => c.id));
 });
 
+test("one undo takes back every effect, transition and caption a step added, and a redo brings them back under their ids", async () => {
+	// Their undo named "the last added", so a step that added four effects lost the newest one and kept three.
+	const project = makeProject();
+	const history = new ActionHistory();
+	const executor = new ActionExecutor(history);
+	const [track] = project.timeline.tracks;
+	const now = () => ({
+		effects: project.timeline.tracks[0].clips.map((c) => c.effects.map((e) => e.id)),
+		transitions: (project.timeline.tracks[0].transitions ?? []).map((t) => t.id),
+		subtitles: project.timeline.subtitles.map((s) => s.id),
+	});
+	(track as { transitions: unknown[] }).transitions = [];
+	const before = now();
+
+	history.beginGroup("Several at once");
+	for (const effectType of ["blur", "saturation"]) assert.ok((await executor.execute(action("effect/add", { clipId: "a", effectType, params: {} }), project)).success);
+	// As the store does it: the preview made the effect and its id.
+	for (const id of ["fx-1", "fx-2"]) {
+		const projectBefore = structuredClone(project);
+		const effect = { id, type: "grain", params: {}, enabled: true };
+		project.timeline.tracks[0].clips[1].effects.push(effect as never);
+		executor.recordApplied(action("effect/add", { clipId: "b", effectType: "grain", effect }), projectBefore, id);
+	}
+	for (const [clipAId, clipBId] of [["a", "b"], ["b", "c"]]) {
+		const made = await executor.execute(action("transition/add", { clipAId, clipBId, transitionType: "crossfade", duration: 1 }), project);
+		assert.ok(made.success, made.error?.message);
+	}
+	for (const startTime of [0, 2]) assert.ok((await executor.execute(action("subtitle/add", { text: "Hello", startTime, endTime: startTime + 1 }), project)).success);
+	history.endGroup();
+	const after = now();
+	assert.deepEqual([after.effects.map((ids) => ids.length), after.transitions.length, after.subtitles.length], [[2, 2, 0], 2, 2]);
+
+	// Twice, because a second walk is where a new id shows.
+	for (let walk = 0; walk < 2; walk++) {
+		assert.ok((await executor.undo(project)).success);
+		assert.deepEqual(now(), before);
+		assert.ok((await executor.redo(project)).success);
+		assert.deepEqual(now(), after);
+	}
+});
+
 test("clips added in one tick get distinct ids", async () => {
 	// `clip/add`'s inverse is `clip/remove` with LAST_ADDED, so it resolves the
 	// clip to delete by id. Ids built from `Date.now()` alone collided whenever

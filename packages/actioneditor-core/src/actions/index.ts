@@ -2,6 +2,7 @@ export { ActionValidator } from "./action-validator";
 export { ActionExecutor } from "./action-executor";
 export {
   ActionHistory,
+  historyTime,
   type HistoryEntry,
   type ActionGroup,
   type HistorySnapshot,

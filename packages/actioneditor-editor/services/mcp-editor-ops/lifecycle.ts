@@ -20,6 +20,7 @@ import {
 	noteSessionProjectReady,
 	sessionHasEdits,
 } from "../editor-session-realm";
+import { svgScaleShare } from "./graphics";
 import { str } from "../mcp-arg-coercion";
 import { clipLineageDetail } from "../mcp-export-ops";
 import { MCP_ADDABLE_TRACK_TYPE_IDS } from "@/packages/actioneditor-core/src/types/track-types";
@@ -382,6 +383,8 @@ export async function editorState() {
 	// Captions/subtitles live in timeline.subtitles (their own model), NOT in
 	// track.clips — attribute each block to its owning captions track so callers
 	// can discover caption ids/trackIds instead of seeing an empty track.
+	// Those of an imported file name no track: they are on the first captions row, as in the timeline (CaptionsLane).
+	const firstCaptions = p.timeline.tracks.find((t) => t.type === "captions")?.id;
 	for (const s of p.timeline.subtitles ?? []) {
 		const sub = s as {
 			id?: string;
@@ -391,7 +394,7 @@ export async function editorState() {
 			text?: string;
 		};
 		const start = sub.startTime ?? 0;
-		add(sub.trackId, {
+		add(sub.trackId || firstCaptions, {
 			id: sub.id ?? "",
 			kind: "caption",
 			start,
@@ -658,6 +661,7 @@ export async function editorGetClip(args: Record<string, unknown>) {
 				startTime: c.startTime,
 				duration: c.duration,
 				transform: c.transform,
+				...(kind === "svg" ? { scale: svgScaleShare(store, clipId, c.transform) } : {}),
 				entryAnimation:
 					(c as { entryAnimation?: unknown }).entryAnimation ?? null,
 				exitAnimation: (c as { exitAnimation?: unknown }).exitAnimation ?? null,
@@ -669,10 +673,15 @@ export async function editorGetClip(args: Record<string, unknown>) {
 		const c = s.project.timeline.tracks
 			.flatMap((t) => t.clips)
 			.find((cl) => cl.id === clipId);
+		const toNext = s.project.timeline.tracks
+			.flatMap((t) => t.transitions ?? [])
+			.find((one) => one.clipAId === clipId);
 		if (c) {
 			const t = c.transform;
 			detail = {
 				...detail,
+				// As editor_set_transition takes it.
+				...(toNext ? { transitionToNext: { nextClipId: toNext.clipBId, type: toNext.type, duration: toNext.duration } } : {}),
 				startTime: c.startTime,
 				duration: c.duration,
 				mergeKey: (c as { mergeKey?: string }).mergeKey ?? null,
@@ -682,7 +691,13 @@ export async function editorGetClip(args: Record<string, unknown>) {
 				},
 				inPoint: (c as { inPoint?: number }).inPoint ?? 0,
 				outPoint: (c as { outPoint?: number }).outPoint ?? c.duration,
+				// As editor_set_audio and editor_set_speed take them: "quieter" starts from here.
+				volume: c.volume ?? 1,
+				speed: c.speed ?? 1,
+				...(c.reversed ? { reversed: true } : {}),
 				mediaId: (c as { mediaId?: string }).mediaId ?? null,
+				// A picture is trimmed to seconds of the timeline, footage and sound to seconds of the source.
+				mediaType: s.project.mediaLibrary.items.find((m) => m.id === c.mediaId)?.type ?? null,
 				sourceUrl:
 					s.project.mediaLibrary.items.find(
 						(m) => m.id === (c as { mediaId?: string }).mediaId,
@@ -705,6 +720,8 @@ export async function editorGetClip(args: Record<string, unknown>) {
 					},
 					scale: t?.scale ?? { x: 1, y: 1 },
 					rotation: t?.rotation ?? 0,
+					// As editor_set_crop takes it. Without one the whole frame is shown.
+					...(t?.crop ? { crop: t.crop } : {}),
 					opacity: t?.opacity ?? 1,
 					anchor: t?.anchor ?? { x: 0.5, y: 0.5 },
 					fitMode: t?.fitMode ?? null,

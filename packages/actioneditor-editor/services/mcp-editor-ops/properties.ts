@@ -10,6 +10,7 @@ import type {
 } from "@actioneditor/core";
 import { svgAnimationPresetRegistry } from "@actioneditor/core";
 import {
+	clampPictureFade,
 	isEntryKeyframe,
 	isExitKeyframe,
 	MEDIA_TRANSITIONS,
@@ -23,7 +24,8 @@ import {
 	listTransitions,
 	type TransitionId,
 } from "@actioneditor/core";
-import { applyTransition } from "../../bridges/transition-bridge";
+import { applyTransition, applyTransitionRemoval } from "../../bridges/transition-bridge";
+import { commitPendingClipHistory } from "../../stores/project-store";
 import {
 	clamp01,
 	num,
@@ -252,7 +254,9 @@ export async function editorSetProps(args: Record<string, unknown>) {
 					}
 				: {}),
 		};
-		store.getState().updateClipEmphasisAnimation(clipId, emphasis);
+		// Where there is none, "none" is no change, and no step to undo.
+		const there = clip.emphasisAnimation && clip.emphasisAnimation.type !== "none";
+		if (there || emphasis.type !== "none") store.getState().updateClipEmphasisAnimation(clipId, emphasis);
 		applied.push("emphasis");
 	}
 
@@ -268,6 +272,8 @@ export async function editorSetProps(args: Record<string, unknown>) {
 		applied.some((a) => a === "transform" || a.startsWith("pipPreset:"))
 			? mediaBoxOf(store, clipId)
 			: undefined;
+	// Left open, it was closed after the next edit of the same undo step and took that edit's work for its own.
+	commitPendingClipHistory();
 	return { ok: true, clipId, applied, ...(ignored.length > 0 ? { ignored } : {}), ...(box ? { box } : {}) };
 }
 
@@ -410,7 +416,8 @@ export async function editorSetKeyframes(args: Record<string, unknown>) {
 	const input = Array.isArray(args.keyframes)
 		? (args.keyframes as Array<Record<string, unknown>>)
 		: [];
-	if (input.length === 0) throw new Error("keyframes[] is required");
+	const clear = Array.isArray(args.clear) ? args.clear.map((property) => str(property)).filter(Boolean) : [];
+	if (input.length === 0 && !clear.length) throw new Error("keyframes[] is required");
 	// What the caller's position values are in. Left out, they are written raw,
 	// in the clip's own units, as they always were (toStoredPosition).
 	const units =
@@ -457,11 +464,19 @@ export async function editorSetKeyframes(args: Record<string, unknown>) {
 	// Merge by property so this call replaces only the properties you pass and
 	// preserves any others already set (incl. a prior motion path). Pass
 	// replace:true to overwrite the clip's entire keyframe list instead.
-	const merged =
-		args.replace === true
-			? stored
-			: mergeKeyframesByProperty(readClipKeyframes(store, clipId, kind), stored);
+	const existing = readClipKeyframes(store, clipId, kind);
+	// An entrance or exit is editor_set_transition's, and stays.
+	const kept = existing.filter((k) => !clear.includes(k.property) || isEntryKeyframe(k) || isExitKeyframe(k));
+	if (!stored.length && kept.length === existing.length)
+		throw new Error(`This clip has no keyframes on ${clear.join(", ")} to take off.`);
+	const merged = args.replace === true ? stored : mergeKeyframesByProperty(kept, stored);
 	writeClipKeyframes(store, clipId, kind, merged);
+	if (clear.length) {
+		// With the project's next Look its motion was made anew, and what was taken off came back.
+		const { getClipMotion, markClipMotionCustom } = await import("../../editor/motion/apply-motion");
+		if (![null, "custom"].includes(getClipMotion(clipId) as string | null)) markClipMotionCustom(clipId);
+	}
+	if (!stored.length) return { ok: true, clipId, kind, count: 0, total: merged.length };
 	return {
 		ok: true,
 		clipId,
@@ -617,6 +632,70 @@ function requireCrossClipTransition(v: unknown): TransitionId {
 	);
 }
 
+/**
+ * `entry` and/or `exit` "none": how a clip comes in or goes away is taken off, and the other side stays. A clip that has
+ * nothing there is told of: "removed" would not be true.
+ */
+function takeOffAnimation(store: ProjectStore, clipId: string, kind: ClipKind, entry?: string, exit?: string) {
+	const sides = [entry === "none" && "entry", exit === "none" && "exit"].filter(Boolean).join(" or ");
+	if ((entry && entry !== "none") || (exit && exit !== "none"))
+		throw new Error('Take one side off ("none") and set the other in two calls.');
+	const nothing = () => new Error(`This clip has no ${sides} animation to take off.`);
+	if (kind === "text") {
+		const now = store.getState().getTextClip(clipId)?.animation;
+		const left = { in: entry ? 0 : (now?.inDuration ?? 0), out: exit ? 0 : (now?.outDuration ?? 0) };
+		if (!now || now.preset === "none" || (left.in === now.inDuration && left.out === now.outDuration)) throw nothing();
+		store.getState().applyTextAnimationPreset(clipId, left.in || left.out ? now.preset : "none", left.in, left.out, now.params);
+	} else if (kind === "media") {
+		const clip = store
+			.getState()
+			.project.timeline.tracks.flatMap((t) => t.clips)
+			.find((c) => c.id === clipId);
+		const has = (clip?.keyframes ?? []) as RawKF[];
+		const stay = has.filter((k) => !(entry && isEntryKeyframe(k)) && !(exit && isExitKeyframe(k)));
+		if (stay.length === has.length) throw nothing();
+		store.getState().updateClipKeyframes(clipId, stay as never);
+	} else {
+		const now = store.getState().getSVGClip(clipId);
+		if (!(entry && now?.entryAnimation) && !(exit && now?.exitAnimation)) throw nothing();
+		store.getState().updateSVGClip(clipId, { ...(entry ? { entryAnimation: undefined } : {}), ...(exit ? { exitAnimation: undefined } : {}) });
+	}
+	return { ok: true, clipId, kind, entry: entry ?? null, exit: exit ?? null };
+}
+
+/** `entry` and/or `exit` "same": how a clip comes in or goes away stays as it is, and takes `seconds`. */
+function retimeAnimation(store: ProjectStore, clipId: string, kind: ClipKind, entry: string | undefined, exit: string | undefined, seconds: number, clipSeconds: number) {
+	if ((entry && entry !== "same") || (exit && exit !== "same")) throw new Error('Keep one side ("same") and set the other in two calls.');
+	if (!(seconds > 0)) throw new Error('"same" keeps the animation and changes how long it takes: give duration in seconds.');
+	const sides = [entry && "entry", exit && "exit"].filter(Boolean).join(" or ");
+	const nothing = () => new Error(`This clip has no ${sides} animation to keep.`);
+	const takes = kind === "text" ? seconds : clampPictureFade(seconds, clipSeconds);
+	if (kind === "text") {
+		const now = store.getState().getTextClip(clipId)?.animation;
+		if (!now || now.preset === "none" || !((entry && now.inDuration > 0) || (exit && now.outDuration > 0))) throw nothing();
+		const [comes, leaves] = [entry && now.inDuration > 0 ? takes : now.inDuration, exit && now.outDuration > 0 ? takes : now.outDuration];
+		store.getState().applyTextAnimationPreset(clipId, now.preset, comes, leaves, now.params);
+	} else if (kind === "media") {
+		const clip = store
+			.getState()
+			.project.timeline.tracks.flatMap((t) => t.clips)
+			.find((c) => c.id === clipId);
+		const has = (clip?.keyframes ?? []) as RawKF[];
+		const [comes, leaves] = [entry ? has.filter(isEntryKeyframe) : [], exit ? has.filter(isExitKeyframe) : []];
+		if (!comes.length && !leaves.length) throw nothing();
+		const [last, first] = [Math.max(0, ...comes.map((k) => k.time)), Math.min(clipSeconds, ...leaves.map((k) => k.time))];
+		const at = (k: RawKF) =>
+			comes.includes(k) ? (last > 0 ? (k.time / last) * takes : k.time) : leaves.includes(k) && first < clipSeconds ? clipSeconds - ((clipSeconds - k.time) / (clipSeconds - first)) * takes : k.time;
+		store.getState().updateClipKeyframes(clipId, has.map((k) => ({ ...k, time: at(k) })) as never);
+	} else {
+		const now = store.getState().getSVGClip(clipId);
+		const [comes, leaves] = [entry && now?.entryAnimation, exit && now?.exitAnimation];
+		if (!comes && !leaves) throw nothing();
+		store.getState().updateSVGClip(clipId, { ...(comes ? { entryAnimation: { ...comes, duration: takes } } : {}), ...(leaves ? { exitAnimation: { ...leaves, duration: takes } } : {}) });
+	}
+	return { ok: true, clipId, kind, entry: entry ?? null, exit: exit ?? null, duration: takes };
+}
+
 export async function editorSetTransition(args: Record<string, unknown>) {
 	const store = await getStore();
 	const clipId = str(args.clipId);
@@ -638,7 +717,18 @@ export async function editorSetTransition(args: Record<string, unknown>) {
 			throw new Error(
 				"nextClipId must be a media clip on the same track as clipId. Entry/exit presets for text and graphics do not take nextClipId.",
 			);
-		const type = requireCrossClipTransition(
+		const there = store
+			.getState()
+			.project.timeline.tracks.flatMap((t) => t.transitions ?? [])
+			.find((t) => t.clipAId === clipId && t.clipBId === nextClipId);
+		if ((args.type === "none" || args.type === "same") && !there) throw new Error("There is no transition between these two clips.");
+		if (args.type === "none" && there) {
+			const removed = await applyTransitionRemoval(there.id);
+			if (!removed.success) throw new Error(removed.error ?? "Could not remove the transition");
+			return { ok: true, clipId, nextClipId, kind: "cross-clip", type: "none", was: there.type };
+		}
+		const kept = args.type === "same" ? there : undefined;
+		const type = kept?.type ?? requireCrossClipTransition(
 			args.type ?? args.entry ?? "crossfade",
 		);
 		// A plugin's transition starts from its own defaults, as it does when
@@ -648,6 +738,8 @@ export async function editorSetTransition(args: Record<string, unknown>) {
 			type,
 			args.params,
 		);
+		// "same" keeps its direction and its other settings as well.
+		for (const [key, value] of Object.entries(kept?.params ?? {})) if ((args.params as Record<string, unknown> | undefined)?.[key] === undefined) params[key] = value;
 		if (args.direction !== undefined)
 			params.direction = requireOneOf(
 				args.direction,
@@ -661,7 +753,7 @@ export async function editorSetTransition(args: Record<string, unknown>) {
 			clipA,
 			clipB,
 			type,
-			num(args.duration, 1),
+			num(args.duration, kept?.duration ?? 1),
 			Object.keys(params).length > 0 ? params : undefined,
 		);
 		if (!result.success)
@@ -674,8 +766,8 @@ export async function editorSetTransition(args: Record<string, unknown>) {
 			type,
 			transitionId: result.transitionId ?? null,
 			duration: result.maxDuration
-				? Math.min(num(args.duration, 1), result.maxDuration)
-				: num(args.duration, 1),
+				? Math.min(num(args.duration, kept?.duration ?? 1), result.maxDuration)
+				: num(args.duration, kept?.duration ?? 1),
 			warning: result.warning ?? null,
 			...(ignoredParams.length > 0 ? { ignoredParams } : {}),
 		};
@@ -683,6 +775,8 @@ export async function editorSetTransition(args: Record<string, unknown>) {
 	const entry = typeof args.entry === "string" ? args.entry : undefined;
 	const exit = typeof args.exit === "string" ? args.exit : undefined;
 	if (!entry && !exit) throw new Error("Provide entry and/or exit preset");
+	if (entry === "none" || exit === "none") return takeOffAnimation(store, clipId, kind, entry, exit);
+	if (entry === "same" || exit === "same") return retimeAnimation(store, clipId, kind, entry, exit, num(args.duration, 0), timing.duration);
 
 	if (kind === "text") {
 		// Text uses the native text-animation system (entrance preset + optional out).

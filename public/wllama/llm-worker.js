@@ -14,8 +14,10 @@
  *     { type: 'complete', messages, options, images? }
  *       options.schema: a JSON Schema llama.cpp compiles to a grammar, so the
  *       reply is valid JSON of that shape. options.thinking: let a Qwen 3.x
- *       model reason first (off by default). images: encoded picture bytes
- *       (JPEG/PNG ArrayBuffers) that go in front of the last user message.
+ *       model reason first (off by default). options.beginning: what the last
+ *       user message begins with, and later ones do too (readBeginning).
+ *       images: encoded picture bytes (JPEG/PNG ArrayBuffers) that go in front
+ *       of the last user message.
  *     { type: 'dispose' }
  *     { type: 'end' }
  *       Stop the model's program at once, whatever it is doing: this worker is let go of next.
@@ -175,6 +177,7 @@ async function load(data) {
 		if (verb === "signal.abort" && args?.[0] === "abort") ended = `the model's program ended: ${args[1] || "no reason given"}`;
 	});
 	usage = { start: heapBytes(), step: 0, answered: false };
+	begun = "";
 }
 
 // An engine that fills up
@@ -236,6 +239,36 @@ async function answer(request) {
 		if (engineBroke(err)) ended ??= `the model's program broke: ${err?.message || err}`;
 		throw err;
 	}
+}
+
+/** The beginning this copy of the model has read on its own. */
+let begun = "";
+
+/**
+ * Read on its own, once, what a question begins with and later ones do too.
+ *
+ * In a model with recurrent layers (Qwen 3.5) or a sliding window (Gemma) llama.cpp can go back only
+ * to where it noted the state: 128 tokens and 4 before the end of each prompt. A question that went
+ * another way before that was read from its first word: behind a list of 60 tools, with one clip
+ * changed on the timeline, 1,390 tokens in 21 s. After this it is 440 in 7 (Mac M2 Pro, 2026-12-30).
+ */
+async function readBeginning(request, beginning) {
+	const before = request.messages.slice(0, -1);
+	const last = request.messages[before.length];
+	if (typeof beginning !== "string" || !beginning || typeof last?.content !== "string" || !last.content.startsWith(beginning)) return;
+	const key = JSON.stringify([before, beginning]);
+	// A model that is loaded again for this question (nearlyFull) knows nothing any more.
+	if (begun === key && !nearlyFull()) return;
+	const { response_format: _format, ...rest } = request;
+	try {
+		await answer({ ...rest, messages: [...before, { ...last, content: beginning }], max_tokens: 1 });
+	} catch (err) {
+		// What else is wrong the question itself says.
+		if (ended) throw err;
+	}
+	// Stopped while it was read: the next question reads it.
+	request.abortSignal.throwIfAborted();
+	begun = key;
 }
 
 /** Whether wllama's OPFS cache holds a valid copy of the model (and its projector). */
@@ -449,6 +482,7 @@ async function handleComplete(data) {
 	// wllama checks abortSignal between result chunks; the backend's "abort"
 	// message (a cancel from the work list, the chat's Stop) trips it.
 	request.abortSignal = signalThatTells(aborts.get(data.requestId).signal, data.requestId, request.max_tokens + SPARE_STEPS);
+	await readBeginning(request, options?.beginning);
 	const response = await answer(request);
 
 	// wllama's getResponse() returns its initial `null` when the result queue

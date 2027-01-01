@@ -569,10 +569,12 @@ test("captioning a clip is one undo press, not one per cue", () => {
 		"a caption pass still adds cues one at a time",
 	);
 	assert.equal(
-		(ops.match(/addSubtitles\(subs as never\)/g) ?? []).length,
+		(ops.match(/addSubtitles\(subs as never\)/g) ?? []).length + (ops.match(/await addOnRow\(store, \w+,/g) ?? []).length,
 		4,
 		"all four caption paths (from words, from audio, from a Sources transcript, from a voiceover) batch",
 	);
+	const onRow = ops.slice(ops.indexOf("async function addOnRow"), ops.indexOf("export function buildSubtitlesFromWords"));
+	assert.match(onRow, /beginGroup\([\s\S]*addSubtitles\([\s\S]*finally \{\s*actionHistory\.endGroup\(\)/, "the captions and their new row are one step");
 });
 
 test("a batch built out of smaller batches is still one step", () => {

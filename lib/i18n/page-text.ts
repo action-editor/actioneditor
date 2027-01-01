@@ -81,6 +81,9 @@ export function browserAiText(key: string, values?: Record<string, string | numb
 	return pageText("browserAi", key, values);
 }
 
+/** The same in every language the app is shown in: a saved chat may be in another one than the page is now. */
+export const browserAiTexts = LOCALES.map((locale) => (key: string, values?: Record<string, string | number>): string => textIn(locale, "browserAi", key, values));
+
 /** A line under libraryText (editor services, stores and bridges: toasts, notices), in the page's language. */
 export function libraryTextText(key: string, values?: Record<string, string | number>): string {
 	return pageText("libraryText", key, values);

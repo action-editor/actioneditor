@@ -49,6 +49,38 @@ import {
  */
 let rippleTailCounter = 0;
 
+/**
+ * Tell the speed engine what is left of a clip that was cut, and of what the new
+ * piece behind the cut plays. It measures a clip's playback against its source
+ * span (a reversed clip plays from the span's end), so every piece that lost
+ * source time gets its new span, and a tail piece plays at the rate of the clip
+ * it was cut from. Each change is recorded on the clip stack: undo puts the old
+ * span back and takes a tail piece's speed away again.
+ */
+function speedOfPieces(head: Clip | undefined, tail: Clip | undefined): void {
+  const speedEngine = getSpeedEngine();
+  const data = head && speedEngine.getClipSpeedData(head.id);
+  if (!head || !data) return;
+  const span = (c: Clip) =>
+    Math.max(0, Math.round((c.outPoint - c.inPoint) * 1e6) / 1e6);
+  beginSpeedSnapshot(head.id);
+  speedEngine.replaceSpeedData(head.id, {
+    ...structuredClone(data),
+    originalDuration: span(head),
+  });
+  if (!tail) return;
+  beginSpeedSnapshot(tail.id);
+  // Ramps and freeze frames are placed in the source of the whole
+  // clip; they stay with the head.
+  speedEngine.replaceSpeedData(tail.id, {
+    ...structuredClone(data),
+    clipId: tail.id,
+    keyframes: [],
+    freezeFrames: [],
+    originalDuration: span(tail),
+  });
+}
+
 export function createClipsSlice({
   set,
   get,
@@ -388,18 +420,34 @@ export function createClipsSlice({
       return result;
     },
     splitClip: async (clipId: string, time: number) => {
-      const { project, actionExecutor } = get();
+      // Edits still inside the debounce window belong to the step before this one.
+      commitPendingClipHistory();
+      const { project, actionExecutor, actionHistory } = get();
+      const row = () =>
+        get().project.timeline.tracks.find((t) => t.clips.some((c) => c.id === clipId))?.clips ?? [];
+      const before = new Set(row().map((c) => c.id));
+      const retimed = getSpeedEngine().getClipSpeedData(clipId) !== undefined;
       const action: Action = {
         type: "clip/split",
         id: uuidv4(),
         timestamp: Date.now(),
         params: { clipId, time },
       };
-      const result = await actionExecutor.execute(action, project);
-      if (result.success) {
-        commitProject(project);
+      if (retimed) actionHistory.beginGroup("Split clip");
+      try {
+        const result = await actionExecutor.execute(action, project);
+        if (result.success) {
+          commitProject(project);
+          const pieces = row();
+          speedOfPieces(
+            pieces.find((c) => c.id === clipId),
+            pieces.find((c) => !before.has(c.id)),
+          );
+        }
+        return result;
+      } finally {
+        if (retimed) actionHistory.endGroup();
       }
-      return result;
     },
     rippleDeleteClip: async (clipId: string) => {
       commitPendingClipHistory();
@@ -562,39 +610,14 @@ export function createClipsSlice({
           // background gets its own action below, inside this group.
           set({ project: { ...project, modifiedAt: Date.now() } });
 
-          // The speed engine measures a clip's playback against its source
-          // span (a reversed clip plays from the span's end), so every piece
-          // that lost source time gets its new span, and a tail piece plays
-          // at the rate of the clip it was cut from. Each change is recorded
-          // on the clip stack: undo puts the old span back and takes a tail
-          // piece's speed away again.
-          const speedEngine = getSpeedEngine();
           const pieces = new Map(
             plan.tracks.flatMap((t) => t.clips).map((c) => [c.id, c]),
           );
-          const span = (c: Clip) =>
-            Math.max(0, Math.round((c.outPoint - c.inPoint) * 1e6) / 1e6);
           for (const piece of plan.cut) {
-            const data = speedEngine.getClipSpeedData(piece.clipId);
-            const head = pieces.get(piece.clipId);
-            if (!data || !head) continue;
-            beginSpeedSnapshot(head.id);
-            speedEngine.replaceSpeedData(head.id, {
-              ...structuredClone(data),
-              originalDuration: span(head),
-            });
-            const tail = piece.newClipId ? pieces.get(piece.newClipId) : undefined;
-            if (!tail) continue;
-            beginSpeedSnapshot(tail.id);
-            // Ramps and freeze frames are placed in the source of the whole
-            // clip; they stay with the head.
-            speedEngine.replaceSpeedData(tail.id, {
-              ...structuredClone(data),
-              clipId: tail.id,
-              keyframes: [],
-              freezeFrames: [],
-              originalDuration: span(tail),
-            });
+            speedOfPieces(
+              pieces.get(piece.clipId),
+              piece.newClipId ? pieces.get(piece.newClipId) : undefined,
+            );
           }
         }
 

@@ -100,7 +100,7 @@ export const editorProjectTools: ToolDef[] = [
 	{
 		name: "editor_captions_io",
 		description:
-			"Read, write and edit the caption track as SRT. `export` returns the SRT text for the whole project, which is what to use when the user asks for a transcript or a subtitle file. `import` replaces every cue from SRT text — one undo step, and it creates a captions track if there isn't one. `list` returns the cues with their ids and times so you can address them. `update` edits one cue's wording, timing or styling; `updateGroup` applies the same change to every cue in the same caption block, which is what you want for restyling a whole caption rather than one chunk. `remove` drops one cue, `clear` drops them all. `stylePreset` restyles every cue at once — call `listStylePresets` for the available names. To CREATE captions from scratch use editor_add_captions (you supply the words) or editor_captions_from_audio (transcribes a clip). Returns { ok, op, ... }.",
+			"Read, write and edit the caption track as SRT. `export` returns the SRT text for the whole project, which is what to use when the user asks for a transcript or a subtitle file. `import` replaces every cue from SRT text — one undo step, and it creates a captions track if there isn't one. `list` returns the cues with their ids and times so you can address them. `update` edits one cue's wording, timing or styling; `updateGroup` applies the same change to every cue in the same caption block, which is what you want for restyling a whole caption rather than one chunk. `remove` drops one cue, `clear` drops them all. `retime` takes the captions along after clips were moved, trimmed, copied or played at another speed. `stylePreset` restyles every cue at once — call `listStylePresets` for the available names. To CREATE captions from scratch use editor_add_captions (you supply the words) or editor_captions_from_audio (transcribes a clip). Returns { ok, op, ... }.",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
@@ -113,6 +113,7 @@ export const editorProjectTools: ToolDef[] = [
 						"list",
 						"update",
 						"updateGroup",
+						"retime",
 						"remove",
 						"clear",
 						"stylePreset",
@@ -122,11 +123,22 @@ export const editorProjectTools: ToolDef[] = [
 				srt: { type: "string", description: "import: the SRT file's text." },
 				subtitleId: {
 					type: "string",
-					description: "update/updateGroup/remove: the cue to act on.",
+					description: "update/updateGroup/remove: the cue to act on. updateGroup without it: every caption.",
 				},
 				text: { type: "string", description: "update: replacement wording." },
 				startTime: { type: "number", description: "update: seconds." },
 				endTime: { type: "number", description: "update: seconds." },
+				parts: {
+					type: "array",
+					description:
+						"retime: where each stretch of the video is heard now. The captions of from–to go to start–end, their words in proportion; without start and end they go away. What is in no part stays.",
+					items: {
+						type: "object",
+						properties: { from: { type: "number" }, to: { type: "number" }, start: { type: "number" }, end: { type: "number" } },
+						required: ["from", "to"],
+						additionalProperties: false,
+					},
+				},
 				fontFamily: { type: "string" },
 				fontSize: { type: "number", description: "px." },
 				color: { type: "string" },
@@ -137,6 +149,9 @@ export const editorProjectTools: ToolDef[] = [
 				fontWeight: { type: ["number", "string"] },
 				outlineColor: { type: "string" },
 				outlineWidth: { type: "number", description: "px." },
+				scale: { type: "number", description: "Times the size it has: 1.5 is bigger by half." },
+				position: { type: "string", enum: ["top", "center", "bottom"] },
+				y: { type: "number", description: "Its middle, from 0 at the top of the frame to 1." },
 				preset: {
 					type: "string",
 					description:

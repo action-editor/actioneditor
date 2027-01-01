@@ -67,6 +67,16 @@ export function lastWordEnd(text: string, limit: number): number {
 	return end;
 }
 
+/** The words of a text to search for, lower case. Where the script writes no spaces the dictionary finds them, and without one every two signs are a word. */
+export function searchWords(text: string): string[] {
+	return wordsIn(text).flatMap((word) => {
+		if (!hasUnspaced(word)) return [word];
+		if (splitter) return Array.from(splitter.segment(word)).flatMap((part) => (part.isWordLike ? [part.segment] : []));
+		const signs = word.match(/\P{M}\p{M}*/gu) ?? [];
+		return signs.length < 2 ? signs : signs.slice(1).map((sign, i) => signs[i] + sign);
+	});
+}
+
 /** How many words a person reads. In a script without spaces, two signs count as one. */
 export function wordCount(text: string): number {
 	const letters = text.replace(/[^\p{L}\p{N}\s]+/gu, "");

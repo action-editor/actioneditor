@@ -5,6 +5,8 @@
 
 import { browserAiText } from "../i18n/page-text";
 import { getEditorHost } from "@/packages/editor-host";
+import { onScreenNow } from "./open-video";
+import { wordsMeant } from "./pointed-at";
 import { invokeDirectorServerTool, rawToolResult, runDirectorMcpTool } from "./run-mcp-tool";
 import { detectTranslateRequest, wordsOnTimeline } from "./translate-request";
 import type { DirectorAgentTurn } from "./turn";
@@ -39,9 +41,10 @@ export async function runTranslateTurn(
 	const before = (opts.history ?? []).filter((turn) => turn.role !== "user").at(-1);
 	if (before && POST_TEXT.test(before.text)) return null;
 	const run = await runDirectorMcpTool("editor_state", {}, { detailLimit: 8000 });
-	const there = (run.ok ? rawToolResult(run) : null) as { textClips?: unknown[]; subtitleCount?: number } | null | undefined;
-	const clipIds = wordsOnTimeline(ask.words, { texts: there?.textClips?.length ?? 0, captions: there?.subtitleCount ?? 0 });
-	if (!clipIds) return null;
+	const there = (run.ok ? rawToolResult(run) : null) as { textClips?: unknown[]; subtitleCount?: number; tracks?: Array<{ clips?: Array<{ id: string }> }> } | null | undefined;
+	const named = wordsOnTimeline(ask.words, { texts: there?.textClips?.length ?? 0, captions: there?.subtitleCount ?? 0 });
+	if (!named) return null;
+	const clipIds = getEditorHost().director.accountTools ? wordsMeant(request, named, (there?.tracks ?? []).flatMap(({ clips = [] }) => clips), await onScreenNow()) : named;
 	opts.onStatus?.("Translating…");
 	const args = { clipIds, target: ask.target, ...(ask.source ? { source: ask.source } : {}) };
 	const done = await translateHere(args);

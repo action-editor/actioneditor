@@ -57,6 +57,9 @@ import { BrowserAiStatus } from "../components/browser-ai/BrowserAiStatus";
 import { matchesRoute } from "./createTour";
 import { buildSearchIndex, searchItems, showMeTargets, type SearchableItem } from "./SearchableRegistry";
 import { useTourWords } from "./use-tour-words";
+import { howToFacts } from "./how-to-facts";
+import { useFeatureText } from "../editor/search-registry-text";
+import { aboutTheOpenVideo, videoOpenHere } from "@/lib/ai-director/open-video";
 import { backgroundJobNote, QC_UNCLAIMED_MS, qcSkippedOutcome, readJobPoll } from "@/lib/ai-director/background-jobs";
 import { adoptPolledJobId } from "@/lib/job/poll";
 import { getEditorHost } from "@/packages/editor-host";
@@ -321,6 +324,7 @@ export const TourHub: React.FC = () => {
     [t],
   );
   const tourWords = useTourWords();
+  const featureText = useFeatureText();
   const locale = useLocale();
   const [isOpen, setIsOpen] = useState(false);
   const [tours, setTours] = useState<RegisteredTour[]>([]);
@@ -980,7 +984,8 @@ export const TourHub: React.FC = () => {
 
   useEffect(() => {
     if (!placeLoaded || !isOpen || helpMode !== "do" || mode !== "help") return;
-    if (setupOfferedRef.current || !onAppPage()) return;
+    // An open video is work enough: no pipeline is asked for until a message needs one.
+    if (setupOfferedRef.current || !onAppPage() || videoOpenHere()) return;
     if (workPlace.pipelineCount === 0) {
       setupOfferedRef.current = true;
       void startWizard();
@@ -1098,6 +1103,7 @@ export const TourHub: React.FC = () => {
     ) => {
       const facts = matchHelpFacts(text);
       const factReply = facts[0]?.answer;
+      const help = async (how: boolean) => [helpFactsPromptBlock(facts), how ? await howToFacts(text, tourWords, featureText) : ""].filter(Boolean).join("\n\n");
       const background = text.startsWith("BACKGROUND JOB");
       busyRef.current = true;
       setRunning(true);
@@ -1152,6 +1158,7 @@ export const TourHub: React.FC = () => {
                 history,
                 transcript: taskRef.current,
                 slideDraft: taskRef.current ? slideDraftRef.current : null,
+                help,
                 onStatus,
               }).then((turn) => {
                 const keep = turn.waiting || (turn.backgroundJobs?.length ?? 0) > 0;
@@ -1177,7 +1184,7 @@ export const TourHub: React.FC = () => {
               })
             : await explainDirectorStep({
                 message: text,
-                facts: helpFactsPromptBlock(facts),
+                facts: await help(true),
                 onStatus,
               });
         const fallbackKey = helpMode === "show" ? "walkthroughsBelow" : "couldNotDo";
@@ -1242,7 +1249,7 @@ export const TourHub: React.FC = () => {
         if (next) void helpReplyRef.current(next);
       }
     },
-    [pushMessage, updateMessage, speakReplies, speech, helpMode, messages, workPlace.pipelineId, workPlace.pipelineName, workPlace.groupId, workPlace.groupName, guestPipeline, routeFilteredTours, watchJob, t, canned, tourWords],
+    [pushMessage, updateMessage, speakReplies, speech, helpMode, messages, workPlace.pipelineId, workPlace.pipelineName, workPlace.groupId, workPlace.groupName, guestPipeline, routeFilteredTours, watchJob, t, canned, tourWords, featureText],
   );
   helpReplyRef.current = helpReply;
 
@@ -1285,23 +1292,20 @@ export const TourHub: React.FC = () => {
       // offer, so every message goes to the Director and its guest tools
       // (lib/ai-director/guest-tools.ts).
       const noPipelines = !getEditorHost().libraries.account;
+      // An edit of the open video, or a question about it, needs none either.
+      const needsPipeline = helpMode === "do" && !looking && !noPipelines && !aboutTheOpenVideo(text);
       if (helpMode === "do" && !looking && !noPipelines && wantsTemplateGroups(text) && workPlace.pipelineId) {
         pushMessage(bubble);
         offerGroups(text);
         return;
       }
-      if (helpMode === "do" && !looking && !noPipelines && !workPlace.pipelineId && placeLoaded && workPlace.pipelineCount > 0) {
+      if (needsPipeline && !workPlace.pipelineId && placeLoaded && workPlace.pipelineCount > 0) {
         pushMessage(bubble);
         offerPipelines();
         return;
       }
       const wantsNewPipeline = /\b(new|another|create|set ?up)\b/i.test(text) && /\bpipeline\b/i.test(text);
-      if (
-        helpMode === "do" &&
-        !looking &&
-        !noPipelines &&
-        (wantsNewPipeline || (placeLoaded && workPlace.pipelineCount === 0))
-      ) {
+      if (needsPipeline && (wantsNewPipeline || (placeLoaded && workPlace.pipelineCount === 0))) {
         pushMessage(bubble);
         await startWizard();
         return;

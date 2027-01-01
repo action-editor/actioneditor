@@ -102,6 +102,23 @@
 	"clipPlaces": {
 		"missing": "Conto só {kind, select, title {{count, plural, one {# título} other {# títulos}}} picture {{count, plural, one {# imagem} other {# imagens}}} video {{count, plural, one {# vídeo} other {# vídeos}}} other {{count, plural, one {# clipe} other {# clipes}}}} na linha do tempo. Diga de novo com o número certo."
 	},
+	"director": {
+		"done": "Pronto.",
+		"failed": "Isso não funcionou. Diga de novo com outras palavras, ou uma coisa de cada vez.",
+		"nothingWaiting": "Não há nenhum vídeo pronto esperando para sair aqui. Primeiro crie um: toque em Gerar no pipeline. Depois ele aparece em Publicar, onde você escolhe as contas e o horário e o aprova.",
+		"whichSeconds": "De qual segundo a qual segundo? O vídeo tem {length} s.",
+		"welcome": "Tudo bem. Se algo ainda precisar ficar diferente, diga como deve ficar.",
+		"whatICan": "Eu altero o vídeo que está aberto aqui. Por exemplo, diga: “Corte os primeiros 3 segundos”, “Aumente o título”, “Deixe o segundo clipe mais lento”, “Adicione legendas” ou “Deixe o vídeo em preto e branco”. Você pode desfazer cada alteração.",
+		"gap": "Em {times} agora não há nenhum clipe. Diga “feche o buraco” para tirar esse tempo do vídeo.",
+		"noGap": "Não há nenhum buraco entre os clipes.",
+		"silences": "Ainda não consigo cortar os silêncios. Selecione o clipe, abra “Cortar silêncios automaticamente” nas configurações dele e toque em “Analisar”. Depois corte o que for encontrado.",
+		"oneSound": "Só consigo silenciar todo o som de um clipe, não uma voz ou um ruído dele. Diga qual clipe, ou de qual segundo a qual segundo ele deve ficar sem som.",
+		"noSuchSound": "A biblioteca integrada não tem um som assim. Ela tem whooshes, impactos, cliques, sininhos, bipes, pops, glitches, risers e lasers. Você também pode adicionar um arquivo de som seu.",
+		"noCaptions": "Ainda não há legendas aí. Diga “adicione legendas” e escreverei o que é dito no vídeo.",
+		"noTitleThen": "Nenhum título aparece nesse momento.",
+		"titleAround": "Esse título aparece antes e depois desse momento, e não consigo cortar um título em dois. Diga se ele deve terminar em {start} s ou começar em {end} s.",
+		"inThePicture": "Isso faz parte da própria imagem e não consigo removê-lo. Posso recortar o clipe para que fique fora do quadro ou cobri-lo com uma forma: diga qual das duas opções e onde está."
+	},
 	"look": {
 		"lookedAt": "Olhei o vídeo em {times}.",
 		"failed": "Não consegui olhar o vídeo: {reason}"

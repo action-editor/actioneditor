@@ -505,16 +505,16 @@ const typeSchema = (setTransition.inputSchema.properties as Record<string, Recor
 const [builtInBranch, pluginBranch] = typeSchema.anyOf as [{ enum: string[] }, { pattern: string; maxLength: number }];
 
 test("editor_set_transition's schema lists the built-ins as it did and lets an owner/name id through", () => {
-	// The list of built-ins, byte for byte what the schema has always sent.
+	// The list of built-ins as the schema has always sent it, then "none", which takes a cut's transition off, and "same", which keeps it.
 	assert.equal(
 		JSON.stringify(builtInBranch.enum),
-		'["crossfade","dipToBlack","dipToWhite","wipe","slide","zoom","push"]',
+		'["crossfade","dipToBlack","dipToWhite","wipe","slide","zoom","push","none","same"]',
 	);
-	assert.deepEqual(builtInBranch.enum, BUILT_INS, "and the registry's built-ins, in its order");
+	assert.deepEqual(builtInBranch.enum, [...BUILT_INS, "none", "same"], "and the registry's built-ins, in its order");
 	assert.equal(typeSchema.default, "crossfade");
 
 	const call = (type: unknown) => validateToolArgs(setTransition, { clipId: "a", nextClipId: "b", type });
-	for (const id of [...BUILT_INS, "acme/glitch", "a1/b-2"]) {
+	for (const id of [...BUILT_INS, "none", "same", "acme/glitch", "a1/b-2"]) {
 		const result = call(id);
 		assert.ok(result.ok, `${id}: ${JSON.stringify(result)}`);
 		assert.equal(result.args.type, id, "sent on as it was given");

@@ -174,8 +174,8 @@ test("a guest's media_understand has every tab mode and the scene timeline; the 
 	// The guest chat has no workspace: a question goes to the Director, not the pipeline wizard.
 	const hub = read("packages/actioneditor-editor/tour/TourHub.tsx");
 	assert.match(hub, /const noPipelines = !getEditorHost\(\)\.libraries\.account;/);
-	assert.match(hub, /helpMode === "do" &&\s*!looking &&\s*!noPipelines &&\s*\(wantsNewPipeline \|\| \(placeLoaded && workPlace\.pipelineCount === 0\)\)/);
-	assert.match(hub, /!looking && !noPipelines && !workPlace\.pipelineId && placeLoaded && workPlace\.pipelineCount > 0/);
+	assert.match(hub, /const needsPipeline = helpMode === "do" && !looking && !noPipelines && [\s\S]*?if \(needsPipeline && \(wantsNewPipeline \|\| \(placeLoaded && workPlace\.pipelineCount === 0\)\)\)/);
+	assert.match(hub, /if \(needsPipeline && !workPlace\.pipelineId && placeLoaded && workPlace\.pipelineCount > 0\)/);
 	// The tab timeline takes the same args as the box's.
 	assert.match(read("packages/actioneditor-editor/services/browser-clip-timeline.ts"), /times: args\.times,\s*everySec: args\.everySec,\s*windows: args\.windows,/);
 	assert.match(read("packages/actioneditor-editor/services/browser-understand.ts"), /if \(args\.clipTimeline === true\) \{/);

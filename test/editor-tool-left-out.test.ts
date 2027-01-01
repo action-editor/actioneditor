@@ -123,6 +123,22 @@ test("a crop keeps the edges and the fill a call does not name; a first one star
 	await assert.rejects(tools.editorSetCrop({ clipId: "media", x: 0.6 }), /x\+width=1\.100/);
 });
 
+test("a crop to a shape, without an edge, is cut from the middle of the source", async () => {
+	const media = (await clips())[4];
+	const crop = () => (media.get()?.transform as { crop?: unknown }).crop;
+	await assert.rejects(tools.editorSetCrop({ clipId: "media", ratio: "1:1" }), /size of this clip's source is not known/);
+	const { project } = s();
+	useProjectStore.setState({ project: { ...project, mediaLibrary: { ...project.mediaLibrary, items: [{ id: "file", name: "talk.mp4", type: "video", metadata: { width: 1920, height: 1080 } } as never] } } });
+	await tools.editorSetCrop({ clipId: "media", ratio: "1:1" });
+	assert.deepEqual(crop(), { x: 0.21875, y: 0, width: 0.5625, height: 1 });
+	await tools.editorSetCrop({ clipId: "media", ratio: "4:3" });
+	assert.deepEqual(crop(), { x: 0.125, y: 0, width: 0.75, height: 1 });
+	// An edge beside it says more than the shape does.
+	await tools.editorSetCrop({ clipId: "media", ratio: "1:1", width: 0.5 });
+	assert.deepEqual(crop(), { x: 0.125, y: 0, width: 0.5, height: 1 });
+	await assert.rejects(tools.editorSetCrop({ clipId: "media", ratio: "2:1" }), /ratio must be one of/);
+});
+
 /** What is drawn of a shape: its fill and its outline, null for none. Read from the clip, and from what a save keeps of it. */
 function drawn(clipId: string) {
 	const saved = (s().project as unknown as { _shotstack: { shapeClipData: Record<string, never> } })._shotstack.shapeClipData[clipId];
@@ -133,6 +149,42 @@ function drawn(clipId: string) {
 	});
 }
 const both = (what: string) => [what, what];
+
+test("a sound that cannot be done as a whole stays as it was", async () => {
+	await clips();
+	const voices = await lane("video");
+	const media = () => s().project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.id === "media");
+	const { project } = s();
+	const voice = { ...media(), id: "voice", mediaId: "said", trackId: voices };
+	useProjectStore.setState({
+		project: {
+			...project,
+			mediaLibrary: { ...project.mediaLibrary, items: [{ id: "said", blob: new Blob(["said"]) } as never] },
+			timeline: { ...project.timeline, tracks: project.timeline.tracks.map((t) => (t.id === voices ? { ...t, clips: [voice as never] } : t)) },
+		},
+	});
+	let loud = 0;
+	const had = (globalThis as { AudioContext?: unknown }).AudioContext;
+	(globalThis as { AudioContext?: unknown }).AudioContext = class {
+		decodeAudioData = async () => ({ sampleRate: 8000, length: 40000, numberOfChannels: 1, getChannelData: () => new Float32Array(40000).fill(loud) });
+	};
+	try {
+		await tools.editorSetAudio({ clipId: "media", effects: [{ type: "reverb" }] });
+		const before = JSON.stringify(media());
+		// "Music is too loud when they talk" came with both. It was told as failed, and the music was twice as loud (2026-12-31).
+		await assert.rejects(tools.editorSetAudio({ clipId: "media", volume: 2, ducking: { sourceTrackId: voices } }), /No audio above the detection threshold/);
+		await assert.rejects(tools.editorSetAudio({ clipId: "media", volume: 2, pan: 1, effects: [{ type: "no such" }] }), /effects/);
+		await assert.rejects(tools.editorSetAudio({ clipId: "media", volume: 2, volumeAutomation: [{ time: 1 }] }), /volumeAutomation/);
+		await assert.rejects(tools.editorSetAudio({ clipId: "media", volume: 2, pan: "left" }), /pan/);
+		assert.equal(JSON.stringify(media()), before);
+		loud = 0.5;
+		const done = await tools.editorSetAudio({ clipId: "media", volume: 0.8, ducking: { sourceTrackId: voices } });
+		assert.deepEqual([done.applied, done.volume, done.effects.map(({ type }) => type)], [["volume", "ducking"], 0.8, ["reverb", "ducking"]]);
+		assert.ok(done.automationPointCount > 0);
+	} finally {
+		(globalThis as { AudioContext?: unknown }).AudioContext = had;
+	}
+});
 
 test("a shape an AI app adds has an outline only when it asks for one", async () => {
 	const add = async (args: Record<string, unknown>) => ((await tools.editorAddShape({ shape: "rectangle", ...args })) as { clipId: string }).clipId;

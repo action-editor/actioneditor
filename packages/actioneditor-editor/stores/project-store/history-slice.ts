@@ -76,6 +76,7 @@ import {
   engineHistory,
   startEngineHistory,
   wireHistory,
+  setSpeedSnapshotSuppressed,
 } from "./clip-history";
 import { adoptPhotoProjectsFromEngine } from "./photo-helpers";
 import {
@@ -132,6 +133,24 @@ function nextHistoryGroup(
   const actionTop = actionHistory.peekRedo();
   const entry = shouldRedoClipEntry(clipTop, actionTop) ? clipTop : actionTop;
   return entry?.groupId ?? null;
+}
+
+/**
+ * When the clip stack's next entry was recorded, if it belongs to the group that the
+ * action stack is about to undo or redo. The two take turns then, by time: a clip's
+ * snapshot is the whole clip, so an effect added before it has to go after it.
+ */
+function otherHalf(
+  get: () => ProjectState,
+  direction: "undo" | "redo",
+): number | undefined {
+  const { actionHistory, clipUndoStack, clipRedoStack } = get();
+  const [clips, action] =
+    direction === "undo"
+      ? [clipUndoStack, actionHistory.peekUndo()]
+      : [clipRedoStack, actionHistory.peekRedo()];
+  const next = clips[clips.length - 1];
+  return next?.groupId && next.groupId === action?.groupId ? next.timestamp : undefined;
 }
 
 async function walkHistoryTo(
@@ -338,6 +357,12 @@ function restoreClipFromSnapshot(
       // all of those were captured for undo and then not undone: Ctrl+Z after
       // muting a clip or adding an EQ appeared to do nothing.
       restored = { ...newClips[clipIndex], ...(snap as Partial<Clip>), id: clipId };
+      // A field the edit added goes with it. A clip has no `speed` before its first
+      // one, so the snapshot does not name it: undoing "twice as fast" gave the clip
+      // its length back and left it playing at 2x.
+      for (const key of Object.keys((current ?? {}) as object)) {
+        if (!(key in snap)) delete (restored as unknown as Record<string, unknown>)[key];
+      }
       // The track stays the one holding the clip, as the engines keep a title's:
       // a step back from the saved history can name a track the clip has since
       // left and a save has since dropped.
@@ -353,8 +378,11 @@ function restoreClipFromSnapshot(
     const clip = restored as Clip;
     const speedEngine = getSpeedEngine();
     if (speedEngine.getClipSpeedData(clipId)) {
+      // This is the step itself and no edit: recorded as one, it emptied the redo stack.
+      setSpeedSnapshotSuppressed(true);
       speedEngine.setClipSpeed(clipId, clip.speed ?? 1, clip.duration);
       speedEngine.setReverse(clipId, clip.reversed === true, clip.duration);
+      setSpeedSnapshotSuppressed(false);
     }
 
     // Same reasoning for the effects bridge, which preview renders from: an
@@ -634,7 +662,7 @@ export function createHistorySlice({
                 pending?.type === "track/remove" &&
                 (pending.params as { trackId?: string } | undefined)?.trackId === entry.trackId
               ) {
-                await actionExecutor.undo(currentProject);
+                await actionExecutor.undo(currentProject, otherHalf(get, "undo"));
               }
               const afterTrackRestore = get().project;
               const placed = tracksWithStepTrack(afterTrackRestore.timeline.tracks, entry);
@@ -694,7 +722,7 @@ export function createHistorySlice({
               pending?.type === "track/remove" &&
               (pending.params as { trackId?: string } | undefined)?.trackId === gone
             ) {
-              await actionExecutor.undo(get().project);
+              await actionExecutor.undo(get().project, otherHalf(get, "undo"));
             }
           }
           const placed = tracksWithStepTrack(get().project.timeline.tracks, entry);
@@ -868,7 +896,7 @@ export function createHistorySlice({
                   lastAction.type === "track/add" &&
                   actionTrackType === expectedTrackType) {
                 // Also undo the track creation
-                const trackUndoResult = await actionExecutor.undo(get().project);
+                const trackUndoResult = await actionExecutor.undo(get().project, otherHalf(get, "undo"));
                 if (trackUndoResult.success) {
                   // Update the redo entry to indicate track was also undone
                   const updatedRedoStack = get().clipRedoStack;
@@ -905,7 +933,7 @@ export function createHistorySlice({
       }
 
       // Fall back to action executor for timeline operations, track changes, media operations, etc.
-      const result = await actionExecutor.undo(project);
+      const result = await actionExecutor.undo(project, otherHalf(get, "undo"));
       if (result.success) {
         fitMasksToCanvas(project);
         set({ project: { ...project } });
@@ -968,7 +996,7 @@ export function createHistorySlice({
                 pending?.type === "track/remove" &&
                 (pending.params as { trackId?: string } | undefined)?.trackId === entry.trackId
               ) {
-                await actionExecutor.redo(currentProject);
+                await actionExecutor.redo(currentProject, otherHalf(get, "redo"));
               }
               const afterTrackRemove = get().project;
               set({
@@ -1069,7 +1097,7 @@ export function createHistorySlice({
               pending?.type === "track/add" &&
               pendingTrackType === entry.trackType
             ) {
-              const trackRedoResult = await actionExecutor.redo(get().project);
+              const trackRedoResult = await actionExecutor.redo(get().project, otherHalf(get, "redo"));
               if (!trackRedoResult.success) {
                 return trackRedoResult;
               }
@@ -1208,7 +1236,7 @@ export function createHistorySlice({
       }
 
       // Fall back to action executor for timeline operations
-      const result = await actionExecutor.redo(project);
+      const result = await actionExecutor.redo(project, otherHalf(get, "redo"));
       if (result.success) {
         fitMasksToCanvas(project);
         set({ project: { ...project } });

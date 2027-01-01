@@ -14,7 +14,7 @@
 
 import { TRANSLATE_LANGS } from "../browser-ai/translate-models";
 import { LOCALES } from "../i18n/locales";
-import { asksHow, politeOrder } from "./phrasing";
+import { asksHow, politeOrder, said } from "./phrasing";
 
 /** Words of the timeline by name, as the `translate` tool takes them beside clip ids. */
 export const TIMELINE_WORDS = ["title", "text", "captions", "everything"] as const;
@@ -34,6 +34,10 @@ export function plain(text: string): string {
 }
 
 export const list = (words: string): string[] => plain(words).split(/\s+/).filter(Boolean);
+/** The words of a message, without those it quotes. */
+export const saidWords = (request: string): string => plain(said(request)).replace(/['’]/g, " ");
+/** One of these words. The last list is of scripts without spaces, or whose endings vary: it is found inside words. */
+export const anyOf = (...lists: string[]): RegExp => new RegExp(`(?<![\\p{L}\\p{N}])(?:${lists.slice(0, -1).join("|")})(?![\\p{L}\\p{N}])|${lists.at(-1)}`, "u");
 
 const TRANSLATE = list(
 	`translate traduce traducir traduzca traduceme traduis traduire traduisez traduci tradurre traduca traduza traduzir traduz
@@ -105,6 +109,19 @@ function languageNames(): Map<string, string> {
 }
 
 /** The code of a language given by code or by name ("es", "es-MX", "Spanish", "español"), as models give either. Empty when it is neither. */
+const LETTERS_OF = [/[\u3040-\u30ff]/gu, /\p{Script=Han}/gu, /\p{Script=Devanagari}/gu, /\p{Script=Latin}/gu];
+/** 0 Japanese, 1 Chinese, 2 Hindi, 3 the languages with Latin letters. A few words in quotes, or a file's name, are not what it is written in. */
+function lettersOf(text: string): number {
+	const [kana, ...others] = LETTERS_OF.map((letters) => (said(text).match(letters) ?? []).length);
+	const most = Math.max(...others);
+	return kana > 1 ? 0 : most ? others.indexOf(most) + 1 : -1;
+}
+/** "ちょっと暗いかも" was answered in Chinese (Qwen3 4B, 2026-12-31). English is what a model falls back to, and is let through. */
+export function inOtherLetters(message: string, sentence: string): boolean {
+	const [asked, told] = [lettersOf(message), lettersOf(sentence)];
+	return told >= 0 && told < 3 && asked >= 0 && asked !== told;
+}
+
 export function languageCode(value: unknown): string {
 	const said = typeof value === "string" ? value.trim() : "";
 	const code = /^([a-z]{2,3})(?:[-_][a-z0-9]+)*$/i.exec(said)?.[1].toLowerCase() ?? "";
@@ -210,6 +227,8 @@ export function translateInPlace(
 	args: Record<string, unknown>,
 	message: string,
 	rows: ReadonlyArray<{ id: string; text?: string }>,
+	/** The one the person means where there are several (pointed-at.ts). Without it the tool finds one by its size. */
+	title?: string,
 ): Record<string, unknown> {
 	const rowsReading = (words: string) => rows.filter((row) => compared(row.text) && compared(row.text?.slice(0, PRINTED)) === compared(words.slice(0, PRINTED)));
 	const named = (Array.isArray(args.clipIds) ? args.clipIds : [args.clipIds]).filter((id): id is string => typeof id === "string" && id.trim() !== "");
@@ -227,5 +246,5 @@ export function translateInPlace(
 	const isName = (wordsOf(text) ?? [""]).every((w) => [TITLE, TEXT, CAPTIONS, ALL, FILLER].some((set) => set.includes(w)));
 	// Words the person wrote themselves are theirs to have translated; any others were made up for the clip the message names.
 	if (!said.words.length || (text && !isName && compared(message).includes(text))) return args;
-	return { ...rest, clipIds: said.words };
+	return { ...rest, clipIds: said.words.map((name) => (name === "title" ? (title ?? name) : name)) };
 }

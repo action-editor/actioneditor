@@ -10,7 +10,7 @@ import {
   type ClipHistoryEntry,
 } from "../project/index";
 import { recordStepTrack } from "../history-track";
-import { sceneEngine } from "@actioneditor/core";
+import { historyTime, sceneEngine } from "@actioneditor/core";
 import type { ProjectState, ProjectStoreContext } from "./state";
 import { commitPendingClipHistory } from "./clip-history";
 
@@ -168,7 +168,7 @@ export function createTracksSlice({
               clipData: savedSubtitles as any,
               // Store the full subtitles array in beforeSnapshot for restoration
               beforeSnapshot: savedSubtitles,
-              timestamp: Date.now(),
+              timestamp: historyTime(),
               ...removedFrom,
             };
             updatedState.clipUndoStack = [...clipUndoStack, entry];

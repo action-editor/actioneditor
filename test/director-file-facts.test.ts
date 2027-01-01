@@ -49,9 +49,9 @@ test("the facts name each file with its words, say which has no transcript, and 
 test("the tab Director hands the facts to its plain answer, and only for files on This computer", () => {
 	const runtime = readFileSync("lib/ai-director/director-runtime.ts", "utf8");
 	const at = runtime.indexOf('intent.intent === "question" || intent.intent === "help"');
-	const branch = runtime.slice(at, at + 1200);
+	const branch = runtime.slice(at, runtime.indexOf("explainDirectorStep({", at) + 600);
 	assert.match(branch, /if \(tabDirector\(\)\) \{/);
 	assert.match(branch, /\.filter\(\(f\) => f\.provider === "Local"\)/);
 	assert.match(branch, /asksAboutFiles\(request, named\.length\)\) facts = await filesSayFacts\(about, invokeDirectorServerTool\)/);
-	assert.match(branch, /\.\.\.\(facts \? \{ facts \} : \{\}\)/);
+	assert.match(branch, /facts: facts \|\|/);
 });

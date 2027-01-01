@@ -86,6 +86,8 @@ const OBJECTS_ASK =
 /** A caption per time plus the cuts: the scene timeline (video only). */
 const TIMELINE_ASK =
 	/\b(scene (timeline|cuts|changes|breakdown|list)|shot list|timeline of (the )?(scenes|shots)|where (are|do) the (scene )?(cuts|changes)|cut points|(find|detect|mark|list) (the )?(scene )?(cuts|changes))\b/i;
+/** "When does the second title start?": the timeline of the open video has it, and no file does. */
+const OF_THE_TIMELINE = /^(?:when|where|at what (?:time|second|point)) (?:does|do|will) (?:the|my|our|this|that) (?:\w+ ){0,2}(?:titles?|headings?|headlines?|texts?|captions?|clips?) (?:start|begin|end|stop|finish)\b/i;
 /** "between 0 and 12 seconds", "from 5s to 20s": the windows to scan for cuts. */
 const WINDOW_RE =
 	/\b(?:between|from)\s+(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds)?\s+(?:and|to|-|–)\s+(\d+(?:\.\d+)?)\s*(?:s|sec|secs|seconds)?\b/gi;
@@ -461,7 +463,10 @@ const FIND_LEAD =
 	/^(?:(?:hey|hi|ok(?:ay)?|so|now|and|also|alright)\b[\s,!.]*)*(?:(?:please|pls|kindly)\s+)?(?:(?:can|could|would|will)\s+you\s+(?:please\s+)?|help\s+me\s+|i(?:\s+(?:want|need|would\s+like)|'d\s+like)\s+(?:you\s+)?to\s+|i'?m\s+trying\s+to\s+|let'?s\s+|go\s+(?:and\s+)?)?(?:please\s+)?/i;
 /** A request to make or change something: the Director's flows, not a search. */
 const FIND_MAKE =
-	/^(?:make|create|build|generate|produce|render|edit|cut|trim|turn|post|publish|schedule|add|remove|delete|caption|narrate|export|upload|download|save|share|write|draft|plan|split|merge|combine|crop|resize|reframe|translate|transcribe|index|clip|replace|swap|use|put|insert|place|apply|set|change|fix|move)\b/i;
+	/^(?:make|create|build|generate|produce|render|edit|cut|trim|turn|post|publish|schedule|add|remove|delete|caption|narrate|export|upload|download|save|share|write|draft|plan|split|merge|combine|crop|resize|reframe|translate|transcribe|index|clip|replace|swap|use|put|insert|place|apply|set|change|fix|move|get\s+rid|get\s+(?:\S+\s+){1,3}(?:out|off)\s+(?:of|the))\b/i;
+/** The same with a word of a search in front: "find and remove the pauses", "give the last clip a border", "show the photo with a white border", "bring up the volume". */
+const FIND_AND_MAKE =
+	/^(?:(?:find|search|look|locate)\s+(?:for\s+)?and\s+(?:remove|delete|cut|trim|take|get\s+rid|replace|swap|change|fix|mute|silence|blur|hide|crop|shorten|close|add|put|use|move)|give\s+(?!me\b|us\b)|show\s+(?!me\b|us\b).*\bwith\s.*\b(?:borders?|corners|shadows?|outlines?|frame|effects?|filters?|glow|(?:cross)?fades?|zoom|blur)$|(?:bring|pull)\s+up\s+the\s+(?:volume|sound|audio|music|voices?|brightness|contrast|colou?rs?)\b)/i;
 /** A second step after the find ("… and add it to the timeline"): the model plans that. */
 const FIND_THEN =
 	/\b(?:and|then)\s+(?:then\s+)?(?:add|put|use|make|cut|trim|place|insert|move|drop|post|publish|caption|render|export|send|save|open|play|remove|delete|replace|swap|turn|create|build|generate|clip)\s+(?:it|them|that|this|those|these|one|to|into|onto|as|in)\b/i;
@@ -469,7 +474,7 @@ const FIND_THEN =
 const FIND_ELSEWHERE =
 	/\b(?:stock|royalty[- ]free|pexels|pixabay|unsplash|giphy|getty|shutterstock|storyblocks)\b|\b(?:on|from)\s+(?:the\s+)?(?:web|internet)\b|\bon\s+(?:youtube|tiktok|instagram|google)\b|\b(?:clip|video|content|post)\s+ideas?\b|\b(?:button|menu|panel|toolbar|sidebar|dashboard|inspector|settings?|billing|subscription|checkout|password)\b/i;
 const FIND_VISUAL = /\b(?:looks?|looking)\s+like\b|\bsimilar\s+to\b|\bresembl(?:es?|ing)\b/i;
-/** Words that say how good or long a clip is, or where it goes: clip ideas, not a search. */
+/** Words that say how good or long a clip is, or where it goes: clip ideas, not a search. Or where it is: "show the photo at 5 seconds", "show me the last clip". */
 const FIND_VAGUE = new Set([
 	"best", "good", "great", "better", "top", "funny", "funniest", "viral", "interesting", "engaging", "highlight", "highlights",
 	"hook", "hooks", "short", "shorter", "shortest", "long", "longer", "longest", "new", "newest", "latest", "recent", "old", "oldest",
@@ -479,6 +484,8 @@ const FIND_VAGUE = new Set([
 	"stuff", "everything", "thing", "things", "bit", "bits", "section", "sections", "tiktok", "youtube", "instagram", "reel", "reels",
 	"shorts", "facebook", "twitter", "linkedin", "snapchat", "template", "templates", "pipeline", "pipelines", "project", "projects",
 	"voice", "voices", "avatar", "avatars", "font", "fonts", "preset", "presets", "idea", "ideas",
+	"first", "second", "third", "last", "next", "previous", "middle", "end", "beginning", "start", "seconds", "sec", "secs", "minute", "minutes",
+	"left", "right", "bottom",
 ]);
 const SCOPE_PIPELINE = /\bpipeline\b|\b(?:the|my|our)\s+sources\b|\bsources\s+tab\b/i;
 const SCOPE_PICKED =
@@ -680,8 +687,8 @@ export function detectFindRequest(text: string, picked: readonly DirectorClipFil
 		words = words.replace(FIND_TELL, "");
 	}
 	if (!words || /[.!?;]\s+\S/.test(words)) return null;
-	if (FIND_MAKE.test(words) || FIND_THEN.test(words) || FIND_ELSEWHERE.test(words)) return null;
-	if (TIMELINE_ASK.test(words) || DESCRIBE_ONLY.test(words)) return null;
+	if (FIND_MAKE.test(words) || FIND_AND_MAKE.test(words) || FIND_THEN.test(words) || FIND_ELSEWHERE.test(words)) return null;
+	if (TIMELINE_ASK.test(words) || DESCRIBE_ONLY.test(words) || OF_THE_TIMELINE.test(words)) return null;
 	for (const pattern of FIND_PATTERNS) {
 		const match = pattern(words);
 		if (!match) continue;

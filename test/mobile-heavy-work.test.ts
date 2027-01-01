@@ -51,8 +51,10 @@ test("the AI Director never loads the 9B model on a phone or without WebGPU", ()
 	// The box / browser fallback lives in director-complete.ts since the
 	// storyboard pipeline; director-runtime.ts only routes turns.
 	const runtime = read("lib/ai-director/director-complete.ts");
-	// Both fallback paths (no box, and a failed cloud call) go through the gate.
-	assert.equal(runtime.match(/completeWithBrowserQwen\(opts\)/g)?.length, 2);
+	// Every way to this browser's model (the message is here already, no box, and a failed cloud call) goes through the gate.
+	assert.equal(runtime.match(/return answerHere\(opts\)/g)?.length, 3);
+	assert.match(runtime, /async function answerHere\([\s\S]{0,140}return completeWithBrowserQwen\(opts\)/);
+	assert.equal(runtime.match(/completeWithBrowserQwen\(opts\)/g)?.length, 1);
 	assert.ok(!/return completeLocal\(QWEN9B_MODEL_ID, opts\);\n\t\}\n\tif \(!res\.ok\)/.test(runtime));
 	// A question nobody waits for is withdrawn server-side.
 	assert.match(runtime, /cancelDirectorAsk\(data\.jobId\)/);

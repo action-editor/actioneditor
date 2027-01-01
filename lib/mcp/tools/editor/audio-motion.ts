@@ -138,7 +138,7 @@ export const editorAudioMotionTools: ToolDef[] = [
 	{
 		name: "editor_add_sound",
 		description:
-			"Browse the built-in royalty-free MUSIC and SOUND-EFFECTS catalog and drop a sound onto the timeline. Two ops. op:'list' searches the catalog and is how you discover what exists — the sounds are synthesized in the browser, so their ids cannot be guessed; filter by category (music|sfx|ambient|vocals|foley), subcategory (a music genre like cinematic/lofi/corporate, or an SFX category like whoosh/impacts/ui/transitions), mood, a free-text `search` over names and tags, and duration/BPM ranges. The reply carries the available facets, so one call is enough to narrow the next. op:'add' inserts a sound by `soundId` as an audio clip: it lands on a new audio track (or `trackId`) at `start`, the clip takes the sound's own length unless you pass `duration`, and `volume` (0..4, 1 = unchanged) sets its level — a music bed usually wants 0.2–0.4 under narration. The audio is uploaded, so a saved template plays it in any tab. Follow with editor_set_audio for fades or to duck it under a voice track. Returns { ok, op, ... } with the fields for that op.",
+			"Browse the built-in royalty-free MUSIC and SOUND-EFFECTS catalog and drop a sound onto the timeline. Two ops. op:'list' searches the catalog and is how you discover what exists — the sounds are synthesized in the browser, so their ids cannot be guessed; filter by category (music|sfx|ambient|vocals|foley), subcategory (a music genre like cinematic/lofi/corporate, or an SFX category like whoosh/impacts/ui/transitions), mood, a free-text `search` over names and tags, and duration/BPM ranges. The reply carries the available facets, so one call is enough to narrow the next. op:'add' inserts a sound by `soundId`, or without one the best match of the same filters, as an audio clip: it lands on a new audio track (or `trackId`) at `start`, the clip takes the sound's own length unless you pass `duration` (music is repeated to fill it), and `volume` (0..4, 1 = unchanged) sets its level — a music bed usually wants 0.2–0.4 under narration. The audio is uploaded, so a saved template plays it in any tab. Follow with editor_set_audio for fades or to duck it under a voice track. Returns { ok, op, ... } with the fields for that op.",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
@@ -147,22 +147,22 @@ export const editorAudioMotionTools: ToolDef[] = [
 				category: {
 					type: "string",
 					enum: ["music", "sfx", "ambient", "vocals", "foley"],
-					description: "list: narrow to one kind of sound.",
+					description: "Narrow to one kind of sound.",
 				},
 				subcategory: {
 					type: "string",
 					description:
-						"list: a music genre (electronic, cinematic, pop, rock, hip-hop, jazz, classical, ambient, lofi, corporate, upbeat, dramatic) or an SFX category (transitions, whoosh, impacts, ui, nature, human, mechanical, musical, cartoon, horror, sci-fi).",
+						"A music genre (electronic, cinematic, pop, rock, hip-hop, jazz, classical, ambient, lofi, corporate, upbeat, dramatic) or an SFX category (transitions, whoosh, impacts, ui, nature, human, mechanical, musical, cartoon, horror, sci-fi).",
 				},
 				mood: {
 					type: ["array", "string"],
 					items: { type: "string" },
 					description:
-						"list: happy, sad, energetic, calm, tense, romantic, inspiring, mysterious, playful, dark, bright, nostalgic. Matches a sound tagged with any of them.",
+						"happy, sad, energetic, calm, tense, romantic, inspiring, mysterious, playful, dark, bright, nostalgic. Matches a sound tagged with any of them.",
 				},
 				search: {
 					type: "string",
-					description: "list: free text matched against names and tags.",
+					description: "Free text matched against names and tags.",
 				},
 				minDuration: { type: "number", description: "list: seconds." },
 				maxDuration: { type: "number", description: "list: seconds." },
@@ -175,17 +175,18 @@ export const editorAudioMotionTools: ToolDef[] = [
 				},
 				soundId: {
 					type: "string",
-					description: "add: the catalog id from op:'list'.",
+					description: "add: the catalog id from op:'list'. Without it, the best match of category, subcategory, mood and search.",
 				},
 				start: {
-					type: "number",
-					description: "add: timeline position in seconds.",
+					type: ["number", "array"],
+					items: { type: "number" },
+					description: "add: timeline position in seconds. A list puts the sound at each.",
 					default: 0,
 				},
 				duration: {
 					type: "number",
 					description:
-						"add: clip length in seconds. Defaults to the sound's own length, which is what you want for an SFX hit.",
+						"add: clip length in seconds. Defaults to the sound's own length, which is what you want for an SFX hit. Music is repeated to fill a longer one.",
 				},
 				trackId: {
 					type: "string",
@@ -197,6 +198,8 @@ export const editorAudioMotionTools: ToolDef[] = [
 					description:
 						"add: clip level 0..4 (1 = unchanged). A music bed under speech usually sits at 0.2–0.4.",
 				},
+				fadeIn: { type: "number", description: "add: seconds." },
+				fadeOut: { type: "number", description: "add: seconds." },
 			},
 			required: ["op"],
 		},

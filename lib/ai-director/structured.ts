@@ -44,18 +44,15 @@ export class StructuredOutputError extends Error {
 	}
 }
 
-/** First JSON object or array in a reply. Fences, prose, think blocks, and trailing commas are tolerated. */
-export function parseLooseJson(text: string): unknown {
-	const body = text
+/** A reply without its think block and code fence. */
+const replyBody = (text: string) =>
+	text
 		.replace(/<think>[\s\S]*?<\/think>/gi, "")
 		.replace(/```(?:json)?/gi, "")
 		.trim();
-	const starts = [body.indexOf("{"), body.indexOf("[")].filter((i) => i >= 0);
-	if (starts.length === 0) return null;
-	const start = Math.min(...starts);
-	const open = body[start];
-	const close = open === "{" ? "}" : "]";
-	let depth = 0;
+
+/** The characters from `start` on that are not inside a string, each with its place. */
+function* outsideStrings(body: string, start: number): Generator<[number, string]> {
 	let inString = false;
 	let escaped = false;
 	for (let i = start; i < body.length; i++) {
@@ -67,7 +64,21 @@ export function parseLooseJson(text: string): unknown {
 			continue;
 		}
 		if (ch === '"') inString = true;
-		else if (ch === open) depth++;
+		else yield [i, ch];
+	}
+}
+
+/** First JSON object or array in a reply. Fences, prose, think blocks, and trailing commas are tolerated. */
+export function parseLooseJson(text: string): unknown {
+	const body = replyBody(text);
+	const starts = [body.indexOf("{"), body.indexOf("[")].filter((i) => i >= 0);
+	if (starts.length === 0) return null;
+	const start = Math.min(...starts);
+	const open = body[start];
+	const close = open === "{" ? "}" : "]";
+	let depth = 0;
+	for (const [i, ch] of outsideStrings(body, start)) {
+		if (ch === open) depth++;
 		else if (ch === close) {
 			depth--;
 			if (depth === 0) {
@@ -81,6 +92,30 @@ export function parseLooseJson(text: string): unknown {
 		}
 	}
 	return null;
+}
+
+/**
+ * The fields an object had in full when the answer was cut off at its length, or null: a small model can write
+ * on in one field until then. The one it was in is left out.
+ */
+export function finishedFields(text: string): Record<string, unknown> | null {
+	const body = replyBody(text);
+	const start = body.indexOf("{");
+	if (start < 0) return null;
+	let depth = 0;
+	let end = -1;
+	for (const [i, ch] of outsideStrings(body, start)) {
+		if (ch === "{" || ch === "[") depth++;
+		else if (ch === "}" || ch === "]") depth--;
+		else if (ch === "," && depth === 1) end = i;
+		if (depth === 0) return null;
+	}
+	if (end < 0) return null;
+	try {
+		return JSON.parse(`${body.slice(start, end)}}`) as Record<string, unknown>;
+	} catch {
+		return null;
+	}
 }
 
 /** The repair hint appended to the prompt on a retry. */

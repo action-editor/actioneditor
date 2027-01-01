@@ -306,20 +306,22 @@ test("the router sends a match to its tool and leaves every other message where 
 	const lookAt = runtime.indexOf("detectLookRequest(request, opts.files)");
 	const storyboardAt = runtime.indexOf("await runStoryboardTurn({");
 	const taskAt = runtime.indexOf("if (offerRoute) return offeredTurn();");
-	const intentAt = runtime.indexOf("const intent = await detectIntent(");
+	const intentAt = runtime.indexOf("await detectIntent(");
 	assert.ok(offerAt > 0 && firstAt > offerAt && lookAt > firstAt, "a named tool is routed before the look");
 	assert.ok(taskAt > storyboardAt && intentAt > taskAt, "any match skips the question-or-task sort, after the flows");
 	assert.equal((runtime.match(/pluginToolOfferNow\(/g) ?? []).length, 1);
 	// Only a model in this browser takes it: the box's loop is reached as before.
-	assert.ok(runtime.indexOf("if (browser) {\n\t\tif (offerRoute) return offeredTurn();") > 0);
+	assert.ok(runtime.indexOf("const browserTurn = async (request: string, isAnswer = false): Promise<DirectorAgentTurn> => {\n\t\tif (offerRoute) return offeredTurn();") > 0);
 
 	// The one-tool turn: a named match is the whole list the model picks from; a described one is a line above the old list.
 	const loop = src("lib/ai-director/agent-loop.ts");
-	assert.match(loop, /const named = opts\.offer\?\.strength === "named" && offered\.length > 0;\s*const allow = named \? offered : all;/);
-	assert.match(loop, /prompt: named\s*\? `\$\{notes\}/);
-	assert.match(loop, /USER: \$\{opts\.message\}\\n\\n\$\{offeredToolsNote\(allow\)\}TOOLS: \$\{allow\.join\(", "\)\}\\nPick the one tool/);
+	assert.match(loop, /const named = opts\.offer\?\.strength === "named" && offered\.length > 0;\s*(?:\/\/[^\n]*\n\s*)?const allow = named \? offered : /);
+	assert.match(loop, /prompt: named\s*\? `\$\{begin\}\$\{offeredToolsNote\(allow\)\}/);
+	assert.match(loop, /\$\{offeredToolsNote\(allow\)\}TOOLS: \$\{allow\.join\(", "\)\}\\nPick the one tool/);
 	assert.match(loop, /\$\{pluginToolsNote\(\)\}\$\{likely\}TOOLS: \$\{allow\.join\(", "\)\}\\n\$\{tab \? await artifactToolLines\(allow\) : ""\}\$\{NEW_VIDEO_RULE\}/);
-	assert.match(loop, /\.\.\.\(named \? \{ schema: toolPickSchemaFor\(allow\) \} : pluginPickSchema\(allow, fixedAllow\.length\)\),/);
+	assert.match(loop, /schema: pickSchemaOf\(allow\),/);
+	// With a video open, the plugins' tools stand with the others in what every question begins with.
+	assert.match(loop, /const desk = videoOpen \? openVideoDesk\(all, pluginToolsNote\(\)\) : "";/);
 	// A plugin tool's fields are read on this page: its name is in no request.
 	assert.match(loop, /async function fetchToolInputSchema\(tool: string\)[^{]*\{\s*\/\/[^\n]*\n\s*if \(looksLikePluginTool\(tool\)\) \{/);
 	// The matcher is word matching alone.

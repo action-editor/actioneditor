@@ -864,6 +864,18 @@ async function runPublishTurn(opts: StoryboardTurnOpts, transcript: string): Pro
 	};
 }
 
+/**
+ * The Publish section for the newest video that waits for the person's yes, or null when none does. A model in the
+ * browser that chose to schedule one wrote an id and a date nobody had named (Qwen3 4B, 2026-12-30).
+ */
+export async function publishCardTurn(opts: Pick<StoryboardTurnOpts, "pipelineId" | "onStatus" | "slideDraft">, transcript: string): Promise<DirectorAgentTurn | null> {
+	const latest = await latestReviewItem(opts.pipelineId);
+	if (!latest) return null;
+	const videos = videosForItem(latest.id, latest.videoUrl);
+	lastPublish = await openPublishCard(latest.id, { pipelineId: opts.pipelineId, qcPassed: true, videos, onStatus: opts.onStatus });
+	return { reply: describePublishCard(lastPublish), transcript, waiting: false, slideDraft: opts.slideDraft ?? null, publish: lastPublish, ...(lastPublish.videos?.length ? { videos: lastPublish.videos } : {}) };
+}
+
 /** The rendered files for one review item: the ones this chat built, else the item's own file. */
 function videosForItem(queueItemId: string, fallbackUrl?: string | null): RenderedVideo[] {
 	const own = lastRendered.videos.filter((v) => v.queueItemId === queueItemId);

@@ -444,9 +444,15 @@ export interface ProjectState {
   removeSubtitle: (subtitleId: string) => void;
   /** Remove many cues as one edit; see {@link ProjectState.addSubtitles}. */
   removeSubtitles: (subtitleIds: readonly string[]) => void;
+  /** All of them at once, as one undo step: they follow clips that were moved or play at another speed. */
+  replaceSubtitles: (subtitles: readonly import("@actioneditor/core").Subtitle[]) => void;
   updateSubtitle: (
     subtitleId: string,
     updates: Partial<import("@actioneditor/core").Subtitle>,
+  ) => void;
+  /** Changes many cues as one edit, each its own way; see {@link ProjectState.addSubtitles}. */
+  updateSubtitles: (
+    changes: ReadonlyMap<string, Partial<import("@actioneditor/core").Subtitle>>,
   ) => void;
   /**
    * Apply updates to every subtitle in a caption block (all chunks sharing the

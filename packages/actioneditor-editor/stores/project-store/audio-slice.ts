@@ -16,6 +16,7 @@ import { clampSoundFade, withClipFades } from "../../editor/clip-fades";
 import type { ProjectState, ProjectStoreContext } from "./state";
 import {
   beginPropertySnapshot,
+  beginSharedSnapshot,
   setSpeedSnapshotSuppressed,
   updateClipInPlaceWithoutHistory,
 } from "./clip-history";
@@ -255,9 +256,9 @@ export function createAudioSlice({
         }
       }
 
-      // One snapshot for the whole retime, so Ctrl+Z restores picture and sound
+      // One step for the whole retime, so Ctrl+Z restores picture and sound
       // together rather than leaving them at different speeds.
-      beginPropertySnapshot(clipId);
+      beginSharedSnapshot([...linkedIds]);
 
       setSpeedSnapshotSuppressed(true);
       const tracks = project.timeline.tracks.map((track) => {

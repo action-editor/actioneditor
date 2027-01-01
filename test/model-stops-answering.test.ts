@@ -294,3 +294,14 @@ test("the layout check's own question goes through all of this", async (t) => {
 	await pass(t, 16 * MINUTE);
 	assert.match(verdict.now, /^failed: /, "the 16 minutes of the one that hung");
 });
+
+test("what a question shares with the next ones goes along with it", async (t) => {
+	const backend = await loaded(t);
+	const answers = [follow(backend.complete("TOOLS one", { beginning: "TOOLS " })), follow(backend.complete("two"))];
+	await settled();
+	const [first, second] = PlayedWorker.last.questions as Array<Message & { options: { beginning?: string } }>;
+	assert.deepEqual([first.options.beginning, "beginning" in second.options], ["TOOLS ", false]);
+	for (const question of [first, second]) PlayedWorker.last.answer("yes", question);
+	await settled();
+	assert.deepEqual(answers.map(({ now }) => now), ["answered yes", "answered yes"]);
+});

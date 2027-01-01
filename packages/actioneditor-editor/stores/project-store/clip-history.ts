@@ -21,7 +21,7 @@ import {
   type ClipHistoryEntry,
   type ClipHistoryEntryType,
 } from "../project/index";
-import { sceneEngine } from "@actioneditor/core";
+import { historyTime, sceneEngine } from "@actioneditor/core";
 import { useProjectStore } from "../project-store";
 import type { ProjectState } from "./state";
 import { hydratePhotoPixels, mirrorPhotoProjects } from "./photo-helpers";
@@ -48,6 +48,8 @@ interface PropertyEditState {
   lastEditAt: number;
   /** Whether the edit still belongs to the step that added its clip: {@link beganWithCreate}. */
   withCreate: boolean;
+  /** Joins what one edit did to several clips: {@link beginSharedSnapshot}. */
+  groupId?: string;
 }
 
 const propertyEditSnapshots = new Map<string, PropertyEditState>();
@@ -112,7 +114,7 @@ export function beginPropertySnapshot(clipId: string): void {
   if (existing) {
     // Already have a snapshot — just reset the debounce timer
     clearTimeout(existing.timer);
-    existing.lastEditAt = Date.now();
+    existing.lastEditAt = historyTime();
     existing.timer = setTimeout(() => commitPropertySnapshot(clipId), PROPERTY_EDIT_DEBOUNCE_MS);
     return;
   }
@@ -128,9 +130,22 @@ export function beginPropertySnapshot(clipId: string): void {
     trackId: captured.trackId,
     beforeSnapshot: captured.snapshot,
     timer,
-    lastEditAt: Date.now(),
+    lastEditAt: historyTime(),
     withCreate: beganWithCreate(clipId, captured.clipType),
   });
+}
+
+let sharedSteps = 0;
+
+/** As {@link beginPropertySnapshot}, for one edit that changes several clips: one undo takes it back on all of them. */
+export function beginSharedSnapshot(clipIds: readonly string[]): void {
+  const pending = clipIds.map((id) => propertyEditSnapshots.get(id)?.groupId).find(Boolean);
+  const groupId = clipIds.length > 1 ? (pending ?? `shared-${Date.now()}-${++sharedSteps}`) : undefined;
+  for (const clipId of clipIds) {
+    beginPropertySnapshot(clipId);
+    const edit = propertyEditSnapshots.get(clipId);
+    if (edit && groupId) edit.groupId = groupId;
+  }
 }
 
 /**
@@ -229,6 +244,10 @@ export function commitPropertySnapshot(clipId: string): void {
     beforeSnapshot: editState.beforeSnapshot,
     afterSnapshot: afterCapture.snapshot,
     timestamp: editState.lastEditAt,
+    // An open group is the person's gesture and stamps the entry itself (watchClipHistory).
+    ...(editState.groupId && !useProjectStore.getState().actionHistory.getCurrentGroupId()
+      ? { groupId: editState.groupId }
+      : {}),
   };
   useProjectStore.setState({
     clipUndoStack: [...clipUndoStack, entry],
@@ -461,7 +480,7 @@ function beginMaskSnapshot(clipId: string): void {
   const existing = maskEditSnapshots.get(clipId);
   if (existing) {
     clearTimeout(existing.timer);
-    existing.lastEditAt = Date.now();
+    existing.lastEditAt = historyTime();
     existing.timer = setTimeout(
       () => commitMaskSnapshot(clipId),
       PROPERTY_EDIT_DEBOUNCE_MS,
@@ -476,7 +495,7 @@ function beginMaskSnapshot(clipId: string): void {
     clipId,
     beforeSnapshot: before,
     timer: setTimeout(() => commitMaskSnapshot(clipId), PROPERTY_EDIT_DEBOUNCE_MS),
-    lastEditAt: Date.now(),
+    lastEditAt: historyTime(),
   });
 }
 
@@ -551,7 +570,7 @@ export function beginSpeedSnapshot(clipId: string): void {
   const existing = speedEditSnapshots.get(clipId);
   if (existing) {
     clearTimeout(existing.timer);
-    existing.lastEditAt = Date.now();
+    existing.lastEditAt = historyTime();
     existing.timer = setTimeout(
       () => commitSpeedSnapshot(clipId),
       PROPERTY_EDIT_DEBOUNCE_MS,
@@ -563,7 +582,7 @@ export function beginSpeedSnapshot(clipId: string): void {
     clipId,
     beforeSnapshot: captureSpeedSnapshot(clipId),
     timer: setTimeout(() => commitSpeedSnapshot(clipId), PROPERTY_EDIT_DEBOUNCE_MS),
-    lastEditAt: Date.now(),
+    lastEditAt: historyTime(),
   });
 }
 
@@ -628,7 +647,7 @@ export function pushTimelineListEntry(
     clipData: [] as unknown as ClipHistoryEntry["clipData"],
     beforeSnapshot: [...before],
     afterSnapshot: [...after],
-    timestamp: Date.now(),
+    timestamp: historyTime(),
   };
   useProjectStore.setState({
     clipUndoStack: [...state.clipUndoStack, entry],
@@ -656,7 +675,7 @@ export function pushMotionEntry(clipId: string, before: unknown, after: unknown)
     clipData: [],
     beforeSnapshot: before,
     afterSnapshot: after,
-    timestamp: Date.now(),
+    timestamp: historyTime(),
   };
   useProjectStore.setState({
     clipUndoStack: [...clipUndoStack, entry],

@@ -9,12 +9,12 @@ import type {
   Keyframe,
   Transform,
 } from "@actioneditor/core";
-import { textAnimationEngine } from "@actioneditor/core";
+import { getCaptionStyle, historyTime, textAnimationEngine } from "@actioneditor/core";
 import { useEngineStore } from "../engine-store";
 import { addSubtitleToProject, type ClipHistoryEntry } from "../project/index";
 import { recordStepTrack } from "../history-track";
 import type { ProjectState, ProjectStoreContext } from "./state";
-import { beginPropertySnapshot, commitPendingClipHistory, pushTimelineListEntry } from "./clip-history";
+import { beginPropertySnapshot, beginSharedSnapshot, commitPendingClipHistory, pushTimelineListEntry } from "./clip-history";
 
 export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
   ProjectState,
@@ -35,7 +35,9 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
   | "addSubtitles"
   | "removeSubtitle"
   | "removeSubtitles"
+  | "replaceSubtitles"
   | "updateSubtitle"
+  | "updateSubtitles"
   | "updateCaptionGroup"
   | "getSubtitle"
   | "importSRT"
@@ -92,7 +94,7 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
         clipId: textClip.id,
         trackId,
         clipData: { ...textClip }, // Store full clip data for redo reconstruction
-        timestamp: Date.now(),
+        timestamp: historyTime(),
       };
 
       set({
@@ -397,7 +399,7 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
           clipId: subtitleId,
           trackId: "subtitles",
           clipData: removedSubtitle as any,
-          timestamp: Date.now(),
+          timestamp: historyTime(),
           // The captions track it showed on, for undo to put back if the last
           // caption's delete was saved (a save writes no empty captions track).
           ...recordStepTrack(
@@ -448,6 +450,18 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
       }));
       pushTimelineListEntry("subtitles", before);
     },
+    replaceSubtitles: (subtitles) => {
+      const before = get().project.timeline.subtitles;
+      commitPendingClipHistory();
+      set((state) => ({
+        project: {
+          ...state.project,
+          timeline: { ...state.project.timeline, subtitles: [...subtitles] },
+          modifiedAt: Date.now(),
+        },
+      }));
+      pushTimelineListEntry("subtitles", before);
+    },
     /**
      * Update a subtitle
      */
@@ -466,6 +480,22 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
         },
       }));
     },
+    updateSubtitles: (changes) => {
+      const before = get().project.timeline.subtitles;
+      if (!before.some((s) => changes.has(s.id))) return;
+      commitPendingClipHistory();
+      set((state) => ({
+        project: {
+          ...state.project,
+          timeline: {
+            ...state.project.timeline,
+            subtitles: state.project.timeline.subtitles.map((s) => ({ ...s, ...changes.get(s.id) })),
+          },
+          modifiedAt: Date.now(),
+        },
+      }));
+      pushTimelineListEntry("subtitles", before);
+    },
     /**
      * Update every subtitle in a caption block (all chunks sharing the anchor
      * subtitle's captionGroupId). When the anchor has no group id, only that
@@ -473,7 +503,10 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
      * so the whole caption moves together and regroups into one clip on export.
      */
     updateCaptionGroup: (anchorSubtitleId, updates) => {
-      beginPropertySnapshot(anchorSubtitleId);
+      const { subtitles } = get().project.timeline;
+      const group = subtitles.find((s) => s.id === anchorSubtitleId)?.captionGroupId;
+      // All of them: an undo gave the one that was dragged its old place back, and left the others in the new one.
+      beginSharedSnapshot(group ? subtitles.filter((s) => s.captionGroupId === group).map(({ id }) => id) : [anchorSubtitleId]);
       set((state) => {
         const anchor = state.project.timeline.subtitles.find(
           (s) => s.id === anchorSubtitleId,
@@ -578,10 +611,16 @@ export function createTextSlice({ set, get }: ProjectStoreContext): Pick<
         return false;
       }
 
+      // What is drawn is read from `captionStyle` where a caption has one (caption-draw.ts): it kept its look, and
+      // the answer said that it had the new one.
+      const rich = (getCaptionStyle(presetName) ?? getCaptionStyle(`engine-${presetName.toLowerCase()}`))?.style;
+      const subtitles = result.timeline.subtitles.map((cue) =>
+        cue.captionStyle ? { ...cue, captionStyle: rich && { ...rich, ...(rich.active || !cue.captionStyle.active ? {} : { active: cue.captionStyle.active }) } } : cue,
+      );
       set({
         project: {
           ...project,
-          timeline: result.timeline,
+          timeline: { ...result.timeline, subtitles },
           modifiedAt: Date.now(),
         },
       });

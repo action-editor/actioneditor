@@ -1,4 +1,4 @@
-import type { SubtitleWord } from "@actioneditor/core";
+import type { Subtitle, SubtitleWord } from "@actioneditor/core";
 
 /**
  * caption-retime.ts — Reconcile a caption's word-level timings after its text
@@ -143,4 +143,69 @@ export function editedCaptionWords(
 
 	if (edit.text !== undefined) return retimeCaptionWords(words, edit.text, startTime, endTime);
 	return moved ? [...words] : undefined;
+}
+
+/** What was heard from `from` to `to` in the video is heard from `start` to `end` now; without them it is gone. */
+export interface CaptionPart {
+	from: number;
+	to: number;
+	start?: number;
+	end?: number;
+}
+
+/** Less than this between two times is no difference: they come rounded. */
+const SAME_TIME_SEC = 0.01;
+
+/**
+ * The captions once clips were moved, trimmed, copied or played at another speed, word by word. What is in no part stays
+ * where it is, and what is in two is there twice, as a copied clip says it again. A caption that runs over two parts
+ * stays one, unless they are apart or in another order now.
+ *
+ * Without it a clip that was sped up lost what it says in its second half: the time it left was cut out of every row,
+ * with the captions that stood there (2026-12-31).
+ */
+export function captionsAtParts(captions: readonly Subtitle[], parts: readonly CaptionPart[], newId: () => string): Subtitle[] {
+	const heard = parts.flatMap(({ start, end }) => (start === undefined || end === undefined ? [] : [{ start, end }]));
+	return captions
+		.flatMap((caption) => oneAtParts(caption, parts, heard, newId))
+		.sort((a, b) => a.startTime - b.startTime);
+}
+
+function oneAtParts(caption: Subtitle, parts: readonly CaptionPart[], heard: ReadonlyArray<{ start: number; end: number }>, newId: () => string): Subtitle[] {
+	const words = caption.words?.length ? caption.words : [{ text: caption.text, startTime: caption.startTime, endTime: caption.endTime }];
+	const placesOf = words.map(({ startTime, endTime }) => parts.filter(({ from, to }) => (startTime + endTime) / 2 >= from && (startTime + endTime) / 2 < to));
+	const times = Math.max(...placesOf.map(({ length }) => length));
+	if (times === 0) return [caption];
+	const made: Subtitle[] = [];
+	for (let time = 0; time < times; time++) {
+		const runs: Array<Array<{ i: number; at: (then: number) => number; word: SubtitleWord }>> = [];
+		words.forEach((word, i) => {
+			const part = placesOf[i][time];
+			if (part ? part.start === undefined || part.end === undefined : time > 0) return;
+			const at = (then: number) => (part ? (part.start ?? 0) + (Math.min(part.to, Math.max(part.from, then)) - part.from) * (((part.end ?? 0) - (part.start ?? 0)) / (part.to - part.from)) : then);
+			const now = { i, at, word: { ...word, startTime: at(word.startTime), endTime: at(word.endTime) } };
+			const before = runs.at(-1)?.at(-1)?.word.endTime;
+			const goesOn =
+				before !== undefined &&
+				now.word.startTime >= before - SAME_TIME_SEC &&
+				!heard.some(({ start, end }) => start >= before - SAME_TIME_SEC && end <= now.word.startTime + SAME_TIME_SEC && end - start > SAME_TIME_SEC);
+			if (goesOn) runs.at(-1)?.push(now);
+			else runs.push([now]);
+		});
+		for (const run of runs) {
+			const [first, last] = [run[0], run[run.length - 1]];
+			const startTime = first.i === 0 ? first.at(caption.startTime) : first.word.startTime;
+			const endTime = last.i === words.length - 1 ? last.at(caption.endTime) : last.word.endTime;
+			if (endTime - startTime <= SAME_TIME_SEC) continue;
+			made.push({
+				...caption,
+				id: made.length ? newId() : caption.id,
+				text: run.length === words.length ? caption.text : run.map(({ word }) => word.text).join(/\s/.test(caption.text.trim()) ? " " : ""),
+				startTime,
+				endTime,
+				...(caption.words?.length ? { words: run.map(({ word }) => word) } : {}),
+			});
+		}
+	}
+	return made;
 }

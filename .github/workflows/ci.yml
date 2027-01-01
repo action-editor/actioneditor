@@ -156,8 +156,8 @@ jobs:
         id: typecheck
         if: ${{ steps.scope.outputs.code == 'true' }}
         env:
-          # Default ~2GB heap OOMs on this repo (storylines + MCP surface).
-          NODE_OPTIONS: --max-old-space-size=6144
+          # Default ~2GB heap OOMs on this repo (storylines + MCP surface). A check from nothing took 6.5 GB on 2026-12-31.
+          NODE_OPTIONS: --max-old-space-size=8192
         run: pnpm exec tsc --noEmit
 
       # Saved after a failed typecheck too: the state is still valid, and the

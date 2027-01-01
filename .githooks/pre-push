@@ -65,7 +65,7 @@ echo "pre-push: typecheck, lint, client bundle, unit tests and licenses before p
 start=$(date +%s)
 
 # Default ~2GB heap OOMs on this repo, as in CI.
-NODE_OPTIONS=--max-old-space-size=6144 pnpm exec tsc --noEmit >"$logs/typecheck.log" 2>&1 &
+NODE_OPTIONS=--max-old-space-size=8192 pnpm exec tsc --noEmit >"$logs/typecheck.log" 2>&1 &
 tsc_pid=$!
 pnpm lint >"$logs/lint.log" 2>&1 &
 lint_pid=$!

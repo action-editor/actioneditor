@@ -22,6 +22,8 @@ export interface StepsSoFar {
 	/** The tools the next step may use, and what the model is told about them. */
 	tools: readonly string[];
 	toolNotes: string;
+	/** In place of the notes: every question of the turn begins with this (open-video-questions.ts). */
+	desk?: string;
 }
 
 /** "Nothing", as models write it out in the languages the app speaks. */
@@ -51,9 +53,10 @@ export function whatIsLeft({
 	done,
 	tools,
 	toolNotes,
+	desk,
 }: StepsSoFar): Pick<StructuredOpts<string | null>, "prompt" | "maxTokens" | "schema" | "validate"> {
 	return {
-		prompt: `${timeline}USER: ${message}\n\nDONE SO FAR for this message:\n${done.join("\n")}\n\nTOOLS: ${tools.join(", ")}\n${toolNotes}\nThe message was written before these steps. The timeline shows in "status" what they did, and a deleted clip keeps its place there: "the second clip" is the one that was second when the message was written.\nCompare the user's message with what is done so far. In "parts", write out everything the message asks for, done or not: one entry for each clip or text it means ("every clip except the first" means each of the others), and whether a step above did it. In "remaining", name the first part that is not done (null when all are done). In "tool", pick the one tool that does that part (null when nothing remains, or when it needs something you do not have). Never repeat a step that is done.`,
+		prompt: `${desk ?? ""}${timeline}USER: ${message}\n\nDONE SO FAR for this message:\n${done.join("\n")}\n\n${desk ? "" : `TOOLS: ${tools.join(", ")}\n${toolNotes}\n`}The message was written before these steps. The timeline shows in "status" what they did, and a deleted clip keeps its place there: "the second clip" is the one that was second when the message was written.\nCompare the user's message with what is done so far. In "parts", write out everything the message asks for, done or not: one entry for each clip or text it means ("every clip except the first" means each of the others), and whether a step above did it. In "remaining", name the first part that is not done (null when all are done). In "tool", pick the one tool that does that part (null when nothing remains, or when it needs something you do not have). Never repeat a step that is done.`,
 		// Over 128 tokens: Claude's usual tier, which reads the whole request, not the quick one.
 		maxTokens: 600,
 		schema: {

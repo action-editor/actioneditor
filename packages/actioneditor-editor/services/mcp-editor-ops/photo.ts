@@ -18,6 +18,7 @@ import {
 } from "../mcp-arg-coercion";
 import {
 	type MediaEditorContext,
+	type NewClipRow,
 	type Report,
 	addClipAndGet,
 	addTrackAndGet,
@@ -27,6 +28,7 @@ import {
 	importAndGetMediaId,
 	markMcpOwnsStore,
 	noop,
+	rowForNewClip,
 	setClipTiming,
 	setMediaOriginalUrl,
 } from "./shared";
@@ -514,7 +516,7 @@ export async function editorPhoto(
 			}
 
 			let clipId: string | undefined;
-			let trackId: string | undefined;
+			let row: NewClipRow | undefined;
 			let start: number | undefined;
 			let duration: number | undefined;
 			if (args.add === true) {
@@ -524,9 +526,8 @@ export async function editorPhoto(
 				const history = s().actionHistory;
 				history.beginGroup("Add photo");
 				try {
-					trackId =
-						str(args.trackId) || (await addTrackAndGet(store, "image", 0));
-					clipId = await addClipAndGet(store, trackId, item.id, start);
+					row = await rowForNewClip(store, args.trackId, "image", () => addTrackAndGet(store, "image", 0));
+					clipId = await addClipAndGet(store, row.trackId, item.id, start);
 					setClipTiming(store, clipId, start, duration, 0);
 				} finally {
 					history.endGroup();
@@ -543,7 +544,7 @@ export async function editorPhoto(
 				name: item.name,
 				...(url ? { url } : {}),
 				added: args.add === true,
-				...(clipId ? { clipId, trackId, start, duration } : {}),
+				...(clipId ? { clipId, ...row, start, duration } : {}),
 				...(replaceMediaId ? { replaceMediaId, replacedClips } : {}),
 				nextStep:
 					"Confirm it with editor_render_preview — the rendered frame is the only proof the retouch and adjustments landed.",

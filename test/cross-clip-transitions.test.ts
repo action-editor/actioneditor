@@ -160,7 +160,7 @@ test("undo and redo move the preview with the project", () => {
 		"there should be one place that re-derives the render map",
 	);
 	const undo = store.slice(
-		store.indexOf("const result = await actionExecutor.undo(project)"),
+		store.indexOf("const result = await actionExecutor.undo(project"),
 	);
 	assert.match(
 		undo.slice(0, 400),
@@ -168,7 +168,7 @@ test("undo and redo move the preview with the project", () => {
 		"undo has to resync, or the canvas keeps blending a removed transition",
 	);
 	const redo = store.slice(
-		store.indexOf("const result = await actionExecutor.redo(project)"),
+		store.indexOf("const result = await actionExecutor.redo(project"),
 	);
 	assert.match(redo.slice(0, 400), /syncTransitionBridgeFromProject\(\)/);
 });

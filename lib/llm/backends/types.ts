@@ -36,6 +36,11 @@ export interface CompletionOptions {
 	temperature?: number;
 	systemPrompt?: string;
 	/**
+	 * What the prompt begins with, word for word, when the questions after it begin so too. wllama reads
+	 * it on its own once, and goes on from there each time (public/wllama/llm-worker.js, readBeginning).
+	 */
+	beginning?: string;
+	/**
 	 * A JSON Schema the decoder must satisfy. wllama hands it to llama.cpp,
 	 * which compiles it to a grammar; WebLLM compiles it in its own grammar
 	 * engine; llama-server on the box takes it as `response_format`. The prompt

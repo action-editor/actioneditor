@@ -528,6 +528,7 @@ export class WllamaBackend implements LLMBackend {
 						temperature: options?.temperature ?? 0.3,
 						json: options?.json ?? false,
 						...(options?.schema ? { schema: options.schema } : {}),
+						...(options?.beginning ? { beginning: options.beginning } : {}),
 						thinking: options?.thinking === true,
 					},
 					...(images.length ? { images } : {}),

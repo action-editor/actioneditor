@@ -22,7 +22,7 @@ import {
 	mergeHistoryTimeline,
 	describeClipHistoryEntry,
 } from "../packages/actioneditor-editor/stores/history-order";
-import { ActionHistory } from "../packages/actioneditor-core/src/actions/action-history";
+import { ActionHistory, historyTime } from "../packages/actioneditor-core/src/actions/action-history";
 import type { Action } from "../packages/actioneditor-core/src/types/actions";
 import { editorTools } from "../lib/mcp/tools/editor";
 import { readSource } from "./helpers/read-source";
@@ -182,7 +182,7 @@ const action = (type: string): Action =>
 		"properties, masks and speed all stamp from the last edit in the window",
 	);
 	assert.equal(
-		(store.match(/lastEditAt = Date\.now\(\)/g) ?? []).length,
+		(store.match(/lastEditAt = historyTime\(\)/g) ?? []).length,
 		3,
 		"and all three refresh it while the user keeps editing",
 	);
@@ -207,6 +207,31 @@ const action = (type: string): Action =>
 		!panel.includes("console.log("),
 		"and does not log on every history update",
 	);
+}
+
+// ── Steps of one millisecond keep their order, whichever stack they are on ──
+{
+	const real = Date.now;
+	const still = real();
+	Date.now = () => still;
+	try {
+		const history = new ActionHistory();
+		const made: number[] = [];
+		for (let i = 0; i < 4; i++) {
+			// A clip edit and an action in turns, as an AI makes them.
+			made.push(historyTime());
+			history.push(action("clip/move"));
+			made.push(history.peekUndo()?.timestamp ?? 0);
+		}
+		assert.deepEqual([...made].sort((a, b) => a - b), made, "each is later than the one before");
+		assert.equal(new Set(made).size, made.length, "and no two are the same");
+		assert.ok(shouldUndoClipEntry(t(historyTime()), history.peekUndo()), "a clip edit after an action is undone before it");
+		assert.ok(Math.max(...made) - still < 1, "a time is still the time of day");
+		const snapshot = history.createSnapshot("here");
+		assert.ok(snapshot.timestamp > (history.peekUndo()?.timestamp ?? 0), "a snapshot is after what it holds");
+	} finally {
+		Date.now = real;
+	}
 }
 
 // ── A new edit invalidates the redo future on both stacks ──

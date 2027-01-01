@@ -718,12 +718,11 @@ async function editOneClip(
 
 		case "split": {
 			const time = requireNum(args.time, "time", "split");
+			const here = () => s().project.timeline.tracks.find((t) => t.id === trackId)?.clips.map((c) => c.id) ?? [];
+			const before = new Set(here());
 			unwrap(await s().splitClip(clipId, time), "split");
-			const parts = s()
-				.project.timeline.tracks.find((t) => t.id === trackId)
-				?.clips.filter((c) => c.id === clipId || c.id.startsWith(`${clipId}-`))
-				.map((c) => c.id);
-			return { ok: true, op, clipId, trackId, time, clipIds: parts };
+			// The part before the cut keeps the id; the one after it is new.
+			return { ok: true, op, clipId, trackId, time, clipIds: [clipId, ...here().filter((id) => !before.has(id))] };
 		}
 
 		case "duplicate": {

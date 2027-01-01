@@ -157,7 +157,9 @@ test("the runtime looks before any flow, and the help chat's pipeline gates let 
 	assert.ok(lookAt > 0 && lookAt < storyboardAt, "the look check runs before the storyboard flow");
 	const hub = read("packages/actioneditor-editor/tour/TourHub.tsx");
 	assert.match(hub, /const looking = helpMode === "do" && detectLookRequest\(text, pickedFilesRef\.current\) !== null;/);
-	assert.equal((hub.match(/!looking &&/g) ?? []).length, 3, "the group, pipeline-pick, and wizard gates all yield to a look");
+	assert.match(hub, /const needsPipeline = helpMode === "do" && !looking && !noPipelines && !aboutTheOpenVideo\(text\);/);
+	assert.match(hub, /!looking && !noPipelines && wantsTemplateGroups\(text\)/, "the group gate yields to a look");
+	assert.equal((hub.match(/if \(needsPipeline && /g) ?? []).length, 2, "the pipeline-pick and wizard gates yield to a look, and to the open video");
 	assert.match(read("package.json"), /tsx --test test\/director-look\.test\.ts/, "the unit chain runs this file");
 });
 

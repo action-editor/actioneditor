@@ -15,6 +15,7 @@ import { clamp01, num, str } from "../mcp-arg-coercion";
 import { requireCaptionAnimation } from "../mcp-registered-ids";
 import {
 	type MediaEditorContext,
+	type NewClipRow,
 	type ProjectStore,
 	type Report,
 	addClipAndGet,
@@ -26,6 +27,7 @@ import {
 	importAndGetMediaId,
 	markMcpOwnsStore,
 	noop,
+	rowForNewClip,
 	setClipTiming,
 	setMediaOriginalUrl,
 	withSynthHeartbeat,
@@ -415,6 +417,7 @@ export async function editorAddVoiceover(
 	ok: true;
 	clipId: string;
 	trackId: string;
+	trackNote?: string;
 	voiceId: string;
 	durationSec: number;
 	words: number;
@@ -488,7 +491,7 @@ export async function editorAddVoiceover(
 	// pieces one at a time, each intermediate state worse than either end.
 	const history = store.getState().actionHistory;
 	history.beginGroup("Add voiceover");
-	let trackId: string;
+	let row: NewClipRow;
 	let clipId: string;
 	let captionsAdded = false;
 	let captionsTrackId: string | undefined;
@@ -496,8 +499,8 @@ export async function editorAddVoiceover(
 	let clearedCaptionCount = 0;
 	let fontSizeCorrected: FontSizeCorrection | undefined;
 	try {
-		trackId = str(args.trackId) || (await addTrackAndGet(store, "audio", 0));
-		clipId = await addClipAndGet(store, trackId, mediaId, start);
+		row = await rowForNewClip(store, args.trackId, "audio", () => addTrackAndGet(store, "audio", 0));
+		clipId = await addClipAndGet(store, row.trackId, mediaId, start);
 		setClipTiming(store, clipId, start, duration, 0);
 
 		// Record what said it, so the human who opens the project after the agent
@@ -565,7 +568,7 @@ export async function editorAddVoiceover(
 	return {
 		ok: true,
 		clipId,
-		trackId,
+		...row,
 		voiceId,
 		durationSec: duration,
 		words: spoken.split(/\s+/).filter(Boolean).length,

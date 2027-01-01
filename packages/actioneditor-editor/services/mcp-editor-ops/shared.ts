@@ -13,9 +13,9 @@ import type {
 	SVGClip,
 	TextClip,
 } from "@actioneditor/core";
-import { planMediaDrop } from "@/lib/media/drop-plan";
+import { planMediaDrop, whatTrackHolds } from "@/lib/media/drop-plan";
 import { assertActiveJobSession } from "../editor-session-realm";
-import { requireStr } from "../mcp-arg-coercion";
+import { requireStr, str } from "../mcp-arg-coercion";
 import type { TrackTypeId } from "@/packages/actioneditor-core/src/types/track-types";
 export type { MediaEditorContext } from "@/app/(workspace)/workspace/media/media-editor-context";
 
@@ -203,14 +203,65 @@ export async function resolveVideoTrackId(
 	return tracks[0].id;
 }
 
+/** Where a new clip went, and why not on the row that was named for it. */
+export interface NewClipRow {
+	trackId: string;
+	trackNote?: string;
+}
+
+/**
+ * The row named for a new clip of this type, when the project has that row and
+ * it is of the clip's type. Otherwise no `trackId`, and `note` says why, once
+ * the clip is on another row (nothing when no row was named).
+ *
+ * Small models make a name up ("text_track_1") where they could leave the
+ * field out, and the add failed on it with "Failed to create text clip"
+ * (2026-12-30). A row of another type took the clip and hid it: titles are
+ * drawn from text rows only, shapes and SVGs from graphics rows only
+ * (video-engine.ts renderFrame), so a title on the footage row was in no
+ * picture and in no export.
+ */
+export function rowNamedFor(
+	store: ProjectStore,
+	named: unknown,
+	type: TrackType,
+): { trackId?: string; note: (used: string) => { trackNote?: string } } {
+	const id = str(named).trim();
+	const rows = () => store.getState().project.timeline.tracks;
+	const row = rows().find((t) => t.id === id);
+	if (row?.type === type) return { trackId: row.id, note: () => ({}) };
+	const why = row ? `${row.name} holds ${whatTrackHolds(row.type)} only` : "no row in the open project has that id";
+	return {
+		note: (used) =>
+			id
+				? {
+						trackNote: `trackId ${id} was not used: ${why}. The clip is on the ${type} row "${rows().find((t) => t.id === used)?.name ?? used}" (${used}).`,
+					}
+				: {},
+	};
+}
+
+/** The row a new clip goes on: the one named for it (rowNamedFor), else the tool's own default (`make`). */
+export async function rowForNewClip(
+	store: ProjectStore,
+	named: unknown,
+	type: TrackType,
+	make: () => Promise<string>,
+): Promise<NewClipRow> {
+	const asked = rowNamedFor(store, named, type);
+	if (asked.trackId) return { trackId: asked.trackId };
+	const trackId = await make();
+	return { trackId, ...asked.note(trackId) };
+}
+
 /**
  * The row editor_add_media uses for a `trackId` it was given. One that cannot
  * hold this kind (a title or graphics row, captions, audio for a picture) is
  * not used: the clip goes where a drop on that row puts it (the nearest row of
  * its kind that is free there, else a new one next to it), and `trackNote`
  * says so. It used to be added to the named row, and an image on a title row
- * was saved as a title reading "Text". A trackId that names no row is passed
- * on, so the add fails as before.
+ * was saved as a title reading "Text". A trackId that names no row is not
+ * used either: the clip goes on a row that is free there, else on a new one.
  */
 export async function rowForNamedTrack(
 	store: ProjectStore,
@@ -218,10 +269,8 @@ export async function rowForNamedTrack(
 	kind: "image" | "video" | "audio",
 	start: number,
 	duration: number,
-): Promise<{ trackId: string; trackNote?: string }> {
+): Promise<NewClipRow> {
 	const tracks = store.getState().project.timeline.tracks;
-	const named = tracks.find((t) => t.id === trackId);
-	if (!named) return { trackId };
 	const plan = planMediaDrop({
 		tracks,
 		laneTrackId: trackId,
@@ -234,9 +283,10 @@ export async function rowForNamedTrack(
 	const target =
 		plan.action === "existing" ? plan.trackId : await addTrackAndGet(store, plan.trackType, plan.insertAt);
 	const row = store.getState().project.timeline.tracks.find((t) => t.id === target);
+	const why = tracks.some((t) => t.id === trackId) ? plan.reason : "no row in the open project has that id";
 	return {
 		trackId: target,
-		trackNote: `trackId ${trackId} was not used: ${plan.reason}. The ${kind} is on ${plan.action === "new" ? "a new" : "the"} ${kind} row "${row?.name ?? target}" (${target}).`,
+		trackNote: `trackId ${trackId} was not used: ${why}. The ${kind} is on ${plan.action === "new" ? "a new" : "the"} ${kind} row "${row?.name ?? target}" (${target}).`,
 	};
 }
 

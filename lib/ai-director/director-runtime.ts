@@ -17,30 +17,42 @@ import {
 	directorPlanInTwoSteps,
 	explainDirectorStep,
 	localDecksNow,
+	openVideoNote,
 	pluginToolOfferNow,
 	runConstrainedTurn,
 	runToolLoop,
 } from "./agent-loop";
 import { runCanvasLookTurn } from "./canvas-look";
+import { asAnOrder } from "./complaints";
 import { asksForDeckImport } from "./deck-import";
+import { browserAiText, browserAiTexts } from "../i18n/page-text";
 import { getEditorHost } from "@/packages/editor-host";
 import type { PluginToolMatch } from "../desktop/plugin-tool-match";
 import { type DirectorClipFile, workingPipelineId } from "./clip-sources";
 import {
+	BrowserAnswersError,
 	completeDirectorPrompt,
 	directorDeckProfile,
 	directorToolCatalogText,
 	type DirectorCompleteOpts,
 } from "./director-complete";
 import { detectIntent } from "./intent";
+import type { DetectedIntent } from "./storyboard-schema";
 import { isBrowserDirectorChoice, resolveDirectorModelChoice } from "./model-choice";
 import { type DeckTextSource, wantsNewSlideshow } from "./slide-deck";
 import { detectFindRequest, detectLookRequest, runFindTurn, runLookTurn } from "./look";
 import { runStoryboardTurn } from "./storyboard-flow";
 import { tabDirector } from "./artifact-tools";
+import { askedPolitely, inOwnWords, intentByWords, videoOpenHere } from "./open-video";
+import { asksAboutTheApp, asksHow, asksSomething } from "./phrasing";
+import { asksWhatATitleHas } from "./present-values";
+import { queueNow } from "./queue-now";
+import { orderAnswered } from "./short-answer";
+import { asksForNothing, asksWhatItCan } from "./thanks";
 import { runTranslateTurn } from "./translate-turn";
 import { filesNamedIn, withoutFileNames } from "./named-files";
 import { takeUpgradeNotice } from "./run-mcp-tool";
+import { onlyStays, theOrder } from "./what-stays";
 import { upgradeFromRequest } from "./entitlement-gate";
 
 /** A tool the turn ran was refused for the plan: put the Upgrade chip on the reply. */
@@ -83,7 +95,6 @@ export {
 	explainDirectorStep,
 	runConstrainedTurn,
 	runToolLoop,
-	TOOL_PICK_SCHEMA,
 	visibleDirectorReply,
 } from "./agent-loop";
 export { deckSlidePlanArgs, storyboardCardFromArgs } from "./storyboard-flow";
@@ -105,6 +116,8 @@ export interface DirectorAgentOpts {
 	transcript?: string;
 	/** The deck drafted on an earlier turn. slide_plan calls patch it. */
 	slideDraft?: Record<string, unknown> | null;
+	/** What the app's own help says about the message; with `how`, its walkthroughs and shortcuts too. Read for a question. */
+	help?: (how: boolean) => Promise<string>;
 	signal?: AbortSignal;
 	onStatus?: (text: string) => void;
 }
@@ -239,30 +252,40 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 	if (storyboard) return withUpgradeNotice(storyboard);
 
 	const transcript = clipDirectorTranscript(opts.transcript ?? "");
-	// A browser model, or Built In AI answering from this browser after a
-	// fallback. The account's own key is a cloud model: it gets the open loop.
-	const browser =
-		isBrowserDirectorChoice(await resolveDirectorModelChoice()) || (await directorDeckProfile()) !== "box";
-	if (browser) {
+	const browserTurn = async (request: string, isAnswer = false): Promise<DirectorAgentTurn> => {
 		if (offerRoute) return offeredTurn();
+		const lastSaid = opts.history?.filter(({ role }) => role !== "user").at(-1)?.text;
+		// "4 to 8", behind "From which second to which second?".
+		const answered = !isAnswer && !tabDirector() && videoOpenHere() ? orderAnswered(request, opts.history ?? [], browserAiTexts) : null;
+		if (answered === "nothing" || (!tabDirector() && videoOpenHere() && (asksForNothing(request, lastSaid) || onlyStays(request, lastSaid)))) {
+			return { reply: browserAiText("director.welcome"), transcript, waiting: false, slideDraft: null };
+		}
+		if (!isAnswer && !tabDirector() && videoOpenHere() && asksWhatItCan(request)) return { reply: browserAiText("director.whatICan"), transcript, waiting: false, slideDraft: null };
+		if (answered === "again") return { reply: lastSaid?.split("\n\n").at(-1) ?? "", transcript, waiting: true, slideDraft: null };
+		if (answered) return browserTurn(answered.order, true);
 		// Two requests the words alone settle, and that every model tried in a browser got wrong (2026-12-30):
 		// "Translate the title into Spanish" and "Does the title cover her face?".
 		const settled =
 			(await runTranslateTurn(request, { transcript, history: opts.history, onStatus: opts.onStatus })) ??
-			(await runCanvasLookTurn(request, { transcript, onStatus: opts.onStatus }));
+			(!tabDirector() && videoOpenHere() && asksWhatATitleHas(request) ? null : await runCanvasLookTurn(request, { transcript, onStatus: opts.onStatus }));
 		if (settled) return withUpgradeNotice(settled);
 		const complete = (step: DirectorCompleteOpts) =>
 			completeDirectorPrompt({ ...step, signal: step.signal ?? opts.signal, onStatus: opts.onStatus });
-		const intent = await detectIntent(
-			request,
-			{
-				transcript: opts.transcript,
-				hasFiles: (opts.files?.length ?? 0) > 0,
-				hasTextSources: (opts.texts?.length ?? 0) > 0,
-				hasPipeline: Boolean(opts.pipelineId),
-			},
-			complete,
-		);
+		// "The title is too small" is an order here, and so is "Can you delete the last clip?".
+		const { order: wanted, ...stays } = !tabDirector() && videoOpenHere() ? theOrder(asAnOrder(request) ?? askedPolitely(request) ?? request) : { order: request };
+		const byWords = tabDirector() ? null : intentByWords(wanted);
+		const intent: DetectedIntent = byWords
+			? { intent: byWords }
+			: await detectIntent(
+					wanted,
+					{
+						transcript: opts.transcript,
+						hasFiles: (opts.files?.length ?? 0) > 0,
+						hasTextSources: (opts.texts?.length ?? 0) > 0,
+						hasPipeline: Boolean(opts.pipelineId),
+					},
+					complete,
+				);
 		// A search no pattern caught ("find the moment in my files where …"): the same search, with what the model read as the thing to find.
 		const sought = intent.intent === "find" ? (intent.sourceHint ?? "").trim() : "";
 		if (sought) {
@@ -273,7 +296,10 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 				),
 			);
 		}
+		// The notes under an account's message are for a new video: what is about the open one goes by its words.
+		const aboutOpenVideo = !tabDirector() && videoOpenHere() ? inOwnWords({ ...opts, request: wanted }) : opts.message;
 		if (intent.intent === "question" || intent.intent === "help") {
+			const how = intent.intent === "help" || asksHow(request) || !asksSomething(request);
 			// A question about what a file holds, in the tab Director: its transcript goes with the question.
 			let facts = "";
 			if (tabDirector()) {
@@ -281,42 +307,55 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 				const about = (named.length ? named : (opts.files ?? [])).filter((f) => f.provider === "Local");
 				if (about.length && asksAboutFiles(request, named.length)) facts = await filesSayFacts(about, invokeDirectorServerTool);
 			}
+			const queue = how || facts ? "" : await queueNow(request, opts.pipelineId);
+			const video = how || facts || queue ? null : await openVideoNote(request);
 			const reply = await explainDirectorStep({
-				message: opts.message,
-				...(facts ? { facts } : {}),
+				message: how ? request : aboutOpenVideo,
+				facts: facts || (await opts.help?.(how || asksAboutTheApp(request))),
+				now: queue || video?.note,
 				signal: opts.signal,
 				onStatus: opts.onStatus,
 			});
-			return { reply, transcript, waiting: false, slideDraft: null };
+			return { reply: video?.inWords(reply) ?? reply, transcript, waiting: false, slideDraft: null };
 		}
 		return withUpgradeNotice(
 			await runConstrainedTurn({
-			message: opts.message,
-			request,
-			transcript,
-			history: opts.history,
+				message: aboutOpenVideo,
+				request: wanted,
+				...stays,
+				transcript,
+				history: opts.history,
 				pipelineId: opts.pipelineId,
 				files: opts.files,
 				signal: opts.signal,
 				onStatus: opts.onStatus,
 			}),
 		);
-	}
+	};
+	// A browser model, or Built In AI answering from this browser after a
+	// fallback. The account's own key is a cloud model: it gets the open loop.
+	if (isBrowserDirectorChoice(await resolveDirectorModelChoice()) || (await directorDeckProfile()) !== "box") return browserTurn(request);
 
 	const catalog = await directorToolCatalogText();
 	const engine = await directorAnswerEngine(opts.signal);
 	const twoStep = directorPlanInTwoSteps(engine);
-	return withUpgradeNotice(
-		await runToolLoop({
-			message: opts.message,
-			request,
-			transcript,
-			slideDraft: opts.slideDraft ?? null,
-			system: buildDirectorSystem(twoStep, catalog),
-			prompt: buildDirectorPrompt({ message: opts.message, history: opts.history, transcript }),
-			twoStep,
-			signal: opts.signal,
-			onStatus: opts.onStatus,
-		}),
-	);
+	try {
+		return withUpgradeNotice(
+			await runToolLoop({
+				message: opts.message,
+				request,
+				transcript,
+				slideDraft: opts.slideDraft ?? null,
+				system: buildDirectorSystem(twoStep, catalog),
+				prompt: buildDirectorPrompt({ message: opts.message, history: opts.history, transcript }),
+				twoStep,
+				signal: opts.signal,
+				onStatus: opts.onStatus,
+			}),
+		);
+	} catch (err) {
+		// No cloud model for this message, and nothing was run: it is this browser's, from the start.
+		if (err instanceof BrowserAnswersError) return browserTurn(request);
+		throw err;
+	}
 }

@@ -266,7 +266,8 @@ test("each schema lists exactly the built-ins and takes an owner/name id", () =>
 	assert.deepEqual(names("editor_set_props", "pipPreset"), [...PIP_PRESET_IDS]);
 	assert.deepEqual(
 		names("editor_set_transition", "type"),
-		listTransitions().map((t) => t.id),
+		// "none" takes the transition off a cut, "same" keeps it and changes how long it takes.
+		[...listTransitions().map((t) => t.id), "none", "same"],
 	);
 
 	for (const [name, field] of [

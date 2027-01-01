@@ -105,8 +105,10 @@ export const editorCaptionTools: ToolDef[] = [
 			properties: {
 				clipId: {
 					type: "string",
-					description: "An audio or video clip id to transcribe.",
+					description: "An audio or video clip id to transcribe. Omit for the whole video: every clip that is heard, in place of the captions there.",
 				},
+				start: { type: "number", description: "Without clipId: from this second of the video on." },
+				end: { type: "number", description: "And up to this one." },
 				language: {
 					type: "string",
 					description: "ISO 639-1 code for the captions; default spoken.",
@@ -117,7 +119,7 @@ export const editorCaptionTools: ToolDef[] = [
 						"Caption size in canvas pixels. Omit for the resolution-aware default (~48 at 1080p, ~96 at 4K); under 4% of the short side is replaced by it (result.fontSizeCorrected).",
 				},
 			},
-			required: ["clipId"],
+			required: [],
 		},
 		outputSchema: browserResult({
 			type: "object",

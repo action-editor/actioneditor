@@ -227,7 +227,7 @@ test("a part whose keyframes were changed by hand keeps them and takes the colou
 	assert.equal(getClipMotionEntry(ids[0])?.spec, "custom");
 });
 
-test("one undo takes back the Look, the colours and the frames, and the next Look draws each frame once", async () => {
+const undoesTheLook = async () => {
 	for (const kind of KINDS) {
 		const ids = await place(kind, "clean");
 		const count = shapes().length;
@@ -249,6 +249,15 @@ test("one undo takes back the Look, the colours and the frames, and the next Loo
 		follows(ids, kind, "corporate", " after an undo");
 		assert.equal(shapes().length, count, `${kind}: its frames`);
 	}
+};
+
+test("one undo takes back the Look, the colours and the frames, and the next Look draws each frame once", undoesTheLook);
+
+// The Look stayed when its step was taken for older than the insert before it.
+test("and so it does when every step falls into the same millisecond", (t) => {
+	const now = Date.now();
+	t.mock.method(Date, "now", () => now);
+	return undoesTheLook();
 });
 
 test("what is saved is what is on screen: after a Look, after its undo, and on the next Look", async () => {

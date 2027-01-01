@@ -114,7 +114,10 @@ test("without add it is in the library only, and the call says how to place it",
 });
 
 test("a picture that cannot be placed is still made, and says why", async () => {
-	const made = await draw({ add: true, trackId: "no-such-row" });
+	await useProjectStore.getState().addTrack("image");
+	const [row] = timeline().tracks;
+	useProjectStore.setState((state) => ({ project: { ...state.project, timeline: { ...state.project.timeline, tracks: [{ ...row, locked: true }] } } }));
+	const made = await draw({ add: true, trackId: row.id });
 	assert.deepEqual([made.ok, made.added, clips().length], [true, false, 0]);
 	assert.ok(made.url);
 	assert.match(String(made.note), /could not be put on the timeline: .+ Put one on the timeline with editor_add_media/);

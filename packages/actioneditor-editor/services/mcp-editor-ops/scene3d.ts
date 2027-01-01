@@ -25,6 +25,7 @@ import {
 	addTrackAndGet,
 	bumpTimelineDuration,
 	getStoreForMutation,
+	rowForNewClip,
 	withTimeout,
 } from "./shared";
 
@@ -211,8 +212,9 @@ export async function editorAddScene3d(args: Record<string, unknown>) {
 		};
 	}
 
-	const trackId =
-		str(args.trackId) || (await addTrackAndGet(store, "scene3d", 0));
+	const { trackId, trackNote } = await rowForNewClip(store, args.trackId, "scene3d", () =>
+		addTrackAndGet(store, "scene3d", 0),
+	);
 	const start = Math.max(0, num(args.start, 0));
 	const duration = Math.max(0.1, num(args.duration, 10));
 	const background = str(args.background);
@@ -249,6 +251,7 @@ export async function editorAddScene3d(args: Record<string, unknown>) {
 		camera: clip.camera,
 		lights: clip.lights,
 		viewport: clip.viewport,
+		...(trackNote ? { trackNote } : {}),
 		nextStep:
 			"Add objects with editor_add_object3d, passing this sceneId. Positions are metres with the ground at y = 0; a person is about 1.7 m tall. To keep the camera on someone who moves, come back with op:'update' and followClipId once the object exists.",
 	};
@@ -872,8 +875,9 @@ export async function editorAddObject3d(args: Record<string, unknown>) {
 		};
 	}
 
-	const trackId =
-		str(args.trackId) || (await addTrackAndGet(store, "object3d", 0));
+	const { trackId, trackNote } = await rowForNewClip(store, args.trackId, "object3d", () =>
+		addTrackAndGet(store, "object3d", 0),
+	);
 	// Defaulting the span to the scene's is what makes "put a car in the shot"
 	// one call: an object outside its scene's window renders nothing.
 	const start = Math.max(0, num(args.start, scene.startTime));
@@ -910,6 +914,7 @@ export async function editorAddObject3d(args: Record<string, unknown>) {
 		lookAt: clip.lookAt,
 		attachTo: clip.attachTo,
 		materials,
+		...(trackNote ? { trackNote } : {}),
 		nextStep:
 			"Render a frame with editor_render_preview to see it, then read boundsMeters from editor_add_object3d op:list — a model authored in another unit will measure wrong and needs scale, not position. The same listing reports nodes/meshNames, which is how a set gets taken apart or one of its surfaces painted.",
 	};

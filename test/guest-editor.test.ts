@@ -440,7 +440,8 @@ test("the Director has tools for a guest: the tab's own, plus what this browser 
 	const run = src("lib/ai-director/run-mcp-tool.ts");
 	// The fourth: a guest's tool with no handler here is answered with why, never sent to the server.
 	assert.equal(run.match(/guestToolUnavailable\(tool\)/g)?.length, 4);
-	assert.match(src("lib/ai-director/agent-loop.ts"), /schema: pageTools \? GUEST_TOOL_PICK_SCHEMA : TOOL_PICK_SCHEMA,/);
+	// The decoder is held to the list this person was offered, whatever its length.
+	assert.match(src("lib/ai-director/agent-loop.ts"), /schema: pickSchemaOf\(allow\),\s*validate: validateToolPickFor\(allow\),/);
 	const pkg = src("package.json");
 	const scripts = JSON.parse(pkg).scripts as Record<string, string>;
 	assert.match(scripts.assets, /scripts\/build-director-browser-tools\.ts/);
@@ -841,7 +842,8 @@ test("the X on a running picture-model job stops it: the gate's signal reaches t
 	assert.match(backend, /this\.worker\?\.terminate\(\);\s*this\.worker = null;\s*reject\(new Error\("Stopped"\)\)/, "a cancelled load ends the worker and its download");
 	const worker = src("public/wllama/llm-worker.js");
 	assert.match(worker, /if \(data\?\.type === "abort"\) \{\s*aborts\.get\(data\.requestId\)\?\.abort\(\);\s*return;/, "abort is handled outside the serial queue");
-	assert.match(worker, /request\.abortSignal = signalThatTells\(aborts\.get\(data\.requestId\)\.signal, data\.requestId, [^;]+\);\s*const response = await answer\(request\);/);
+	assert.match(worker, /request\.abortSignal = signalThatTells\(aborts\.get\(data\.requestId\)\.signal, data\.requestId, [^;]+\);\s*await readBeginning\(request, options\?\.beginning\);\s*const response = await answer\(request\);/);
+	assert.match(worker, /const \{ response_format: _format, \.\.\.rest \} = request;\s*try \{\s*await answer\(\{ \.\.\.rest,/, "what it reads first ends with it too");
 	assert.match(worker, /await instance\.createChatCompletion\(request\)/);
 	assert.match(src("lib/ai-director/director-complete.ts"), /\(signal\) =>\s*withLlm\(/);
 });
@@ -1502,7 +1504,7 @@ test("the tab Director (the Claude artifact's, a website guest's) offers the tab
 	const loop = src("lib/ai-director/agent-loop.ts");
 	// The refused tools leave the list, the tab's others join it, and each step reads the timeline.
 	assert.match(loop, /const fixed = tabDirector\(\)\s*\? \[\.\.\.listed\.filter\(\(name\) => !artifactLeavesOut\(name\)\), \.\.\.ARTIFACT_EXTRA_TOOLS/);
-	assert.match(loop, /const \{ note: timeline, words, missing, rest \} = tab \? await lookAtTimeline\(\) : NO_TIMELINE;/);
+	assert.match(loop, /const read = tab \|\| videoOpen \? await lookAtTimeline\(\) : NO_TIMELINE;/);
 	assert.match(src("lib/ai-director/director-runtime.ts"), /const storyboard = tabDirector\(\) \? null : await runStoryboardTurn\(/);
 });
 
@@ -1732,7 +1734,8 @@ test("those clips are counted in the order they play, whichever track each is on
 	// "The fifth" of four is missing. What an earlier part of the message makes is looked for once it is there.
 	assert.deepEqual(clipsByPlace("Delete the fifth clip", four).missing, { kind: "clip", count: 4, later: false });
 	assert.deepEqual(clipsByPlace("Split the fifth clip at 12 seconds", four).missing, { kind: "clip", count: 4, later: false });
-	assert.equal(clipsByPlace("Delete clip 5", four).missing, undefined, "a number may be something else");
+	assert.deepEqual(clipsByPlace("Delete clip 5", four).missing, { kind: "clip", count: 4, later: false });
+	for (const name of ["Make the title Clip 5", "Add a card that says Clip 5", "Make the clip 30"]) assert.equal(clipsByPlace(name, four).missing, undefined, `${name}: a number may be something else`);
 	const [whole, halves] = [{ tracks: [track("video", clip("a", 0, 10))] }, { tracks: [track("video", a, clip("a2", 5))] }];
 	const both = "Split the clip at 5 seconds and delete the second clip";
 	assert.deepEqual(clipsByPlace(both, whole), { line: "", missing: { kind: "clip", count: 1, later: true } });

@@ -97,7 +97,7 @@ export const editorMotionTools: ToolDef[] = [
 	{
 		name: "editor_set_transition",
 		description:
-			"Apply Entry/Exit transitions to a clip, or a cross-clip transition over a cut. Entry/exit: text clips use text-animation presets (fade, slide-*, scale, pop, typewriter, …, or the owner/name id of one a plugin registered in that editor); media (video/image) clips use keyframe transitions: fade, slide-left/right/up/down, zoom-in, zoom-out (directional slides travel fully off-screen; entry and exit may differ; duration sets the length, default 0.8s, max half the clip); SVG graphics use native presets: fade, slide-left/right/up/down, scale (zoom-in/out map to scale), rotate, bounce, pop, wipe-left/right/up/down, reveal-center/edges, elastic, flip-horizontal/vertical, or the owner/name id of an SVG animation preset from a preset pack or plugin. A name that is none of these is refused. Provide entry and/or exit. CROSS-CLIP: pass nextClipId (the adjacent media clip that follows clipId on the same track) plus type: crossfade|dipToBlack|dipToWhite|wipe|slide|zoom|push (or the owner/name id of a transition a plugin registered in that editor; an id it has not loaded is refused) to blend the two clips over the cut (params sets a plugin transition's own settings) — this renders in both the preview and the exported file, and appears in the Inspector's 'Transition to Next Clip' section. Returns { clipId, kind, entry, exit } or, for cross-clip, { clipId, nextClipId, type, transitionId, duration }.",
+			"Apply Entry/Exit transitions to a clip, or a cross-clip transition over a cut. Entry/exit: text clips use text-animation presets (fade, slide-*, scale, pop, typewriter, …, or the owner/name id of one a plugin registered in that editor); media (video/image) clips use keyframe transitions: fade, slide-left/right/up/down, zoom-in, zoom-out (directional slides travel fully off-screen; entry and exit may differ; duration sets the length, default 0.8s, max half the clip); SVG graphics use native presets: fade, slide-left/right/up/down, scale (zoom-in/out map to scale), rotate, bounce, pop, wipe-left/right/up/down, reveal-center/edges, elastic, flip-horizontal/vertical, or the owner/name id of an SVG animation preset from a preset pack or plugin. A name that is none of these is refused. Provide entry and/or exit; \"none\" takes that side off, \"same\" keeps it and changes its duration. CROSS-CLIP: pass nextClipId (the adjacent media clip that follows clipId on the same track) plus type: crossfade|dipToBlack|dipToWhite|wipe|slide|zoom|push (or the owner/name id of a transition a plugin registered in that editor; an id it has not loaded is refused) to blend the two clips over the cut (params sets a plugin transition's own settings) — this renders in both the preview and the exported file, and appears in the Inspector's 'Transition to Next Clip' section. Returns { clipId, kind, entry, exit } or, for cross-clip, { clipId, nextClipId, type, transitionId, duration }.",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
@@ -119,10 +119,10 @@ export const editorMotionTools: ToolDef[] = [
 				// The built-ins are BUILT_IN_TRANSITIONS in
 				// packages/actioneditor-core/src/video/transition-builtins.ts.
 				type: builtInOrRegistered(
-					["crossfade", "dipToBlack", "dipToWhite", "wipe", "slide", "zoom", "push"],
+					["crossfade", "dipToBlack", "dipToWhite", "wipe", "slide", "zoom", "push", "none", "same"],
 					{
 						description:
-							"Cross-clip blend type: a built-in (crossfade, dipToBlack, dipToWhite, wipe, slide, zoom, push) or a plugin transition's owner/name id.",
+							"Cross-clip blend type: a built-in (crossfade, dipToBlack, dipToWhite, wipe, slide, zoom, push) or a plugin transition's owner/name id. none takes the transition off that cut; same keeps it and changes its duration.",
 						default: "crossfade",
 					},
 				),
@@ -183,6 +183,11 @@ export const editorMotionTools: ToolDef[] = [
 						},
 						required: ["time", "property", "value"],
 					},
+				},
+				clear: {
+					type: "array",
+					items: { type: "string" },
+					description: 'Properties whose keyframes are taken off, e.g. ["scale.x","scale.y"] to end a zoom; keyframes may be [] then. An entrance or exit stays (editor_set_transition "none").',
 				},
 				replace: {
 					type: "boolean",

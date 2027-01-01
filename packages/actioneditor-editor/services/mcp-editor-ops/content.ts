@@ -14,7 +14,7 @@ import { DEFAULT_SHAPE_STYLE, SPEED_MAX, SPEED_MIN } from "@actioneditor/core";
 import { normalizeMergeKey } from "@/lib/bulk-generate/merge-keys";
 import { isDefaultClipTiming, normalizeClipTiming } from "@/lib/clip/timing";
 import { dimensionsFor, resolveVideoFormat } from "@/lib/mcp/video-format";
-import { editedCaptionWords } from "../../editor/caption-retime";
+import { type CaptionPart, captionsAtParts, editedCaptionWords } from "../../editor/caption-retime";
 import { commitPendingClipHistory } from "../../stores/project-store";
 import {
 	clamp01,
@@ -31,6 +31,7 @@ import {
 	bumpTimelineDuration,
 	extFromMime,
 	getStoreForMutation,
+	rowForNewClip,
 	withSynthHeartbeat,
 	withTimeout,
 } from "./shared";
@@ -99,8 +100,9 @@ export async function editorAddShape(args: Record<string, unknown>) {
 
 	const start = Math.max(0, num(args.start, 0));
 	const duration = Math.max(0.1, num(args.duration, 5));
-	const trackId =
-		str(args.trackId) || (await addTrackAndGet(store, "graphics", 0));
+	const { trackId, trackNote } = await rowForNewClip(store, args.trackId, "graphics", () =>
+		addTrackAndGet(store, "graphics", 0),
+	);
 	const x = clamp01(args.x, 0.5);
 	const y = clamp01(args.y, 0.5);
 	const opacity = clamp01(args.opacity, 1);
@@ -127,7 +129,7 @@ export async function editorAddShape(args: Record<string, unknown>) {
 			scale: num(args.scale, 0.15),
 			animation: str(args.animation) || undefined,
 		});
-		return { ...svgResult, op, emoji };
+		return { ...svgResult, op, emoji, ...(trackNote ? { trackNote } : {}) };
 	}
 
 	const shape = requireOneOf(
@@ -173,6 +175,7 @@ export async function editorAddShape(args: Record<string, unknown>) {
 		start,
 		duration,
 		size,
+		...(trackNote ? { trackNote } : {}),
 	};
 }
 
@@ -285,7 +288,9 @@ export async function editorCaptionsIo(args: Record<string, unknown>) {
 
 		case "update":
 		case "updateGroup": {
-			const subtitleId = requireStr(args.subtitleId, "subtitleId", op);
+			const all = op === "updateGroup" && !str(args.subtitleId);
+			const subtitleId = all ? (s().project.timeline.subtitles[0]?.id ?? "") : requireStr(args.subtitleId, "subtitleId", op);
+			if (!subtitleId) throw new Error("There are no captions in this video yet. editor_captions_from_audio writes what is said.");
 			const cue = s().getSubtitle(subtitleId);
 			if (!cue) {
 				throw new Error(
@@ -302,11 +307,7 @@ export async function editorCaptionsIo(args: Record<string, unknown>) {
 					`updateGroup restyles every cue of a caption block, so one ${Object.keys(edit).join(" or ")} would go to all of them. Use op "update" for each cue.`,
 				);
 			}
-			const style = captionStyleFromArgs(args);
-			const updates = {
-				...edit,
-				...(style ? { style: { ...cue.style, ...style } } : {}),
-			};
+			const updates: Partial<Subtitle> = { ...edit, ...restyledCaption(cue, args) };
 			const applied = Object.keys(updates);
 			if (applied.length === 0) {
 				throw new Error(
@@ -317,15 +318,34 @@ export async function editorCaptionsIo(args: Record<string, unknown>) {
 			}
 			// A word-timed (karaoke) caption is drawn and exported from its words, not its text.
 			const words = editedCaptionWords(cue, edit);
-			if (op === "update") s().updateSubtitle(subtitleId, { ...updates, ...(words ? { words } : {}) } as Partial<Subtitle>);
-			else s().updateCaptionGroup(subtitleId, updates as Partial<Subtitle>);
+			const before = s().project.timeline.subtitles;
+			// Each keeps the rest of its own look: two rows of captions may look different.
+			const others = new Map(all ? before.map((one) => [one.id, restyledCaption(one, args) ?? {}] as const) : [[subtitleId, updates] as const]);
+			const changed = before.some((one) => JSON.stringify({ ...one, ...others.get(one.id) }) !== JSON.stringify(one));
+			// Yellow already: no step to take back.
+			if (changed || !all) {
+				if (op === "update") s().updateSubtitle(subtitleId, { ...updates, ...(words ? { words } : {}) } as Partial<Subtitle>);
+				else if (all) s().updateSubtitles(others);
+				else s().updateCaptionGroup(subtitleId, updates);
+			}
 			return {
 				ok: true,
 				op,
 				subtitleId,
 				applied,
+				...(changed ? {} : { changed }),
+				...(all ? { cueCount: s().project.timeline.subtitles.length } : {}),
 				cue: s().getSubtitle(subtitleId),
 			};
+		}
+
+		case "retime": {
+			const parts = captionPartsOf(args.parts);
+			const before = s().project.timeline.subtitles;
+			const now = captionsAtParts(before, parts, () => `caption-${crypto.randomUUID()}`);
+			const changed = JSON.stringify(now) !== JSON.stringify(captionsAtParts(before, [], () => ""));
+			if (changed) s().replaceSubtitles(now);
+			return { ok: true, op, cueCount: now.length, changed };
 		}
 
 		case "remove": {
@@ -374,29 +394,75 @@ export async function editorCaptionsIo(args: Record<string, unknown>) {
 	}
 }
 
-/** Caption style fields, or null when the args carry none. */
-function captionStyleFromArgs(
-	args: Record<string, unknown>,
-): Record<string, unknown> | null {
-	const style: Record<string, unknown> = {};
-	if (typeof args.fontFamily === "string") style.fontFamily = args.fontFamily;
-	if (typeof args.fontSize === "number") style.fontSize = args.fontSize;
-	if (typeof args.color === "string") style.color = args.color;
-	if (args.backgroundColor === null) style.backgroundColor = undefined;
-	else if (typeof args.backgroundColor === "string") {
-		style.backgroundColor = args.backgroundColor;
+/** `parts` of retime, or what is wrong with them. */
+function captionPartsOf(given: unknown): CaptionPart[] {
+	const parts = (Array.isArray(given) ? given : []) as CaptionPart[];
+	const isSpan = (from: unknown, to: unknown) => typeof from === "number" && typeof to === "number" && to > from;
+	if (!parts.length || !parts.every((part) => isSpan(part?.from, part?.to) && ((part.start === undefined && part.end === undefined) || isSpan(part.start, part.end)))) {
+		throw new Error('retime needs parts: [{ from, to, start, end }], in seconds: what was heard from "from" to "to" is heard from "start" to "end" now. Without start and end it is gone.');
 	}
-	if (
-		typeof args.fontWeight === "number" ||
-		typeof args.fontWeight === "string"
-	) {
-		style.fontWeight = args.fontWeight;
-	}
-	if (typeof args.outlineColor === "string")
-		style.outlineColor = args.outlineColor;
-	if (typeof args.outlineWidth === "number")
-		style.outlineWidth = args.outlineWidth;
-	return Object.keys(style).length > 0 ? style : null;
+	return parts;
+}
+
+const NO_BOX = "rgba(0, 0, 0, 0)";
+const CAPTION_PLACES = ["top", "center", "bottom"] as const;
+/** "bold", "700", 700. */
+const weightOf = (weight: unknown): number => Number(weight) || (/bold|black|heavy/i.test(String(weight)) ? 700 : 400);
+
+/**
+ * What the look in `args` makes of one caption, or null when they carry none.
+ *
+ * A caption keeps its look in two places, and what is drawn is read from `captionStyle` where that has it, else from
+ * `style` (caption-draw.ts). Written into `style` alone, the captions of the captions panel stayed as they were while
+ * the answer said that they were changed; a weight, an outline and "no box" were drawn for no caption at all
+ * (2026-12-31).
+ */
+export function restyledCaption(cue: Pick<Subtitle, "style" | "captionStyle">, args: Record<string, unknown>): Partial<Subtitle> | null {
+	const rich = cue.captionStyle;
+	const { fontFamily, color, fontWeight, backgroundColor, outlineColor, outlineWidth } = args;
+	const size = rich?.font?.size || cue.style?.fontSize || 24;
+	const fontSize = typeof args.scale === "number" && args.scale > 0 ? Math.max(8, Math.round(size * args.scale)) : args.fontSize;
+	const height = typeof args.y === "number" ? Math.min(1, Math.max(0, args.y)) : null;
+	const place = args.position === undefined ? null : requireOneOf(args.position, CAPTION_PLACES, "position", "editor_captions_io");
+	const font = {
+		...(typeof fontFamily === "string" ? { family: fontFamily } : {}),
+		...(typeof fontSize === "number" ? { size: fontSize } : {}),
+		...(typeof color === "string" ? { color } : {}),
+		...(typeof fontWeight === "number" || typeof fontWeight === "string" ? { weight: weightOf(fontWeight) } : {}),
+	};
+	const box = backgroundColor === null ? NO_BOX : typeof backgroundColor === "string" ? backgroundColor : "";
+	const outlined = typeof outlineColor === "string" || typeof outlineWidth === "number";
+	const stroke = {
+		...rich?.stroke,
+		...(typeof outlineColor === "string" ? { color: outlineColor } : {}),
+		// A colour alone shows no outline on a caption that has none.
+		width: typeof outlineWidth === "number" ? outlineWidth : rich?.stroke?.width || Math.max(2, Math.round((Number(fontSize) || size) / 16)),
+		opacity: 1,
+	};
+	const style = {
+		...(font.family ? { fontFamily: font.family } : {}),
+		...(font.size ? { fontSize: font.size } : {}),
+		...(font.color ? { color: font.color } : {}),
+		...(box ? { backgroundColor: box } : {}),
+		...(place ? { position: place } : {}),
+	};
+	if (!Object.keys(style).length && !Object.keys(font).length && !outlined && height === null) return null;
+	return {
+		style: { ...cue.style, ...style } as Subtitle["style"],
+		// One without it is drawn from `style`, which has no weight and no outline.
+		...(rich || font.weight || outlined || height !== null
+			? {
+					captionStyle: {
+						...rich,
+						...(Object.keys(font).length ? { font: { ...rich?.font, ...font } } : {}),
+						...(box ? { background: { ...rich?.background, color: box, opacity: box === NO_BOX ? 0 : /^(?:rgba|hsla)\(/i.test(box) ? 1 : rich?.background?.opacity || 1 } } : {}),
+						...(outlined ? { stroke, active: { ...rich?.active, stroke: { color: stroke.color, width: stroke.width } } } : {}),
+						...(place ? { align: { ...rich?.align, vertical: place === "center" ? "middle" : place, offsetX: undefined, offsetY: undefined } } : {}),
+						...(height !== null ? { align: { ...rich?.align, offsetX: rich?.align?.offsetX ?? 0.5, offsetY: height } } : {}),
+					},
+				}
+			: {}),
+	};
 }
 
 /**
@@ -1231,22 +1297,24 @@ export function parseAutomationPoints(
  * Apply or remove ducking on a clip.
  *
  * Decodes the whole trigger track to find speech, so it reports progress and is
- * the reason `editor_set_audio` is marked long-running.
+ * the reason `editor_set_audio` is marked long-running. Nothing is changed until
+ * what it returns is called, so a track without speech leaves the clip as it was.
  */
-export async function applyDuckingArg(
+export async function prepareDuckingArg(
 	store: ProjectStore,
 	clipId: string,
 	arg: unknown,
 	report: Report,
-): Promise<unknown> {
-	const { applyDucking, removeDucking, readDuckingEffect } = await import(
+): Promise<() => unknown> {
+	const { prepareDucking, removeDucking, readDuckingEffect } = await import(
 		"../../bridges/ducking-bridge"
 	);
-
-	if (arg === null || arg === false) {
+	const remove = () => {
 		removeDucking(clipId);
 		return { enabled: false };
-	}
+	};
+
+	if (arg === null || arg === false) return remove;
 	if (typeof arg !== "object") {
 		throw new Error(
 			"ducking must be an object with a sourceTrackId, or null to remove it",
@@ -1254,10 +1322,7 @@ export async function applyDuckingArg(
 	}
 
 	const d = arg as Record<string, unknown>;
-	if (d.enabled === false) {
-		removeDucking(clipId);
-		return { enabled: false };
-	}
+	if (d.enabled === false) return remove;
 
 	// Reuse the settings already on the clip so a caller can adjust one number
 	// without restating all five.
@@ -1300,7 +1365,7 @@ export async function applyDuckingArg(
 		holdTime: Math.max(0, Math.min(5, num(d.holdTime, base?.holdTime ?? 0.2))),
 	};
 
-	const result = await withSynthHeartbeat(
+	const write = await withSynthHeartbeat(
 		report,
 		{
 			phase: "ducking",
@@ -1308,7 +1373,7 @@ export async function applyDuckingArg(
 			progress: 20,
 		},
 		() =>
-			applyDucking({
+			prepareDucking({
 				clipId,
 				sourceTrackId,
 				settings,
@@ -1317,5 +1382,5 @@ export async function applyDuckingArg(
 			}),
 	);
 
-	return { enabled: true, sourceTrackId, settings, ...result };
+	return () => ({ enabled: true, sourceTrackId, settings, ...write() });
 }

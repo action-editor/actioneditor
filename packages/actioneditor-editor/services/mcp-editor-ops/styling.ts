@@ -172,9 +172,10 @@ export async function editorSetText(args: Record<string, unknown>) {
 
 	// Clearing the background is a real intent ("remove the box behind the text"),
 	// and only an explicit null can express it — an absent key means "leave it".
-	if (args.backgroundColor === null) {
-		style.backgroundColor = undefined;
-		applied.push("backgroundColor");
+	for (const field of ["backgroundColor", "shadowColor", "strokeColor"]) {
+		if (args[field] !== null) continue;
+		style[field] = undefined;
+		applied.push(field);
 	}
 
 	if (Object.keys(style).length > 0) {
@@ -273,16 +274,7 @@ export async function editorSetEffects(args: Record<string, unknown>) {
 			);
 		}
 
-		// `replace` (the default) makes the call idempotent, which matters for an
-		// agent that retries: appending would otherwise stack a second blur on
-		// every attempt.
-		const replace = args.replaceEffects !== false;
-		if (replace) {
-			for (const existing of s().getVideoEffects(clipId)) {
-				s().removeVideoEffect(clipId, existing.id);
-			}
-		}
-
+		// Before anything is taken off: one unknown name used to leave the clip with none of its effects.
 		for (const entry of effectsArg as Array<Record<string, unknown>>) {
 			const type = requireStr(
 				entry?.type,
@@ -294,10 +286,24 @@ export async function editorSetEffects(args: Record<string, unknown>) {
 					`Unknown effect type "${type}". Supported: ${RENDERED_EFFECT_TYPES.join(", ")}.`,
 				);
 			}
+		}
+
+		// `replace` (the default) makes the call idempotent, which matters for an
+		// agent that retries: appending would otherwise stack a second blur on
+		// every attempt.
+		const replace = args.replaceEffects !== false;
+		if (replace) {
+			for (const existing of s().getVideoEffects(clipId)) {
+				s().removeVideoEffect(clipId, existing.id);
+			}
+		}
+
+		for (const entry of effectsArg as Array<Record<string, unknown>>) {
 			const params = (entry.params as Record<string, unknown>) ?? {};
+			const type = entry.type as VideoEffectType;
 			const effect = s().addVideoEffect(
 				clipId,
-				type as VideoEffectType,
+				type,
 				params,
 			);
 			if (!effect) {
@@ -683,16 +689,25 @@ export async function editorSetCrop(
 	}
 
 	// An edge the call does not name stays where it is; a clip with no crop shows its whole frame.
-	const now = store
+	const clip = store
 		.getState()
 		.project.timeline.tracks.flatMap((t) => t.clips)
-		.find((c) => c.id === clipId)?.transform.crop;
-	const crop = {
-		x: clamp01(args.x, now?.x ?? 0),
-		y: clamp01(args.y, now?.y ?? 0),
-		width: clamp01(args.width, now?.width ?? 1),
-		height: clamp01(args.height, now?.height ?? 1),
-	};
+		.find((c) => c.id === clipId);
+	const now = clip?.transform.crop;
+	const edges = [args.x, args.y, args.width, args.height].some((edge) => edge !== undefined);
+	// A shape alone was dropped, and the whole frame came back as the crop that was asked for.
+	const crop =
+		args.ratio !== undefined && !edges
+			? middleOf(
+					requireOneOf(args.ratio, CROP_RATIOS, "ratio", "editor_set_crop"),
+					store.getState().project.mediaLibrary.items.find((m) => m.id === clip?.mediaId)?.metadata,
+				)
+			: {
+					x: clamp01(args.x, now?.x ?? 0),
+					y: clamp01(args.y, now?.y ?? 0),
+					width: clamp01(args.width, now?.width ?? 1),
+					height: clamp01(args.height, now?.height ?? 1),
+				};
 	if (crop.width <= 0 || crop.height <= 0) {
 		throw new Error("crop width and height must be greater than 0");
 	}
@@ -720,6 +735,20 @@ export async function editorSetCrop(
 	commitPendingClipHistory();
 
 	return { ok: true, clipId, crop, fillMode: patch.cropFillMode ?? null };
+}
+
+const CROP_RATIOS = ["9:16", "1:1", "16:9", "4:5", "4:3"] as const;
+
+/** The largest part of the source in this shape, cut from its middle. */
+function middleOf(ratio: (typeof CROP_RATIOS)[number], source: { width?: number; height?: number } | undefined) {
+	if (!source?.width || !source.height) {
+		throw new Error("The size of this clip's source is not known. Pass x, y, width and height, or autoReframe: true.");
+	}
+	const [w, h] = ratio.split(":").map(Number);
+	const wider = source.width / source.height / (w / h);
+	const width = Math.min(1, 1 / wider);
+	const height = Math.min(1, wider);
+	return { x: (1 - width) / 2, y: (1 - height) / 2, width, height };
 }
 
 /**
@@ -800,12 +829,7 @@ async function editorAutoReframe(
 	const ratio: AspectRatioPreset =
 		args.ratio === undefined
 			? "9:16"
-			: requireOneOf(
-					args.ratio,
-					["9:16", "1:1", "16:9", "4:5", "4:3"],
-					"ratio",
-					"editor_set_crop",
-				);
+			: requireOneOf(args.ratio, CROP_RATIOS, "ratio", "editor_set_crop");
 	try {
 		await withTimeout(
 			new Promise<void>((resolve, reject) => {

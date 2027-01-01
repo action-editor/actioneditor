@@ -31,7 +31,7 @@ import {
 	setHopDuration,
 } from "@/lib/ai-scene/group";
 import { parseSceneLines, spokenLines } from "@/lib/ai-content/storyboard";
-import { trackFreeOver } from "@/lib/media/drop-plan";
+import { NON_MEDIA_TRACK_TYPES, trackFreeOver } from "@/lib/media/drop-plan";
 import { getEditorHost } from "@/packages/editor-host";
 import type { LocalMotionSettings } from "@/lib/ai-scene/local-motion";
 import type {
@@ -75,7 +75,9 @@ function store() {
  * The row a new clip lands on: the one asked for, else the row of its kind with
  * the most footage, else a new one. A row that already shows something over
  * `span` is passed over (two clips on one row at once, one hiding the other),
- * and so is a picture row behind one that does.
+ * and so is a picture row behind one that does. A row that is not in the
+ * project, or never holds media (a title row), counts as none asked for: a
+ * model makes a name up, and the add failed on it.
  */
 export async function resolveTrackForScene(
 	explicitTrackId?: string,
@@ -84,8 +86,8 @@ export async function resolveTrackForScene(
 ): Promise<string> {
 	const rows = store().project.timeline.tracks;
 	const free = (t: Track) => trackFreeOver(t, span.start, span.duration);
-	const asked = rows.find((t) => t.id === explicitTrackId);
-	if (explicitTrackId && (!asked || free(asked))) return explicitTrackId;
+	const asked = rows.find((t) => t.id === explicitTrackId && !NON_MEDIA_TRACK_TYPES.has(t.type));
+	if (asked && free(asked)) return asked.id;
 	const hidden = (index: number) =>
 		isPictureTrackType(type) &&
 		rows.slice(0, index).some((t) => isPictureTrackType(t.type) && !free(t));

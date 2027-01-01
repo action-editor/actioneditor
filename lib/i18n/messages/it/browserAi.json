@@ -102,6 +102,23 @@
 	"clipPlaces": {
 		"missing": "Nella timeline conto solo {kind, select, title {{count, plural, one {# titolo} other {# titoli}}} picture {{count, plural, one {# immagine} other {# immagini}}} video {{count, plural, one {# video} other {# video}}} other {{count, plural, one {# clip} other {# clip}}}}. Dimmelo di nuovo con il numero giusto."
 	},
+	"director": {
+		"done": "Fatto.",
+		"failed": "Non ha funzionato. Dimmelo di nuovo con altre parole, o una cosa alla volta.",
+		"nothingWaiting": "Qui non c’è nessun video finito in attesa di uscire. Prima creane uno: premi Genera nella pipeline. Poi compare in Pubblica, dove scegli gli account e l’ora e lo approvi.",
+		"whichSeconds": "Da quale secondo a quale secondo? Il video dura {length} s.",
+		"welcome": "Va bene. Se qualcosa deve ancora essere diverso, dimmi come deve essere.",
+		"whatICan": "Modifico il video aperto qui. Per esempio, di’: «Taglia i primi 3 secondi», «Ingrandisci il titolo», «Rallenta la seconda clip», «Aggiungi i sottotitoli» o «Metti il video in bianco e nero». Puoi annullare ogni modifica.",
+		"gap": "A {times} ora non c’è nessuna clip. Di’ «chiudi il buco» per togliere quel tempo dal video.",
+		"noGap": "Non c’è nessun buco tra le clip.",
+		"silences": "Non riesco ancora a tagliare i silenzi. Seleziona la clip, apri «Taglio automatico dei silenzi» nelle sue impostazioni e premi «Analizza». Poi taglia ciò che trova.",
+		"oneSound": "Posso togliere solo tutto l’audio di una clip, non una voce o un rumore in particolare. Dimmi quale clip, o da quale secondo a quale secondo deve essere muta.",
+		"noSuchSound": "Nella libreria integrata non c’è un suono così. Ci sono whoosh, impatti, clic, campanelli, bip, pop, glitch, crescendo e laser. Puoi anche aggiungere un tuo file audio.",
+		"noCaptions": "Lì non ci sono ancora sottotitoli. Di’ «aggiungi i sottotitoli» e scriverò ciò che si dice nel video.",
+		"noTitleThen": "In quel momento non si vede nessun titolo.",
+		"titleAround": "Quel titolo si vede prima e dopo quel momento, e non posso dividere un titolo in due. Dimmi se deve finire a {start} s o iniziare a {end} s.",
+		"inThePicture": "Fa parte dell’immagine stessa e non posso toglierlo. Posso ritagliare la clip in modo che resti fuori dall’inquadratura, oppure coprirlo con una forma: dimmi quale delle due e dove si trova."
+	},
 	"look": {
 		"lookedAt": "Ho guardato il video a {times}.",
 		"failed": "Non è stato possibile guardare il video: {reason}"

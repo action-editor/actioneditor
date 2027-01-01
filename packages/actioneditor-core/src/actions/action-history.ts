@@ -84,6 +84,19 @@ function getActionDescription(action: Action): string {
 /** Marks group ids formed by the rapid-edit window rather than by beginGroup. */
 const AUTO_GROUP_PREFIX = "auto-";
 
+let newestTime = 0;
+
+/**
+ * The time of an undo step. The editor keeps its steps on two stacks and goes back
+ * by time, so every step is later than the one before it, also within the same
+ * millisecond: with equal times, a clip that was slowed down and then cut in one go
+ * was put back slow.
+ */
+export function historyTime(): number {
+  newestTime = Math.max(Date.now(), newestTime + 0.001);
+  return newestTime;
+}
+
 export class ActionHistory {
   private undoStack: HistoryEntry[] = [];
   private redoStack: HistoryEntry[] = [];
@@ -156,7 +169,7 @@ export class ActionHistory {
     const entry: HistoryEntry = {
       action,
       inverseAction,
-      timestamp: now,
+      timestamp: historyTime(),
       description: getActionDescription(action),
       groupId: groupId || undefined,
     };
@@ -198,8 +211,11 @@ export class ActionHistory {
    * The description used to be accepted and dropped, so a group of twenty
    * keyframe writes showed up in the history as twenty rows labelled from the
    * first action, with no sign of what the user actually did.
+   *
+   * `into`: a group that has ended, which this one goes on with. "Replace the
+   * music" was two steps, and after one undo both songs played.
    */
-  beginGroup(description?: string): string {
+  beginGroup(description?: string, into?: string): string {
     // Groups nest, and a nested one collapses into the outermost.
     //
     // Batch operations are built out of other batch operations — adding a
@@ -209,7 +225,7 @@ export class ActionHistory {
     // The outermost group is the user's actual gesture, so it wins, including its
     // description.
     // The counter keeps two groups opened in the same millisecond apart.
-    const id = this.groupStack[0] ?? `group-${Date.now()}-${++this.groupSeq}`;
+    const id = this.groupStack[0] ?? into ?? `group-${Date.now()}-${++this.groupSeq}`;
     if (description && !this.groupDescriptions.has(id)) {
       this.groupDescriptions.set(id, description);
     }
@@ -275,7 +291,15 @@ export class ActionHistory {
     return null;
   }
 
-  undoGroup(): Action[] {
+  /**
+   * The newest entry and the rest of its group, newest first.
+   *
+   * The editor records the other half of a group on a stack of its own. `after` is
+   * the time of that stack's next entry in the same group: what is older waits for
+   * it. Undone all at once, an added effect came back with the clip's speed, whose
+   * snapshot was taken after it.
+   */
+  undoGroup(after = Number.NEGATIVE_INFINITY): Action[] {
     if (this.undoStack.length === 0) return [];
 
     const lastEntry = this.undoStack[this.undoStack.length - 1];
@@ -287,13 +311,13 @@ export class ActionHistory {
     }
 
     const inverseActions: Action[] = [];
-    while (
-      this.undoStack.length > 0 &&
-      this.undoStack[this.undoStack.length - 1].groupId === groupId
-    ) {
+    do {
       const action = this.undo();
       if (action) inverseActions.push(action);
-    }
+    } while (
+      this.peekUndo()?.groupId === groupId &&
+      (this.peekUndo()?.timestamp ?? 0) > after
+    );
     return inverseActions;
   }
 
@@ -307,7 +331,8 @@ export class ActionHistory {
     return null;
   }
 
-  redoGroup(): Action[] {
+  /** {@link undoGroup} the other way: what is newer than `before` waits for the other stack. */
+  redoGroup(before = Number.POSITIVE_INFINITY): Action[] {
     if (this.redoStack.length === 0) return [];
 
     const nextEntry = this.redoStack[this.redoStack.length - 1];
@@ -319,13 +344,13 @@ export class ActionHistory {
     }
 
     const actions: Action[] = [];
-    while (
-      this.redoStack.length > 0 &&
-      this.redoStack[this.redoStack.length - 1].groupId === groupId
-    ) {
+    do {
       const action = this.redo();
       if (action) actions.push(action);
-    }
+    } while (
+      this.peekRedo()?.groupId === groupId &&
+      (this.peekRedo()?.timestamp ?? 0) <= before
+    );
     return actions;
   }
 
@@ -333,7 +358,7 @@ export class ActionHistory {
     const snapshot: HistorySnapshot = {
       id: `snapshot-${Date.now()}`,
       name,
-      timestamp: Date.now(),
+      timestamp: historyTime(),
       stackIndex: this.undoStack.length,
     };
     this.snapshots.push(snapshot);
