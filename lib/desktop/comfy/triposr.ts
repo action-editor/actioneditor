@@ -50,6 +50,15 @@ export function savedGlb(history: unknown, nodeId = "2"): { filename: string; su
 export const PLAIN_BACKDROP_PROMPT =
 	"The same product, unchanged in shape, colour, label and size, centred on a seamless plain light grey studio backdrop, evenly lit, the whole product in view with clear space around it.";
 
+/** The redraw for a product too near its backdrop's colour, white on white (comfy-jobs.mjs BLACK_BACKDROP_PROMPT). */
+export const BLACK_BACKDROP_PROMPT =
+	"Replace the whole background, floor and shadow included, with one flat, solid, even black colour, edge to edge, like a cut-out pasted on black paper. The product stays exactly as it is: same place, same size, same shape, same label, same colours, its white parts pure white.";
+
+/** Whether the node refused the still because its cutout would lose much of the product (trellis_v1.PaleProduct). */
+export function isPaleProduct(err: unknown): boolean {
+	return /PaleProduct/.test(err instanceof Error ? err.message : String(err ?? ""));
+}
+
 /** Whether a mesh run failed because the still has no plain backdrop to key (trellis_v1.NoPlainBackdrop). */
 export function needsPlainBackdrop(err: unknown): boolean {
 	const text = err instanceof Error ? err.message : String(err ?? "");

@@ -40,7 +40,7 @@ import { installNodePack, nodePackInstalled, nodePackState } from "./comfy-pack"
 import { managedPaths } from "../../lib/desktop/comfy/managed-install";
 import { type ObjectInfoNode, userdataUrl, workflowForComfy } from "../../lib/desktop/comfy/ui-workflow";
 import { upscaleSourceKind } from "../../lib/desktop/comfy/upscale";
-import { needsPlainBackdrop, PLAIN_BACKDROP_PROMPT, savedGlb, TRIPOSR_WORKFLOW, triposrProductGraph } from "../../lib/desktop/comfy/triposr";
+import { BLACK_BACKDROP_PROMPT, isPaleProduct, needsPlainBackdrop, PLAIN_BACKDROP_PROMPT, savedGlb, TRIPOSR_WORKFLOW, triposrProductGraph } from "../../lib/desktop/comfy/triposr";
 import {
 	planWanI2v,
 	planWanT2v,
@@ -1054,14 +1054,8 @@ function queueProductMesh(id: string, bytes: Uint8Array, type: string, watertigh
 						job.progress = { value: Math.round(Math.max(0, Math.min(1, Number(snap.fraction) || 0)) * 90), max: 100 };
 					},
 				})) as { history: unknown };
-			let result: { history: unknown };
-			try {
-				result = await mesh(uploaded);
-			} catch (err) {
-				// The node keys the product off a plain backdrop (no U²-Net, D18). A busy
-				// photo is redrawn on one by klein, as the boxes do, and meshed again.
-				if (!needsPlainBackdrop(err)) throw err;
-				log("local-ai", `product mesh ${id}: no plain backdrop, redrawing the product on one`);
+			// The product drawn again by klein on another backdrop, and that meshed.
+			const redraw = async (prompt: string, tag: string) => {
 				const sourceFile = path.join(dir, `source.${EXT[type] ?? "png"}`);
 				fs.writeFileSync(sourceFile, bytes);
 				const size = imageSize(bytes.subarray(0, 256 * 1024));
@@ -1069,16 +1063,31 @@ function queueProductMesh(id: string, bytes: Uint8Array, type: string, watertigh
 				const redrawn = (await runLockedWorkflow({
 					name: "flux2_klein_edit",
 					graph: GRAPHS.flux2_klein_edit,
-					inputs: { image1: sourceFile, prompt: PLAIN_BACKDROP_PROMPT, seed: 1, ...(fit ? { kleinSize: fit } : {}) },
+					inputs: { image1: sourceFile, prompt, seed: 1, ...(fit ? { kleinSize: fit } : {}) },
 					timeoutMs: 10 * 60_000,
 				})) as { bytes: Uint8Array | null };
 				if (!redrawn.bytes?.byteLength) throw new Error("Could not put the product on a plain backdrop. Try a photo on a plain background.");
 				const again = new FormData();
-				again.append("image", new Blob([new Uint8Array(redrawn.bytes)], { type: "image/png" }), `ae-mesh-${id}-plain.png`);
+				again.append("image", new Blob([new Uint8Array(redrawn.bytes)], { type: "image/png" }), `ae-mesh-${id}-${tag}.png`);
 				again.append("overwrite", "true");
 				const up2 = await fetch(`${origin}/upload/image`, { method: "POST", body: again });
 				if (!up2.ok) throw new Error(`ComfyUI would not take the picture (${up2.status}).`);
-				result = await mesh(((await up2.json()) as { name?: string }).name ?? `ae-mesh-${id}-plain.png`);
+				return mesh(((await up2.json()) as { name?: string }).name ?? `ae-mesh-${id}-${tag}.png`);
+			};
+			let result: { history: unknown };
+			try {
+				result = await mesh(uploaded).catch((err) => {
+					// The node keys the product off a plain backdrop (no U²-Net, D18). A busy
+					// photo is redrawn on one by klein, as the boxes do, and meshed again.
+					if (!needsPlainBackdrop(err)) throw err;
+					log("local-ai", `product mesh ${id}: no plain backdrop, redrawing the product on one`);
+					return redraw(PLAIN_BACKDROP_PROMPT, "plain");
+				});
+			} catch (err) {
+				// White on a light backdrop: the cutout would lose its body.
+				if (!isPaleProduct(err)) throw err;
+				log("local-ai", `product mesh ${id}: a pale product, redrawing it on black`);
+				result = await redraw(BLACK_BACKDROP_PROMPT, "black");
 			}
 			const glb = savedGlb(result.history);
 			if (!glb) throw new Error("ComfyUI finished without a model.");

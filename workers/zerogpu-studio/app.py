@@ -2098,9 +2098,14 @@ def product_mesh(image, clear_glass, budget, run=None):
         except Exception as err:  # noqa: BLE001
             # As on a box: a photo that cannot be sharpened is used as it is.
             log.warning("product_mesh: sharpening skipped: %s", err)
+    photo = src
     if not MESH.has_plain_backdrop(src):
         yield None, None, say("Putting the product on a plain backdrop…")
-        src = yield from _klein_redraw(run, src, MESH.PLAIN_BACKDROP_PROMPT, "backdrop")
+        src = yield from _klein_redraw(run, photo, MESH.PLAIN_BACKDROP_PROMPT, "backdrop")
+    if MESH.is_pale_product(src):
+        # White on a light backdrop: the cutout would lose its body. From the photo itself, on black.
+        yield None, None, say("Putting the product on a plain backdrop…")
+        src = yield from _klein_redraw(run, photo, MESH.BLACK_BACKDROP_PROMPT, "black")
     yield None, None, say("Building the 3D model…")
     raw = yield from _mesh_pass(run, src, "", "mesh")
     solid_path = os.path.join(OUT, "zg", f"{run.id}_mesh_solid.glb")

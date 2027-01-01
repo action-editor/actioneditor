@@ -12,7 +12,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { decodePng8, encodePngRgba } from "../workers/ai-image-video/src/atlas-dilate.mjs";
 import { TRELLIS_SKIP_LONG, MAX_OUT_LONG, stillScaleForTrellis } from "../workers/ai-image-video/src/upscale-job.mjs";
-import { PLAIN_BACKDROP_PROMPT } from "../workers/ai-image-video/src/comfy-jobs.mjs";
+import { BLACK_BACKDROP_PROMPT, PLAIN_BACKDROP_PROMPT } from "../workers/ai-image-video/src/comfy-jobs.mjs";
 import { parseGlb, serializeGlb } from "../workers/ai-image-video/src/viseme-morphs.mjs";
 
 const read = (p: string) => readFileSync(new URL(`../${p}`, import.meta.url));
@@ -64,6 +64,7 @@ test("the prompts, the sharpen rule and the flat-model rule are the box's", () =
 		return [...body.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]).join("");
 	};
 	assert.equal(joined("PLAIN_BACKDROP_PROMPT"), PLAIN_BACKDROP_PROMPT);
+	assert.equal(joined("BLACK_BACKDROP_PROMPT"), BLACK_BACKDROP_PROMPT);
 	const glass = /const GLASS_STANDIN_PROMPT =\s*"([^"]+)";/.exec(jobs)?.[1];
 	assert.ok(glass);
 	assert.equal(joined("GLASS_STANDIN_PROMPT"), glass);
@@ -94,7 +95,7 @@ test("the Space's job runs the box's steps in the box's order", () => {
 	const order = (source: string, marks: string[]) => marks.map((m) => source.indexOf(m));
 	const rising = (at: number[]) => at.every((n, i) => n >= 0 && (i === 0 || n > at[i - 1]));
 	assert.ok(rising(order(boxJob, ["GLASS_STANDIN_PROMPT", "upscaleStillBytes", "ensurePlainBackdrop", "buildTrellisMesh", "dilateGlbAtlases"])), "the box's order");
-	assert.ok(rising(order(job, ["MESH.GLASS_STANDIN_PROMPT", "upscale(None, src, scale", "MESH.PLAIN_BACKDROP_PROMPT", '_mesh_pass(run, src, "", "mesh")', '"solidify"', '"flip"', 'solid["rejects"]', '"finish"'])), "the Space's order");
+	assert.ok(rising(order(job, ["MESH.GLASS_STANDIN_PROMPT", "upscale(None, src, scale", "MESH.PLAIN_BACKDROP_PROMPT", "MESH.is_pale_product(src)", "_klein_redraw(run, photo, MESH.BLACK_BACKDROP_PROMPT", '_mesh_pass(run, src, "", "mesh")', '"solidify"', '"flip"', 'solid["rejects"]', '"finish"'])), "the Space's order");
 	// The node is asked for a watertight product mesh, as buildTrellisMesh asks.
 	assert.match(box, /inputs: \{ \.\.\.inputs, watertight: true/);
 	assert.equal([...text(`${SPACE}/product_mesh.py`).matchAll(/_generate\(_tensor\(path\), watertight=True, character=False\)/g)].length, 2);

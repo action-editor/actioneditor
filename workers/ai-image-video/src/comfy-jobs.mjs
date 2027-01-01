@@ -1404,6 +1404,15 @@ async function buildTrellisMesh(runLockedWorkflow, inputs, timeoutMs) {
 export const PLAIN_BACKDROP_PROMPT =
 	"The same product, unchanged in shape, colour, label and size, centred on a seamless plain light grey studio backdrop, evenly lit, the whole product in view with clear space around it.";
 
+/** For a product the key cannot tell from a light backdrop (trellis_v1.PaleProduct): white on white. */
+export const BLACK_BACKDROP_PROMPT =
+	"Replace the whole background, floor and shadow included, with one flat, solid, even black colour, edge to edge, like a cut-out pasted on black paper. The product stays exactly as it is: same place, same size, same shape, same label, same colours, its white parts pure white.";
+
+/** Whether the mesh node refused the still because its cutout would lose much of the product. */
+export function isPaleProduct(err) {
+	return /PaleProduct/.test(err instanceof Error ? err.message : String(err ?? ""));
+}
+
 /** The bytes of a Comfy input name or an http URL, or null. */
 async function stillBytesOf(image, fetchBytes) {
 	if (typeof image === "string" && /^https?:\/\//i.test(image) && fetchBytes) return fetchBytes(image);
@@ -1456,6 +1465,26 @@ export async function ensurePlainBackdrop(image, { runLockedWorkflow, fetchBytes
 	const name = `plain-backdrop-${stamp}.png`;
 	await write(name, edited.bytes);
 	return { image: name, redrawn: true };
+}
+
+/** Builds the mesh; a pale product is redrawn from its own photo on black first, once. */
+export async function meshOrRedrawOnBlack({ photo, image, build, runLockedWorkflow, freeComfy, report, jobId, writeInput }) {
+	try {
+		return await build(image);
+	} catch (err) {
+		if (!isPaleProduct(err)) throw err;
+	}
+	report(22, "Putting the product on a plain backdrop…", "plain_backdrop");
+	const edited = await runLockedWorkflow({
+		name: composeWorkflowName(),
+		inputs: { image1: photo, prompt: BLACK_BACKDROP_PROMPT, skipComposeBodyLock: true },
+		timeoutMs: MESH_TIMEOUT_MS,
+	});
+	if (typeof freeComfy === "function") await freeComfy();
+	if (!edited?.bytes?.byteLength) throw new Error("Could not put the product on a plain backdrop. Try a photo on a darker plain background.");
+	const name = `black-backdrop-${String(jobId ?? Date.now()).replace(/[^\w-]/g, "").slice(0, 24)}.png`;
+	await (writeInput ?? (await import("./comfy-runtime.mjs")).writeComfyInput)(name, edited.bytes);
+	return build(name);
 }
 
 export async function runProductMeshJob(job, { runLockedWorkflow, fetchBytes, freeComfy, reportProgress }) {
@@ -1525,9 +1554,16 @@ export async function runProductMeshJob(job, { runLockedWorkflow, fetchBytes, fr
 		}
 	}
 	const backdrop = await ensurePlainBackdrop(image, { runLockedWorkflow, fetchBytes, freeComfy, report, jobId: job.jobId });
-	image = backdrop.image;
 	report(22, "Building the packshot…", "packshot");
-	const packed = await buildTrellisMesh(runLockedWorkflow, { ...args, image }, MESH_TIMEOUT_MS);
+	const packed = await meshOrRedrawOnBlack({
+		photo: image,
+		image: backdrop.image,
+		build: (still) => buildTrellisMesh(runLockedWorkflow, { ...args, image: still }, MESH_TIMEOUT_MS),
+		runLockedWorkflow,
+		freeComfy,
+		report,
+		jobId: job.jobId,
+	});
 	// The colours stay as baked. Evening plain cloth and blending the seams are for a character, whose photo is painted
 	// over the bake: they turned a plain duck into patches and specks.
 	const bytes = compactGlb(dilateGlbAtlases(packed.bytes, { blendSeams: false }).bytes);

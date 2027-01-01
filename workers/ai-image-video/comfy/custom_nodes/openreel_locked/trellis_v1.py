@@ -142,6 +142,10 @@ class NoPlainBackdrop(RuntimeError):
 	"""The still has no plain backdrop to key: the worker redraws it on one first."""
 
 
+class PaleProduct(RuntimeError):
+	"""The product is too near its backdrop's colour to key: the worker redraws it on black."""
+
+
 # Backdrop key (D18, 2026-12-03): U²-Net is gone because its training set
 # (DUTS) has no commercial licence. A product still is keyed off a plain
 # backdrop instead, with no model: the backdrop colour is read from the border,
@@ -211,6 +215,54 @@ def backdrop_mask(rgb):
 	if share < 0.005 or share > 0.98:
 		raise NoPlainBackdrop(f"the key kept {share:.1%} of the still")
 	return mask
+
+
+# A white product on a light backdrop is near its colour, and the key lets go of most of it: of a white mug only the
+# print was left (2027-01-01). Between the two there is still an edge, if a faint one, so what the backdrop reaches
+# without crossing an edge gives the outline, and what the key let go of inside it is product. Good cutouts lose up
+# to 0.13 of it (soft shadow), white mugs and teapots 0.3 to 0.67. Such a still is drawn again on black: a
+# blue backdrop leaves its colour on the rim, and the model then paints the whole back of the product with it.
+EATEN_MAX = 0.2
+BLACK_BACKDROP = 15.0  # L of a backdrop that is already black: there is no better one to ask for
+EATEN_STEP = 1.2  # Lab per pixel of a still brought to about 512 on its long side: steeper is an edge
+
+
+def eaten_by_key(rgb, mask):
+	"""The share of the product that backdrop_mask let go of, 0..1. 0 where scipy is missing."""
+	import numpy as np
+
+	try:
+		from scipy import ndimage
+	except ImportError:
+		return 0.0
+	rgb = np.clip(np.asarray(rgb, np.float32), 0.0, 1.0)
+	k = max(1, round(max(rgb.shape[:2]) / 512))
+	small = ndimage.uniform_filter(rgb, (k, k, 1))[k // 2 :: k, k // 2 :: k]
+	kept = mask[k // 2 :: k, k // 2 :: k] > 0.5
+	lab = ndimage.gaussian_filter(_srgb_to_lab(small), (1, 1, 0))
+	slope = np.sqrt(sum(ndimage.sobel(lab[..., c], axis) ** 2 for c in range(3) for axis in (0, 1))) / 8
+	band = max(2, min(kept.shape) // 64)
+	edge = np.concatenate([p.ravel() for p in (slope[:band], slope[-band:], slope[:, :band], slope[:, -band:])])
+	# A backdrop with a grain of its own, such as cloth, is no edge.
+	way = (slope < max(EATEN_STEP, 1.5 * float(np.percentile(edge, 99)))) & ~kept
+	brush = np.hypot(*np.mgrid[-1:2, -1:2]) < 1.3
+	floor = ndimage.binary_dilation(_border_components(ndimage.binary_erosion(way, brush, border_value=1)), brush)
+	whole = ndimage.binary_opening(ndimage.binary_fill_holes(~floor), np.ones((5, 5), bool))
+	return float((whole & ~kept).sum() / max(1, whole.sum()))
+
+
+def check_whole(rgb, mask):
+	"""Raises PaleProduct where the key let go of much of the product, unless its backdrop is black already."""
+	import numpy as np
+
+	rgb = np.clip(np.asarray(rgb, np.float32), 0.0, 1.0)
+	band = max(2, min(rgb.shape[:2]) // 64)
+	edge = np.concatenate([p.reshape(-1, 3) for p in (rgb[:band], rgb[-band:], rgb[:, :band], rgb[:, -band:])])
+	if float(np.median(_srgb_to_lab(edge)[..., 0])) < BLACK_BACKDROP:
+		return
+	eaten = eaten_by_key(rgb, mask)
+	if eaten > EATEN_MAX:
+		raise PaleProduct(f"PaleProduct: the product is too near its backdrop's colour, {eaten:.0%} of it would be lost")
 
 
 # The opening of a handle shows the backdrop but is not joined to the picture's edge, so the key keeps it and the 3D

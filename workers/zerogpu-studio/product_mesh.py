@@ -42,6 +42,12 @@ PLAIN_BACKDROP_PROMPT = (
     "The same product, unchanged in shape, colour, label and size, centred on a seamless plain light grey studio backdrop, "
     "evenly lit, the whole product in view with clear space around it."
 )
+# For a product the key cannot tell from a light backdrop (trellis_v1.PaleProduct): white on white.
+BLACK_BACKDROP_PROMPT = (
+    "Replace the whole background, floor and shadow included, with one flat, solid, even black colour, edge to edge, "
+    "like a cut-out pasted on black paper. The product stays exactly as it is: same place, same size, same shape, "
+    "same label, same colours, its white parts pure white."
+)
 GLASS_STANDIN_PROMPT = (
     "Replace clear or see-through packaging with opaque frosted plastic of the same silhouette. Keep the printed label, cap, "
     "and outline. Do not show the background or contents through the container."
@@ -184,6 +190,23 @@ def has_plain_backdrop(path):
 
     try:
         trellis_v1.backdrop_mask(np.asarray(Image.open(path).convert("RGB"), np.float32) / 255.0)
+        return True
+    except trellis_v1.NoPlainBackdrop:
+        return False
+
+
+def is_pale_product(path):
+    """Whether the key would let go of much of the product: white on a light backdrop (trellis_v1.check_whole)."""
+    import numpy as np
+    from PIL import Image
+
+    from openreel_locked import trellis_v1
+
+    rgb = np.asarray(Image.open(path).convert("RGB"), np.float32) / 255.0
+    try:
+        trellis_v1.check_whole(rgb, trellis_v1.backdrop_mask(rgb))
+        return False
+    except trellis_v1.PaleProduct:
         return True
     except trellis_v1.NoPlainBackdrop:
         return False

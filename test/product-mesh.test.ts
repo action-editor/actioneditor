@@ -589,10 +589,89 @@ test("the opening of a handle is not cut out with the product, and a label in th
 	for (const [product, [opening, lost]] of Object.entries(cut)) assert.ok(opening < 0.02 && lost < 0.002, `${product}: ${opening} of the opening kept, ${lost} of it lost`);
 });
 
+/** White and coloured cups on a light, a grainy and a black backdrop: how much of each the key lets go of, and whether the node refuses it. */
+const PALE_CHECK = `
+import importlib.util, json, sys
+import numpy as np
+from scipy import ndimage
+spec = importlib.util.spec_from_file_location("trellis_v1", sys.argv[1])
+T = importlib.util.module_from_spec(spec); spec.loader.exec_module(T)
+N = 1024
+y, x = np.mgrid[0:N, 0:N].astype(np.float32)
+ring = np.hypot(x - 690, y - 460)
+cup = ((x > 260) & (x < 620) & (y > 300) & (y < 760)) | ((ring < 116) & (ring > 76))
+label = (x > 360) & (x < 520) & (y > 420) & (y < 620)
+def cut(colour, back, grain=0.0):
+    rng = np.random.default_rng(1)
+    rgb = np.ones((N, N, 3)) * back * (1 - .05 * y / N)[..., None]
+    rgb += ndimage.gaussian_filter(rng.normal(0, 1, (N, N)), 2)[..., None] * grain
+    rgb[cup] = (np.array(colour) * (1 - .02 * np.clip((x - 260) / 360, 0, 1))[..., None])[cup]
+    rgb[label] = (.1, .2, .5)
+    rgb = ndimage.gaussian_filter(rgb, (1, 1, 0)) + rng.normal(0, .003, rgb.shape)
+    rgb = np.clip(rgb, 0, 1).astype(np.float32)
+    mask = T.backdrop_mask(rgb)
+    try: T.check_whole(rgb, mask); refused = ""
+    except T.PaleProduct as e: refused = str(e)
+    return [round(T.eaten_by_key(rgb, mask), 3), refused]
+white = (.95, .95, .94)
+print(json.dumps({"white on light": cut(white, .87), "cream on light": cut((.93, .91, .86), .87), "white on black": cut(white, .01),
+    "red on light": cut((.7, .1, .1), .87), "black on light": cut((.06, .06, .06), .87), "red on cloth": cut((.7, .1, .1), .6, .25), "black on black": cut((.06, .06, .06), .01)}))
+`;
+
+test("a white product on a light backdrop is refused by the mesh node, and redrawn on black from its own photo", async (t) => {
+	const { BLACK_BACKDROP_PROMPT, isPaleProduct, meshOrRedrawOnBlack } = await import("../workers/ai-image-video/src/comfy-jobs.mjs");
+	const desktop = await import("../lib/desktop/comfy/triposr");
+	assert.equal(desktop.BLACK_BACKDROP_PROMPT, BLACK_BACKDROP_PROMPT, "the desktop redraws in the boxes' words");
+	assert.doesNotMatch(BLACK_BACKDROP_PROMPT, /\b(no|not|without)\b/i, "positive wording only");
+	const runs: Array<{ inputs: Record<string, unknown> }> = [];
+	const meshed: string[] = [];
+	const job = (refuse: (still: string) => Error | null) => {
+		runs.length = 0;
+		meshed.length = 0;
+		return meshOrRedrawOnBlack({
+			photo: "photo.png",
+			image: "plain-backdrop-1.png",
+			build: async (still: string) => {
+				meshed.push(still);
+				const err = refuse(still);
+				if (err) throw err;
+				return { bytes: still };
+			},
+			runLockedWorkflow: async (call: { inputs: Record<string, unknown> }) => {
+				runs.push(call);
+				return { bytes: new Uint8Array([1]) };
+			},
+			freeComfy: undefined,
+			report: () => {},
+			jobId: "job-1",
+			writeInput: async () => {},
+		});
+	};
+	const pale = new Error("PaleProduct: the product is too near its backdrop's colour, 45% of it would be lost");
+	await job((still) => (still.startsWith("black") ? null : pale));
+	assert.deepEqual(meshed, ["plain-backdrop-1.png", "black-backdrop-job-1.png"]);
+	assert.deepEqual([runs[0].inputs.image1, runs[0].inputs.prompt], ["photo.png", BLACK_BACKDROP_PROMPT]);
+	await job(() => null);
+	assert.deepEqual([meshed.length, runs.length], [1, 0], "any other product is meshed as it is");
+	await assert.rejects(job(() => new Error("CUDA out of memory")), /CUDA/);
+	assert.equal(runs.length, 0);
+	await assert.rejects(job(() => pale), /PaleProduct/, "once, not for ever");
+	assert.equal(runs.length, 1);
+
+	const cut = await askPython<Record<string, [number, string]>>(PALE_CHECK);
+	if (!cut) return t.skip("no Python with numpy and scipy here");
+	for (const [product, [eaten, refused]] of Object.entries(cut)) {
+		const expected = product === "white on light" || product === "cream on light";
+		assert.equal(Boolean(refused), expected, `${product}: ${eaten} of it lost, "${refused}"`);
+		if (!refused) continue;
+		assert.ok(isPaleProduct(new Error(refused)) && desktop.isPaleProduct(refused) && !desktop.needsPlainBackdrop(refused), "the callers know the node's words");
+	}
+});
+
 test("a product's shadow is not cut out with it, and a white or grey product keeps its cutout", async (t) => {
 	const nodes = read(`${NODES}/nodes.py`);
 	// Both product nodes, and a person's cutout as it was.
-	assert.equal(nodes.match(/mask = trellis_v1\.backdrop_mask\(rgb\)\n\t\tif not character:\n\t\t\tmask = trellis_v1\.without_shadow\(rgb, mask\)\n/g)?.length, 2);
+	assert.equal(nodes.match(/mask = trellis_v1\.backdrop_mask\(rgb\)\n\t\tif not character:\n\t\t\ttrellis_v1\.check_whole\(rgb, mask\)\n\t\t\tmask = trellis_v1\.without_shadow\(rgb, mask\)\n/g)?.length, 2);
 	const cut = await askPython<Record<string, { floor: [number, number]; product: [number, number]; same: boolean }>>(SHADOW_CHECK);
 	if (!cut) return t.skip("no Python with numpy and scipy here");
 	// A strong colour is thrown back on the floor beside it: a little of that stays.
