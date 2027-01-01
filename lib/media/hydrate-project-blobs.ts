@@ -306,6 +306,30 @@ export function splitPreviewHydration<
 	return { eager, background };
 }
 
+interface MediaItemWithSize {
+	blob: Blob | null;
+	originalUrl?: string;
+	metadata: { width: number; height: number; sizeAssumed?: boolean };
+}
+
+/**
+ * These items with the files that items of the same address have here already.
+ * For a project that takes the place of an earlier state of itself: nothing is
+ * fetched twice, and no picture is gone from the preview for a moment.
+ */
+export function withFilesHere<T extends MediaItemWithSize>(
+	items: readonly T[],
+	here: readonly MediaItemWithSize[],
+): T[] {
+	const held = new Map(here.flatMap((item) => (item.blob && item.originalUrl ? [[item.originalUrl, item] as const] : [])));
+	return items.map((item) => {
+		const same = item.blob || !item.originalUrl ? undefined : held.get(item.originalUrl);
+		if (!same) return item;
+		const { width, height, sizeAssumed } = same.metadata;
+		return withVideoSize({ ...item, blob: same.blob, isPlaceholder: false }, sizeAssumed ? null : { width, height });
+	});
+}
+
 type ProjectStoreLike = {
 	getState: () => { project: ProjectLike | null };
 	setState: (patch: { project: ProjectLike }) => void;

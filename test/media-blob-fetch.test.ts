@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { splitPreviewHydration } from "../lib/media/hydrate-project-blobs";
+import { splitPreviewHydration, withFilesHere } from "../lib/media/hydrate-project-blobs";
 import { fetchMediaBlob, fetchMediaBlobShared } from "../lib/media/blob-fetch";
 
 function streamResponse(
@@ -138,4 +138,37 @@ test("opening waits on images and audio, not on video sources", () => {
 	]);
 	assert.deepEqual(eager.map((i) => i.id), ["a", "i", "local"]);
 	assert.deepEqual(background.map((i) => i.id), ["v"]);
+});
+
+test("a project that takes the place of an earlier state of itself has the files that are here", () => {
+	const file = new Blob(["a"]);
+	const own = new Blob(["b"]);
+	const canvas = { width: 1080, height: 1920, sizeAssumed: true };
+	const item = (id: string, originalUrl?: string, blob: Blob | null = null, metadata: typeof canvas | { width: number; height: number } = canvas) =>
+		({ id, originalUrl, blob, metadata, isPlaceholder: !blob });
+	const here = [
+		item("here-1", "https://cdn.example.com/wide.mp4", file, { width: 1280, height: 720 }),
+		item("here-2", "https://cdn.example.com/photo.png", file),
+		item("here-3", "https://cdn.example.com/still-coming.mp4"),
+		item("here-4", undefined, file),
+	];
+	const [wide, photo, coming, local, kept] = withFilesHere(
+		[
+			item("new-1", "https://cdn.example.com/wide.mp4"),
+			item("new-2", "https://cdn.example.com/photo.png"),
+			item("new-3", "https://cdn.example.com/still-coming.mp4"),
+			item("new-4"),
+			item("new-5", "https://cdn.example.com/photo.png", own),
+		],
+		here,
+	);
+	assert.deepEqual([wide.id, wide.blob, wide.isPlaceholder], ["new-1", file, false]);
+	assert.deepEqual([wide.metadata.width, wide.metadata.height], [1280, 720]);
+	assert.equal((wide.metadata as { sizeAssumed?: boolean }).sizeAssumed, undefined);
+	// A size that was only taken from the canvas is not passed on for a measured one.
+	assert.equal(photo.blob, file);
+	assert.deepEqual(photo.metadata, canvas);
+	assert.equal(coming.blob, null);
+	assert.equal(local.blob, null);
+	assert.equal(kept.blob, own);
 });

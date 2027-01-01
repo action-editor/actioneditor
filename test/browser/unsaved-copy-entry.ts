@@ -260,6 +260,12 @@ const api = {
 		const meta = useProjectStore.getState().project.mediaLibrary.items.find((m) => m.type === "video")?.metadata;
 		return meta && !meta.sizeAssumed ? `${meta.width}x${meta.height}` : null;
 	},
+	/** The colour a third down the middle of the preview, clear of the title. */
+	colourShown: () => {
+		const canvas = document.querySelector<HTMLCanvasElement>("[data-ae-preview-canvas]");
+		const pixel = canvas?.getContext("2d")?.getImageData(canvas.width / 2, canvas.height / 3, 1, 1).data;
+		return pixel ? [...pixel.slice(0, 3)].join() : null;
+	},
 	/** Another template in the same page, as the AI chat and the browser's Back open one. */
 	openInPlace: (id: string) => loadTemplateIntoStore({ templateId: id, context: ACCOUNT_CONTEXT as never }),
 	/** Another template from the editor's menu or tabs. */

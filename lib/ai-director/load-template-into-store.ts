@@ -179,6 +179,7 @@ export async function loadTemplateIntoStore(opts: {
 		{ noteHistoryBase },
 		{ editorOnScreen, openTemplateMeta },
 		{ leaveRowPreview },
+		{ hydrateProjectMediaForPreview, withFilesHere },
 	] = await Promise.all([
 		import("@/packages/actioneditor-editor/stores/project-store"),
 		import("@/packages/actioneditor-editor/stores/shotstack-metadata-store"),
@@ -189,6 +190,7 @@ export async function loadTemplateIntoStore(opts: {
 		import("@/lib/template/sync"),
 		import("@/packages/actioneditor-editor/editor/host-open-template"),
 		import("@/packages/actioneditor-editor/editor/generate/row-preview"),
+		import("@/lib/media/hydrate-project-blobs"),
 	]);
 	if (restore && useProjectStore.getState().generationInProgress) {
 		throw new Error("A Generate run holds the editor");
@@ -198,6 +200,12 @@ export async function loadTemplateIntoStore(opts: {
 	// What is open here and not saved yet is copied before it goes: nothing
 	// saves it on the way of Back and Forward, or when an agent opens another one.
 	if (!restore) autoSaveManager.keepCopyNow();
+	else {
+		(project.mediaLibrary as { items: typeof project.mediaLibrary.items }).items = withFilesHere(
+			project.mediaLibrary.items,
+			useProjectStore.getState().project.mediaLibrary.items,
+		);
+	}
 	// Together, with no await between: an autosave must never see one template's
 	// clips beside another's metadata.
 	adoptTemplateMetadata(useShotstackMetadataStore as never, (project as { _shotstack?: unknown })._shotstack, [
@@ -242,9 +250,6 @@ export async function loadTemplateIntoStore(opts: {
 		// download in the background while Preview streams their URLs. Awaiting
 		// a whole 400 MB source here held editor_open at 20% for good when that
 		// download stalled. Export paths still hydrate every blob themselves.
-		const { hydrateProjectMediaForPreview } = await import(
-			"@/lib/media/hydrate-project-blobs"
-		);
 		await hydrateProjectMediaForPreview();
 	}
 

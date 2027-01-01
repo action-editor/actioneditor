@@ -103,6 +103,7 @@ import { forgetUnsavedCopies } from "@/packages/actioneditor-editor/services/uns
 import { useInternalUserId, usePagePresence } from "../../components/use-page-presence";
 import { reportDeviceActivity } from "@/lib/device/activity";
 import { reconstructTemplateGraphics } from "@/lib/editor/reconstruct-template-graphics";
+import { fetchMediaBlobShared } from "@/lib/media/blob-fetch";
 import { measureVideoSize, withVideoSize } from "@/lib/media/measure-video-size";
 import { useUIStore } from "@/packages/actioneditor-editor/stores/ui-store";
 import {
@@ -498,9 +499,9 @@ async function hydrateDeferredVideoBlobs(
 	for (const item of items) {
 		if (item.originalUrl) {
 			try {
-				const res = await fetch(item.originalUrl);
-				if (!res.ok) throw new Error(`${res.status} fetching ${item.originalUrl}`);
-				const blob = await res.blob();
+				// Shared: the project may be replaced while this runs (unsaved changes
+				// brought back), and what takes its place waits for the same download.
+				const blob = await fetchMediaBlobShared(item.originalUrl);
 				const size = await measureVideoSize(blob);
 				// Patch the in-memory project (used by a deferred loadProject if a
 				// generation run held the store when this editor first loaded).

@@ -65,13 +65,20 @@ const withObject = (title: string) => {
 	return { ...edit(title), merge: [{ find: "__OPENREEL_EXT__", replace: JSON.stringify(extensions) }] };
 };
 
+/** The title with these files below it. */
+const withFiles = (title: string, ...assets: Array<{ type: "video" | "image"; src: string }>) => {
+	const made = edit(title);
+	const tracks = assets.map((asset) => ({ clips: [{ asset, start: 0, length: 6 }] }));
+	return { ...made, timeline: { ...made.timeline, tracks: [...made.timeline.tracks, ...tracks] } };
+};
+
 /** A wide video (160x90) in the upright project. The template does not say how large it is. */
 const WIDE_VIDEO = `${HARNESS_ORIGIN}/media/wide.webm`;
-const withVideo = (title: string) => {
-	const made = edit(title);
-	const video = { asset: { type: "video", src: WIDE_VIDEO }, start: 0, length: 6 };
-	return { ...made, timeline: { ...made.timeline, tracks: [...made.timeline.tracks, { clips: [video] }] } };
-};
+const withVideo = (title: string) => withFiles(title, { type: "video", src: WIDE_VIDEO });
+
+/** One orange pixel, as large as the canvas lets it be. */
+const PICTURE = `${HARNESS_ORIGIN}/media/orange.png`;
+const ORANGE = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP438EAAAQRAYhxoDirAAAAAElFTkSuQmCC";
 
 /** Loads the page of a template, as its address does, and opens the editor on the row as it is now. */
 async function open(page: Page, account: Account, id: string): Promise<void> {
@@ -152,6 +159,63 @@ test("the size of a video, read from its file after the opening, is no change ei
 	await open(page, account, "mine");
 	await page.waitForTimeout(1_500);
 	await expect(offer(page)).toHaveCount(0);
+});
+
+test("a template opened in the page is drawn with its picture once that has arrived", async ({ page }) => {
+	const account = await start(page);
+	await page.route(PICTURE, async (route) => {
+		await new Promise((resolve) => setTimeout(resolve, 700));
+		await route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(ORANGE, "base64") });
+	});
+	account.add("mine", "As saved");
+	account.add("other", "With a picture", { edit: withFiles("With a picture", { type: "image", src: PICTURE }) });
+	await open(page, account, "mine");
+	await expect.poll(() => editor(page, (e) => e.colourShown())).toBe("0,0,0");
+	await editor(page, (e) => e.openInPlace("other"));
+	await expect.poll(() => editor(page, (e) => e.colourShown())).toBe("255,136,0");
+});
+
+test("what is brought back has the files that are here, and fetches none of them again", async ({ page }) => {
+	const account = await start(page);
+	const body = await readFile(path.join(import.meta.dirname, "fixtures", "vision-preview-60s.webm"));
+	const fetched: string[] = [];
+	let arrive = () => {};
+	const onItsWay = new Promise<void>((resolve) => {
+		arrive = resolve;
+	});
+	await page.route(PICTURE, async (route) => {
+		fetched.push("picture");
+		await route.fulfill({ status: 200, contentType: "image/png", body: Buffer.from(ORANGE, "base64") });
+	});
+	await page.route(WIDE_VIDEO, async (route) => {
+		// The preview's own player asks for it besides.
+		if (route.request().resourceType() === "fetch") {
+			fetched.push("video");
+			await onItsWay;
+		}
+		await route.fulfill({ status: 200, contentType: "video/webm", body }).catch(() => {});
+	});
+	const files = [{ type: "image" as const, src: PICTURE }, { type: "video" as const, src: WIDE_VIDEO }];
+	account.add("mine", "As saved", { edit: withFiles("As saved", ...files) });
+	await open(page, account, "mine");
+	account.online = false;
+	await editor(page, (e) => e.retitle("Typed just before"));
+	await page.reload({ waitUntil: "domcontentloaded" });
+	account.online = true;
+
+	fetched.length = 0;
+	await open(page, account, "mine");
+	await expect.poll(() => editor(page, (e) => e.colourShown())).toBe("255,136,0");
+	await page.getByRole("button", { name: "Bring them back" }).click();
+	await expect(offer(page)).toHaveCount(0);
+	expect(await editor(page, (e) => e.title())).toBe("Typed just before");
+	await page.waitForTimeout(300);
+	expect(await editor(page, (e) => e.colourShown())).toBe("255,136,0");
+	// The video was still on its way, to what was open before.
+	expect(await editor(page, (e) => e.videoSize())).toBe(null);
+	arrive();
+	await expect.poll(() => editor(page, (e) => e.videoSize()), { timeout: 20_000 }).toBe("160x90");
+	expect(fetched.sort()).toEqual(["picture", "video"]);
 });
 
 test("a change no save had when the page was reloaded is offered, and brought back with its undo step", async ({ page }) => {

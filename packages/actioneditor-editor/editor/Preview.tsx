@@ -2162,6 +2162,8 @@ export const Preview: React.FC<{ readOnly?: boolean }> = ({ readOnly = false }) 
     renderFrameDirectly,
     renderFallbackFrame,
     project.modifiedAt,
+    // A template opened in place is drawn before the files of its pictures are here.
+    mediaItems,
     particleVersion,
     isDark,
   ]);
