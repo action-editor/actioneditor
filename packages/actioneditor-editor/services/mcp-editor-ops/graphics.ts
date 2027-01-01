@@ -84,7 +84,8 @@ export async function editorAddText(args: Record<string, unknown>) {
 				clip.id,
 				animation,
 				num(args.animationInDuration, 0.6),
-				args.animationOut ? num(args.animationOutDuration, 0.6) : undefined,
+				// "Also animate out": not unless it is asked for.
+				(args.animationOut ?? typeof args.animationOutDuration === "number") ? num(args.animationOutDuration, 0.6) : 0,
 			);
 	}
 

@@ -478,12 +478,15 @@ export async function editorState() {
 
 	if (visualClipCount === 0) {
 		warnings.push(
-			"No media clips on any video or image track. Footage is missing — call editor_add_media (kind:video or kind:image) and re-check editor_state before save/generate.",
+			"No media clips on any video or image track. Unless this video is made of graphics alone, its footage is missing — call editor_add_media (kind:video or kind:image) and re-check editor_state before save/generate.",
 		);
 	}
-	if (mediaItemCount > 0 && visualClipCount === 0) {
+	// Music, or a colour set behind the rest, is in the library too, and where it belongs.
+	const placed = new Set(p.timeline.tracks.flatMap((t) => (t.clips ?? []).map((c) => c.mediaId)));
+	const notPlaced = (p.mediaLibrary?.items ?? []).filter((item) => !placed.has(item.id)).length;
+	if (notPlaced > 0 && visualClipCount === 0) {
 		warnings.push(
-			`${mediaItemCount} media library item(s) exist but none are on a video or image track (import without timeline placement, or project was wiped after add).`,
+			`${notPlaced} media library item(s) exist but are not on the timeline (import without timeline placement, or project was wiped after add).`,
 		);
 	}
 
@@ -694,6 +697,7 @@ export async function editorGetClip(args: Record<string, unknown>) {
 				// As editor_set_audio and editor_set_speed take them: "quieter" starts from here.
 				volume: c.volume ?? 1,
 				speed: c.speed ?? 1,
+				...(c.fade ? { fadeIn: c.fade.fadeIn, fadeOut: c.fade.fadeOut } : {}),
 				...(c.reversed ? { reversed: true } : {}),
 				mediaId: (c as { mediaId?: string }).mediaId ?? null,
 				// A picture is trimmed to seconds of the timeline, footage and sound to seconds of the source.

@@ -785,20 +785,19 @@ export async function editorSetTransition(args: Record<string, unknown>) {
 			entry ? "entry" : "exit",
 			"editor_set_transition",
 		);
-		store
-			.getState()
-			.applyTextAnimationPreset(
-				clipId,
-				preset,
-				num(args.duration, 0.6),
-				exit ? num(args.duration, 0.6) : undefined,
-			);
+		// The side that is not named stays as it is: a title told to fade in went out with a fade too (2026-12-31).
+		const now = store.getState().getTextClip(clipId)?.animation;
+		const has = now && now.preset !== "none" ? now : { inDuration: 0, outDuration: 0 };
+		const seconds = num(args.duration, 0.6);
+		const [comes, leaves] = [entry ? seconds : has.inDuration, exit ? seconds : has.outDuration];
+		store.getState().applyTextAnimationPreset(clipId, preset, comes, leaves);
+		// It has one preset for both.
 		return {
 			ok: true,
 			clipId,
 			kind,
-			entry: preset,
-			exit: exit ? preset : null,
+			entry: comes > 0 ? preset : null,
+			exit: leaves > 0 ? preset : null,
 		};
 	}
 
@@ -928,7 +927,8 @@ export async function editorAnimateText(args: Record<string, unknown>) {
 			num(args.inDuration, 0.6),
 			typeof args.outDuration === "number" ? args.outDuration : undefined,
 		);
-	return { ok: true, clipId, preset };
+	const { inDuration, outDuration } = store.getState().getTextClip(clipId)?.animation ?? {};
+	return { ok: true, clipId, preset, inDuration, outDuration };
 }
 
 export async function editorAddParticle(args: Record<string, unknown>) {
