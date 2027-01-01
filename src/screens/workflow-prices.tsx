@@ -10,43 +10,59 @@ import { getLocale, getTranslations } from "@/src/web/intl-server";
 
 /**
  * /ext/workflow-prices: what a HighLevel workflow step costs on this site's own machines and AI
- * (integrations/highlevel-workflows/paid.ts). HighLevel's meter names this address, so it answers without a
- * sign-in and shows nothing of any account. The prices are the owner's, from /admin → Paid workflow runs.
+ * (integrations/highlevel-workflows/paid.ts), and what the run of a workflow itself costs (run-fee.ts there).
+ * HighLevel's meters name this address, so it answers without a sign-in and shows nothing of any account. The
+ * prices are the owner's, from /admin → Paid workflow runs. A meter is not needed to show them: HighLevel asks
+ * for this page before there is one.
  */
 
 export interface WorkflowPricesData {
 	site: string;
-	/** Empty: this site offers no paid runs. A meter is not needed to show prices: HighLevel asks for this page before there is one. */
+	/** Empty: this site offers no paid runs. */
 	lines: WorkflowPriceLine[];
+	/** Micros for each workflow run itself. Null: nothing. */
+	run: number | null;
 	tabTitle: string;
 	description: string;
 }
 
 export const loadWorkflowPrices = createServerOnlyFn(async (): Promise<WorkflowPricesData> => {
-	const { workflowPaid, workflowPaidPrices, workflowPaidAiSteps } = siteSettings();
+	const { workflowPaid, workflowPaidPrices, workflowPaidAiSteps, workflowPaidRunMicros } = siteSettings();
 	const t = await getTranslations("workflowPrices");
 	const site = siteName();
 	return {
 		site,
 		lines: workflowPriceLines(workflowPaid ? workflowPaidPrices : null, workflowPaidAiSteps),
+		run: workflowPaid ? workflowPaidRunMicros : null,
 		tabTitle: t("tabTitle", { site }),
 		description: elided(t("description", { site }), site, await getLocale()),
 	};
 });
 
-export function WorkflowPricesScreen({ site, lines }: Pick<WorkflowPricesData, "site" | "lines">) {
+export function WorkflowPricesScreen({ site, lines, run }: Pick<WorkflowPricesData, "site" | "lines" | "run">) {
 	const t = useSiteTexts(useTranslations("workflowPrices"), site);
+	const once = run === null ? null : workflowUsd(run);
 	return (
 		<main className="min-h-screen bg-gray-1 px-5 py-16 text-gray-12">
 			<div className="mx-auto max-w-2xl">
 				<h1 className="mb-4 text-7 font-extrabold tracking-tight">{t("title")}</h1>
-				{lines.length === 0 ? <p className="text-gray-11">{t("notOffered")}</p> : <Offered site={site} lines={lines} />}
+				<div className="flex flex-col gap-8 text-gray-11 leading-relaxed">
+					{once && (
+						<Part title={t("runTitle")}>
+							<p>{t("run", { price: once })}</p>
+						</Part>
+					)}
+					{lines.length > 0 && <Offered site={site} lines={lines} once={once} />}
+					{lines.length === 0 && <p>{once ? t("notOfferedRun", { price: once }) : t("notOffered")}</p>}
+					{lines.length === 0 && once && <Extra site={site} />}
+				</div>
 			</div>
 		</main>
 	);
 }
 
-function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) {
+/** `once`: the price of a workflow run itself, which the page has said already; null when there is none. */
+function Offered({ site, lines, once }: { site: string; lines: WorkflowPriceLine[]; once: string | null }) {
 	const t = useSiteTexts(useTranslations("workflowPrices"), site);
 	// The names of the steps, and how one is chosen, are the texts of the settings page in HighLevel.
 	const tSettings = useSiteTexts(useTranslations("highLevelWorkflows"), site);
@@ -57,9 +73,10 @@ function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) 
 	const both = named((line) => line.machine !== null && line.ai !== null);
 	const own = named((line) => line.own && stepHasPlace(line.step));
 	const byMinute = lines.some((line) => line.machine !== null && typeof line.machine !== "number");
+	const intro = <p>{t(byMinute ? "introMinute" : "intro")}</p>;
 	return (
-		<div className="flex flex-col gap-8 text-gray-11 leading-relaxed">
-			<p>{t(byMinute ? "introMinute" : "intro")}</p>
+		<>
+			{once ? <Part title={t("stepsTitle")}>{intro}</Part> : intro}
 			<table className="w-full text-left">
 				<caption className="pb-2 text-left text-2">{t("caption")}</caption>
 				<thead>
@@ -90,12 +107,9 @@ function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) 
 			<Part title={t("neverTitle")}>
 				<p>{t("never")}</p>
 			</Part>
-			<Part title={t("extraTitle")}>
-				<p>{t("markup")}</p>
-				<p>{t("premiumFee")}</p>
-			</Part>
-			<Part title={t("ownTitle")}>
-				<p>{t("own")}</p>
+			<Extra site={site} />
+			<Part title={t(once ? "ownTitleRun" : "ownTitle")}>
+				<p>{once ? t("ownRun", { price: once }) : t("own")}</p>
 			</Part>
 			<Part title={t("turnOnTitle")}>
 				<p>{t("turnOn", { section: tSettings("title"), card: tSettings("paidHeading") })}</p>
@@ -103,7 +117,18 @@ function Offered({ site, lines }: { site: string; lines: WorkflowPriceLine[] }) 
 				{both.length > 0 && <p>{tSettings("paidBoth", { steps: format.list(both) })}</p>}
 				{own.length > 0 && <p>{tSettings("paidOwn", { steps: format.list(own) })}</p>}
 			</Part>
-		</div>
+		</>
+	);
+}
+
+/** What others may add to the prices. */
+function Extra({ site }: { site: string }) {
+	const t = useSiteTexts(useTranslations("workflowPrices"), site);
+	return (
+		<Part title={t("extraTitle")}>
+			<p>{t("markup")}</p>
+			<p>{t("premiumFee")}</p>
+		</Part>
 	);
 }
 

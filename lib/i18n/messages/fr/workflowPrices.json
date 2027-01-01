@@ -3,6 +3,10 @@
 	"tabTitle": "{site} : prix des exécutions payantes de workflows",
 	"description": "Ce que coûtent les étapes de workflow HighLevel quand elles s'exécutent sur les machines et l'IA de {site}.",
 	"notOffered": "Ce site ne propose pas d'exécutions payantes. Les étapes de workflow s'exécutent sur les machines et avec les clés d'IA que vous connectez vous-même, et {site} ne les facture pas.",
+	"runTitle": "Chaque exécution d'un workflow",
+	"run": "Une exécution d'un workflow qui contient une étape de {site} coûte {price}, une seule fois, quels que soient le nombre de ces étapes et l'endroit où elles s'exécutent. Une exécution est le parcours d'un contact dans un workflow. Si le contact repasse par le même workflow dans les 24 heures, c'est encore la même exécution. Si plus de 24 heures s'écoulent entre deux de ces étapes, la seconde peut compter comme une nouvelle exécution. HighLevel débite {price} du portefeuille qui paie pour l'emplacement, quand la première de ces étapes a réussi. Une exécution dont aucune de ces étapes ne réussit ne coûte rien, et « Get account status » seul non plus.",
+	"stepsTitle": "Étapes sur les machines et l'IA de {site}",
+	"notOfferedRun": "Ce site ne propose pas d'exécutions payantes pour une étape seule. Les étapes s'exécutent sur les machines et avec les clés d'IA que vous connectez vous-même, et {site} ne facture que {price} pour chaque exécution d'un workflow.",
 	"intro": "Une étape de workflow HighLevel peut s'exécuter sur les machines et l'IA de {site}. Chaque exécution terminée a un prix unique, qu'elle soit courte ou longue, dans les limites indiquées ci-dessous. HighLevel le débite du portefeuille qui paie pour l'emplacement.",
 	"introMinute": "Une étape de workflow HighLevel peut s'exécuter sur les machines et l'IA de {site}. Une exécution terminée a un prix unique, ou un prix pour chaque minute de vidéo ou d'audio, dans les limites indiquées ci-dessous. HighLevel le débite du portefeuille qui paie pour l'emplacement.",
 	"caption": "Ce que coûte une exécution terminée, en dollars US",
@@ -24,6 +28,8 @@
 	"premiumFee": "Les frais propres de HighLevel pour les étapes de workflow premium sont à part.",
 	"ownTitle": "Sans rien payer à {site}",
 	"own": "Une étape qui s'exécute sur votre propre compte Hugging Face, Clore ou SaladCloud, avec votre propre clé d'IA, n'est pas facturée par {site}. Ces entreprises peuvent vous facturer ce qu'elle utilise.",
+	"ownTitleRun": "Sur vos propres comptes",
+	"ownRun": "Une étape qui s'exécute sur votre propre compte Hugging Face, Clore ou SaladCloud, avec votre propre clé d'IA, n'a pas de prix propre : {site} ne facture que {price} pour l'exécution du workflow. Ces entreprises peuvent vous facturer ce que l'étape utilise.",
 	"turnOnTitle": "Comment les activer",
 	"turnOn": "Un administrateur de l'agence ouvre les paramètres de {site} dans HighLevel. Là, sous « {section} », « {card} » active les exécutions payantes pour tous les emplacements ou pour un seul, et fixe ce qu'elles peuvent coûter au plus par mois."
 }

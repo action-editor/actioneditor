@@ -83,6 +83,7 @@ const WORKFLOWS = {
 		{ scope: "company", provider: "clore", keyId: null, keyName: null, accountName: null, hint: "…dddd", status: "needs_reconnect", message: "Test refusal", details: { keep: "0", max: "2", note: "Test note" }, updatedAt: "" },
 	],
 	payer: { effective: "agency", location: null, company: null },
+	runPrice: { micros: 10_000, month: { runs: 12, micros: 120_000 } },
 	paid: {
 		on: true,
 		agencyOn: true,
@@ -260,13 +261,16 @@ for (const theme of ["light", "dark"] as const) {
 		const workflows = page.locator("[data-a11y-part='workflows-card']");
 		await expect(workflows.getByRole("spinbutton", { name: "Monthly limit in US dollars" })).toHaveValue("50");
 		await expect(workflows).toContainText("$12.34");
+		await expect(workflows).toContainText("12 workflow runs, $0.12.");
 		await expect(workflows.getByRole("link", { name: "See the prices" })).toBeVisible();
 		// Paid workflow runs: what is missing, and each run's button named by what it does.
 		const paidRuns = page.locator("[data-a11y-part='paid-runs']");
 		await expect(paidRuns.getByTestId("paid-missing").getByRole("listitem")).toHaveCount(1);
 		await expect(paidRuns.getByRole("checkbox", { name: /Offer paid workflow runs on this site/ })).toBeChecked();
 		await expect(paidRuns.getByRole("group", { name: "Also sold over x402" }).getByRole("checkbox")).toBeChecked();
-		await expect(paidRuns.getByRole("table").getByRole("row")).toHaveCount(6);
+		// The paid steps, and apart from them the workflow runs charged for themselves (each table with its row of headings).
+		await expect(paidRuns.getByRole("table", { name: "Paid runs", exact: true }).getByRole("row")).toHaveCount(6);
+		await expect(paidRuns.getByRole("table", { name: "Workflow runs themselves", exact: true }).getByRole("row")).toHaveCount(3);
 		await expect(paidRuns.getByRole("button", { name: "Start runs over x402 again" })).toBeVisible();
 		await expect(paidRuns.getByRole("button", { name: /^It was (not )?paid/ })).toHaveCount(2);
 		// Contrast measured mid-fade is a blend of two colours: wait for the panels to settle.

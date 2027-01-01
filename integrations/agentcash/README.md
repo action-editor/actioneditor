@@ -15,7 +15,8 @@ in USDC over [x402](https://x402.org) (or MPP), through
   (`afterSettle`), and then only through core (`reportOrder`, `reportPrepaidPeriod`).
 - **Runs of this site's own models and AI** (`runs.ts`, `run-routes.ts`): today a translation, `POST
   /api/agent/runs/translate`, paid for each language. The site's owner sells it in `/admin` → Paid
-  workflow runs, for the price the same run has in HighLevel workflows or for another one.
+  workflow runs, for the price the same run has in HighLevel workflows or for another one. When a workflow
+  run itself has a price there, an order costs that once more, within the same payment.
   `docs/developers/selling-runs.md` says how to add a run.
 
 The public API reference is `docs/AGENTCASH_API.md`.

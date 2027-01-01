@@ -35,9 +35,10 @@ const signedIn = (userId: string) => `${SESSION_COOKIE}=${signSessionCookie(user
 
 // ── The install link ────────────────────────────────────────────────────────
 
-/** The permissions the install link asks for on a site with this meter, for every step or for one alone. */
-async function permissions(meter: WorkflowMeter | null, own = false): Promise<string[]> {
-	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, listedSites: [], ...(own ? { workflowPaidMeters: meter && { render: meter } } : { workflowPaidMeter: meter }) });
+/** The permissions the install link asks for on a site with this meter: for everything, for one step alone, or for a workflow run itself. */
+async function permissions(meter: WorkflowMeter | null, of: "all" | "step" | "run" = "all"): Promise<string[]> {
+	const saved = { all: { workflowPaidMeter: meter }, step: { workflowPaidMeters: meter && { render: meter } }, run: { workflowPaidRunMeter: meter } }[of];
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, listedSites: [], ...saved });
 	try {
 		const res = await start(new AppRequest("https://app.test/api/ghl/auth/start", { headers: { cookie: signedIn("ana") } }));
 		assert.equal(res.status, 302);
@@ -53,7 +54,7 @@ test("only a site with a meter for paid workflow runs asks to charge a location"
 	const plain = await permissions(null);
 	assert.ok(plain.includes("workflows.write") && plain.includes("medias.readonly"));
 	assert.deepEqual(plain.filter((p) => p.startsWith("charges.")), [], "HighLevel refuses a link that names a permission the app lacks");
-	for (const own of [false, true]) assert.deepEqual(await permissions(METER, own), [...plain, "charges.readonly", "charges.write"], String(own));
+	for (const of of ["all", "step", "run"] as const) assert.deepEqual(await permissions(METER, of), [...plain, "charges.readonly", "charges.write"], of);
 });
 
 test("the setup guide names every permission the install link asks for", async () => {

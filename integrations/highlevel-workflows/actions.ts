@@ -78,6 +78,7 @@ import {
 import { isPaidChoice, PAID_FAILURES, paidKinds, paidParts, partsRefusal, pickHouse } from "./paid";
 import { dropPaidRun, insist, keepPaidJob, type PaidRun, type PaidRunDeps, startPaidRun, unpaidReason } from "./paid-run";
 import { type ChargeStep, finishCharge, noteAiAccount, paidRunsAccount, readCharge, stepOfCharge } from "./paid-store";
+import { chargeWorkflowRun } from "./run-fee";
 import { type Sold, type SoldText, translateOnMachine } from "./sold-translation";
 import { accountForAction, type LocationAccounts, loadLocationAccounts, sharedLocationAllowed } from "./store";
 import { type TranslationRules, translationInput } from "./translation";
@@ -364,7 +365,7 @@ export async function performAction(
 	}
 	const steps = planToolSteps(key, data).map((step) => ({ ...step, args: { ...step.args, ...keyed(step.tool) } }));
 	/** The step's answer: every language it asks for, in its order. */
-	const translated = (results: Array<{ language: string; text: string }>) => ({ outcome: { kind: "done", result: null } as const, fields: actionOutput(key, { results }, data) });
+	const translated = (results: Array<{ language: string; text: string }>) => ({ outcome: { kind: "done", result: { results } } as const, fields: actionOutput(key, { results }, data) });
 	if (key === "translate" && wk) {
 		// Translation through the scope's key, here: the translate tool's own models run in a tab or on a box.
 		const translate = deps.translate ?? ((ref, t, target, source) => translateWithKey(supabase, ref, t, target, source));
@@ -603,12 +604,23 @@ export async function handleActionCall(
 	};
 	/** HighLevel keeps the contact at a step that can take long until it is told to go on, whatever this call answers. */
 	const holds = def.long && resumeUrl() !== null;
+	/**
+	 * A step that is done: its workflow run has a price of its own (run-fee.ts). Not one that is still at work, which
+	 * resume.ts counts when its job has ended, and none that another site sent here: that site counts it.
+	 * `result`: what its tool answered, or null when there was nothing to do.
+	 */
+	const countRun = async (branch: ActionBranch, fields: Record<string, unknown>, result?: unknown): Promise<void> => {
+		if (branch !== "done" || fields.status === "running" || deps.forwarded) return;
+		await chargeWorkflowRun(supabase, { action: key, data: call.data, extras: call.extras, location }, result);
+	};
 	/** The step's answer, written in the list of runs. `about`: what its row says besides, of the charge for example. */
-	const end = async (branch: ActionBranch, reason = "", fields: Record<string, unknown> = {}, about: Record<string, unknown> = {}): Promise<ActionHttpResult> => {
+	const end = async (branch: ActionBranch, reason = "", fields: Record<string, unknown> = {}, about: Record<string, unknown> = {}, made?: unknown): Promise<ActionHttpResult> => {
 		const row = { ...base, status: RUN_STATUS[branch], error: reason || null };
 		const result = { status: 200, body: answer(branch, fields, reason) };
+		const counted = countRun(branch, fields, made);
 		if (!holds) {
 			await writeRun(supabase, { ...row, result: { fields, ...about } }).catch(notRecorded);
+			await counted;
 			return result;
 		}
 		const held = await recordSurely(supabase, {
@@ -617,6 +629,7 @@ export async function handleActionCall(
 			result: { data: call.data, fields, ...about },
 			resume_at: new Date(Date.now() + ANSWERED_WAIT_MS).toISOString(),
 		}).catch(notRecorded);
+		await counted;
 		return { ...result, ...(held ? { held } : {}) };
 	};
 	if (location.shared && !sharedLocationAllowed()) return end("failed", "Workflow actions are not turned on for this site's shared location.");
@@ -644,7 +657,9 @@ export async function handleActionCall(
 		const branch = branchOfId(branchId, call.data) ?? (ok === false ? "failed" : "done");
 		// Their site does not send the contact on, so this one does, with what it answered.
 		if (holds && !out.sendsOn) return end(branch, text(reason), fields, { forwarded: true });
+		const counted = countRun(branch, fields);
 		await writeRun(supabase, { ...base, status: RUN_STATUS[branch], error: branch === "done" ? null : text(reason) || null, result: { forwarded: true } }).catch(notRecorded);
+		await counted;
 		return out;
 	}
 
@@ -724,7 +739,7 @@ export async function handleActionCall(
 			deps.paid,
 		);
 		if ("branch" in started) return end(started.branch, started.reason);
-		if ("nothingToDo" in started) return end("done", "", actionOutput(key, null, call.data));
+		if ("nothingToDo" in started) return end("done", "", actionOutput(key, null, call.data), {}, null);
 		paidRun = started;
 		// HighLevel made the same call twice: this one waits for the job the first one started, or, for a
 		// translation, which has none, for what the first one answers.
@@ -780,7 +795,7 @@ export async function handleActionCall(
 		return end("failed", reasonOf(said), {}, ofCharge());
 	}
 	const { outcome, fields } = performed;
-	if (outcome.kind === "limit" || outcome.kind === "failed") {
+	if (outcome.kind !== "done" && outcome.kind !== "running") {
 		// The same call was made twice, and the other one's job goes on: this step waits for it too.
 		const other = paidRun ? await dropPaidRun(supabase, paidRun, outcome.reason) : null;
 		if (paidRun && other) return waitForJob(supabase, { base, call, holds }, paidRun, other, await fieldsOfJob(supabase, other));
@@ -824,11 +839,11 @@ export async function handleActionCall(
 			status: holds ? "paused" : "done",
 			job_id: outcome.jobId,
 			extras: call.extras,
-			result: { data: call.data, fields },
+			result: { data: call.data, fields, ...(deps.forwarded ? { sentHere: true } : {}) },
 		}).catch(notRecorded);
 		return { status: 200, body: answer("done", { ...fields, jobId: outcome.jobId, status: "running" }) };
 	}
-	return end("done", "", fields, ofCharge());
+	return end("done", "", fields, ofCharge(), outcome.result ?? null);
 }
 
 /**

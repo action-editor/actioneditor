@@ -38,7 +38,7 @@ import { designIsEmpty, type SiteDesign, sanitizeSiteDesign } from "@/lib/site/d
 import { type SiteLinks, sanitizeSiteLinks } from "@/lib/site/links";
 import { type PaidAccounts, parsePaidAccounts } from "@/lib/site/paid-accounts";
 import { parseWayPrices, type WayPrices } from "@/lib/site/paid-ways";
-import { parseWorkflowMeter, parseWorkflowPrices, type WorkflowMeter, type WorkflowPrices } from "@/lib/site/workflow-paid";
+import { isWorkflowPrice, parseWorkflowMeter, parseWorkflowPrices, type WorkflowMeter, type WorkflowPrices } from "@/lib/site/workflow-paid";
 import { parseAiSteps, parseWorkflowMeters, type WorkflowMeters, type WrittenStep } from "@/lib/site/workflow-price-table";
 import { standaloneSiteColors } from "@/lib/site/standalone-design";
 import { setStandaloneSiteColors } from "@/lib/theme/standalone-page";
@@ -293,7 +293,8 @@ export interface SiteSettings {
 	/**
 	 * Steps of HighLevel workflows may run on this site's own machines and AI, for a price HighLevel charges
 	 * (integrations/highlevel-workflows/paid.ts), once an agency allows it. Off by default: a step runs only
-	 * on what its agency or location connected. Set in /admin → Paid workflow runs, like the others below.
+	 * on what its agency or location connected. It also turns `workflowPaidRunMicros` on, for every location. Set in
+	 * /admin → Paid workflow runs, like the others below.
 	 */
 	workflowPaid: boolean;
 	/** The meter those runs are charged on, made for them in this site's HighLevel app. Null: only steps with a meter of their own are offered. */
@@ -302,6 +303,14 @@ export interface SiteSettings {
 	workflowPaidMeters: WorkflowMeters | null;
 	/** What each part of a run costs (./workflow-paid.ts). A part with no price is not offered. Null: none is. */
 	workflowPaidPrices: WorkflowPrices | null;
+	/**
+	 * What the run of a workflow itself costs, in millionths of a dollar: once, however many steps of this site's are in it,
+	 * and whatever they run on, so also on somebody's own machines and keys (./workflow-price-table.ts runFee). An order in
+	 * another way than HighLevel's pays it as well, within its one price. Null: nothing.
+	 */
+	workflowPaidRunMicros: number | null;
+	/** The meter that is charged on. Null: `workflowPaidMeter`. */
+	workflowPaidRunMeter: WorkflowMeter | null;
 	/**
 	 * Which of the steps that are written (captions, clip ideas, translations) one of this site's AI accounts writes, for a
 	 * price of its own, whichever way the run is sold. This site's own open models write the others on its machines, for the
@@ -501,6 +510,8 @@ export const SITE_SETTING_DEFAULTS: Readonly<SiteSettings> = Object.freeze({
 	workflowPaidMeter: null,
 	workflowPaidMeters: null,
 	workflowPaidPrices: null,
+	workflowPaidRunMicros: null,
+	workflowPaidRunMeter: null,
 	workflowPaidAiSteps: [],
 	workflowPaidUnpaidMicros: 50_000_000,
 	workflowPaidWays: null,
@@ -573,11 +584,14 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 		case "storeCreditMicros":
 			return typeof raw === "number" && Number.isFinite(raw) && raw >= 0 && raw <= 1e9 ? ok(Math.round(raw)) : undefined;
 		case "workflowPaidMeter":
+		case "workflowPaidRunMeter":
 			return ok(parseWorkflowMeter(raw));
 		case "workflowPaidMeters":
 			return ok(parseWorkflowMeters(raw));
 		case "workflowPaidPrices":
 			return ok(parseWorkflowPrices(raw));
+		case "workflowPaidRunMicros":
+			return raw === null || isWorkflowPrice(raw) ? ok(raw) : undefined;
 		case "workflowPaidAiSteps":
 			return ok(parseAiSteps(raw));
 		case "workflowPaidUnpaidMicros":

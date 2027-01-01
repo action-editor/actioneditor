@@ -80,9 +80,10 @@ beforeEach(() => {
 /**
  * A site: its tables, its saved settings, what the two providers were asked, and what its page sent. `older`: its
  * database has no tables for workflow runs. `oneAccount`: it has them as they were before prices by the minute and
- * several accounts. `trouble`: which requests to the database fail from now on.
+ * several accounts, and `noRunPrice` as they were before a workflow run itself had a price. `trouble`: which requests to
+ * the database fail from now on.
  */
-function site(over: { settings?: Row; tables?: Record<string, Row[]>; older?: boolean; oneAccount?: boolean } = {}) {
+function site(over: { settings?: Row; tables?: Record<string, Row[]>; older?: boolean; oneAccount?: boolean; noRunPrice?: boolean } = {}) {
 	const db = fakeTables({
 		users: [
 			{ id: OWNER, email: "owner@example.com" },
@@ -118,6 +119,7 @@ function site(over: { settings?: Row; tables?: Record<string, Row[]>; older?: bo
 			if (over.older && (table === "paid_runs" || table.startsWith("ghl_workflow_"))) return Response.json({ code: "PGRST205", message: `Could not find the table ${table}` }, { status: 404 });
 			if (over.oneAccount && table === "paid_account_load") return Response.json({ code: "PGRST202", message: "Could not find the function public.paid_account_load" }, { status: 404 });
 			if (over.oneAccount && table === "paid_runs" && /minute_micros|machine_on/.test(url.search)) return Response.json({ code: "42703", message: "column paid_runs.minute_micros does not exist" }, { status: 400 });
+			if (over.noRunPrice && table === "paid_runs" && /fee_micros/.test(url.search)) return Response.json({ code: "42703", message: "column paid_runs.fee_micros does not exist" }, { status: 400 });
 			if (table === "provider_usage") {
 				// However many are asked for, a database answers 1,000 rows at most.
 				const [from, limit] = ["offset", "limit"].map((name) => Number(url.searchParams.get(name) ?? 0));
@@ -153,7 +155,7 @@ const refused = async (body: unknown) => {
 };
 
 const charge = (over: Row = {}): Row => ({
-	id: RUN, way: "highlevel", payer: null, company_id: "co1", location_id: "loc1", user_id: "u1", action: "render_template", machine: true, ai: false, job_id: "j1", call_key: null, unit_micros: 100_000, units: 1,
+	id: RUN, way: "highlevel", payer: null, company_id: "co1", location_id: "loc1", user_id: "u1", action: "render_template", machine: true, ai: false, job_id: "j1", call_key: null, unit_micros: 100_000, units: 1, fee_micros: 0,
 	status: "charged", ran: true, attempts: 1, next_try_at: null, sent_at: null, meter_id: METER.id, charge_id: "ch1", error: null, created_at: "2026-12-29T10:00:00.000Z", ...over,
 });
 /** A run bought over x402. */
@@ -192,6 +194,7 @@ test("only the site's owner is answered: everyone else learns nothing and change
 test("what is missing is said in the order it is to be put right, and goes away one by one", async () => {
 	assert.deepEqual((await viewOf({ older: true })).missing, ["database", "secret", "app", "prices", "meter", "machine"]);
 	assert.deepEqual((await viewOf({ oneAccount: true })).missing, ["database", "secret", "app", "prices", "meter", "machine"], "it knows paid runs, and not yet several accounts");
+	assert.deepEqual((await viewOf({ noRunPrice: true })).missing, ["database", "secret", "app", "prices", "meter", "machine"], "it knows those, and not yet a price for the workflow run itself");
 	assert.deepEqual((await viewOf()).missing, ["secret", "app", "prices", "meter", "machine"]);
 	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
 	const noApp = await viewOf();
@@ -267,7 +270,7 @@ test("the view: the settings as they are saved now, this site's own connections 
 			["Render a template", "North Dental", "loc1", 100_000, 1, "charged", null, null],
 		],
 	);
-	assert.deepEqual(Object.keys(v.charges[0]), ["id", "createdAt", "way", "payer", "companyId", "locationId", "locationName", "action", "actionName", "machine", "ai", "micros", "units", "minuteMicros", "seconds", "status", "ran", "error", "chargeId", "jobId", "nextTryAt"]);
+	assert.deepEqual(Object.keys(v.charges[0]), ["id", "createdAt", "way", "payer", "companyId", "locationId", "locationName", "action", "actionName", "wholeRun", "machine", "ai", "micros", "units", "feeMicros", "minuteMicros", "seconds", "status", "ran", "error", "chargeId", "jobId", "nextTryAt"]);
 	assert.deepEqual([v.charges[1].minuteMicros, v.charges[1].seconds], [null, null]);
 });
 
@@ -636,7 +639,7 @@ test("the Site tab's save leaves the settings of paid runs alone, and nobody wit
 	const save = /for \(const name of \[([^\]]+)\]\) delete body\[name\];/g;
 	const left = [...read("app/(workspace)/workspace/settings/site/site-client.tsx").matchAll(save)].flatMap((m) => m[1].match(/\w+/g) ?? []);
 	const ours = Object.keys(SITE_SETTING_DEFAULTS).filter((name) => name.startsWith("workflowPaid"));
-	assert.equal(ours.length, 8);
+	assert.equal(ours.length, 10);
 	for (const name of ours) assert.ok(left.includes(name), name);
 	assert.doesNotMatch(read("lib/site/manifest.ts"), /workflowPaid/);
 });
@@ -703,8 +706,8 @@ before(async () => {
 	({ PaidWorkflows, PaidWorkflowsSection, pageSite } = module.exports);
 });
 
-const SHOP: PaidAdminView["shops"][number] = { way: "x402", ready: true, needs: Object.keys(X402_KEYS), ordersUrl: "https://app.test/llms.txt", runs: { translate: { micros: 20_000, not: null } }, state: null };
-const VIEW: PaidAdminView = { on: false, meter: null, meters: null, prices: null, aiSteps: WRITTEN_STEPS, ways: null, shops: [SHOP], unpaidMicros: 50_000_000, appId: null, configured: false, pricesUrl: "https://app.test/ext/workflow-prices", house: [], accounts: null, load: {}, cloreUsdPerDay: 3, machinesCapped: false, dearestMicros: 0, missing: [], charges: [] };
+const SHOP: PaidAdminView["shops"][number] = { way: "x402", ready: true, needs: Object.keys(X402_KEYS), ordersUrl: "https://app.test/llms.txt", runs: { translate: { micros: 20_000, not: null } }, feeMicros: 0, state: null };
+const VIEW: PaidAdminView = { on: false, meter: null, meters: null, prices: null, runMicros: null, runMeter: null, aiSteps: WRITTEN_STEPS, ways: null, shops: [SHOP], unpaidMicros: 50_000_000, appId: null, configured: false, pricesUrl: "https://app.test/ext/workflow-prices", house: [], accounts: null, load: {}, cloreUsdPerDay: 3, machinesCapped: false, dearestMicros: 0, missing: [], charges: [] };
 const page = (over: Partial<PaidAdminView>) => renderToStaticMarkup(createElement(PaidWorkflows, { view: { ...VIEW, ...over }, actions: { save: never, change: never, models: never, reload: never } }));
 const houseView = (provider: string, over: Partial<PaidAdminView["house"][number]> = {}): PaidAdminView["house"][number] =>
 	({ scope: "company", provider, keyId: null, keyName: null, accountName: null, hint: "…wxyz", status: "ok", message: null, details: {}, updatedAt: "", linked: null, usage: null, ...over }) as PaidAdminView["house"][number];
@@ -726,7 +729,7 @@ test("the page: what does not work and what is missing first, then the steps in 
 		"The Claude (Anthropic) key saved here does not work any more, so no paid run uses it. Paste one that works in step 4.",
 		"Claude: invalid x-api-key",
 		"Paid runs are turned off. Still missing:",
-		"The database has no tables for paid runs yet",
+		"The database does not have everything that paid runs need yet",
 		"GHL_WORKFLOW_ACTION_SECRET is not set",
 		"GHL_CLIENT_ID is not set",
 		"Set the prices in step 1",
@@ -765,9 +768,9 @@ test("the page: this site's own models write unless a step is given to an AI acc
 	assert.doesNotMatch(own, /An AI account is to write/, "nothing is missing without one");
 	assert.match(own, /At the saved prices one run costs \$0\.01 to \$0\.30 \(a translation: for each language\)\./);
 	assert.match(own, /Not needed: this site's own models write captions, clip ideas and translations on the machines above\./);
-	const steps = ["Render a template", "Add a source and transcribe it", "Narrate text"];
-	assert.deepEqual(labels({ aiSteps: [] }).slice(0, 6), [...steps, "Write a caption", "Generate clip ideas", "Translate text, for each language"]);
-	assert.deepEqual(labels({ aiSteps: ["copy", "translate"] }).slice(0, 7), [...steps, "Write a caption: the machine", "Write a caption: the AI account", "Generate clip ideas", "Translate text, for each language"]);
+	const steps = ["Each workflow run, once ($)", "Render a template", "Add a source and transcribe it", "Narrate text"];
+	assert.deepEqual(labels({ aiSteps: [] }).slice(0, 7), [...steps, "Write a caption", "Generate clip ideas", "Translate text, for each language"]);
+	assert.deepEqual(labels({ aiSteps: ["copy", "translate"] }).slice(0, 8), [...steps, "Write a caption: the machine", "Write a caption: the AI account", "Generate clip ideas", "Translate text, for each language"]);
 	// A translation by its own models is a job, which HighLevel has to wait for. An AI account answers in the call.
 	for (const aiSteps of [[], ["copy"], ["translate"]] as AiSteps[]) assert.equal(/First turn on Pause execution for “Translate text”/.test(words(page({ aiSteps }))), !aiSteps.includes("translate"));
 	// The form for an AI account stands open only when one is needed.
@@ -779,13 +782,52 @@ test("the page: meters of single steps, a price they do not take, and a step tha
 	const own = { ...METER, id: "meter-render-1", minMicros: 60_000 };
 	const timed = { minute: 100_000, least: 50_000, most: 2_000_000 };
 	const both = words(page({ prices: { ...PRICES, render: timed }, meter: { ...METER, maxMicros: 1_000_000 }, meters: { render: own } }));
-	inOrder(both, ["“Render a template” can cost $0.05, but its own meter takes $0.06 to $5.00. Such a run is refused.", "3. The meter in HighLevel", "At the prices of step 1 that is $0.02 to $1.00.", "A meter for one step", "Render a template At the prices of step 1 a run costs $0.05 to $2.00."]);
+	inOrder(both, ["“Render a template” can cost $0.05, but its own meter takes $0.06 to $5.00. Such a run is refused.", "3. The meter in HighLevel", "At the prices of step 1 that is $0.02 to $1.00.", "A meter of its own", "Render a template At the prices of step 1 a run costs $0.05 to $2.00."]);
 	assert.doesNotMatch(both, /but the meter takes|a price but no meter/, "what the step with its own costs is nothing to the meter of the others");
 	const without = words(page({ prices: { render: 100_000, voice: 50_000, copyMachine: 60_000 }, meters: { render: own } }));
 	assert.match(without, /“Narrate text” and “Write a caption” have a price but no meter to charge on, so HighLevel does not offer them as a paid run\. Save a meter for them in step 3\./);
 	assert.match(words(page({ prices: { render: 100_000, voice: 50_000 }, meters: { render: own } })), /“Narrate text” has a price but no meter to charge on, so HighLevel does not offer it/);
 	assert.doesNotMatch(words(page({ prices: PRICES, missing: ["meter"] })), /a price but no meter/, "with none at all that is what is missing");
 	assert.match(words(page({ meters: { voice: own } })), /Narrate text This step has no price in step 1 yet\./);
+});
+
+test("the page: what a workflow run itself costs, whether that is charged, and what of it each step has to say", () => {
+	const fee = { runMicros: 10_000, prices: PRICES, meter: METER, house: [houseView("clore")] };
+	const own = { id: "meter-of-runs", minMicros: 10_000, maxMicros: 10_000 };
+	const said = (over: Partial<PaidAdminView> = {}) => words(page({ ...fee, ...over }));
+	assert.match(said({ on: true }), /Paid runs are turned on, and nothing is missing\..*Each workflow run with a step of this site in it is charged \$0\.01 itself, once, at every location, also where the steps run on an agency's own machines and keys\./);
+	assert.match(said(), /Each workflow run with a step of this site in it will be charged \$0\.01 itself, once, at every location, as soon as you turn paid runs on in step 6\./);
+	const uncharged = /is charged \$0\.01|will be charged/;
+	const none = said({ on: true, meter: null, meters: { render: METER } });
+	assert.match(none, /A workflow run itself costs \$0\.01, but there is no meter to charge that on, so HighLevel does not charge it\. Save one in step 3\./);
+	const outside = said({ on: true, meter: { ...METER, minMicros: 20_000 } });
+	assert.match(outside, /A workflow run itself costs \$0\.01, but its meter takes \$0\.02 to \$5\.00, so HighLevel does not charge it\. Change the price in step 1 or the meter in step 3\./);
+	for (const text of [none, outside]) assert.doesNotMatch(text, uncharged);
+	assert.match(said({ on: true, meter: null, runMeter: own }), uncharged, "a meter of its own is enough");
+	// Until the database, the app and the secret are there no step of anybody's gets this far.
+	for (const missing of ["database", "app", "secret"] as const) {
+		assert.doesNotMatch(said({ missing: [missing] }), uncharged, missing);
+		assert.match(said({ missing: [missing] }), /Paid runs are turned off\. Still missing: /, missing);
+	}
+	// A site that asks for this price alone: what is missing is missing for the steps, and the runs are charged.
+	const alone = said({ on: true, prices: null, meter: null, runMeter: own, house: [], missing: ["prices", "meter", "machine"] });
+	assert.match(alone, /Paid runs are turned on\. Still missing for steps on this site's machines and AI: No step has a price .*Each workflow run with a step of this site in it is charged \$0\.01 itself/);
+	assert.doesNotMatch(alone, /Still missing:/);
+	inOrder(said({ on: true }), [
+		"1. Prices", "Each workflow run, once ($) Beside the steps' prices, and charged separately:",
+		"3. The meter in HighLevel", "At the prices of step 1 that is $0.01 to $1.00.", "A meter of its own", "Give “Each workflow run” one too when a workflow run has a price of its own.",
+		"5. Locations that already have Action Editor", "Its other steps work all the same, but HighLevel refuses the charge for the workflow run itself.",
+		"6. Turn it on", "The $0.01 for each workflow run itself goes on and off with this too, but for every location at once: no agency turns that on.",
+		"7. Test it", "and the $0.01 of the workflow run in the list under it. Press Cancel this charge",
+	]);
+	inOrder(said({ runMeter: own }), ["At the prices of step 1 that is $0.02 to $1.00.", "A meter of its own", "Each workflow run At the price of step 1 a workflow run costs $0.01."]);
+	assert.match(said({ runMicros: null, runMeter: own }), /Each workflow run A workflow run has no price in step 1 yet\./);
+	// Over x402 it is a part of the order's one amount, which is said where that is set.
+	assert.match(said({ ways: { x402: { translate: null } } }), /An order is one run, so it also costs the \$0\.01 of a workflow run, once, whether paid runs are turned on in step 6 or not\. Buyers see and pay one amount for both\./);
+	// None of all that where a workflow run costs nothing itself.
+	const free = words(page({ ...fee, runMicros: null, on: true }));
+	assert.doesNotMatch(free, /charged \$|refuses the charge for the workflow run|goes on and off with this too|in the list under it|An order is one run/);
+	assert.match(free, /Left empty, a workflow run costs nothing itself\./);
 });
 
 test("the page: a removed Clore account that still has machines is said plainly, and a kept machine's cost before it is saved", () => {
@@ -816,8 +858,8 @@ test("the page: how long it says that a run and a machine wait is how long they 
 
 test("the page: each run with its state in words, Cancel while there is something to cancel, and Try again only for an unpaid one", () => {
 	const run = (status: PaidChargeView["status"], over: Partial<PaidChargeView> = {}): PaidChargeView => ({
-		id: status, createdAt: "2026-12-29T10:00:00.000Z", way: "highlevel", payer: null, companyId: "co1", locationId: "loc1", locationName: "North Dental", action: "render_template", actionName: "Render a template", machine: true, ai: false,
-		micros: 100_000, units: 1, minuteMicros: null, seconds: null, status, ran: true, error: null, chargeId: null, jobId: "j1", nextTryAt: null, ...over,
+		id: status, createdAt: "2026-12-29T10:00:00.000Z", way: "highlevel", payer: null, companyId: "co1", locationId: "loc1", locationName: "North Dental", action: "render_template", actionName: "Render a template", wholeRun: false, machine: true, ai: false,
+		micros: 100_000, units: 1, feeMicros: 0, minuteMicros: null, seconds: null, status, ran: true, error: null, chargeId: null, jobId: "j1", nextTryAt: null, ...over,
 	});
 	const all: PaidChargeView["status"][] = ["held", "due", "sending", "charged", "owed", "released", "refunded"];
 	const html = page({ charges: [...all.map((status) => run(status)), run("owed", { id: "langs", actionName: "Translate text", machine: false, ai: true, micros: 60_000, units: 3, locationName: null, error: "HighLevel answered 400: Wallet is empty", nextTryAt: "2026-12-29T12:00:00.000Z" })] });
@@ -832,6 +874,27 @@ test("the page: each run with its state in words, Cancel while there is somethin
 	const timed = { minuteMicros: 100_000 };
 	const byMinute = words(page({ charges: [run("held", { ...timed, micros: 2_000_000 }), run("charged", { ...timed, micros: 160_000, seconds: 92.4 }), run("due", { ...timed, micros: 50_000 })] }));
 	inOrder(byMinute, ["At most $2.00 $0.10 a minute Not finished", "Machine $0.16 1 min 33 s, $0.10 a minute Charged", "Machine $0.05 $0.10 a minute Finished"]);
+});
+
+test("the page: the charges for workflow runs themselves are a list of their own, under that of the paid runs", () => {
+	const run = (id: string, over: Partial<PaidChargeView> = {}): PaidChargeView => ({
+		id, createdAt: "2026-12-29T10:00:00.000Z", way: "highlevel", payer: null, companyId: "co1", locationId: "loc1", locationName: "North Dental", action: "workflow_run", actionName: "Workflow run", wholeRun: true, machine: false, ai: false,
+		micros: 10_000, units: 1, feeMicros: 0, minuteMicros: null, seconds: null, status: "charged", ran: true, error: null, chargeId: "ch1", jobId: null, nextTryAt: null, ...over,
+	});
+	const step = { action: "render_template", actionName: "Render a template", wholeRun: false, machine: true, micros: 100_000 };
+	const tables = (charges: PaidChargeView[]) => Object.fromEntries([...page({ charges }).matchAll(/<table[^>]*aria-label="([^"]+)"[^>]*>(.*?)<\/table>/g)].map((m) => [m[1], [...m[2].matchAll(/<tr [^>]*border-t[^>]*>.*?<\/tr>/g)].map((row) => words(row[0]))]));
+	const both = tables([run("a"), run("b", step), run("c", { status: "owed", chargeId: null, error: "HighLevel answered 400: Wallet is empty" })]);
+	assert.deepEqual(Object.entries(both).map(([name, rows]) => [name, rows.length]), [["Paid runs", 1], ["Workflow runs themselves", 2]]);
+	assert.match(both["Workflow runs themselves"][0], /North Dental Workflow run Once for all its steps \$0\.01 Charged .*Cancel this charge/);
+	assert.match(both["Workflow runs themselves"][1], /Not paid yet.*Wallet is empty.*Try again now/);
+	assert.match(both["Paid runs"][0], /Render a template Machine \$0\.10/);
+	const alone = words(page({ charges: [run("a")] }));
+	inOrder(alone, ["Charges", "No paid run yet.", "Workflow runs themselves", "While one says “Not paid yet”, its location gets no further one, and its steps go on working."]);
+	assert.deepEqual(Object.keys(tables([run("b", step)])), ["Paid runs"]);
+	// An order over x402 pays for its languages and once for itself.
+	const order = { ...step, way: "x402", payer: WALLET, companyId: null, locationId: null, locationName: null, action: "translate", actionName: "Translate text", machine: false, ai: true };
+	assert.match(tables([run("d", { ...order, micros: 50_000, units: 2, feeMicros: 10_000 })])["Paid runs"][0], /Translate text AI \$0\.05 2 × \$0\.02 \+ \$0\.01 once Paid/);
+	assert.match(tables([run("d", { ...order, micros: 30_000, feeMicros: 10_000 })])["Paid runs"][0], /Translate text AI \$0\.03 \$0\.02 \+ \$0\.01 once Paid/);
 });
 
 test("the page: what x402 sells, for HighLevel's price or its own, and what keeps it from being sold", () => {
@@ -1116,17 +1179,17 @@ test("in the page: a meter is saved with the limits that were shown with it, and
 test("in the page: a step gets a meter of its own, which can be changed and taken out again", async (t) => {
 	const { db, setting, field, type, press, button, section, said, focused } = await opened(t);
 	const at = () => section("3. The meter in HighLevel");
-	const own = () => at().querySelector('[data-step="render"]') as HTMLElement;
+	const own = () => at().querySelector('[data-meter="render"]') as HTMLElement;
 	const inOwn = (label: string) => field(label, own());
 	const pressOwn = (name: string) => press(button(name, own()));
 	const add = async () => {
-		await type(field("Give a step its own meter"), "render");
+		await type(field("What gets its own meter"), "render");
 		await press(button("Add its meter"));
 	};
 	await add();
 	assert.equal(focused(), inOwn("Meter id"), "the field to fill in next");
 	await pressOwn("Do not add it");
-	assert.deepEqual([own(), focused()], [null, field("Give a step its own meter")]);
+	assert.deepEqual([own(), focused()], [null, field("What gets its own meter")]);
 	await add();
 	await type(inOwn("Meter id"), "meter-render-1");
 	await type(inOwn("Lowest price"), "0.05");
@@ -1139,14 +1202,51 @@ test("in the page: a step gets a meter of its own, which can be changed and take
 	const render = { id: "meter-render-1", minMicros: 50_000, maxMicros: 2_000_000 };
 	assert.deepEqual(setting("workflowPaidMeters").value, { copy, render });
 	assert.equal((setting("workflowPaidMeter").value as { id: string }).id, "meter-7654321", "the one for all is left alone");
-	assert.deepEqual([said(own()), at().querySelectorAll("[data-step]").length], [["Saved."], 2]);
-	assert.ok(![...(field("Give a step its own meter") as unknown as HTMLSelectElement).options].some((o) => ["render", "copy"].includes(o.value)));
+	assert.deepEqual([said(own()), at().querySelectorAll("[data-meter]").length], [["Saved."], 2]);
+	assert.ok(![...(field("What gets its own meter") as unknown as HTMLSelectElement).options].some((o) => ["render", "copy"].includes(o.value)));
 	await type(inOwn("Highest price"), "3");
 	await pressOwn("Save the meter");
 	assert.equal((setting("workflowPaidMeters").value as { render: typeof METER }).render.maxMicros, 3_000_000);
 	await pressOwn("Remove the meter");
 	const removed = "Removed. “Render a template” is charged on the meter above again.";
 	assert.deepEqual([setting("workflowPaidMeters").value, own(), said(at()), focused()?.textContent], [{ copy }, null, [removed], removed]);
+});
+
+test("in the page: the price of a workflow run itself is saved with the steps' prices, and its meter with those of its own", async (t) => {
+	const { db, sent, setting, field, type, press, button, section, said } = await opened(t);
+	const prices = section("1. Prices");
+	const save = () => press(button("Save the prices"));
+	const once = "Each workflow run, once";
+	assert.equal(field(once).value, "");
+	await type(field("Render a template"), "0.12");
+	await save();
+	assert.equal("workflowPaidRunMicros" in (sent.at(-1) as Row), false, "what was not touched is not sent");
+	await type(field(once), "0.01");
+	await save();
+	assert.deepEqual([setting("workflowPaidRunMicros").value, field(once).value, said(prices)], [10_000, "0.01", ["Saved."]]);
+	for (const wrong of ["0", "a penny"]) {
+		await type(field(once), wrong);
+		await save();
+		assert.match(said(prices).join(), /“Each workflow run, once \(\$\)” needs an amount in dollars above 0/, wrong);
+	}
+	assert.equal(setting("workflowPaidRunMicros").value, 10_000);
+	await type(field(once), "0.01");
+	// Its own meter, picked beside the steps'.
+	const at = section("3. The meter in HighLevel");
+	const own = () => at.querySelector('[data-meter="run"]') as HTMLElement;
+	await type(field("What gets its own meter"), "run");
+	await press(button("Add its meter"));
+	await type(field("Meter id", own()), "meter-of-runs");
+	await type(field("Lowest price", own()), "0.01");
+	await type(field("Highest price", own()), "0.01");
+	await press(button("Save the meter", own()));
+	const meter = { id: "meter-of-runs", minMicros: 10_000, maxMicros: 10_000 };
+	assert.deepEqual([setting("workflowPaidRunMeter").value, said(own()), db.tables.site_settings.some((r) => r.key === "workflowPaidMeters")], [meter, ["Saved."], false]);
+	await press(button("Remove the meter", own()));
+	assert.deepEqual([setting("workflowPaidRunMeter")?.value ?? null, own(), said(at)], [null, null, ["Removed. “Each workflow run” is charged on the meter above again."]]);
+	await type(field(once), " ");
+	await save();
+	assert.deepEqual([setting("workflowPaidRunMicros")?.value ?? null, field(once).value], [null, ""]);
 });
 
 test("in the page: a run is sold over x402 for HighLevel's price or its own, saved with the prices", async (t) => {
@@ -1500,7 +1600,7 @@ function localized(element: ReactElement, locale: string): string {
 	};
 	return words(renderToStaticMarkup(createElement(IntlProvider, { locale, messages: messagesOf(locale), timeZone: "UTC", onError } as never, element)));
 }
-const pricesPage = (prices: WorkflowPrices | null, locale = "en", aiSteps: AiSteps = WRITTEN_STEPS) => localized(createElement(WorkflowPricesScreen, { site: "Acme Video", lines: workflowPriceLines(prices, aiSteps) }), locale);
+const pricesPage = (prices: WorkflowPrices | null, locale = "en", aiSteps: AiSteps = WRITTEN_STEPS, run: number | null = null) => localized(createElement(WorkflowPricesScreen, { site: "Acme Video", lines: workflowPriceLines(prices, aiSteps), run }), locale);
 /** What the page's loader answers, asked in a language. */
 const load = async (language = "en") => (await callRoute(async () => Response.json(await loadWorkflowPrices()), "/ext/workflow-prices", { headers: { "accept-language": language } })).json as unknown as Awaited<ReturnType<typeof loadWorkflowPrices>>;
 
@@ -1571,6 +1671,39 @@ test("the price page by the minute: the price, what a run costs at least and at 
 	}
 });
 
+test("the price page: what each workflow run costs comes first, beside the prices of the steps or alone", () => {
+	const text = pricesPage(PRICES, "en", WRITTEN_STEPS, 10_000);
+	inOrder(text, [
+		"Prices of paid workflow runs",
+		"Each workflow run A workflow run with a step of Acme Video in it costs $0.01, once, however many of those steps it has and whatever they run on. A run is one contact's way through one workflow. When the contact goes through the same workflow again within 24 hours, that is still the same run. When more than 24 hours pass between two of those steps, the later one can count as a new run.",
+		"A run in which none of them works costs nothing, and neither does “Get account status” alone.",
+		"Steps on Acme Video's machines and AI A HighLevel workflow step can run on",
+		"Render a template $0.10",
+		"What is never charged",
+		"What can come on top An agency can add its own markup in HighLevel",
+		"On your own accounts A step that runs on your own Hugging Face, Clore or SaladCloud account, with your own AI key, has no price of its own: Acme Video charges only the $0.01 for the workflow run.",
+		"How to turn it on",
+	]);
+	assert.doesNotMatch(text, /charges nothing|Without paying|does not charge/);
+	const alone = pricesPage(null, "en", WRITTEN_STEPS, 10_000);
+	inOrder(alone, ["costs $0.01, once", "This site does not offer paid runs of single steps.", "Acme Video charges only the $0.01 for each workflow run.", "What can come on top"]);
+	assert.doesNotMatch(alone, /does not charge for them|How to turn it on|What one finished run costs/);
+	for (const none of [pricesPage(PRICES), pricesPage(null)]) assert.doesNotMatch(none, /24 hours|for the workflow run|\$0\.01\b/);
+	for (const locale of LOCALES) {
+		for (const prices of [PRICES, null]) {
+			const there = pricesPage(prices, locale, WRITTEN_STEPS, 10_000);
+			assert.ok(there.includes("$0.01") && there.includes("Get account status") && there.includes("Acme Video"), `${locale}: ${there}`);
+			// Both halves of what one run is: again within a day, and steps that are more than a day apart.
+			assert.equal(there.match(/24/g)?.length, 2, `${locale}: ${there}`);
+			assert.ok(!/\{\w+\}|Action Editor/.test(there), locale);
+			if (locale === "fr") assert.ok(!/\b(de|que) Acme Video/i.test(there), there);
+			// What is said where a workflow run costs nothing is not said beside its price.
+			const { own, ownTitle, notOffered } = messagesOf(locale).workflowPrices as Record<string, string>;
+			for (const free of [own, ownTitle, notOffered]) assert.ok(!there.includes(free.replaceAll("{site}", "Acme Video")), `${locale}: ${free}`);
+		}
+	}
+});
+
 test("the price page in every language names the limits a paid run has", () => {
 	const limits = { transcribe: (PAID_LIMITS.transcriptPieces * 50) / 3600, voice: NARRATION_CHARACTERS, clips: PAID_LIMITS.clipIdeas, translate: PAID_LIMITS.translateCharacters };
 	for (const locale of LOCALES) {
@@ -1586,20 +1719,22 @@ test("the price page in every language names the limits a paid run has", () => {
 test("the price page shows prices while the switch is on, before there is a meter, and nothing while it is off", async () => {
 	const at = (over: Partial<typeof SITE_SETTING_DEFAULTS>) => setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, name: "Acme Video", ...over });
 	at({ ...ACCOUNT, workflowPaid: true, workflowPaidPrices: PRICES });
-	assert.deepEqual(await load(), { site: "Acme Video", lines: workflowPriceLines(PRICES, WRITTEN_STEPS), tabTitle: "Acme Video: prices of paid workflow runs", description: "What HighLevel workflow steps cost when they run on Acme Video's own machines and AI." });
+	assert.deepEqual(await load(), { site: "Acme Video", lines: workflowPriceLines(PRICES, WRITTEN_STEPS), run: null, tabTitle: "Acme Video: prices of paid workflow runs", description: "What HighLevel workflow steps cost when they run on Acme Video's own machines and AI." });
 	const french = await load("fr-FR,fr;q=0.9");
 	assert.equal(french.tabTitle, "Acme Video : prix des exécutions payantes de workflows");
 	assert.match(french.description, /sur les machines et l'IA d'Acme Video\./);
-	at({ workflowPaid: false, workflowPaidPrices: PRICES });
-	assert.deepEqual((await load()).lines, []);
+	at({ workflowPaid: false, workflowPaidPrices: PRICES, workflowPaidRunMicros: 10_000 });
+	assert.deepEqual([(await load()).lines, (await load()).run], [[], null]);
 	at({ workflowPaid: true });
-	assert.deepEqual((await load()).lines, []);
+	assert.deepEqual([(await load()).lines, (await load()).run], [[], null]);
+	at({ workflowPaid: true, workflowPaidRunMicros: 10_000 });
+	assert.deepEqual([(await load()).lines, (await load()).run], [[], 10_000]);
 });
 
 test("the price page is kept out of search engines only while it has nothing to show", async () => {
 	const { Route } = await import("../src/routes/(public)/ext/workflow-prices");
-	const head = (lines: unknown[]) => JSON.stringify((Route.options.head as (given: unknown) => unknown)({ loaderData: { lines, tabTitle: "Prices", description: "x" } }));
-	assert.deepEqual([head([]).includes("noindex"), head([{}]).includes("noindex")], [true, false]);
+	const head = (lines: unknown[], run: number | null = null) => JSON.stringify((Route.options.head as (given: unknown) => unknown)({ loaderData: { lines, run, tabTitle: "Prices", description: "x" } }));
+	assert.deepEqual([head([]).includes("noindex"), head([{}]).includes("noindex"), head([], 10_000).includes("noindex")], [true, false, false]);
 });
 
 test("the price page opens for anyone, and not under the tab bar of the HighLevel pages", async () => {

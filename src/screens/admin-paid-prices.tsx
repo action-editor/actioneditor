@@ -66,6 +66,12 @@ export const RUNS: Record<PricedStep, { name: string; unit?: string }> = {
 	translate: { name: "Translate text", unit: "For each language." },
 };
 
+/** What is charged on a meter: a step, or the workflow run itself. */
+export type Metered = PricedStep | "run";
+export const METERED: readonly Metered[] = [...PRICED_STEPS, "run"];
+export const nameOf = (what: Metered) => (what === "run" ? "Each workflow run" : RUNS[what].name);
+const RUN_PRICE = "Each workflow run, once ($)";
+
 /** What was changed for a run of another way and not saved yet: whether it is sold, and what was typed as its price. */
 type WayDraft = Partial<Record<string, { sold?: boolean; price?: string }>>;
 const draftKey = (way: PaidWay, step: PricedStep) => `${way.id}.${step}`;
@@ -175,6 +181,9 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 	const { busy, run, line } = useWork();
 	/** The prices that were changed and not saved yet, each whole: its parts mean something only together. */
 	const [draft, setDraft] = useState<Partial<Record<WorkflowPriceKey, TypedPrice>>>({});
+	/** The same for the price of a workflow run itself. */
+	const [runDraft, setRunDraft] = useState<string | null>(null);
+	const runPrice = runDraft ?? dollars(view.runMicros ?? undefined);
 	const [wayDraft, setWayDraft] = useState<WayDraft>({});
 	/** The steps whose writer was changed and not saved yet: true is an AI account. */
 	const [writers, setWriters] = useState<Partial<Record<WrittenStep, boolean>>>({});
@@ -197,8 +206,14 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 				if (price === undefined) delete next[key];
 				else next[key] = price;
 			}
-			await actions.save({ workflowPaidPrices: Object.keys(next).length > 0 ? (next as WorkflowPrices) : null, workflowPaidAiSteps: aiStepsNow(now.aiSteps), workflowPaidWays: waysWith(wayDraft, now.ways) });
+			await actions.save({
+				workflowPaidPrices: Object.keys(next).length > 0 ? (next as WorkflowPrices) : null,
+				...(runDraft === null ? {} : { workflowPaidRunMicros: runDraft.trim() ? amount(runDraft, RUN_PRICE) : null }),
+				workflowPaidAiSteps: aiStepsNow(now.aiSteps),
+				workflowPaidWays: waysWith(wayDraft, now.ways),
+			});
 			setDraft({});
+			setRunDraft(null);
 			setWriters({});
 			setWayDraft({});
 			return "Saved.";
@@ -216,6 +231,13 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 				{new Intl.ListFormat("en").format(PRICED_STEPS.filter((step) => PRICE_OF[step].byMinute).map((step) => PRICE_OF[step].label))} can have a price for each minute instead: not of the time a machine works, but of the video, audio or recording. Every second counts, up to a whole cent, and a run never costs less than its lowest price or more than its highest. Until it has finished, its highest price counts toward the agency's monthly limit.
 			</p>
 			<form className="flex flex-col gap-3" onSubmit={save}>
+				<Field
+					label={RUN_PRICE}
+					hint="Beside the steps' prices, and charged separately: once for a contact's way through a workflow, however many steps of this site are in it and whatever they run on, also an agency's own machines and AI keys. The same contact in the same workflow within 24 hours is one run; a step that comes later than that can be charged again. It is charged when the first of those steps has worked, at every location, also where paid runs are off. Left empty, a workflow run costs nothing itself."
+					value={runPrice}
+					busy={busy}
+					onChange={setRunDraft}
+				/>
 				<div className="grid gap-3 sm:grid-cols-2">
 					{PRICED_STEPS.map((step) => {
 						if (isWritten(step)) return <WrittenPrice key={step} step={step} aiSteps={aiSteps} shown={shown} busy={busy} onChange={(key, value) => type(key, { amount: value })} onWriter={(byAccount) => setWriters((w) => ({ ...w, [step]: byAccount }))} />;
@@ -233,6 +255,7 @@ export function Prices({ view, actions }: { view: PaidAdminView; actions: PaidAc
 							const keys = stepPriceKeys(step, aiSteps);
 							return wholeRunPrice(step, Object.fromEntries(keys.flatMap((key) => [[key, shown(key).byMinute ? null : microsFromUsd(shown(key).amount)]]).filter(([, micros]) => micros !== null)), aiSteps);
 						}}
+						once={microsFromUsd(runPrice)}
 						draft={wayDraft}
 						busy={busy}
 						onChange={(step, change) => setWayDraft((d) => ({ ...d, [draftKey(way, step)]: { ...d[draftKey(way, step)], ...change } }))}
@@ -301,6 +324,7 @@ function OtherWay({
 	view,
 	actions,
 	sameAs,
+	once,
 	draft,
 	busy,
 	onChange,
@@ -310,6 +334,8 @@ function OtherWay({
 	actions: PaidActions;
 	/** HighLevel's price for a whole run, as the fields above show it now. */
 	sameAs: (step: PricedStep) => number | null;
+	/** The same of a workflow run itself. Null: it costs nothing. */
+	once: number | null;
 	draft: WayDraft;
 	busy: boolean;
 	onChange: (step: PricedStep, change: { sold?: boolean; price?: string }) => void;
@@ -343,6 +369,7 @@ function OtherWay({
 					</>
 				)}
 			</p>
+			{once !== null && <p className={MUTED}>An order is one run, so it also costs the {workflowUsd(once)} of a workflow run, once, whether paid runs are turned on in step 6 or not. Buyers see and pay one amount for both.</p>}
 			{saved && shop && !shop.ready && (
 				<p className="text-2 text-amber-12">
 					No payment can be taken over {way.label} yet, so nothing is sold there. It needs{" "}
@@ -408,25 +435,30 @@ function metersWith(meters: WorkflowMeters | null, step: PricedStep, meter: Work
 	return Object.keys(next).length > 0 ? next : null;
 }
 
-/** One meter: of a step alone, or of every step that has none of its own (`step` null). `close`: of one that is only being added, with whether it was saved. */
+/** The meter something has of its own. */
+const ownMeter = (view: PaidAdminView, of: Metered) => (of === "run" ? view.runMeter : view.meters?.[of]) ?? null;
+/** The setting that keeps it, with that one changed or taken out. `now`: the page as it was just read. */
+const ownMeterSetting = (now: PaidAdminView, of: Metered, meter: WorkflowMeter | null) => (of === "run" ? { workflowPaidRunMeter: meter } : { workflowPaidMeters: metersWith(now.meters, of, meter) });
+
+/** One meter: of something alone, or of everything that has none of its own (`of` null). `close`: of one that is only being added, with whether it was saved. */
 function MeterForm({
-	step,
+	of,
 	view,
 	actions,
 	removing,
 	remove,
 	close,
 }: {
-	step: PricedStep | null;
+	of: Metered | null;
 	view: PaidAdminView;
 	actions: PaidActions;
 	removing: boolean;
-	remove: (step: PricedStep | null) => void;
+	remove: (of: Metered | null) => void;
 	close?: (saved: boolean) => void;
 }) {
 	const work = useWork();
 	const busy = work.busy || removing;
-	const saved = (step ? view.meters?.[step] : view.meter) ?? null;
+	const saved = of ? ownMeter(view, of) : view.meter;
 	/** What was typed and not saved yet: the whole meter, as a price's limits say nothing about another meter. */
 	const [draft, setDraft] = useState<TypedMeter | null>(null);
 	const shown = draft ?? typedMeter(saved);
@@ -441,21 +473,21 @@ function MeterForm({
 			if (minMicros > maxMicros) throw new Error("The lowest price is above the highest.");
 			const next = parseWorkflowMeter({ id, minMicros, maxMicros });
 			if (!next) throw new Error("That is not a meter id. It is 8 to 64 letters, digits, dashes and underscores.");
-			await actions.save(step ? { workflowPaidMeters: metersWith(now.meters, step, next) } : { workflowPaidMeter: next });
+			await actions.save(of ? ownMeterSetting(now, of, next) : { workflowPaidMeter: next });
 			setDraft(null);
 			close?.(true);
 			return "Saved.";
 		});
 	};
 	return (
-		<form className="flex flex-col gap-3" aria-label={step ? `The meter of “${RUNS[step].name}”` : "The meter"} onSubmit={save}>
+		<form className="flex flex-col gap-3" aria-label={of ? `The meter of “${nameOf(of)}”` : "The meter"} onSubmit={save}>
 			<Field wide label="Meter id" value={shown.id} busy={busy} onChange={(id) => type({ id })} />
 			<div className="grid gap-3 sm:grid-cols-2">
 				<Field label="Lowest price ($)" hint="The meter's minimum price." value={shown.min} busy={busy} onChange={(min) => type({ min })} />
 				<Field label="Highest price ($)" hint="The meter's maximum price." value={shown.max} busy={busy} onChange={(max) => type({ max })} />
 			</div>
 			<div className="flex flex-wrap items-center gap-3">
-				<button type="submit" className={step ? SECONDARY : PRIMARY} disabled={busy}>
+				<button type="submit" className={of ? SECONDARY : PRIMARY} disabled={busy}>
 					Save the meter
 				</button>
 				{saved && (
@@ -465,7 +497,7 @@ function MeterForm({
 						disabled={busy}
 						onClick={() => {
 							setDraft(null);
-							remove(step);
+							remove(of);
 						}}
 					>
 						Remove the meter
@@ -482,18 +514,18 @@ function MeterForm({
 	);
 }
 
-/** Steps that are charged on a meter of their own, and the choice to give another step one. */
-function StepMeters({ view, actions, removing, remove, line }: { view: PaidAdminView; actions: PaidActions; removing: boolean; remove: (step: PricedStep | null) => void; line: ReactNode }) {
+/** What is charged on a meter of its own, and the choice to give something else one. */
+function OwnMeters({ view, actions, removing, remove, line }: { view: PaidAdminView; actions: PaidActions; removing: boolean; remove: (of: Metered | null) => void; line: ReactNode }) {
 	const id = useId();
 	const [picked, setPicked] = useState("");
-	/** The step whose form is open and not saved yet. */
-	const [adding, setAdding] = useState<PricedStep | null>(null);
+	/** What the form is open for that is not saved yet. */
+	const [adding, setAdding] = useState<Metered | null>(null);
 	const list = useRef<HTMLDivElement>(null);
 	const pick = useRef<HTMLSelectElement>(null);
 	const givenUp = useRef(false);
-	// The field to fill in next, once it is there; and back to where the step was picked when it is not added after all.
+	// The field to fill in next, once it is there; and back to where it was picked when it is not added after all.
 	useEffect(() => {
-		if (adding) list.current?.querySelector<HTMLInputElement>(`[data-step="${adding}"] input`)?.focus();
+		if (adding) list.current?.querySelector<HTMLInputElement>(`[data-meter="${adding}"] input`)?.focus();
 		else if (givenUp.current) pick.current?.focus();
 		givenUp.current = false;
 	}, [adding]);
@@ -501,22 +533,25 @@ function StepMeters({ view, actions, removing, remove, line }: { view: PaidAdmin
 		givenUp.current = !saved;
 		setAdding(null);
 	};
-	const shown = PRICED_STEPS.filter((step) => view.meters?.[step] || step === adding);
-	const left = PRICED_STEPS.filter((step) => !shown.includes(step));
+	const shown = METERED.filter((of) => ownMeter(view, of) || of === adding);
+	const left = METERED.filter((of) => !shown.includes(of));
 	return (
 		<div className="flex flex-col gap-3 border-t border-gray-a4 pt-3">
-			<h3 className="text-3 font-semibold">A meter for one step</h3>
+			<h3 className="text-3 font-semibold">A meter of its own</h3>
 			<p className={MUTED}>
-				One meter is enough for all steps. In HighLevel an agency adds its own profit to a meter (App Reselling → Pricing → Usage-Based), and it holds for every step charged on that meter. For a step that agencies should be able to set a profit for by itself, make a second meter the same way and save it here.
+				One meter is enough for all steps. In HighLevel an agency adds its own profit to a meter (App Reselling → Pricing → Usage-Based), and it holds for everything charged on that meter. For a step that agencies should be able to set a profit for by itself, make a second meter the same way and save it here.
+			</p>
+			<p className={MUTED}>
+				Give “{nameOf("run")}” one too when a workflow run has a price of its own. It is charged far more often than the steps, so a daily limit on their meter would be used up by it, and an agency could not set a profit for the steps alone. Name that meter for example “Workflow run”.
 			</p>
 			<div ref={list} className="flex flex-col gap-3 empty:hidden">
-				{shown.map((step) => {
-					const runs = workflowRunPrices(view.prices, view.aiSteps, step);
+				{shown.map((of) => {
+					const runs = of === "run" ? (view.runMicros === null ? [] : [view.runMicros]) : workflowRunPrices(view.prices, view.aiSteps, of);
 					return (
-						<div key={step} data-step={step} className="flex flex-col gap-2 rounded-md border border-gray-a5 p-3">
-							<h4 className="text-2 font-semibold">{RUNS[step].name}</h4>
-							<p className={MUTED}>{runs.length > 0 ? `At the prices of step 1 a run costs ${range(runs)}.` : "This step has no price in step 1 yet."}</p>
-							<MeterForm step={step} view={view} actions={actions} removing={removing} remove={remove} close={step === adding ? close : undefined} />
+						<div key={of} data-meter={of} className="flex flex-col gap-2 rounded-md border border-gray-a5 p-3">
+							<h4 className="text-2 font-semibold">{nameOf(of)}</h4>
+							<p className={MUTED}>{runs.length === 0 ? `${of === "run" ? "A workflow run" : "This step"} has no price in step 1 yet.` : `At the ${of === "run" ? "price" : "prices"} of step 1 a ${of === "run" ? "workflow run" : "run"} costs ${range(runs)}.`}</p>
+							<MeterForm of={of} view={view} actions={actions} removing={removing} remove={remove} close={of === adding ? close : undefined} />
 						</div>
 					);
 				})}
@@ -525,14 +560,14 @@ function StepMeters({ view, actions, removing, remove, line }: { view: PaidAdmin
 			{left.length > 0 && (
 				<div className="flex flex-wrap items-end gap-2">
 					<div className="flex min-w-0 flex-col gap-1">
-						<label htmlFor={`${id}-step`} className="text-2 font-medium">
-							Give a step its own meter
+						<label htmlFor={`${id}-of`} className="text-2 font-medium">
+							What gets its own meter
 						</label>
-						<select ref={pick} id={`${id}-step`} className={INPUT} value={left.some((step) => step === picked) ? picked : ""} disabled={removing} onChange={(e) => setPicked(e.target.value)}>
-							<option value="">Pick a step</option>
-							{left.map((step) => (
-								<option key={step} value={step}>
-									{RUNS[step].name}
+						<select ref={pick} id={`${id}-of`} className={INPUT} value={left.some((of) => of === picked) ? picked : ""} disabled={removing} onChange={(e) => setPicked(e.target.value)}>
+							<option value="">Pick one</option>
+							{left.map((of) => (
+								<option key={of} value={of}>
+									{nameOf(of)}
 								</option>
 							))}
 						</select>
@@ -540,9 +575,9 @@ function StepMeters({ view, actions, removing, remove, line }: { view: PaidAdmin
 					<button
 						type="button"
 						className={SECONDARY}
-						disabled={removing || !left.some((step) => step === picked)}
+						disabled={removing || !left.some((of) => of === picked)}
 						onClick={() => {
-							setAdding(picked as PricedStep);
+							setAdding(picked as Metered);
 							setPicked("");
 						}}
 					>
@@ -558,17 +593,19 @@ export function Meters({ view, actions }: { view: PaidAdminView; actions: PaidAc
 	const shared = useWork();
 	const single = useWork();
 	const others = workflowPriceLines(view.prices, view.aiSteps).filter((line) => !view.meters?.[line.step]);
-	const runs = [...new Set(others.flatMap((line) => workflowRunPrices(view.prices, view.aiSteps, line.step)))].sort((a, b) => a - b);
-	const remove = (step: PricedStep | null) =>
-		void (step ? single : shared).run(
+	// Everything charged on the shared meter: the steps with none of their own and, when that has none either, the workflow run itself.
+	const runs = [...new Set([...others.flatMap((line) => workflowRunPrices(view.prices, view.aiSteps, line.step)), ...(view.runMicros !== null && !view.runMeter ? [view.runMicros] : [])])].sort((a, b) => a - b);
+	const remove = (of: Metered | null) =>
+		void (of ? single : shared).run(
 			async () => {
-				if (step) {
+				if (of) {
 					const now = await actions.reload();
-					await actions.save({ workflowPaidMeters: metersWith(now.meters, step, null) });
-					return now.meter ? `Removed. “${RUNS[step].name}” is charged on the meter above again.` : `Removed. “${RUNS[step].name}” is not offered as a paid run without a meter.`;
+					await actions.save(ownMeterSetting(now, of, null));
+					if (now.meter) return `Removed. “${nameOf(of)}” is charged on the meter above again.`;
+					return of === "run" ? "Removed. A workflow run itself is not charged without a meter." : `Removed. “${nameOf(of)}” is not offered as a paid run without a meter.`;
 				}
 				await actions.save({ workflowPaidMeter: null });
-				return view.meters ? "Removed. Only a step with a meter of its own is still offered as a paid run." : "Removed. No step is offered as a paid run without a meter.";
+				return `${view.meters ? "Removed. Only a step with a meter of its own is still offered as a paid run." : "Removed. No step is offered as a paid run without a meter."}${view.runMicros !== null && !view.runMeter ? " A workflow run itself is not charged either." : ""}`;
 			},
 			(line) => line,
 		);
@@ -594,15 +631,15 @@ export function Meters({ view, actions }: { view: PaidAdminView; actions: PaidAc
 					</li>
 					<li>Default price: any amount between the two. This site sends the price of each run itself.</li>
 					<li>Pricing page URL: the address of step 2</li>
-					<li>Daily usage limit: 0, which means none</li>
+					<li>Daily usage limit: none, or the highest that HighLevel takes</li>
 				</ul>
 			</div>
 			<p className={MUTED}>
 				The price range of a live meter cannot be changed. For another range make a new meter: it gets a new id, which you paste here. HighLevel moves locations that are already installed to the new meter after 30 days, so until then keep the prices inside the old range too.
 			</p>
-			<MeterForm step={null} view={view} actions={actions} removing={shared.busy} remove={remove} />
+			<MeterForm of={null} view={view} actions={actions} removing={shared.busy} remove={remove} />
 			{shared.line}
-			<StepMeters view={view} actions={actions} removing={single.busy} remove={remove} line={single.line} />
+			<OwnMeters view={view} actions={actions} removing={single.busy} remove={remove} line={single.line} />
 		</Section>
 	);
 }

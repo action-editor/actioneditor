@@ -14,7 +14,7 @@ Pay-per-call video rendering for agents / wallets, and translations by the site 
 | `GET` | `/api/agent/.well-known/x402` | Canonical well-known document |
 | `GET` | `/api/agent/health` | Free liveness |
 
-The documents name the site's address: the one its owner set, or the one they are asked at when none is set. They say what a translation costs now, and leave it out while the site does not sell it or has nothing that works to make it with. A copy of a document may be up to 65 minutes old: the price in the `402` answer is the one that counts.
+The documents name the site's address: the one its owner set, or the one they are asked at when none is set. They say what a translation costs now, for a language and, on a site that asks it, once for the order, and leave it out while the site does not sell it or has nothing that works to make it with. A copy of a document may be up to 65 minutes old: the price in the `402` answer is the one that counts.
 
 For **x402scan** “Add your API”, register your site's address (`https://<host>`), or a specific paid route such as `https://<host>/api/agent/shotstack/render`.
 
@@ -61,7 +61,7 @@ The answer has every language, or there is an error and no text:
 { "runId": "0b0f8a5e-…", "results": [{ "language": "es", "text": "Mira cómo…" }, { "language": "fr", "text": "Regardez…" }] }
 ```
 
-The price for a language is what the site's owner set in `/admin` → Paid workflow runs; it is in the `402` answer and in the documents above. A request without a body is quoted for one language.
+The price for a language is what the site's owner set in `/admin` → Paid workflow runs. The owner may also have set a small amount for the order itself, which is asked once, however many languages it has. The `402` answer asks one amount for everything, and the documents above name both. A request without a body is quoted for one language.
 
 Wait for the answer for up to five minutes. The site's own machine makes the translation while you wait: a few seconds for a short text, up to four minutes for a long one. After a quiet time the machine has to wake up first. When that takes too long you are answered `503`, nothing is charged, and the next order finds it awake.
 
@@ -114,7 +114,7 @@ The run's id is also in the `X-Request-ID` header of the answer that ended it, `
 | `POST` | `/api/agent/shotstack/render/{id}/frames` | SIWX; **stage only**, free |
 | `POST` | `/api/agent/shotstack/frames` | Paid **$0.002×N** (production) |
 | `GET` | `/api/agent/shotstack/render/{id}` | SIWX (owner only); includes `frames[]` for video jobs |
-| `POST` | `/api/agent/runs/translate` | Paid for each language, at the site's price; only where it is sold |
+| `POST` | `/api/agent/runs/translate` | Paid for each language, at the site's price, and on some sites a little for the order; only where it is sold |
 | `POST` | `/api/agent/checkout` | Paid: a plan of the site, `{ "productId", "email" }`. A monthly plan is a prepaid month |
 
 ### Frames body examples

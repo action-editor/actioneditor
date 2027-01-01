@@ -57,12 +57,12 @@ export async function GET(request: AppRequest) {
 	const binding = startOAuthBinding("ghl", GHL_OAUTH_STATE_TTL_MS / 1000);
 	const state = signGhlOAuthState(userId, Date.now(), binding.stateValue);
 
-	// Charging a location's wallet is for paid workflow runs only (integrations/highlevel-workflows/paid.ts).
+	// Charging a location's wallet is for workflow runs only (integrations/highlevel-workflows/paid.ts, run-fee.ts).
 	// HighLevel refuses an install link that names a permission the app itself does not have, so only a site
-	// that has a meter for those runs asks for it.
+	// that has a meter for them asks for it.
 	await refreshSiteSettings();
-	const { workflowPaidMeter, workflowPaidMeters } = siteSettings();
-	const charges = workflowPaidMeter || workflowPaidMeters ? " charges.readonly charges.write" : "";
+	const { workflowPaidMeter, workflowPaidMeters, workflowPaidRunMeter } = siteSettings();
+	const charges = workflowPaidMeter || workflowPaidMeters || workflowPaidRunMeter ? " charges.readonly charges.write" : "";
 
 	const params = new URLSearchParams({
 		response_type: "code",

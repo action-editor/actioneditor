@@ -3,6 +3,10 @@
 	"tabTitle": "{site}: prezzi delle esecuzioni a pagamento dei workflow",
 	"description": "Quanto costano i passaggi dei workflow di HighLevel quando girano sulle macchine e sull'IA di {site}.",
 	"notOffered": "Questo sito non offre esecuzioni a pagamento. I passaggi dei workflow girano sulle macchine e con le chiavi IA che colleghi tu, e {site} non li addebita.",
+	"runTitle": "Ogni esecuzione di un workflow",
+	"run": "Un'esecuzione di un workflow con un passaggio di {site} costa {price}, una volta sola, qualunque sia il numero di questi passaggi e ovunque girino. Un'esecuzione è il percorso di un contatto in un workflow. Se il contatto ripassa per lo stesso workflow entro 24 ore, è ancora la stessa esecuzione. Se tra due di questi passaggi passano più di 24 ore, il successivo può contare come una nuova esecuzione. HighLevel addebita {price} al wallet che paga per la sede, quando il primo di questi passaggi è riuscito. Un'esecuzione in cui nessuno di essi riesce non costa nulla, e nemmeno “Get account status” da solo.",
+	"stepsTitle": "Passaggi sulle macchine e sull'IA di {site}",
+	"notOfferedRun": "Questo sito non offre esecuzioni a pagamento di singoli passaggi. I passaggi girano sulle macchine e con le chiavi IA che colleghi tu, e {site} addebita solo {price} per ogni esecuzione di un workflow.",
 	"intro": "Un passaggio di un workflow di HighLevel può girare sulle macchine e sull'IA di {site}. Ogni esecuzione completata ha un solo prezzo, breve o lunga che sia, entro i limiti indicati sotto. HighLevel lo addebita al wallet che paga per la sede.",
 	"introMinute": "Un passaggio di un workflow di HighLevel può girare sulle macchine e sull'IA di {site}. Un'esecuzione completata ha un solo prezzo, oppure un prezzo per ogni minuto di video o audio, entro i limiti indicati sotto. HighLevel lo addebita al wallet che paga per la sede.",
 	"caption": "Quanto costa un'esecuzione completata, in dollari USA",
@@ -24,6 +28,8 @@
 	"premiumFee": "La tariffa di HighLevel per i passaggi premium dei workflow è a parte.",
 	"ownTitle": "Senza pagare {site}",
 	"own": "Un passaggio che gira sul tuo account Hugging Face, Clore o SaladCloud, con la tua chiave IA, non ha alcun costo da parte di {site}. Quelle aziende possono farti pagare ciò che usa.",
+	"ownTitleRun": "Sui tuoi account",
+	"ownRun": "Un passaggio che gira sul tuo account Hugging Face, Clore o SaladCloud, con la tua chiave IA, non ha un prezzo proprio: {site} addebita solo {price} per l'esecuzione del workflow. Quelle aziende possono farti pagare ciò che il passaggio usa.",
 	"turnOnTitle": "Come attivarle",
 	"turnOn": "Un amministratore dell'agenzia apre le impostazioni di {site} in HighLevel. Lì, in “{section}”, la sezione “{card}” attiva le esecuzioni a pagamento per tutte le sedi o per una sola, e fissa quanto possono costare al massimo in un mese."
 }

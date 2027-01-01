@@ -19,8 +19,9 @@ import { DEFAULT_MODEL_DETAIL } from "@/lib/llm/own-keys/workflow-models";
 import { siteName } from "@/lib/site/name";
 import { accountRef, accountsFor, accountTakes, kindOfJob, PAID_AI_PROVIDERS, PAID_MACHINE_PROVIDERS, type PaidAccounts, waysOf } from "@/lib/site/paid-accounts";
 import { lengthInWords, type MinutePrice, priceEnds, WORKFLOW_PRICE_KEYS, type WorkflowMeter, type WorkflowPriceKey, type WorkflowPrices } from "@/lib/site/workflow-paid";
-import { type AiSteps, PRICED_STEPS, stepAction, stepHasPlace, stepOfAction, stepParts, type StepParts } from "@/lib/site/workflow-price-table";
+import { type AiSteps, PRICED_STEPS, RUN_ACTION, stepAction, stepHasPlace, stepOfAction, stepParts, type StepParts } from "@/lib/site/workflow-price-table";
 import { type BackendProvider, isOwnModelsChoice, type KindPick, RUNNABLE, type WorkKind, writtenByMachine } from "./backends";
+import { actionDef } from "./catalog";
 import { NARRATION_CHARACTERS, text } from "./logic";
 import { translationInput } from "./translation";
 
@@ -370,8 +371,14 @@ export function paidKinds(kinds: readonly WorkKind[], parts: PaidParts): WorkKin
 	return kinds.filter((k) => (k === "writing" ? parts.ai || parts.own : parts.machine));
 }
 
-/** What the charge says in HighLevel's wallet: "Write a caption: machine and AI", and by the minute also how long it was: "Render a template: machine, 1 min 32 s". */
-export function chargeDescription(actionName: string, parts: PaidParts, seconds: number | null = null): string {
-	const length = lengthInWords(seconds);
-	return `${actionName}: ${parts.machine && parts.ai ? "machine and AI" : parts.ai ? "AI" : "machine"}${length ? `, ${length}` : ""}`;
+/** What a charge is for, by the action on its row: the step's name in HighLevel's workflow builder, or the workflow run itself (run-fee.ts). */
+export function chargedFor(action: string): string {
+	return action === RUN_ACTION ? "Workflow run" : (actionDef(action)?.name ?? action);
+}
+
+/** What the charge says in HighLevel's wallet: "Write a caption: machine and AI", and by the minute also how long it was: "Render a template: machine, 1 min 32 s". A workflow run's own says only "Workflow run". */
+export function chargeDescription(action: string, parts: Pick<PaidParts, "machine" | "ai">, seconds: number | null = null): string {
+	const used = [parts.machine && "machine", parts.ai && "AI"].filter(Boolean).join(" and ");
+	const about = [used, lengthInWords(seconds)].filter(Boolean).join(", ");
+	return [chargedFor(action), about].filter(Boolean).join(": ");
 }

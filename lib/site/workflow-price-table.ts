@@ -7,6 +7,8 @@
  * is on and for that machine's price alone, unless the site's owner gave the step to an AI account
  * (`AiSteps`): then the account has a price of its own.
  *
+ * The run of a workflow itself can have a price too, once and whatever its steps run on (`runFee`).
+ *
  * Pure, and safe in a browser.
  */
 
@@ -176,8 +178,9 @@ export function meterOfStep(step: PricedStep, saved: SiteMeters): WorkflowMeter 
 	return saved.workflowPaidMeters?.[step] ?? saved.workflowPaidMeter;
 }
 
-/** The same by the action the step is. */
-export function meterOfAction(action: string, saved: SiteMeters): WorkflowMeter | null {
+/** The same by the action the step is, or by RUN_ACTION. */
+export function meterOfAction(action: string, saved: SiteMeters & Pick<SiteRunFee, "workflowPaidRunMeter">): WorkflowMeter | null {
+	if (action === RUN_ACTION) return meterOfRun(saved);
 	const step = stepOfAction(action);
 	return step && meterOfStep(step, saved);
 }
@@ -187,4 +190,29 @@ export function pricesInUse(prices: WorkflowPrices | null, saved: SiteMeters & {
 	const keys = PRICED_STEPS.filter((step) => meterOfStep(step, saved)).flatMap((step) => stepPriceKeys(step, saved.workflowPaidAiSteps));
 	const out = Object.fromEntries(keys.flatMap((key) => (prices?.[key] === undefined ? [] : [[key, prices[key]]]))) as WorkflowPrices;
 	return Object.keys(out).length ? out : null;
+}
+
+// ── The price of a workflow run itself ──────────────────────────────────────
+
+/** What the charge for a workflow run itself is written down under (paid_runs.action), where a step's has its own action. */
+export const RUN_ACTION = "workflow_run";
+
+/** What the site's owner saved for it (./settings.ts). */
+export interface SiteRunFee {
+	/** Micros for each workflow run. Null: it costs nothing itself. */
+	workflowPaidRunMicros: number | null;
+	/** Its own meter. Null: it is charged on the one of the steps. */
+	workflowPaidRunMeter: WorkflowMeter | null;
+}
+
+/** The meter a workflow run itself is charged on. */
+export function meterOfRun(saved: Pick<SiteMeters, "workflowPaidMeter"> & Pick<SiteRunFee, "workflowPaidRunMeter">): WorkflowMeter | null {
+	return saved.workflowPaidRunMeter ?? saved.workflowPaidMeter;
+}
+
+/** What HighLevel charges for each workflow run itself, and on which meter. Null: nothing, because paid runs are off, there is no such price, or no meter that takes it. */
+export function runFee(saved: Pick<SiteMeters, "workflowPaidMeter"> & SiteRunFee & { workflowPaid: boolean }): { micros: number; meterId: string } | null {
+	const micros = saved.workflowPaid ? saved.workflowPaidRunMicros : null;
+	const meter = meterOfRun(saved);
+	return micros !== null && meter && micros >= meter.minMicros && micros <= meter.maxMicros ? { micros, meterId: meter.id } : null;
 }

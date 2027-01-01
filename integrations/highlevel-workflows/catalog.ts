@@ -63,6 +63,8 @@ export interface ActionDef {
 	fields: ActionField[];
 	/** True when the work can outlast the call: the step pauses until it ends (when resume is set up). */
 	long: boolean;
+	/** It only tells how things stand: a workflow run with no other step of ours than this costs nothing (run-fee.ts). */
+	free?: true;
 	/** The response's fields beside `ok`, `branchId` and `reason`, with example values. */
 	sample: Record<string, unknown>;
 }
@@ -551,6 +553,7 @@ export const ACTIONS: readonly ActionDef[] = [
 		description: "Read the account's plan, storage and queue counts.",
 		fields: [],
 		long: false,
+		free: true,
 		sample: {
 			plan: "STARTER",
 			paid: true,

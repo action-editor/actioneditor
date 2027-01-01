@@ -1,12 +1,13 @@
 /**
  * What becomes of a workflow step's paid run once its job ended: a charge in HighLevel, or nothing. Server only.
+ * The charge for a workflow run itself (run-fee.ts) is due from the start, and goes the same way from there.
  *
  * A part of upkeep of its own (lib/fleet/upkeep.ts), beside the one that resumes paused contacts. It
  * runs whatever the site's switch says: work done before paid runs were turned off is still to be
  * charged, and a run that ended with nothing still holds its part of the agency's monthly cap.
  *
  * First the runs still held are compared with their jobs, in the database alone. Then the charges whose
- * time has come are sent, one after another.
+ * time has come are sent, one after another, those of the steps before those of the workflow runs themselves.
  *
  * HighLevel does not say that it refuses a second charge with the same event id. So a charge that was
  * sent before is looked up by that id before it is sent again, and one whose answer is not known is not
@@ -23,11 +24,11 @@ import { olderDatabase } from "@/lib/site/paid-runs";
 import { HIGHLEVEL_WAY } from "@/lib/site/paid-ways";
 import { refreshSiteSettings, siteSettings } from "@/lib/site/settings";
 import { priceOfLength } from "@/lib/site/workflow-paid";
-import { meterOfAction } from "@/lib/site/workflow-price-table";
+import { meterOfAction, RUN_ACTION } from "@/lib/site/workflow-price-table";
 import { deleteCharge, findCharge, sendCharge } from "./billing";
-import { actionDef } from "./catalog";
 import { type JobOutcome, jobOutcomes, worthCharging } from "./job-outcome";
 import { chargeDescription, PAID_LIMITS } from "./paid";
+import { fundsAt } from "./paid-run";
 import { CHARGE_COLUMNS, finishCharge, type PaidCharge, readCharge, releaseCharge, stepOfCharge } from "./paid-store";
 import { type LocationAccounts, loadLocationAccounts } from "./store";
 
@@ -52,6 +53,11 @@ const UNANSWERED_MAX = 3;
 const OWED_AGAIN_MS = [10 * MINUTE, HOUR, 6 * HOUR, 24 * HOUR];
 /** When a charge that could not even be sent is looked at again. */
 const OWED_UNSENT_MS = 6 * HOUR;
+/**
+ * How long the charge of a workflow run itself is tried again. Then it is let go, and the next run at the location makes one
+ * at the price, on the meter and for the agency of that day: what HighLevel refuses may be one of these.
+ */
+const RUN_OWED_FOR_MS = 7 * 24 * HOUR;
 
 /** What a test puts in place of HighLevel and the clock. */
 export interface SettleDeps {
@@ -60,6 +66,8 @@ export interface SettleDeps {
 	appId?: string;
 	/** The token of a location's connection, by ghl_locations.id. */
 	token?: (locationRowId: string) => Promise<string>;
+	/** A new one from its agency's connection, or null. */
+	renew?: (locationRowId: string) => Promise<string | null>;
 	locations?: (ids: string[]) => Promise<Map<string, LocationAccounts>>;
 }
 
@@ -196,20 +204,30 @@ async function sendCharges(supabase: SupabaseClient, deps: SettleDeps): Promise<
 		.eq("way", HIGHLEVEL_WAY)
 		.in("status", ["due", "sending", "owed"])
 		.lte("next_try_at", iso(started))
+		// The steps' first: what an agency has not paid yet holds its next paid steps back (`workflowPaidUnpaidMicros`), and
+		// the workflow runs' own charges, which have neither a machine nor an AI, can be thousands at once.
+		.order("machine", { ascending: false })
+		.order("ai", { ascending: false })
 		.order("next_try_at", { ascending: true })
+		// Those of a location that wait together have the same time: always its oldest is tried, so the waits between tries grow.
+		.order("created_at", { ascending: true })
 		.limit(PAGE);
 	if (error) throw new Error(`charges not read: ${error.message}`);
 	const rows = (data ?? []) as unknown as PaidCharge[];
 	if (rows.length === 0) return;
 	await refreshSiteSettings();
 	const locations = await locationsOf(supabase, rows, deps);
+	/** Where the charge of a workflow run itself does not go through now: its others, read before that, wait with it. */
+	const stuck = new Set<string>();
 	for (const row of rows) {
 		if (now() - started >= SEND_FOR_MS) return;
-		try {
-			await chargeRun(supabase, row, locations.get(row.location_id), deps);
-		} catch (e) {
+		const ofRun = row.action === RUN_ACTION;
+		if (ofRun && stuck.has(row.location_id)) continue;
+		const goesOn = await chargeRun(supabase, row, locations.get(row.location_id), deps).catch((e) => {
 			console.warn("[highlevel-workflows] charge", row.id, "not sent:", messageOf(e));
-		}
+			return false;
+		});
+		if (ofRun && !goesOn) stuck.add(row.location_id);
 	}
 }
 
@@ -264,44 +282,78 @@ async function tokenFor(location: LocationAccounts | undefined, deps: SettleDeps
 	}
 }
 
-/** Look a charge up when it was sent before, and send it when it is known not to be there. */
-async function chargeRun(supabase: SupabaseClient, row: PaidCharge, location: LocationAccounts | undefined, deps: SettleDeps): Promise<void> {
+type ChargeKey = Pick<PaidCharge, "id" | "status" | "attempts" | "action" | "location_id">;
+
+/**
+ * A charge that does not go through now is looked at again after `wait`. That of a workflow run itself takes with it all that
+ * wait at its location: they would fare the same, so one of them alone is tried then, and the charges of others come before.
+ * `owed`: why HighLevel does not take it, which holds for them too.
+ */
+async function later(supabase: SupabaseClient, row: ChargeKey, patch: Partial<PaidCharge>, now: number, wait: number, owed: string | null = null): Promise<false> {
+	const next_try_at = iso(now + wait);
+	if (!(await change(supabase, row, { ...patch, next_try_at })) || row.action !== RUN_ACTION) return false;
+	const waiting = (all: Partial<PaidCharge>) =>
+		supabase.from("paid_runs").update({ ...all, updated_at: new Date().toISOString() }).eq("location_id", row.location_id).eq("action", RUN_ACTION).in("status", ["due", "owed"]);
+	const old = owed ? await waiting({ status: "released", error: `${owed.replace(/([^.!?])$/, "$1.")} Let go after a week.`, next_try_at: null }).lt("created_at", iso(now - RUN_OWED_FOR_MS)) : null;
+	const { error } = await waiting(owed ? { status: "owed", error: owed, next_try_at } : { next_try_at });
+	if (old?.error || error) throw new Error((old?.error ?? error)?.message);
+	return false;
+}
+
+/** HighLevel does not take it: it is owed. */
+const owe = (supabase: SupabaseClient, row: ChargeKey, why: string, now: number, wait: number) => later(supabase, row, { status: "owed", error: why }, now, wait, why);
+
+/** HighLevel holds a charge. When a workflow run's own went through that was owed, so will those that waited with it: they are sent next. */
+async function through(supabase: SupabaseClient, row: ChargeKey, end: Parameters<typeof closeCharge>[2], now: number): Promise<true> {
+	await closeCharge(supabase, row.id, end);
+	if (row.action === RUN_ACTION && row.status === "owed") {
+		await supabase.from("paid_runs").update({ next_try_at: iso(now) }).eq("location_id", row.location_id).eq("action", RUN_ACTION).eq("status", "owed").gt("next_try_at", iso(now));
+	}
+	return true;
+}
+
+/** Why a location's wallet cannot be charged, for the site's owner. */
+const NOT_PAYING = {
+	noFunds: "HighLevel says that the wallet it bills for this location has no funds.",
+	reinstall: "This location has not allowed charges yet: the app has to be installed there again.",
+};
+
+/** Look a charge up when it was sent before, and send it when it is known not to be there. False: another one of the location would not go through now either. */
+async function chargeRun(supabase: SupabaseClient, row: PaidCharge, location: LocationAccounts | undefined, deps: SettleDeps): Promise<boolean> {
 	const now = (deps.now ?? Date.now)();
 	const appId = deps.appId ?? ghlAppId();
-	if (!appId) return;
-	const access = await tokenFor(location, deps);
-	if (!("token" in access)) {
-		// Sent within the hour and not answered, it may have been taken. It is not owed yet: what is owed is sent again at the next chance.
-		const open = row.status === "sending" && now - (Date.parse(row.sent_at ?? "") || now) < RESEND_AFTER_MS;
-		await change(supabase, row, access.gone && !open ? { status: "owed", error: access.why, next_try_at: iso(now + OWED_UNSENT_MS) } : { error: access.why, next_try_at: iso(now + 10 * MINUTE) });
-		return;
+	if (!appId) return false;
+	const sentAt = Date.parse(row.sent_at ?? "") || now;
+	// Sent within the hour and not answered, it may have been taken. It is not owed yet: what is owed is sent again at the next chance.
+	const open = row.status === "sending" && now - sentAt < RESEND_AFTER_MS;
+	if (row.action === RUN_ACTION && !open && location?.locationRowId) {
+		// A paid step asked the wallet before it began (paid-run.ts). Nobody has for this one.
+		const funds = await fundsAt(location.locationRowId, deps);
+		if (funds === "noFunds" || funds === "reinstall") return owe(supabase, row, NOT_PAYING[funds], now, OWED_UNSENT_MS);
 	}
+	const access = await tokenFor(location, deps);
+	if (!("token" in access)) return access.gone && !open ? owe(supabase, row, access.why, now, OWED_UNSENT_MS) : later(supabase, row, { error: access.why }, now, 10 * MINUTE);
 	const { token } = access;
 	if (row.attempts > 0) {
-		const sentAt = Date.parse(row.sent_at ?? "") || now;
 		const seen = await findCharge(token, row.id, deps.fetch);
-		if (seen.kind === "found") return closeCharge(supabase, row.id, { status: seen.refunded ? "refunded" : "charged", chargeId: seen.chargeId });
+		if (seen.kind === "found") return through(supabase, row, { status: seen.refunded ? "refunded" : "charged", chargeId: seen.chargeId }, now);
+		// Whether it is there is not known, so it is not sent. After a day it counts as owed.
+		if (seen.kind === "busy") return later(supabase, row, {}, now, MINUTE);
 		if (seen.kind !== "none") {
-			// Whether it is there is not known, so it is not sent. After a day it counts as owed.
 			const owed = row.status === "owed" || (row.status === "sending" && now - sentAt > 24 * HOUR);
-			const again = seen.kind === "busy" ? MINUTE : owed ? OWED_UNSENT_MS : 10 * MINUTE;
-			await change(supabase, row, { ...(owed ? { status: "owed" as const } : {}), ...("message" in seen ? { error: seen.message } : {}), next_try_at: iso(now + again) });
-			return;
+			return owed ? owe(supabase, row, seen.message, now, OWED_UNSENT_MS) : later(supabase, row, { error: seen.message }, now, 10 * MINUTE);
 		}
-		if (row.status === "sending" && now - sentAt < RESEND_AFTER_MS) {
+		if (open) {
 			await change(supabase, row, { next_try_at: iso(sentAt + RESEND_AFTER_MS) });
-			return;
+			return true;
 		}
-		if (row.status === "sending" && row.attempts >= UNANSWERED_MAX) {
-			await change(supabase, row, { status: "owed", error: "HighLevel did not say whether it took this charge.", next_try_at: iso(now + OWED_UNSENT_MS) });
-			return;
-		}
+		if (row.status === "sending" && row.attempts >= UNANSWERED_MAX) return owe(supabase, row, "HighLevel did not say whether it took this charge.", now, OWED_UNSENT_MS);
 	}
 	const meterId = (row.attempts > 0 ? meterOfAction(row.action, siteSettings())?.id : null) ?? row.meter_id;
-	if (!meterId) return;
-	const sent = { id: row.id, status: "sending" as const, attempts: row.attempts + 1 };
+	if (!meterId) return false;
+	const sent = { ...row, status: "sending" as const, attempts: row.attempts + 1 };
 	const claimed = await change(supabase, row, { status: sent.status, attempts: sent.attempts, meter_id: meterId, sent_at: iso(now), next_try_at: iso(now + LOOK_AGAIN_MS) });
-	if (!claimed) return;
+	if (!claimed) return true;
 	const answer = await sendCharge(
 		token,
 		{
@@ -310,21 +362,17 @@ async function chargeRun(supabase: SupabaseClient, row: PaidCharge, location: Lo
 			eventId: row.id,
 			locationId: row.location_id,
 			companyId: row.company_id,
-			description: chargeDescription(actionDef(row.action)?.name ?? row.action, row, row.minute_micros === null || row.seconds === null ? null : Number(row.seconds)),
+			description: chargeDescription(row.action, row, row.minute_micros === null || row.seconds === null ? null : Number(row.seconds)),
 			unitMicros: Number(row.unit_micros),
 			units: row.units,
 		},
 		deps.fetch,
 	);
-	if (answer.kind === "charged") return closeCharge(supabase, row.id, { status: "charged", chargeId: answer.chargeId });
-	if (answer.kind === "refused") {
-		await change(supabase, sent, { status: "owed", error: answer.message, next_try_at: iso(now + OWED_AGAIN_MS[Math.min(sent.attempts, OWED_AGAIN_MS.length) - 1]) });
-	} else if (answer.kind === "busy") {
-		// Refused before it was read: nothing was charged.
-		await change(supabase, sent, { status: row.status === "owed" ? "owed" : "due", next_try_at: iso(now + MINUTE) });
-	} else {
-		await change(supabase, sent, { error: answer.message });
-	}
+	if (answer.kind === "charged") return through(supabase, row, { status: "charged", chargeId: answer.chargeId }, now);
+	if (answer.kind === "refused") return owe(supabase, sent, answer.message, now, OWED_AGAIN_MS[Math.min(sent.attempts, OWED_AGAIN_MS.length) - 1]);
+	// Busy: refused before it was read, so nothing was charged.
+	if (answer.kind === "busy") return later(supabase, sent, { status: row.status === "owed" ? "owed" : "due" }, now, MINUTE);
+	return later(supabase, sent, { error: answer.message }, now, LOOK_AGAIN_MS);
 }
 
 // ── What the site's owner does with one run ─────────────────────────────────

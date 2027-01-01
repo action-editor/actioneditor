@@ -43,6 +43,7 @@ import { monthStart } from "./logic";
 import { HOUSE_AI, HOUSE_MACHINES, PAID_LIMITS } from "./paid";
 import { loadPaidView, type PaidRunsView } from "./paid-run";
 import { loadPaidRule, PAID_NEEDS_CAP, paidForNothing, savePaidRule } from "./paid-store";
+import { loadRunPrice, type RunPriceView } from "./run-fee";
 import { siteName } from "@/lib/site/name";
 import { microsFromUsd } from "@/lib/site/workflow-paid";
 import { loadLocationAccounts } from "./store";
@@ -74,6 +75,8 @@ export interface WorkflowSettingsView {
 	 * on the agency's connections) or "location" (only on its own). Null when it could not be read.
 	 */
 	payer: PayerView | null;
+	/** What a workflow run itself costs here, whatever its steps run on; null when nothing. */
+	runPrice: RunPriceView | null;
 	/** Paid runs on this site's own machines and AI; null when they are not offered here, or could not be read (`paidUnread`). */
 	paid: PaidRunsView | null;
 	/** This site offers paid runs, but what applies here could not be read now. */
@@ -144,6 +147,7 @@ export async function loadWorkflowSettings(
 		console.warn("[highlevel-workflows] paid runs not read:", e instanceof Error ? e.message : e);
 		return undefined;
 	});
+	const runPrice = await loadRunPrice(supabase, location, rights.company);
 	type RunRow = { id: string; kind: string; key: string; status: string; error: string | null; created_at: string; charge?: string | null; unresumed?: string | null };
 	// Paid runs that gave nothing are listed also when many newer ones were refused for them, with what each run's own
 	// row does not say: it is Done when a file had no speech in it.
@@ -178,6 +182,7 @@ export async function loadWorkflowSettings(
 		machinesMissing: missingForMachines(),
 		hasAgency: !!companyId,
 		payer,
+		runPrice,
 		paid: paid ?? null,
 		paidUnread: paid === undefined,
 	};

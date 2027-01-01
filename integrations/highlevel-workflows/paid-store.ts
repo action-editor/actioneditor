@@ -14,6 +14,7 @@ import type { OwnKeyRequest } from "@/lib/llm/own-keys/uses";
 import { olderDatabase } from "@/lib/site/paid-runs";
 import { HIGHLEVEL_WAY } from "@/lib/site/paid-ways";
 import type { MinutePrice } from "@/lib/site/workflow-paid";
+import { RUN_ACTION } from "@/lib/site/workflow-price-table";
 import { type ActionCall, text } from "./logic";
 import { PAID_AI_LIMITS, PAID_LIMITS, type PaidParts, type PaidRefusal } from "./paid";
 
@@ -121,17 +122,28 @@ export async function endPaidRule(supabase: SupabaseClient, companyId: string): 
 	if (failed) throw new Error(failed.message);
 }
 
-/** What an agency's paid runs come to this calendar month (UTC), and what of all of them has not gone through. Throws when it cannot be read. */
-export async function paidMonth(supabase: SupabaseClient, companyId: string): Promise<{ spentMicros: number; owedMicros: number }> {
+/** An agency's calendar month (UTC), as the database counts it. */
+export interface PaidMonth {
+	/** What its paid steps come to, and what of all of them has not gone through. */
+	spentMicros: number;
+	owedMicros: number;
+	/** Its workflow runs that were charged for themselves (run-fee.ts), and what those come to. */
+	runs: number;
+	runsMicros: number;
+}
+
+/** Throws when it cannot be read. */
+export async function paidMonth(supabase: SupabaseClient, companyId: string): Promise<PaidMonth> {
 	const { data, error } = await supabase.rpc("workflow_paid_month", { p_company: companyId });
-	const row = (Array.isArray(data) ? data[0] : null) as { spent_micros: number | string; owed_micros: number | string } | null;
+	const row = (Array.isArray(data) ? data[0] : null) as Partial<Record<"spent_micros" | "owed_micros" | "runs" | "runs_micros", number | string>> | null;
 	if (error || !row) throw new Error(`paid runs this month: ${error?.message ?? "no answer"}`);
-	return { spentMicros: Number(row.spent_micros), owedMicros: Number(row.owed_micros) };
+	// An older database does not count the runs themselves, and has none.
+	return { spentMicros: Number(row.spent_micros), owedMicros: Number(row.owed_micros), runs: Number(row.runs ?? 0), runsMicros: Number(row.runs_micros ?? 0) };
 }
 
 // ── One run ─────────────────────────────────────────────────────────────────
 
-/** The row of a workflow step's run, as settle.ts reads it. */
+/** The row of a workflow step's run, as settle.ts reads it. That of a workflow run itself (RUN_ACTION, run-fee.ts) has neither a machine nor an AI. */
 export interface PaidCharge {
 	id: string;
 	company_id: string;
@@ -341,6 +353,8 @@ export type ListedRun = Omit<PaidCharge, "company_id" | "location_id"> & {
 	location_id: string | null;
 	/** Who pays for a run of any other way. */
 	payer: string | null;
+	/** What its one payment holds for the run itself, beside the price of its units. */
+	fee_micros: number | string;
 };
 
 /** The older runs /admin lists besides the newest: a database answers no more rows at once. */
@@ -348,15 +362,20 @@ const OPEN_LISTED = 1_000;
 
 /**
  * For /admin: the newest runs, and the older ones that still wait for their job or their charge or, in the other
- * ways, for somebody to say whether they were paid. `acted`: one more that is listed whatever has become of it.
- * Null when the database is older than paid runs.
+ * ways, for somebody to say whether they were paid. As many again of the charges for workflow runs themselves, which
+ * would otherwise push the others out of the list. `acted`: one more that is listed whatever has become of it.
+ * Null when the database is older than what paid runs need now.
  */
 export async function listPaidRuns(supabase: SupabaseClient, acted: string | null = null, limit = 100): Promise<ListedRun[] | null> {
-	const runs = () => supabase.from("paid_runs").select(`${CHARGE_COLUMNS}, way, payer`);
-	const answers = await Promise.all([
-		runs().order("created_at", { ascending: false }).limit(limit),
+	const runs = () => supabase.from("paid_runs").select(`${CHARGE_COLUMNS}, way, payer, fee_micros`);
+	const listed = (some: () => ReturnType<typeof runs>) => [
+		some().order("created_at", { ascending: false }).limit(limit),
 		// By name from the last: sending and owed, which the owner may have to act on, come before held and due.
-		runs().in("status", ["sending", "owed", "held", "due"]).order("status", { ascending: false }).order("created_at", { ascending: false }).limit(OPEN_LISTED),
+		some().in("status", ["sending", "owed", "held", "due"]).order("status", { ascending: false }).order("created_at", { ascending: false }).limit(OPEN_LISTED),
+	];
+	const answers = await Promise.all([
+		...listed(() => runs().neq("action", RUN_ACTION)),
+		...listed(() => runs().eq("action", RUN_ACTION)),
 		...(acted ? [runs().eq("id", acted)] : []),
 	]);
 	const error = answers.find((a) => a.error)?.error;

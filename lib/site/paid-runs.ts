@@ -37,6 +37,8 @@ export interface PaidRunHold {
 	ai: boolean;
 	unitMicros: number;
 	units: number;
+	/** What the payment holds for the run itself, beside its units (`workflowPaidRunMicros`). 0: nothing. */
+	feeMicros: number;
 	/** The payment, so that it pays for one run only. */
 	payment: string;
 }
@@ -57,7 +59,8 @@ export function olderDatabase(error: { code?: string } | null | undefined): bool
 export async function holdPaidRun(supabase: SupabaseClient, run: PaidRunHold): Promise<HoldRefusal | null> {
 	const limits = limitsOf(run.way);
 	for (let tries = 1; ; tries++) {
-		const { data, error } = await supabase.rpc("hold_paid_run", {
+		// With no price for the run itself it is asked as before, which an older database answers too.
+		const { data, error } = await supabase.rpc(run.feeMicros > 0 ? "hold_paid_order" : "hold_paid_run", {
 			p_id: run.id,
 			p_way: run.way,
 			p_payer: run.payer,
@@ -70,6 +73,7 @@ export async function holdPaidRun(supabase: SupabaseClient, run: PaidRunHold): P
 			p_open_max: limits.open,
 			p_lost_max: limits.lost,
 			p_lost_all_max: limits.lostAll,
+			...(run.feeMicros > 0 ? { p_fee_micros: run.feeMicros } : {}),
 		});
 		if (!error && data === "ok") return null;
 		if (!error && (data === "repeat" || data === "busy" || data === "unpaid" || data === "stopped")) return data;

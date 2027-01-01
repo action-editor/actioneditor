@@ -119,7 +119,7 @@ export async function loadPaidView(supabase: SupabaseClient, at: { companyId: st
 		here: rule.here,
 		pricesUrl: siteUrl("/ext/workflow-prices"),
 		offers,
-		...(month ? { money: { capMicros: rule.capMicros, ...month, prices: site.prices, aiSteps: site.aiSteps } } : {}),
+		...(month ? { money: { capMicros: rule.capMicros, spentMicros: month.spentMicros, owedMicros: month.owedMicros, prices: site.prices, aiSteps: site.aiSteps } } : {}),
 	};
 }
 
@@ -214,7 +214,8 @@ function noteUntil(map: Map<string, number>, id: string, until: number): void {
 	map.set(id, until);
 }
 
-async function fundsAt(locationRowId: string, deps: PaidRunDeps): Promise<"yes" | "noFunds" | "reinstall" | "notConnected" | "unknown"> {
+/** Whether the wallet HighLevel bills for a location can be charged now. A token from before the permission to charge is renewed first, when its agency has allowed it since. */
+export async function fundsAt(locationRowId: string, deps: Pick<PaidRunDeps, "fetch" | "token" | "renew">): Promise<"yes" | "noFunds" | "reinstall" | "notConnected" | "unknown"> {
 	const now = Date.now();
 	if ((funded.get(locationRowId) ?? 0) > now) return "yes";
 	let token: string;

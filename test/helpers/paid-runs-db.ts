@@ -1,6 +1,6 @@
 /**
  * The database functions of paid runs, for tables in memory: the same rules in the same order as the SQL
- * (supabase/migrations: paid_runs, paid_accounts), which test/sql/run.sh checks on a Postgres.
+ * (supabase/migrations: paid_runs, paid_accounts, workflow_run_fee), which test/sql/run.sh checks on a Postgres.
  */
 import type { FakeTables } from "./fake-tables";
 
@@ -17,8 +17,51 @@ export function paidRun(over: Row): Row {
 	return {
 		way: "highlevel", company_id: null, location_id: null, payer: null, user_id: null, machine: true, ai: false, job_id: null, call_key: null, units: 1, status: "held", ran: false,
 		minute_micros: null, least_micros: null, seconds: null, machine_on: null, ai_on: null,
-		counts_for: "all", attempts: 0, next_try_at: null, sent_at: null, meter_id: null, charge_id: null, error: null, ai_calls: 0, ai_input: 0, ai_output: 0, ai_open: 0, created_at: now, updated_at: now, charged_at: null, ...over,
+		counts_for: "all", attempts: 0, next_try_at: null, sent_at: null, meter_id: null, charge_id: null, error: null, ai_calls: 0, ai_input: 0, ai_output: 0, ai_open: 0, created_at: now, updated_at: now, charged_at: null,
+		run_id: null, fee_micros: 0, ...over,
 	};
+}
+
+/** A step's run, and not a workflow run's own charge. */
+const ofStep = (r: Row) => !!r.machine || !!r.ai;
+
+/** The next try of what is owed is brought forward: at most one every ten minutes. Whether there was any. */
+function sooner(owed: Row[], now: number): boolean {
+	for (const r of owed) {
+		const soonest = Math.max(now, (r.sent_at ? ms(r.sent_at) : now) + 10 * MIN);
+		r.next_try_at = new Date(r.next_try_at ? Math.min(ms(r.next_try_at), soonest) : soonest).toISOString();
+	}
+	return owed.length > 0;
+}
+
+/** charge_workflow_run */
+function chargeRun(db: FakeTables, a: Row): "new" | "same" | "owed" {
+	const now = Date.now();
+	const own = db.tables.paid_runs.filter((r) => r.location_id === a.p_location && !ofStep(r));
+	if (own.some((r) => r.call_key === a.p_key && (ms(r.created_at) > now - DAY || (!!a.p_run && r.run_id === a.p_run)))) return "same";
+	const owed = own.filter((r) => is(r, "owed")).sort((x, y) => ms(x.next_try_at) - ms(y.next_try_at) || ms(x.created_at) - ms(y.created_at));
+	if (owed.length > 0) {
+		// One of them, at most every ten minutes from the last try at the location.
+		const soonest = Math.max(now, ...owed.map((r) => ms(r.updated_at) + 10 * MIN));
+		owed[0].next_try_at = new Date(Math.min(ms(owed[0].next_try_at), soonest)).toISOString();
+		return "owed";
+	}
+	db.tables.paid_runs.push(
+		paidRun({
+			id: a.p_id, company_id: a.p_company, location_id: a.p_location, action: "workflow_run", machine: false, call_key: a.p_key, run_id: a.p_run,
+			unit_micros: a.p_micros, status: "due", next_try_at: new Date(now).toISOString(), meter_id: a.p_meter,
+		}),
+	);
+	return "new";
+}
+
+/** workflow_paid_month */
+function paidMonth(db: FakeTables, a: Row) {
+	const began = ms(`${new Date().toISOString().slice(0, 7)}-01`);
+	const theirs = db.tables.paid_runs.filter((r) => r.company_id === a.p_company);
+	const counted = theirs.filter((r) => !is(r, "released", "refunded") && ms(r.created_at) >= began);
+	const own = counted.filter((r) => !ofStep(r));
+	return [{ spent_micros: micros(counted.filter(ofStep)), owed_micros: micros(theirs.filter((r) => ofStep(r) && is(r, "owed"))), runs: own.length, runs_micros: micros(own) }];
 }
 
 function holdStep(db: FakeTables, a: Row) {
@@ -36,18 +79,13 @@ function holdStep(db: FakeTables, a: Row) {
 		.sort((x, y) => ms(y.created_at) - ms(x.created_at));
 	if (twin) return say(true, "repeat", twin);
 	if (!agency.cap_micros || !(rule(a.p_location)?.allowed ?? agency.allowed)) return say(false, "off");
-	const owed = here.filter((r) => is(r, "owed"));
-	for (const r of owed) {
-		const soonest = Math.max(now, (r.sent_at ? ms(r.sent_at) : now) + 10 * MIN);
-		r.next_try_at = new Date(r.next_try_at ? Math.min(ms(r.next_try_at), soonest) : soonest).toISOString();
-	}
-	if (owed.length > 0) return say(false, "owed");
+	if (sooner(here.filter((r) => ofStep(r) && is(r, "owed")), now)) return say(false, "owed");
 	if (here.filter((r) => is(r, "held")).length >= Number(a.p_waiting_max)) return say(false, "busy");
-	const today = here.filter((r) => ms(r.created_at) > now - DAY);
+	const today = here.filter((r) => ofStep(r) && ms(r.created_at) > now - DAY);
 	const failed = today.filter((r) => is(r, "released") && r.ran).length;
 	if (failed >= Number(a.p_failed_max) && failed >= today.filter((r) => is(r, "due", "sending", "charged", "owed")).length) return say(false, "failing");
 	const cost = Number(a.p_unit_micros) * Number(a.p_units);
-	const agencys = rows.filter((r) => r.company_id === a.p_company);
+	const agencys = rows.filter((r) => r.company_id === a.p_company && ofStep(r));
 	if (micros(agencys.filter((r) => is(r, "held", "due", "sending", "owed"))) + cost > Number(a.p_unpaid_max)) return say(false, "unpaid");
 	const month = ms(`${new Date(now).toISOString().slice(0, 7)}-01`);
 	if (micros(agencys.filter((r) => is(r, "held", "due", "sending", "owed", "charged") && ms(r.created_at) >= month)) + cost > Number(agency.cap_micros)) return say(false, "cap");
@@ -134,6 +172,14 @@ function holdSold(db: FakeTables, a: Row): string {
 	return "ok";
 }
 
+/** hold_paid_order */
+function holdOrder(db: FakeTables, a: Row): string {
+	const answer = holdSold(db, a);
+	const own = answer === "ok" && db.tables.paid_runs.find((r) => r.id === a.p_id);
+	if (own) own.fee_micros = a.p_fee_micros;
+	return answer;
+}
+
 /** paid_way_state */
 function wayState(db: FakeTables, a: Row) {
 	const now = Date.now();
@@ -174,7 +220,10 @@ function settleRun(db: FakeTables, a: Row): true | null {
 export function playPaidRuns(db: FakeTables): void {
 	db.rpc.hold_workflow_run = (a) => holdRun(db, a);
 	db.rpc.paid_account_load = () => accountLoad(db);
+	db.rpc.charge_workflow_run = (a) => chargeRun(db, a);
+	db.rpc.workflow_paid_month = (a) => paidMonth(db, a);
 	db.rpc.hold_paid_run = (a) => holdSold(db, a);
+	db.rpc.hold_paid_order = (a) => holdOrder(db, a);
 	db.rpc.paid_way_state = (a) => wayState(db, a);
 	db.rpc.open_paid_way = (a) => openWay(db, a);
 	db.rpc.paid_run_of = (a) => runOf(db, a);

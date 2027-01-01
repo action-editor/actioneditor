@@ -15,8 +15,8 @@ export const Route = createFileRoute("/(public)/ext/workflow-prices")({
 		headFromMetadata({
 			title: loaderData?.tabTitle,
 			description: loaderData?.description,
-			// Nothing to find here while no paid runs are offered.
-			...(loaderData?.lines.length ? {} : { robots: "noindex" }),
+			// Nothing to find here while no paid runs are offered and a workflow run costs nothing itself.
+			...(loaderData?.lines.length || loaderData?.run ? {} : { robots: "noindex" }),
 		}),
 	component: WorkflowPricesRoute,
 });

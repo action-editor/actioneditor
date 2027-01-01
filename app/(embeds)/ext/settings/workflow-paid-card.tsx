@@ -42,6 +42,12 @@ export function paidBody(scope: "company" | "location", choice: string | null, c
 	return { scope, paid: { ...(choice === null ? {} : { on: choice === "" ? null : choice === "on" }), ...(cap === null ? {} : { capUsd: cap.trim() || null }) } };
 }
 
+/** Writes millionths of a US dollar in the reader's language. */
+export function useUsd(): (micros: number) => string {
+	const format = useFormatter();
+	return (micros) => format.number(micros / MICROS_PER_USD, { style: "currency", currency: "USD", maximumFractionDigits: 6 });
+}
+
 const form: React.CSSProperties = { display: "flex", flexWrap: "wrap", gap: 8, marginTop: 8, alignItems: "flex-end" };
 const field: React.CSSProperties = { display: "grid", gap: 4, fontSize: 13 };
 
@@ -53,12 +59,15 @@ const field: React.CSSProperties = { display: "grid", gap: 4, fontSize: 13 };
  */
 export function WorkflowPaidCard({
 	paid,
+	runMicros = null,
 	unread = false,
 	canEditCompany,
 	send,
 	reread,
 }: {
 	paid: PaidView | null | undefined;
+	/** What a workflow run itself costs here, beside its paid steps. */
+	runMicros?: number | null;
 	/** The site offers paid runs, but they could not be read the last time: `paid` is from before, or null. */
 	unread?: boolean;
 	canEditCompany: boolean;
@@ -69,6 +78,7 @@ export function WorkflowPaidCard({
 }) {
 	const t = useSiteTexts(useTranslations("highLevelWorkflows"));
 	const format = useFormatter();
+	const usd = useUsd();
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
@@ -87,7 +97,6 @@ export function WorkflowPaidCard({
 	const both = named(offers.both);
 	const own = named(offers.own);
 	const prices = workflowPriceLines(money?.prices ?? null, money?.aiSteps ?? []);
-	const usd = (micros: number) => format.number(micros / MICROS_PER_USD, { style: "currency", currency: "USD", maximumFractionDigits: 6 });
 	const costs = ({ machine, ai }: WorkflowPriceLine) => {
 		if (machine !== null && typeof machine !== "number") return t("paidPriceMinute", { price: usd(machine.minute), least: usd(machine.least), most: usd(machine.most) });
 		return machine !== null && ai !== null ? t("paidPricePlusAi", { machine: usd(machine), ai: usd(ai) }) : usd(machine ?? ai ?? 0);
@@ -206,6 +215,7 @@ export function WorkflowPaidCard({
 						</p>
 					)}
 					<p style={muted}>{t("paidCapNote")}</p>
+					{runMicros !== null && <p style={muted}>{t("paidCapRun", { price: usd(runMicros) })}</p>}
 					{money && (
 						<>
 							<p style={{ fontSize: 14 }}>{t("paidSpent", { amount: usd(money.spentMicros) })}</p>

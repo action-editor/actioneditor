@@ -15,6 +15,7 @@ export const FUNCTIONS = [
 	"hold_workflow_charge", "begin_paid_ai_call", "end_paid_ai_call", "workflow_paid_month",
 	"hold_paid_run", "paid_run_standing", "end_stopped_paid_runs", "paid_way_runs", "too_many_lost_runs", "paid_way_state", "open_paid_way", "paid_run_of", "settle_paid_run",
 	"hold_workflow_run", "paid_account_load",
+	"charge_workflow_run", "hold_paid_order",
 ];
 export const TABLES = ["paid_runs", "ghl_workflow_paid"];
 

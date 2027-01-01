@@ -13,7 +13,23 @@ import { CARD, INPUT, LINK, MUTED } from "@/src/screens/install-setup";
 /** What the page does; a failed one throws the error to show. */
 export interface PaidActions {
 	/** Site settings: the switch, the prices, who writes the texts, the prices of the other ways, the meters, the unpaid limit, the order of the accounts. */
-	save: (settings: Partial<Pick<SiteSettings, "workflowPaid" | "workflowPaidAccounts" | "workflowPaidAiSteps" | "workflowPaidMeter" | "workflowPaidMeters" | "workflowPaidPrices" | "workflowPaidWays" | "workflowPaidUnpaidMicros">>) => Promise<void>;
+	save: (
+		settings: Partial<
+			Pick<
+				SiteSettings,
+				| "workflowPaid"
+				| "workflowPaidAccounts"
+				| "workflowPaidAiSteps"
+				| "workflowPaidMeter"
+				| "workflowPaidMeters"
+				| "workflowPaidPrices"
+				| "workflowPaidRunMeter"
+				| "workflowPaidRunMicros"
+				| "workflowPaidWays"
+				| "workflowPaidUnpaidMicros"
+			>
+		>,
+	) => Promise<void>;
 	/** One of this site's accounts, its name, model or sizes, one run's charge, or a way that is to sell again: a PUT of the page's own route. */
 	change: (body: Record<string, unknown>) => Promise<PaidAdminView>;
 	/** The models an AI key can use. */

@@ -102,6 +102,14 @@ test("a price by the minute is shown with what a run costs at least and at most,
 	}
 });
 
+test("where a workflow run costs something itself, the limit says that this does not count toward it, in every language", () => {
+	const shown = (runMicros: number | null, locale = "en") => render(createElement(WorkflowPaidCard, { paid: { ...PAID, money: MONEY }, runMicros, canEditCompany: true, send, reread }), locale);
+	assert.match(shown(10_000), /when HighLevel charges it later\.<\/p><p[^>]*>The \$0\.01 for each workflow run does not count toward this limit, and is charged where paid runs are off too\.<\/p>/);
+	assert.doesNotMatch(shown(null), /for each workflow run/);
+	for (const locale of LOCALES) assert.match(shown(10_000, locale), /0[.,]01/, locale);
+	assert.doesNotMatch(render(createElement(WorkflowPaidCard, { paid: PAID, runMicros: 10_000, canEditCompany: false, send, reread })), /\$\d/, "for the agency's admins, as the limit is");
+});
+
 test("a limit is needed only to turn paid runs on, and this location's own choice is shown", () => {
 	const html = card({ ...PAID, here: false, money: { ...MONEY, capMicros: null } as PaidView["money"] }, true);
 	assert.doesNotMatch(html, /required/);
@@ -315,7 +323,7 @@ function payload(context: Record<string, string>): string {
 }
 
 /** The section as an admin of the agency opens it at loc1. `rule`: the agency's switch and limit as they are saved. */
-async function opened(t: TestContext, rule: { allowed: boolean; cap_micros: number | null }, over: { locale?: string; trouble?: (table: string, method: string) => boolean; workerSecret?: string; backends?: Row[] } = {}) {
+async function opened(t: TestContext, rule: { allowed: boolean; cap_micros: number | null }, over: { locale?: string; trouble?: (table: string, method: string) => boolean; workerSecret?: string; backends?: Row[]; site?: Partial<typeof SITE_SETTING_DEFAULTS>; month?: Row; role?: string } = {}) {
 	process.env.PUBLIC_SUPABASE_URL = TEST_SUPABASE_URL;
 	process.env.SUPABASE_SERVICE_ROLE_KEY = "service-key-for-tests";
 	process.env.GHL_SHARED_SECRET = SECRET;
@@ -323,7 +331,7 @@ async function opened(t: TestContext, rule: { allowed: boolean; cap_micros: numb
 	process.env.WORKER_TOKEN_SECRET = over.workerSecret ?? "worker-secret-for-tests";
 	process.env.GHL_CLIENT_ID = "app123-client";
 	process.env.GHL_WORKFLOW_ACTION_SECRET = "workflow-secret-for-tests";
-	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: true, workflowPaidMeter: { id: "meter-1234567", minMicros: 10_000, maxMicros: 5_000_000 }, workflowPaidPrices: { render: 100_000, copyMachine: 60_000, copyAi: 12_500 } });
+	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: true, workflowPaidMeter: { id: "meter-1234567", minMicros: 10_000, maxMicros: 5_000_000 }, workflowPaidPrices: { render: 100_000, copyMachine: 60_000, copyAi: 12_500 }, ...over.site });
 	const house = { company_id: "house", location_id: null, key_id: "", status: "ok" };
 	const db = fakeTables({
 		ghl_connections: [{ id: "conn1", user_id: "u1", company_id: "co1" }],
@@ -345,13 +353,13 @@ async function opened(t: TestContext, rule: { allowed: boolean; cap_micros: numb
 		const request = new Request(input, init);
 		const table = new URL(request.url).pathname.split("/").at(-1) ?? "";
 		if (database.trouble(table, request.method)) return Response.json({ message: "the database is busy" }, { status: 400 });
-		if (table === "workflow_paid_month") return Response.json([{ spent_micros: 0, owed_micros: 0 }]);
+		if (table === "workflow_paid_month") return Response.json([{ spent_micros: 0, owed_micros: 0, ...over.month }]);
 		return fakeRest(db, request);
 	}) as typeof fetch;
 
 	const locale = over.locale ?? "en";
 	const texts = messagesOf(locale).highLevelWorkflows;
-	const ssoPayload = payload({ userId: "hl1", companyId: "co1", activeLocation: "loc1", role: "admin", type: "agency" });
+	const ssoPayload = payload({ userId: "hl1", companyId: "co1", activeLocation: "loc1", role: over.role ?? "admin", type: "agency" });
 	const page = await mount(t, inLanguage(createElement(WorkflowsSection, { apiUrl: "/api/highlevel-workflows/settings?locationId=loc1", ssoPayload }), locale));
 	const box = (heading: string) => [...page.root.querySelectorAll("h3")].find((h) => h.textContent === heading)?.parentElement ?? null;
 	const form = (name: string) => box(texts.paidHeading)?.querySelector(`form[aria-label="${name}"]`) ?? assert.fail(`no form "${name}"`);
@@ -402,6 +410,54 @@ test("in a page: on a site with a name of its own the whole section says that na
 	const text = page.root.textContent ?? "";
 	assert.match(text, /Acme Video triggers start your workflows, and Acme Video actions run in them\..*Acme Video's workflow triggers and actions are free\./s);
 	assert.doesNotMatch(text, /Action Editor|[{}]/);
+});
+
+/** What a workflow run costs itself, and an agency with 12 of them this month. */
+const CHARGED = { site: { workflowPaidRunMicros: 10_000 }, month: { runs: 12, runs_micros: 120_000 } };
+
+test("in a page: where a workflow run costs something itself, that is said in place of 'free', with this month's for the agency's admin", async (t) => {
+	const lines = (root: Element) => [...root.querySelectorAll("p")].map((p) => p.textContent ?? "");
+	await t.test("its price, also where paid runs are off", async (t) => {
+		const { page } = await opened(t, { allowed: false, cap_micros: null }, CHARGED);
+		const said = lines(page.root);
+		assert.ok(said.some((line) => /^Each workflow run with a step of Action Editor in it costs \$0\.01, once, however many of those steps it has and whatever they run on\./.test(line)));
+		assert.ok(said.includes("This month so far, at all the agency's locations together: 12 workflow runs, $0.12."));
+		assert.doesNotMatch(said.join(), /are free/);
+	});
+	await t.test("somebody else reads the price, and not what the agency pays", async (t) => {
+		const { page } = await opened(t, { allowed: true, cap_micros: 50_000_000 }, { ...CHARGED, role: "user" });
+		assert.match(page.root.textContent ?? "", /costs \$0\.01, once/);
+		assert.doesNotMatch(page.root.textContent ?? "", /This month so far|\$0\.12/);
+	});
+	await t.test("a price that no meter takes is not charged, and not said", async (t) => {
+		const { page } = await opened(t, { allowed: true, cap_micros: 50_000_000 }, { ...CHARGED, site: { workflowPaidRunMicros: 1_000 } });
+		assert.match(page.root.textContent ?? "", /are free/);
+		assert.doesNotMatch(page.root.textContent ?? "", /costs \$0\.001/);
+	});
+});
+
+test("in a page: the price of a workflow run is said in every language, with the site's own name", async (t) => {
+	const product = publicSite();
+	t.after(() => setPublicSite(product));
+	for (const name of ["Acme Video", "Studio Nord"]) {
+		setPublicSite({ ...product, name });
+		for (const locale of LOCALES) {
+			await t.test(`${locale}, ${name}`, async (t) => {
+				const { page, texts } = await opened(t, { allowed: true, cap_micros: 50_000_000 }, { ...CHARGED, locale });
+				const text = page.root.textContent ?? "";
+				const [costs, month] = [texts.billingRun, texts.runMonth].map((message) => message.split(/\{/)[0]);
+				assert.ok(text.includes(month), `${locale}: this month's`);
+				// French joins the name to the "de" before it, which is looked at below.
+				assert.ok(costs === "" || text.includes(costs.replace(/ de $/, " d")), `${locale}: the price`);
+				// A long wait between two steps can cost it twice, and nobody is to find that out from the wallet.
+				const twice = texts.billingRun.split(/(?<=[.。।])\s*/).find((sentence) => sentence.includes("24"));
+				assert.ok(twice && text.includes(twice), `${locale}: steps that are far apart`);
+				assert.ok((text.match(/0[.,]01/g) ?? []).length >= 2 && /0[.,]12/.test(text) && text.includes("12"), locale);
+				assert.doesNotMatch(text, /Action Editor|[{}]/, locale);
+				if (locale === "fr") assert.match(text, name === "Acme Video" ? /une étape d'Acme Video coûte/ : /une étape de Studio Nord coûte/);
+			});
+		}
+	}
 });
 
 test("in a page: a save changes only what was changed there, and what another admin changed since stays", async (t) => {

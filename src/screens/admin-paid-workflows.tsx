@@ -12,7 +12,7 @@ import { HIGHLEVEL_WAY, OTHER_WAYS, PAID_WAYS, wayPrice } from "@/lib/site/paid-
 import { publicSite } from "@/lib/site/public-site";
 import type { SiteSettings } from "@/lib/site/settings";
 import { lengthInWords, workflowUsd } from "@/lib/site/workflow-paid";
-import { meterOfStep, type PricedStep, wholeRunParts, workflowPriceLines, workflowRunPrices } from "@/lib/site/workflow-price-table";
+import { meterOfRun, meterOfStep, type PricedStep, runFee, wholeRunParts, workflowPriceLines, workflowRunPrices } from "@/lib/site/workflow-price-table";
 import { Accounts, Broken } from "@/src/screens/admin-paid-accounts";
 import { amount, dollars, Field, type FocusNext, NotReadAgain, type PaidActions, range, Section, useWork, when } from "@/src/screens/admin-paid-parts";
 import { Meters, Prices, RUNS } from "@/src/screens/admin-paid-prices";
@@ -64,6 +64,8 @@ export function PaidWorkflowsSection() {
 								meter: now.workflowPaidMeter,
 								meters: now.workflowPaidMeters,
 								prices: now.workflowPaidPrices,
+								runMicros: now.workflowPaidRunMicros,
+								runMeter: now.workflowPaidRunMeter,
 								aiSteps: now.workflowPaidAiSteps,
 								ways: now.workflowPaidWays,
 								unpaidMicros: now.workflowPaidUnpaidMicros,
@@ -95,6 +97,8 @@ export function PaidWorkflowsSection() {
 export function PaidWorkflows({ view, actions }: { view: PaidAdminView; actions: PaidActions }) {
 	/** As HighLevel's steps and the agency's card say it (options.ts, siteName). */
 	const { name: site } = publicSite();
+	/** What a workflow run itself costs, in words. */
+	const once = view.runMicros === null ? null : workflowUsd(view.runMicros);
 	return (
 		<div className="mt-6 flex flex-col gap-6" data-testid="admin-paid-workflows">
 			<State view={view} />
@@ -120,7 +124,7 @@ export function PaidWorkflows({ view, actions }: { view: PaidAdminView; actions:
 			</Section>
 			<Section title={`5. Locations that already have ${site}`}>
 				<p className={MUTED}>
-					A location that installed {site} before the meter was saved must reinstall it to allow charges. Until then a paid step there takes the Limit reached branch and says so. Reinstalling removes the keys and triggers saved for that location's workflows, so note them first. Uninstalling for the whole agency also turns paid runs off and removes the agency's own keys and machines; the monthly limit is kept.
+					A location that installed {site} before the meter was saved must reinstall it to allow charges. Until then a paid step there takes the Limit reached branch and says so.{once ? " Its other steps work all the same, but HighLevel refuses the charge for the workflow run itself." : ""} Reinstalling removes the keys and triggers saved for that location's workflows, so note them first. Uninstalling for the whole agency also turns paid runs off and removes the agency's own keys and machines; the monthly limit is kept.
 				</p>
 			</Section>
 			<Switch view={view} actions={actions} />
@@ -129,7 +133,9 @@ export function PaidWorkflows({ view, actions }: { view: PaidAdminView; actions:
 					<li>Take a location of your own. The wallet HighLevel bills for it needs funds.</li>
 					<li>Open {site}'s settings there as an admin of its agency. Under “HighLevel workflows”, in “Paid runs”, turn them on with a small monthly limit.</li>
 					<li>Run a workflow with one step, for example Narrate text, with “{site}'s machines (paid)” chosen under Where it runs.</li>
-					<li>When it has finished, its charge is in the list at the end of this page. Press Cancel this charge to give the money back.</li>
+					<li>
+						When it has finished, its charge is in the list at the end of this page{once ? `, and the ${once} of the workflow run in the list under it` : ""}. Press Cancel this charge to give the money back.
+					</li>
 				</ol>
 			</Section>
 			<Charges charges={view.charges} actions={actions} />
@@ -140,7 +146,7 @@ export function PaidWorkflows({ view, actions }: { view: PaidAdminView; actions:
 // ── What does not work, and what is missing ─────────────────────────────────
 
 const MISSING: Record<PaidMissing, ReactNode> = {
-	database: "The database has no tables for paid runs yet. Open the Database tab, press Check database, then Update database.",
+	database: "The database does not have everything that paid runs need yet. Open the Database tab, press Check database, then Update database.",
 	secret: (
 		<>
 			<code className={CODE}>GHL_WORKFLOW_ACTION_SECRET</code> is not set, so this site refuses every call of a HighLevel workflow. The Webhooks tab says how to make it.
@@ -166,6 +172,9 @@ const MISSING: Record<PaidMissing, ReactNode> = {
 	machine: "This site has no machine account that runs the steps. Connect Clore or Hugging Face in step 4, or turn on one that is there. Without one only Translate text can be a paid run, and only when an AI account writes it (step 1).",
 };
 
+/** Without these a workflow run itself cannot be charged either. The others are for the steps that run on this site's machines and AI. */
+const NEEDED_BY_ALL: readonly PaidMissing[] = ["database", "secret", "app"];
+
 /** What a run can cost that its meter does not take, by the step whose own meter that is; "all" is the meter of the others. */
 function refusedByMeter({ prices, aiSteps, meter, meters }: PaidAdminView): Array<{ step: PricedStep | "all"; cost: string; takes: string }> {
 	const steps = workflowPriceLines(prices, aiSteps).map((line) => line.step);
@@ -179,10 +188,35 @@ function refusedByMeter({ prices, aiSteps, meter, meters }: PaidAdminView): Arra
 
 const quoted = (steps: readonly PricedStep[]) => new Intl.ListFormat("en").format(steps.map((step) => `“${RUNS[step].name}”`));
 
+/** Whether a workflow run itself is charged, at which price, or why not. Nothing while it has no price. */
+function RunPrice({ view }: { view: PaidAdminView }) {
+	if (view.runMicros === null) return null;
+	const usd = workflowUsd(view.runMicros);
+	const saved = { workflowPaidMeter: view.meter, workflowPaidRunMeter: view.runMeter, workflowPaidRunMicros: view.runMicros };
+	if (runFee({ ...saved, workflowPaid: true })) {
+		return (
+			<p className="text-2">
+				{view.on
+					? `Each workflow run with a step of this site in it is charged ${usd} itself, once, at every location, also where the steps run on an agency's own machines and keys.`
+					: `Each workflow run with a step of this site in it will be charged ${usd} itself, once, at every location, as soon as you turn paid runs on in step 6.`}
+			</p>
+		);
+	}
+	const meter = meterOfRun(saved);
+	return (
+		<p className="text-2 text-amber-12">
+			{meter
+				? `A workflow run itself costs ${usd}, but its meter takes ${range([meter.minMicros, meter.maxMicros])}, so HighLevel does not charge it. Change the price in step 1 or the meter in step 3.`
+				: `A workflow run itself costs ${usd}, but there is no meter to charge that on, so HighLevel does not charge it. Save one in step 3.`}
+		</p>
+	);
+}
+
 function State({ view }: { view: PaidAdminView }) {
 	const { on, missing, prices, aiSteps, meter, meters } = view;
 	const runs = workflowRunPrices(prices, aiSteps);
 	const lines = workflowPriceLines(prices, aiSteps);
+	const chargesRuns = !missing.some((what) => NEEDED_BY_ALL.includes(what));
 	const unmetered = lines.flatMap(({ step }) => (meterOfStep(step, { workflowPaidMeter: meter, workflowPaidMeters: meters }) ? [] : [step]));
 	/** The ways that sell something an AI account writes. */
 	const aiPriced = [...(lines.some((line) => line.ai !== null) ? [HIGHLEVEL_WAY] : []), ...OTHER_WAYS.filter((way) => way.runs.some((step) => wholeRunParts(step, aiSteps).ai && wayPrice(way.id, step, view) !== null)).map((way) => way.id)];
@@ -200,7 +234,7 @@ function State({ view }: { view: PaidAdminView }) {
 				))}
 			<p className="text-2 font-medium">
 				{on ? "Paid runs are turned on" : "Paid runs are turned off"}
-				{missing.length > 0 ? ". Still missing:" : on ? ", and nothing is missing." : ". Nothing is missing: turn them on in step 6."}
+				{missing.length === 0 ? (on ? ", and nothing is missing." : ". Nothing is missing: turn them on in step 6.") : chargesRuns && view.runMicros !== null ? ". Still missing for steps on this site's machines and AI:" : ". Still missing:"}
 			</p>
 			{missing.length > 0 && (
 				<ul className="flex list-disc flex-col gap-1.5 pl-5 text-2" data-testid="paid-missing">
@@ -209,6 +243,7 @@ function State({ view }: { view: PaidAdminView }) {
 					))}
 				</ul>
 			)}
+			{chargesRuns && <RunPrice view={view} />}
 			{!aiPriced.every(aiReady) && (
 				<p className="text-2 text-amber-12">
 					An AI account is to write {quoted(aiSteps)}, but there is no AI key that works, has a model picked and is used for those runs, so that is not offered. Connect one in step 4, or let this site's own models write it in step 1.
@@ -269,6 +304,7 @@ function Switch({ view, actions }: { view: PaidAdminView; actions: PaidActions }
 					<span className="font-medium">Offer paid workflow runs on this site</span>
 					<span className={`block ${MUTED}`}>
 						Agencies then turn them on for their own locations, with a monthly limit, in {publicSite().name}'s settings in HighLevel. Turned off, no new paid run starts; one that has started still finishes and is charged.
+						{view.runMicros === null ? "" : ` The ${workflowUsd(view.runMicros)} for each workflow run itself goes on and off with this too, but for every location at once: no agency turns that on.`}
 					</span>
 				</span>
 			</label>
@@ -335,7 +371,28 @@ function Charges({ charges, actions }: { charges: PaidChargeView[]; actions: Pai
 	const [asking, setAsking] = useState<string | null>(null);
 	/** The run that was last acted on: what came of it stands in its row. */
 	const [acted, setActed] = useState<string | null>(null);
-	const rows = useRef<HTMLTableSectionElement>(null);
+	const rows = useRef<HTMLDivElement>(null);
+	const whole = charges.filter((c) => c.wholeRun);
+	const table = (listed: PaidChargeView[], label: string) => (
+		<div className="overflow-x-auto">
+			<table className="w-full text-left text-2" aria-label={label}>
+				<thead className="text-gray-11">
+					<tr>
+						{["When", "Paid by", "Run", "Amount", "What happened"].map((name) => (
+							<th key={name} scope="col" className="py-1 pr-3 font-medium">
+								{name}
+							</th>
+						))}
+					</tr>
+				</thead>
+				<tbody>
+					{listed.map((c) => (
+						<Charge key={c.id} charge={c} busy={busy} asking={asking === c.id} ask={() => setAsking(c.id)} keep={() => keep(c.id)} act={act} said={acted === c.id ? { line, text } : null} />
+					))}
+				</tbody>
+			</table>
+		</div>
+	);
 	/** The button of the run's row that was pressed, else the one it has left, else the line. */
 	const rowButton =
 		(id: string, what: string): FocusNext =>
@@ -382,28 +439,18 @@ function Charges({ charges, actions }: { charges: PaidChargeView[]; actions: Pai
 				</p>
 			))}
 			{!charges.some((c) => c.id === acted) && line}
-			{charges.length === 0 ? (
-				<p className={MUTED}>No paid run yet.</p>
-			) : (
-				<div className="overflow-x-auto">
-					<table className="w-full text-left text-2">
-						<thead className="text-gray-11">
-							<tr>
-								{["When", "Paid by", "Run", "Amount", "What happened"].map((name) => (
-									<th key={name} scope="col" className="py-1 pr-3 font-medium">
-										{name}
-									</th>
-								))}
-							</tr>
-						</thead>
-						<tbody ref={rows}>
-							{charges.map((c) => (
-								<Charge key={c.id} charge={c} busy={busy} asking={asking === c.id} ask={() => setAsking(c.id)} keep={() => keep(c.id)} act={act} said={acted === c.id ? { line, text } : null} />
-							))}
-						</tbody>
-					</table>
-				</div>
-			)}
+			<div ref={rows} className="flex flex-col gap-3">
+				{charges.length === whole.length ? <p className={MUTED}>No paid run yet.</p> : table(charges.filter((c) => !c.wholeRun), "Paid runs")}
+				{whole.length > 0 && (
+					<>
+						<h3 className="text-3 font-semibold">Workflow runs themselves</h3>
+						<p className={MUTED}>
+							The newest 100 of these charges, and the older ones that HighLevel has not taken yet, at most 1,000 of those. Each is for one contact's way through a workflow, whatever its steps ran on. While one says “Not paid yet”, its location gets no further one, and its steps go on working.
+						</p>
+						{table(whole, "Workflow runs themselves")}
+					</>
+				)}
+			</div>
 		</Section>
 	);
 }
@@ -445,7 +492,7 @@ function Charge({
 			</td>
 			<td className="py-2 pr-3">
 				<div>{c.actionName}</div>
-				<div className="text-gray-11">{c.machine && c.ai ? "Machine and AI" : c.ai ? "AI" : "Machine"}</div>
+				<div className="text-gray-11">{c.wholeRun ? "Once for all its steps" : c.machine && c.ai ? "Machine and AI" : c.ai ? "AI" : "Machine"}</div>
 			</td>
 			<td className="whitespace-nowrap py-2 pr-3">
 				<div>
@@ -458,11 +505,13 @@ function Charge({
 						{workflowUsd(c.minuteMicros)} a minute
 					</div>
 				)}
-				{c.units > 1 && (
+				{(c.units > 1 || c.feeMicros > 0) && (
 					<div className="text-gray-11">
-						{c.units} × {workflowUsd(c.micros / c.units)}
+						{c.units > 1 ? `${c.units} × ` : ""}
+						{workflowUsd((c.micros - c.feeMicros) / c.units)}
 					</div>
 				)}
+				{c.feeMicros > 0 && <div className="text-gray-11">+ {workflowUsd(c.feeMicros)} once</div>}
 			</td>
 			<td className="py-2">
 				<div className={c.status === "owed" ? "text-red-11" : c.status === "sending" ? "text-amber-12" : undefined}>

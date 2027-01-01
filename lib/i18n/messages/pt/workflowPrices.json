@@ -3,6 +3,10 @@
 	"tabTitle": "{site}: preços das execuções pagas em workflows",
 	"description": "Quanto custam as etapas de workflow da HighLevel quando rodam nas máquinas e na IA de {site}.",
 	"notOffered": "Este site não oferece execuções pagas. As etapas de workflow rodam nas máquinas e com as chaves de IA que você mesmo conecta, e {site} não cobra por elas.",
+	"runTitle": "Cada execução de um workflow",
+	"run": "Uma execução de um workflow com uma etapa de {site} custa {price}, uma única vez, seja qual for o número dessas etapas e onde quer que elas rodem. Uma execução é o percurso de um contato por um workflow. Se o contato passar de novo pelo mesmo workflow em menos de 24 horas, ainda é a mesma execução. Se passarem mais de 24 horas entre duas dessas etapas, a posterior pode contar como uma nova execução. A HighLevel cobra {price} da carteira que paga pela localização, quando a primeira dessas etapas funcionou. Uma execução em que nenhuma delas funciona não custa nada, e “Get account status” sozinho também não.",
+	"stepsTitle": "Etapas nas máquinas e na IA de {site}",
+	"notOfferedRun": "Este site não oferece execuções pagas de etapas avulsas. As etapas rodam nas máquinas e com as chaves de IA que você mesmo conecta, e {site} cobra apenas {price} por cada execução de um workflow.",
 	"intro": "Uma etapa de workflow da HighLevel pode rodar nas máquinas e na IA de {site}. Cada execução concluída tem um preço único, curta ou longa, até os limites indicados abaixo. A HighLevel cobra da carteira que paga pela localização.",
 	"introMinute": "Uma etapa de workflow da HighLevel pode rodar nas máquinas e na IA de {site}. Uma execução concluída tem um preço único, ou um preço para cada minuto de vídeo ou áudio, até os limites indicados abaixo. A HighLevel cobra da carteira que paga pela localização.",
 	"caption": "Quanto custa uma execução concluída, em dólares americanos",
@@ -24,6 +28,8 @@
 	"premiumFee": "A taxa da própria HighLevel pelas etapas premium de workflow é à parte.",
 	"ownTitle": "Sem pagar a {site}",
 	"own": "Uma etapa que roda na sua própria conta do Hugging Face, Clore ou SaladCloud, com a sua própria chave de IA, não tem cobrança de {site}. Essas empresas podem cobrar de você o que ela usar.",
+	"ownTitleRun": "Nas suas próprias contas",
+	"ownRun": "Uma etapa que roda na sua própria conta do Hugging Face, Clore ou SaladCloud, com a sua própria chave de IA, não tem um preço próprio: {site} cobra apenas {price} pela execução do workflow. Essas empresas podem cobrar de você o que a etapa usar.",
 	"turnOnTitle": "Como ativar",
 	"turnOn": "Um administrador da agência abre as configurações de {site} na HighLevel. Lá, em “{section}”, a parte “{card}” ativa as execuções pagas em todas as localizações ou em uma só, e define quanto elas podem custar no máximo por mês."
 }

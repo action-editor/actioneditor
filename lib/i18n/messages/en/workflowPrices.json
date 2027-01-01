@@ -3,6 +3,10 @@
 	"tabTitle": "{site}: prices of paid workflow runs",
 	"description": "What HighLevel workflow steps cost when they run on {site}'s own machines and AI.",
 	"notOffered": "This site does not offer paid runs. Workflow steps run on the machines and AI keys you connect yourself, and {site} does not charge for them.",
+	"runTitle": "Each workflow run",
+	"run": "A workflow run with a step of {site} in it costs {price}, once, however many of those steps it has and whatever they run on. A run is one contact's way through one workflow. When the contact goes through the same workflow again within 24 hours, that is still the same run. When more than 24 hours pass between two of those steps, the later one can count as a new run. HighLevel charges the {price} to the wallet it bills for the location, when the first of those steps has worked. A run in which none of them works costs nothing, and neither does “Get account status” alone.",
+	"stepsTitle": "Steps on {site}'s machines and AI",
+	"notOfferedRun": "This site does not offer paid runs of single steps. The steps run on the machines and AI keys you connect yourself, and {site} charges only the {price} for each workflow run.",
 	"intro": "A HighLevel workflow step can run on {site}'s own machines and AI. Each finished run has one price, short or long, up to the limits named below. HighLevel charges it to the wallet it bills for the location.",
 	"introMinute": "A HighLevel workflow step can run on {site}'s own machines and AI. A finished run has one price, or a price for each minute of the video or audio, up to the limits named below. HighLevel charges it to the wallet it bills for the location.",
 	"caption": "What one finished run costs, in US dollars",
@@ -24,6 +28,8 @@
 	"premiumFee": "HighLevel's own fee for premium workflow steps is separate.",
 	"ownTitle": "Without paying {site}",
 	"own": "{site} charges nothing for a step that runs on your own Hugging Face, Clore or SaladCloud account, with your own AI key. Those companies may bill you for what it uses.",
+	"ownTitleRun": "On your own accounts",
+	"ownRun": "A step that runs on your own Hugging Face, Clore or SaladCloud account, with your own AI key, has no price of its own: {site} charges only the {price} for the workflow run. Those companies may bill you for what the step uses.",
 	"turnOnTitle": "How to turn it on",
 	"turnOn": "An admin of the agency opens {site}'s settings in HighLevel. There, under “{section}”, “{card}” turns paid runs on for all locations or for one, and sets the most they may cost in a month."
 }

@@ -72,12 +72,15 @@ const RENTED = (): Row => ({ instance_id: "wf-clore-c-house-editor-a", provider:
 const db = fakeTables({ paid_runs: [], ghl_workflow_backends: [], worker_instances: [], mcp_jobs: [] });
 const rows = () => db.tables.paid_runs;
 playPaidRuns(db);
-const { hold_paid_run: hold } = db.rpc;
-db.rpc.hold_paid_run = (a: Row) => {
-	const answer = hold(a);
-	if (answer === "ok") events.push("held");
-	return answer;
-};
+// The second is asked when an order pays for the workflow run itself too.
+for (const name of ["hold_paid_run", "hold_paid_order"]) {
+	const hold = db.rpc[name];
+	db.rpc[name] = (a: Row) => {
+		const answer = hold(a);
+		if (answer === "ok") events.push("held");
+		return answer;
+	};
+}
 /** Called whenever the shop turns to its database. One that throws: the database is away. */
 let atDatabase: () => void = () => {};
 /** What this site's machine does with a job, right when it comes. */
@@ -87,11 +90,11 @@ let translated: (languages: readonly string[]) => Promise<{ results: Array<{ lan
 const { createRouter, routerConfigFromEnv } = await import("@agentcash/router");
 const { RUN_ROUTES } = await import("../integrations/agentcash/runs");
 type RunRoute = (typeof RUN_ROUTES)[number];
-const { beforePayment, registerRunRoutes } = await import("../integrations/agentcash/run-routes");
+const { beforePayment, partsOfPayment, registerRunRoutes } = await import("../integrations/agentcash/run-routes");
 const { forgetWaySales } = await import("../integrations/highlevel-workflows/sale");
 const { OTHER_WAYS } = await import("../lib/site/paid-ways");
 const { openPaidWay, settlePaidRun } = await import("../lib/site/paid-runs");
-const { setSiteSettingsSnapshot, SITE_SETTING_DEFAULTS } = await import("../lib/site/settings");
+const { setSiteSettingsSnapshot, SITE_SETTING_DEFAULTS, siteSettings } = await import("../lib/site/settings");
 
 const x402 = OTHER_WAYS.find((way) => way.id === "x402") ?? assert.fail("no x402");
 /** The runs as they are in the code, before one is made up here. */
@@ -143,6 +146,12 @@ const ACCOUNT = { workflowPaidAiSteps: ["translate"] as WrittenStep[] };
 const sell = (translate: number | null | undefined, prices: Record<string, number> | null = PRICES, others: Row = {}, aiSteps: WrittenStep[] = ACCOUNT.workflowPaidAiSteps) => {
 	forgetWaySales();
 	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaidAiSteps: aiSteps, workflowPaidPrices: prices, workflowPaidWays: { x402: { ...(translate === undefined ? {} : { translate }), ...others } } });
+};
+
+/** What a workflow run costs itself, beside what is sold. */
+const sellOnce = (workflowPaidRunMicros: number | null) => {
+	forgetWaySales();
+	setSiteSettingsSnapshot({ ...siteSettings(), workflowPaidRunMicros });
 };
 
 /** A request as routes/agent.ts passes it on. A body that is a string is sent as it is. */
@@ -626,6 +635,44 @@ test("what is written down is what was paid, also when the price changes while t
 	assert.deepEqual([rows()[0].unit_micros, rows()[0].units], [20_000, 2]);
 });
 
+test("where a workflow run has a price itself, an order pays that once within its one amount, whatever HighLevel's switch says", async () => {
+	sellOnce(10_000);
+	assert.deepEqual([(await quoted(TEXT)).amount, (await quoted({ ...TEXT, languages: ["es"] })).amount, (await quoted("")).amount], ["50000", "30000", "30000"]);
+	const res = await order();
+	assert.equal(res.status, 200, await res.clone().text());
+	assert.deepEqual(events, ["verify 50000", "held", "ai es,fr", "settle 50000"], "one payment for both");
+	const parts = () => rows().map((r) => [r.unit_micros, r.units, r.fee_micros, r.status]);
+	assert.deepEqual(parts(), [[20_000, 2, 10_000, "charged"]]);
+	// The price of the run itself is taken away while the payment is checked: what was paid is all there is, for its two languages.
+	rows().length = 0;
+	verify = (payer) => {
+		sellOnce(null);
+		return Response.json({ isValid: true, payer });
+	};
+	assert.equal((await order()).status, 200);
+	assert.deepEqual(parts(), [[25_000, 2, 0, "charged"]]);
+	// A database without a place for it: nothing is made, and nothing is paid.
+	const { hold_paid_order: write } = db.rpc;
+	verify = (payer) => Response.json({ isValid: true, payer });
+	sellOnce(10_000);
+	events.length = rows().length = 0;
+	delete db.rpc.hold_paid_order;
+	const refused = await order();
+	db.rpc.hold_paid_order = write;
+	assert.deepEqual([refused.status, await errorOf(refused), events], [503, "Runs are not set up on this site. Nothing was charged.", ["verify 50000"]]);
+});
+
+test("a payment is written down as the price of a unit and of the run itself, which together are what was paid", () => {
+	assert.deepEqual(partsOfPayment(50_000, 2, 10_000), { unitMicros: 20_000, feeMicros: 10_000 });
+	assert.deepEqual(partsOfPayment(40_000, 2, 0), { unitMicros: 20_000, feeMicros: 0 });
+	// Paid at prices that have changed since, or that no whole unit fits into.
+	for (const [paid, units, fee] of [[60_001, 3, 10_000], [50_000, 7, 1], [100, 3, 10], [30_000, 1, 40_000]]) {
+		const { unitMicros, feeMicros } = partsOfPayment(paid, units, fee);
+		assert.ok(unitMicros >= 1 && feeMicros >= 0 && Number.isInteger(unitMicros), `${paid}`);
+		assert.ok(Math.abs(unitMicros * units + feeMicros - paid) <= units, `${paid}: ${unitMicros} x ${units} + ${feeMicros}`);
+	}
+});
+
 test("an order that is paid for goes by the owner's settings of this moment", async (t) => {
 	const payment = signed(await quoted(TEXT));
 	// The database has none any more, as another server wrote them, and this one's are half a minute old.
@@ -733,7 +780,13 @@ test("the shop's documents name this site's address and today's price, and no ru
 	assert.deepEqual((await second.json()).servers, [{ url: "https://second.example" }]);
 
 	sell(30_000);
-	assert.match((await at()).llms, /for \$0\.03 USDC a language/);
+	assert.match((await at()).llms, /for \$0\.03 USDC a language\. /);
+
+	// With a price for a workflow run itself, each order costs that once: a buyer reads both, and is asked for one amount.
+	sellOnce(10_000);
+	const once = await at();
+	for (const text of [once.llms, once.openapi.info["x-guidance"], once.known.instructions]) assert.match(text, /for \$0\.03 USDC a language and \$0\.01 USDC for the order\. /);
+	assert.deepEqual(once.openapi.paths[TRANSLATE].post["x-payment-info"].price, { mode: "dynamic", currency: "USD", min: "0.04", max: "0.22" });
 
 	sell(undefined);
 	const not = await at();

@@ -5,7 +5,7 @@ import { useTranslations } from "use-intl";
 import { useSiteTexts } from "@/lib/i18n/use-site-texts";
 import { KEYS_CHANGED_EVENT } from "@/lib/keys/inventory";
 import { type BackendView, type PayerView, type Sent, WorkflowBackendsCard, WorkflowPayerCard } from "./workflow-backends-card";
-import { type PaidView, WorkflowPaidCard } from "./workflow-paid-card";
+import { type PaidView, useUsd, WorkflowPaidCard } from "./workflow-paid-card";
 
 interface LimitView {
 	scope: "location" | "company";
@@ -30,6 +30,8 @@ interface SettingsView {
 	hasAgency: boolean;
 	/** Who pays for this location's runs; null when it could not be read. */
 	payer?: PayerView | null;
+	/** What a workflow run itself costs here, in millionths of a US dollar, and for the agency's admins how many there were this month. Null: nothing. */
+	runPrice?: { micros: number; month: { runs: number; micros: number } | null } | null;
 	/** Null when paid runs are not offered to this location. */
 	paid?: PaidView | null;
 	/** They are offered, but could not be read: `paid` is from before, or null. */
@@ -49,6 +51,7 @@ const button: React.CSSProperties = { border: "1px solid #155e75", background: "
  */
 export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPayload: string | null }) {
 	const t = useSiteTexts(useTranslations("highLevelWorkflows"));
+	const usd = useUsd();
 	const [view, setView] = useState<SettingsView | null>(null);
 	const [error, setError] = useState<string | null>(null);
 	const [saving, setSaving] = useState(false);
@@ -136,11 +139,13 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 	const limitLabel = (l: LimitView) =>
 		`${l.scope === "company" ? t("agencyTotal") : t("locationTotal")}${l.userEmail ? ` · ${l.userEmail}` : ""}`;
 	const canEdit = view.canEditLocation || view.canEditCompany;
+	const { micros: runMicros = null, month = null } = view.runPrice ?? {};
 
 	return (
 		<div>
 			<p style={muted}>{t("intro")}</p>
-			<p style={muted}>{t("billing")}</p>
+			<p style={muted}>{runMicros === null ? t("billing") : t("billingRun", { price: usd(runMicros) })}</p>
+			{month && <p style={{ fontSize: 14 }}>{t("runMonth", { count: month.runs, amount: usd(month.micros) })}</p>}
 			{!view.configured && <p style={{ ...muted, color: "#92400e" }}>{t("notConfigured")}</p>}
 			<p style={muted}>{view.pauses ? t("pausesOn") : t("pausesOff")}</p>
 			<p style={{ fontSize: 14, fontWeight: 600 }}>{t("runsThisMonth", { count: view.runsThisMonth })}</p>
@@ -162,6 +167,7 @@ export function WorkflowsSection({ apiUrl, ssoPayload }: { apiUrl: string; ssoPa
 
 			<WorkflowPaidCard
 				paid={view.paid}
+				runMicros={runMicros}
 				unread={view.paidUnread}
 				canEditCompany={view.canEditCompany}
 				send={send}

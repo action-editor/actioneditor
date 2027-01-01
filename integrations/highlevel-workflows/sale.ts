@@ -47,6 +47,8 @@ export interface WaySale {
 	/** Whether a payment can be taken in this way. */
 	ready: boolean;
 	runs: Partial<Record<PricedStep, RunSale>>;
+	/** What each order costs once beside its run: the price of a workflow run itself, which such an order pays within its one price. 0: nothing. */
+	feeMicros: number;
 	/** The way's runs of the last 24 hours. Null: not looked at, because nothing can be sold there anyway, or not read. */
 	state: PaidWayState | null;
 }
@@ -86,7 +88,7 @@ export async function waySale(way: string, database: () => SupabaseClient, fresh
 	await refreshSiteSettings();
 	const entry = OTHER_WAYS.find((w) => w.id === way);
 	const runs = entry?.runs ?? [];
-	const { workflowPaidWays: ways, workflowPaidPrices: prices, workflowPaidAiSteps: aiSteps } = siteSettings();
+	const { workflowPaidWays: ways, workflowPaidPrices: prices, workflowPaidAiSteps: aiSteps, workflowPaidRunMicros } = siteSettings();
 	const priced = runs.map((run) => ({ run, micros: wayPrice(way, run, { ways, prices, aiSteps }) }));
 	const ready = !!entry && getPaymentMethod(entry.integration)?.configured(process.env) === true;
 	const looked = ready && priced.some((p) => p.micros !== null);
@@ -105,5 +107,5 @@ export async function waySale(way: string, database: () => SupabaseClient, fresh
 		if (state.since) return "closed";
 		return state.closed ? "busy" : null;
 	};
-	return { ready, runs: Object.fromEntries(priced.map(({ run, micros }) => [run, { micros, not: not(run, micros) }])), state };
+	return { ready, runs: Object.fromEntries(priced.map(({ run, micros }) => [run, { micros, not: not(run, micros) }])), feeMicros: workflowPaidRunMicros ?? 0, state };
 }

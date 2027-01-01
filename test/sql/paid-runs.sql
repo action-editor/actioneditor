@@ -145,8 +145,109 @@ insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_mi
  (gen_random_uuid(),'co1','loc2','x',true,false,100000,7,'released', now()),
  (gen_random_uuid(),'co1','loc2','x',true,false,100000,7,'refunded', now()),
  (gen_random_uuid(),'co2','loc9','x',true,false,100000,7,'charged', now());
-select pg_temp.want('the month of co1', spent_micros||' '||owed_micros, '400000 400000') from public.workflow_paid_month('co1');
-select pg_temp.want('the month of an agency without runs', spent_micros||' '||owed_micros, '0 0') from public.workflow_paid_month('nobody');
+select pg_temp.want('the month of co1', concat_ws(' ', spent_micros, owed_micros, runs, runs_micros), '400000 400000 0 0') from public.workflow_paid_month('co1');
+select pg_temp.want('the month of an agency without runs', concat_ws(' ', spent_micros, owed_micros, runs, runs_micros), '0 0 0 0') from public.workflow_paid_month('nobody');
+
+-- ── A workflow run's own charge ─────────────────────────────────────────────
+create function pg_temp.fee(p_id uuid, k text, run text default null, loc text default 'loc1', co text default 'co1') returns text language sql as $$
+  select public.charge_workflow_run(p_id, co, loc, k, run, 10000, 'meter2')
+$$;
+delete from public.paid_runs; delete from public.ghl_workflow_paid;
+select pg_temp.want('the first step of a run, at an agency that never turned paid runs on', pg_temp.fee(:A,'r1'), 'new');
+select pg_temp.want('its row', concat_ws(' ', way, company_id, location_id, action, machine, ai, call_key, coalesce(run_id, '-'), unit_micros, units, fee_micros, meter_id, status, attempts, ran, next_try_at <= now(), coalesce(payer, '-'), coalesce(job_id::text, '-')),
+  'highlevel co1 loc1 workflow_run f f r1 - 10000 1 0 meter2 due 0 f t - -') from public.paid_runs;
+select pg_temp.want('its second step', pg_temp.fee(:B,'r1'), 'same');
+select pg_temp.want('the same step asked again after a lost answer', pg_temp.fee(:A,'r1'), 'same');
+select pg_temp.want('the same contact and workflow at another location', pg_temp.fee(gen_random_uuid(),'r1',null,'loc2'), 'new');
+select pg_temp.want('another contact', pg_temp.fee(:B,'r2'), 'new');
+update public.paid_runs set created_at = now() - interval '23 hours 59 minutes' where id = :A;
+select pg_temp.want('nearly a day later', pg_temp.fee(:C,'r1'), 'same');
+update public.paid_runs set created_at = now() - interval '24 hours 1 minute' where id = :A;
+select pg_temp.want('a day later', pg_temp.fee(:C,'r1'), 'new');
+select pg_temp.want('and once more', pg_temp.fee(:D,'r1'), 'same');
+
+-- What became of the charge does not matter to its run, and the day counts from the charge, not from the last step.
+delete from public.paid_runs;
+select pg_temp.want('a run', pg_temp.fee(:A,'r1'), 'new');
+create function pg_temp.fee_when(st text) returns text language sql as $$
+  update public.paid_runs set status = st, sent_at = now() where call_key = 'r1';
+  select public.charge_workflow_run(gen_random_uuid(), 'co1', 'loc1', 'r1', null, 10000, 'meter2')
+$$;
+select pg_temp.want('its charge is '||s, pg_temp.fee_when(s), 'same') from unnest(array['due','sending','charged','owed','released','refunded']) s;
+select pg_temp.want('there is one', count(*)::text, '1') from public.paid_runs;
+
+-- HighLevel's number of the run spares a second charge after the day, and never makes one within it.
+delete from public.paid_runs;
+select pg_temp.want('a run with a number', pg_temp.fee(:A,'r1','n1'), 'new');
+select pg_temp.want('the number is kept', run_id, 'n1') from public.paid_runs where id = :A;
+update public.paid_runs set created_at = now() - interval '9 days' where id = :A;
+select pg_temp.want('nine days later, the same number', pg_temp.fee(:B,'r1','n1'), 'same');
+select pg_temp.want('nine days later, another number', pg_temp.fee(:B,'r1','n2'), 'new');
+select pg_temp.want('a minute later, a third number', pg_temp.fee(:C,'r1','n3'), 'same');
+select pg_temp.want('and none', pg_temp.fee(:C,'r1'), 'same');
+
+-- One that HighLevel refused: no other until it went through, and its next try is brought forward.
+delete from public.paid_runs;
+select pg_temp.want('a run', pg_temp.fee(:A,'r1'), 'new');
+update public.paid_runs set status = 'owed', attempts = 1, updated_at = now() - interval '4 minutes', next_try_at = now() + interval '20 hours' where id = :A;
+select pg_temp.want('another run while one is owed', pg_temp.fee(:B,'r2'), 'owed');
+select pg_temp.want('nothing was written', count(*)::text, '1') from public.paid_runs;
+select pg_temp.want('its next try is in 6 minutes', round(extract(epoch from next_try_at - now())/60)::text, '6') from public.paid_runs where id = :A;
+-- Sixty that wait together: the oldest alone is tried, ten minutes after the last try at the location, however old its own is.
+create function pg_temp.waits() returns text language sql as $$
+  select concat_ws(' ', count(*) filter (where next_try_at < now() + interval '1 hour'), string_agg(case when next_try_at < now() + interval '1 hour' then call_key || ' in ' || round(extract(epoch from next_try_at - now())/60) end, ', '))
+    from public.paid_runs where status = 'owed'
+$$;
+insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_micros,status,call_key,next_try_at,created_at,updated_at)
+  select gen_random_uuid(),'co1','loc1','workflow_run',false,false,10000,'owed','o'||n,now() + interval '20 hours',now() - interval '2 days' - n * interval '1 minute',now() - interval '1 day' from generate_series(1,59) n;
+update public.paid_runs set next_try_at = now() + interval '20 hours' where id = :A;
+select pg_temp.want('a run while sixty are owed', pg_temp.fee(:B,'r2'), 'owed');
+select pg_temp.want('one of them is tried in 6 minutes', pg_temp.waits(), '1 o59 in 6');
+select pg_temp.want('and once more', pg_temp.fee(:B,'r3'), 'owed');
+select pg_temp.want('it is the same one', pg_temp.waits(), '1 o59 in 6');
+update public.paid_runs set updated_at = now() - interval '3 hours';
+select pg_temp.want('hours after the last try', pg_temp.fee(:B,'r2'), 'owed');
+select pg_temp.want('it is tried at once', pg_temp.waits(), '1 o59 in 0');
+delete from public.paid_runs where call_key like 'o%';
+select pg_temp.want('another location is not stopped by it', pg_temp.fee(gen_random_uuid(),'r2',null,'loc2'), 'new');
+update public.paid_runs set status = 'charged' where id = :A;
+select pg_temp.want('once it went through', pg_temp.fee(:B,'r2'), 'new');
+insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_micros,status) values (gen_random_uuid(),'co1','loc1','x',true,false,100000,'owed');
+select pg_temp.want('a paid step that is owed does not stop it', pg_temp.fee(:C,'r3'), 'new');
+select pg_temp.want('nor is that one brought forward', coalesce(next_try_at::text, '-'), '-') from public.paid_runs where status = 'owed';
+
+-- The two kinds of charge do not touch each other: a step's call with the same key, and an agency's limits.
+delete from public.paid_runs;
+insert into public.ghl_workflow_paid(company_id, allowed, cap_micros) values ('co1', true, 100000);
+insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_micros,status,call_key) values (:A,'co1','loc1','x',true,false,100000,'charged','k1');
+select pg_temp.want('a run whose key a step has', pg_temp.fee(:B,'k1'), 'new');
+delete from public.paid_runs where id = :A;
+select pg_temp.want('a step whose key a run has', pg_temp.hold(:C,'co1','loc1',100000,1,'k2'), 'true ok own -');
+delete from public.paid_runs where id = :C;
+insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_micros,status,sent_at,next_try_at) select gen_random_uuid(),'co1','loc1','workflow_run',false,false,10000,s,now(),now() + interval '1 day' from unnest(array['due','sending','charged','owed']) s, generate_series(1,30);
+select pg_temp.want('120 runs of 0.01, one of them owed, and room for one step of 0.10', pg_temp.hold(:C,'co1','loc1',100000,1,null,100000), 'true ok own -');
+select pg_temp.want('the owed ones wait on', bool_and(next_try_at > now() + interval '23 hours')::text, 'true') from public.paid_runs where status = 'owed' and not machine;
+select pg_temp.want('a second step is above the month''s limit', pg_temp.hold(:D,'co1','loc1'), 'false cap - -');
+insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_micros,status) select gen_random_uuid(),'co1','loc1','workflow_run',false,false,10000,s from unnest(array['released','refunded']) s;
+insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_micros,status,created_at) select gen_random_uuid(),'co1','loc1','workflow_run',false,false,10000,s,date_trunc('month', now()) - interval '2 days' from unnest(array['charged','owed']) s;
+select pg_temp.want('the month: a step of 0.10, and 121 runs of 0.01', concat_ws(' ', spent_micros, owed_micros, runs, runs_micros), '100000 0 121 1210000') from public.workflow_paid_month('co1');
+delete from public.paid_runs;
+insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_micros,status,ran) select gen_random_uuid(),'co1','loc1','x',true,false,1,'released',true from generate_series(1,20);
+insert into public.paid_runs(id,company_id,location_id,action,machine,ai,unit_micros,status) select gen_random_uuid(),'co1','loc1','workflow_run',false,false,1,'charged' from generate_series(1,50);
+select pg_temp.want('20 failed today, and 50 runs charged for themselves', pg_temp.hold(:A,'co1','loc1'), 'false failing - -');
+
+-- What it does not take.
+create function pg_temp.fee_wrong(p_id uuid, co text, loc text, k text, micros bigint, m text) returns text language plpgsql as $$
+begin
+  return public.charge_workflow_run(p_id, co, loc, k, null, micros, m);
+exception when raise_exception then return 'refused';
+end $$;
+delete from public.paid_runs;
+select pg_temp.want(w.label, pg_temp.fee_wrong(w.id, w.co, w.loc, w.k, w.micros, w.m), 'refused') from (values
+  ('no id', null::uuid, 'co1', 'loc1', 'r', 1::bigint, 'm'), ('no agency', gen_random_uuid(), '', 'loc1', 'r', 1, 'm'), ('no location', gen_random_uuid(), 'co1', null, 'r', 1, 'm'),
+  ('no run', gen_random_uuid(), 'co1', 'loc1', '', 1, 'm'), ('no price', gen_random_uuid(), 'co1', 'loc1', 'r', 0, 'm'), ('no meter', gen_random_uuid(), 'co1', 'loc1', 'r', 1, null)) w(label, id, co, loc, k, micros, m);
+select pg_temp.want('nothing was written', count(*)::text, '0') from public.paid_runs;
+delete from public.ghl_workflow_paid;
 
 -- ── A run sold in another way ───────────────────────────────────────────────
 
@@ -167,6 +268,21 @@ delete from public.paid_runs where id = :B;
 update public.paid_runs set status = 'released' where id = :A;
 select pg_temp.want('the id of a run that is over', pg_temp.sold(:A,'w1','p1'), 'repeat');
 select pg_temp.want('its payment', pg_temp.sold(:B,'w1','p1'), 'repeat');
+
+-- The same for an order whose payment holds a price for the run itself.
+create function pg_temp.sold_with(p_id uuid, who text, pay text, fee bigint) returns text language sql as $$
+  select public.hold_paid_order(p_id, 'x402', who, 'translate', false, true, 20000, 2, pay, 3, 2, 4, fee)
+$$;
+delete from public.paid_runs;
+select pg_temp.want('an order', pg_temp.sold_with(:A,'w1','p1',10000), 'ok');
+select pg_temp.want('its row', concat_ws(' ', way, payer, call_key, unit_micros, units, fee_micros, status), 'x402 w1 p1 20000 2 10000 held') from public.paid_runs where id = :A;
+select pg_temp.want('asked again after a lost answer', pg_temp.sold_with(:A,'w1','p1',10000), 'ok');
+select pg_temp.want('the same payment for another', pg_temp.sold_with(:B,'w2','p1',10000), 'repeat');
+select pg_temp.want('one without', pg_temp.sold(:B,'w1','p2'), 'ok');
+select pg_temp.want('it has none', fee_micros::text, '0') from public.paid_runs where id = :B;
+select pg_temp.want('a third at once', pg_temp.sold_with(:C,'w1','p3',10000), 'ok');
+select pg_temp.want('a fourth', pg_temp.sold_with(:D,'w1','p4',10000), 'busy');
+select pg_temp.want('nothing was written of it', count(*)::text, '3') from public.paid_runs;
 
 -- Going on at the same time.
 delete from public.paid_runs;
@@ -344,4 +460,6 @@ do $$ begin insert into public.paid_runs(id,way,action,machine,ai,unit_micros) v
 do $$ begin insert into public.paid_runs(id,way,action,machine,ai,call_key,unit_micros) values (gen_random_uuid(),'x402','a',true,true,'p',1); raise exception 'a payment of nobody' using errcode = 'P0002'; exception when check_violation then null; end $$;
 do $$ begin insert into public.paid_runs(id,company_id,action,machine,ai,unit_micros) values (gen_random_uuid(),'co1','a',true,true,1); raise exception 'no location' using errcode = 'P0002'; exception when check_violation then null; end $$;
 do $$ begin insert into public.paid_runs(id,way,payer,action,machine,ai,call_key,unit_micros) select gen_random_uuid(),'x402','w9','a',true,true,'one payment',1 from generate_series(1,2); raise exception 'one payment for two runs' using errcode = 'P0002'; exception when unique_violation then null; end $$;
+do $$ begin perform public.hold_paid_order(gen_random_uuid(),'highlevel','w','a',true,true,1,1,'p',1,1,1,1); raise exception 'highlevel was held' using errcode = 'P0002'; exception when raise_exception then null; end $$;
+do $$ begin insert into public.paid_runs(id,way,payer,action,machine,ai,call_key,unit_micros,fee_micros) values (gen_random_uuid(),'x402','w9','a',true,true,'pf',1,-1); raise exception 'money given for a run' using errcode = 'P0002'; exception when check_violation then null; end $$;
 do $$ begin insert into public.paid_runs(id,way,payer,action,machine,ai,call_key,unit_micros,counts_for) values (gen_random_uuid(),'x402','w9','a',true,true,'p',1,'some'); raise exception 'counts for some' using errcode = 'P0002'; exception when check_violation then null; end $$;

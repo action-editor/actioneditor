@@ -7,7 +7,7 @@
 import "../register-routes";
 import { nextHandlers } from "@agentcash/router/next";
 import { appOrigin } from "@/lib/site/app-origin";
-import { published, type PublishedAt } from "../published";
+import { NOTHING_SOLD, published, type PublishedAt } from "../published";
 import { isAgentCashConfigured, router } from "../router";
 import { beforePayment, runsOnOffer } from "../run-routes";
 
@@ -58,13 +58,13 @@ async function withConfigGate(
 	const res = await handlers[method](request);
 	// There is no such route: the answer, JSON whatever was asked for, says where the documents are.
 	const lost = res.status === 404 && (await res.clone().json().catch(() => null))?.code === "route_not_found";
-	return lost ? asPublished(res, "", { origin: appOrigin({ request }), runs: {} }) : res;
+	return lost ? asPublished(res, "", { origin: appOrigin({ request }), ...NOTHING_SOLD }) : res;
 }
 
 export async function GET(request: Request) {
 	const path = new URL(request.url).pathname;
 	if (!isDocument(path) && !path.endsWith("/health")) return withConfigGate("GET", request);
-	const at: PublishedAt = { origin: appOrigin({ request }), runs: isDocument(path) ? await runsOnOffer() : {} };
+	const at: PublishedAt = { origin: appOrigin({ request }), ...(isDocument(path) ? await runsOnOffer() : NOTHING_SOLD) };
 	const key = JSON.stringify([path, at]);
 	let kept = discoveryMemo.get(key);
 	if (!kept) {

@@ -1,7 +1,8 @@
 /**
  * Runs of this site's own models and AI, sold to AI agents in USDC over x402. Which ones is the list in ./runs.ts.
  * Whether each is sold, and for how much, the site's owner sets in /admin → Paid workflow runs beside the price of the
- * same run in HighLevel's workflows (lib/site/paid-ways.ts).
+ * same run in HighLevel's workflows (lib/site/paid-ways.ts). Where a workflow run itself has a price, an order pays that
+ * once as well: both are one amount, and one payment.
  *
  * The order: the payment is checked, the run is written down and made, and only then is the payment collected. So a run
  * that gives nothing costs its buyer nothing, and one that is not paid for has cost this site its machine's time or its
@@ -21,6 +22,7 @@ import { getServiceSupabase } from "@/lib/supabase/service";
 import { endInOrder } from "@/lib/util/wait-until";
 import { collected, noteAnswers, paymentKey, paymentOf } from "./payment";
 import { usdcFromMicros } from "./pricing";
+import type { Offered } from "./published";
 import { type Made, RUN_ROUTES, type RunRoute } from "./runs";
 
 const STOPPED = "This site starts no more runs right now: too many are going on, or too many in the last 24 hours gave nothing or were not paid for. Try again later. Nothing was charged.";
@@ -84,21 +86,31 @@ async function usedAlready(key: string, database: () => SupabaseClient): Promise
 	}
 }
 
-/** Micros for one unit of a run. Throws the answer to somebody who orders one that cannot be sold right now. */
-async function priceOf(run: PricedStep, database: () => SupabaseClient): Promise<number> {
-	const sale = (await waySale(X402_WAY, database)).runs[run];
-	if (sale && !sale.not && sale.micros !== null) return sale.micros;
+/** Micros for an order of this many units. Throws the answer to somebody who orders a run that cannot be sold right now. */
+async function priceOf(run: PricedStep, units: number, database: () => SupabaseClient): Promise<number> {
+	const { runs, feeMicros } = await waySale(X402_WAY, database);
+	const sale = runs[run];
+	if (sale && !sale.not && sale.micros !== null) return sale.micros * units + feeMicros;
 	const [status, text] = NOT_SOLD[sale?.not ?? "unpriced"];
 	throw new HttpError(text, status);
 }
 
 /**
- * What the documents offer: micros for one unit of each run that is sold. A reader may keep a document for an hour,
- * so a run that cannot be ordered only at this moment is in it all the same.
+ * An order's payment as the price of a unit and that of the run itself (`fee`, as it is now). Either may have changed
+ * since the buyer asked for the price: what is written down is what is paid.
  */
-export async function runsOnOffer(database: () => SupabaseClient = getServiceSupabase): Promise<Partial<Record<PricedStep, number>>> {
-	const { runs } = await waySale(X402_WAY, database);
-	return Object.fromEntries(Object.entries(runs).flatMap(([run, { micros, not }]) => (micros !== null && (!not || not === "busy" || not === "unread") ? [[run, micros] as const] : [])));
+export function partsOfPayment(paid: number, units: number, fee: number): { unitMicros: number; feeMicros: number } {
+	const unitMicros = Math.max(1, Math.round((paid - fee) / units));
+	return { unitMicros, feeMicros: fee && Math.max(0, paid - unitMicros * units) };
+}
+
+/**
+ * What the documents offer. A reader may keep a document for an hour, so a run that cannot be ordered only at this
+ * moment is in it all the same.
+ */
+export async function runsOnOffer(database: () => SupabaseClient = getServiceSupabase): Promise<Offered> {
+	const { runs, feeMicros } = await waySale(X402_WAY, database);
+	return { feeMicros, runs: Object.fromEntries(Object.entries(runs).flatMap(([run, { micros, not }]) => (micros !== null && (!not || not === "busy" || not === "unread") ? [[run, micros] as const] : []))) };
 }
 
 /**
@@ -155,9 +167,9 @@ export function registerRunRoutes(router: ServiceRouter, deps: RunRouteDeps = {}
 	for (const route of deps.runs ?? RUN_ROUTES) {
 		router
 			.route({ path: route.path, method: "POST" })
-			.paid(async (order: unknown) => usdcFromMicros((await priceOf(route.run, database)) * route.units(order)), {
-				// A price above this would be cut down to it, so it is the most that can be asked at all.
-				maxPrice: usdcFromMicros(WORKFLOW_PRICE_MAX_MICROS * route.mostUnits),
+			.paid(async (order: unknown) => usdcFromMicros(await priceOf(route.run, route.units(order), database)), {
+				// A price above this would be cut down to it, so it is the most that can be asked at all: every unit, and the run itself.
+				maxPrice: usdcFromMicros(WORKFLOW_PRICE_MAX_MICROS * (route.mostUnits + 1)),
 				protocols: ["x402"],
 			})
 			.body(route.order)
@@ -202,9 +214,9 @@ export function registerRunRoutes(router: ServiceRouter, deps: RunRouteDeps = {}
 				const key = paymentKey(request);
 				if (!key) throw new HttpError("This payment can be read in more than one way. Its payload has to have exactly one of authorization, permit2Authorization and transaction, with one from and one nonce. Nothing was charged.", 400);
 				const units = route.units(order);
-				// The price may have changed since: what is written down is what is paid.
-				const unitMicros = Math.round((Number(payment?.amount) * 1_000_000) / units);
-				const refusal = await holdPaidRun(database(), { id, way: X402_WAY, payer: wallet as string, action: stepAction(route.run), ...wholeRunParts(route.run, siteSettings().workflowPaidAiSteps), unitMicros, units, payment: key }).catch((e: unknown) => {
+				const { workflowPaidAiSteps: aiSteps, workflowPaidRunMicros } = siteSettings();
+				const paid = partsOfPayment(Math.round(Number(payment?.amount) * 1_000_000), units, workflowPaidRunMicros ?? 0);
+				const refusal = await holdPaidRun(database(), { id, way: X402_WAY, payer: wallet as string, action: stepAction(route.run), ...wholeRunParts(route.run, aiSteps), ...paid, units, payment: key }).catch((e: unknown) => {
 					console.error("[agentcash-runs] not started:", e instanceof Error ? e.message : e);
 					throw new HttpError("This run could not be written down. Send it again in a minute. Nothing was charged.", 503);
 				});

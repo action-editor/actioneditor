@@ -9,6 +9,7 @@
  *
  * How a job ended is read where a paid run's charge reads it (job-outcome.ts), so a contact that goes on
  * as failed is never charged for. One whose job ended with nothing useful goes on as done, uncharged.
+ * What its workflow run costs itself is written down here, once HighLevel took the contact (run-fee.ts).
  *
  * A step that can take long but had its answer at once (refused, failed, or with nothing to wait for) is
  * held by HighLevel all the same: such a contact is sent on a few seconds after that answer.
@@ -25,6 +26,7 @@ import { type JobOutcome, jobOutcomes } from "./job-outcome";
 import { type ActionAnswer, ANSWERED_WAIT_MS, actionOutput, answer, branchOfRun, highLevelBranchId, RUN_STATUS } from "./logic";
 import { unpaidReason } from "./paid-run";
 import { readCharge } from "./paid-store";
+import { chargeWorkflowRun } from "./run-fee";
 import { RUN_LIMIT_MS, stopPaidRun } from "./settle";
 import { loadLocationAccounts } from "./store";
 
@@ -68,8 +70,8 @@ interface PausedRun {
 	location_id: string;
 	job_id: string;
 	extras: Record<string, unknown> | null;
-	/** `charge`: the run's row in paid_runs when it is a paid one. */
-	result: { data?: Record<string, unknown>; fields?: Record<string, unknown>; charge?: string } | null;
+	/** `charge`: the run's row in paid_runs when it is a paid one. `sentHere`: another site sent the call here. */
+	result: { data?: Record<string, unknown>; fields?: Record<string, unknown>; charge?: string; sentHere?: true } | null;
 	created_at: string;
 	updated_at: string;
 	attempts: number | null;
@@ -105,9 +107,14 @@ export async function resumeFinishedRuns(supabase: SupabaseClient, now = Date.no
 		for (const run of ended) {
 			if (Date.now() - began > PASS_MS) return resumed;
 			stoppedAt = run.id;
+			const location = locations?.get(run.location_id);
+			const job = jobs.get(run.job_id) as JobOutcome;
 			try {
-				const step = await stepAnswer(supabase, run, jobs.get(run.job_id) as JobOutcome, now);
-				if (step && (await resumeRun(supabase, url, run, step, locations?.get(run.location_id)?.locationRowId ?? null, post))) resumed += 1;
+				const step = await stepAnswer(supabase, run, job, now);
+				if (!step || !(await resumeRun(supabase, url, run, step, location?.locationRowId ?? null, post))) continue;
+				resumed += 1;
+				if (job.state !== "done" || !location || run.result?.sentHere) continue;
+				await chargeWorkflowRun(supabase, { action: run.key, data: run.result?.data ?? {}, extras: run.extras ?? {}, location }, job.result);
 			} catch (e) {
 				console.warn("[highlevel-workflows] step", run.id, "not sent on:", e instanceof Error ? e.message : e);
 			}

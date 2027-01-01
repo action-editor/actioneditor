@@ -162,7 +162,8 @@ A step can also run on this site's own machines, with its own models or AI, at a
 finished run, within the limits below. HighLevel charges it to the wallet it bills for the location: the
 agency's or the location's, as the agency's rebilling setting in HighLevel says. Off by default. The
 step itself has to say `paid` in Where it runs or AI key; Automatic and a missing connection never
-become paid, and this site charges nothing for a run on the location's or its agency's connections.
+become paid. A run on the location's or its agency's connections has no price of its own: the most
+this site charges there is what a workflow run itself costs (below).
 A paid run needs its payment and nothing else: no plan, and no account at the location. Where nobody
 has opened the app yet, the step runs as the agency admin who turned paid runs on
 (`paidRunsAccount`).
@@ -312,25 +313,65 @@ A run that is sold in another way, such as x402, is a row of `paid_runs` too, wr
 site makes it with `translateOnHouse`: with an AI account, or as a job of its machine while the buyer waits
 (`sold-translation.ts`). `docs/developers/selling-runs.md` describes both.
 
+### What a workflow run itself costs
+
+The run of a workflow can have a price too (`workflowPaidRunMicros`; `run-fee.ts`), beside those of its
+steps and as a charge of its own in HighLevel ("Workflow run"): once, however many steps of ours are in
+it and whatever they run on, so also on somebody's own machines and keys, and at an agency that never
+turned paid runs on. It is charged only while the owner's switch is on and a meter takes the amount (its
+own, `workflowPaidRunMeter`, or the one of the steps). It is empty by default: a workflow run costs nothing.
+
+- **One run** is the same contact in the same workflow for 24 hours, counted from its charge. A workflow
+  that waits longer between two steps of ours is charged a second time, and one that the contact goes
+  through twice in a day only once. HighLevel may also send a number of the run (`extras.statusId`); steps
+  with the same one are the same run after a day too. Without a contact, a workflow is one run a day.
+- **It counts when a step has worked.** For a step that waits for a job that is when HighLevel took the
+  contact on (`resume.ts`). A step does not count that failed, took Limit reached, found nothing or had
+  nothing to do, or that only tells how things stand (`free` in `catalog.ts`: Get account status). A
+  source that was added counts, whatever its transcript came to. Nor does a step count whose end this
+  server is not told: a long step at an agency's own Action Editor site, or on a site that resumes no
+  contacts (`GHL_WORKFLOW_RESUME_URL=off`). A location without an agency and this site's shared one are
+  not charged.
+- **It never stops a step**, and no step waits for the wallet because of it. The wallet is asked when the
+  charge is sent, at most once a minute for a location. That also fetches the permission to charge for a
+  location whose agency has allowed it since (`fundsAt` in `paid-run.ts`). It counts toward no agency's
+  monthly limit, and one that is owed stops no paid step.
+- **What does not go through** (an empty wallet, no permission, a refusal) is `owed`, with all that wait at
+  that location, and no other is written down there until it went through. Only the oldest of them is
+  tried: after the waits above, or once a new run comes and the last try was ten minutes ago. When it went
+  through, the others are sent next. After a week they are let go. While HighLevel is busy or does not
+  answer, those of a location wait together too, so they never keep the charges of others from being sent.
+- The database decides whether a step begins a new run (`charge_workflow_run`). The charge is a row of
+  `paid_runs` with neither a machine nor an AI, and from there it is sent, tried again and given back like
+  that of a paid step.
+
+An order over x402 is one run too and pays this price once, inside its one payment (`fee_micros`),
+whatever the switch says: that one is for HighLevel.
+
 **The site's owner** sets them up in `/admin` → Paid workflow runs (`paid-admin.ts`; the
 `workflowPaid…` site settings), in this order:
 
-1. The prices, who writes captions, clip ideas and translations, and the switch. The public page `/ext/workflow-prices` shows the prices only while the
+1. The prices, of the steps and of a workflow run itself, who writes captions, clip ideas and
+   translations, and the switch. The public page `/ext/workflow-prices` shows the prices only while the
    switch is on, and HighLevel asks for that page when the meter is made. Without a meter nothing can
    run or be charged yet.
 2. In the HighLevel developer portal: the scopes `charges.readonly` and `charges.write` on the app,
    and one usage meter for custom events with a dynamic price, that page as its price page and no
-   daily limit. A live version's scopes cannot be changed: make a new version with both, and when it is
-   live put its id in `GHL_APP_VERSION_ID` (Keys tab) before you save a meter.
-3. The meter's id with its lowest and highest price. A run priced outside them is refused, and
-   HighLevel does not let a live meter's prices be changed (a new range is a new meter with a new id),
-   so leave room for later prices. One meter is enough. A step can also have one of its own
+   daily limit, or the highest that HighLevel takes. A live version's scopes cannot be changed: make a
+   new version with both, and when it is live put its id in `GHL_APP_VERSION_ID` (Keys tab) before you
+   save a meter.
+3. The meter's id with its lowest and highest price. A run priced outside them is refused, and HighLevel
+   does not let a live meter's prices be changed (a new range is a new meter with a new id), so leave
+   room for later prices. One meter is enough. A step can also have one of its own
    (`workflowPaidMeters`): an agency adds its profit to a meter as a whole, so it can then set one for
-   that step alone. A step with neither is not offered. From then on the install link asks for the two scopes, and
-   HighLevel refuses a link that names a scope the app does not have: step 2 comes first. A location
-   that was installed before must uninstall and install again, which removes its workflow keys and
-   triggers. Uninstalling for the whole agency also turns paid runs off and removes the agency's own
-   keys and machines; the monthly limit is kept.
+   that step alone. A step with neither is not offered. Give the workflow run itself one too
+   (`workflowPaidRunMeter`) when it has a price: it is charged far more often than the steps, so a daily
+   limit on their meter would be used up by it, and an agency could not set a profit for the steps
+   alone. From then on the install link asks for the two scopes, and HighLevel refuses a link that names
+   a scope the app does not have: step 2 comes first. A location that was installed before must
+   uninstall and install again, which removes its workflow keys and triggers. Uninstalling for the whole
+   agency also turns paid runs off and removes the agency's own keys and machines; the monthly limit is
+   kept.
 4. This site's machines (Clore keys or Hugging Face tokens). They do every paid step. AI keys only for a
    step that was given to an AI account, each with the model it writes
    with: until one is picked, a key is not used. More than one account of a kind can be put in an order
@@ -371,9 +412,9 @@ listed model (`lib/llm/own-keys/default-model.ts`); any model the key lists can 
 ## Billing and limits (D3–D6)
 
 HighLevel charges each run to the sub-account through **LC Premium Triggers & Actions**, which the
-location must turn on. Agencies can rebill it with HighLevel's own rebilling. The price of a paid
-run is separate and comes on top of it. The HighLevel settings page's **Workflows** card also sets
-monthly limits on action runs:
+location must turn on. Agencies can rebill it with HighLevel's own rebilling. The price of a paid run,
+and that of a workflow run itself, are separate and come on top of it. The HighLevel settings page's
+**Workflows** card also sets monthly limits on action runs:
 
 - for the location in total, or for one account (by email) at the location: an admin of the location;
 - for the whole agency, which wins over the location's total: an agency admin.

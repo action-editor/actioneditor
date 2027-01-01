@@ -3,6 +3,10 @@
 	"tabTitle": "{site}：工作流付费运行的价格",
 	"description": "HighLevel 工作流步骤在 {site} 自己的机器和 AI 上运行时的价格。",
 	"notOffered": "本站不提供付费运行。工作流步骤在你自己连接的机器和 AI 密钥上运行，{site} 不收取费用。",
+	"runTitle": "每次工作流运行",
+	"run": "包含 {site} 步骤的工作流，每次运行收费 {price}，只收一次，不论其中有多少个这样的步骤，也不论它们在哪里运行。一次运行是指一位联系人走完一个工作流的过程。同一位联系人在 24 小时内再次进入同一个工作流，仍算同一次运行。如果其中两个步骤之间相隔超过 24 小时，后一个步骤可能算作新的一次运行。其中第一个步骤成功后，HighLevel 从为该地点付费的钱包中扣除 {price}。如果其中没有任何步骤成功，则不收费；只有“Get account status”时也不收费。",
+	"stepsTitle": "在 {site} 的机器和 AI 上运行的步骤",
+	"notOfferedRun": "本站不提供单个步骤的付费运行。步骤在你自己连接的机器和 AI 密钥上运行，{site} 只收取每次工作流运行的 {price}。",
 	"intro": "HighLevel 工作流步骤可以在 {site} 自己的机器和 AI 上运行。每次完成的运行只收一个价格，不论长短，以下方列出的上限为限。HighLevel 从为该地点付费的钱包中扣款。",
 	"introMinute": "HighLevel 工作流步骤可以在 {site} 自己的机器和 AI 上运行。完成的运行按一个价格收费，或按视频或音频的每分钟收费，以下方列出的上限为限。HighLevel 从为该地点付费的钱包中扣款。",
 	"caption": "每次完成的运行的价格（美元）",
@@ -24,6 +28,8 @@
 	"premiumFee": "HighLevel 对高级工作流步骤收取的费用另计。",
 	"ownTitle": "不向 {site} 付费的方式",
 	"own": "如果步骤在你自己的 Hugging Face、Clore 或 SaladCloud 账号上运行，并使用你自己的 AI 密钥，{site} 不收取任何费用。这些公司可能会按用量向你收费。",
+	"ownTitleRun": "在你自己的账号上运行",
+	"ownRun": "如果步骤在你自己的 Hugging Face、Clore 或 SaladCloud 账号上运行，并使用你自己的 AI 密钥，步骤本身不收费：{site} 只收取每次工作流运行的 {price}。这些公司可能会按步骤的用量向你收费。",
 	"turnOnTitle": "如何开启",
 	"turnOn": "代理商管理员在 HighLevel 中打开 {site} 的设置。在“{section}”的“{card}”中，可以为所有地点或某一个地点开启付费运行，并设置每月的最高费用。"
 }

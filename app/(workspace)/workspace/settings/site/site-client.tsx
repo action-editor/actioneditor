@@ -231,7 +231,7 @@ export function SiteSettingsClient() {
 		};
 		// The settings of the search store and of paid workflow runs are set in /admin tabs of their own: sending the copies read when this tab opened would undo a change made there.
 		for (const name of ["storeHosting", "storeHostingRates", "storeBilling", "storeUserRates", "storeCreditMicros"]) delete body[name];
-		for (const name of ["workflowPaid", "workflowPaidMeter", "workflowPaidMeters", "workflowPaidPrices", "workflowPaidAiSteps", "workflowPaidWays", "workflowPaidAccounts", "workflowPaidUnpaidMicros"]) delete body[name];
+		for (const name of ["workflowPaid", "workflowPaidMeter", "workflowPaidMeters", "workflowPaidPrices", "workflowPaidRunMicros", "workflowPaidRunMeter", "workflowPaidAiSteps", "workflowPaidWays", "workflowPaidAccounts", "workflowPaidUnpaidMicros"]) delete body[name];
 		if (!draft.localDevelopment) body.localDevelopmentKeyId = null;
 		if (!draft.localDevelopment) body.localDevelopmentDatabase = false;
 		const res = await fetch("/api/site/settings", {

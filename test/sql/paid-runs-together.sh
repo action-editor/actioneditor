@@ -15,6 +15,12 @@ together 30 "select public.begin_paid_ai_call(id, 10, 300, 400000, 80000, 8) fro
 left "30 questions of one run, 8 allowed open" "select ai_calls || ' ' || ai_input || ' ' || ai_open from public.paid_runs" "8 80 8"
 
 fresh
+together 30 "select public.charge_workflow_run(gen_random_uuid(), 'co1', 'loc1', 'one run', null, 10000, 'meter2')"
+left "30 steps of one workflow run" "select count(*) from public.paid_runs" 1
+together 30 "select public.charge_workflow_run(gen_random_uuid(), 'co1', 'loc1', gen_random_uuid()::text, null, 10000, 'meter2') from public.hold_workflow_charge(gen_random_uuid(), $STEP, null, 50000000, 100, 20)"
+left "30 workflow runs, each with a paid step, and room for 25 of those in the month" "select count(*) filter (where action = 'workflow_run') || ' ' || count(*) filter (where machine) from public.paid_runs" "31 25"
+
+fresh
 together 30 "select public.hold_paid_run(gen_random_uuid(), 'x402', 'wallet', 'translate', false, true, 20000, 1, 'one payment', 5, 5, 20)"
 left "one payment sent 30 times" "select count(*) from public.paid_runs" 1
 together 30 "select public.hold_paid_run(gen_random_uuid(), 'x402', 'other', 'translate', false, true, 20000, 1, gen_random_uuid()::text, 5, 5, 20)"

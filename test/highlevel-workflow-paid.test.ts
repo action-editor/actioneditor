@@ -48,7 +48,7 @@ import { SITE_SETTING_DEFAULTS, type SiteSettings, setSiteSettingsSnapshot } fro
 import { type AccountKind, accountRef, kindOfJob, type PaidAccounts } from "../lib/site/paid-accounts";
 import { HIGHLEVEL_WAY } from "../lib/site/paid-ways";
 import { lengthInWords, microsFromUsd, parseWorkflowMeter, parseWorkflowPrices, priceOfLength, type WorkflowPriceKey, type WorkflowPrices, workflowUsd } from "../lib/site/workflow-paid";
-import { type AiSteps, meterOfAction, parseAiSteps, parseWorkflowMeters, pricesInUse, WRITTEN_STEPS, wholeRunPrice, workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
+import { type AiSteps, meterOfAction, parseAiSteps, parseWorkflowMeters, pricesInUse, RUN_ACTION, WRITTEN_STEPS, wholeRunPrice, workflowPriceLines, workflowRunPrices } from "../lib/site/workflow-price-table";
 import { fakeRest } from "./helpers/fake-rest";
 import { type FakeTables, fakeTables } from "./helpers/fake-tables";
 import { paidRun, playPaidRuns } from "./helpers/paid-runs-db";
@@ -219,9 +219,9 @@ test("meters of single steps: theirs before the one for all, and a step with nei
 	assert.deepEqual(parseWorkflowMeters({ render: { ...own, note: "x" } }), { render: own });
 	assert.equal(parseWorkflowMeters({}), null);
 	for (const bad of [{ rent: own }, { render_template: own }, { render: { ...own, id: "x" } }, { render: null }, [], "render"]) assert.equal(parseWorkflowMeters(bad), undefined, JSON.stringify(bad));
-	const both = { workflowPaidMeter: METER, workflowPaidMeters: { render: own }, workflowPaidAiSteps: ACCOUNT };
+	const both = { workflowPaidMeter: METER, workflowPaidMeters: { render: own }, workflowPaidRunMeter: null, workflowPaidAiSteps: ACCOUNT };
 	assert.deepEqual(["render_template", "narrate", "run_saved_call"].map((action) => meterOfAction(action, both)?.id), [own.id, METER.id, undefined]);
-	const single = { workflowPaidMeter: null, workflowPaidMeters: { render: own, copy: { ...METER, id: "meter-copy-1" } }, workflowPaidAiSteps: ACCOUNT };
+	const single = { ...both, workflowPaidMeter: null, workflowPaidMeters: { render: own, copy: { ...METER, id: "meter-copy-1" } } };
 	assert.deepEqual(pricesInUse(PRICES, single), { render: PRICES.render, copyMachine: PRICES.copyMachine, copyAi: PRICES.copyAi });
 	assert.deepEqual([pricesInUse(PRICES, both), pricesInUse(null, both), pricesInUse(PRICES, { ...both, workflowPaidMeter: null, workflowPaidMeters: null })], [PRICES, null, null]);
 	assert.equal(pricesInUse({ voice: 1 }, single), null);
@@ -404,9 +404,10 @@ test("the texts a location reads name no amount, and each says that nothing was 
 		// Of two equal calls both may have run.
 		assert.match(words, name === "twice" ? /Nothing was charged\.$/ : /Nothing was run or charged\.$/, name);
 	}
-	assert.equal(chargeDescription("Write a caption", { machine: true, ai: true }), "Write a caption: machine and AI");
-	assert.equal(chargeDescription("Translate text", { machine: false, ai: true }), "Translate text: AI");
-	assert.equal(chargeDescription("Render a template", { machine: true, ai: false }, 91.2), "Render a template: machine, 1 min 32 s");
+	assert.equal(chargeDescription("write_social_copy", { machine: true, ai: true }), "Write a caption: machine and AI");
+	assert.equal(chargeDescription("translate", { machine: false, ai: true }), "Translate text: AI");
+	assert.equal(chargeDescription("render_template", { machine: true, ai: false }, 91.2), "Render a template: machine, 1 min 32 s");
+	assert.equal(chargeDescription(RUN_ACTION, { machine: false, ai: false }), "Workflow run");
 });
 
 test("on a site with a name of its own the choices and the refusals say that name, and nothing else changes in them", async () => {

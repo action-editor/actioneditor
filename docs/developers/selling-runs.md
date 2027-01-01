@@ -14,6 +14,8 @@ A **run** is one piece of work that a site does on its own machines, with its ow
 
 A site sells nothing until its owner sets prices in `/admin` → Paid workflow runs. A run in the other ways costs what it costs in HighLevel, or a price of its own.
 
+The owner can also give the run of a workflow itself a price (`workflowPaidRunMicros`), however many steps are in it. In HighLevel that is a second charge beside those of the steps, also for steps on somebody's own machines and keys (`integrations/highlevel-workflows/run-fee.ts`). An order in another way is one run, and pays that price once within its one amount.
+
 ## Functions and types
 
 ```ts
@@ -40,6 +42,8 @@ export function wayPrice(way: string, run: PricedStep, site: { ways: WayPrices |
 
 HighLevel's price for a render, a transcript or a narration can also be one by the minute (`MinutePrice` in `lib/site/workflow-paid.ts`): of the video or audio that was made, or of the recording. What such a run costs is known only when it has ended. HighLevel is told the price then, but a way that is paid before the run cannot use one, so `wayPrice` answers null for "the same as HighLevel's" there, and the run needs a price of its own.
 
+`RUN_ACTION` and `runFee` in `lib/site/workflow-price-table.ts` are for the price of a workflow run itself: the name its charge has in `paid_runs`, and what HighLevel charges for it, on which meter, or null.
+
 ### Whose machine and whose AI
 
 Captions, clip ideas and translations are written by the site's own open models on its machine, and cost what that machine costs. The site's owner can give each of them to an AI account instead: `workflowPaidAiSteps`, the `aiSteps` above. `stepParts` in `lib/site/workflow-price-table.ts` says what a run is made of then.
@@ -55,6 +59,7 @@ A price is not enough: a payment has to be possible, this site's AI or machine f
 export function waySale(way: string, database: () => SupabaseClient, fresh?: boolean): Promise<{
 	ready: boolean;                                                       // a payment can be taken
 	runs: Partial<Record<PricedStep, { micros: number | null; not: NotSold | null }>>;
+	feeMicros: number;                                                    // what each order costs once beside its units, or 0
 	state: PaidWayState | null;                                           // the way's runs of the last 24 hours
 }>
 ```
@@ -65,7 +70,7 @@ export function waySale(way: string, database: () => SupabaseClient, fresh?: boo
 
 Every paid run of every way is a row of one table, `paid_runs`: the way, who pays, the run, what was paid, what it asked the site's AI, and how its payment ended. What the AI may be asked for one run is counted there, so it has the same limit whoever pays, and `/admin` lists them all together.
 
-HighLevel's rows have rules of their own (an agency's switch and monthly limit, charges that are sent again): `integrations/highlevel-workflows/paid-store.ts` and `integrations/highlevel-workflows/settle.ts`. Every other way uses `lib/site/paid-runs.ts`:
+HighLevel's rows have rules of their own (an agency's switch and monthly limit, charges that are sent again): `integrations/highlevel-workflows/paid-store.ts` and `integrations/highlevel-workflows/settle.ts`. The charge for a workflow run itself is a row there too, with neither a machine nor an AI. In the other ways it is a part of the run's own row: `PaidRunHold.feeMicros`, kept in `fee_micros`. Every other way uses `lib/site/paid-runs.ts`:
 
 ```ts
 export function paidRunOf(supabase, way: string, payment: string): Promise<{ id: string; standing: "going" | "paid" | "unknown" | "over"; error: string | null } | null>
@@ -107,7 +112,7 @@ After that it can be sold in another way too, as above.
 2. The integration's payment method in `ALL_PAYMENT_METHODS` of `lib/payments/methods.ts`. `configured` tells whether a payment can be taken. `sells` answers null when no plan of the site can be bought with it. Every method has a button in `components/checkout-methods.tsx`, which is not shown when it sells no plan.
 3. Its entry in `PAID_WAYS`, with `shop`.
 4. The code that takes the payment, in the integration's folder. In this order:
-   - `waySale` says whether the run can be sold right now and for how much. Tell the buyer when it cannot, before a payment is asked for.
+   - `waySale` says whether the run can be sold right now and for how much: the price of a unit times its units, and `feeMicros` once. Tell the buyer when it cannot, before a payment is asked for.
    - Name the payment by something that stays the same when it is sent again, and ask `paidRunOf` whether it was used. If it was, say what became of it, and run nothing.
    - Check the payment.
    - `holdPaidRun` writes the run down with that name and what is paid. Start the run only when it answers null.
@@ -123,7 +128,7 @@ After that it can be sold in another way too, as above.
 ## Keep in step
 
 - `lib/site/workflow-price-table.ts` (the runs) and `lib/site/workflow-paid.ts` (HighLevel's prices).
-- The limits in SQL (`hold_paid_run`, `paid_way_state` in `supabase/migrations/`) and what the tests play in their place (`test/helpers/paid-runs-db.ts`).
+- The limits in SQL (`hold_paid_run`, `hold_paid_order`, `paid_way_state` in `supabase/migrations/`) and what the tests play in their place (`test/helpers/paid-runs-db.ts`).
 - `integrations/agentcash/README.md` and `docs/AGENTCASH_API.md`.
 - The names of the runs in `src/screens/admin-paid-prices.tsx`.
 - The accounts that make the runs: `lib/site/paid-accounts.ts` and `src/screens/admin-paid-accounts.tsx`.
@@ -138,6 +143,6 @@ Do not write a price, or a way's id, at a place that sells or shows runs. Read t
 
 ## Tests
 
-`test/agentcash-runs.test.ts` (x402, with the real payment library and a played payment service; it also adds a made-up run to the list), `test/admin-paid-workflows.test.ts` (the prices and the list in `/admin`), `test/highlevel-workflow-paid.test.ts` (HighLevel's charges), `test/sold-translation.test.ts` (a sold translation on the site's own machine), `test/sql/run.sh` (the limits, on a real Postgres).
+`test/agentcash-runs.test.ts` (x402, with the real payment library and a played payment service; it also adds a made-up run to the list), `test/admin-paid-workflows.test.ts` (the prices and the list in `/admin`), `test/highlevel-workflow-paid.test.ts` (HighLevel's charges), `test/highlevel-workflow-run-fee.test.ts` (what a workflow run itself costs), `test/sold-translation.test.ts` (a sold translation on the site's own machine), `test/sql/run.sh` (the limits, on a real Postgres).
 
 Some tests hold a whole list, and fail until the new entry is in it: `test/payment-methods.test.ts` (the payment methods), `test/highlevel-workflows.test.ts` and `test/highlevel-workflow-texts.test.ts` (the steps of HighLevel's workflows). In `test/admin-paid-workflows.test.ts` add the step to `STEP_ACTIONS`, so that its prices are checked too.

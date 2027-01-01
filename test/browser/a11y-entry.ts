@@ -240,10 +240,12 @@ const PAID_CHARGE: PaidChargeView = {
 	locationName: "North Dental",
 	action: "render_template",
 	actionName: "Render a template",
+	wholeRun: false,
 	machine: true,
 	ai: false,
 	micros: 100_000,
 	units: 1,
+	feeMicros: 0,
 	minuteMicros: null,
 	seconds: null,
 	status: "charged",
@@ -258,13 +260,15 @@ const PAID_CHARGE: PaidChargeView = {
  * /admin → Paid workflow runs: something missing, two machine accounts at one provider and two AI keys, put in an
  * order with limits and one switched off, translations sold over x402 for another price with no payment set up yet
  * (and, which a site has at another time, too many runs that brought nothing in), a charge that can be cancelled, one
- * that can be tried again, an x402 run, and one whose payment is not known.
+ * that can be tried again, an x402 run, one whose payment is not known, and two of workflow runs themselves.
  */
 const PAID_ADMIN: PaidAdminView = {
 	on: true,
 	meter: { id: "meter-1234567", minMicros: 10_000, maxMicros: 100_000 },
 	meters: { render: { id: "meter-7654321", minMicros: 10_000, maxMicros: 1_000_000 } },
 	prices: { render: { minute: 100_000, least: 50_000, most: 2_000_000 }, copyMachine: 60_000, copyAi: 140_000, clipsMachine: 100_000, translateMachine: 20_000 },
+	runMicros: 10_000,
+	runMeter: { id: "meter-2222222", minMicros: 10_000, maxMicros: 100_000 },
 	aiSteps: ["copy"],
 	ways: { x402: { translate: 35_000 } },
 	shops: [
@@ -274,6 +278,7 @@ const PAID_ADMIN: PaidAdminView = {
 			needs: ["EVM_PAYEE_ADDRESS", "CDP_API_KEY_ID", "CDP_API_KEY_SECRET"],
 			ordersUrl: "https://harness.test/llms.txt",
 			runs: { translate: { micros: 35_000, not: "payment" } },
+			feeMicros: 10_000,
 			state: { lost: 21, going: 0, paid: 1, closed: true, since: "2026-12-29T10:00:00.000Z", until: "2026-12-30T10:00:00.000Z" },
 		},
 	],
@@ -298,8 +303,10 @@ const PAID_ADMIN: PaidAdminView = {
 		PAID_CHARGE,
 		{ ...PAID_CHARGE, id: "55555555-5555-4555-8555-555555555555", micros: 160_000, minuteMicros: 100_000, seconds: 92.4 },
 		{ ...PAID_CHARGE, id: "22222222-2222-4222-8222-222222222222", locationName: null, status: "owed", error: "The wallet is empty.", chargeId: null, nextTryAt: "2026-12-30T10:00:00.000Z" },
-		{ ...PAID_CHARGE, id: "33333333-3333-4333-8333-333333333333", way: "x402", payer: "0x3333333333333333333333333333333333333333", companyId: null, locationId: null, locationName: null, action: "translate", actionName: "Translate text", machine: false, ai: true, micros: 70_000, units: 2, chargeId: "0xabc", jobId: null },
+		{ ...PAID_CHARGE, id: "33333333-3333-4333-8333-333333333333", way: "x402", payer: "0x3333333333333333333333333333333333333333", companyId: null, locationId: null, locationName: null, action: "translate", actionName: "Translate text", machine: false, ai: true, micros: 80_000, units: 2, feeMicros: 10_000, chargeId: "0xabc", jobId: null },
 		{ ...PAID_CHARGE, id: "44444444-4444-4444-8444-444444444444", way: "x402", payer: "0x4444444444444444444444444444444444444444", companyId: null, locationId: null, locationName: null, action: "translate", actionName: "Translate text", machine: false, ai: true, micros: 35_000, status: "sending", error: "The payment service did not say whether the payment was made.", chargeId: null, jobId: null },
+		{ ...PAID_CHARGE, id: "66666666-6666-4666-8666-666666666666", action: "workflow_run", actionName: "Workflow run", wholeRun: true, machine: false, micros: 10_000, jobId: null },
+		{ ...PAID_CHARGE, id: "77777777-7777-4777-8777-777777777777", action: "workflow_run", actionName: "Workflow run", wholeRun: true, machine: false, micros: 10_000, status: "owed", error: "The wallet is empty.", chargeId: null, jobId: null, nextTryAt: "2026-12-30T10:00:00.000Z" },
 	],
 };
 const nothing = async () => undefined;

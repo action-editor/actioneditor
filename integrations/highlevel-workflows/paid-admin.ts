@@ -17,11 +17,11 @@ import { openPaidWay, settlePaidRun } from "@/lib/site/paid-runs";
 import { HIGHLEVEL_WAY, OTHER_WAYS, type WayPrices } from "@/lib/site/paid-ways";
 import { currentSiteSettings, saveSiteSettings, siteSettings } from "@/lib/site/settings";
 import type { WorkflowMeter, WorkflowPrices } from "@/lib/site/workflow-paid";
-import { type AiSteps, pricesInUse, wholeRunPrice, type WorkflowMeters, workflowRunPrices } from "@/lib/site/workflow-price-table";
+import { type AiSteps, pricesInUse, RUN_ACTION, wholeRunPrice, type WorkflowMeters, workflowRunPrices } from "@/lib/site/workflow-price-table";
 import { type BackendView, HOUSE_SCOPE, houseRefs, houseScope, listScopeModels, loadHouse, loadHouseViews, setHouseModel } from "./backend-store";
 import { type BackendProvider, isBackendProvider, KEY_ID_RE } from "./backends";
-import { actionDef, LANGUAGE_CHOICES } from "./catalog";
-import { anyPaidOffer, houseHasMachines, houseOf } from "./paid";
+import { LANGUAGE_CHOICES } from "./catalog";
+import { anyPaidOffer, chargedFor, houseHasMachines, houseOf } from "./paid";
 import { type ListedRun, listPaidRuns, type PaidAccountLoad, paidAccountLoad } from "./paid-store";
 import { poolMaxUsdPerDay, resizePool } from "./pool";
 import { type WaySale, waySale } from "./sale";
@@ -47,11 +47,15 @@ export interface PaidChargeView {
 	action: string;
 	/** The step's name, as HighLevel's workflow builder shows it. */
 	actionName: string;
+	/** It is the charge for a whole workflow run itself, and of no step. */
+	wholeRun: boolean;
 	machine: boolean;
 	ai: boolean;
-	/** The whole run: the price of a unit times its units. By the minute it is the most it can cost, until it has ended. */
+	/** Everything: the price of a unit times its units, and `feeMicros`. By the minute it is the most it can cost, until it has ended. */
 	micros: number;
 	units: number;
+	/** What of it is for the run itself, in a way that takes one payment for everything. */
+	feeMicros: number;
 	/** The price of a minute, and how long what it made is, once that is known; null for a run with one price. */
 	minuteMicros: number | null;
 	seconds: number | null;
@@ -70,6 +74,9 @@ export interface PaidAdminView {
 	meter: WorkflowMeter | null;
 	meters: WorkflowMeters | null;
 	prices: WorkflowPrices | null;
+	/** What a workflow run itself costs, whatever its steps run on, and the meter of its own for that. */
+	runMicros: number | null;
+	runMeter: WorkflowMeter | null;
 	/** The steps that an AI account writes. This site's own models write the others. */
 	aiSteps: AiSteps;
 	/** What is sold in the other ways, and for how much. */
@@ -97,7 +104,7 @@ export interface PaidAdminView {
 	/** The most a run can cost at these prices: for a translation, into every language there is. */
 	dearestMicros: number;
 	missing: PaidMissing[];
-	/** Newest first. */
+	/** Newest first. Those for a workflow run itself are among them. */
 	charges: PaidChargeView[];
 }
 
@@ -115,7 +122,8 @@ export async function loadPaidAdmin(supabase: SupabaseClient, request: { url: st
 	// A database older than paid runs may be older than the connections too, and it is the first thing to put right.
 	const house = await (rows ? loadHouseViews(supabase) : loadHouseViews(supabase).catch(() => []));
 	const load = rows ? await paidAccountLoad(supabase) : new Map<string, PaidAccountLoad>();
-	const { workflowPaid, workflowPaidAccounts, workflowPaidMeter, workflowPaidMeters, workflowPaidPrices, workflowPaidAiSteps, workflowPaidUnpaidMicros, workflowPaidWays } = siteSettings();
+	const { workflowPaid, workflowPaidAccounts, workflowPaidMeter, workflowPaidMeters, workflowPaidPrices, workflowPaidRunMicros, workflowPaidRunMeter, workflowPaidAiSteps, workflowPaidUnpaidMicros, workflowPaidWays } =
+		siteSettings();
 	const appId = ghlAppId();
 	const configured = !!process.env.GHL_WORKFLOW_ACTION_SECRET;
 	const priced = anyPaidOffer(workflowPaidPrices, workflowPaidAiSteps);
@@ -140,6 +148,8 @@ export async function loadPaidAdmin(supabase: SupabaseClient, request: { url: st
 		meter: workflowPaidMeter,
 		meters: workflowPaidMeters,
 		prices: workflowPaidPrices,
+		runMicros: workflowPaidRunMicros,
+		runMeter: workflowPaidRunMeter,
 		aiSteps: workflowPaidAiSteps,
 		ways: workflowPaidWays,
 		shops: OTHER_WAYS.map((way, n) => ({
@@ -179,11 +189,13 @@ async function chargeViews(supabase: SupabaseClient, rows: readonly ListedRun[])
 		locationId: r.location_id,
 		locationName: names.get(r.location_id ?? "") ?? null,
 		action: r.action,
-		actionName: actionDef(r.action)?.name ?? r.action,
+		actionName: chargedFor(r.action),
+		wholeRun: r.action === RUN_ACTION,
 		machine: r.machine,
 		ai: r.ai,
-		micros: Number(r.unit_micros) * r.units,
+		micros: Number(r.unit_micros) * r.units + Number(r.fee_micros),
 		units: r.units,
+		feeMicros: Number(r.fee_micros),
 		minuteMicros: r.minute_micros == null ? null : Number(r.minute_micros),
 		seconds: r.seconds == null ? null : Number(r.seconds),
 		status: r.status,

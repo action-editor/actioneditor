@@ -27,8 +27,11 @@ export interface RunRoute<Order = unknown> {
 	path: string;
 	/** For the API's description (openapi.json). */
 	description: string;
-	/** For the guidance agents read (llms.txt), after "POST <address> ": what to send, what comes back, and what it costs. `price` is one unit's, "$0.02 USDC". */
-	guidance(price: string): string;
+	/**
+	 * For the guidance agents read (llms.txt), after "POST <address> ": what to send, what comes back, and what it costs.
+	 * `price` is one unit's, "$0.02 USDC", and `once` what each order costs beside its units, or null.
+	 */
+	guidance(price: string, once: string | null): string;
 	order: z.ZodType<Order>;
 	/** The least that can be ordered. A request without a body, which is how directories look a price up, is quoted for this. */
 	least: Order;
@@ -79,9 +82,9 @@ const Translate = z
 const translate: RunRoute<TranslateOrder> = {
 	run: "translate",
 	path: "runs/translate",
-	description: `Translate a text from and into any of ${LANGUAGE_CHOICES.map((c) => `${c.label} (${c.value})`).join(", ")}. Priced for each language. One order takes ${characters} characters in all: those of the text times the languages. All languages are answered together, or none is. The answer can take up to four minutes.`,
-	guidance: (price) =>
-		`{ text, languages: ["es", "fr"], source? } translates a text into ${languages.join(", ")}, for ${price} a language. Its characters times the languages may be ${characters} at most. Wait up to five minutes for the answer`,
+	description: `Translate a text from and into any of ${LANGUAGE_CHOICES.map((c) => `${c.label} (${c.value})`).join(", ")}. Priced for each language; a site may add a little for each order. One order takes ${characters} characters in all: those of the text times the languages. All languages are answered together, or none is. The answer can take up to four minutes.`,
+	guidance: (price, once) =>
+		`{ text, languages: ["es", "fr"], source? } translates a text into ${languages.join(", ")}, for ${price} a language${once ? ` and ${once} for the order` : ""}. Its characters times the languages may be ${characters} at most. Wait up to five minutes for the answer`,
 	order: Translate,
 	least: { text: "Hello", languages: [languages[1]], source: languages[0] },
 	units: (order) => toMake(order).length,
