@@ -12,6 +12,7 @@
 		"allowJs": true,
 		"isolatedModules": true,
 		"paths": {
+			"@/lib/storage/own-file-read": ["./src/own-file-read.d.ts"],
 			"@/*": ["../*"]
 		},
 		"types": ["node"],
