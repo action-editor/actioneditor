@@ -3,7 +3,7 @@
  * values as fallbacks, keep {{KEY}} bindings.
  */
 
-import { applyRowValuesToMerge } from "./merge-keys";
+import { applyRowToEdit } from "@/lib/clip/merge";
 import { lineageFromRow, type TemplateLineage } from "./lineage";
 import { type MergeRow } from "./merge-data";
 import {
@@ -36,7 +36,7 @@ export function applyForkFallbacks(
 	values: Record<string, string>,
 ): Record<string, unknown> {
 	const next = structuredClone(edit);
-	applyRowValuesToMerge(next as never, values);
+	applyRowToEdit(next as never, values);
 	return next;
 }
 

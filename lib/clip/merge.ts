@@ -21,7 +21,7 @@
  * what mixed copy (`Hi {{ FIRST_NAME }}`) and MCP-authored templates rely on.
  */
 
-import { normalizeMergeKey } from "../bulk-generate/merge-keys";
+import { applyRowValuesToMerge, hasMergeToken, mergeToken, normalizeMergeKey } from "../bulk-generate/merge-keys";
 
 /** Property carried on the ShotStack clip (not the asset). */
 export const MERGE_CLIP_META_KEY = "openreelMerge";
@@ -62,4 +62,39 @@ export function withClipMergeKey<T extends ClipLike>(
 		[MERGE_CLIP_META_KEY]: { key: norm },
 		...(clipId ? { id: clipId } : {}),
 	};
+}
+
+type EditLike = Parameters<typeof applyRowValuesToMerge>[0];
+
+/**
+ * Puts a row's values into an edit: for the video of that row, or for the row's own template.
+ *
+ * A clip is bound in one of two shapes. A save in the editor writes the token into its text or `src`. The composer
+ * (lib/template/components/build-edit.ts) leaves the words or the file there and sets the marker alone, and the merge
+ * list on its own reaches no such clip: every video of a table came out with the template's own words until somebody had
+ * opened the template and saved it. So a field that the row fills gets its token here, as that save writes it. One that
+ * the row leaves empty keeps what the clip shows.
+ */
+export function applyRowToEdit(
+	edit: EditLike,
+	rowValues: Record<string, string> | null | undefined,
+): ReturnType<typeof applyRowValuesToMerge> {
+	const filled = new Map<string, string>();
+	for (const [key, value] of Object.entries(rowValues ?? {})) {
+		const text = typeof value === "string" ? value.trim() : "";
+		if (text) filled.set(normalizeMergeKey(key), text);
+	}
+	const tracks = (edit as { timeline?: { tracks?: Array<{ clips?: ClipLike[] } | null> } }).timeline?.tracks ?? [];
+	for (const clip of tracks.flatMap((track) => track?.clips ?? [])) {
+		const key = readClipMergeKey(clip);
+		const value = key ? filled.get(key) : undefined;
+		const asset = clip?.asset as Record<string, unknown> | null | undefined;
+		if (!key || value === undefined || !asset) continue;
+		// A caption's words are read as they stand, without looking for a token.
+		if (asset.type === "caption" || asset.type === "rich-caption") asset.text = value;
+		else if (asset.type === "video" || asset.type === "image" || asset.type === "audio") {
+			if (!hasMergeToken(asset.src)) asset.src = mergeToken(key);
+		} else if (typeof asset.text === "string" && !hasMergeToken(asset.text)) asset.text = mergeToken(key);
+	}
+	return applyRowValuesToMerge(edit, rowValues);
 }

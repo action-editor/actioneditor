@@ -11,7 +11,12 @@ import {
 	runMergeGenerate,
 	type GenerateLikedClip,
 } from "../lib/bulk-generate/run-merge";
-import { readClipMergeKey, withClipMergeKey } from "../lib/clip/merge";
+import { applyRowToEdit, readClipMergeKey, withClipMergeKey } from "../lib/clip/merge";
+import { applyForkFallbacks } from "../lib/bulk-generate/fork-row";
+import { mergeFallback } from "../lib/bulk-generate/merge-keys";
+import { compiledToEdit } from "../lib/template/components/build-edit";
+import { compileScenes } from "../lib/template/components/recipes";
+import { shotstackToOpenReel } from "../lib/template/converter";
 import { normalizeMergeData } from "../lib/bulk-generate/merge-data";
 import { readCaptionMeta, writeCaptionMeta } from "../lib/caption/srt";
 import { readClipTiming, withClipTiming } from "../lib/clip/timing";
@@ -979,6 +984,103 @@ test("generate POSTs kind instance and loads a row fork", async () => {
 	} finally {
 		restore();
 	}
+});
+
+/* ── a template of building blocks nobody has opened ─────────────── */
+
+/** A deck as the composer stores it: words and files on the clips, and their field beside them as a marker alone. */
+function composedDeck() {
+	const { scenes } = compileScenes(
+		[
+			{ kind: "title", values: { TITLE: "The template's title", SUBTITLE: "The template's line" } },
+			{ kind: "full_bleed", values: { TITLE: "Its picture", MEDIA: "https://cdn.test/authored.png" } },
+			{ kind: "footage_title", values: { TITLE: "Its footage", CLIP_SRC: "https://cdn.test/talk.mp4" }, sourceIn: 12 },
+		] as never,
+		"9:16",
+	);
+	return compiledToEdit(scenes, "9:16") as never;
+}
+
+/** What the editor shows of an edit, by field: the words of a title, the file of a picture or video. */
+function shownByField(edit: unknown): Record<string, string> {
+	const log = console.log;
+	console.log = () => {}; // The converter logs every clip.
+	try {
+		const project = shotstackToOpenReel(edit as never, { projectName: "t", projectId: "t" }) as any;
+		const files = new Map(project.mediaLibrary.items.map((item: any) => [item.id, item.originalUrl]));
+		const out: Record<string, string> = {};
+		for (const text of Object.values(project._shotstack.textClipData) as any[]) out[text.mergeKey] = text.text;
+		for (const clip of project.timeline.tracks.flatMap((t: any) => t.clips)) if (clip.mergeKey) out[clip.mergeKey] = String(files.get(clip.mediaId));
+		return out;
+	} finally {
+		console.log = log;
+	}
+}
+
+test("each row's words and files reach a template of building blocks that nobody has opened", async () => {
+	const { created, restore } = stubFetch({ t916: composedDeck() });
+	try {
+		const result = await runMergeGenerate({
+			context: CONTEXT,
+			templatesByRatio: { "9:16": "t916" },
+			ratios: [RATIOS[0]],
+			mergeData: normalizeMergeData({
+				rows: [
+					{ id: "a", values: { S1_TITLE: "First", S1_SUBTITLE: " ", S2_MEDIA: "https://cdn.test/row-a.png", S3_CLIP_SRC: "https://cdn.test/row-a.mp4" } },
+					{ id: "b", values: { S1_TITLE: "Second", S1_SUBTITLE: "Its own line" } },
+				],
+			}),
+			baseName: "Camp",
+			measureDuration: async () => 30,
+		});
+		assert.deepEqual(result.errors, []);
+		const [a, b] = created.map((c) => shownByField(c.edit));
+		assert.equal(a.S1_TITLE, "First");
+		assert.equal(a.S1_SUBTITLE, "The template's line", "an empty cell keeps the template's words");
+		assert.equal(a.S2_MEDIA, "https://cdn.test/row-a.png");
+		assert.equal(a.S3_CLIP_SRC, "https://cdn.test/row-a.mp4");
+		assert.equal(a.S2_TITLE, "Its picture", "a field that is no column");
+		assert.equal(b.S1_TITLE, "Second");
+		assert.equal(b.S1_SUBTITLE, "Its own line");
+		assert.equal(b.S2_MEDIA, "https://cdn.test/authored.png");
+		assert.equal(b.S3_CLIP_SRC, "https://cdn.test/talk.mp4");
+		const footage = (n: number) => (created[n].edit as any).timeline.tracks.flatMap((t: any) => t.clips).find((c: any) => c.asset.type === "video").asset;
+		assert.equal(footage(0).trim, undefined, "the row's own file plays from its start");
+		assert.equal(footage(1).trim, 12, "the template's footage from where it was cut");
+		for (const { edit } of created) {
+			const names = (edit.merge as Array<{ find: string }>).map((m) => m.find);
+			assert.deepEqual(names, [...new Set(names)]);
+			assert.ok(names.every((name) => /^S\d_[A-Z_]+$/.test(name)), `one entry a field: ${names}`);
+		}
+	} finally {
+		restore();
+	}
+});
+
+test("a row's own template of such a deck opens with the row's words, and the deck itself stays as it was", () => {
+	const deck = composedDeck();
+	const before = structuredClone(deck);
+	const fork = applyForkFallbacks(deck, { s1_title: "The row's title" });
+	assert.equal(shownByField(fork).S1_TITLE, "The row's title");
+	assert.equal(shownByField(fork).S2_TITLE, "Its picture");
+	assert.equal(mergeFallback(fork as never, "S1_TITLE"), "The row's title");
+	assert.equal(mergeFallback(deck, "S1_TITLE"), "The template's title", "its name is written with braces there");
+	assert.deepEqual(deck, before);
+});
+
+test("a caption takes the row's words as they are, and words that already hold a field are left alone", () => {
+	const caption = withClipMergeKey({ start: 0, length: 5, asset: { type: "caption", text: "authored" } }, "S1_CAPTIONS");
+	const mixed = withClipMergeKey({ start: 0, length: 5, asset: { type: "text", text: "Hi {{ NAME }}" } }, "NAME");
+	const unbound = { start: 0, length: 5, asset: { type: "text", text: "Static" } };
+	const empty = withClipMergeKey({ start: 0, length: 5, asset: { type: "image" } }, "S1_MEDIA");
+	const kept = withClipMergeKey({ start: 0, length: 5, asset: { type: "text", text: "Kept" } }, "S2_TITLE");
+	const edit = { timeline: { tracks: [{ clips: [caption, mixed, unbound, empty, kept] }] } };
+	applyRowToEdit(edit, { S1_CAPTIONS: "Said in the row", NAME: "Ada", S1_MEDIA: "https://cdn.test/a.png", S2_TITLE: "  " });
+	assert.deepEqual(
+		edit.timeline.tracks[0].clips.map((c) => (c.asset as { text?: string; src?: string }).text ?? (c.asset as { src?: string }).src),
+		["Said in the row", "Hi {{ NAME }}", "Static", "{{ S1_MEDIA }}", "Kept"],
+		"the last one's cell is empty, and nothing here says what its field shows by default",
+	);
 });
 
 test("the generate path never calls the slide combiner", () => {
