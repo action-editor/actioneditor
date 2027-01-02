@@ -719,9 +719,9 @@ export async function handleActionCall(
 	choice.ownModels = theirs.includes("writing") && !theirKey && !parts?.machine;
 	const picked = pickBackends(theirs, rows, deps.runnable, choice);
 	const mixed = parts ? partsRefusal(needs.kinds, parts, call.data.aiKey) : null;
-	if (needs.notYet || mixed || "refusal" in picked) {
-		// "Not in this build" first, then what the step mixes: connecting a backend would not make either run.
-		return end("limit_reached", needs.notYet ?? mixed ?? (picked as { refusal: string }).refusal);
+	if (mixed || "refusal" in picked) {
+		// What the step mixes first: connecting a backend would not make that run.
+		return end("limit_reached", mixed ?? (picked as { refusal: string }).refusal);
 	}
 	// Last before the work: everything a paid run needs, and its price put aside.
 	let paidRun: PaidRun | null = null;

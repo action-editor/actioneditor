@@ -9,6 +9,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { resultRefOf } from "@/lib/mcp/job-results";
 import { readJobFollowingRetries, runsAgainSoon } from "@/lib/mcp/retry-chain";
+import { videosOfRun } from "@/lib/pipeline/agent/render-tools";
 import { list, readClipIdeas, readFileUrl, spokenUrl, translationsOf } from "./logic";
 
 /** `jobId` is the job that does the work now: a failed one may have been run again under a new id. */
@@ -111,6 +112,8 @@ export function worthCharging(action: string, result: unknown): { ok: true } | {
 			return list(r.written).length > 0 ? good : nothing("The AI wrote no caption.");
 		case "render_template":
 			return readFileUrl(r) ? good : nothing("The render gave no file.");
+		case "generate_pipeline_videos":
+			return videosOfRun(r).length > 0 ? good : nothing("The run made no video.");
 		case "narrate":
 			return spokenUrl(r) ? good : nothing("The voice gave no audio file.");
 		case "translate":

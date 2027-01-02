@@ -16,6 +16,7 @@
 	"withSiteAi": "{price} com a IA de {site}",
 	"minuteNote": "Um preço por minuto vale para o tempo em que a máquina trabalha em uma execução: cada segundo conta, o total é arredondado para o centavo acima, e esperar por uma máquina é grátis. Uma execução longa não é interrompida por isso. Ela custa mais, até o maior preço indicado, e pode durar até um dia.",
 	"upTo": {
+		"pipeline": "Todos os vídeos de uma execução juntos, até 8 horas de trabalho",
 		"transcribe": "Uma gravação de até 2 horas",
 		"voice": "Até 400 caracteres",
 		"clips": "Até 10 ideias",

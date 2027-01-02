@@ -311,7 +311,8 @@ test("the offer is what has a price; AI for captions and ideas only with a machi
 	assert.deepEqual(paidOffer("write_social_copy", { copyAi: 1, copyMachine: 1 }, ACCOUNT), { machine: true, ai: true });
 	assert.deepEqual(paidOffer("translate", { translateAi: 1 }, ACCOUNT), { machine: false, ai: true });
 	assert.deepEqual(paidOffer("run_saved_call", PRICES, ACCOUNT), { machine: false, ai: false });
-	assert.deepEqual(paidOffer("generate_pipeline_videos", PRICES, ACCOUNT), { machine: false, ai: false });
+	assert.deepEqual(paidOffer("generate_pipeline_videos", PRICES, ACCOUNT), { machine: false, ai: false }, "a render's price is not one of a whole run of them");
+	assert.deepEqual(paidOffer("generate_pipeline_videos", { pipeline: 1 }, ACCOUNT), { machine: true, ai: false });
 	const none = { machine: false, ai: false, kinds: [], both: [], own: [] };
 	assert.deepEqual(anyPaidOffer(null, ACCOUNT), none);
 	assert.deepEqual(anyPaidOffer({ translateAi: 1 }, ACCOUNT), { ...none, ai: true, kinds: ["writing"] });
@@ -1358,6 +1359,9 @@ test("a run is charged only for something useful", () => {
 	for (const written of [[], undefined]) assert.deepEqual(worthCharging("write_social_copy", { ok: true, socialMeta: copy, groundedIn: "transcript", written }), { ok: false, why: "The AI wrote no caption.", ran: true });
 	assert.deepEqual(worthCharging("render_template", { url: "https://f/a.mp4" }), ok);
 	assert.equal(worthCharging("render_template", {}).ok, false);
+	const video = { title: "Row 1", queueItemId: "q1", videoUrl: "https://f/a.mp4" };
+	assert.deepEqual(worthCharging("generate_pipeline_videos", { ok: true, count: 1, videos: [video], errors: ["Row 2: no clip"] }), ok, "one video is enough");
+	for (const videos of [undefined, []]) assert.deepEqual(worthCharging("generate_pipeline_videos", { ok: true, videos }), { ok: false, why: "The run made no video.", ran: true });
 	assert.deepEqual(worthCharging("narrate", { samples: [{ previewUrl: "https://f/a.wav" }] }), ok);
 	assert.equal(worthCharging("narrate", { samples: [] }).ok, false);
 	assert.deepEqual(worthCharging("translate", { results: [{ language: "es", text: "Hola" }] }), ok);
@@ -1484,6 +1488,32 @@ test("a run priced by the minute: the most it can cost is put aside, and what th
 	assert.deepEqual(await whole(1_200), { run: ["charged", 2_000_000, 1_200], sent: [[2, 1, "Render a template: machine, 20 min"]] });
 	assert.deepEqual(await whole(20_000), { run: ["charged", 2_000_000, 20_000], sent: [[2, 1, "Render a template: machine, 333 min 20 s"]] }, "never more than the most");
 	assert.deepEqual(await whole(null), { run: ["charged", 50_000, null], sent: [[0.05, 1, "Render a template: machine"]] }, "its time is not known");
+});
+
+test("a pipeline's run: one job and one charge for all its videos, by the minute of the machine's work on them or for the whole run", async () => {
+	const DATA = { pipelineId: "p1", count: "3", runOn: "paid" };
+	const videos = [1, 2, 3].map((n) => ({ title: `Row ${n}`, queueItemId: `q${n}`, videoUrl: `https://f/${n}.mp4` }));
+	/** One run from its step to its charge. */
+	const whole = async (pipeline: WorkflowPrices["pipeline"], result: Row) => {
+		settings({ workflowPaidPrices: { ...PRICES, pipeline } });
+		const db = world({ mcp_jobs: [job({ tool: "generate_run", status: "queued", started_at: null })] });
+		const { answer, calls } = await step(db, "generate_pipeline_videos", DATA);
+		assert.equal(answer.branchId, "done", String(answer.reason));
+		assert.deepEqual(calls.map((c) => [c.tool, c.args.pipelineId, c.args.toRow, isHouseMachineId(workflowMachineOf(c.args, "u1") ?? "")]), [["generate_run", "p1", 3, true]]);
+		assert.deepEqual(charges(db).map((c) => [c.units, c.machine, c.ai]), [[1, true, false]]);
+		Object.assign(db.tables.mcp_jobs[0], { status: "done", result, ...took(1_500) });
+		const hl = highLevel();
+		await settler(db, hl).run();
+		return [charges(db)[0].status, charges(db)[0].error, ...hl.of("POST").map((p) => [p.body?.price, p.body?.units, p.body?.description])];
+	};
+	assert.deepEqual(await whole(BY_MINUTE, { videos, errors: [] }), ["charged", null, [2, 1, "Generate videos in a pipeline: machine, 25 min"]]);
+	assert.deepEqual(await whole({ ...BY_MINUTE, minute: 20_000 }, { videos: videos.slice(0, 1), errors: ["Row 2: no clip"] }), ["charged", null, [0.5, 1, "Generate videos in a pipeline: machine, 25 min"]]);
+	assert.deepEqual(await whole(150_000, { videos, errors: [] }), ["charged", null, [0.15, 1, "Generate videos in a pipeline: machine"]]);
+	assert.deepEqual(await whole(BY_MINUTE, { videos: [], errors: [] }), ["released", "The run made no video."]);
+	// Without a price of its own it is not sold, whatever a render costs.
+	settings();
+	const { answer, calls } = await step(world(), "generate_pipeline_videos", DATA);
+	assert.deepEqual([answer.branchId, calls.length], ["limit_reached", 0]);
 });
 
 test("a translation by the minute: one charge for the time of all its languages, not one for each", async () => {

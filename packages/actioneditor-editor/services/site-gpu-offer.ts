@@ -6,6 +6,7 @@
  */
 
 import { useEffect, useState } from "react";
+import { isWorkflowMachineId } from "@/lib/fleet/workflow-stamp";
 import { parseSiteCloudOffers, parseSiteGpuOffer, type SiteCloudLane, type SiteCloudOffers, type SiteGpuOffer } from "@/lib/site/site-gpu";
 
 const SITE_MANIFEST_PATH = "/.well-known/action-editor";
@@ -89,8 +90,14 @@ export function siteGpuForMe(): Promise<boolean> {
 	return siteCloudForMe("comfy");
 }
 
-/** {@link siteGpuForMe} for one lane: whether work that failed here may be offered, or sent to, the site's cloud. */
+/** This page is on a machine that runs only the steps of HighLevel workflows (worker-boot.tsx says which machine it is). */
+function onWorkflowMachine(): boolean {
+	return typeof window !== "undefined" && isWorkflowMachineId((window as unknown as { __workerInstanceId?: string }).__workerInstanceId);
+}
+
+/** {@link siteGpuForMe} for one lane: whether work that failed here may be offered, or sent to, the site's cloud. Never a workflow's: it runs where its step says. */
 export async function siteCloudForMe(lane: SiteCloudLane): Promise<boolean> {
+	if (onWorkflowMachine()) return false;
 	try {
 		const offer = (await loadSiteCloudOffers())[lane];
 		if (offer !== "entitled") return offer === "everyone";

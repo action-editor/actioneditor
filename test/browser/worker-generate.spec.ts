@@ -3,6 +3,7 @@ import { expect, type Page, test } from "@playwright/test";
 import { build, type Plugin } from "esbuild";
 import { parseMergeTableWrite, writeMergeTable } from "../../lib/bulk-generate/table-write";
 import { type BulkGenerateConfig, normalizeBulkGenerate } from "../../lib/bulk-generate/types";
+import { HF_STUDIO_RUNTIME_URL } from "../../lib/compute/hf-studio";
 import { addSpecBundle, gotoHarness, HARNESS_ORIGIN, type SpecBundle, specBundle, specBundleOutput, specResolve } from "./harness";
 
 /**
@@ -72,6 +73,8 @@ interface Site {
 	others?: Record<string, { name: string; settings: Site["settings"] }>;
 	/** How often the pipelines were read. */
 	reads?: number;
+	/** What was sent to have a cloned voice made on Hugging Face's cards. They have no minutes left here. */
+	studio?: Array<Record<string, unknown>>;
 }
 
 const TEMPLATE = {
@@ -146,6 +149,11 @@ async function openPage(page: Page, site: Site, { empty = false } = {}): Promise
 		if (url.pathname === "/api/pipeline-queue" && method === "POST") {
 			site.queued.push(request.postDataJSON() as Record<string, unknown>);
 			return json({ item: { id: `queue-${site.queued.length}` } });
+		}
+		if (url.pathname.startsWith("/api/cloned-voices/")) return json({ voice: { referenceAudioUrl: `${HARNESS_ORIGIN}/ana.wav` } });
+		if (url.pathname === "/api/compute/huggingface/studio") {
+			(site.studio ??= []).push(request.postDataJSON() as Record<string, unknown>);
+			return json({ error: "No graphics-card minutes are left." }, 409);
 		}
 		return json({ error: "not here" }, 404);
 	});
@@ -296,6 +304,53 @@ test("a run whose videos all fail is a failed run, and one that made some is not
 	expect(some.result).toMatchObject({ ok: true, jobs: 2, count: 1 });
 	expect(some.result?.errors as string[]).toHaveLength(1);
 	expect(site.queued).toHaveLength(1);
+});
+
+test("a HighLevel workflow's run makes no video with a silent slide, and asks the studio for a cloned voice where its machine has no graphics card", async ({ page }) => {
+	const site = newSite();
+	Object.assign(site.settings.bulkGenerate.groups?.[0] ?? {}, { componentScenes: [{ kind: "title", values: { TITLE: "Hello", AI_VOICEOVER: "Hello from the slide." }, duration: 5 }] });
+	await openPage(page, site);
+	// No voice of this device loads here.
+	await page.route(`${HARNESS_ORIGIN}/cfs-web/**`, (route) => route.fulfill({ status: 404, body: "" }));
+	// A second of silence: the recording that the cloned voice is made from.
+	const wav = Buffer.alloc(44 + 24_000 * 2);
+	wav.write("RIFF", 0);
+	wav.writeUInt32LE(wav.length - 8, 4);
+	wav.write("WAVEfmt ", 8);
+	for (const [at, value] of [[16, 16], [24, 24_000], [28, 48_000], [40, wav.length - 44]]) wav.writeUInt32LE(value, at);
+	for (const [at, value] of [[20, 1], [22, 1], [32, 2], [34, 16]]) wav.writeUInt16LE(value, at);
+	wav.write("data", 36);
+	await page.route(`${HARNESS_ORIGIN}/ana.wav`, (route) => route.fulfill({ status: 200, contentType: "audio/wav", body: wav }));
+	await page.route(HF_STUDIO_RUNTIME_URL, (route) => route.fulfill({ json: { stage: "RUNNING" }, headers: { "access-control-allow-origin": "*" } }));
+	const CLONE = "clone:0b9b1a2e-0000-4000-8000-000000000000";
+	const on = (instance: string) => ({ __workflowMachine: { instance, signed: "by our server" } });
+
+	// A person's own: they see and hear it in To review.
+	expect((await call(page, "generate_run", { mode: "all" })).result).toMatchObject({ ok: true, count: 1 });
+	// The step's next one may post it, and nobody has heard it.
+	const rented = await call(page, "generate_run", { mode: "all", ...on("wf-clore-c-co1-editor") });
+	expect(rented.error).toMatch(/^No video was made\. .*The voice did not load/);
+	expect(site.studio).toBeUndefined();
+	const space = on("wf-hfspace-c-co1");
+	const cloned = await call(page, "generate_run", { mode: "all", voiceId: CLONE, ...space });
+	expect(cloned.error).toMatch(/^No video was made\. .*The voice of slide 1 could not be made: .*No graphics-card minutes are left/);
+	expect(site.studio?.[0]).toMatchObject({ workflow: space.__workflowMachine });
+	expect(site.queued).toHaveLength(1);
+});
+
+test("a HighLevel workflow's run leaves out a video whose picture cannot be loaded, and names it; a person's own makes it, as they see it", async ({ page }) => {
+	const site = newSite();
+	await openPage(page, site);
+	await page.evaluate(() => {
+		(window as unknown as { __noPicture: string[] }).__noPicture = ["made-1", "made-3"];
+	});
+	const step = await call(page, "generate_videos_from_csv", { csv: "HEADLINE,TITLE\nFor Ana,Ana\nFor Ben,Ben", __workflowMachine: { instance: "wf-clore-c-co1-editor", signed: "by our server" } });
+	expect(step.result).toMatchObject({ ok: true, jobs: 2, count: 1 });
+	expect(step.result?.errors).toEqual([expect.stringMatching(/Ana .*1 picture\(s\) could not be loaded \(none\.png\)/)]);
+	expect(site.queued).toHaveLength(1);
+
+	const own = await call(page, "generate_run", { mode: "all" });
+	expect(own.result).toMatchObject({ ok: true, count: 2, errors: [] });
 });
 
 test("a video nobody queued asks the site to start its text and check; a queued run's do not, as its job's end starts them", async ({ page }) => {

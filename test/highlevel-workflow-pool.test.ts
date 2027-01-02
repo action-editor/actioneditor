@@ -27,6 +27,7 @@ import {
 	workflowPoolId,
 } from "../lib/fleet/workflow-stamp";
 import type { PaidAccounts } from "../lib/site/paid-accounts";
+import type { WorkflowPrices } from "../lib/site/workflow-paid";
 import { fakeTables } from "./helpers/fake-tables";
 import { paidRun, playPaidRuns } from "./helpers/paid-runs-db";
 import { isLike } from "./helpers/workflow-db";
@@ -913,7 +914,7 @@ test("this site's own pool keeps no machine ready while paid runs are switched o
 	const { runWorkflowPools } = await import("../integrations/highlevel-workflows/pool");
 	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot, siteSettingsLoaded } = await import("../lib/site/settings");
 	const OURS = workflowPoolId("clore", "editor", "company", WORKFLOW_HOUSE);
-	const paidRuns = (on: boolean) => setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: on });
+	const paidRuns = (on: boolean) => setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: on, workflowPaidPrices: { render: 20_000 } });
 	/** What one pass does for this site's pool and an agency's, each with "Keep ready" 1. */
 	const pass = async (tables: { worker_instances?: Record<string, unknown>[]; mcp_jobs?: Record<string, unknown>[] } = {}) => {
 		const did: string[] = [];
@@ -951,7 +952,7 @@ test("an account of this site's own that its owner switched off keeps no machine
 	const [OURS, OURS_2] = [WORKFLOW_HOUSE, further].map((id) => workflowPoolId("clore", "editor", "company", id));
 	/** Whose pools one pass keeps, each with "Keep ready" 1 and one machine up, or none. */
 	const pass = async (off: string[], up: string[]) => {
-		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: true, workflowPaidAccounts: { rules: Object.fromEntries(off.map((ref) => [ref, { off: true as const }])) } });
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: true, workflowPaidPrices: { render: 20_000 }, workflowPaidAccounts: { rules: Object.fromEntries(off.map((ref) => [ref, { off: true as const }])) } });
 		const did: string[] = [];
 		const second = { ...(await sealedBackend("clore", { keep: "1", max: "2" }, WORKFLOW_HOUSE)), key_id: KEY, secret_sealed: seal("ghl-workflow-backends", `company:${further}:clore`, "clore-key") };
 		const db = fakeDb({
@@ -977,9 +978,11 @@ test("an account of this site's own at which no run can start keeps no machine r
 	const { SITE_SETTING_DEFAULTS, setSiteSettingsSnapshot } = await import("../lib/site/settings");
 	const OURS = workflowPoolId("clore", "editor", "company", WORKFLOW_HOUSE);
 	const ran = Array.from({ length: 3 }, (_, n) => paidRun({ id: `ran-${n}`, action: "render_template", status: "charged", machine_on: "clore", unit_micros: 100_000 }));
+	const sold = ["render", "transcribe", "voice", "copyMachine", "clipsMachine", "translateMachine"] as const;
+	const prices: WorkflowPrices = Object.fromEntries(sold.map((job) => [job, 20_000]));
 	/** What one pass does for this site's pool and an agency's, each with "Keep ready" 1: with a machine up in both, and with none. */
-	const pass = async (saved: PaidAccounts | null, over: { up?: boolean; jobs?: Record<string, unknown>[]; unread?: string } = {}) => {
-		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: true, workflowPaidAccounts: saved });
+	const pass = async (saved: PaidAccounts | null, over: { up?: boolean; jobs?: Record<string, unknown>[]; unread?: string; prices?: WorkflowPrices } = {}) => {
+		setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS, workflowPaid: true, workflowPaidAccounts: saved, workflowPaidPrices: over.prices ?? prices });
 		const did: string[] = [];
 		const connected = async (company: string) => ({ ...(await sealedBackend("clore", { keep: "1", max: "2" }, company)), key_id: "" });
 		const db = fakeTables({
@@ -998,12 +1001,13 @@ test("an account of this site's own at which no run can start keeps no machine r
 		return did.sort();
 	};
 	const both = [`rented ${POOL}`, `rented ${OURS}`].sort();
-	const elsewhere = Object.fromEntries((["render", "transcribe", "voice", "copyMachine", "clipsMachine", "translateMachine"] as const).map((job) => [job, ["huggingface"]]));
+	const elsewhere = Object.fromEntries(sold.map((job) => [job, ["huggingface"]]));
 	for (const [why, saved] of [["it had as many runs this month as it may", { rules: { clore: { runs: 3 } } }], ["every job keeps to other accounts", { jobs: elsewhere }]] as const) {
 		assert.deepEqual([await pass(saved as PaidAccounts), await pass(saved as PaidAccounts, { up: true })], [[`rented ${POOL}`], [`cancelled ${OURS}-a`]], why);
 		assert.deepEqual(await pass(saved as PaidAccounts, { jobs: [stepJob("waits", OURS)] }), both, `${why}: one for a step that waits there`);
 	}
 	assert.deepEqual([await pass({ rules: { clore: { runs: 4 } } }), await pass({ jobs: { render: ["huggingface"] } }), await pass(null)], [both, both, both], "a run can start there");
+	assert.deepEqual(await pass({ jobs: elsewhere }, { prices: { ...prices, pipeline: 20_000 } }), both, "a job that got a price, and keeps to no other account, can start there");
 	assert.deepEqual(await pass({ rules: { clore: { runs: 3 } } }, { unread: "paid_account_load" }), both, "while it is not known how many it had, nothing changes");
 });
 

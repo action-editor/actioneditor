@@ -350,6 +350,21 @@ test("tool outcomes read as done, running, limit or failed", () => {
 	);
 	assert.deepEqual(actionOutput("narrate", { audioUrl: "a.mp3" }, {}), { audioUrl: "a.mp3" });
 	assert.deepEqual(actionOutput("narrate", { ok: true, samples: [], errors: ["no voice"] }, {}), { audioUrl: "" });
+	// A pipeline's run, as generate_run answers it: every video it made, and what went wrong with the others.
+	const video = (n: number) => ({ title: `Row ${n}`, templateId: "t1", ratioId: "9:16", queueItemId: `q${n}`, videoUrl: `https://cdn/${n}.mp4` });
+	const made = { ok: true, mode: "merge", jobs: 3, count: 2, videos: [video(1), video(3)], errors: ["Row 2: The voice of slide 1 could not be made: no minutes left"], nextStep: {} };
+	assert.deepEqual(actionOutput("generate_pipeline_videos", made, {}), {
+		status: "done",
+		count: 2,
+		videoId: "q1",
+		videoUrl: "https://cdn/1.mp4",
+		videoIds: ["q1", "q3"],
+		problems: "Row 2: The voice of slide 1 could not be made: no minutes left",
+	});
+	const many = { videos: [{ ...video(1), queueItemId: undefined }], errors: Array.from({ length: 40 }, (_, i) => `Row ${i}`) };
+	const cut = actionOutput("generate_pipeline_videos", many, {});
+	assert.deepEqual([cut.count, cut.videoId, cut.videoUrl, cut.videoIds], [1, "", "https://cdn/1.mp4", []], "a video without a place in the queue has its file all the same");
+	assert.equal(String(cut.problems).split("\n").length, 10);
 	assert.deepEqual(actionOutput("write_social_copy", { social_meta: { general: { title: "T", description: "D", hashtags: ["#a", "#b"] } } }, { videoId: "q" }), {
 		videoId: "q",
 		title: "T",
@@ -1008,30 +1023,19 @@ test("actions: voice and renders are queued for the scope's Hugging Face Space w
 	await handleActionCall("narrate", call({ text: "Hello", voiceId: clone }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn });
 	assert.deepEqual([seen.length, seen[0]?.tool, seen[0]?.args?.voiceId, workflowMachineOf(seen[0]?.args, "u-paid")], [1, "ai_preview_voice", clone, "wf-hfspace-c-co1"]);
 
-	// A pipeline run starts jobs of its own that would not follow the Space: not available yet, nothing runs.
+	// All the videos of a pipeline's run are one job, on that machine: it needs nothing else connected.
+	const { verifyWorkflowSave } = await import("../lib/fleet/workflow-stamp");
 	seen.length = 0;
-	const out = (await handleActionCall("generate_pipeline_videos", call({ pipelineId: "p1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn })).body as Record<string, unknown>;
-	assert.equal(out.branchId, "limit_reached");
-	assert.equal(seen.length, 0);
-
-	// Even with every kind runnable (AI images and video on the Space too, writing on a key), still held back.
-	const everything = {
-		...OWN,
-		backends: async () => [
-			{ scope: "company" as const, provider: "huggingface" as const, status: "ok" as const },
-			{ scope: "company" as const, provider: "anthropic" as const, status: "ok" as const },
-		],
-		runnable: new Set(["huggingface:voice", "huggingface:render", "huggingface:media", "anthropic:writing"]),
-	};
-	const held = (await handleActionCall("generate_pipeline_videos", call({ pipelineId: "p1" }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...everything })).body as Record<string, unknown>;
-	assert.equal(held.branchId, "limit_reached");
-	assert.match(String(held.error ?? held.message ?? JSON.stringify(held)), /pipelines and videos made from clips or a CSV are not available yet/);
-	assert.equal(seen.length, 0);
+	const run = (await handleActionCall("generate_pipeline_videos", call({ pipelineId: "p1", count: 2 }), { supabase: fakeSupabase({}).supabase, invoke, locations, ...hfOwn })).body as Record<string, unknown>;
+	assert.deepEqual([run.branchId, run.jobId], ["done", "job9"]);
+	assert.deepEqual([seen.length, seen[0]?.tool, workflowMachineOf(seen[0]?.args, "u-paid")], [1, "generate_run", "wf-hfspace-c-co1"]);
+	assert.deepEqual(["pipelineId", "mode", "fromRow", "toRow"].map((key) => seen[0]?.args?.[key]), ["p1", "range", 1, 2]);
+	assert.equal(verifyWorkflowSave(seen[0]?.args?.__workflowSave, "u-paid")?.location, "loc1", "its files go where the workflow keeps them");
 });
 
 test("a saved call run from a workflow carries the stamps of its own tool's kinds", async () => {
 	const { performAction } = await import("../integrations/highlevel-workflows/actions");
-	const { toolKinds } = await import("../integrations/highlevel-workflows/backends");
+	const { actionNeeds, toolKinds } = await import("../integrations/highlevel-workflows/backends");
 	const { workflowMachineOf } = await import("../lib/fleet/workflow-stamp");
 	const seen: Array<{ tool: string; args?: Record<string, unknown> }> = [];
 	const invoke = (async (_u: string, body: { tool: string; args?: Record<string, unknown> }) => {
@@ -1046,6 +1050,9 @@ test("a saved call run from a workflow carries the stamps of its own tool's kind
 	});
 	assert.equal(seen[0].tool, "scheduled_call");
 	assert.equal(workflowMachineOf(seen[0].args, "u-paid"), "wf-hfspace-c-co1", "the saved AI image goes to the Space");
+	// A saved call that makes a pipeline's videos is one job too. The tool that makes one video out of clips is not.
+	for (const tool of ["generate_run", "generate_videos_from_clips", "generate_videos_from_csv"]) assert.deepEqual(actionNeeds("run_saved_call", {}, tool), { kinds: ["render"] }, tool);
+	assert.deepEqual(actionNeeds("run_saved_call", {}, "video_from_clips"), { kinds: [], refused: "A saved call to video_from_clips cannot run from a workflow yet." });
 	// AI media a workflow can run: the ones the Space's page sends to the studio. The rest are not yet.
 	assert.deepEqual(toolKinds("editor_compose_image"), ["media"]);
 	assert.equal(toolKinds("editor_ai_image"), null);
@@ -1299,12 +1306,18 @@ test("actions: post a video approves and posts it, never through publish (no QC 
 	assert.equal((failed.body as { branchId: string }).branchId, "failed");
 });
 
-test("actions: a pipeline run says it is not available yet even with nothing connected", async () => {
+test("actions: a pipeline run with nothing connected says what to connect, as a render does, and runs nothing", async () => {
 	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
 	const none = async () => [];
-	const out = await handleActionCall("generate_pipeline_videos", call({ pipelineId: "p1" }), { supabase: fakeSupabase({}).supabase, locations, backends: none });
-	assert.equal((out.body as { branchId: string }).branchId, "limit_reached");
-	assert.match((out.body as { reason: string }).reason, /not available/);
+	const invoke = (async () => assert.fail("nothing runs")) as never;
+	const reasons = [];
+	for (const [key, data] of [["render_template", { templateId: "t1" }], ["generate_pipeline_videos", { pipelineId: "p1" }]] as const) {
+		const out = (await handleActionCall(key, call(data), { supabase: fakeSupabase({}).supabase, locations, invoke, backends: none })).body as { branchId: string; reason: string };
+		assert.equal(out.branchId, "limit_reached", key);
+		reasons.push(out.reason);
+	}
+	assert.match(reasons[0], /^This needs a backend for .+\. Connect one under Workflows in /);
+	assert.equal(reasons[1], reasons[0]);
 });
 
 test("resume: a refused location token is followed by the agency's, and other answers are not", async () => {

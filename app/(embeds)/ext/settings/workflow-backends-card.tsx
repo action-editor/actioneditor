@@ -148,7 +148,7 @@ export function WorkflowBackendsCard({
 					<p style={muted}>{t("autoNote")}</p>
 					<p style={muted}>{t("writingNeeds")}</p>
 					<p style={muted}>{t("noWorkActions")}</p>
-					<p style={muted}>{t("comingSoon")}</p>
+					<p style={muted}>{t("machineWork")}</p>
 				</div>
 			)}
 

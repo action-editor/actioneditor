@@ -115,6 +115,7 @@ import {
 } from "@/lib/bulk-generate/merge-data";
 import { readTableFromUrl } from "../services/merge-table-url";
 import { clipsNotLiked, NothingToRenderError, nothingMadeMessage } from "@/lib/bulk-generate/empty-run";
+import { hasWorkflowMachineArg, namesWorkflowSpace, WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
 import {
 	addMergeImport,
 	assertCanAddImportRows,
@@ -1787,6 +1788,9 @@ export const BulkGenerateSection: React.FC<{
 			scoped(args);
 			// The in-page AI calls this too, with no job behind it.
 			const queued = relayJobRuns(isPipelineRenderTool);
+			// A HighLevel workflow's: its next step takes the videos unseen and unheard, and its Space has no graphics card for a cloned voice.
+			const unseen = hasWorkflowMachineArg(args);
+			const speakClone = namesWorkflowSpace(args) ? (await import("../services/studio-voice")).studioCloneSpeaker(args[WORKFLOW_MACHINE_ARG]) : undefined;
 			const stored = await syncRef.current();
 			// What went wrong beside the videos themselves; joins errors[] in the answer.
 			const notes: string[] = [];
@@ -1925,6 +1929,8 @@ export const BulkGenerateSection: React.FC<{
 						typeof args.voiceId === "string" && args.voiceId.trim()
 							? args.voiceId.trim()
 							: undefined,
+					voice: unseen ? { required: true, speakClone } : undefined,
+					requirePictures: unseen,
 					...(importIds?.length ? { importIds } : {}),
 					...(stored ? { stored } : {}),
 					queued,

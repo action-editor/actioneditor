@@ -14,6 +14,7 @@ import { syncDomainOnJobEnd } from "@/lib/mcp/job-domain-sync";
 import { McpToolError } from "@/lib/mcp/types";
 import { hasWorkflowStamp, withoutWorkflowStamps } from "@/lib/mcp/workflow-args";
 import { WORKFLOW_MACHINE_ARG } from "@/lib/fleet/workflow-stamp";
+import { workflowMachineOfRequest } from "@/lib/auth/workflow-machine-session";
 import { WORKFLOW_KEY_ARG } from "@/lib/llm/own-keys/job-tools";
 
 const LOCAL_DROP_ERROR = "Stopped in the local browser";
@@ -24,8 +25,9 @@ const LOCAL_DROP_ERROR = "Stopped in the local browser";
  * cloud machine continues from the chunks already saved.
  *
  * Never a HighLevel workflow's: a tab's own job takes none of its stamps
- * (lib/mcp/workflow-args.ts), and a job that has one runs on the machine it was
- * queued for, so no action here changes it.
+ * (lib/mcp/workflow-args.ts), a job that has one runs on the machine it was
+ * queued for, so no action here changes it, and such a machine's page hands
+ * nothing on: what it hears belongs to the step it is on.
  */
 
 async function getInternalUser() {
@@ -36,6 +38,9 @@ async function getInternalUser() {
 export async function POST(request: AppRequest) {
 	const userId = await getInternalUser();
 	if (!userId) return Response.json({ error: "Unauthorized" }, { status: 401 });
+	if (workflowMachineOfRequest(request)) {
+		return Response.json({ error: "This machine runs HighLevel workflow steps only: what it cannot transcribe goes to no other machine." }, { status: 403 });
+	}
 
 	let body: {
 		action?: string;

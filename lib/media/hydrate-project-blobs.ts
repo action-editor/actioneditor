@@ -55,6 +55,16 @@ export interface HydrateProjectMediaOptions {
 	requireVideoBlobs?: boolean;
 }
 
+/** Whether the export can draw it: it decodes a picture the same way (video-engine). */
+async function drawable(picture: Blob): Promise<boolean> {
+	try {
+		(await createImageBitmap(picture)).close();
+		return true;
+	} catch {
+		return false;
+	}
+}
+
 function isAvMediaType(type: unknown): boolean {
 	const t = String(type || "").toLowerCase();
 	return t === "video" || t === "audio" || t.includes("video");
@@ -268,6 +278,28 @@ export async function hydrateProjectMediaBlobs(
 	}
 
 	return { fetched: toFetch.length - failed, failed };
+}
+
+/**
+ * Throws when a picture on the timeline did not arrive, or is none the export can draw: a dead link often
+ * answers with a web page, and an SVG is not decoded. The export leaves such a picture out without a word.
+ * For a video that nobody looks at before it is used.
+ */
+export async function requirePictures(): Promise<void> {
+	const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
+	const { timeline, mediaLibrary } = useProjectStore.getState().project;
+	const shown = new Set(timeline.tracks.flatMap((t) => (t.hidden ? [] : t.clips.map((c) => c.mediaId))));
+	const lost: string[] = [];
+	for (const item of mediaLibrary.items) {
+		// Without an address it is a field that was left empty; with a data: one it is part of the template.
+		if (item.type !== "image" || !shown.has(item.id) || !item.originalUrl || item.originalUrl.startsWith("data:")) continue;
+		// A luma matte counts as a picture, and may be a video.
+		if (item.blob?.type.startsWith("video/")) continue;
+		if (!item.blob || !(await drawable(item.blob))) lost.push(item.name || item.id);
+	}
+	if (lost.length > 0) {
+		throw new Error(`Cannot export: ${lost.length} picture(s) could not be loaded (${lost.join(", ")}). Check that each address opens a PNG, JPG, WebP or GIF picture.`);
+	}
 }
 
 /** How long opening a template waits on one small (image/audio) download. */

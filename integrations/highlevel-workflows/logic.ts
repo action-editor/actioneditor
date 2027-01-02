@@ -8,6 +8,7 @@
 
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DEFAULT_TALKING_VOICE_ID } from "@/lib/avatar/voice";
+import { videosOfRun } from "@/lib/pipeline/agent/render-tools";
 import { type CopyLayer, readCopy, resolveCopy, toTagList } from "@/lib/posting/copy";
 import { normalizePlatform } from "@/lib/posting/types";
 import { siteName } from "@/lib/site/name";
@@ -728,6 +729,9 @@ export function translationsOf(result: unknown): Array<{ language: string; text:
 	return given.map((r: { language?: unknown; text?: unknown } | null) => ({ language: text(r?.language), text: text(r?.text) })).filter((r) => r.language && r.text);
 }
 
+/** The most lines a step gives of what went wrong in a pipeline's run that made other videos. */
+const RUN_PROBLEMS_MAX = 10;
+
 /** What a tool's result answers on a step, by action. */
 export function actionOutput(key: string, result: unknown, data: Record<string, unknown>): Record<string, unknown> {
 	const r = (result && typeof result === "object" ? result : {}) as Record<string, unknown>;
@@ -735,8 +739,17 @@ export function actionOutput(key: string, result: unknown, data: Record<string, 
 		case "render_template":
 			return { status: "done", fileUrl: readFileUrl(r) };
 		case "generate_pipeline_videos": {
-			const ids = [r.queueItemIds, r.videoIds].find(Array.isArray) as unknown[] | undefined;
-			return { status: "done", videoIds: (ids ?? []).map(String) };
+			const videos = videosOfRun(r);
+			// The first one by itself: a later step takes one video.
+			const { queueItemId = "", videoUrl = "" } = videos[0] ?? {};
+			return {
+				status: "done",
+				count: videos.length,
+				videoId: queueItemId,
+				videoUrl,
+				videoIds: videos.flatMap((v) => (v.queueItemId ? [v.queueItemId] : [])),
+				problems: list(r.errors).slice(0, RUN_PROBLEMS_MAX).join("\n"),
+			};
 		}
 		case "review_video":
 			return { videoId: text(data.videoId), status: text(data.decision).toLowerCase().startsWith("rej") ? "rejected" : "approved" };

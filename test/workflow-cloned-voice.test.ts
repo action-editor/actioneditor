@@ -83,12 +83,15 @@ function world(accounts: Row[], on: string, minutes: Record<string, number>, los
 	setSiteSettingsSnapshot({ ...SITE_SETTING_DEFAULTS });
 	const db = fakeTables({ ghl_workflow_backends: accounts });
 	const seen: Seen = { calls: [], uploads: [], removed: [], said: [], saved: [] };
-	/** The answers to read, by session. The one job goes: got ready, made on a card, done. */
+	/** The answers to read, by session. A job goes: got ready, made on a card, done. One is open at a time. */
 	const answers = new Map<string, unknown>();
 	let step = 0;
 	const studio = (fn: string, who: string): Row => {
 		const job = { job: "voice_job", done: false, paused: false, files: [] as string[] };
-		if (fn === "start") return { ...job, status: "Started." };
+		if (fn === "start") {
+			step = 0;
+			return { ...job, status: "Started." };
+		}
 		if (fn === "stop") return { ...job, done: true, stopped: true, status: "Stopped." };
 		if (step === 1 && !(minutes[who] > 0)) return { ...job, paused: true, status: "No minutes left." };
 		if (step === 1) minutes[who]--;
@@ -229,6 +232,49 @@ test("the step's own tool has a cloned voice made there for a workflow's Space a
 	// What a workflow's log shows of a step that failed: the reason, without the voice's id.
 	world([agency()], AGENCY, {});
 	await assert.rejects(step(stampFor(AGENCY)), /^Error: The voice could not be made\. The Hugging Face account of these HighLevel workflows has no graphics-card minutes left for now\. They come back over the day; a PRO account has more\.$/);
+});
+
+test("the slides of a pipeline's run are spoken there too, and one that cannot be spoken fails its video instead of staying silent", async () => {
+	const { narrateCatalogDeck } = await import("../lib/video-template/generate-video-template");
+	const { DEFAULT_VIDEO_TEMPLATE_SETTINGS } = await import("../lib/video-template/types");
+	const { useEngineStore } = await import("../packages/actioneditor-editor/stores/engine-store");
+	const { useProjectStore } = await import("../packages/actioneditor-editor/stores/project-store");
+	const { studioCloneSpeaker } = await import("../packages/actioneditor-editor/services/studio-voice");
+	useEngineStore.setState({ initialized: true });
+	const before = useProjectStore.getState();
+	/** Speaks a deck of two slides, five seconds each: where the voice lies on the timeline then, in seconds. */
+	const deck = async (voice: Parameters<typeof narrateCatalogDeck>[7]) => {
+		const { project } = before;
+		useProjectStore.setState({
+			project: { ...project, timeline: { ...project.timeline, tracks: [] }, mediaLibrary: { ...project.mediaLibrary, items: [] } },
+			// Only what reads a real file is played: these sounds are silence.
+			importMedia: async (file) => {
+				const now = useProjectStore.getState().project;
+				const item = { id: `sound-${now.mediaLibrary.items.length + 1}`, name: file.name, type: "audio", blob: file, metadata: { duration: 3 } } as never;
+				useProjectStore.setState({ project: { ...now, mediaLibrary: { ...now.mediaLibrary, items: [...now.mediaLibrary.items, item] } } });
+				return { success: true, actionId: (item as { id: string }).id };
+			},
+		});
+		const slides = ["The first slide.", "The second slide."].map((narration) => ({ kind: "content" as const, heading: "", body: "", narration }));
+		await inPage(() => narrateCatalogDeck(slides, [5, 5], { ...DEFAULT_VIDEO_TEMPLATE_SETTINGS, captionsEnabled: false, voiceId: CLONE }, () => {}, undefined, undefined, undefined, voice));
+		return useProjectStore.getState().project.timeline.tracks.map((track) => track.clips.map((clip) => [clip.startTime, clip.duration]));
+	};
+	const inStep = { required: true, speakClone: studioCloneSpeaker(stampFor(AGENCY).__workflowMachine) };
+	try {
+		const { seen } = world([agency()], AGENCY, { agency: 2 });
+		const spoken = await deck(inStep);
+		assert.deepEqual(seen.calls.filter(({ fn }) => fn === "start").map(({ who, data }) => [who, (data[1] as { text: string[] }).text]), [["agency", ["The first slide."]], ["agency", ["The second slide."]]]);
+		assert.deepEqual(spoken.map((clips) => clips.length), [2]);
+		assert.deepEqual(spoken[0].map(([, seconds]) => seconds), [3, 3]);
+		// The minutes last for one slide: the run says which one has no voice, and why.
+		world([agency()], AGENCY, { agency: 1 });
+		await assert.rejects(deck(inStep), /^Error: The voice of slide 2 could not be made: The Hugging Face account of these HighLevel workflows has no graphics-card minutes left for now\./);
+		// A person's own run keeps the video with a silent slide, as they see it in To review.
+		world([agency()], AGENCY, { agency: 1 });
+		assert.deepEqual((await deck({ ...inStep, required: false })).map((clips) => clips.length), [1]);
+	} finally {
+		useProjectStore.setState({ project: before.project, importMedia: before.importMedia });
+	}
 });
 
 test("an agency's own Space without minutes: the step says so, and nobody else's are used", async () => {

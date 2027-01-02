@@ -107,8 +107,9 @@ const TOOL_KINDS: Readonly<Record<WorkKind, readonly string[]>> = {
 		"template_render_gif",
 		"template_render_audio",
 		"source_transcribe",
+		// A pipeline's run, however many videos it makes, is one job in one page (BulkGenerateSection.tsx runRelay): it
+		// speaks, renders and transcribes them there, one after the other, and puts no other job in the queue.
 		"generate_run",
-		"video_from_clips",
 		"generate_videos_from_clips",
 		"generate_videos_from_csv",
 		"editor_export_video",
@@ -121,14 +122,6 @@ const TOOL_KINDS: Readonly<Record<WorkKind, readonly string[]>> = {
 };
 
 /**
- * Tools that start many jobs of their own (a pipeline run, videos from clips or a
- * CSV): renders, writing and AI media, none of which would carry the step's
- * backend. They need every kind, and stay refused until those inner jobs follow
- * the step's backend too (W2: never our machines).
- */
-const FAN_OUT_TOOLS: ReadonlySet<string> = new Set(["generate_run", "video_from_clips", "generate_videos_from_clips", "generate_videos_from_csv"]);
-
-/**
  * Writing that runs whole in an editor page (many prompts over minutes, each answered by the scope's
  * AI key, or by the open model on that machine): the page is on the scope's own editor machine, the one
  * its renders use. Never one of this site's boxes, so these need a machine with a key too. A Hugging Face
@@ -139,7 +132,6 @@ const WRITING_IN_A_PAGE: ReadonlySet<string> = new Set(["generate_social_meta", 
 /** The kinds a tool needs: [] for no heavy work, null for a tool a workflow cannot run yet. */
 export function toolKinds(tool: string): WorkKind[] | null {
 	if (NO_WORK_TOOLS.has(tool)) return [];
-	if (FAN_OUT_TOOLS.has(tool)) return ["render", "writing", "media"];
 	if (WRITING_IN_A_PAGE.has(tool)) return ["writing", "render"];
 	for (const kind of WORK_KINDS) if (TOOL_KINDS[kind].includes(tool)) return [kind];
 	return null;
@@ -150,12 +142,7 @@ export interface ActionNeeds {
 	kinds: WorkKind[];
 	/** Set when the action cannot run from a workflow at all; the reason says why. */
 	refused?: string;
-	/** Set when the action will run from a workflow but not in this build: Limit reached, nothing runs. */
-	notYet?: string;
 }
-
-const FAN_OUT_NOT_YET =
-	"Workflow runs on your backend for pipelines and videos made from clips or a CSV are not available yet: they start jobs of their own that would not follow your backend. Nothing was run.";
 
 /**
  * The kinds of work an action needs. `savedTool` is the tool of the saved call
@@ -177,16 +164,14 @@ export function actionNeeds(key: string, data: Record<string, unknown>, savedToo
 		case "narrate":
 			return { kinds: ["voice"] };
 		case "render_template":
-			return { kinds: ["render"] };
 		case "generate_pipeline_videos":
-			return { kinds: toolKinds("generate_run") ?? ["render"], notYet: FAN_OUT_NOT_YET };
+			return { kinds: ["render"] };
 		case "add_source":
 			return { kinds: wantsTranscript(data) ? ["render"] : [] };
 		case "run_saved_call": {
 			if (!savedTool) return { kinds: [] };
 			const kinds = toolKinds(savedTool);
-			if (!kinds) return { kinds: [], refused: `A saved call to ${savedTool} cannot run from a workflow yet.` };
-			return FAN_OUT_TOOLS.has(savedTool) ? { kinds, notYet: FAN_OUT_NOT_YET } : { kinds };
+			return kinds ? { kinds } : { kinds: [], refused: `A saved call to ${savedTool} cannot run from a workflow yet.` };
 		}
 		default:
 			return { kinds: [] };

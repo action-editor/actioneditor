@@ -364,6 +364,34 @@ test("a page's finish is written though the row cannot be read, unless the job i
 	assert.deepEqual([...(await finish(0, over, TAB)), writes], [200, "done", over.result, false, 0]);
 });
 
+test("a pipeline's run that ends is followed by the text and the check of its videos, a workflow step's by no job of its own", async () => {
+	const { PATCH: fromPage } = await import("../app/api/mcp/jobs/route");
+	const { PATCH: fromMachine } = await import("../app/api/worker/jobs/route");
+	const videoUrl = "https://files.test/1.mp4";
+	/** The tools of the jobs there are besides the run, once its page or its machine's program has said that it is done. */
+	const after = async (who: "page" | "machine", on: string, args: DbRow) => {
+		const tables: Record<string, DbRow[]> = {
+			mcp_jobs: [job({ tool: "generate_run", status: "running", instance_id: on, claimed_by: on, started_at: at, args: { pipelineId: "p1", mode: "all", ...args } })],
+			pipeline_configs: [{ id: "p1", user_id: BOB, generation_settings: {} }],
+			pipeline_queue: [{ id: "q1", user_id: BOB, pipeline_id: "p1", status: "reviewing", trimmed_video_url: videoUrl }],
+			worker_instances: [{ ...ON, instance_id: on, dedicated_user_id: null, control_token: "its-token" }],
+		};
+		restDatabase(tables);
+		const body = { jobId: JOB, status: "done", result: { videos: [{ title: "Row 1", queueItemId: "q1", videoUrl }], errors: [] } };
+		const answer =
+			who === "page"
+				? await callRoute(fromPage, "/api/mcp/jobs", { ...pageOn(on), method: "PATCH", body })
+				: await callRoute(fromMachine, `/api/worker/jobs?instanceId=${on}`, { method: "PATCH", headers: { authorization: "Bearer its-token" }, body: { ...body, instance_id: on, claimed_by: on } });
+		await Promise.all(afterReply.splice(0));
+		assert.deepEqual([answer.status, tables.mcp_jobs[0].status], [200, "done"], `${who} ${JSON.stringify(answer.json)}`);
+		return tables.mcp_jobs.slice(1).map((made) => made.tool);
+	};
+	for (const who of ["page", "machine"] as const) {
+		assert.deepEqual(await after(who, "clore-42", {}), ["generate_social_meta", "queue_qc_render"], who);
+		assert.deepEqual(await after(who, MACHINE, STAMPS), [], who);
+	}
+});
+
 test("the owner can still cancel a workflow step's job, and its machine hears it", async () => {
 	const { DELETE } = await import("../app/api/mcp/jobs/[jobId]/route");
 	const { PATCH } = await import("../app/api/mcp/jobs/route");
@@ -427,6 +455,19 @@ test("a transcription handed to a tab takes no stamp, and a workflow step's is n
 	assert.equal((tables.mcp_jobs[0].progress as DbRow).chunksDone, 1);
 	assert.equal((await send({ action: "finish", jobId: JOB })).status, 200);
 	assert.equal(tables.mcp_jobs[0].status, "done");
+
+	// A page on such a machine hands nothing on, its own or anybody's: what it hears belongs to the step it is on.
+	for (const body of [{ action: "start", tool: "source_transcribe", args: file }, { action: "release", jobId: JOB, afterFailure: true }]) {
+		const there = { mcp_jobs: [{ ...structuredClone(row), args: { ...file } }] as DbRow[] };
+		const asked = restDatabase(there);
+		const answer = await callRoute(POST, "/api/transcribe-handoff", { ...pageOn(MACHINE), method: "POST", body });
+		assert.deepEqual([answer.status, jobWrites(asked), there.mcp_jobs.length], [403, [], 1], body.action);
+		assert.match(String(answer.json.error), /^This machine runs HighLevel workflow steps only/);
+	}
+	const own = { mcp_jobs: [] as DbRow[] };
+	restDatabase(own);
+	assert.equal((await callRoute(POST, "/api/transcribe-handoff", { ...pageOn(`hfspace-${BOB}`), method: "POST", body: { action: "start", tool: "source_transcribe", args: file } })).status, 200);
+	assert.equal(own.mcp_jobs.length, 1, "a page on the person's own machine does as before");
 });
 
 test("a transcription finished in a tab is written down though its row could not be read, and no workflow's job with it", async () => {

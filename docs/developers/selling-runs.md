@@ -5,7 +5,7 @@
 - **What plugs in:** An entry of `PAID_WAYS`: one way to be paid for a run on the site's own machines and AI, with the runs it can sell
 - **Who can add one today:** The app's own code only: an entry in the list, and the code that takes the payment in a folder under `integrations/`. A site's settings, a data pack or an editor plugin cannot add one
 
-A **run** is one piece of work that a site does on its own machines, with its own models or an AI account of its own, for somebody who pays for it: a render, a transcript, a narration, captions, clip ideas or a translation. There are two ways to sell one:
+A **run** is one piece of work that a site does on its own machines, with its own models or an AI account of its own, for somebody who pays for it: a render, the videos of a pipeline, a transcript, a narration, captions, clip ideas or a translation. There are two ways to sell one:
 
 | Way | Who buys | How they pay | What is sold | Code |
 |---|---|---|---|---|
@@ -101,7 +101,7 @@ A run that is not in the table of `lib/site/workflow-price-table.ts` has to be a
 1. Its step, in `integrations/highlevel-workflows`: its fields and texts (`ACTIONS` in `catalog.ts`), what it needs to run on (`actionNeeds` in `backends.ts`), what it does (`actions.ts`), and the most that one paid run may take (`paidInput` in `paid.ts`).
 2. The names of its prices in `WORKFLOW_PRICE_KEYS` (`lib/site/workflow-paid.ts`): one for the machine and, for a text that a model writes, one for an AI account. The machine's stands in `MINUTE_PRICE_KEYS` too: it may be by the minute that the machine works, which every job tells by itself.
 3. Its line in `STEPS` (`lib/site/workflow-price-table.ts`), with its action and the same names. `aiAlone` is for one that needs no machine when an AI account writes it.
-4. In `/admin`: a field for each price in `PRICE_FIELDS`, and the run's name in `RUNS` (`src/screens/admin-paid-prices.tsx`).
+4. In `/admin`: the labels of its prices in `PRICE_OF`, and the run's name in `RUNS` (`src/screens/admin-paid-prices.tsx`).
 5. For the people who read the prices, in all eight languages: its name as `paidPrice_…` in `lib/i18n/messages/en/highLevelWorkflows.json`, and the most that one run may take under `upTo` in `lib/i18n/messages/en/workflowPrices.json`.
 
 After that it can be sold in another way too, as above.
@@ -139,7 +139,7 @@ Do not write a price, or a way's id, at a place that sells or shows runs. Read t
 
 - A way cannot be added at run time, by a setting, a pack or an editor plugin.
 - The runs are a fixed table, and each is a step of HighLevel's workflows.
-- Renders, transcripts, narrations, captions and clip ideas are sold as HighLevel steps only. They can take longer than an x402 payment stays open, and they need an account to work in and a place for their files.
+- Renders, the videos of a pipeline, transcripts, narrations, captions and clip ideas are sold as HighLevel steps only. They can take longer than an x402 payment stays open, and they need an account to work in and a place for their files.
 
 ## Tests
 

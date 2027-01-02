@@ -345,9 +345,10 @@ export function houseHasMachines(house: House, now = false): boolean {
 	return MACHINE_PARTS.some(houseReady(house, now));
 }
 
-/** The machine accounts at which a run of any kind can start now, by their names (accountRef). */
-export function startableAccounts(house: House): Set<string> {
-	return new Set(waysOf("machine").flatMap(({ id: way }) => MACHINE_PARTS.flatMap((part) => houseAccounts(part, { ...house, way }, true).map((a) => accountRef(a.provider, a.keyId)))));
+/** The machine accounts at which a run of any kind that has a price can start now, by their names (accountRef). */
+export function startableAccounts(house: House, prices: WorkflowPrices | null): Set<string> {
+	const sold = MACHINE_PARTS.filter((part) => prices?.[part] !== undefined);
+	return new Set(waysOf("machine").flatMap(({ id: way }) => sold.flatMap((part) => houseAccounts(part, { ...house, way }, true).map((a) => accountRef(a.provider, a.keyId)))));
 }
 
 /** This site's own accounts for the paid parts of a run, in the order they are tried, or why it cannot run. None for a part that is not paid. */

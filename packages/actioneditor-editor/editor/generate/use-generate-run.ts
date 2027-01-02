@@ -20,7 +20,7 @@ import { exportWithFallback, type FallbackExportResult } from "@/lib/render/expo
 import { fontsMissingWarning } from "@/lib/fonts/web-fonts";
 import { captionFontScaleForCanvas } from "@/lib/caption/chunks";
 
-import { hydrateProjectMediaBlobs } from "@/lib/media/hydrate-project-blobs";
+import { hydrateProjectMediaBlobs, requirePictures } from "@/lib/media/hydrate-project-blobs";
 import { withGenerationLock } from "@/lib/editor/generation-queue";
 import { SOCIAL_LOUDNESS, waitForEditorReady } from "@/lib/editor/automation";
 import { exportAndUpload } from "@/lib/editor/export-bridge";
@@ -88,6 +88,7 @@ import {
 	expectedRatioCountForRow,
 	resolveRowApiExport,
 } from "@/lib/bulk-generate/row-webhook";
+import type { DeckVoice } from "@/lib/video-template/generate-video-template";
 import type { McpProgress } from "@/packages/actioneditor-editor/services/mcp-relay-client";
 import { phasePercent, runProgressPercent } from "@/lib/bulk-generate/run-progress";
 import {
@@ -221,6 +222,9 @@ export type GenerateRunRequest = {
 	slots?: GenerateSlot[];
 	narrateSlides?: boolean;
 	voiceId?: string;
+	voice?: DeckVoice;
+	/** A video whose picture cannot be loaded is not made. */
+	requirePictures?: boolean;
 	/** Generate these imports for this run only (does not change checkboxes). */
 	importIds?: string[];
 	/**
@@ -488,6 +492,8 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 				values: Record<string, string>;
 				narrateSlides?: boolean;
 				voiceId?: string;
+				voice?: DeckVoice;
+				requirePictures?: boolean;
 				karaoke?: SubtitleSettings;
 				musicBed?: "auto" | "none";
 				clip?: GenerateLikedClip;
@@ -502,6 +508,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 			await hydrateProjectMediaBlobs({ onProgress: onPhase });
 			// A picture or scene that finished after the template was saved is drawn, not its empty block.
 			await (await import("../../services/ai-recipe-jobs")).landFinishedAiRecipes();
+			if (narrate?.requirePictures) await requirePictures();
 
 			const karaoke: SubtitleSettings = {
 				...DEFAULT_SUBTITLE_SETTINGS,
@@ -570,6 +577,7 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 						undefined,
 						wantKaraoke ? karaoke : undefined,
 						{ overlap },
+						narrate.voice,
 					);
 					// A voice alone over still slides sounds thin. Unless the user said
 					// no music or the template brought its own soundtrack, a calm
@@ -1344,6 +1352,8 @@ export function useGenerateRun(opts: UseGenerateRunOptions): GenerateRunState {
 										values,
 										narrateSlides: range?.narrateSlides ?? agentNow?.narrateSlides,
 										voiceId: range?.voiceId,
+										voice: range?.voice,
+										requirePictures: range?.requirePictures,
 										karaoke: agentNow?.karaoke ?? agentKaraoke,
 										musicBed: agentNow?.musicBed,
 										clip: job.clip,

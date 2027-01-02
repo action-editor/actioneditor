@@ -60,7 +60,7 @@ import {
 } from "@/lib/mcp/job-domain-sync";
 import { isMcpJobCancelled } from "@/lib/mcp/job-cancelled";
 import { getServiceSupabase } from "@/lib/supabase/service";
-import { enqueueSocialCopyForRendered, isPipelineRenderTool } from "@/lib/pipeline/agent/finish-render";
+import { followUpQueuedRun, isPipelineRenderTool } from "@/lib/pipeline/agent/finish-render";
 import {
 	finishFollowUpColumns,
 	finishHolderState,
@@ -893,11 +893,10 @@ export async function PATCH(req: AppRequest) {
 			isPipelineRenderTool(String(row.tool))
 		) {
 			try {
-				const args = row.args as Record<string, unknown>;
-				await enqueueSocialCopyForRendered({
+				await followUpQueuedRun({
 					supabase,
 					userId: String(row.user_id ?? ""),
-					pipelineId: typeof args.pipelineId === "string" ? args.pipelineId : "",
+					args: row.args,
 					result: update.result ?? body.result,
 				});
 			} catch (e) {

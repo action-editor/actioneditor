@@ -121,9 +121,10 @@ function Offered({ site, lines, once }: { site: string; lines: WorkflowPriceLine
 	);
 }
 
-/** Whether the page names the most that one run of a step takes. By the minute a recording has none: a longer one costs more. */
-function limited(line: WorkflowPriceLine): line is WorkflowPriceLine & { step: "transcribe" | "voice" | "clips" | "translate" } {
-	return line.step !== "render" && line.step !== "copy" && (line.step !== "transcribe" || typeof line.machine === "number");
+/** Whether the page names the most that one run of a step takes. By the minute a recording and a pipeline have none: a longer run costs more. */
+function limited(line: WorkflowPriceLine): line is WorkflowPriceLine & { step: "pipeline" | "transcribe" | "voice" | "clips" | "translate" } {
+	if (line.step === "pipeline" || line.step === "transcribe") return typeof line.machine === "number";
+	return line.step !== "render" && line.step !== "copy";
 }
 
 /** What others may add to the prices. */

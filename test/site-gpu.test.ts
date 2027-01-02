@@ -267,7 +267,14 @@ test("a transcription that fails names the site's cloud only where it is open to
 		_resetSiteGpuOfferForTests("nobody", "everyone");
 		assert.equal(await siteCloudForMe("transcribe"), true);
 		assert.equal(siteCloudForEveryoneKnown(), true);
+		// On a machine that runs HighLevel workflow steps nothing goes there: a step's work runs where the step says.
+		const onMachine = async (id: string) => {
+			Object.assign(globalThis, { window: { __workerInstanceId: id } });
+			return siteCloudForMe("transcribe");
+		};
+		assert.deepEqual([await onMachine("wf-hfspace-c-co1"), await onMachine("wf-clore-c-house-editor-1"), await onMachine("hfspace-u1")], [false, false, true]);
 	} finally {
+		delete (globalThis as { window?: unknown }).window;
 		_resetSiteGpuOfferForTests();
 	}
 	const button = read("components/transcribe-button.tsx");

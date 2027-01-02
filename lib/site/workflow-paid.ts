@@ -12,11 +12,11 @@ export const MICROS_PER_USD = 1_000_000;
 export const WORKFLOW_PRICE_MAX_MICROS = 200 * MICROS_PER_USD;
 
 /** What has a price: each part of a job this site can do. One without a price is not offered. */
-export const WORKFLOW_PRICE_KEYS = ["render", "transcribe", "voice", "copyMachine", "copyAi", "clipsMachine", "clipsAi", "translateMachine", "translateAi"] as const;
+export const WORKFLOW_PRICE_KEYS = ["render", "pipeline", "transcribe", "voice", "copyMachine", "copyAi", "clipsMachine", "clipsAi", "translateMachine", "translateAi"] as const;
 export type WorkflowPriceKey = (typeof WORKFLOW_PRICE_KEYS)[number];
 
 /** The parts that may be priced by the minute: those a machine does. An AI account's price is one for a run. */
-export const MINUTE_PRICE_KEYS = ["render", "transcribe", "voice", "copyMachine", "clipsMachine", "translateMachine"] as const satisfies readonly WorkflowPriceKey[];
+export const MINUTE_PRICE_KEYS = ["render", "pipeline", "transcribe", "voice", "copyMachine", "clipsMachine", "translateMachine"] as const satisfies readonly WorkflowPriceKey[];
 export type MinutePriceKey = (typeof MINUTE_PRICE_KEYS)[number];
 
 /** A price for each minute that the machine works on a run, in micros, with the least and the most that one run costs. */

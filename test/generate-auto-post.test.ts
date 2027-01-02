@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type AutoPostActions, autoPostAfterJob } from "../lib/pipeline/agent/auto-post";
-import { enqueueSocialCopyForRendered, followUpUnattendedRender } from "../lib/pipeline/agent/finish-render";
+import { enqueueSocialCopyForRendered, followUpQueuedRun, followUpUnattendedRender } from "../lib/pipeline/agent/finish-render";
 import { queueTools } from "../lib/mcp/tools/queue";
 import { autoPostSettings } from "../lib/pipeline/agent/harvest";
 import { isPipelineRenderTool } from "../lib/pipeline/agent/render-tools";
@@ -123,6 +123,19 @@ test("a check that lets a post go out looks at the pictures; one before a person
 		const check = db.tables.mcp_jobs.find((job) => job.tool === "queue_qc_render");
 		assert.equal((check?.args as Row).__quickCheck, quick);
 	}
+});
+
+test("a queued run's videos get their text and check as its job ends, a HighLevel workflow's none: they would run elsewhere than its step says", async () => {
+	/** The jobs there are after a run with these arguments has ended. */
+	const after = async (args: unknown) => {
+		const db = tables(settings());
+		const started = await followUpQueuedRun({ supabase: db.client, userId: ANA, args, result: { videos: [{ queueItemId: "q1", videoUrl: VIDEO }] } });
+		assert.equal(started, db.tables.mcp_jobs.length);
+		return db.tables.mcp_jobs.map((job) => job.tool);
+	};
+	assert.deepEqual(await after({ pipelineId: "p1", mode: "all" }), ["generate_social_meta", "queue_qc_render"]);
+	for (const stamp of ["__workflowMachine", "__workflowKey", "__workflowSave"]) assert.deepEqual(await after({ pipelineId: "p1", mode: "all", [stamp]: {} }), [], stamp);
+	for (const args of [{ mode: "all" }, null]) assert.deepEqual(await after(args), [], "no pipeline is named");
 });
 
 test("on a shared pipeline the video is its owner's, and so are its text and check", async () => {

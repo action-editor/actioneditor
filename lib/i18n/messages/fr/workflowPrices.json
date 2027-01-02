@@ -16,6 +16,7 @@
 	"withSiteAi": "{price} avec l'IA de {site}",
 	"minuteNote": "Un prix à la minute porte sur le temps pendant lequel la machine travaille à une exécution : chaque seconde compte, le total est arrondi au centime supérieur, et l'attente d'une machine est gratuite. Une exécution longue n'est pas arrêtée pour autant. Elle coûte plus cher, jusqu'au prix le plus haut indiqué, et peut durer jusqu'à un jour.",
 	"upTo": {
+		"pipeline": "Toutes les vidéos d'une exécution ensemble, 8 heures de travail au plus",
 		"transcribe": "Un enregistrement de 2 heures au plus",
 		"voice": "400 caractères au plus",
 		"clips": "10 idées au plus",

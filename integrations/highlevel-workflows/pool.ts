@@ -1269,7 +1269,7 @@ export async function runWorkflowPools(supabase: SupabaseClient, now = Date.now(
 		deps,
 		out: [],
 		mediaReady: () => (image ??= (deps.mediaReady ?? mediaImageReady)().catch(() => null)),
-		startsAt: () => (starts ??= loadHouse(supabase).then(startableAccounts, () => null)),
+		startsAt: () => (starts ??= loadHouse(supabase).then((house) => startableAccounts(house, siteSettings().workflowPaidPrices), () => null)),
 	};
 	const { data, error } = await supabase.from("ghl_workflow_backends").select(ROW_COLUMNS).in("provider", ["clore", "salad"]);
 	if (error) {
@@ -1422,7 +1422,7 @@ async function keepUp(pass: Pass, row: BackendRowFull): Promise<void> {
 	}
 	// The cap is for the connection as a whole.
 	const settings = settingsOf(scope, row.details);
-	// Its limit of runs is reached, or every job keeps to other accounts: a machine kept ready would wait for nothing. "At most" stays, for the steps it has.
+	// Its limit of runs is reached, or every job that has a price keeps to other accounts: a machine kept ready would wait for nothing. "At most" stays, for the steps it has.
 	if (settings.keep > 0 && isHouseScope(scope) && (await pass.startsAt())?.has(accountRef(provider, splitKeyedScopeId(scope.id).keyId)) === false) settings.keep = 0;
 	const spend = monthSpendUsd(everyMachine, now);
 	const capped = settings.cap !== null && spend >= settings.cap;

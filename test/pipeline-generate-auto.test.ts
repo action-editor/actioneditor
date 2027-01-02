@@ -1122,13 +1122,13 @@ test("Generate Ideas Now always posts planPipeline, not the local model", () => 
 		"utf8",
 	);
 	assert.match(jobs, /applyClipIdeasFromJob/);
-	assert.match(jobs, /enqueueSocialCopyForRendered/);
+	assert.match(jobs, /await followUpQueuedRun\(/);
 	const worker = readFileSync(
 		new URL("../app/api/worker/jobs/route.ts", import.meta.url),
 		"utf8",
 	);
 	assert.match(worker, /applyClipIdeasFromJob/);
-	assert.match(worker, /enqueueSocialCopyForRendered/);
+	assert.match(worker, /await followUpQueuedRun\(/);
 	const dispatch = readFileSync(
 		new URL("../lib/pipeline/agent/dispatch.ts", import.meta.url),
 		"utf8",

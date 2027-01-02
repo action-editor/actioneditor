@@ -224,8 +224,9 @@ test("what a job answered decides whether its step counts, as it does whether a 
 	assert.deepEqual([counts("render_template", { url: "https://f/a.mp4" }), counts("render_template", {}), counts("render_template", null)], [true, false, false]);
 	assert.deepEqual([counts("add_source", { wordCount: 12 }), counts("add_source", { noSpeech: true }), counts("add_source", { reused: true })], [true, true, true], "the source was added");
 	assert.deepEqual([counts("generate_clip_ideas", { source: "model", ideas: [] }), counts("write_social_copy", { groundedIn: "none" })], [false, false]);
+	assert.deepEqual([counts("generate_pipeline_videos", { videos: [{ queueItemId: "q1" }] }), counts("generate_pipeline_videos", { videos: [] }), counts("generate_pipeline_videos", { anything: 1 })], [true, false, false]);
 	// A step without a price of its own has no rule for its answer: that it ended well is enough.
-	assert.deepEqual([counts("generate_pipeline_videos", { anything: 1 }), counts("post_video"), counts("run_saved_call", {})], [true, true, true]);
+	assert.deepEqual([counts("post_video"), counts("run_saved_call", {})], [true, true]);
 	assert.deepEqual([counts("account_status", {}), counts("no_such_step")], [false, false]);
 });
 
@@ -236,6 +237,8 @@ test("a job counts by what it answered, whether it ended while the step waited f
 	for (const [why, action, data, result, counts] of [
 		["a render with a file", "render_template", { templateId: "t1" }, { url: "https://f/a.mp4" }, 1],
 		["a render without one", "render_template", { templateId: "t1" }, { ok: true }, 0],
+		["a pipeline's videos", "generate_pipeline_videos", { pipelineId: "p1" }, { videos: [{ queueItemId: "q1", videoUrl: "https://f/a.mp4" }], errors: ["Row 2: no clip"] }, 1],
+		["a pipeline's run without a video", "generate_pipeline_videos", { pipelineId: "p1" }, { videos: [] }, 0],
 		["clip ideas", "generate_clip_ideas", { sourceId: "s1" }, { source: "model", ideas: [IDEA] }, 1],
 		["no clip ideas", "generate_clip_ideas", { sourceId: "s1" }, { source: "model", ideas: [] }, 0],
 		["a caption", "write_social_copy", { videoId: "v1" }, { written: ["general"], socialMeta: { general: { title: "T" } } }, 1],

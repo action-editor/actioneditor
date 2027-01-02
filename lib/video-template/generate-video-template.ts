@@ -34,7 +34,7 @@ import { compileScene } from "@/lib/template/components/recipes";
 import type { AtomicScene, ComponentRatio } from "@/lib/template/components/types";
 import { COMPONENT_RATIOS } from "@/lib/template/components/types";
 import { insertTemplateComponent } from "@/packages/actioneditor-editor/editor/insert-template-component";
-import { ensureTTSLoaded, generateTTS } from "../editor/service-bridge";
+import { ensureTTSLoaded, generateTTS, type GenerateTTSOptions } from "../editor/service-bridge";
 import { elapsedLabel, withHeartbeat } from "./heartbeat";
 import { keywordTags, truncateAtWord } from "../social/copy-text";
 
@@ -405,6 +405,14 @@ async function placeSpokenLines(
 	}
 }
 
+/** How a deck is spoken where nobody watches it being made: in a HighLevel workflow's run. */
+export type DeckVoice = {
+	/** Where a cloned voice speaks, when not on this device (services/studio-voice.ts). */
+	speakClone?: GenerateTTSOptions["speakClone"];
+	/** A voice that cannot be made throws, instead of leaving its slide silent. */
+	required?: boolean;
+};
+
 export async function narrateCatalogDeck(
 	slides: PlannedSlide[],
 	durations: number[],
@@ -418,8 +426,13 @@ export async function narrateCatalogDeck(
 	 * windows walk the timeline the same way the deck was built.
 	 */
 	layout?: { overlap?: number },
+	voice?: DeckVoice,
 ): Promise<string | undefined> {
 	const overlap = Math.max(0, layout?.overlap ?? 0);
+	const noVoice = (what: string, why: unknown): undefined => {
+		if (voice?.required) throw new Error(`${what}: ${why instanceof Error ? why.message : String(why)}`);
+		console.warn(`[video-template] ${what}:`, why);
+	};
 	const step = (seconds: number) => Math.max(0.1, seconds - overlap);
 	// The voice can take minutes to come up cold (Kokoro downloads, then
 	// initialises). The job keeps writing progress meanwhile, so the watchdog
@@ -442,8 +455,7 @@ export async function narrateCatalogDeck(
 			);
 		}
 	} catch (err) {
-		console.warn("[video-template] TTS unavailable; catalog deck is silent:", err);
-		return;
+		return noVoice("The voice did not load", err);
 	}
 
 	const { useProjectStore } = await import("@/packages/actioneditor-editor/stores/project-store");
@@ -451,11 +463,10 @@ export async function narrateCatalogDeck(
 		useProjectStore.getState().project.timeline.tracks.map((t) => t.id),
 	);
 	const added = await useProjectStore.getState().addTrack("audio");
-	if (!added.success) return;
-	const audioTrackId = useProjectStore
-		.getState()
-		.project.timeline.tracks.find((t) => !beforeTracks.has(t.id))?.id;
-	if (!audioTrackId) return;
+	const audioTrackId = added.success
+		? useProjectStore.getState().project.timeline.tracks.find((t) => !beforeTracks.has(t.id))?.id
+		: undefined;
+	if (!audioTrackId) return noVoice("The slides have no voice", added.error?.message ?? "no audio track could be added");
 
 	let t = 0;
 	for (let i = 0; i < slides.length; i++) {
@@ -480,6 +491,7 @@ export async function narrateCatalogDeck(
 					voiceId: settings.voiceId,
 					speed: settings.speechSpeed,
 					exaggeration: settings.voiceExaggeration,
+					speakClone: voice?.speakClone,
 				}),
 				{ phase: "narrating", progress, slideIndex: i, totalSlides: slides.length },
 				(elapsed) => `Narrating slide ${i + 1}/${slides.length}… (speaking, ${elapsed})`,
@@ -488,17 +500,10 @@ export async function narrateCatalogDeck(
 				type: tts.blob.type || "audio/wav",
 			});
 			const imported = await useProjectStore.getState().importMedia(file);
-			if (!imported.success) {
-				t += step(sceneLen);
-				continue;
-			}
-			const media = useProjectStore
-				.getState()
-				.project.mediaLibrary.items.find((m) => m.id === imported.actionId);
-			if (!media) {
-				t += step(sceneLen);
-				continue;
-			}
+			const media = imported.success
+				? useProjectStore.getState().project.mediaLibrary.items.find((m) => m.id === imported.actionId)
+				: undefined;
+			if (!media) throw new Error(imported.error?.message ?? "the audio could not be put in the project");
 			const beforeClips = new Set(
 				useProjectStore
 					.getState()
@@ -510,6 +515,7 @@ export async function narrateCatalogDeck(
 				.getState()
 				.project.timeline.tracks.find((tr) => tr.id === audioTrackId)
 				?.clips.find((c) => !beforeClips.has(c.id));
+			if (!clip && voice?.required) throw new Error("the audio could not be put on its track");
 			// The slide ends when the voice does: it grows when the narration runs
 			// past it and shrinks when the narration stops early, so no slide sits
 			// in silence. A slide with footage keeps at least a few seconds of it.
@@ -589,7 +595,7 @@ export async function narrateCatalogDeck(
 			t += step(sceneLen + extra);
 			continue;
 		} catch (err) {
-			console.warn(`[video-template] Narration failed for slide ${i + 1}:`, err);
+			noVoice(`The voice of slide ${i + 1} could not be made`, err);
 		}
 		t += step(sceneLen);
 	}

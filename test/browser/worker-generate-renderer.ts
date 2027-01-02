@@ -11,7 +11,16 @@ export async function loadTemplateIntoStore({ templateId }: { templateId: string
 }
 export async function waitForEditorReady(): Promise<void> {}
 export async function hydrateProjectMediaBlobs(): Promise<void> {}
-export async function landFinishedAiRecipes(): Promise<void> {}
+let landed = "";
+export async function landFinishedAiRecipes(): Promise<void> {
+	landed = loaded;
+}
+/** Every video whose template is named here has a picture that cannot be loaded. */
+export async function requirePictures(): Promise<void> {
+	if (landed !== loaded) throw new Error("Asked before the finished AI pictures were in their places.");
+	const lost = (window as unknown as { __noPicture?: string[] }).__noPicture ?? [];
+	if (lost.includes(loaded)) throw new Error("Cannot export: 1 picture(s) could not be loaded (none.png).");
+}
 export async function addSubtitlesToProject(): Promise<void> {}
 export { fontsMissingWarning } from "../../lib/fonts/web-fonts";
 export async function ensureWebFonts(): Promise<void> {}

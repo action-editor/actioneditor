@@ -407,13 +407,23 @@ export const ACTIONS: readonly ActionDef[] = [
 		key: "generate_pipeline_videos",
 		name: "Generate videos in a pipeline",
 		description:
-			"Render a pipeline's Merge Data rows into videos that land in its review queue. Leave How many empty for every row. Not available from workflows yet: until it is, it takes Limit reached and nothing runs.",
+			"Render a pipeline's Merge Data rows into videos that land in its review queue. Leave How many empty for every row. Each contact that gets here starts a new run of the same rows. Runs on the Hugging Face, Clore or SaladCloud machines you or your agency connected in the app's settings (Where the work runs), or, where offered, on Action Editor's machines for a price for each finished run. With neither it takes Limit reached.",
 		fields: [
 			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines", required: true },
 			{ key: "count", label: "How many rows (empty = all)", type: "number" },
+			RUN_ON_FIELD,
+			SAVE_TO_FIELD,
 		],
 		long: true,
-		sample: { jobId: "6f1c2b9e-0000-4000-8000-000000000007", status: "done", reviewUrl: "https://www.example.com/workspace" },
+		sample: {
+			jobId: "6f1c2b9e-0000-4000-8000-000000000007",
+			status: "done",
+			count: 2,
+			videoId: "6f1c2b9e-0000-4000-8000-000000000001",
+			videoUrl: "https://cdn.example.com/video-1.mp4",
+			videoIds: ["6f1c2b9e-0000-4000-8000-000000000001", "6f1c2b9e-0000-4000-8000-000000000002"],
+			problems: "",
+		},
 	},
 	{
 		key: "add_source",

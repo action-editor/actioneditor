@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-import { splitPreviewHydration, withFilesHere } from "../lib/media/hydrate-project-blobs";
+import { hydrateProjectMediaBlobs, requirePictures, splitPreviewHydration, withFilesHere } from "../lib/media/hydrate-project-blobs";
 import { fetchMediaBlob, fetchMediaBlobShared } from "../lib/media/blob-fetch";
 
 function streamResponse(
@@ -116,6 +116,42 @@ test("concurrent shared downloads of one URL make one request", async () => {
 	assert.equal(a, b);
 	await fetchMediaBlobShared(url, { fetchImpl });
 	assert.equal(calls, 2, "a finished download is not cached");
+});
+
+test("a picture that did not arrive, or is none, is named for a video that nobody looks at; one left empty, hidden or inside the template, and a video matte, are not", async () => {
+	const { useProjectStore } = await import("../packages/actioneditor-editor/stores/project-store");
+	const before = useProjectStore.getState().project;
+	const real = { fetch: globalThis.fetch, createImageBitmap: globalThis.createImageBitmap };
+	// gone.png is a dead link, and page.png one that is answered with a web page.
+	const answers: Record<string, () => Response> = {
+		"front.png": () => new Response("PNG", { headers: { "content-type": "image/png" } }),
+		"gone.png": () => new Response("", { status: 404 }),
+		"page.png": () => new Response("<!doctype html>", { headers: { "content-type": "text/html" } }),
+		"matte.mp4": () => new Response("MP4", { headers: { "content-type": "video/mp4" } }),
+	};
+	const plate = new Response("<svg/>", { headers: { "content-type": "image/svg+xml" } });
+	globalThis.fetch = (async (url: string) => (String(url).startsWith("data:") ? plate.clone() : answers[String(url).split("/").pop() ?? ""]())) as typeof fetch;
+	globalThis.createImageBitmap = (async (blob: Blob) => {
+		if ((await blob.text()) !== "PNG") throw new Error("The source image could not be decoded.");
+		return { close() {} };
+	}) as unknown as typeof createImageBitmap;
+	/** Pictures on a shown track, on a hidden one, and in the project without a clip. */
+	const load = async (shown: string[], hidden: string[] = [], unused: string[] = []) => {
+		const address = (name: string) => (name === "empty field" ? undefined : name === "plate" ? "data:image/svg+xml;utf8,%3Csvg%2F%3E" : `https://cdn.test/${name}`);
+		const items = [...shown, ...hidden, ...unused].map((name) => ({ id: name, name, type: "image", blob: null, metadata: { duration: 0 }, originalUrl: address(name) }));
+		const track = (names: string[], isHidden: boolean) => ({ id: `t-${isHidden}`, type: "image", hidden: isHidden, clips: names.map((name) => ({ id: `c-${name}`, mediaId: name })) });
+		useProjectStore.setState({ project: { ...before, timeline: { ...before.timeline, tracks: [track(shown, false), track(hidden, true)] as never }, mediaLibrary: { ...before.mediaLibrary, items: items as never } } });
+		await hydrateProjectMediaBlobs();
+	};
+	try {
+		await load(["front.png", "gone.png", "page.png", "empty field"]);
+		await assert.rejects(requirePictures(), /^Error: Cannot export: 2 picture\(s\) could not be loaded \(gone\.png, page\.png\)\./);
+		await load(["front.png", "empty field", "plate", "matte.mp4"], ["gone.png"], ["page.png"]);
+		await requirePictures();
+	} finally {
+		Object.assign(globalThis, real);
+		useProjectStore.setState({ project: before });
+	}
 });
 
 test("opening waits on images and audio, not on video sources", () => {

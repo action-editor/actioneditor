@@ -36,6 +36,7 @@ const PORTAL_APPS = "https://marketplace.gohighlevel.com/apps";
  */
 const PRICE_OF: Record<PricedStep, { label: string; hint?: string; each?: string; minute?: { label?: string; hint: string }; own?: string }> = {
 	render: { label: "Render a template" },
+	pipeline: { label: "Generate videos in a pipeline", hint: "All the videos of a run together, up to 8 hours of work.", minute: { hint: "All the videos of a run together." } },
 	transcribe: { label: "Add a source and transcribe it", hint: "A recording of up to 2 hours.", minute: { hint: "Also a recording of more than 2 hours." } },
 	voice: { label: "Narrate text", hint: "Up to 400 characters." },
 	copy: { label: "Write a caption" },
@@ -63,6 +64,7 @@ function priceFields(step: PricedStep, aiSteps: AiSteps, shown: (key: WorkflowPr
 /** The runs by name; the other ways sell them whole, all of it this site's. */
 export const RUNS: Record<PricedStep, { name: string; unit?: string }> = {
 	render: { name: "Render a template" },
+	pipeline: { name: "Generate videos in a pipeline" },
 	transcribe: { name: "Transcribe a source" },
 	voice: { name: "Narrate text" },
 	copy: { name: "Write a caption" },

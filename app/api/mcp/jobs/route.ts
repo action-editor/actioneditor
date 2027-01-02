@@ -30,7 +30,7 @@ import {
 	renewPageLease,
 	resolvePageClaimer,
 } from "@/lib/mcp/page-claim-v2";
-import { enqueueSocialCopyForRendered, isPipelineRenderTool } from "@/lib/pipeline/agent/finish-render";
+import { followUpQueuedRun, isPipelineRenderTool } from "@/lib/pipeline/agent/finish-render";
 import {
 	deviceHoldsVision,
 	tabVisionFallbackArgs,
@@ -654,15 +654,10 @@ export async function PATCH(request: AppRequest) {
 			});
 		}
 		if (job?.tool && isPipelineRenderTool(job.tool)) {
-			const pipelineId =
-				typeof (job.args as { pipelineId?: unknown } | null)?.pipelineId ===
-				"string"
-					? (job.args as { pipelineId: string }).pipelineId
-					: "";
-			await enqueueSocialCopyForRendered({
+			await followUpQueuedRun({
 				supabase,
 				userId,
-				pipelineId,
+				args: job.args,
 				result: job.result ?? body.result,
 			}).catch((e) => {
 				console.warn(

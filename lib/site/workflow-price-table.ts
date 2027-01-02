@@ -21,6 +21,7 @@ import { parseWorkflowMeter, priceEnds, type WorkflowMeter, type WorkflowPrice, 
  */
 const STEPS = [
 	{ step: "render", action: "render_template", machine: "render" },
+	{ step: "pipeline", action: "generate_pipeline_videos", machine: "pipeline" },
 	{ step: "transcribe", action: "add_source", machine: "transcribe" },
 	{ step: "voice", action: "narrate", machine: "voice" },
 	{ step: "copy", action: "write_social_copy", machine: "copyMachine", ai: "copyAi" },

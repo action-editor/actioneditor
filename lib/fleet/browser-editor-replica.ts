@@ -3,6 +3,7 @@ import { familyFromTag, type ImageFamily, machineFamily } from "@/lib/fleet/imag
 import { PRESENCE_WINDOW_MS, type MachineView } from "@/lib/fleet/types";
 import { namesWorkflowSpace } from "@/lib/fleet/workflow-stamp";
 import { maxWorkerContexts } from "@/lib/mcp/editor-session-lifecycle";
+import { isPipelineRenderTool } from "@/lib/pipeline/agent/render-tools";
 
 /** Image tags for the browser video editor. Distinct from clore-sha-*. */
 export const BROWSER_EDITOR_IMAGE_PREFIX = "browser-editor";
@@ -193,11 +194,12 @@ export function isBuiltInVoiceJob(tool: string | null | undefined, args?: Record
 
 /**
  * Speech that a machine without a graphics card can see to: a built-in voice, and for a HighLevel workflow's
- * Space a cloned one too. Its page sends that to Hugging Face's cards, with the sign-in of the workflow's own
- * account (packages/actioneditor-editor/services/studio-voice.ts).
+ * Space a cloned one too, alone or over the slides of a pipeline's run. Its page sends that to Hugging Face's
+ * cards, with the sign-in of the workflow's own account (packages/actioneditor-editor/services/studio-voice.ts).
  */
 export function isCardlessVoiceJob(tool: string | null | undefined, args?: Record<string, unknown> | null): boolean {
-	return isBuiltInVoiceJob(tool, args) || (tool === "ai_preview_voice" && namesWorkflowSpace(args));
+	if (isBuiltInVoiceJob(tool, args)) return true;
+	return typeof tool === "string" && (tool === "ai_preview_voice" || isPipelineRenderTool(tool)) && namesWorkflowSpace(args);
 }
 
 /**

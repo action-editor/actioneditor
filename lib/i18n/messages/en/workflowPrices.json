@@ -16,6 +16,7 @@
 	"withSiteAi": "{price} with {site}'s AI",
 	"minuteNote": "A price a minute is for the time that the machine works on a run: every second counts, rounded up to a whole cent, and waiting for a machine is free. A run that takes long is not stopped for that. It costs more, up to the highest price shown, and may take up to a day.",
 	"upTo": {
+		"pipeline": "All the videos of a run together, up to 8 hours of work",
 		"transcribe": "A recording of up to 2 hours",
 		"voice": "Up to 400 characters",
 		"clips": "Up to 10 ideas",

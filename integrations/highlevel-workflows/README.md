@@ -70,6 +70,30 @@ For every run that is not a paid one:
   run is charged once for both tries. A step that no machine began, and that its pool or Space ended,
   is not run again.
 
+### A pipeline's run
+
+`generate_pipeline_videos`, and a saved call that makes a pipeline's videos, is one job on one machine,
+however many videos it makes. The machine's page opens the pipeline and makes them there, one after the
+other: it renders, speaks the slides, and listens to each finished video for its text. Nothing of it is
+done anywhere else:
+
+- The jobs that follow a run in the app, for the text and the check of each video, are not made
+  (`followUpQueuedRun` in `lib/pipeline/agent/finish-render.ts`). They would carry no stamp, and so wait for
+  the person's own machine or go to this site's. The videos stay in To review for the workflow's next steps
+  (Write a caption, Approve or reject, Publish or schedule) or for a person. Where the pipeline is on
+  Auto, its own next run checks them, under the account's own settings.
+- What the page cannot transcribe is sent to no cloud (`siteCloudForMe` in the editor's
+  `services/site-gpu-offer.ts`, and `POST /api/transcribe-handoff` refuses such a page).
+- A cloned voice is said as for `narrate` ("Paid runs", below).
+- A slide whose voice cannot be made, and a picture that cannot be loaded or drawn (an SVG file cannot),
+  fail their video, as missing footage does in every run: the next step may post it, and nobody has looked
+  at it (`requirePictures` in `lib/media/hydrate-project-blobs.ts`).
+
+The run goes on when a video cannot be made. The step then takes Done, with what went wrong in `problems`;
+with no video at all it takes Failed and costs nothing. A run that breaks off is done once more from its
+beginning, so some videos can be there twice. Each contact that reaches the step starts a run of the
+same rows; a pipeline without rows makes one video, with the template's own texts.
+
 ### Their machines are theirs to be billed for, so nothing is written off unconfirmed
 
 - A Clore rental is marked gone only when Clore took the cancel or no longer lists the order. A
@@ -174,6 +198,7 @@ has opened the app yet, the step runs as the agency admin who turned paid runs o
 | Action | This site's machine | An AI account of this site's |
 |---|---|---|
 | `render_template` | `render` | |
+| `generate_pipeline_videos`, all its videos together | `pipeline` | |
 | `add_source` with a transcript | `transcribe` | |
 | `narrate` | `voice` | |
 | `write_social_copy` | `copyMachine` | and `copyAi` |
@@ -284,7 +309,7 @@ the order come last: Clore before Hugging Face, and Claude before OpenAI before 
   then. For a machine that lets it lie, it goes to each other account once and then stays where it is. A step that
   a machine took is never moved, and one that no other account may do is ended with its reason.
 - **"Keep ready"** counts as none while no run can start at the account: it is switched off or at its cap, or every
-  job keeps to others (`startableAccounts` in `paid.ts`). The steps it has are still done there.
+  job that has a price keeps to others (`startableAccounts` in `paid.ts`). The steps it has are still done there.
 - **A question to an AI account** goes to the next one when the service of the one before does not work: no answer,
   a refused key, no credit left (`askHouse` in `backend-store.ts`). That one is asked last for two minutes. An
   answer that was of no use is not asked for again elsewhere. `paid_runs.ai_on` names the account that wrote; from
@@ -467,6 +492,7 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
      the portal, also on entries made before they existed. Each is a Dynamic field: type Select,
      option type External API, the options URL above with its source, and the secret header.
      - `render_template`: `runOn`, `saveTo`
+     - `generate_pipeline_videos`: `runOn`, `saveTo`
      - `add_source`: `runOn` (label "Where transcribing runs"), `saveTo`
      - `write_social_copy`: `aiKey`, `runOn`
      - `generate_clip_ideas`: `aiKey`, `runOn`

@@ -11,21 +11,15 @@ import { insertJob } from "@/lib/fleet/job-offer";
 import { writingJobRow } from "@/lib/mcp/own-machine-writing";
 import type { SupabaseService } from "@/lib/mcp/types";
 import { tabRoutedArgs } from "@/lib/mcp/vision-tab-route";
+import { hasWorkflowStamp } from "@/lib/mcp/workflow-args";
 import { resolvePipelineQueueActor } from "@/lib/pipeline/access";
 import { autoPostSettings } from "./harvest";
+import { videosOfRun } from "./render-tools";
 
 export { isPipelineRenderTool } from "./render-tools";
 
 export function queueItemIdsFromGenerateResult(result: unknown): string[] {
-	if (!result || typeof result !== "object") return [];
-	const videos = (result as { videos?: unknown }).videos;
-	if (!Array.isArray(videos)) return [];
-	const ids: string[] = [];
-	for (const video of videos) {
-		const id = (video as { queueItemId?: unknown } | null)?.queueItemId;
-		if (typeof id === "string" && id.trim()) ids.push(id.trim());
-	}
-	return ids;
+	return videosOfRun(result).flatMap((video) => (video.queueItemId ? [video.queueItemId] : []));
 }
 
 async function followUpOpen(
@@ -43,6 +37,22 @@ async function followUpOpen(
 		.contains("args", { queueItemId })
 		.limit(1);
 	return (data?.length ?? 0) > 0;
+}
+
+/**
+ * A queued run has ended (both job routes). Nothing for a HighLevel workflow's run: its jobs run where
+ * the step says, and these would carry no such stamp, so they would wait for the person's own machine or
+ * go to this site's. Its videos stay in To review, for the workflow's next steps or the person.
+ */
+export async function followUpQueuedRun(opts: {
+	supabase: SupabaseService;
+	userId: string;
+	args: unknown;
+	result: unknown;
+}): Promise<number> {
+	if (hasWorkflowStamp(opts.args)) return 0;
+	const pipelineId = (opts.args as { pipelineId?: unknown } | null)?.pipelineId;
+	return enqueueSocialCopyForRendered({ ...opts, pipelineId: typeof pipelineId === "string" ? pipelineId : "" });
 }
 
 /** Social copy and a vision check for each new review row. Skips a row that already has that job. */

@@ -56,7 +56,7 @@ const CLAUDE_KEY = "sk-ant-api03-a-key-of-this-site-wxyz";
 const OTHER_CLAUDE_KEY = "sk-ant-api03-a-key-of-another-account";
 const CLORE_KEY = "a-clore-key-of-this-site-1234";
 const METER = { id: "meter-1234567", minMicros: 10_000, maxMicros: 5_000_000 };
-const PRICES: WorkflowPrices = { render: 100_000, transcribe: 200_000, voice: 50_000, copyMachine: 60_000, copyAi: 40_000, clipsMachine: 300_000, clipsAi: 700_000, translateAi: 20_000 };
+const PRICES: WorkflowPrices = { render: 100_000, pipeline: 150_000, transcribe: 200_000, voice: 50_000, copyMachine: 60_000, copyAi: 40_000, clipsMachine: 300_000, clipsAi: 700_000, translateAi: 20_000 };
 /** An AI account writes all that is written. Unless that is set, this site's own models do. */
 const ACCOUNT = { workflowPaidAiSteps: [...WRITTEN_STEPS] };
 const RUN = "11111111-1111-4111-8111-111111111111";
@@ -649,7 +649,7 @@ test("the Site tab's save leaves the settings of paid runs alone, and nobody wit
 
 // ── The prices people read ──────────────────────────────────────────────────
 
-const STEP_ACTIONS = { render: "render_template", transcribe: "add_source", voice: "narrate", copy: "write_social_copy", clips: "generate_clip_ideas", translate: "translate" } as const;
+const STEP_ACTIONS = { render: "render_template", pipeline: "generate_pipeline_videos", transcribe: "add_source", voice: "narrate", copy: "write_social_copy", clips: "generate_clip_ideas", translate: "translate" } as const;
 
 test("the prices shown are what is offered and what a run is charged", () => {
 	const timed = { minute: 100_000, least: 50_000, most: 2_000_000 };
@@ -771,9 +771,9 @@ test("the page: this site's own models write unless a step is given to an AI acc
 	assert.doesNotMatch(own, /An AI account is to write/, "nothing is missing without one");
 	assert.match(own, /At the saved prices one run costs \$0\.01 to \$0\.30 \(a translation: for each language\)\./);
 	assert.match(own, /Not needed: this site's own models write captions, clip ideas and translations on the machines above\./);
-	const steps = ["Each workflow run, once ($)", "Render a template", "Add a source and transcribe it", "Narrate text"];
-	assert.deepEqual(labels({ aiSteps: [] }).slice(0, 7), [...steps, "Write a caption", "Generate clip ideas", "Translate text, for each language"]);
-	assert.deepEqual(labels({ aiSteps: ["copy", "translate"] }).slice(0, 8), [...steps, "Write a caption: the machine", "Write a caption: the AI account", "Generate clip ideas", "Translate text, for each language"]);
+	const steps = ["Each workflow run, once ($)", "Render a template", "Generate videos in a pipeline", "Add a source and transcribe it", "Narrate text"];
+	assert.deepEqual(labels({ aiSteps: [] }).slice(0, 8), [...steps, "Write a caption", "Generate clip ideas", "Translate text, for each language"]);
+	assert.deepEqual(labels({ aiSteps: ["copy", "translate"] }).slice(0, 9), [...steps, "Write a caption: the machine", "Write a caption: the AI account", "Generate clip ideas", "Translate text, for each language"]);
 	// A translation by its own models is a job, which HighLevel has to wait for. An AI account answers in the call.
 	for (const aiSteps of [[], ["copy"], ["translate"]] as AiSteps[]) assert.equal(/First turn on Pause execution for “Translate text”/.test(words(page({ aiSteps }))), !aiSteps.includes("translate"));
 	// The form for an AI account stands open only when one is needed.
@@ -1563,7 +1563,7 @@ test("in the page: one job keeps to accounts of its own, and goes by the lists a
 	const four = section("4. This site's machines and AI");
 	const options = (label: string) => [...(field(label, four) as unknown as HTMLSelectElement).options].map((o) => o.textContent);
 	const saved = () => setting("workflowPaidAccounts")?.value as PaidAccounts | undefined;
-	assert.deepEqual(options("Job"), ["Choose one", "Render a template", "Transcribe a source", "Narrate text", "Write a caption: the machine", "Write a caption: the AI", "Generate clip ideas: the machine", "Generate clip ideas: the AI", "Translate text"]);
+	assert.deepEqual(options("Job"), ["Choose one", "Render a template", "Generate videos in a pipeline", "Transcribe a source", "Narrate text", "Write a caption: the machine", "Write a caption: the AI", "Generate clip ideas: the machine", "Generate clip ideas: the AI", "Translate text"]);
 	await type(field("Job", four), "voice");
 	assert.deepEqual(options("First"), ["Choose one", "Clore", "Hugging Face", "Hugging Face: Second"]);
 	assert.equal(button("Save its accounts").disabled, true);
@@ -1745,7 +1745,7 @@ test("the price page: what each workflow run costs comes first, beside the price
 });
 
 test("the price page in every language names the limits a paid run has", () => {
-	const limits = { transcribe: (PAID_LIMITS.transcriptPieces * 50) / 3600, voice: NARRATION_CHARACTERS, clips: PAID_LIMITS.clipIdeas, translate: PAID_LIMITS.translateCharacters };
+	const limits = { pipeline: PAID_LIMITS.runningMs / 3_600_000, transcribe: (PAID_LIMITS.transcriptPieces * 50) / 3600, voice: NARRATION_CHARACTERS, clips: PAID_LIMITS.clipIdeas, translate: PAID_LIMITS.translateCharacters };
 	for (const locale of LOCALES) {
 		const { upTo } = messagesOf(locale).workflowPrices as { upTo: Record<string, string> };
 		for (const [step, limit] of Object.entries(limits)) assert.equal(Number(upTo[step].replace(/\D/g, "")), limit, `${locale} ${step}`);

@@ -23,7 +23,7 @@ function canBePaid(action: ActionDef): boolean {
 }
 
 test("an action's description offers a price exactly when the step can be a paid run", () => {
-	assert.equal(ACTIONS.filter(canBePaid).length, 6);
+	assert.equal(ACTIONS.filter(canBePaid).length, 7);
 	for (const action of ACTIONS) {
 		assert.equal(/where offered, .*Action Editor's .*for a price for each (finished run|language)/.test(action.description), canBePaid(action), action.key);
 		assert.equal(/for a price for each language/.test(action.description), action.key === "translate", action.key);
