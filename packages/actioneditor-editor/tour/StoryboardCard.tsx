@@ -42,7 +42,7 @@ import { withNewSlide } from "@/lib/ai-director/deck-length";
 import { aiShotsPending, filePending, type ShotMediaState } from "@/lib/ai-director/storyboard-media";
 import type { StoryboardCard as StoryboardCardData } from "@/lib/ai-director/turn";
 
-export type StoryboardAction = "build" | "voice" | "length" | "ratio" | "regenerate" | "file" | "clone" | "brand" | "undo";
+export type StoryboardAction = "build" | "voice" | "length" | "ratio" | "regenerate" | "file" | "clone" | "brand" | "undo" | "putAway";
 
 /** The settings the card opens as a panel under its buttons. */
 export type StoryboardPanel = "voice" | "style" | "length" | "ratio" | "brand";
@@ -471,7 +471,7 @@ export function StoryboardCard({
 					</>
 				)}
 			</button>
-			<div className="mt-2 flex items-center gap-1.5">
+			<div className="mt-2 flex flex-wrap items-center gap-1.5">
 				<button
 					type="button"
 					disabled={!canBuild}
@@ -480,18 +480,29 @@ export function StoryboardCard({
 				>
 					{buildLabel}
 				</button>
-				{canUndo && (
+				<div className="ml-auto flex items-center gap-1.5">
+					{canUndo && (
+						<button
+							type="button"
+							title={t("backToPrevious")}
+							disabled={disabled}
+							onClick={() => onAction("undo")}
+							className="flex items-center gap-1 rounded-full border border-border px-2 py-1 text-11px text-text-primary hover:border-primary/50 disabled:opacity-40"
+						>
+							<Undo2 size={11} />
+							{t("undo")}
+						</button>
+					)}
 					<button
 						type="button"
-						title={t("backToPrevious")}
+						title={t("putAwayHint")}
 						disabled={disabled}
-						onClick={() => onAction("undo")}
-						className="ml-auto flex items-center gap-1 rounded-full border border-border px-2 py-1 text-11px text-text-primary hover:border-primary/50 disabled:opacity-40"
+						onClick={() => onAction("putAway")}
+						className="rounded-full border border-border px-2 py-1 text-11px text-text-primary hover:border-primary/50 disabled:opacity-40"
 					>
-						<Undo2 size={11} />
-						{t("undo")}
+						{t("putAway")}
 					</button>
-				)}
+				</div>
 			</div>
 			{/* The five settings share one row so they read as one group:
 			    Voice and Style open a panel below, the rest answer in the thread. */}

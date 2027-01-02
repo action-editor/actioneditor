@@ -1441,6 +1441,7 @@ export async function buildStoryboard(
 			transcript: clipTranscript(notes),
 			waiting: false,
 			slideDraft: null,
+			planBuilt: true,
 		};
 	}
 	opts.onStatus?.("Starting the render…");
@@ -1454,7 +1455,7 @@ export async function buildStoryboard(
 	});
 	const all = clipTranscript([notes, rendered.detail].filter(Boolean).join("\n"));
 	if (!rendered.ok) {
-		return { reply: rendered.summary, transcript: all, waiting: true, slideDraft: null };
+		return { reply: rendered.summary, transcript: all, waiting: true, slideDraft: null, planBuilt: true };
 	}
 	const backgroundJobs = backgroundJobsFromDetails([rendered.detail]);
 	// A joined brand clip records the spans it was cut from.
@@ -1467,6 +1468,7 @@ export async function buildStoryboard(
 		transcript: all,
 		waiting: false,
 		slideDraft: null,
+		planBuilt: true,
 		...(backgroundJobs.length ? { backgroundJobs } : {}),
 	};
 }

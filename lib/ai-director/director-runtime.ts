@@ -340,19 +340,19 @@ export async function runDirectorAgent(opts: DirectorAgentOpts): Promise<Directo
 	const engine = await directorAnswerEngine(opts.signal);
 	const twoStep = directorPlanInTwoSteps(engine);
 	try {
-		return withUpgradeNotice(
-			await runToolLoop({
-				message: opts.message,
-				request,
-				transcript,
-				slideDraft: opts.slideDraft ?? null,
-				system: buildDirectorSystem(twoStep, catalog),
-				prompt: buildDirectorPrompt({ message: opts.message, history: opts.history, transcript }),
-				twoStep,
-				signal: opts.signal,
-				onStatus: opts.onStatus,
-			}),
-		);
+		const turn = await runToolLoop({
+			message: opts.message,
+			request,
+			transcript,
+			slideDraft: opts.slideDraft ?? null,
+			system: buildDirectorSystem(twoStep, catalog),
+			prompt: buildDirectorPrompt({ message: opts.message, history: opts.history, transcript }),
+			twoStep,
+			signal: opts.signal,
+			onStatus: opts.onStatus,
+		});
+		// It hands the open plan back, unless it built that.
+		return withUpgradeNotice(opts.slideDraft && !turn.slideDraft ? { ...turn, planBuilt: true } : turn);
 	} catch (err) {
 		// No cloud model for this message, and nothing was run: it is this browser's, from the start.
 		if (err instanceof BrowserAnswersError) return browserTurn(request);

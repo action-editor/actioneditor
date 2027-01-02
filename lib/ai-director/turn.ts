@@ -58,6 +58,8 @@ export interface DirectorAgentTurn {
 	backgroundJobs?: DirectorBackgroundJob[];
 	/** slide_plan args for a deck that is drafted but not built. Send it back on the next turn. */
 	slideDraft?: Record<string, unknown> | null;
+	/** The open plan was built with this turn, so it is none any more, also where another answer would leave it open. */
+	planBuilt?: true;
 	/** The drafted storyboard, for the card. Present whenever `slideDraft` is. */
 	storyboard?: StoryboardCard | null;
 	/** The control to show under the reply. Set by the flow; the chat's regex is the fallback. */

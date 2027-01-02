@@ -1,7 +1,8 @@
 /**
  * A storyboard draft outlives the tab. The chat keeps the open draft in
  * `ai_director_chats` (status `draft` while the card is up, `saved` once it
- * builds) so a refresh restores the plan and Undo has versions to go back to.
+ * builds or is put away) so a refresh restores the plan and Undo has versions
+ * to go back to.
  */
 
 export interface StoryboardDraftState {
@@ -66,16 +67,25 @@ export async function saveStoryboardDraft(opts: {
 	return data?.chat?.id ?? opts.chatId;
 }
 
-/** The draft built (or was dropped): mark the row saved so it is not restored again. */
-export async function finishStoryboardDraft(chatId: string | null): Promise<void> {
-	if (!chatId) return;
-	await fetch("/api/ai-director-chats", {
+/** The draft built, or was put away: mark the row saved so it is not restored again. False when the server did not take that. */
+export async function finishStoryboardDraft(chatId: string | null): Promise<boolean> {
+	if (!chatId) return true;
+	const res = await fetch("/api/ai-director-chats", {
 		method: "PATCH",
 		credentials: "include",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({ id: chatId, status: "saved" }),
 	}).catch(() => null);
+	return res?.ok ?? false;
 }
+
+/** The chat row a plan is kept in, and the saves of it, one after the other: two at once would each make a row. */
+export interface StoryboardDraftRow {
+	id: string | null;
+	saves: Promise<void>;
+}
+
+export const storyboardDraftRow = (id: string | null = null): StoryboardDraftRow => ({ id, saves: Promise.resolve() });
 
 /** The caller's newest open draft (on this pipeline, when given). */
 export async function loadOpenStoryboardDraft(

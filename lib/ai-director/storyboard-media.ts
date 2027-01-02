@@ -42,6 +42,9 @@ export function rememberShotJob(jobId: string, index: number, kind: "image" | "v
 	shotJobs.set(jobId, { index, kind });
 }
 
+/** Whether a slide of the open plan still waits for what this job makes. */
+export const isShotJob = (jobId: string): boolean => shotJobs.has(jobId);
+
 export function takeShotJob(jobId: string): { index: number; kind: "image" | "video" } | undefined {
 	const shot = shotJobs.get(jobId);
 	if (shot) shotJobs.delete(jobId);
@@ -57,6 +60,24 @@ export function resetShotMedia(): void {
 	shotJobs.clear();
 	buildWhenReady = false;
 	namedAssetUrls.clear();
+}
+
+/** Whether pictures or shots of the open plan are being made right now. */
+export const shotsOnTheWay = (): boolean => [...shotStates.values()].some(({ status }) => status === "generating" || status === "queued");
+
+/**
+ * The plan is put away, and what is made for it goes with it: the next plan starts without. The function this returns
+ * puts it back. Build is pressed anew then.
+ */
+export function putShotsAway(): () => void {
+	const [states, jobs, assets] = [[...shotStates], [...shotJobs], [...namedAssetUrls]];
+	resetShotMedia();
+	return () => {
+		resetShotMedia();
+		for (const [index, state] of states) shotStates.set(index, state);
+		for (const [jobId, shot] of jobs) shotJobs.set(jobId, shot);
+		for (const [name, url] of assets) namedAssetUrls.set(name, url);
+	};
 }
 
 export function setBuildWhenReady(value: boolean): void {

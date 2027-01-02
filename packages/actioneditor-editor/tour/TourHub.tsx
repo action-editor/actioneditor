@@ -98,12 +98,14 @@ import { wantsPipeline } from "@/lib/ai-director/intent";
 import { detectLookRequest } from "@/lib/ai-director/look";
 import type { SlidePlanItem } from "@/lib/template/components/slide-plan";
 import { StoryboardCard, type StoryboardAction, type StoryboardSettingsPatch, type StoryboardSlidesChange } from "./StoryboardCard";
-import { filePending, remapShotStatesBySlides } from "@/lib/ai-director/storyboard-media";
+import { filePending, isShotJob, putShotsAway, remapShotStatesBySlides, resetShotMedia, shotsOnTheWay } from "@/lib/ai-director/storyboard-media";
 import {
   finishStoryboardDraft,
   loadOpenStoryboardDraft,
   pushDraftHistory,
   saveStoryboardDraft,
+  storyboardDraftRow,
+  type StoryboardDraftRow,
   type StoryboardDraftState,
 } from "@/lib/ai-director/storyboard-draft";
 import { hearLine } from "./director-voice";
@@ -247,6 +249,8 @@ interface ChatMsg {
   ask?: DirectorAskKind;
   /** A drafted storyboard the user edits before Build. */
   storyboard?: StoryboardCardData | null;
+  /** The plan that was put away here, for a button that brings it back. */
+  putAway?: { state: StoryboardDraftState; row: StoryboardDraftRow; shots: () => void };
   /** Publish controls for a rendered video. */
   publish?: PublishCardData | null;
   /** Rendered files to play under this reply. */
@@ -364,15 +368,16 @@ export const TourHub: React.FC = () => {
   const [draftVersions, setDraftVersions] = useState(0);
   /** The field of the card that was changed last, by typing in it. */
   const typedInRef = useRef<string | null>(null);
-  /** The ai_director_chats row holding the open draft, so a refresh restores it. */
-  const draftChatIdRef = useRef<string | null>(null);
+  /** The ai_director_chats row holding the open draft, so a refresh restores it. Each plan has its own. */
+  const draftRowRef = useRef(storyboardDraftRow());
   const draftSaveTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const draftRestoredRef = useRef(false);
   const persistDraftRef = useRef<(card: StoryboardCardData | null) => void>(() => {});
   const [hearing, setHearing] = useState<number | null>(null);
   const [publishBusy, setPublishBusy] = useState(false);
   const busyRef = useRef(false);
-  const followUps = useRef<string[]>([]);
+  /** What jobs that have ended have to say, `shot`: the plan it makes a picture or a shot for. */
+  const followUps = useRef<Array<{ note: string; shot?: { jobId: string; row: StoryboardDraftRow } }>>([]);
   const watchedJobs = useRef(new Set<string>());
   const helpReplyRef = useRef<(text: string) => Promise<void>>(async () => {});
   const listRef = useRef<HTMLDivElement | null>(null);
@@ -1016,12 +1021,24 @@ export const TourHub: React.FC = () => {
     offerGroups,
   ]);
 
-  const enqueueFollowUp = useCallback((note: string) => {
-    followUps.current.push(note);
-    if (!busyRef.current) {
-      const next = followUps.current.shift();
-      if (next) void helpReplyRef.current(next);
-    }
+  /**
+   * The next job that has ended has its say. What was made for a plan that is put away waits here until that is brought
+   * back, and what no slide waits for any more is dropped: a file was chosen instead, or the plan was written anew.
+   */
+  const nextFollowUp = useCallback(() => {
+    if (busyRef.current) return;
+    const open = draftRowRef.current;
+    const waiting = followUps.current.filter(({ shot }) => shot?.row !== open || isShotJob(shot.jobId));
+    const at = waiting.findIndex(({ shot }) => !shot || shot.row === open);
+    const [next] = at < 0 ? [] : waiting.splice(at, 1);
+    followUps.current = waiting;
+    if (next) void helpReplyRef.current(next.note);
+  }, []);
+
+  /** The open plan's card, for an answer that brings none of its own: the card is on the newest message only. */
+  const openCard = useCallback((): StoryboardCardData | null => {
+    const plan = slideDraftRef.current;
+    return plan && Array.isArray(plan.slides) ? storyboardCardFromArgs(plan) : null;
   }, []);
 
   const watchJob = useCallback(
@@ -1030,6 +1047,12 @@ export const TourHub: React.FC = () => {
       watchedJobs.current.add(job.jobId);
       const tool = job.tool;
       let jobId = job.jobId;
+      const shot = isShotJob(jobId) ? { jobId, row: draftRowRef.current } : undefined;
+      // By the number it was started under, which its slide knows, also when another machine took it over.
+      const say = (outcome: Parameters<typeof backgroundJobNote>[2]) => {
+        followUps.current.push({ note: backgroundJobNote(tool, job.jobId, outcome), shot });
+        nextFollowUp();
+      };
       void (async () => {
         // The server errors a job that stops making progress (2 min idle, longer
         // for Comfy / transcription), so while it still reports the job live it
@@ -1071,14 +1094,12 @@ export const TourHub: React.FC = () => {
                   headers: { "Content-Type": "application/json" },
                   body: JSON.stringify({ tool: "mcp_job_cancel", args: { jobId } }),
                 }).catch(() => null);
-                enqueueFollowUp(
-                  backgroundJobNote(tool, jobId, qcSkippedOutcome("no checking machine came online")),
-                );
+                say(qcSkippedOutcome("no checking machine came online"));
                 return;
               }
               continue;
             }
-            enqueueFollowUp(backgroundJobNote(tool, jobId, read));
+            say(read);
             return;
           } catch {
             // The next poll retries. A dropped status check is not a failed job.
@@ -1096,7 +1117,7 @@ export const TourHub: React.FC = () => {
         });
       })();
     },
-    [enqueueFollowUp, pushMessage, t, canned],
+    [nextFollowUp, pushMessage, t, canned],
   );
 
   const helpReply = useCallback(
@@ -1167,20 +1188,24 @@ export const TourHub: React.FC = () => {
               }).then((turn) => {
                 const keep = turn.waiting || (turn.backgroundJobs?.length ?? 0) > 0;
                 const before = slideDraftRef.current;
+                // Somebody who goes on with something else has done with the plan. A job that has ended is not them, and
+                // while pictures are made for the plan they were told to ask whatever they like.
+                const stays = !turn.planBuilt && (background || shotsOnTheWay());
+                const plan = (keep || stays ? turn.slideDraft : null) ?? (stays ? before : null);
                 // A plan with no notes beside it is still what the next message is about.
-                taskRef.current = keep ? turn.transcript || (turn.slideDraft ? " " : "") : "";
-                slideDraftRef.current = keep ? (turn.slideDraft ?? null) : null;
+                taskRef.current = keep || plan ? turn.transcript || (plan ? " " : "") : "";
+                slideDraftRef.current = plan;
                 for (const job of turn.backgroundJobs ?? []) watchJob(job);
                 turnAsk = turn.ask;
-                turnCard = keep && turn.slideDraft ? (turn.storyboard ?? null) : null;
+                turnCard = turn.storyboard && plan ? turn.storyboard : openCard();
                 turnPublish = turn.publish ?? null;
                 turnVideos = turn.videos ?? [];
                 turnUpgrade = turn.upgrade ?? null;
-                if (turn.slideDraft && before && before !== turn.slideDraft && Array.isArray(before.slides)) {
+                if (plan && before && before !== plan && Array.isArray(before.slides)) {
                   draftHistoryRef.current = pushDraftHistory(draftHistoryRef.current, before);
                   setDraftVersions(draftHistoryRef.current.length);
                 }
-                if (!turn.slideDraft) {
+                if (!plan) {
                   draftHistoryRef.current = [];
                   setDraftVersions(0);
                 }
@@ -1245,16 +1270,16 @@ export const TourHub: React.FC = () => {
         updateMessage(pendingId, {
           pending: false,
           ...(own ? { text: own } : canned(fallbackKey)),
+          storyboard: openCard(),
         });
       } finally {
         setDirectorTurn(null);
         setRunning(false);
         busyRef.current = false;
-        const next = followUps.current.shift();
-        if (next) void helpReplyRef.current(next);
+        nextFollowUp();
       }
     },
-    [pushMessage, updateMessage, speakReplies, speech, helpMode, messages, workPlace.pipelineId, workPlace.pipelineName, workPlace.groupId, workPlace.groupName, guestPipeline, routeFilteredTours, watchJob, t, canned, tourWords, featureText],
+    [pushMessage, updateMessage, speakReplies, speech, helpMode, messages, workPlace.pipelineId, workPlace.pipelineName, workPlace.groupId, workPlace.groupName, guestPipeline, routeFilteredTours, watchJob, nextFollowUp, openCard, t, canned, tourWords, featureText],
   );
   helpReplyRef.current = helpReply;
 
@@ -1443,19 +1468,9 @@ export const TourHub: React.FC = () => {
     [running, send, workPlace.pipelineId],
   );
 
-  /** Save the open draft to its chat row, a moment after the last change. */
-  const persistDraft = useCallback((card: StoryboardCardData | null) => {
-    if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
-    const onApp = onAppPage();
-    const draft = slideDraftRef.current;
-    if (!onApp) return;
-    if (!draft || !card) {
-      const chatId = draftChatIdRef.current;
-      draftChatIdRef.current = null;
-      if (chatId) void finishStoryboardDraft(chatId);
-      return;
-    }
-    const state: StoryboardDraftState = {
+  /** The open plan as its row keeps it. */
+  const draftState = useCallback(
+    (draft: Record<string, unknown>, card: StoryboardCardData): StoryboardDraftState => ({
       slideDraft: draft,
       transcript: taskRef.current,
       history: draftHistoryRef.current,
@@ -1463,16 +1478,92 @@ export const TourHub: React.FC = () => {
       targetSeconds: card.targetSeconds,
       profile: card.profile,
       review: card.review,
-    };
+    }),
+    [],
+  );
+
+  /** The open plan is none any more. Resolves with whether its row will not bring it back. */
+  const endDraft = useCallback((): Promise<boolean> => {
+    if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    const row = draftRowRef.current;
+    draftRowRef.current = storyboardDraftRow();
+    const ended = row.saves.then(() => finishStoryboardDraft(row.id));
+    row.saves = ended.then(() => {});
+    return ended;
+  }, []);
+
+  /** Save the open draft to its chat row, a moment after the last change. */
+  const persistDraft = useCallback((card: StoryboardCardData | null) => {
+    if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
+    const onApp = onAppPage();
+    const draft = slideDraftRef.current;
+    if (!onApp) return;
+    if (!draft || !card) {
+      void endDraft();
+      return;
+    }
+    const state = draftState(draft, card);
     const pipelineId =
       (typeof draft.pipelineId === "string" ? draft.pipelineId : null) || workPlace.pipelineId || null;
+    const row = draftRowRef.current;
     draftSaveTimer.current = setTimeout(() => {
-      void saveStoryboardDraft({ chatId: draftChatIdRef.current, pipelineId, state }).then((id) => {
-        if (id && slideDraftRef.current) draftChatIdRef.current = id;
+      row.saves = row.saves.then(async () => {
+        row.id = await saveStoryboardDraft({ chatId: row.id, pipelineId, state });
       });
     }, 800);
-  }, [workPlace.pipelineId]);
+  }, [workPlace.pipelineId, draftState, endDraft]);
   persistDraftRef.current = persistDraft;
+
+  /** A plan that was left open, or put away, is in the chat to go on with. */
+  const showDraft = useCallback(
+    (state: StoryboardDraftState, row: StoryboardDraftRow, says: (title: string) => { text: string; modelText: string }): StoryboardCardData => {
+      draftRowRef.current = row;
+      slideDraftRef.current = state.slideDraft;
+      taskRef.current = state.transcript || " ";
+      draftHistoryRef.current = state.history;
+      setDraftVersions(state.history.length);
+      directorThreadRef.current = directorThreadRef.current ?? { threadId: uid(), turn: 1 };
+      const card = storyboardCardFromArgs(state.slideDraft, {
+        title: state.title,
+        targetSeconds: state.targetSeconds,
+        profile: state.profile as StoryboardCardData["profile"],
+        review: state.review,
+      });
+      pushMessage({ id: uid(), role: "assistant", ...says(card.title), storyboard: card });
+      return card;
+    },
+    [pushMessage],
+  );
+
+  /** The person wants no video of this plan. Until they go on with something else it can be brought back from here. */
+  const putPlanAway = useCallback(
+    (card: StoryboardCardData) => {
+      const draft = slideDraftRef.current;
+      if (!draft) return;
+      const putAway = { state: draftState(draft, card), row: draftRowRef.current, shots: putShotsAway() };
+      slideDraftRef.current = null;
+      taskRef.current = "";
+      draftHistoryRef.current = [];
+      fileForSlideRef.current = null;
+      directorThreadRef.current = null;
+      setDraftVersions(0);
+      const id = uid();
+      pushMessage({ id, role: "assistant", ...canned("planPutAway", { title: card.title }), putAway });
+      void endDraft().then((ended) => {
+        if (!ended) updateMessage(id, canned("planMayComeBack", { title: card.title }));
+      });
+    },
+    [draftState, endDraft, pushMessage, updateMessage, canned],
+  );
+  const bringPlanBack = useCallback(
+    ({ state, row, shots }: NonNullable<ChatMsg["putAway"]>) => {
+      shots();
+      persistDraft(showDraft(state, row, (title) => canned("planIsBack", { title })));
+      // Pictures made for it meanwhile go on their slides.
+      nextFollowUp();
+    },
+    [persistDraft, showDraft, nextFollowUp, canned],
+  );
 
   /**
    * A card edit changes the draft the next turn sends, and the card's own
@@ -1567,6 +1658,11 @@ export const TourHub: React.FC = () => {
         void send("Build it");
         return;
       }
+      if (action === "putAway") {
+        const card = messagesRef.current.find((m) => m.id === id)?.storyboard;
+        if (card) putPlanAway(card);
+        return;
+      }
       if (action === "regenerate" && index != null) {
         void send(`Regenerate shot ${index + 1}`);
         return;
@@ -1607,7 +1703,7 @@ export const TourHub: React.FC = () => {
       if (action === "regenerate" || action === "file") return;
       updateMessage(id, { ask: action });
     },
-    [running, send, updateMessage, updateStoryboard, updateStoryboardArgs],
+    [running, send, updateMessage, updateStoryboard, updateStoryboardArgs, putPlanAway],
   );
 
   /** Every publish button is one tool call; the card shows what came back. */
@@ -1695,30 +1791,12 @@ export const TourHub: React.FC = () => {
       if (!live) return;
       draftRestoredRef.current = true;
       if (!found || taskRef.current) return;
-      const { chatId, state } = found;
-      draftChatIdRef.current = chatId;
-      slideDraftRef.current = state.slideDraft;
-      taskRef.current = state.transcript || " ";
-      draftHistoryRef.current = state.history;
-      setDraftVersions(state.history.length);
-      directorThreadRef.current = directorThreadRef.current ?? { threadId: uid(), turn: 1 };
-      const card = storyboardCardFromArgs(state.slideDraft, {
-        title: state.title,
-        targetSeconds: state.targetSeconds,
-        profile: state.profile as StoryboardCardData["profile"],
-        review: state.review,
-      });
-      pushMessage({
-        id: uid(),
-        role: "assistant",
-        ...canned("planStillHere", { title: card.title }),
-        storyboard: card,
-      });
+      showDraft(found.state, storyboardDraftRow(found.chatId), (title) => canned("planStillHere", { title }));
     });
     return () => {
       live = false;
     };
-  }, [isOpen, placeLoaded, helpMode, workPlace.pipelineId, pushMessage, canned]);
+  }, [isOpen, placeLoaded, helpMode, workPlace.pipelineId, showDraft, canned]);
 
   // ── Saved conversations ──
   const messagesRef = useRef(messages);
@@ -1802,7 +1880,8 @@ export const TourHub: React.FC = () => {
       if (draftSaveTimer.current) clearTimeout(draftSaveTimer.current);
       slideDraftRef.current = null;
       draftHistoryRef.current = [];
-      draftChatIdRef.current = null;
+      draftRowRef.current = storyboardDraftRow();
+      resetShotMedia();
       setDraftVersions(0);
       wizardRef.current = null;
       followUps.current = [];
@@ -2197,6 +2276,16 @@ export const TourHub: React.FC = () => {
                         ))}
                       </div>
                     )}
+                    {m.role === "assistant" && m.publish && m.id === lastMessageId && (
+                      <div className="w-[95%]">
+                        <PublishCard
+                          card={m.publish}
+                          disabled={running}
+                          busy={publishBusy}
+                          onAction={(action) => void publishAction(m.id, action)}
+                        />
+                      </div>
+                    )}
                     {m.role === "assistant" && m.storyboard && m.id === lastMessageId && (
                       <div className="w-[95%]">
                         <StoryboardCard
@@ -2220,15 +2309,15 @@ export const TourHub: React.FC = () => {
                         />
                       </div>
                     )}
-                    {m.role === "assistant" && m.publish && m.id === lastMessageId && (
-                      <div className="w-[95%]">
-                        <PublishCard
-                          card={m.publish}
-                          disabled={running}
-                          busy={publishBusy}
-                          onAction={(action) => void publishAction(m.id, action)}
-                        />
-                      </div>
+                    {m.putAway && !messages.slice(messages.indexOf(m) + 1).some((later) => later.role === "user" || later.storyboard) && (
+                      <button
+                        type="button"
+                        disabled={running}
+                        onClick={() => m.putAway && bringPlanBack(m.putAway)}
+                        className="mt-2 rounded-full border border-border bg-background-tertiary px-3 py-1 text-1 text-text-primary hover:border-primary/50 disabled:opacity-40"
+                      >
+                        {t("bringPlanBack")}
+                      </button>
                     )}
                     {m.role === "assistant" && m.upgrade && (
                       <div className="w-[85%]">
