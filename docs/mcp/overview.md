@@ -63,6 +63,8 @@ await actionEditorTools.run([
 
 Before the first step, or before it moves the preview, the editor asks the person in the tab. Their answer holds for that tab until they take it back or somebody else signs in there. Steps are checked before the first one runs, several go in one script (also `editor_begin` and what is to go into the new video), and the answer names what is new on the timeline. Answers are short lines, because the script tool of such an AI cuts long ones, and come within about half a minute: a longer step goes on, and `result()` waits for it. An AI that cannot run scripts types the same steps into the box under **Settings → Connect AI apps**.
 
+**Chrome's own list of a page's tools (WebMCP).** Chrome is trying out `document.modelContext`, where a page registers its tools and an AI in the browser finds them by itself. Where a browser has it, the editor registers its short list there. The tools are the same, and so is the question before the first step. A tool that could not do its work answers `{ "ok": false, "error": "..." }` and does not throw, because Chrome tells the AI nothing of an error but that there was one. Chrome switches the list on for the visitors of a site that sends the token its owner registered for: **/admin → Site → Chrome trials**. It means to give every site the list later, without a token, as `window.toolManager`; the editor registers there where the trial's is missing.
+
 **The bridge program.** It is a local (stdio) server: a command, not a web address, so it goes in the AI app's config file and not in a "custom connector" box.
 
 ```json

@@ -75,11 +75,20 @@ const shown = () => ({
 	playhead: useTimelineStore.getState().playheadPosition,
 });
 
+/** What a browser with a list of the page's tools has of it for an AI (Chrome's documentation, docs/ai/webmcp). */
+interface WebMcp {
+	getTools(): Promise<Array<{ name: string; inputSchema: unknown }>>;
+	executeTool(tool: unknown, args: unknown): Promise<string>;
+}
+
 declare global {
+	/** Chrome moved it from navigator to document. */
+	function webMcp(): WebMcp;
 	interface Window {
 		__pageTools: { open: typeof open; footage: typeof footage; mount: typeof mount; unmount: () => void; settings: typeof settings; shortcutsRun: string[]; shown: typeof shown; undo: () => Promise<unknown>; redo: () => Promise<unknown> };
 		actionEditorTools: import("../../lib/agent-bridge/page-tools").PageTools;
 	}
 }
 
+window.webMcp = () => ((document as { modelContext?: WebMcp }).modelContext ?? (navigator as { modelContext?: WebMcp }).modelContext) as WebMcp;
 window.__pageTools = { open, footage, mount, unmount: () => root?.unmount(), settings, shortcutsRun, shown, undo: async () => store().undo(), redo: async () => store().redo() };

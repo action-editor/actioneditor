@@ -36,6 +36,7 @@ import { plansOnSale } from "@/lib/plan/tiers";
 import { type CloudRenderPlugin, type CloudRenderRule, parseCloudRenderPlugins } from "@/lib/site/plugin-cloud-render";
 import { designIsEmpty, type SiteDesign, sanitizeSiteDesign } from "@/lib/site/design";
 import { type SiteLinks, sanitizeSiteLinks } from "@/lib/site/links";
+import { readOriginTrialToken } from "@/lib/site/origin-trial";
 import { type PaidAccounts, parsePaidAccounts } from "@/lib/site/paid-accounts";
 import { parseWayPrices, type WayPrices } from "@/lib/site/paid-ways";
 import { isWorkflowPrice, parseWorkflowMeter, parseWorkflowPrices, type WorkflowMeter, type WorkflowPrices } from "@/lib/site/workflow-paid";
@@ -407,6 +408,11 @@ export interface SiteSettings {
 	 * addresses keep answering in place.
 	 */
 	forwardHosts: string[];
+	/**
+	 * Tokens of Chrome's origin trials this site is registered for (lib/site/origin-trial.ts), sent with the app's
+	 * pages. `WebMCP` lets an AI in Chrome find the editor's tools by itself (lib/agent-bridge/web-mcp.ts).
+	 */
+	originTrialTokens: string[];
 	/** The address people write to for help, shown on the site's own pages. Null: none shown. */
 	supportEmail: string | null;
 	/** The site's newsletter (BeeHiiv): its sign-up page and the list and automations the app writes to. Null: none. */
@@ -531,6 +537,7 @@ export const SITE_SETTING_DEFAULTS: Readonly<SiteSettings> = Object.freeze({
 	links: null,
 	address: null,
 	forwardHosts: [],
+	originTrialTokens: [],
 	supportEmail: null,
 	newsletter: null,
 });
@@ -731,6 +738,11 @@ export function parseSiteSetting<K extends SiteSettingName>(name: K, raw: unknow
 			const hosts = raw.map((h) => (typeof h === "string" ? h.trim().toLowerCase().replace(/^https?:\/\//, "").replace(/\/.*$/, "") : ""));
 			if (hosts.some((h) => !HOST.test(h))) return undefined;
 			return ok([...new Set(hosts)].slice(0, 50));
+		}
+		case "originTrialTokens": {
+			if (!Array.isArray(raw) || raw.length > 10) return undefined;
+			if (raw.some((token) => typeof token !== "string" || !readOriginTrialToken(token))) return undefined;
+			return ok([...new Set(raw as string[])]);
 		}
 		case "supportEmail": {
 			if (raw === null || raw === "") return ok(null);

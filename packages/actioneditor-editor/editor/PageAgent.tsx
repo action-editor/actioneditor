@@ -40,6 +40,8 @@ function allowBy(e: { nativeEvent: Event }): void {
 	if (e.nativeEvent.isTrusted) allowPageAgent();
 }
 
+const noTools = (err: unknown) => console.warn("[page-agent] no tools on this page:", err);
+
 /** An effect's end for something that is there a moment after the effect ran. */
 function whileMounted(started: Promise<() => void>): () => void {
 	let gone = false;
@@ -49,7 +51,7 @@ function whileMounted(started: Promise<() => void>): () => void {
 			if (gone) end();
 			else stop = end;
 		})
-		.catch((err) => console.warn("[page-agent] no tools on this page:", err));
+		.catch(noTools);
 	return () => {
 		gone = true;
 		stop?.();
@@ -65,7 +67,9 @@ export function PageAgentAsk() {
 	// The browser's own list of a page's tools, where it has one. Registered again when what an AI may do changes.
 	useEffect(() => {
 		if (!webMcpSupported()) return;
-		return whileMounted(registerWebMcpTools(() => ({ ...agentLinkState().settings, network }), { runTool: runAfterAsking }).then((r) => r.stop));
+		const mounted = new AbortController();
+		registerWebMcpTools(() => ({ ...agentLinkState().settings, network }), mounted.signal, { runTool: runAfterAsking }).catch(noTools);
+		return () => mounted.abort();
 	}, [network]);
 
 	return status === "asking" && typeof document !== "undefined" ? createPortal(<PageAgentQuestion />, document.body) : null;

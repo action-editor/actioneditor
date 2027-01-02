@@ -74,6 +74,44 @@ test("the person allows it once, and several changes are made in one script", as
 	expect((await shown(page)).texts).toHaveLength(2);
 });
 
+test("Chrome's own list of a page's tools has the editor's: the person is asked there too, and an AI hears why a step did not work", async ({ playwright }) => {
+	// Chrome is trying this out: a flag switches it on here, and on a site the token its owner registered for.
+	const browser = await playwright.chromium.launch({ args: ["--enable-features=WebMCP"] });
+	try {
+		const page = await browser.newPage();
+		const { title } = await load(page, "account");
+		const names = () => page.evaluate(async () => (await webMcp().getTools()).map(({ name }) => name));
+		const run = (name: string, args: Record<string, unknown>) =>
+			page.evaluate(
+				async ([tool, fields]) => {
+					const one = (await webMcp().getTools()).find((t) => t.name === tool);
+					// Both were written as text before Chrome 159.
+					return JSON.parse(await webMcp().executeTool(one, typeof one?.inputSchema === "string" ? JSON.stringify(fields) : fields));
+				},
+				[name, args] as const,
+			);
+		await expect.poll(names).toEqual(expect.arrayContaining(["editor_state", "editor_add_text", "editor_set_text"]));
+		const all = await names();
+
+		const first = run("editor_set_text", { clipId: title, color: "#ff0000" });
+		const ask = page.getByRole("dialog", { name: "Let an AI in this browser edit here?" });
+		await expect(ask).toBeVisible();
+		expect((await shown(page)).texts[0]).not.toContain("#ff0000");
+		await ask.getByRole("button", { name: "Allow" }).click();
+		await first;
+		expect((await shown(page)).texts[0]).toBe("Summer sale ends Friday #ff0000");
+		expect(await run("editor_set_text", { clipId: "no-such-clip", text: "Hi" })).toEqual({ ok: false, error: expect.stringContaining("no-such-clip") });
+
+		// They go with the editor, and are all there when it is opened again.
+		await page.evaluate(() => window.__pageTools.unmount());
+		await expect.poll(names).toEqual([]);
+		await page.evaluate(() => window.__pageTools.mount());
+		await expect.poll(names).toEqual(all);
+	} finally {
+		await browser.close();
+	}
+});
+
 test("every step of a script is one to take back, however fast they follow each other", async ({ page }) => {
 	const { title } = await load(page);
 	const clips = async () => (await page.evaluate(() => window.actionEditorTools.video())).clips;

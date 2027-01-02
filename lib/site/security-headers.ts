@@ -148,6 +148,8 @@ export type PageSecurityOptions = {
 	dev?: boolean;
 	/** The desktop app's bundled copy (`PUBLIC_DESKTOP=1`): no content policy. */
 	desktop?: boolean;
+	/** Tokens of Chrome's origin trials (lib/site/origin-trial.ts), for the app's pages. */
+	originTrials?: readonly string[];
 };
 
 /** An address whose last part has a dot (`/x/worker.js`, `/oauth/hf-callback.html`): a file, not a page. */
@@ -241,7 +243,8 @@ function wantsCrashReports(pathname: string): boolean {
  * Without `options` (lib/supabase/middleware.ts): the frame rules and the
  * other baseline headers only. proxy.ts passes them, and then the content
  * policy ({@link contentPolicyDirectives}) and `Reporting-Endpoints` are
- * added: report-only unless `options.mode` is `"enforce"`.
+ * added: report-only unless `options.mode` is `"enforce"`. So is what Chrome
+ * tries out on this site (`Origin-Trial`), on the app's pages.
  */
 export function securityHeadersFor(pathname: string, options?: PageSecurityOptions): Record<string, string | null> {
 	if (isApiPath(pathname)) return {};
@@ -264,7 +267,9 @@ export function securityHeadersFor(pathname: string, options?: PageSecurityOptio
 	// in src/site-rules.ts; one header now, so the content
 	// policy's endpoint is added to it, not put in its place).
 	const endpoints = wantsCrashReports(pathname) ? [CRASH_REPORT_ENDPOINT] : [];
-	const content = contentPolicyDirectives(contentPolicyKindFor(pathname, options), options);
+	const kind = contentPolicyKindFor(pathname, options);
+	const content = contentPolicyDirectives(kind, options);
+	if (kind === "app" && options.originTrials?.length) headers["Origin-Trial"] = options.originTrials.join(", ");
 	if (content.length === 0) {
 		headers["Content-Security-Policy-Report-Only"] = null;
 	} else {

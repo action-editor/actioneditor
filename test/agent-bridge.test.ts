@@ -449,7 +449,18 @@ test("a browser with its own tool registry is offered the short list; one withou
 	const onDocument = { registerTool: () => {} };
 	assert.equal(modelContextOf({ document: { modelContext: onDocument }, navigator: {} }), onDocument);
 	assert.equal(modelContextOf({ document: {}, navigator: { modelContext: onDocument } }), onDocument, "the older place");
-	assert.deepEqual(await registerWebMcpTools(() => DEFAULT_AGENT_TOOL_SETTINGS, { context: null, catalog: async () => TOOLS }).then((r) => r.count), 0);
+	// The form Chrome means to give every site. The trial's is taken where both are there.
+	const given: unknown[] = [];
+	const toolManager = { registerTool: (tool: unknown) => given.push(tool) };
+	assert.equal(modelContextOf({ document: { modelContext: onDocument }, toolManager }), onDocument);
+	const execute = async () => "done";
+	const { signal } = new AbortController();
+	modelContextOf({ document: {}, toolManager })?.registerTool({ name: "editor_state", description: "What is open.", inputSchema: { type: "object" }, execute }, { signal });
+	assert.deepEqual(given, [
+		{ name: "editor_state", execute, signal, naturalLanguageProperties: { description: "What is open.", inputSchema: { type: "object" }, outputSchema: { type: "string" } } },
+	]);
+	const here = new AbortController();
+	assert.equal(await registerWebMcpTools(() => DEFAULT_AGENT_TOOL_SETTINGS, here.signal, { context: null, catalog: async () => TOOLS }), 0);
 
 	type Registered = Parameters<ModelContextLike["registerTool"]>[0];
 	const registered: Array<{ tool: Registered; signal?: AbortSignal }> = [];
@@ -460,7 +471,7 @@ test("a browser with its own tool registry is offered the short list; one withou
 		},
 	};
 	const ran: Array<{ tool: string; aiMayApprove: boolean }> = [];
-	const { count, stop } = await registerWebMcpTools(() => DEFAULT_AGENT_TOOL_SETTINGS, {
+	const count = await registerWebMcpTools(() => DEFAULT_AGENT_TOOL_SETTINGS, here.signal, {
 		context,
 		catalog: async () => TOOLS,
 		runTool: async (tool, _args, hooks) => {
@@ -476,9 +487,44 @@ test("a browser with its own tool registry is offered the short list; one withou
 	// The download question stays in the tab for an agent that shares the person's screen.
 	assert.deepEqual(ran, [{ tool: "editor_state", aiMayApprove: false }]);
 	assert.equal(registered[0].signal?.aborted, false);
-	stop();
+	here.abort();
 	assert.equal(registered[0].signal?.aborted, true, "switching it off takes the tools away");
 	assert.doesNotMatch(src("lib/agent-bridge/web-mcp.ts"), /fetch\(|["'`]\/api\//);
+});
+
+test("the browser's tool registry: a list that comes right after the last one is whole, an answer says why, and a description is short", async () => {
+	type Registered = Parameters<ModelContextLike["registerTool"]>[0];
+	// As Chrome 159 has it: a name is there once, and goes with its signal.
+	const there = new Map<string, Registered>();
+	let late = 0;
+	const context: ModelContextLike = {
+		registerTool: async (tool, options) => {
+			if (options?.signal?.aborted) late += 1;
+			options?.signal?.throwIfAborted();
+			if (there.has(tool.name)) throw new DOMException("Duplicate tool name", "InvalidStateError");
+			there.set(tool.name, tool);
+			options?.signal?.addEventListener("abort", () => there.delete(tool.name));
+			await new Promise((r) => setTimeout(r, 1));
+		},
+	};
+	const names = ["editor_state", "editor_add_text", "editor_set_text", "editor_begin"];
+	const long = `Say what it does. ${"Then a rule that is about one hundred characters long, so that only the first few of these fit in it. ".repeat(9)}`.trim();
+	const catalog = async () => names.map((name) => ({ name, description: long, inputSchema: { type: "object" }, core: true }));
+	const start = (until: AbortSignal) => registerWebMcpTools(() => DEFAULT_AGENT_TOOL_SETTINGS, until, { context, catalog, runTool: async () => ({ ok: false, error: "No clip has that id." }) });
+	const [first, second] = [new AbortController(), new AbortController()];
+	const before = start(first.signal);
+	while (there.size < 2) await new Promise((r) => setTimeout(r, 1));
+	first.abort();
+	assert.equal(await start(second.signal), names.length);
+	await before;
+	assert.deepEqual([...there.keys()], names);
+	assert.equal(late, 0, "nothing more of a list is offered once it is over");
+
+	const tool = there.get("editor_set_text");
+	// Chrome tells an agent no more of an error that is thrown than that there was one.
+	assert.equal(await tool?.execute({}), '{"ok":false,"error":"No clip has that id."}');
+	assert.ok(tool && tool.description.length <= 500 && tool.description.length > 400, String(tool?.description.length));
+	assert.match(tool.description, /^Say what it does\. Then a rule .*fit in it\.$/);
 });
 
 test("a connect whose first request fails is tried once more, as after the browser's permission question", async () => {

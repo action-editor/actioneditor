@@ -7,6 +7,7 @@ import { SITE_GPU_LANE, type SiteGpuChoice, siteGpuOffer } from "@/lib/site/site
 import { cloudRenderCanDraw, cloudRenderGrants } from "@/lib/desktop/plugin-permission-sets";
 import { type CloudRenderPlugin, CLOUD_RENDER_PLUGINS_MAX } from "@/lib/site/plugin-cloud-render";
 import { PLUGIN_DIRECTORY_PATH, type PluginDirectoryEntry, parsePluginDirectory } from "@/lib/site/plugin-directory";
+import { aboutOriginTrialToken } from "@/lib/site/origin-trial";
 import { SitePluginsReview } from "./site-plugins-review";
 
 /**
@@ -51,6 +52,7 @@ type Settings = {
 	railSections: RailSectionId[] | null;
 	address: string | null;
 	forwardHosts: string[];
+	originTrialTokens: string[];
 	supportEmail: string | null;
 	newsletter: Newsletter | null;
 };
@@ -74,6 +76,9 @@ const NEWSLETTER_FIELDS: { key: keyof Newsletter; label: string; placeholder: st
 	{ key: "failedBillingAutomationId", label: "Failed billing automation", placeholder: "aut_…" },
 	{ key: "purchaseAutomationId", label: "Thank-you for a purchase (Access has its email)", placeholder: "aut_…" },
 ];
+
+/** The tokens in the field, each once. */
+const pastedTokens = (text: string) => [...new Set(text.split(/[\s,]+/).filter(Boolean))];
 
 type Loaded = { settings: Settings; lanes: string[]; sharedLocationFromEnv: boolean; cloudOnSale?: boolean };
 
@@ -109,6 +114,7 @@ export function SiteSettingsClient() {
 	const [draft, setDraft] = useState<Settings | null>(null);
 	const [listed, setListed] = useState("");
 	const [forwarded, setForwarded] = useState("");
+	const [trialTokens, setTrialTokens] = useState("");
 	const [status, setStatus] = useState<{ kind: "ok" | "error"; text: string } | null>(null);
 	const [saving, setSaving] = useState(false);
 	const [devKey, setDevKey] = useState<{ key: string; expiresAt: string } | null>(null);
@@ -154,6 +160,7 @@ export function SiteSettingsClient() {
 			setDraft(data.settings);
 			setListed(data.settings.listedSites.join("\n"));
 			setForwarded((data.settings.forwardHosts ?? []).join("\n"));
+			setTrialTokens((data.settings.originTrialTokens ?? []).join("\n"));
 		})();
 		void (async () => {
 			try {
@@ -228,6 +235,7 @@ export function SiteSettingsClient() {
 				.split(/[\s,]+/)
 				.map((s) => s.trim())
 				.filter(Boolean),
+			originTrialTokens: pastedTokens(trialTokens),
 		};
 		// The settings of the search store and of paid workflow runs are set in /admin tabs of their own: sending the copies read when this tab opened would undo a change made there.
 		for (const name of ["storeHosting", "storeHostingRates", "storeBilling", "storeUserRates", "storeCreditMicros"]) delete body[name];
@@ -252,6 +260,7 @@ export function SiteSettingsClient() {
 		if (!saved.localDevelopment) setDevKey(null);
 		setListed(saved.listedSites.join("\n"));
 		setForwarded((saved.forwardHosts ?? []).join("\n"));
+		setTrialTokens((saved.originTrialTokens ?? []).join("\n"));
 		setStatus({ kind: "ok", text: "Saved. Every server of this site uses it within 30 seconds." });
 	}
 
@@ -319,6 +328,35 @@ export function SiteSettingsClient() {
 					/>
 				</label>
 				<p className={hint}>Shown where the site tells people who to write to. Empty: no address is shown.</p>
+			</section>
+
+			<section className={box}>
+				<h3 className="text-4 font-semibold text-gray-12">Chrome trials</h3>
+				<label className="flex flex-col gap-1 text-3 text-gray-12">
+					Tokens of the trials this site is registered for
+					<textarea
+						className="min-h-16 break-all rounded border border-gray-7 bg-gray-1 px-2 py-1 font-mono text-2"
+						value={trialTokens}
+						spellCheck={false}
+						onChange={(e) => setTrialTokens(e.target.value)}
+					/>
+				</label>
+				{pastedTokens(trialTokens).map((token) => {
+					const { text, works } = aboutOriginTrialToken(token, [draft.address, window.location.origin].filter((a) => a !== null));
+					return (
+						<p key={token} className={works ? "text-2 text-gray-12" : "text-2 text-red-11"}>
+							{text}
+						</p>
+					);
+				})}
+				<p className={hint}>
+					One per line. Chrome switches on what it is still trying out for the visitors of a site that sends its token. With WebMCP, an AI in Chrome finds the
+					editor's tools by itself; the editor still asks the person before the first step. Register this site's address at{" "}
+					<a className="underline" href="https://developer.chrome.com/origintrials/" target="_blank" rel="noreferrer">
+						developer.chrome.com/origintrials
+					</a>{" "}
+					and copy the token from there. It is no secret, works on this site alone and ends with the trial.
+				</p>
 			</section>
 
 			<section className={box}>

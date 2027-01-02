@@ -11,6 +11,7 @@ import {
 	setNonceRequestHeaders,
 	wantsNonce,
 } from "@/lib/site/security-headers";
+import { siteSettings } from "@/lib/site/settings";
 import { REF_COOKIE, REF_PARAM, refCookieForVisit } from "@/lib/affiliates/types";
 import { updateSession } from "@/lib/supabase/middleware";
 
@@ -58,6 +59,7 @@ function pageSecurity(request: AppRequest): PageSecurityOptions {
 		dev: process.env.NODE_ENV === "development",
 		desktop: process.env.PUBLIC_DESKTOP === "1",
 		nonce: null,
+		originTrials: siteSettings().originTrialTokens,
 	};
 	if (wantsNonce(request.nextUrl.pathname, options)) options.nonce = newCspNonce();
 	try {
