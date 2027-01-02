@@ -48,6 +48,9 @@ const STEPS = [
 	["subscribers", ["newsletter"]],
 ] as const satisfies ReadonlyArray<readonly [Exclude<keyof Estimate, "posts" | "income">, readonly Way[]]>;
 
+/** A number of the result. A long one is set smaller on a phone, so it stays on one line in a wide font too. */
+const Figure = ({ text }: { text: string }) => <strong className={text.length > 8 ? "ael-es-long" : undefined}>{text}</strong>;
+
 /** Said with "about" in front. */
 const about = (n: number) => Number(n.toPrecision(3));
 
@@ -135,7 +138,7 @@ export function Estimator({ start, kept = null, keep }: { start: EstimatorStart;
 		const most = Math.max(before[step], after[step]);
 		return (
 			<td>
-				<strong>{count(e[step])}</strong>
+				<Figure text={count(e[step])} />
 				<span className="ael-es-bar" aria-hidden="true">
 					<span style={{ width: `${most ? Math.max(1, (e[step] / most) * 100) : 0}%` }} />
 				</span>
@@ -228,10 +231,10 @@ export function Estimator({ start, kept = null, keep }: { start: EstimatorStart;
 							<tr key={way}>
 								<th scope="row">{t(`income.${way}`)}</th>
 								<td>
-									<strong>{money(before.income[way])}</strong>
+									<Figure text={money(before.income[way])} />
 								</td>
 								<td>
-									<strong>{money(after.income[way])}</strong>
+									<Figure text={money(after.income[way])} />
 								</td>
 							</tr>
 						))}
@@ -239,10 +242,10 @@ export function Estimator({ start, kept = null, keep }: { start: EstimatorStart;
 							<tr className="ael-es-all">
 								<th scope="row">{t("income.all")}</th>
 								<td>
-									<strong>{money(all(before))}</strong>
+									<Figure text={money(all(before))} />
 								</td>
 								<td>
-									<strong>{money(all(after))}</strong>
+									<Figure text={money(all(after))} />
 								</td>
 							</tr>
 						) : null}

@@ -206,5 +206,6 @@ export const PLAN_BLOCKS_CSS = `
 .ael-c .ael-es td strong{font-size:16px}
 .ael-c .ael-es td:last-child{padding-right:0}
 .ael-c .ael-es td:last-child strong{font-size:16px}
+.ael-c .ael-es td strong.ael-es-long{font-size:13px}
 }
 `;

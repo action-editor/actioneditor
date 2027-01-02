@@ -1782,10 +1782,13 @@ for (const theme of ["light", "dark"] as const) {
 		await value.fill("30000");
 		// On a phone an amount stays on one line, millions too.
 		const lines = (amount: string) => page.getByText(amount, { exact: true }).evaluate((el) => { const words = document.createRange(); words.selectNodeContents(el); return words.getClientRects().length; });
+		// Fonts differ from phone to phone: these are about the widest.
+		const wide = await page.addStyleTag({ content: ".ael-c .ael-es td strong{font-family:Verdana,'DejaVu Sans',sans-serif!important}" });
 		await value.fill("1500000");
 		await expect(page.getByText("$11,700,000", { exact: true })).toBeVisible();
 		if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/plan-amount-${theme}.png`, fullPage: true });
 		expect(await lines("$11,700,000")).toBe(1);
+		await wide.evaluate((el) => (el as Element).remove());
 		await value.fill("30000");
 		const save = page.getByRole("button", { name: "Save for this plan" });
 		await expect(page.getByRole("button", { name: "Back to the usual numbers" })).toHaveCount(0);
