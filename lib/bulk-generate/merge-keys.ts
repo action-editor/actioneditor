@@ -154,6 +154,11 @@ interface EditWithMerge {
 	[key: string]: unknown;
 }
 
+/** The field an entry is for. The composer (lib/template/components) writes its name with the braces. */
+function entryKey(entry: { find?: unknown } | null | undefined): string {
+	return wholeMergeKey(entry?.find) ?? normalizeMergeKey(entry?.find);
+}
+
 /**
  * The authored fallback for a key: what the clip showed before it was bound, and
  * what generate renders when a row has no value.
@@ -165,7 +170,7 @@ export function mergeFallback(
 	const want = normalizeMergeKey(key);
 	if (!want) return "";
 	for (const m of edit?.merge ?? []) {
-		if (normalizeMergeKey(m?.find) === want) return String(m.replace ?? "");
+		if (entryKey(m) === want) return String(m.replace ?? "");
 	}
 	return "";
 }
@@ -187,7 +192,7 @@ export function upsertMergeEntry(
 	const want = normalizeMergeKey(key);
 	if (!want) return edit.merge ?? [];
 	const list = Array.isArray(edit.merge) ? [...edit.merge] : [];
-	const idx = list.findIndex((m) => normalizeMergeKey(m?.find) === want);
+	const idx = list.findIndex((m) => entryKey(m) === want);
 	const nextFallback = fallback ?? "";
 	if (idx >= 0) {
 		const existing = list[idx];
@@ -207,9 +212,7 @@ export function upsertMergeEntry(
 /** Drop a key's merge entry entirely (used when the last binding goes away). */
 export function removeMergeEntry(edit: EditWithMerge, key: string): MergeEntry[] {
 	const want = normalizeMergeKey(key);
-	const list = (edit.merge ?? []).filter(
-		(m) => normalizeMergeKey(m?.find) !== want,
-	);
+	const list = (edit.merge ?? []).filter((m) => entryKey(m) !== want);
 	edit.merge = list;
 	return list;
 }
@@ -250,7 +253,7 @@ export function applyRowValuesToMerge(
 ): MergeEntry[] {
 	const byKey = new Map<string, MergeEntry>();
 	for (const m of edit.merge ?? []) {
-		const key = normalizeMergeKey(m?.find);
+		const key = entryKey(m);
 		if (!key) continue;
 		// Saves before the reconcile kept one entry per key left duplicates behind,
 		// the later ones empty or self-referencing; the real value is the fallback.

@@ -179,9 +179,10 @@ models write (`keyWrites`). The lists offer only what the location may
 use, so a location whose agency bills sub-accounts never sees the agency's, `own` is listed only where
 there is a machine, and `paid` only at a location that may choose a paid run now. Its label, like every
 text a step answers with, calls
-this site by its own name (`siteName()`: `/admin` → Site). A list is not told which action it is for:
-Run a saved call shows `paid` too, and takes Limit reached with it when the call needs a machine or an
-AI. A connection a step names is used, or the step is refused; it is never replaced with another.
+this site by its own name (`siteName()`: `/admin` → Site). A step lists `paid` only when it has a price
+itself. Run a saved call has none and never lists it. (A step that says `paid` all the same takes Limit
+reached when its call needs a machine or an AI.) A connection a step names is used, or the step is
+refused; it is never replaced with another.
 
 ## Paid runs
 
@@ -471,7 +472,7 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
    a description with "HighLevel" or "GHL" in it: a site whose name has one of them is called Action
    Editor there. Each entry carries the header
    `X-AE-Workflow-Secret` with the secret as its value: the subscription URL, every action URL
-   and every dynamic field's options URL. The header is the only proof the routes take
+   and the URL of every `DYNAMIC` field. The header is the only proof the routes take
    (`auth.ts`). HighLevel does not sign workflow module calls (its docs describe only the headers
    you add; its test calls arrive unsigned, checked 2026-12-10), and a valid `X-GHL-Signature`
    (`lib/ghl/webhook-signature.ts`) is **not** accepted in its place: HighLevel signs for every
@@ -487,21 +488,23 @@ A refused run answers on the **Limit reached** branch and is recorded with statu
    - Trigger subscription URL: `<site>/api/highlevel-workflows/subscriptions`.
    - Action URL: `<site>/api/highlevel-workflows/actions?action=<key>`, branches `done`,
      `limit_reached`, `failed`.
-   - Dynamic fields: `<site>/api/highlevel-workflows/options?source=<source>`.
-   - The three fields of "A step's own choices" must be added by hand to each action's entry in
-     the portal, also on entries made before they existed. Each is a Dynamic field: type Select,
-     option type External API, the options URL above with its source, and the secret header.
-     - `render_template`: `runOn`, `saveTo`
-     - `generate_pipeline_videos`: `runOn`, `saveTo`
-     - `add_source`: `runOn` (label "Where transcribing runs"), `saveTo`
-     - `write_social_copy`: `aiKey`, `runOn`
-     - `generate_clip_ideas`: `aiKey`, `runOn`
-     - `narrate`: `runOn`, `saveTo`
-     - `translate`: `aiKey`
-     - `run_saved_call`: `aiKey`, `runOn`, `saveTo`
+   - Lists (templates, pipelines, accounts, and "A step's own choices"): one field per entry, of
+     HighLevel's type **Dynamic**, whose key is `DYNAMIC`, with the URL
+     `<site>/api/highlevel-workflows/options?action=<key>` (a trigger's filter: `?trigger=<key>`) and the
+     secret header. HighLevel takes one such field per entry, and only for it says which location asks
+     (`extras.locationId`); a field of the type Select with "External API" has no location in HighLevel's
+     [docs](https://marketplace.gohighlevel.com/docs/marketplace-modules/CustomActions), so its list would
+     stay empty. The answer holds all of the entry's lists (`handleDynamicRequest` in `options.ts`): of a
+     step as `inputs` in sections, of a trigger as `filters`. What is chosen comes with the step's other
+     fields, under each list's own key, so a list that is added in `catalog.ts` shows without a change in
+     the portal.
+   - Custom variables: what the later steps of a workflow can use of an entry. Each names a field of its
+     sample, which has to hold a value of the variable's type (`variables` in `catalog.ts`).
+   - Every action needs at least one field, or the portal does not take it for review.
    - Submit each for review: HighLevel shows modules to sub-accounts, the developer's own
-     included, only once approved. The portal's "Test your request" sends no location, so it is
-     refused.
+     included, only once approved. An entry cannot be changed while it is reviewed, and each change after
+     that is a new version with a review of its own. The portal's "Test your request" sends no location, so
+     it is refused.
    - This is once per site, not per user: each sub-account installs the app and turns on
      HighLevel's "Workflow LC Premium Triggers & Actions". A separate install (its own AI Studio
      project) has its own marketplace app and registers its own entries for its own address.
@@ -542,17 +545,26 @@ runs on traffic at most every 15 s) sweeps what changed since the last sweep, pe
 posts and storage (every 30 min). Only the accounts that a location with a subscription fires for
 ("Who runs what") are read.
 Each event goes to the matching subscriptions once (`ghl_workflow_runs` unique on subscription and
-event), with up to 3 tries. A rejected video is deleted from the queue, so rejection fires straight
-from the two delete paths (`app/api/pipeline-queue` DELETE and the `queue_reject`/`queue_delete`
-tools). Fires only go to HighLevel's own https addresses.
+event), with up to 3 tries. Fires only go to HighLevel's own https addresses.
+
+"Video approved or rejected" is the one that fires from where it happens, because a queue row does not
+say who decided, and a rejected one is deleted (`noteQueueItemApproved` and `noteQueueItemRemoved` in
+`index.ts`):
+
+- approved: the app's Approve and Schedule (`app/api/pipeline-queue` PATCH), and `queue_approve` and
+  `queue_schedule` with the person's yes (`userApproved`), once per video and after it has its time;
+- rejected: the two delete paths (`app/api/pipeline-queue` DELETE and the `queue_reject`/`queue_delete` tools).
+
+Auto post asks nobody, so it fires none. Neither does "Publish or schedule a post" for a video it adds from
+a link: a workflow that starts on approvals and posts a link would start itself again each time.
 
 Uninstalling the app forgets the location's subscriptions.
 
 ## Not checked live yet (stage 0)
 
 How HighLevel authenticates a trigger fire (we send the location's OAuth token), the resume
-address, the dynamic options format, timeouts, request signing and the per-run price. Check them
-with one test trigger and one test action on the shared location before submitting the app.
+address, timeouts and the per-run price. The lists go by HighLevel's docs and the types of its public
+command-line tool; no workflow builder has shown them yet, since a draft is not offered there.
 
 Also not checked:
 

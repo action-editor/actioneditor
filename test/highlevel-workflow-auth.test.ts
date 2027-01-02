@@ -119,6 +119,7 @@ test("routes: every workflow route refuses a call without the secret header, sig
 	assert.equal((await options.POST(request(victim, { headers, body }))).status, 401);
 	assert.equal((await options.GET(request(victim, { method: "GET", headers }))).status, 401);
 	assert.equal((await options.GET(request(victim, { method: "GET" }))).status, 401);
+	for (const entry of ["action=render_template", "trigger=post_published"]) assert.equal((await options.POST(request(`/api/highlevel-workflows/options?${entry}`, { headers, body }))).status, 401);
 	assert.equal((await keys.POST(request("/api/highlevel-workflows/keys", { headers, body: '{"locationId":"L1"}' }))).status, 401);
 	assert.equal((await actions.POST(request("/api/highlevel-workflows/actions?action=post_video", { headers: { "x-ae-workflow-secret": "wrong" }, body }))).status, 401);
 });
@@ -135,6 +136,8 @@ test("routes: with the secret header a call is read (answers that need no databa
 	assert.equal((await actions.POST(request("/api/highlevel-workflows/actions?action=nope", { headers, body: "{}" }))).status, 404);
 	assert.equal((await options.GET(request("/api/highlevel-workflows/options?source=nope&locationId=L1", { method: "GET", headers }))).status, 404);
 	assert.equal((await options.GET(request("/api/highlevel-workflows/options?source=templates", { method: "GET", headers }))).status, 400);
+	assert.equal((await options.POST(request("/api/highlevel-workflows/options?action=nope", { headers, body: '{"extras":{"locationId":"L1"}}' }))).status, 404);
+	assert.equal((await options.POST(request("/api/highlevel-workflows/options?trigger=post_published", { headers, body: '{"data":{},"meta":{"key":"post_published"}}' }))).status, 400);
 	assert.equal((await subscriptions.POST(request("/api/highlevel-workflows/subscriptions", { headers, body: '{"type":"INSTALL"}' }))).status, 400);
 	// A trigger that is not one of ours is not kept, whatever location it names.
 	const foreign = JSON.stringify({

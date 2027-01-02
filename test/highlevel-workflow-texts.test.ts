@@ -25,8 +25,16 @@ function canBePaid(action: ActionDef): boolean {
 test("an action's description offers a price exactly when the step can be a paid run", () => {
 	assert.equal(ACTIONS.filter(canBePaid).length, 7);
 	for (const action of ACTIONS) {
-		assert.equal(/where offered, .*Action Editor's .*for a price for each (finished run|language)/.test(action.description), canBePaid(action), action.key);
-		assert.equal(/for a price for each language/.test(action.description), action.key === "translate", action.key);
+		assert.equal(/where offered, .*Action Editor's .*for a price for each finished run/.test(action.description), canBePaid(action), action.key);
+		// A translation is sold for each language or by the minute, and only the step's own list of choices knows which.
+		for (const text of [action.description, ...action.fields.map((f) => f.help ?? "")]) assert.doesNotMatch(text, /each language/, action.key);
+	}
+});
+
+test("a step that needs a machine or a key says what becomes of a contact without one", () => {
+	for (const action of ACTIONS.filter(canBePaid)) {
+		// Only Transcribe it needs one there, and a source without it is added all the same.
+		if (action.key !== "add_source") assert.match(action.description, /takes Limit reached\./, action.key);
 	}
 });
 
@@ -53,7 +61,9 @@ test("the steps typed into a site's own HighLevel app name that site, unless Hig
 		const { triggers, actions } = workflowModules("https://site.test");
 		return [...triggers, ...actions].flatMap((m) => [m.description, ...("fields" in m ? m.fields.map((f) => f.help ?? "") : [])]);
 	};
-	const catalog = [...TRIGGERS, ...ACTIONS].flatMap((m) => [m.description, ...("fields" in m ? m.fields.map((f) => f.help ?? "") : [])]);
+	// A step's lists are one field there, whose own texts come with the lists (options.ts).
+	const typedIn = (fields: ActionDef["fields"]) => fields.filter((f) => !f.dynamic || f === fields.find((x) => x.dynamic)).map((f) => (f.dynamic ? "" : (f.help ?? "")));
+	const catalog = [...TRIGGERS, ...ACTIONS].flatMap((m) => [m.description, ...("fields" in m ? typedIn(m.fields) : [])]);
 	try {
 		assert.deepEqual(texts(), catalog, "word for word on a site called Action Editor");
 		for (const name of ["Example Video", "Cash$& Co"]) {

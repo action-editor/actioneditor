@@ -10,11 +10,12 @@ import { siteName } from "@/lib/site/name";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { loadBackendRows } from "./backend-store";
 import { type BackendRow, choiceLabel, choicesFor, choiceValue, OWN_MODELS_CHOICE, payerRows } from "./backends";
-import type { Choice, OptionsSource } from "./catalog";
+import { actionDef, type Choice, type OptionsSource, triggerDef } from "./catalog";
+import { inSiteName } from "./modules";
 import { PAID_CHOICE, type PaidOffers } from "./paid";
 import { paidChoicesAt } from "./paid-run";
 import { loadPayer } from "./policy";
-import { accountForAction, loadLocationAccounts, sharedLocationAllowed } from "./store";
+import { accountForAction, loadLocationAccounts, workflowsOnAt } from "./store";
 
 const SOURCES: readonly OptionsSource[] = ["templates", "pipelines", "social_accounts", "feeds", "voices", "folders", "saved_calls", "ai_keys", "run_on", "save_to"];
 
@@ -118,7 +119,48 @@ export async function listChoices(supabase: SupabaseClient, userId: string, sour
 	return list.filter((c): c is Choice => c !== null);
 }
 
-/** One options request from HighLevel, already authenticated by its secret header. */
+/** What a list offers when it could not be read: of the connections the safe default, which is no paid run. */
+function unread(source: OptionsSource): Choice[] {
+	if (source === "save_to") return [HIGHLEVEL_SAVE_CHOICE];
+	return BACKEND_SOURCES.includes(source) ? [AUTO_CHOICE] : [];
+}
+
+/** Each thing once, however many lists need it. */
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+	let made: Promise<T> | undefined;
+	return () => {
+		made ??= read();
+		return made;
+	};
+}
+
+/** The lists of one location. Null: this site is not installed there, or may not be used there. `action`: the step they are for, when that is known. */
+async function listsAt(locationId: string, contactId: string | null, action?: string): Promise<{ account: () => Promise<string | null>; list: (source: OptionsSource) => Promise<Choice[]> } | null> {
+	const supabase = getServiceSupabase();
+	const location = (await loadLocationAccounts(supabase, [locationId])).get(locationId);
+	if (!workflowsOnAt(location)) return null;
+	const account = once(() => accountForAction(supabase, location, contactId));
+	// The location's connections, whoever its account is.
+	const connected = once(async () => {
+		const [all, payer] = await Promise.all([loadBackendRows(supabase, location.companyId, locationId), loadPayer(supabase, location.companyId, locationId)]);
+		return payerRows(all, payer.effective);
+	});
+	const paid = once(async () => paidChoicesAt(supabase, location.companyId, locationId, await connected(), action).catch(() => null));
+	const list = async (source: OptionsSource): Promise<Choice[]> => {
+		if (BACKEND_SOURCES.includes(source)) {
+			try {
+				return backendChoices(source as BackendSource, await connected(), source === "save_to" ? null : await paid());
+			} catch {
+				return unread(source);
+			}
+		}
+		const userId = await account();
+		return userId ? listChoices(supabase, userId, source as Exclude<OptionsSource, BackendSource>) : [];
+	};
+	return { account, list };
+}
+
+/** One list, asked for by its source. The call is already authenticated by its secret header. */
 export async function handleOptionsRequest(
 	source: string,
 	locationId: string | null,
@@ -126,23 +168,57 @@ export async function handleOptionsRequest(
 ): Promise<{ status: number; body: Record<string, unknown> }> {
 	if (!isOptionsSource(source)) return { status: 404, body: { error: `No options for ${source}.` } };
 	if (!locationId) return { status: 400, body: { error: "locationId is required." } };
-	const supabase = getServiceSupabase();
-	const location = (await loadLocationAccounts(supabase, [locationId])).get(locationId);
-	if (!location || (location.shared && !sharedLocationAllowed())) return { status: 200, body: { options: [] } };
-	if (BACKEND_SOURCES.includes(source)) {
-		// The location's connections, whoever its account is. Unread, only the safe default is offered.
-		const fallback = source === "save_to" ? [HIGHLEVEL_SAVE_CHOICE] : [AUTO_CHOICE];
+	const at = await listsAt(locationId, contactId);
+	return { status: 200, body: { options: at ? await at.list(source) : [] } };
+}
+
+/** What stands in a list with nothing in it: HighLevel wants at least one choice in each. */
+const noChoice = (site = siteName()): Choice & { disabled: true } => ({ label: `Nothing found in ${site}`, value: "none", disabled: true });
+
+/**
+ * What HighLevel's one "Dynamic" field of a step, or filter of a trigger, shows at the location that asks: each list of
+ * the entry as a field with the choices in it. The shapes are HighLevel's: `inputs` in sections for a step, `filters`
+ * for a trigger. A list that cannot be read is empty, and the others are shown.
+ */
+export async function handleDynamicRequest(
+	kind: "action" | "trigger",
+	key: string,
+	locationId: string | null,
+	contactId: string | null,
+): Promise<{ status: number; body: Record<string, unknown> }> {
+	const step = kind === "action" ? actionDef(key) : null;
+	const trigger = kind === "trigger" ? triggerDef(key) : null;
+	if (!step && !trigger) return { status: 404, body: { error: `No ${kind} ${key}.` } };
+	if (!locationId) return { status: 400, body: { error: "extras.locationId is required." } };
+	const at = await listsAt(locationId, contactId, step?.key);
+	const choices = async (source: OptionsSource): Promise<Choice[]> => {
 		try {
-			const [all, payer] = await Promise.all([loadBackendRows(supabase, location.companyId, locationId), loadPayer(supabase, location.companyId, locationId)]);
-			const rows = payerRows(all, payer.effective);
-			const paid = source === "save_to" ? null : await paidChoicesAt(supabase, location.companyId, locationId, rows).catch(() => null);
-			return { status: 200, body: { options: backendChoices(source as BackendSource, rows, paid) } };
-		} catch {
-			return { status: 200, body: { options: fallback } };
+			return at ? await at.list(source) : unread(source);
+		} catch (e) {
+			console.warn(`[highlevel-workflows] list ${source} not read:`, e instanceof Error ? e.message : e);
+			return unread(source);
 		}
+	};
+	if (trigger) {
+		const filters = await Promise.all(
+			trigger.filters.flatMap((f) => (f.dynamic ? [choices(f.dynamic).then((options) => ({ field: f.field, title: f.title, fieldType: "select", required: false, options }))] : [])),
+		);
+		return { status: 200, body: { filters: filters.filter((f) => f.options.length > 0) } };
 	}
-	const userId = await accountForAction(supabase, location, contactId);
-	if (!userId) return { status: 200, body: { options: [] } };
-	const options = await listChoices(supabase, userId, source as Exclude<OptionsSource, BackendSource>);
-	return { status: 200, body: { options } };
+	const section = async (title: string, where: boolean) => ({
+		section: title,
+		fields: await Promise.all(
+			(step?.fields ?? []).flatMap((f) => {
+				if (!f.dynamic || BACKEND_SOURCES.includes(f.dynamic) !== where) return [];
+				const shown = { field: f.key, title: f.label, fieldType: f.type === "dynamic-multi" ? "multiselect" : "select", required: !!f.required, ...(f.help ? { helpText: inSiteName(f.help) } : {}) };
+				return [choices(f.dynamic).then((options) => ({ ...shown, options: options.length > 0 ? options : [noChoice()] }))];
+			}),
+		),
+	});
+	const account = at && (await at.account().catch(() => null));
+	const inputs = await Promise.all([
+		section(account ? `From your ${siteName()} account` : `Open ${siteName()} in this location once, so that its lists can be read`, false),
+		section("Where it runs", true),
+	]);
+	return { status: 200, body: { inputs: inputs.filter((s) => s.fields.length > 0) } };
 }

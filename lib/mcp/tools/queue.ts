@@ -27,7 +27,7 @@ import { isQueueItemPaused, queuePauseOf, withoutQueuePause } from "@/lib/pipeli
 import { footageGapsFromSocialMeta, footageGapWarning } from "@/lib/render/gate";
 import { saidOfVideos } from "@/lib/pages/plan-answers";
 import { QC_QUICK_ARG } from "@/lib/render/qc";
-import { requireApproval, USER_APPROVED } from "../approval";
+import { noteApproval, requireApproval, USER_APPROVED } from "../approval";
 import { dispatchBrowserJob, type RunningJobHandle } from "../relay";
 import {
 	type JsonSchemaNode,
@@ -220,7 +220,8 @@ async function resolveRowActor(
  * Approve a clip as it stands. Where the pipeline posts by itself, Auto post works on the same clip in the same
  * seconds, so the write holds only for the status that was read. Null: the clip has moved on since.
  */
-async function approveAsRead(ctx: McpToolContext, id: string, accountIds: string[] | undefined, userApproved: boolean | undefined) {
+async function approveAsRead(ctx: McpToolContext, id: string, accountIds: string[] | undefined, args: Record<string, unknown>) {
+	const userApproved = optBool(args, "userApproved");
 	const { effectiveUserId, row } = await resolveRowActor(ctx, id, "editor");
 	if (await clipHasGoneOut(ctx.supabase, { ...row, ...(accountIds ? { selected_account_ids: accountIds } : {}), id, user_id: effectiveUserId })) {
 		throw new McpToolError(GONE_OUT_MESSAGE, 409);
@@ -265,6 +266,7 @@ async function approveAsRead(ctx: McpToolContext, id: string, accountIds: string
 		.select("id, status, selected_account_ids, pipeline_id")
 		.maybeSingle();
 	if (error) throw new McpToolError(error.message, 500);
+	if (data) await noteApproval(ctx, row, args);
 	return data;
 }
 
@@ -376,8 +378,7 @@ export const queueTools: ToolDef[] = [
 			const accountIds = Array.isArray(args.accountIds)
 				? (args.accountIds as unknown[]).map((a) => String(a))
 				: undefined;
-			const userApproved = optBool(args, "userApproved");
-			const data = (await approveAsRead(ctx, id, accountIds, userApproved)) ?? (await approveAsRead(ctx, id, accountIds, userApproved));
+			const data = (await approveAsRead(ctx, id, accountIds, args)) ?? (await approveAsRead(ctx, id, accountIds, args));
 			if (!data) throw new McpToolError("This clip is being changed right now. Look at it with queue_list, and approve it if it still needs it.", 409);
 			// It has its time: there is no next step.
 			if (data.status === "scheduled") return { item: data };
@@ -516,6 +517,7 @@ export const queueTools: ToolDef[] = [
 				warning =
 					"Scheduled, but no social account is assigned so this will NOT publish anywhere. Call social_accounts_list and re-run queue_schedule (or queue_approve) with accountIds. If the user has no accounts, share the connectUrl so they connect one.";
 			}
+			await noteApproval(ctx, row, args);
 
 			return {
 				item: { id: returned.id, status: returned.status, scheduled_for: returned.scheduled_for },

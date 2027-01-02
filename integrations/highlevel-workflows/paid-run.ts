@@ -75,19 +75,20 @@ async function paidSite(deps: PaidRunDeps = {}): Promise<PaidSite | null> {
 /**
  * What can be paid for: priced, and with something of this site's to run on. `now`: what a run could start
  * on this moment, so not an account that reached its limit for the month; a step's choices still name those.
+ * `action`: for that one alone (anyPaidOffer).
  */
-async function offersOf(supabase: SupabaseClient, site: PaidSite, now = false): Promise<PaidOffers> {
-	return anyPaidOffer(site.prices, site.aiSteps, houseReady(await loadHouse(supabase), now));
+async function offersOf(supabase: SupabaseClient, site: PaidSite, now = false, action?: string): Promise<PaidOffers> {
+	return anyPaidOffer(site.prices, site.aiSteps, houseReady(await loadHouse(supabase), now), action);
 }
 
-/** The paid choices a location's steps show, or null for none. Throws when something cannot be read. */
-export async function paidChoicesAt(supabase: SupabaseClient, companyId: string | null, locationId: string, rows: readonly BackendRow[]): Promise<PaidOffers | null> {
+/** The paid choices a location's steps show, or null for none. `action`: those of that step. Throws when something cannot be read. */
+export async function paidChoicesAt(supabase: SupabaseClient, companyId: string | null, locationId: string, rows: readonly BackendRow[], action?: string): Promise<PaidOffers | null> {
 	// A location with an Action Editor site of its own runs every step there.
 	if (!companyId || forwardingSite(rows)) return null;
 	const site = await paidSite();
 	if (!site) return null;
 	const rule = await loadPaidRule(supabase, companyId, locationId);
-	return rule?.on ? offersOf(supabase, site) : null;
+	return rule?.on ? offersOf(supabase, site, false, action) : null;
 }
 
 /** Paid runs as the HighLevel settings page shows them. */

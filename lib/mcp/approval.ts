@@ -12,11 +12,13 @@
  * `userApproved` as well: the person pressed the button, or set the step up.
  */
 
+import { WORKFLOW_POST_ARG } from "@/lib/fleet/workflow-stamp";
 import { whyItWaits } from "@/lib/pipeline/agent/auto-post";
 import { autoPostSettings } from "@/lib/pipeline/agent/harvest";
 import { notApprovedMessage, wasApproved } from "@/lib/pipeline/approval";
 import { hasCaption } from "@/lib/posting/copy";
 import { postKindOf } from "@/lib/posting/post-kind";
+import type { DecidedRow } from "@/integrations/highlevel-workflows";
 import { type JsonSchemaNode, type McpToolContext, McpToolError } from "./types";
 
 /** The argument that carries the person's yes. */
@@ -45,6 +47,17 @@ export async function requireApproval(
 	if (said.userApproved || wasApproved(row)) return;
 	const why = await whyNotByItself(ctx, row, said.accountIds ?? (row.selected_account_ids as string[] | null) ?? []);
 	if (why) throw new ApprovalNeededError(String(row.id), why);
+}
+
+/**
+ * The person's yes let this clip out: the HighLevel workflows that wait for an approval start. `row`: the clip as it was
+ * before. Not when nobody was asked, and not for a clip a workflow's own step added and posts: a workflow that starts on
+ * approvals and posts a link would start itself again with each one.
+ */
+export async function noteApproval(ctx: McpToolContext, row: Record<string, unknown>, args: Record<string, unknown>): Promise<void> {
+	if (args.userApproved !== true || args[WORKFLOW_POST_ARG] === true || wasApproved(row)) return;
+	const { noteQueueItemApproved } = await import("@/integrations/highlevel-workflows");
+	await noteQueueItemApproved(ctx.supabase, row as unknown as DecidedRow, ctx.userId);
 }
 
 async function whyNotByItself(ctx: McpToolContext, row: Record<string, unknown>, accountIds: string[]): Promise<string | null> {

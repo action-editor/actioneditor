@@ -9,6 +9,7 @@
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DEFAULT_TALKING_VOICE_ID } from "@/lib/avatar/voice";
 import { videosOfRun } from "@/lib/pipeline/agent/render-tools";
+import { wasApproved } from "@/lib/pipeline/approval";
 import { type CopyLayer, readCopy, resolveCopy, toTagList } from "@/lib/posting/copy";
 import { normalizePlatform } from "@/lib/posting/types";
 import { siteName } from "@/lib/site/name";
@@ -199,7 +200,7 @@ function postResults(row: QueueRow): PostResultEntry[] {
 	return Array.isArray(r) ? (r.filter((x) => x && typeof x === "object") as PostResultEntry[]) : [];
 }
 
-/** The events a queue row's current state stands for. Rejections are noted where the row is deleted. */
+/** The events a queue row's current state stands for. An approval or a rejection is noted where it is made (approvalEvent, rejectionEvent). */
 export function queueRowEvents(row: QueueRow): WorkflowEvent[] {
 	const at = row.updated_at;
 	const start = num(row.start_sec);
@@ -220,9 +221,6 @@ export function queueRowEvents(row: QueueRow): WorkflowEvent[] {
 				durationSec: start !== null && end !== null ? Math.max(0, end - start) : null,
 			}),
 		);
-	}
-	if (row.status === "approved") {
-		out.push(event("video_reviewed", row.user_id, row.id, at, { ...base, decision: "approved", decidedBy: "", note: "" }));
 	}
 	if (row.status === "posted") {
 		for (const r of postResults(row)) {
@@ -248,6 +246,7 @@ export function queueRowEvents(row: QueueRow): WorkflowEvent[] {
 				event("post_failed", row.user_id, `${row.id}:${r.accountId ?? r.platform ?? ""}:${at}`, at, {
 					postId: row.id,
 					platform: r.platform ?? "",
+					accountId: r.accountId ?? "",
 					accountName: "",
 					error: r.error || row.error || "",
 					videoId: row.id,
@@ -258,21 +257,28 @@ export function queueRowEvents(row: QueueRow): WorkflowEvent[] {
 	return out;
 }
 
-/** A queue row that was rejected (removed while waiting for review or approved). */
-export function rejectionEvent(
-	row: Pick<QueueRow, "id" | "user_id" | "status" | "clip_title" | "pipeline_id">,
-	decidedBy: string,
-	now: Date,
-): WorkflowEvent | null {
-	if (!["pending", "trimming", "reviewing", "approved"].includes(row.status)) return null;
-	return event("video_reviewed", row.user_id, `${row.id}:rejected`, now.toISOString(), {
+/** A queue row as it was when somebody decided on it. */
+export type DecidedRow = Pick<QueueRow, "id" | "user_id" | "status" | "clip_title" | "pipeline_id"> & { post_result?: unknown };
+
+const decisionEvent = (row: DecidedRow, decision: "approved" | "rejected", dedupe: string, decidedBy: string, now: Date) =>
+	event("video_reviewed", row.user_id, dedupe, now.toISOString(), {
 		videoId: row.id,
 		title: row.clip_title ?? "",
 		pipelineId: row.pipeline_id ?? "",
-		decision: "rejected",
+		decision,
 		decidedBy,
 		note: "",
 	});
+
+/** A queue row that was rejected (removed while waiting for review or approved). */
+export function rejectionEvent(row: DecidedRow, decidedBy: string, now: Date): WorkflowEvent | null {
+	if (!["pending", "trimming", "reviewing", "approved"].includes(row.status)) return null;
+	return decisionEvent(row, "rejected", `${row.id}:rejected`, decidedBy, now);
+}
+
+/** A queue row that was let out of review. `row`: as it was before. One video is approved once, also when it goes back to review in between. */
+export function approvalEvent(row: DecidedRow, decidedBy: string, now: Date): WorkflowEvent | null {
+	return wasApproved(row) ? null : decisionEvent(row, "approved", row.id, decidedBy, now);
 }
 
 /**

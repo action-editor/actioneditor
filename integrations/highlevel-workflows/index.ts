@@ -2,14 +2,14 @@
  * HighLevel workflow triggers and actions.
  * Server only. Core reaches it here: the job upkeep runs the sweep, the
  * resumes and the charges for paid runs on traffic (lib/fleet/upkeep.ts), the
- * queue's delete paths report a rejection, and the app's HighLevel webhook
+ * queue reports what somebody approved or rejected, and the app's HighLevel webhook
  * forgets an uninstalled location.
  */
 
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { isHouseMachineId, isWorkflowPoolId } from "@/lib/fleet/workflow-stamp";
 import { aiServiceFailed } from "./backend-store";
-import { rejectionEvent } from "./logic";
+import { approvalEvent, type DecidedRow, rejectionEvent, type WorkflowEvent } from "./logic";
 import { resumeAnsweredRuns, resumeFinishedRuns } from "./resume";
 import type { WaySale } from "./sale";
 import type { Sold, SoldText } from "./sold-translation";
@@ -25,6 +25,7 @@ export { type RemoteKeys, linkKeyToWorkflow, unlinkLostKeys, type WorkflowKeysVi
 export { settlePaidRuns } from "./settle";
 export { LANGUAGE_CHOICES } from "./catalog";
 export { PAID_LIMITS } from "./paid";
+export type { DecidedRow } from "./logic";
 export type { NotSold, RunSale, WaySale } from "./sale";
 
 /**
@@ -143,23 +144,30 @@ async function keepMachines(supabase: SupabaseClient): Promise<void> {
 }
 
 /**
- * A queue row is about to be deleted (Reject, or queue_reject / queue_delete).
- * Fires "Video approved or rejected" with decision rejected when it was still
- * waiting. Never throws: deleting goes on whatever happens here.
+ * Fires "Video approved or rejected". `decidedBy`: the account that decided; its email goes in the event.
+ * Never throws: what was decided goes on whatever happens here.
  */
-export async function noteQueueItemRemoved(
-	supabase: SupabaseClient,
-	row: { id: string; user_id: string; status: string; clip_title: string | null; pipeline_id: string | null },
-	/** The account that rejected it (its email goes in the event). */
-	decidedByUserId: string,
-): Promise<void> {
+async function noteDecision(supabase: SupabaseClient, decidedBy: string, decided: (email: string) => WorkflowEvent | null): Promise<void> {
 	if (!process.env.GHL_WORKFLOW_ACTION_SECRET) return;
 	try {
-		const { data } = await supabase.from("users").select("email").eq("id", decidedByUserId).maybeSingle();
-		const decidedBy = (data as { email?: string | null } | null)?.email ?? "";
-		const event = rejectionEvent(row, decidedBy, new Date());
+		const { data } = await supabase.from("users").select("email").eq("id", decidedBy).maybeSingle();
+		const event = decided((data as { email?: string | null } | null)?.email ?? "");
 		if (event) await fireEventNow(supabase, event);
 	} catch (e) {
-		console.warn("[highlevel-workflows] rejection fire failed:", e instanceof Error ? e.message : e);
+		console.warn("[highlevel-workflows] decision on a video not fired:", e instanceof Error ? e.message : e);
 	}
+}
+
+/** A queue row is about to be deleted (Reject, or queue_reject / queue_delete): a rejection when it was still waiting. */
+export function noteQueueItemRemoved(supabase: SupabaseClient, row: DecidedRow, decidedBy: string): Promise<void> {
+	return noteDecision(supabase, decidedBy, (email) => rejectionEvent(row, email, new Date()));
+}
+
+/**
+ * A person's yes let a video out of review: Approve in the app, or an AI app that passes it on (lib/mcp/approval.ts).
+ * `before`: the row as it was. Called once the video has its time, which a workflow this starts may want to change.
+ * Auto post lets videos out without asking anybody, so it does not call this.
+ */
+export function noteQueueItemApproved(supabase: SupabaseClient, before: DecidedRow, decidedBy: string): Promise<void> {
+	return noteDecision(supabase, decidedBy, (email) => approvalEvent(before, email, new Date()));
 }

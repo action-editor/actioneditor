@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import type { ActionModule, TriggerModule, WorkflowModules } from "@/integrations/highlevel-workflows/modules";
+import type { ActionModule, ModuleVariable, TriggerModule, WorkflowModules } from "@/integrations/highlevel-workflows/modules";
 import { CARD, CODE, LINK, MUTED, SECONDARY } from "@/src/screens/install-setup";
 
 /**
@@ -61,11 +61,11 @@ function JsonBlock({ label, value }: { label: string; value: unknown }) {
 	);
 }
 
-function Choices({ options, optionsUrl }: { options?: { label: string; value: string }[]; optionsUrl?: string }) {
-	if (optionsUrl)
+function Choices({ options, url, shows }: { options?: { label: string; value: string }[]; url?: string; shows?: string[] }) {
+	if (url)
 		return (
 			<span>
-				External API: <code className={CODE}>{optionsUrl}</code> <Copy text={optionsUrl} />
+				It shows {shows?.join(", ")}. URL: <code className={CODE}>{url}</code> <Copy text={url} /> Add the header here too.
 			</span>
 		);
 	if (options?.length)
@@ -76,6 +76,21 @@ function Choices({ options, optionsUrl }: { options?: { label: string; value: st
 			</span>
 		);
 	return null;
+}
+
+function Variables({ variables }: { variables: ModuleVariable[] }) {
+	return (
+		<div className="text-2">
+			<p className="text-gray-11">Custom variables (what later steps of a workflow can use: name, reference, type)</p>
+			<ul className="mt-1 list-disc space-y-1 pl-5">
+				{variables.map((v) => (
+					<li key={v.reference}>
+						“{v.name}”, <code className={CODE}>{v.reference}</code>, {v.type}
+					</li>
+				))}
+			</ul>
+		</div>
+	);
 }
 
 function TriggerEntry({ t, header }: { t: TriggerModule; header: string }) {
@@ -89,13 +104,14 @@ function TriggerEntry({ t, header }: { t: TriggerModule; header: string }) {
 				<Row label="Key" value={t.key} />
 				<Row label="Short description" value={t.description} />
 				<JsonBlock label="Trigger data (sample payload)" value={t.samplePayload} />
+				<Variables variables={t.variables} />
 				{t.filters.length > 0 && (
 					<div className="text-2">
 						<p className="text-gray-11">Filters (Manage filters → Add; Reference = the payload field)</p>
 						<ul className="mt-1 list-disc space-y-1 pl-5">
 							{t.filters.map((f) => (
 								<li key={f.field}>
-									<code className={CODE}>{f.field}</code> “{f.title}”, {f.type}. <Choices options={f.options} optionsUrl={f.optionsUrl} />
+									<code className={CODE}>{f.field}</code> “{f.title}”, {f.type}. <Choices {...f} />
 								</li>
 							))}
 						</ul>
@@ -120,22 +136,18 @@ function ActionEntry({ a, header }: { a: ActionModule; header: string }) {
 				<Row label="Name" value={a.name} />
 				<Row label="Key" value={a.key} />
 				<Row label="Short description" value={a.description} />
-				{a.fields.length > 0 ? (
-					<div className="text-2">
-						<p className="text-gray-11">Fields (Manage fields → Add; Reference key exactly as shown)</p>
-						<ul className="mt-1 list-disc space-y-1 pl-5">
-							{a.fields.map((f) => (
-								<li key={f.referenceKey}>
-									<code className={CODE}>{f.referenceKey}</code> “{f.label}”, {f.type}
-									{f.required ? ", required" : ""}. <Choices options={f.options} optionsUrl={f.optionsUrl} />
-									{f.help && <span className="text-gray-11"> {f.help}</span>}
-								</li>
-							))}
-						</ul>
-					</div>
-				) : (
-					<p className={MUTED}>No fields.</p>
-				)}
+				<div className="text-2">
+					<p className="text-gray-11">Fields (Manage fields → Add; Reference key exactly as shown)</p>
+					<ul className="mt-1 list-disc space-y-1 pl-5">
+						{a.fields.map((f) => (
+							<li key={f.referenceKey}>
+								<code className={CODE}>{f.referenceKey}</code> “{f.label}”, {f.type}
+								{f.required ? ", required" : ""}. <Choices {...f} />
+								{f.help && <span className="text-gray-11"> {f.help}</span>}
+							</li>
+						))}
+					</ul>
+				</div>
 				<p className="text-2">
 					<span className="text-gray-11">Branches: turn on Allow branches and add predefined branches named exactly </span>
 					{a.branches.map((b) => `“${b.name}”`).join(", ")}
@@ -151,6 +163,7 @@ function ActionEntry({ a, header }: { a: ActionModule; header: string }) {
 					</p>
 				)}
 				<JsonBlock label="Response data (sample)" value={a.sampleResponse} />
+				<Variables variables={a.variables} />
 			</div>
 		</details>
 	);
@@ -279,8 +292,9 @@ export function WebhooksSection() {
 						<span className="text-gray-12">Register every entry below</span> in the portal under Modules → Workflows
 						(Triggers tab, Actions tab → Create). Copy each value as shown: the keys are permanent once approved. In
 						each, add the header <code className={CODE}>{modules.header}</code> and paste your secret as its value.
-						Actions: turn on Allow branches and add the three predefined branches by the names listed (the names are how this site finds them), Body “Default”, and paste the response
-						sample so workflows get its values as variables.
+						Actions: turn on Allow branches and add the three predefined branches by the names listed (the names are how this site finds them), and Body “Default”.
+						Both: paste the sample, then add the custom variables listed, or later steps of a workflow cannot use those values. An entry's field of the type
+						DYNAMIC holds its lists (templates, pipelines, accounts): HighLevel says which location asks only for that type, and takes one per entry.
 					</li>
 					<li>
 						<span className="text-gray-12">Submit each entry for review.</span> HighLevel shows them to sub-accounts

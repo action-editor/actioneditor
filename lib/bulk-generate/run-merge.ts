@@ -18,11 +18,10 @@ import { spliceClipMeta } from "@/lib/caption/srt";
 import { isBackgroundClip } from "@/lib/editor/background-track";
 import { hasLaterShots } from "@/lib/clip/row-shots";
 import { AFTER_FOOTAGE_SLACK_SEC, EDGE_SEC, type FootageGap, type FootageRun, readClipTiming, resolveEditTiming, timedClipId, withClipTiming } from "@/lib/clip/timing";
-import { readClipMergeKey, withClipMergeKey } from "@/lib/clip/merge";
+import { applyRowToEdit, readClipMergeKey, withClipMergeKey } from "@/lib/clip/merge";
 import { createEditCopies } from "@/lib/clip/copies";
 import type { ShotstackEdit } from "./combine";
 import {
-	applyRowValuesToMerge,
 	mergeToken,
 	mergeValueIsReal,
 	normalizeMergeKey,
@@ -978,7 +977,7 @@ export async function runMergeGenerate(
 					if (value.trim() && saved !== value.trim()) takeOutLaterShots(edit, key);
 				}
 				// A blank (or unreadable) cell leaves the template's authored fallback.
-				applyRowValuesToMerge(edit, putIn);
+				applyRowToEdit(edit, putIn);
 
 				// A joined clip: every stretch on the timeline, end to end.
 				const runs: FootageRun[] = [];
