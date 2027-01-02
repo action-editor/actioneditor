@@ -11,6 +11,8 @@ export interface Row {
 	name: string;
 	edit: Record<string, unknown>;
 	updated_at: string;
+	/** The same as `updated_at` for a table row's own that nobody has saved yet. */
+	created_at?: string;
 	user_id: string;
 	is_builtin: boolean;
 	mine: boolean;
@@ -125,8 +127,10 @@ export class Account {
 			await new Promise((r) => setTimeout(r, this.forking));
 			const { rowId } = route.request().postDataJSON() as { rowId: string };
 			// A copy of the one template these specs show rows on, as lib/bulk-generate/fork-row-db.ts makes it.
-			if (!this.rows.has(`own-${rowId}`)) this.add(`own-${rowId}`, "", { edit: this.rows.get("one")?.edit, kind: "fork", merge_row_id: rowId });
-			return route.fulfill({ json: { templatesByRatio: { "9:16": `own-${rowId}` } } });
+			const before = this.rows.get(`own-${rowId}`);
+			const own = before ?? this.add(`own-${rowId}`, "", { edit: this.rows.get("one")?.edit, kind: "fork", merge_row_id: rowId });
+			if (!before) own.created_at = own.updated_at;
+			return route.fulfill({ json: { templatesByRatio: { "9:16": own.id }, templates: [{ id: own.id, name: own.name, updatedAt: own.updated_at, untouched: own.updated_at === own.created_at }] } });
 		});
 		await page.route(/\/api\/editor\/shotstack-templates(?:[/?]|$)/, async (route) => {
 			if (!this.online) return route.abort("internetdisconnected");

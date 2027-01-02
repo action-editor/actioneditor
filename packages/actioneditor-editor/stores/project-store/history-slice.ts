@@ -72,6 +72,7 @@ import { projectManager } from "../../services/project-manager";
 import { useProjectStore } from "../project-store";
 import type { ProjectState, ProjectStoreContext } from "./state";
 import {
+  captureClipSnapshot,
   commitPendingClipHistory,
   engineHistory,
   startEngineHistory,
@@ -87,11 +88,34 @@ import {
 } from "./helpers";
 
 // ── Auto-save wiring ─────────────────────────────────────────────────────────
-/** Set once the dirty/settings subscribers exist; see `initializeAutoSave`. */
+/** Set once the dirty subscribers exist; see `initializeAutoSave`. */
 let autoSaveWired = false;
 
 /** How long after the last change the project is saved by itself. */
 const SAVE_AFTER_CHANGE_MS = 4_000;
+
+/**
+ * Settings → General owns the switch and the interval: they count as the store
+ * loads, and later changes are followed. Until 2027-01 they were read when the
+ * timer started, so an AI app that was faster had a change saved with the
+ * switch off.
+ */
+export function followAutoSaveSettings(): void {
+  const apply = (s: { autoSave: boolean; autoSaveInterval: number }) =>
+    autoSaveManager.configure({
+      enabled: s.autoSave,
+      interval: Math.max(1, s.autoSaveInterval) * 60_000,
+      // The shortest setting: a few seconds after each change, and each
+      // minute while the changes go on. A longer one keeps to its interval.
+      saveAfterChange: s.autoSaveInterval <= 1 ? SAVE_AFTER_CHANGE_MS : null,
+    });
+  apply(useSettingsStore.getState());
+  useSettingsStore.subscribe(
+    ({ autoSave, autoSaveInterval }) => ({ autoSave, autoSaveInterval }),
+    apply,
+    { equalityFn: (a, b) => a.autoSave === b.autoSave && a.autoSaveInterval === b.autoSaveInterval },
+  );
+}
 
 /**
  * A new edit anywhere invalidates the redo future everywhere.
@@ -295,6 +319,22 @@ function fitMasksToCanvas({ settings }: Project): void {
   }
 }
 
+/** What a Merge Data row sets in a clip, and takes back when it goes (editor/generate/row-preview.ts). */
+const SET_BY_ROWS = ["text", "mediaId", "inPoint", "outPoint", "startTime", "duration"];
+
+/**
+ * A step's snapshot of a clip, but for what a row has set or taken back since: that is not as the step left it
+ * (`current`), and stays. Undone after its row was off, a step put the row's words and file onto the template.
+ */
+function besideTheRow<T>(clipId: string, snapshot: T, current: unknown): T {
+  const now = captureClipSnapshot(clipId)?.snapshot as Record<string, unknown> | undefined;
+  const left = current as Record<string, unknown> | undefined;
+  if (!now || !left) return snapshot;
+  const same = (a: unknown, b: unknown) => a === b || (typeof a === "number" && typeof b === "number" && Math.abs(a - b) < 1e-3);
+  const since = SET_BY_ROWS.filter((key) => key in now && !same(now[key], left[key]));
+  return { ...snapshot, ...Object.fromEntries(since.map((key) => [key, now[key]])) };
+}
+
 /**
  * Restore a clip to a previous state from a snapshot.
  * Used by undo/redo for property-change entries. `current` is the step's other
@@ -315,7 +355,7 @@ function restoreClipFromSnapshot(
   if (clipType === "text") {
     const titleEngine = useEngineStore.getState().getTitleEngine();
     if (!titleEngine) return false;
-    return !!titleEngine.replaceTextClip(clipId, snapshot as TextClip);
+    return !!titleEngine.replaceTextClip(clipId, besideTheRow(clipId, snapshot as TextClip, current));
   }
 
   if (
@@ -336,7 +376,7 @@ function restoreClipFromSnapshot(
     if (!GRAPHIC_SNAPSHOT_TYPES.has(snap.type as string)) return false;
     const restored = graphicsEngine.replaceGraphicClip(
       clipId,
-      snapshot as ShapeClip | SVGClip | StickerClip | LottieClip | PluginClip,
+      besideTheRow(clipId, snapshot as ShapeClip | SVGClip | StickerClip | LottieClip | PluginClip, current),
     );
     if (!restored) return false;
     // A save takes a shape's colours and a drawing's markup from the side-band, so
@@ -360,7 +400,7 @@ function restoreClipFromSnapshot(
       // effects, audio effects, automation, speed, crop. Restoring one field meant
       // all of those were captured for undo and then not undone: Ctrl+Z after
       // muting a clip or adding an EQ appeared to do nothing.
-      restored = { ...newClips[clipIndex], ...(snap as Partial<Clip>), id: clipId };
+      restored = { ...newClips[clipIndex], ...besideTheRow(clipId, snap as Partial<Clip>, current), id: clipId };
       // A field the edit added goes with it. A clip has no `speed` before its first
       // one, so the snapshot does not name it: undoing "twice as fast" gave the clip
       // its length back and left it playing at 2x.
@@ -1388,40 +1428,13 @@ export function createHistorySlice({
       startEngineHistory();
 
       // Idempotent: both EditorInterface's mount and an MCP editor_begin call
-      // this, and a second call must not register a second dirty subscriber (or
-      // a second settings subscriber) for every mount.
+      // this, and a second call must not register a second dirty subscriber for
+      // every mount.
       if (autoSaveWired) {
         autoSaveManager.start(getAutoSaveProject);
         return;
       }
       autoSaveWired = true;
-
-      // Settings → General owns the toggle and the interval. Apply them before
-      // starting, and follow later changes: the panel used to write both to a
-      // store nothing read, so switching auto-save off changed nothing.
-      const applyAutoSaveSettings = (s: {
-        autoSave: boolean;
-        autoSaveInterval: number;
-      }) => {
-        autoSaveManager.configure({
-          enabled: s.autoSave,
-          interval: Math.max(1, s.autoSaveInterval) * 60_000,
-          // The shortest setting: a few seconds after each change, and each
-          // minute while the changes go on. A longer one keeps to its interval.
-          saveAfterChange: s.autoSaveInterval <= 1 ? SAVE_AFTER_CHANGE_MS : null,
-        });
-      };
-      applyAutoSaveSettings(useSettingsStore.getState());
-      useSettingsStore.subscribe(
-        (s) => ({ autoSave: s.autoSave, autoSaveInterval: s.autoSaveInterval }),
-        applyAutoSaveSettings,
-        {
-          equalityFn: (a, b) =>
-            a.autoSave === b.autoSave &&
-            a.autoSaveInterval === b.autoSaveInterval,
-        },
-      );
-
       autoSaveManager.start(getAutoSaveProject);
 
       // Subscribe to project state changes to mark as dirty for auto-save

@@ -4,6 +4,16 @@
 
 import type { MergeRow } from "./merge-data";
 
+/** One of a row's own templates, as /api/pipeline-row-fork answers with them. */
+export interface RowTemplate {
+	id: string;
+	name: string;
+	/** When it was last saved. */
+	updatedAt: string;
+	/** Nobody has saved it since it was made. */
+	untouched: boolean;
+}
+
 const PRESET_RATIOS: Array<{ id: string; w: number; h: number }> = [
 	{ id: "9:16", w: 9, h: 16 },
 	{ id: "2:3", w: 2, h: 3 },

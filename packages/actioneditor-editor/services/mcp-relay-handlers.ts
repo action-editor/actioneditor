@@ -2391,6 +2391,8 @@ const editorPreviewMergeRow: McpRelayHandler = async (args) => {
 		index: typeof args.index === "number" ? args.index : null,
 		add: args.add === true,
 		values,
+		off: args.off === true,
+		forEveryRow: args.forEveryRow === true,
 	});
 };
 const editorGetClip: McpRelayHandler = async (args) => {

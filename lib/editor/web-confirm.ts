@@ -14,7 +14,7 @@ import { askInPage } from "@/lib/desktop/page-dialog";
 import { libraryTextText } from "@/lib/i18n/page-text";
 
 /** What the button that agrees says: "ok" for a message that itself names OK and Cancel. */
-export type ConfirmAction = "ok" | "delete" | "remove" | "disconnect";
+export type ConfirmAction = "ok" | "delete" | "remove" | "disconnect" | "replace";
 
 type PageFlags = { __isSaladWorker?: boolean; __editorRealmRole?: string; __askRemotePerson?: boolean };
 
@@ -25,13 +25,14 @@ export function nobodyToAnswer(page: PageFlags | undefined): boolean {
 
 let asking: Promise<unknown> = Promise.resolve();
 
-export function askConfirm(message: string, action: ConfirmAction = "ok"): Promise<boolean> {
+/** `detail` is what somebody has to know to answer, under the question itself. */
+export function askConfirm(message: string, action: ConfirmAction = "ok", detail = ""): Promise<boolean> {
 	if (nobodyToAnswer(typeof window === "undefined" ? undefined : (window as unknown as PageFlags))) {
 		console.info(`[confirm] nobody to answer it here, taken as no: ${message}`);
 		return Promise.resolve(false);
 	}
 	const turn = asking.then(() =>
-		askInPage({ message, detail: "", buttons: [libraryTextText("confirm.cancel"), libraryTextText(`confirm.${action}`)] }),
+		askInPage({ message, detail, buttons: [libraryTextText("confirm.cancel"), libraryTextText(`confirm.${action}`)] }),
 	);
 	asking = turn.catch(() => undefined);
 	return turn;

@@ -4,7 +4,8 @@
 		"ok": "OK",
 		"delete": "Elimina",
 		"remove": "Rimuovi",
-		"disconnect": "Disconnetti"
+		"disconnect": "Disconnetti",
+		"replace": "Sostituisci"
 	},
 	"history": {
 		"cantUndo": "Impossibile annullare “{what}”",
@@ -108,7 +109,11 @@
 	"rowPreview": {
 		"duringRun": "Una generazione sta usando l’editor. Riprova quando termina.",
 		"anotherOpened": "Nel frattempo è stato aperto un altro modello, quindi non è stato salvato nulla per questa riga.",
-		"anotherRowSaving": "Un’altra riga è ancora in fase di salvataggio come modello proprio. Riprova quando ha finito."
+		"anotherRowSaving": "Un’altra riga è ancora in fase di salvataggio come modello proprio. Riprova quando ha finito.",
+		"notShown": "Questa riga non è più quella mostrata, quindi per questa riga non è stato salvato nulla.",
+		"replaceTitle": "Sostituire il modello proprio di questa riga?",
+		"replaceDetail": "Questa riga ne ha già uno, “{name}”, salvato l’ultima volta: {when}. Se lo sostituisci, quello che vedi qui viene salvato al suo posto e il suo contenuto attuale va perso.",
+		"savedMeanwhile": "Nel frattempo il modello proprio di questa riga è stato salvato altrove, quindi non è stato sostituito. Riprova se vuoi ancora sostituirlo."
 	},
 	"processing": {
 		"waiting": "In attesa di iniziare…",

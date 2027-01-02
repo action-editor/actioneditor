@@ -279,7 +279,7 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf8");
 	// The old bug: the timeline restore put back only `transform`, so every other
 	// property edit was captured for undo and then not undone.
 	assert.ok(
-		/restored = \{ \.\.\.newClips\[clipIndex\], \.\.\.\(snap as Partial<Clip>\), id: clipId \}/.test(
+		/restored = \{ \.\.\.newClips\[clipIndex\], \.\.\.besideTheRow\(clipId, snap as Partial<Clip>, current\), id: clipId \}/.test(
 			store,
 		),
 		"the timeline restore must put back the whole clip, not just its transform",

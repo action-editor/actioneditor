@@ -87,6 +87,19 @@ test("a clip moved while a row is shown stays where it was put", async ({ page }
 	expect(await editor.row(null)).toEqual({ ...AUTHORED, title: [0.5, 1] });
 });
 
+test("what was done to a row's clip is undone once the row is off: the template has its own file, and all lies where it did", async ({ page }) => {
+	const editor = await stage(page);
+	const now = async () => [await page.evaluate(() => [window.__rowPreview.volume(), window.__rowPreview.pieces()]), await editor.layout()];
+	const before = await now();
+	// The row's clip is shorter, so the mark and the card come earlier while it is shown.
+	await editor.row(SHORT);
+	await page.evaluate(() => window.__rowPreview.touch(0.5));
+	expect(await editor.row(null)).toEqual(AUTHORED);
+	expect(await page.evaluate(() => window.__rowPreview.volume())).toBe(0.5);
+	for (let step = 0; step < 3; step++) await page.evaluate(() => window.__rowPreview.undo());
+	expect(await now()).toEqual(before);
+});
+
 test("what is changed beside a row's footage lies beside the template's as it did beside the row's", async ({ page }) => {
 	const editor = await stage(page);
 	const on = <T>(run: (row: typeof window.__rowPreview) => T) => page.evaluate(`(${run})(window.__rowPreview)`) as Promise<Awaited<T>>;
@@ -335,6 +348,26 @@ test("the footage is cut while a row's file is on its way, and moved while its l
 	clearInterval(sent);
 	expect((await editor.layout()).footage).toEqual([0.5, 6, 0]);
 	expect((await editor.row(null)).footage).toEqual([0.5, 3, 3]);
+});
+
+test("a row is picked while the last one is taken off: it is the one on the canvas, and the one the picker names", async ({ page }) => {
+	const editor = await stage(page);
+	const asked = await sendLate(page);
+	const pick = (url: string | null) => page.evaluate((u) => window.__rowPreview.pick(u), url);
+	const picked = () => page.evaluate(() => window.__rowPreview.picked());
+	await page.evaluate((url) => window.__rowPreview.ownFileAt(url), LATE);
+	await pick(LONG);
+	await expect.poll(picked).toBe(LONG);
+	// Without a row the template's own file says how long its clip is, and that is on its way.
+	await pick(null);
+	await expect.poll(() => asked.length).toBe(1);
+	await pick(SHORT);
+	await expect.poll(picked).toBe(SHORT);
+	const sent = setInterval(() => asked.forEach((send) => send()), 50);
+	await page.evaluate(() => window.__rowPreview.arrived());
+	clearInterval(sent);
+	expect(await picked()).toBe(SHORT);
+	expect((await editor.layout()).footage).toEqual([0, 2, 0]);
 });
 
 test("a clip shorter than its place in the template ends the video with it, when nothing goes on after it", async ({ page }) => {

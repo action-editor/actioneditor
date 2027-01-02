@@ -485,6 +485,8 @@ export async function cloneTemplateForUser(
 			merge_row_id: overrides.mergeRowId ?? null,
 			template_group_id: overrides.templateGroupId ?? null,
 			lineage: overrides.lineage ?? null,
+			// Both alike until somebody saves it.
+			created_at: now,
 			updated_at: now,
 		})
 		.select(SHOTSTACK_TEMPLATE_SELECT)

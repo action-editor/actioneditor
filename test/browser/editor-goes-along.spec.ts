@@ -412,7 +412,8 @@ const startWithField = (page: Page) => start(page, { one: "", two: "Second video
 /** What "one" is saved as: its texts, and what TITLE shows without a row. */
 function savedAs(account: Account): [string[], string | undefined] {
 	const has = account.rows.get("one")?.edit;
-	expect(JSON.stringify(has)).not.toContain("From the row");
+	// An undo step made under the row has its clip as it was then.
+	expect(JSON.stringify(has, (_, value) => (value?.find === "EDIT_HISTORY" ? undefined : value))).not.toContain("From the row");
 	return [textsIn(has).sort(), fallbackIn(has)];
 }
 
@@ -478,6 +479,37 @@ for (const [what, goOn, off] of waysOut) {
 		expect(savedAs(account)).toEqual([["Added", "{{ TITLE }}"], "First video"]);
 	});
 }
+
+test("what was done to a title under a table row is undone once the row is off: the template keeps its own words", async ({ page }) => {
+	const account = await startWithField(page);
+	const now = () => editor(page, (e) => [e.title(), e.size()]);
+	expect(await now()).toEqual(["First video", 56]);
+	await editor(page, async (e) => {
+		await e.showRow({ TITLE: "From the row" });
+		e.enlarge(90);
+	});
+	// Left alone for a moment, it is a step of its own.
+	await page.waitForTimeout(800);
+	await editor(page, async (e) => {
+		e.retitle("Typed over it");
+		await e.showRow(null);
+	});
+	const steps = [];
+	for (const way of ["undo", "undo", "redo", "redo"] as const) {
+		await page.evaluate((to) => (window as unknown as EditorWindow).__unsaved[to](), way);
+		steps.push(await now());
+	}
+	expect(steps).toEqual([["First video", 90], ["First video", 56], ["First video", 90], ["First video", 90]]);
+	await allSaved(page);
+	expect(savedAs(account)).toEqual([["{{ TITLE }}"], "First video"]);
+	// A step from before the row takes back its own change alone, and the row's words stay on the canvas.
+	await editor(page, async (e) => {
+		await e.showRow({ TITLE: "From the row" });
+		await e.undo();
+		await e.undo();
+	});
+	expect(await now()).toEqual(["From the row", 56]);
+});
 
 test("another template does not open: the one with a table row on it stays as it was shown", async ({ page }) => {
 	const account = await startWithField(page);
@@ -684,6 +716,113 @@ test("a table row's own template cannot be saved: the change is still that row's
 	expect(savedAs(account)).toEqual([["{{ TITLE }}"], "First video"]);
 });
 
+/** The question that comes before a table row's own template is saved over. */
+const replaceQuestion = (page: Page) => page.getByRole("alertdialog", { name: "Replace this row’s own template?" });
+
+/** A table row that somebody has worked on in a template of its own, and a change made for it elsewhere. */
+async function changedForRowWithItsOwn(page: Page): Promise<Account> {
+	const account = await changedForOneRow(page);
+	account.add("own-row-1", "Worked on for an hour", { name: "First video — row", kind: "fork", merge_row_id: "row-1" });
+	return account;
+}
+
+test("a table row has a template of its own already: that is replaced when the person says so, and not before", async ({ page }) => {
+	const account = await changedForRowWithItsOwn(page);
+	await rowButton(page).click();
+	await expect(replaceQuestion(page)).toContainText(/“First video — row”, last saved Jan 1, 2027.*what it holds now is lost/);
+	// Enter is no, as Escape is.
+	await page.keyboard.press("Enter");
+	await expect(replaceQuestion(page)).toHaveCount(0);
+	await expect(rowButton(page)).toBeEnabled();
+	// Read once: "Saved" would be there for two seconds.
+	expect(await page.getByRole("button", { name: "Save template" }).textContent()).toBe("Save");
+	await expect(page.getByText("Could not save")).toHaveCount(0);
+	expect([account.saves, account.titles()["own-row-1"], openId(page)]).toEqual([[], "Worked on for an hour", "one"]);
+	expect(await editor(page, (e) => [e.titles(), e.rowShown()])).toEqual([["Added", "From the row"], true]);
+
+	await rowButton(page).click();
+	await replaceQuestion(page).getByRole("button", { name: "Replace" }).click();
+	await expect.poll(() => openId(page), { timeout: 15_000 }).toBe("own-row-1");
+	expect(account.saves.map((save) => save.id)).toEqual(["own-row-1"]);
+	expect(textsIn(account.rows.get("own-row-1")?.edit).sort()).toEqual(["Added", "{{ TITLE }}"]);
+});
+
+test("a table row's own template is saved elsewhere while the person is asked whether to replace it: they are asked anew", async ({ page }) => {
+	const account = await changedForRowWithItsOwn(page);
+	await rowButton(page).click();
+	await expect(replaceQuestion(page)).toBeVisible();
+	account.saveElsewhere("own-row-1", "Worked on for two hours");
+	await replaceQuestion(page).getByRole("button", { name: "Replace" }).click();
+	await expect(page.getByText("This row’s own template was saved somewhere else meanwhile, so it was not replaced. Try again if you still want to replace it.")).toBeVisible();
+	expect(account.titles()["own-row-1"]).toBe("Worked on for two hours");
+	// Nothing is wrong with the template that is open, whose banner would load it again without the change.
+	await expect(conflict(page)).toHaveCount(0);
+	expect(await editor(page, (e) => [e.titles(), e.rowShown()])).toEqual([["Added", "From the row"], true]);
+
+	await rowButton(page).click();
+	await replaceQuestion(page).getByRole("button", { name: "Replace" }).click();
+	await expect.poll(() => openId(page), { timeout: 15_000 }).toBe("own-row-1");
+	expect(textsIn(account.rows.get("own-row-1")?.edit).sort()).toEqual(["Added", "{{ TITLE }}"]);
+});
+
+test("a table row's own template was open here before it was saved elsewhere: the person's yes is for the one it is now", async ({ page }) => {
+	const account = await startWithField(page);
+	account.pipeline = "pipe-1";
+	account.add("own-row-1", "Worked on for an hour", { kind: "fork", merge_row_id: "row-1" });
+	await editor(page, (e) => e.openFromMenu("own-row-1"));
+	await editor(page, (e) => e.openFromMenu("one"));
+	account.saveElsewhere("own-row-1", "Worked on for two hours");
+	await editor(page, async (e) => {
+		e.onPipeline("pipe-1");
+		await e.showRow({ TITLE: "From the row" });
+		e.addText("Added");
+	});
+	await rowButton(page).click();
+	await replaceQuestion(page).getByRole("button", { name: "Replace" }).click();
+	await expect.poll(() => openId(page), { timeout: 15_000 }).toBe("own-row-1");
+	expect(textsIn(account.rows.get("own-row-1")?.edit).sort()).toEqual(["Added", "{{ TITLE }}"]);
+	await expect(conflict(page)).toHaveCount(0);
+});
+
+test("another table row is shown while the person is asked whether to replace the first one's own template: it is not put into that", async ({ page }) => {
+	const account = await changedForRowWithItsOwn(page);
+	await rowButton(page).click();
+	await expect(replaceQuestion(page)).toBeVisible();
+	await editor(page, (e) => e.showRow({ TITLE: "From another row" }, "row-2"));
+	await replaceQuestion(page).getByRole("button", { name: "Replace" }).click();
+	await expect(page.getByText("This row is no longer the one shown, so nothing was saved for it.")).toBeVisible();
+	expect([account.saves, account.titles()["own-row-1"]]).toEqual([[], "Worked on for an hour"]);
+});
+
+test("a table row's own template that is open is saved from the row's menu like any: nobody is asked, and a newer version is not replaced", async ({ page }) => {
+	const account = new Account();
+	account.pipeline = "pipe-1";
+	account.add("own-row-1", "", { edit: editWithField("From the row"), kind: "fork", merge_row_id: "row-1" });
+	await gotoHarness(page);
+	await account.serve(page);
+	await openPage(page, "own-row-1");
+	await editor(page, async (e) => {
+		e.onPipeline("pipe-1");
+		e.showTab("own-row-1");
+		await e.showRow({ TITLE: "From the row" });
+		e.addText("Added");
+	});
+	const saveFromMenu = async () => {
+		await page.locator("[data-tour='merge-row-picker'] button").first().click();
+		await page.locator("#merge-row-picker-menu").getByRole("button", { name: "Save as this row’s template" }).click();
+	};
+	await saveFromMenu();
+	await expect.poll(() => account.saves.map((save) => save.id)).toEqual(["own-row-1"]);
+	await expect(replaceQuestion(page)).toHaveCount(0);
+	expect(textsIn(account.rows.get("own-row-1")?.edit).sort()).toEqual(["Added", "{{ TITLE }}"]);
+
+	account.saveElsewhere("own-row-1", "Worked on elsewhere");
+	await editor(page, (e) => e.addText("Added later"));
+	await saveFromMenu();
+	await expect(conflict(page)).toBeVisible();
+	expect(account.titles()["own-row-1"]).toBe("Worked on elsewhere");
+});
+
 test("another template is opened while a table row is given its own: that one is not written into it", async ({ page }) => {
 	const account = await changedForOneRow(page, { forking: 3_000 });
 	await rowButton(page).click();
@@ -814,7 +953,49 @@ test("a table row put on the canvas while an AI app's save waits for its turn is
 	expect(await saving).toContain("Nothing was saved: a Merge Data row is shown on this template");
 	expect(savedAs(account)).toEqual([["Added", "{{ TITLE }}"], "First video"]);
 	// Asked while the row is there already: the same words, which name what does work.
-	expect(await save("one")).toMatch(/pipeline_fork_row gives the row its own template; open that one \(editor_open\).*"No row"/);
+	expect(await save("one")).toMatch(/pipeline_fork_row gives the row its own template; open that one \(editor_open\).*editor_preview_merge_row \{ off: true \}/);
+});
+
+test("an AI app sees which table row is shown and takes it off, and says so when something was changed for it", async ({ page }) => {
+	const account = await startWithField(page);
+	await editor(page, (e) => e.autoSave(false));
+	const row = { rowId: "row-1", index: 1, label: "From the row" };
+	const shown = () => editor(page, async (e) => [e.titles(), await e.agent.shownRow()]);
+	// The title is the table's: words that are typed there go with the row, and the app is told them.
+	const typed = await editor(page, async (e) => {
+		await e.showRow({ TITLE: "From the row" });
+		e.retitle("Typed over it");
+		return [await e.agent.row({ off: true }), await e.agent.row({ off: true, forEveryRow: true })];
+	});
+	expect(typed).toEqual([
+		expect.stringContaining("Only words or a file put into a clip the row fills go with the row"),
+		{ ok: true, shownRow: null, wentWithRow: [{ clipId: expect.any(String), text: "Typed over it" }] },
+	]);
+	expect(await shown()).toEqual([["First video"], null]);
+	// A change from before the row is the template's, saved or not: nothing is asked.
+	await editor(page, async (e) => {
+		e.addText("Before");
+		await e.showRow({ TITLE: "From the row" });
+	});
+	expect(await shown()).toEqual([["Before", "From the row"], row]);
+	expect(await editor(page, (e) => e.agent.row({}))).toMatchObject({ shownRow: row, rows: [{ rowId: "row-1" }] });
+	expect(await editor(page, (e) => e.agent.row({ off: true }))).toEqual({ ok: true, shownRow: null });
+	expect(await shown()).toEqual([["Before", "First video"], null]);
+	expect(await editor(page, (e) => e.rowPicked())).toBeNull();
+
+	// Of what was changed under it nobody knows yet for whom it is, on the next row either.
+	await editor(page, async (e) => {
+		await e.showRow({ TITLE: "From the row" });
+		e.addText("Added");
+		await e.agent.row({ index: 1 });
+	});
+	expect(await editor(page, (e) => e.agent.row({ off: true }))).toMatch(/^The row is still shown: something was changed.*pipeline_fork_row.*\{ off: true, forEveryRow: true \}/);
+	expect(await shown()).toEqual([["Added", "Before", "From the row"], row]);
+	expect(await editor(page, (e) => e.agent.row({ off: true, forEveryRow: true }))).toEqual({ ok: true, shownRow: null });
+	expect(await shown()).toEqual([["Added", "Before", "First video"], null]);
+	expect(account.saves).toEqual([]);
+	await editor(page, (e) => e.agent.save({ templateId: "one" }));
+	expect(savedAs(account)).toEqual([["Added", "Before", "{{ TITLE }}"], "First video"]);
 });
 
 test("a copy of a title made while a table row fills it has the template's text once the row is gone", async ({ page }) => {

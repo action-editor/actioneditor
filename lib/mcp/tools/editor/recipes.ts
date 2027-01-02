@@ -961,7 +961,7 @@ export const editorRecipeTools: ToolDef[] = [
 	{
 		name: "editor_preview_merge_row",
 		description:
-			'Preview one Merge Data row on the open template, or list the rows and their values. Pass rowId or index (1-based). Omit both to list every row. Pass add:true with values ({ HOOK: "...", NAME: "..." }) to append a row on this template\'s group and preview it. Preview swaps the row into the canvas only; editor_save_template is refused until the person picks "No row".',
+			'Preview one Merge Data row on the open template, take it off again, or list the rows and their values. Pass rowId or index (1-based). Omit both to list every row; shownRow is the one on the canvas. Pass add:true with values ({ HOOK: "...", NAME: "..." }) to append a row on this template\'s group and preview it. Preview swaps the row into the canvas only; editor_save_template is refused until off:true takes it off.',
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
@@ -991,6 +991,15 @@ export const editorRecipeTools: ToolDef[] = [
 					additionalProperties: { type: "string" },
 					description: "Cell values for the new row, keyed by merge field.",
 				},
+				off: {
+					type: "boolean",
+					description: "Take the shown row off: the template is on the canvas as it is without one.",
+				},
+				forEveryRow: {
+					type: "boolean",
+					description:
+						"With off: what was changed while the row was shown is meant for every row. Needed only when something was.",
+				},
 			},
 			required: [],
 		},
@@ -998,6 +1007,17 @@ export const editorRecipeTools: ToolDef[] = [
 			type: "object",
 			properties: {
 				ok: { type: "boolean" },
+				shownRow: {
+					type: ["object", "null"],
+					description: "The row on the canvas now: { rowId, index, label }.",
+					additionalProperties: true,
+				},
+				wentWithRow: {
+					type: "array",
+					items: { type: "object", additionalProperties: true },
+					description:
+						"With off: words or a file that were put into a clip the row fills, { clipId, text | mediaId }. They went with the row; set them again to have them without it.",
+				},
 				rowId: { type: "string" },
 				index: { type: "number" },
 				label: { type: "string" },

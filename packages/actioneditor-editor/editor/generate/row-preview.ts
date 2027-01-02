@@ -808,7 +808,9 @@ export async function loadRowIntoEditor(
 	if (runOwnsTheStore()) throw new Error(libraryTextText("rowPreview.duringRun"));
 	// Always start from the authored template, so switching rows does not stack
 	// one row's substitutions on top of another's.
+	const changesAreTheTemplates = !rowInTemplatesPlace();
 	restoreAuthoredContent();
+	if (values && changesAreTheTemplates) autoSaveManager.markRowShown();
 	const { project } = useProjectStore.getState();
 	const engineClips = [...(useEngineStore.getState().getTitleEngine()?.getAllTextClips() ?? []), ...graphicClips()];
 	const clips = new Set([...project.timeline.tracks.flatMap((track) => track.clips), ...engineClips].map((c) => c.id));
@@ -838,7 +840,8 @@ export async function loadRowIntoEditor(
 		}
 	}
 	const inputs = await collectTimedClips();
-	if (values && !onCanvas(row)) return null;
+	// Measured, and meanwhile another one was asked for: what is shown is for that to say.
+	if (values ? !onCanvas(row) : turn !== asked) return null;
 	const laidOut = runs.length === 0 && hasLaterShots(timelineClips(useProjectStore.getState().project));
 	const resolved = resolveClipTimings(laidOut ? inputs.map((c) => ({ ...c, timing: null })) : inputs, runs);
 
@@ -861,6 +864,30 @@ export const shownRowId = (): string | undefined => (onCanvas(shown) ? shown?.id
 export function isRowPreviewActive(): boolean {
 	if (!onCanvas(shown)) return false;
 	return snapshots.length > 0 || [...authoredTimes.values()].some(({ authored, shown }) => !sameTime(authored, shown));
+}
+
+export interface PutIntoRowsClip {
+	clipId: string;
+	/** The words the title has now. */
+	text?: string;
+	/** The file the clip plays now. */
+	mediaId?: string;
+}
+
+/** What somebody has put into the clips the row fills since it came. It goes with the row: that place is the table's. */
+export function putIntoRowsClips(): PutIntoRowsClip[] {
+	if (!onCanvas(shown)) return [];
+	const titles = useEngineStore.getState().getTitleEngine();
+	const clips = timelineClips(useProjectStore.getState().project);
+	return snapshots.flatMap((snap): PutIntoRowsClip[] => {
+		const { clipId } = snap;
+		if (snap.kind === "text") {
+			const text = titles?.getTextClip(clipId)?.text;
+			return text === undefined || text === snap.row ? [] : [{ clipId, text }];
+		}
+		const mediaId = clips.find((c) => c.id === clipId)?.mediaId;
+		return mediaId === undefined || mediaId === snap.row.mediaId ? [] : [{ clipId, mediaId }];
+	});
 }
 
 /** Whether a row stands in the place of the template it was made from, which is then not what a save would write. */

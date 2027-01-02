@@ -4,7 +4,8 @@
 		"ok": "OK",
 		"delete": "Delete",
 		"remove": "Remove",
-		"disconnect": "Disconnect"
+		"disconnect": "Disconnect",
+		"replace": "Replace"
 	},
 	"history": {
 		"cantUndo": "Can’t undo “{what}”",
@@ -108,7 +109,11 @@
 	"rowPreview": {
 		"duringRun": "A Generate run is using the editor. Try again when it finishes.",
 		"anotherOpened": "Another template was opened meanwhile, so nothing was saved for this row.",
-		"anotherRowSaving": "Another row is still being saved as its own template. Try again when that is done."
+		"anotherRowSaving": "Another row is still being saved as its own template. Try again when that is done.",
+		"notShown": "This row is no longer the one shown, so nothing was saved for it.",
+		"replaceTitle": "Replace this row’s own template?",
+		"replaceDetail": "This row already has one, “{name}”, last saved {when}. Replacing it saves what you see here over it, and what it holds now is lost.",
+		"savedMeanwhile": "This row’s own template was saved somewhere else meanwhile, so it was not replaced. Try again if you still want to replace it."
 	},
 	"processing": {
 		"waiting": "Waiting to start…",

@@ -269,17 +269,25 @@ export function mcpTemplateChangedMessage(currentUpdatedAt?: string | null): str
 	);
 }
 
-/**
- * What an agent reads when it saves while a Merge Data row is shown in the
- * template's place. A guest's rows have no templates of their own.
- */
+/** A change that is meant for one Merge Data row. A guest's rows have no templates of their own. */
+const forThisRowAlone = (account: boolean) =>
+	account ? ["For this row alone: pipeline_fork_row gives the row its own template; open that one (editor_open) and make the change there."] : [];
+
+/** What an agent reads when it saves while a Merge Data row is shown in the template's place. */
 export function mcpRowShownMessage(account: boolean): string {
 	return [
 		"Nothing was saved: a Merge Data row is shown on this template, and a save would write that row's texts and files, and what was changed for it, into every row's video.",
-		...(account
-			? ["For this row alone: pipeline_fork_row gives the row its own template; open that one (editor_open) and make the change there."]
-			: []),
-		'For every row: ask the person to choose "No row" in the editor\'s row menu, then save again.',
+		...forThisRowAlone(account),
+		"For every row: editor_preview_merge_row { off: true } takes the row off, then save again.",
+	].join(" ");
+}
+
+/** What an agent reads when it takes a row off under which something was changed: by the agent, or by the person in the same editor. */
+export function mcpRowChangedMessage(account: boolean): string {
+	return [
+		"The row is still shown: something was changed since it came onto the template, and without the row that counts for every row. Only words or a file put into a clip the row fills go with the row; the answer then names them. Ask the person which they mean, unless every such change is yours.",
+		...forThisRowAlone(account),
+		"For every row: editor_preview_merge_row { off: true, forEveryRow: true }.",
 	].join(" ");
 }
 
@@ -313,9 +321,13 @@ export async function versionIfOnlyRowFieldsChanged(input: {
 
 /** Thrown by the editor's save when it stopped at a newer version; the banner says the rest. */
 export class TemplateConflictError extends Error {
-	constructor(name: string) {
+	/** `open`: it is the template in the editor, and the banner there asks what to do. */
+	constructor(
+		name: string,
+		readonly open = true,
+	) {
 		super(
-			`A newer version of “${name}” was saved somewhere else. Choose what to do in the banner at the top; nothing was overwritten.`,
+			`A newer version of “${name}” was saved somewhere else. ${open ? "Choose what to do in the banner at the top; nothing" : "Nothing"} was overwritten.`,
 		);
 		this.name = "TemplateConflictError";
 	}

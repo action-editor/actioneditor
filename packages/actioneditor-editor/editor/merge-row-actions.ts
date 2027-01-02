@@ -25,8 +25,10 @@ import {
 	normalizeBulkGenerate,
 } from "@/lib/bulk-generate/types";
 import { getEditorHost } from "@/packages/editor-host";
+import { mcpRowChangedMessage } from "@/lib/template/sync";
+import { autoSaveManager } from "../services/auto-save";
 import { useMergeDataStore } from "../stores/merge-data-store";
-import { loadRowIntoEditor } from "./generate/row-preview";
+import { loadRowIntoEditor, type PutIntoRowsClip, putIntoRowsClips, rowInTemplatesPlace, shownRowId } from "./generate/row-preview";
 
 export interface MergeRowSummary {
 	rowId: string;
@@ -51,6 +53,21 @@ export function summarizeMergeRows(rows: MergeRow[]): MergeRowSummary[] {
 			values,
 		};
 	});
+}
+
+/** The row on the canvas, as an AI app is told of it. */
+export interface ShownMergeRow {
+	rowId: string;
+	index?: number;
+	label?: string;
+}
+
+/** Null when the template is shown as it is. */
+export function shownMergeRow(): ShownMergeRow | null {
+	const rowId = shownRowId();
+	if (!rowId) return null;
+	const row = summarizeMergeRows(useMergeDataStore.getState().data.rows).find((r) => r.rowId === rowId);
+	return row ? { rowId, index: row.index, label: row.label } : { rowId };
 }
 
 async function fetchBulk(pipelineId: string): Promise<BulkGenerateConfig | null> {
@@ -125,8 +142,16 @@ export async function runEditorPreviewMergeRow(args: {
 	index?: number | null;
 	add?: boolean;
 	values?: Record<string, string> | null;
+	/** Take the row off that is shown. */
+	off?: boolean;
+	/** What was changed while it was shown is meant for every row. */
+	forEveryRow?: boolean;
 }): Promise<{
 	ok: true;
+	/** The row on the canvas now. */
+	shownRow: ShownMergeRow | null;
+	/** What went with the row that was taken off, though somebody else than the table had put it there. */
+	wentWithRow?: PutIntoRowsClip[];
 	rows?: MergeRowSummary[];
 	rowId?: string;
 	index?: number;
@@ -134,6 +159,15 @@ export async function runEditorPreviewMergeRow(args: {
 	values?: Record<string, string>;
 	added?: boolean;
 }> {
+	if (args.off === true) {
+		// What somebody changes while a row is shown may suit that row alone, and is every row's without it.
+		if (args.forEveryRow !== true && rowInTemplatesPlace() && autoSaveManager.changedUnderRow()) {
+			throw new Error(mcpRowChangedMessage(getEditorHost().storage.account));
+		}
+		const wentWithRow = putIntoRowsClips();
+		await previewMergeRow(null);
+		return { ok: true, shownRow: shownMergeRow(), ...(wentWithRow.length > 0 ? { wentWithRow } : {}) };
+	}
 	// A merge row is saved on a pipeline in an account (/api/pipeline-configs).
 	// A guest has none: an add is refused before a row is made, and nothing
 	// here reads a pipeline, so a guest lists and previews only this tab's rows.
@@ -176,6 +210,7 @@ export async function runEditorPreviewMergeRow(args: {
 		).find((r) => r.rowId === row.id);
 		return {
 			ok: true,
+			shownRow: shownMergeRow(),
 			added: true,
 			rowId: row.id,
 			index: summary?.index,
@@ -191,7 +226,7 @@ export async function runEditorPreviewMergeRow(args: {
 			? args.index
 			: null;
 	if (!rowId && index == null) {
-		return { ok: true, rows: summaries };
+		return { ok: true, shownRow: shownMergeRow(), rows: summaries };
 	}
 	const row =
 		(rowId ? rows.find((r) => r.id === rowId) : null) ??
@@ -209,6 +244,7 @@ export async function runEditorPreviewMergeRow(args: {
 	const summary = summaries.find((r) => r.rowId === row.id);
 	return {
 		ok: true,
+		shownRow: shownMergeRow(),
 		rowId: row.id,
 		index: summary?.index,
 		label: summary?.label,

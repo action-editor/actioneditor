@@ -65,7 +65,7 @@ function cloneClipState(obj: unknown): unknown {
 }
 
 /** Capture the current state of any clip type. Returns null if not found. */
-function captureClipSnapshot(
+export function captureClipSnapshot(
   clipId: string,
 ): { clipType: ClipHistoryEntryType; trackId: string; snapshot: unknown } | null {
   // Text clip

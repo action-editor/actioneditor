@@ -17,6 +17,7 @@ export async function POST(request: AppRequest) {
 		pipelineId?: string;
 		groupId?: string;
 		rowId?: string;
+		ratioId?: string;
 		unfork?: boolean;
 	} | null;
 	if (!body?.pipelineId || !body.rowId) {
@@ -47,11 +48,13 @@ export async function POST(request: AppRequest) {
 			pipelineId: body.pipelineId,
 			groupId: body.groupId,
 			rowId: body.rowId,
+			ratioId: body.ratioId,
 		});
 		return Response.json({
 			ok: true,
 			rowId: result.rowId,
 			templatesByRatio: result.templatesByRatio,
+			templates: result.templates,
 		});
 	} catch (e) {
 		return Response.json(

@@ -26,6 +26,8 @@ import {
 	unsavedCopyOnThisDevice,
 } from "../packages/actioneditor-editor/services/unsaved-copy";
 import { withEditHistoryJson } from "../packages/actioneditor-editor/stores/history-persistence";
+import { useProjectStore } from "../packages/actioneditor-editor/stores/project-store";
+import { useSettingsStore } from "../packages/actioneditor-editor/stores/settings-store";
 
 const read = (path: string) => readFileSync(path, "utf8");
 
@@ -565,7 +567,6 @@ test("a project with nowhere to be saved stays unsaved and copied, and is saved 
 
 test("a generation run borrows the editor's store: what was changed just before it has its copy first", async () => {
 	const { acquireGenerationSlot } = await import("../lib/editor/generation-queue");
-	const { useProjectStore } = await import("../packages/actioneditor-editor/stores/project-store");
 	await withEditor({}, async ({ kept, change }) => {
 		change("just now");
 		const release = await acquireGenerationSlot();
@@ -676,5 +677,31 @@ test("what need not follow every save goes out once a minute, with the newest of
 		assert.deepEqual(sent.slice(3), ["fifth", "sixth"]);
 	} finally {
 		mock.timers.reset();
+	}
+});
+
+test("the Auto-save switch counts before the editor has started to save, and starts nothing itself", async () => {
+	const timer = mock.method(globalThis, "setInterval");
+	let open = project("opened");
+	let saves = 0;
+	autoSaveManager.attachProject(() => open);
+	autoSaveManager.setProjectSaver(async () => void saves++);
+	// An AI app can be ahead of the editor: it changes something, and shows a row of the table.
+	const coverAChange = async () => {
+		open = project("opened");
+		autoSaveManager.markProjectLoaded();
+		open = project("changed");
+		await autoSaveManager.saveFirst(1_000);
+		return saves;
+	};
+	try {
+		useSettingsStore.getState().setAutoSave(false);
+		assert.equal(await coverAChange(), 0);
+		useSettingsStore.getState().setAutoSave(true);
+		assert.equal(await coverAChange(), 1);
+		assert.equal(timer.mock.callCount(), 0);
+	} finally {
+		timer.mock.restore();
+		autoSaveManager.setProjectSaver(null);
 	}
 });

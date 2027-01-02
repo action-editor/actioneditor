@@ -32,6 +32,7 @@ import {
 import { createMergeRow, normalizeMergeData } from "../lib/bulk-generate/merge-data";
 import { resolveRowTemplate } from "../lib/bulk-generate/row-templates";
 import { applyForkFallbacks, existingRowForks, writeRowForks } from "../lib/bulk-generate/fork-row";
+import { forkPipelineRowInDb } from "../lib/bulk-generate/fork-row-db";
 import {
 	lineageHistoryPrefix,
 	lineageFromRow,
@@ -41,6 +42,8 @@ import {
 import { MAX_PERSISTED_HISTORY_ENTRIES, serializeHistory } from "../packages/actioneditor-editor/stores/history-persistence";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fakeRest } from "./helpers/fake-rest";
+import { fakeTables } from "./helpers/fake-tables";
 
 test("normalizeBulkGenerate wraps root templatesByRatio + mergeData into one group", () => {
 	const row = createMergeRow({ HEADLINE: "Hi" });
@@ -585,6 +588,55 @@ test("fork helper is idempotent when every ratio already has a fork", () => {
 		next.groups?.[0]?.mergeData?.rows.find((r) => r.id === row.id)?.templatesByRatio,
 		undefined,
 	);
+});
+
+test("a row that has its own template for the shape asked gets no other, one that was deleted is made again, and it is told whether anybody has saved one", async () => {
+	const row = createMergeRow({ TITLE: "From the row" });
+	const own = { id: "own-tall", user_id: "user-1", name: "Spring — row", kind: "fork", edit: {}, created_at: "2026-11-02T10:00:00.000Z", updated_at: "2026-12-01T10:00:00.000Z" };
+	const master = (id: string) => ({ id, user_id: "user-1", name: "Spring", kind: "master", edit: { merge: [{ find: "TITLE", replace: "Hello" }] }, updated_at: "2026-11-01T10:00:00.000Z" });
+	const rowWith = (templatesByRatio: Record<string, string>) => ({
+		groups: [{ id: "g1", name: "Spring", templatesByRatio: { "9:16": "tall", "1:1": "square" }, mergeData: { rows: [{ ...row, templatesByRatio }] } }],
+		selectedGroupId: "g1",
+	});
+	const db = fakeTables({
+		pipeline_configs: [{ id: "pipe-1", generation_settings: { bulkGenerate: rowWith({ "9:16": "own-tall", "1:1": "deleted" }) } }],
+		shotstack_templates: [master("tall"), master("square"), own],
+		user_avatars: [],
+		// The database's own clock is another than the server's.
+	}, {}, { shotstack_templates: { created_at: "2027-01-01T00:00:00.000Z" } });
+	const env = { PUBLIC_SUPABASE_URL: process.env.PUBLIC_SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY: process.env.SUPABASE_SERVICE_ROLE_KEY };
+	const realFetch = globalThis.fetch;
+	Object.assign(process.env, { PUBLIC_SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "service-role" });
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => fakeRest(db, new Request(input, init))) as typeof fetch;
+	try {
+		const fork = (ratioId?: string) => forkPipelineRowInDb({ supabase: db.client, userId: "user-1", pipelineId: "pipe-1", groupId: "g1", rowId: row.id, ratioId });
+		const before = { id: "own-tall", name: "Spring — row", updatedAt: own.updated_at, untouched: false };
+		// The person is asked about that one first, and may say no. For a shape the group does not have, any does.
+		const asBefore = structuredClone(db.tables);
+		for (const shape of ["9:16", "4:5"]) {
+			const { templatesByRatio, templates } = await fork(shape);
+			assert.deepEqual([templatesByRatio, templates], [{ "9:16": "own-tall" }, [before]]);
+		}
+		assert.deepEqual(db.tables, asBefore);
+		const first = await fork("1:1");
+		const { "1:1": made } = first.templatesByRatio;
+		assert.deepEqual(first.templatesByRatio, { "9:16": "own-tall", "1:1": made });
+		const saved = db.tables.shotstack_templates.find(({ id }) => id === made);
+		assert.deepEqual([saved?.kind, saved?.merge_row_id, saved?.parent_template_id], ["fork", row.id, "square"]);
+		assert.deepEqual(first.templates, [before, { id: made, name: "Spring — row", updatedAt: saved?.updated_at, untouched: true }]);
+		// Asked again: both are the row's by now, and nothing is made.
+		const again = await fork();
+		assert.deepEqual([again.templatesByRatio, again.templates], [first.templatesByRatio, first.templates]);
+		Object.assign(saved ?? {}, { updated_at: "2027-01-02T10:00:00.000Z" });
+		assert.deepEqual((await fork("1:1")).templates.map(({ id, untouched }) => [id, untouched]), [["own-tall", false], [made, false]]);
+		assert.equal(db.tables.shotstack_templates.length, 4);
+	} finally {
+		globalThis.fetch = realFetch;
+		for (const [name, value] of Object.entries(env)) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+	}
 });
 
 test("fork fallbacks keep {{KEY}} bindings", () => {

@@ -1616,12 +1616,12 @@ export const Toolbar: React.FC<ToolbarProps> = ({
 		return () => window.removeEventListener(EXPORT_DIALOG_EVENT, onRequest);
 	}, []);
 
-	/** The buttons show that it saves for as long as `save` takes, and the corner why it failed. */
+	/** The buttons show that it saves for as long as `save` takes, and the corner why it failed. False: the person was asked, and said no. */
 	const showSave = async (save: () => Promise<unknown>, failed: string) => {
 		setIsSaving(true);
 		setSaveSuccess(false);
 		try {
-			await save();
+			if ((await save()) === false) return;
 			setSaveSuccess(true);
 			setTimeout(() => setSaveSuccess(false), 2000);
 		} catch (err) {

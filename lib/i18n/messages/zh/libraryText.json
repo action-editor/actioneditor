@@ -4,7 +4,8 @@
 		"ok": "确定",
 		"delete": "删除",
 		"remove": "移除",
-		"disconnect": "断开连接"
+		"disconnect": "断开连接",
+		"replace": "替换"
 	},
 	"history": {
 		"cantUndo": "无法撤销“{what}”",
@@ -108,7 +109,11 @@
 	"rowPreview": {
 		"duringRun": "一次生成运行正在使用编辑器。请在完成后重试。",
 		"anotherOpened": "其间打开了另一个模板，因此没有为此行保存任何内容。",
-		"anotherRowSaving": "另一行仍在保存为其专属模板。请在完成后重试。"
+		"anotherRowSaving": "另一行仍在保存为其专属模板。请在完成后重试。",
+		"notShown": "当前显示的已不是此行，因此没有为此行保存任何内容。",
+		"replaceTitle": "要替换此行的专属模板吗？",
+		"replaceDetail": "此行已有专属模板“{name}”，上次保存时间：{when}。替换后，你在这里看到的内容会覆盖它，它现在的内容将丢失。",
+		"savedMeanwhile": "其间此行的专属模板在别处被保存，因此没有替换。如果仍要替换，请重试。"
 	},
 	"processing": {
 		"waiting": "等待开始…",

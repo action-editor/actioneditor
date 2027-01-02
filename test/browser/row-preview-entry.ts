@@ -7,9 +7,11 @@ import { waitForEditorReady } from "../../lib/editor/automation";
 import { OPENREEL_EXT_MERGE_KEY, parseExtensions } from "../../lib/editor/extensions";
 import { readAiRecipes } from "../../packages/actioneditor-editor/editor/ai-scene-ext";
 import { leaveRowPreview, loadRowIntoEditor, withoutRow } from "../../packages/actioneditor-editor/editor/generate/row-preview";
+import { previewMergeRow } from "../../packages/actioneditor-editor/editor/merge-row-actions";
 import { setOpenTemplateLineage } from "../../packages/actioneditor-editor/editor/open-template-lineage";
 import { rippleDeleteClipsAllTracks } from "../../packages/actioneditor-editor/services/ripple-range";
 import { useEngineStore } from "../../packages/actioneditor-editor/stores/engine-store";
+import { useMergeDataStore } from "../../packages/actioneditor-editor/stores/merge-data-store";
 import { useProjectStore } from "../../packages/actioneditor-editor/stores/project-store";
 
 async function video(seconds: number): Promise<Blob> {
@@ -209,6 +211,15 @@ const api = {
 		return [clip?.startTime, clip?.duration, clip?.inPoint, clip?.outPoint].map((n) => Math.round((n ?? -1) * 10) / 10);
 	},
 	moveTitle: (start: number) => useProjectStore.getState().updateEngineClipTiming(ids.title, { startTime: start }),
+	/** Three steps: the footage is as loud as that, the mark gets round corners, and the card larger letters. */
+	touch(volume: number) {
+		const s = useProjectStore.getState();
+		s.setClipVolume(ids.footage, volume);
+		s.updateShapeStyle(ids.mark, { cornerRadius: 30 });
+		s.updateTextStyle(ids.card, { fontSize: 99 });
+	},
+	volume: () => useProjectStore.getState().project.timeline.tracks.flatMap((t) => t.clips).find((c) => c.id === ids.footage)?.volume,
+	undo: () => useProjectStore.getState().undo(),
 	/** A row whose file, or whose AI shots, are still on their way, and the moment they are there. */
 	rowComes(url: string) {
 		coming = loadRowIntoEditor({ CLIP_SRC: url });
@@ -216,6 +227,19 @@ const api = {
 	shotsCome(urls: string[]) {
 		coming = api.shots(urls);
 	},
+	/** As the table's picker puts a row there, or takes it off, and the row it names. */
+	pick(url: string | null) {
+		const row = url === null ? null : { id: url, values: { CLIP_SRC: url } };
+		const { data, setData } = useMergeDataStore.getState();
+		if (row) setData({ rows: [...data.rows, row] });
+		coming = Promise.all([coming, previewMergeRow(row)]);
+	},
+	picked: () => useMergeDataStore.getState().loadedRowId,
+	/** The template's own file is at an address, and its length is read there. */
+	ownFileAt: (url: string) =>
+		useProjectStore.setState(({ project }) => ({
+			project: { ...project, mediaLibrary: { ...project.mediaLibrary, items: project.mediaLibrary.items.map((m, i) => (i === 0 ? { ...m, originalUrl: url } : m)) } },
+		})),
 	arrived: async () => void (await coming),
 	dragFootage,
 	pieces: () => pieces(),

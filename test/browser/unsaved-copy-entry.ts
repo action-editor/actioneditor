@@ -23,7 +23,7 @@ import { editorOnScreen, getHostOpenTemplate } from "../../packages/actioneditor
 import { previewMergeRow } from "../../packages/actioneditor-editor/editor/merge-row-actions";
 import { autoSaveManager } from "../../packages/actioneditor-editor/services/auto-save";
 import { editorAddText } from "../../packages/actioneditor-editor/services/mcp-editor-ops/graphics";
-import { editorBegin, editorOpen } from "../../packages/actioneditor-editor/services/mcp-editor-ops/lifecycle";
+import { editorBegin, editorOpen, editorState } from "../../packages/actioneditor-editor/services/mcp-editor-ops/lifecycle";
 import { editorSaveTemplate } from "../../packages/actioneditor-editor/services/mcp-editor-ops/render-save";
 import { guestEditorHost } from "../../packages/actioneditor-editor/services/guest-local-template";
 import { listLocalTemplates, readLocalTemplate } from "../../packages/actioneditor-editor/services/local-projects";
@@ -148,6 +148,9 @@ const agent = {
 	open: (templateId: string) => editorOpen(ACCOUNT_CONTEXT as never, { templateId }),
 	addText: (text: string) => editorAddText({ text, start: 0, duration: 4 }),
 	save: (args: Record<string, unknown>) => editorSaveTemplate(ACCOUNT_CONTEXT as never, args),
+	/** A row of the Merge Data table: put on the canvas, taken off, or the list of them. Answers what it says when it is refused. */
+	row: (args: Record<string, unknown>): Promise<unknown> => defaultMcpRelayHandlers.editor_preview_merge_row(args, () => {}).catch((err: Error) => err.message),
+	shownRow: async () => (await editorState()).shownRow ?? null,
 	author: (name: string, text: string) =>
 		authorTemplateFromSpec({ name, ...UPRIGHT, elements: [{ type: "text", text }] }, ACCOUNT_CONTEXT as never),
 };
@@ -203,7 +206,11 @@ const api = {
 		useEngineStore.getState().getTitleEngine()?.updateTextClip(id, { mergeKey: field });
 		useProjectStore.getState().updateTextContent(id, firstTitle()?.text ?? "");
 	},
+	/** How large the first title is. */
+	size: () => firstTitle()?.style.fontSize,
+	enlarge: (fontSize: number) => void useProjectStore.getState().updateTextStyle(firstTitle()?.id ?? "", { fontSize }),
 	undo: async () => void (await useProjectStore.getState().undo()),
+	redo: async () => void (await useProjectStore.getState().redo()),
 	/** A row of the Merge Data table on the canvas, as its picker puts one there. Null takes it off. */
 	async showRow(values: Record<string, string> | null, id = "row-1") {
 		const row = values && { id, values };

@@ -1289,7 +1289,9 @@ test("the editor sends its version, stops at a newer one, and autosave never mak
 	// The Toolbar's save rejects with the reason, and cannot step past the banner.
 	const bridge = host.slice(host.indexOf("w.__mediaEditorHostSave = "), host.indexOf("w.__mediaEditorListTemplates"));
 	assert.match(bridge, /rethrow: true/);
-	assert.doesNotMatch(bridge, /resolvingConflict|expectedVersion|\.\.\.arg/);
+	assert.doesNotMatch(bridge, /resolvingConflict|\.\.\.arg/);
+	// It names a version of another template alone, a table row's own: which one is open here the tab knows itself.
+	assert.match(bridge, /expectedVersion: arg\?\.targetTemplateId && arg\.targetTemplateId !== activeTemplateId \? arg\.expectedVersion : undefined,/);
 	// The row's copy as loaded counts as saved: marked in the same step as the
 	// load (only comments between), so no edit is counted with it; the keyed copy
 	// only where no edit can land meanwhile. The tests above run these marks.

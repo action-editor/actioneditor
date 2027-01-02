@@ -32,7 +32,7 @@ import { createMediaSlice } from "./project-store/media-slice";
 import { createTracksSlice } from "./project-store/tracks-slice";
 import { createClipsSlice } from "./project-store/clips-slice";
 import { createClipPropertiesSlice } from "./project-store/clip-properties-slice";
-import { createHistorySlice } from "./project-store/history-slice";
+import { createHistorySlice, followAutoSaveSettings } from "./project-store/history-slice";
 import { createTextSlice } from "./project-store/text-slice";
 import { createScene3dSlice } from "./project-store/scene3d-slice";
 import { createGraphicsSlice } from "./project-store/graphics-slice";
@@ -167,6 +167,7 @@ export const useProjectStore = create<ProjectState>()(
 );
 
 watchClipHistory();
+followAutoSaveSettings();
 
 // A clip pinned to a tracked object stays on it when the canvas or the footage changes.
 useProjectStore.subscribe((state, before) => {

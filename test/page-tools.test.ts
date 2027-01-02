@@ -592,6 +592,13 @@ test("a long row of captions is one line, and what changed is told by its line",
 	]);
 });
 
+test("a table row that is shown in the template's place is told with the video", () => {
+	const about = (shownRow?: { index?: number; label?: string }) => videoLines({ name: "Sale", width: 1080, height: 1920, duration: 12, shownRow }).about;
+	assert.equal(about(), "Sale, 1080 x 1920, 12 s long. Track 1 is in front.");
+	assert.equal(about({ index: 2, label: "Anna" }), 'Sale, 1080 x 1920, 12 s long. It is shown with row 2 of its table, "Anna" (editor_preview_merge_row). Track 1 is in front.');
+	assert.equal(about({}), "Sale, 1080 x 1920, 12 s long. It is shown with a row of its table (editor_preview_merge_row). Track 1 is in front.");
+});
+
 test("what changed is told of every clip, however many there are", () => {
 	const row = (clips: Array<Record<string, unknown>>, front = 0) => everyLine({ tracks: [...Array.from({ length: front }, (_, i) => ({ id: `new-${i}`, type: "text", clips: [] })), { id: "t1", type: "video", clips }] } as never);
 	const clip = (i: number, kind = "media") => ({ id: `c-${i}`, kind, start: i, duration: 1, ...(kind === "caption" ? { text: `line ${i}` } : {}) });

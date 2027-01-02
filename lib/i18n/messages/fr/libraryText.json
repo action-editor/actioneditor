@@ -4,7 +4,8 @@
 		"ok": "OK",
 		"delete": "Supprimer",
 		"remove": "Retirer",
-		"disconnect": "Déconnecter"
+		"disconnect": "Déconnecter",
+		"replace": "Remplacer"
 	},
 	"history": {
 		"cantUndo": "Impossible d’annuler « {what} »",
@@ -108,7 +109,11 @@
 	"rowPreview": {
 		"duringRun": "Une génération utilise l’éditeur. Réessayez quand elle sera terminée.",
 		"anotherOpened": "Un autre modèle a été ouvert entre-temps : rien n’a été enregistré pour cette ligne.",
-		"anotherRowSaving": "Une autre ligne est encore en cours d’enregistrement comme modèle propre. Réessayez quand ce sera terminé."
+		"anotherRowSaving": "Une autre ligne est encore en cours d’enregistrement comme modèle propre. Réessayez quand ce sera terminé.",
+		"notShown": "Cette ligne n’est plus celle qui est affichée : rien n’a été enregistré pour elle.",
+		"replaceTitle": "Remplacer le modèle propre à cette ligne ?",
+		"replaceDetail": "Cette ligne en a déjà un, « {name} », enregistré pour la dernière fois : {when}. Le remplacer enregistre par-dessus ce que vous voyez ici, et son contenu actuel est perdu.",
+		"savedMeanwhile": "Le modèle propre à cette ligne a été enregistré ailleurs entre-temps : il n’a pas été remplacé. Réessayez si vous voulez toujours le remplacer."
 	},
 	"processing": {
 		"waiting": "En attente de démarrage…",

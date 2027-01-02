@@ -201,7 +201,7 @@ export const editorSessionTools: ToolDef[] = [
 	{
 		name: "editor_state",
 		description:
-			"Inspect the CURRENT in-browser editor project: name, dimensions, timeline duration, and every track with its clips (id, type, start, duration, and when set mergeKey + timing policy); tracks[].index 0 is the front (top row), and a background track is drawn behind everything whatever its index. ALWAYS call this after editor_add_media and before editor_save_template / generate — confirm hasFootage:true, which means visual media is on the timeline: videoClipCount>=1 for a video build, or imageClipCount>=1 for an image/slideshow build (both are valid finished projects). No visual clips at all, or warnings, means footage was never placed or was wiped; do NOT treat preview text-on-black as success. Returns { name, templateId?, savedVersion?, unsavedEdits, unsavedNote?, width, height, duration, tracks[], textClips[], subtitleCount, videoClipCount, imageClipCount, mediaItemCount, hasFootage, warnings? }.",
+			"Inspect the CURRENT in-browser editor project: name, dimensions, timeline duration, and every track with its clips (id, type, start, duration, and when set mergeKey + timing policy); tracks[].index 0 is the front (top row), and a background track is drawn behind everything whatever its index. ALWAYS call this after editor_add_media and before editor_save_template / generate — confirm hasFootage:true, which means visual media is on the timeline: videoClipCount>=1 for a video build, or imageClipCount>=1 for an image/slideshow build (both are valid finished projects). No visual clips at all, or warnings, means footage was never placed or was wiped; do NOT treat preview text-on-black as success. Returns { name, templateId?, savedVersion?, unsavedEdits, unsavedNote?, shownRow?, width, height, duration, tracks[], textClips[], subtitleCount, videoClipCount, imageClipCount, mediaItemCount, hasFootage, warnings? }.",
 		runtime: "browser",
 		inputSchema: {
 			type: "object",
@@ -212,6 +212,11 @@ export const editorSessionTools: ToolDef[] = [
 			type: "object",
 			properties: {
 				name: { type: "string" },
+				shownRow: {
+					type: "object",
+					description: "The Merge Data row whose texts and files are shown in the template's place (editor_preview_merge_row).",
+					additionalProperties: true,
+				},
 				width: { type: "number" },
 				height: { type: "number" },
 				duration: { type: "number" },

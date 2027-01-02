@@ -49,6 +49,17 @@ function sentences(text: string): string[] {
 	return text.split(/(?<=[.!?])\s+(?=["'`A-Z(])/).filter((s) => s.trim() && !ELSEWHERE.test(s));
 }
 
+/** As many whole sentences of a description as `max` characters hold. */
+export function shortDescription(text: string, max: number): string {
+	let out = "";
+	for (const sentence of sentences(text)) {
+		const longer = out ? `${out} ${sentence}` : sentence;
+		if (longer.length > max) break;
+		out = longer;
+	}
+	return out || cut(text, max);
+}
+
 /** Long words in pieces that come through whole. */
 export function pieces(text: string, max = TEXT_MAX): string[] {
 	const out: string[] = [];
@@ -191,6 +202,7 @@ export interface StateOfVideo {
 	height?: number;
 	duration?: number;
 	unsavedEdits?: boolean;
+	shownRow?: { index?: number; label?: string };
 	tracks?: Array<{ id: string; type: string; hidden?: boolean; clips?: Array<{ id: string; kind: string; start: number; duration: number; text?: string; mergeKey?: string | null }> }>;
 }
 
@@ -257,8 +269,10 @@ export function shortLines(lines: readonly VideoLine[]): string[] {
 
 /** The open video in lines: what it is, then each track from the front to the back with its clips. */
 export function videoLines(state: StateOfVideo, more?: ToldOfClips): { about: string; clips: string[] } {
+	const { index, label } = state.shownRow ?? {};
+	const row = state.shownRow ? ` It is shown with ${index ? `row ${index}` : "a row"} of its table${label ? `, "${label}"` : ""} (editor_preview_merge_row).` : "";
 	return {
-		about: `${state.name || "Untitled"}, ${state.width ?? 0} x ${state.height ?? 0}, ${seconds(state.duration ?? 0)} s long${state.unsavedEdits ? ", with edits that are not saved" : ""}. Track 1 is in front.`,
+		about: `${state.name || "Untitled"}, ${state.width ?? 0} x ${state.height ?? 0}, ${seconds(state.duration ?? 0)} s long${state.unsavedEdits ? ", with edits that are not saved" : ""}.${row} Track 1 is in front.`,
 		clips: shortLines(everyLine(state, more)),
 	};
 }

@@ -492,10 +492,10 @@ test("clip levels stay on the debounced snapshot, which restores them whole", ()
 		/setClipVolumeAutomation: \([\s\S]{0,600}?beginPropertySnapshot\(clipId\)/,
 	);
 
-	// And what makes that sufficient: the restore writes the whole snapshot back.
+	// And what makes that sufficient: the restore writes the whole snapshot back, but for what a table row set since.
 	assert.match(
 		src,
-		/restored = \{ \.\.\.newClips\[clipIndex\], \.\.\.\(snap as Partial<Clip>\), id: clipId \}/,
+		/restored = \{ \.\.\.newClips\[clipIndex\], \.\.\.besideTheRow\(clipId, snap as Partial<Clip>, current\), id: clipId \}/,
 	);
 
 	// updateClipInPlace must keep taking the snapshot, or every caller loses undo.

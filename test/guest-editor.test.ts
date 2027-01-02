@@ -1131,7 +1131,7 @@ test("a guest's editor_save_template saves the open project, refuses another one
 	await assert.rejects(saveGuestTemplate({ templateId: "tpl_1" }, deps), /Template tpl_1 is not on this device/);
 	// A Merge Data row is shown: its texts are not every row's, in a copy of the project either.
 	for (const args of [{}, { asNew: true, name: "Trip copy" }]) {
-		await assert.rejects(saveGuestTemplate(args, { ...deps, rowShown: () => true }), /a Merge Data row is shown on this template(?!.*pipeline_fork_row).*"No row"/);
+		await assert.rejects(saveGuestTemplate(args, { ...deps, rowShown: () => true }), /a Merge Data row is shown on this template(?!.*pipeline_fork_row).*editor_preview_merge_row \{ off: true \}/);
 	}
 	assert.equal(saves.length, written);
 	// editor_save_template goes here for a guest, before any account step.
@@ -1299,7 +1299,9 @@ test("a guest's merge-row add is refused before a row is made, and nothing reads
 				/Adding a merge row needs a free account: a merge row is saved on a pipeline in the account\./,
 			);
 			assert.equal(rowCount(), before, "no row is left in this tab's table");
-			assert.deepEqual(await runEditorPreviewMergeRow({ pipelineId: "pipe-1", templateId: "local_x" }), { ok: true, rows: [] });
+			assert.deepEqual(await runEditorPreviewMergeRow({ pipelineId: "pipe-1", templateId: "local_x" }), { ok: true, shownRow: null, rows: [] });
+			// Nothing is shown: there is nothing to take off, and nothing is refused.
+			assert.deepEqual(await runEditorPreviewMergeRow({ off: true }), { ok: true, shownRow: null });
 		});
 	} finally {
 		net.restore();

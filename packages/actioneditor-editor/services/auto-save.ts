@@ -92,6 +92,8 @@ class AutoSaveManager {
 	private isDirty: boolean = false;
 	private paused: boolean = false;
 	private getProject: (() => Project) | null = null;
+	/** Between `start` and `stop`. The settings are known before that (`configure`), and start nothing. */
+	private started: boolean = false;
 	/** What a save writes beside the project (`attachProject`). */
 	private getBeside: (() => unknown) | null = null;
 	/**
@@ -130,6 +132,8 @@ class AutoSaveManager {
 	private keptHash: string = "";
 	/** The project as it was opened, whether or not that is as it is saved (`markProjectOpened`). */
 	private openedHash: string = "";
+	/** The project as it was when a Merge Data row came onto it (`markRowShown`). */
+	private underRowHash: string = "";
 	/** `session:<id>` for the realm currently writing. Null writes the legacy id. */
 	private scopeKey: string | null = null;
 
@@ -236,13 +240,13 @@ class AutoSaveManager {
 		this.config = { ...this.config, ...config };
 
 		if (!this.config.enabled) {
-			this.stop();
+			this.clearTimer();
 			return;
 		}
 		// Nothing to restart unless it was already running and the cadence moved
 		// (or it was off and is now on).
 		const cadenceChanged = this.config.interval !== previousInterval;
-		if (this.getProject && (!wasEnabled || cadenceChanged)) {
+		if (this.started && this.getProject && (!wasEnabled || cadenceChanged)) {
 			this.start(this.getProject);
 		}
 	}
@@ -281,11 +285,12 @@ class AutoSaveManager {
 		// Remember the accessor even when disabled, so `configure({enabled: true})`
 		// can start without the caller having to re-supply it.
 		this.getProject = getProject;
+		this.started = true;
 		if (!this.config.enabled) {
 			return;
 		}
 
-		this.stop(); // Stop any existing auto-save
+		this.clearTimer(); // That of an earlier start
 
 		// Initial save
 		this.pendingProject = getProject();
@@ -478,6 +483,16 @@ class AutoSaveManager {
 		return !!hash && hash === this.openedHash;
 	}
 
+	/** A Merge Data row comes onto the project as it stands: whatever differs from it later was changed while the row was shown. */
+	markRowShown(): void {
+		this.underRowHash = this.projectHash();
+	}
+
+	/** Whether somebody changed the project since a row came onto it, and no save has that yet. */
+	changedUnderRow(): boolean {
+		return this.projectHash() !== this.underRowHash && this.hasUnsavedProjectChanges() !== false;
+	}
+
 	/**
 	 * Make `change`, something that is not an edit (a video's file and size
 	 * arriving after the open, a load's masks reaching their engine): when the
@@ -491,13 +506,15 @@ class AutoSaveManager {
 		const saved = !toSave && !!before && before === this.lastProjectSaveHash;
 		const kept = !!before && before === this.keptHash;
 		const opened = !!before && before === this.openedHash;
+		const underRow = !!before && before === this.underRowHash;
 		change();
-		if (!saved && !kept && !opened) return;
+		if (!saved && !kept && !opened && !underRow) return;
 		const hash = this.projectHash();
 		if (!hash) return;
 		if (saved) this.lastProjectSaveHash = hash;
 		if (kept) this.keptHash = hash;
 		if (opened) this.openedHash = hash;
+		if (underRow) this.underRowHash = hash;
 	}
 
 	/**
@@ -612,6 +629,11 @@ class AutoSaveManager {
 	}
 
 	stop(): void {
+		this.started = false;
+		this.clearTimer();
+	}
+
+	private clearTimer(): void {
 		if (this.intervalId) {
 			clearInterval(this.intervalId);
 			this.intervalId = null;

@@ -4,7 +4,8 @@
 		"ok": "Aceptar",
 		"delete": "Eliminar",
 		"remove": "Quitar",
-		"disconnect": "Desconectar"
+		"disconnect": "Desconectar",
+		"replace": "Reemplazar"
 	},
 	"history": {
 		"cantUndo": "No se puede deshacer “{what}”",
@@ -108,7 +109,11 @@
 	"rowPreview": {
 		"duringRun": "Una ejecución de generación está usando el editor. Inténtalo de nuevo cuando termine.",
 		"anotherOpened": "Mientras tanto se abrió otra plantilla, así que no se guardó nada para esta fila.",
-		"anotherRowSaving": "Otra fila se está guardando todavía como plantilla propia. Inténtalo de nuevo cuando termine."
+		"anotherRowSaving": "Otra fila se está guardando todavía como plantilla propia. Inténtalo de nuevo cuando termine.",
+		"notShown": "Esta fila ya no es la que se muestra, así que no se guardó nada para ella.",
+		"replaceTitle": "¿Reemplazar la plantilla propia de esta fila?",
+		"replaceDetail": "Esta fila ya tiene una, «{name}», guardada por última vez: {when}. Si la reemplazas, lo que ves aquí se guarda encima y se pierde lo que contiene ahora.",
+		"savedMeanwhile": "Mientras tanto, la plantilla propia de esta fila se guardó en otro lugar, así que no se reemplazó. Inténtalo de nuevo si todavía quieres reemplazarla."
 	},
 	"processing": {
 		"waiting": "Esperando para empezar…",

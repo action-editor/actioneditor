@@ -522,9 +522,12 @@ export async function editorState() {
 	const { autoSaveManager } = await import("../auto-save");
 	const { savedStateFields, syncedTemplate } = await import("@/lib/template/sync");
 	const savedTemplateId = boundTemplateFor(p.id);
+	const { shownMergeRow } = await import("../../editor/merge-row-actions");
+	const shownRow = shownMergeRow();
 
 	return {
 		name: p.name,
+		...(shownRow ? { shownRow } : {}),
 		...savedStateFields({
 			templateId: savedTemplateId,
 			savedVersion: savedTemplateId

@@ -4,7 +4,8 @@
 		"ok": "OK",
 		"delete": "Excluir",
 		"remove": "Remover",
-		"disconnect": "Desconectar"
+		"disconnect": "Desconectar",
+		"replace": "Substituir"
 	},
 	"history": {
 		"cantUndo": "Não é possível desfazer “{what}”",
@@ -108,7 +109,11 @@
 	"rowPreview": {
 		"duringRun": "Uma geração está usando o editor. Tente de novo quando ela terminar.",
 		"anotherOpened": "Outro modelo foi aberto enquanto isso, então nada foi salvo para esta linha.",
-		"anotherRowSaving": "Outra linha ainda está sendo salva como modelo próprio. Tente de novo quando terminar."
+		"anotherRowSaving": "Outra linha ainda está sendo salva como modelo próprio. Tente de novo quando terminar.",
+		"notShown": "Esta linha não é mais a que está sendo mostrada, então nada foi salvo para ela.",
+		"replaceTitle": "Substituir o modelo próprio desta linha?",
+		"replaceDetail": "Esta linha já tem um, “{name}”, salvo pela última vez: {when}. Se você o substituir, o que aparece aqui será salvo por cima e o conteúdo atual dele será perdido.",
+		"savedMeanwhile": "Enquanto isso, o modelo próprio desta linha foi salvo em outro lugar, então não foi substituído. Tente de novo se ainda quiser substituí-lo."
 	},
 	"processing": {
 		"waiting": "Aguardando para começar…",

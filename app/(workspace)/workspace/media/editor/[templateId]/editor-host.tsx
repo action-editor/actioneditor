@@ -1609,6 +1609,8 @@ function TemplateEditor({
 							if (!leftRef.current && !isReplaced()) await loadNewerRef.current?.();
 							return;
 						}
+						// The banner is about the template that is open: "Load newer" opens that again.
+						if (targetId !== openId) throw new TemplateConflictError(name, false);
 						if (!isReplaced()) {
 							enterConflict({
 								templateId: targetId,
@@ -2302,14 +2304,15 @@ function TemplateEditor({
 		// version before a save that failed.
 		// Rejects with the reason on failure: every caller (the Save button, the
 		// render's save, Merge Data's row save) shows it, so the corner does not.
-		// Only these options pass: a caller cannot name a version or step past the
-		// conflict banner.
-		w.__mediaEditorHostSave = (arg?: Pick<SaveOptions, "targetTemplateId" | "forRow" | "attach" | "inPlace">) =>
+		// Only these options pass: a caller cannot step past the conflict banner. The
+		// version it names is another template's: of the open one this tab holds it.
+		w.__mediaEditorHostSave = (arg?: Pick<SaveOptions, "targetTemplateId" | "forRow" | "attach" | "inPlace" | "expectedVersion">) =>
 			handleSave({
 				targetTemplateId: arg?.targetTemplateId,
 				forRow: arg?.forRow,
 				attach: arg?.attach,
 				inPlace: arg?.inPlace,
+				expectedVersion: arg?.targetTemplateId && arg.targetTemplateId !== activeTemplateId ? arg.expectedVersion : undefined,
 				rethrow: true,
 				callerReports: true,
 			});
