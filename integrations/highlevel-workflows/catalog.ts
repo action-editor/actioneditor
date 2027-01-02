@@ -9,7 +9,10 @@
  * once a trigger or action is published in the marketplace app.
  */
 
-/** Where a dynamic field's choices come from (POST /api/highlevel-workflows/options/<source>). */
+/**
+ * Whose things a dynamic field lists. HighLevel tells an address which location asks only for a field of its type
+ * "Dynamic", and takes one of those per entry: an entry's lists are that one field (modules.ts), answered by options.ts.
+ */
 export type OptionsSource =
 	| "templates"
 	| "pipelines"
@@ -28,6 +31,12 @@ export interface Choice {
 	value: string;
 }
 
+/**
+ * What the later steps of a workflow can use of a trigger's payload or a step's answer, by field, with the name they see
+ * (HighLevel: "custom variables"). HighLevel offers nothing that is not listed.
+ */
+export type Variables = Readonly<Record<string, string>>;
+
 export interface TriggerFilter {
 	/** The payload field it compares. */
 	field: string;
@@ -44,6 +53,7 @@ export interface TriggerDef {
 	filters: TriggerFilter[];
 	/** Every field a fire sends, with example values. */
 	sample: Record<string, unknown>;
+	variables: Variables;
 }
 
 export interface ActionField {
@@ -67,6 +77,7 @@ export interface ActionDef {
 	free?: true;
 	/** The response's fields beside `ok`, `branchId` and `reason`, with example values. */
 	sample: Record<string, unknown>;
+	variables: Variables;
 }
 
 /** The branches every action answers on. `done` is the normal path. */
@@ -118,7 +129,7 @@ const AI_KEY_FIELD: ActionField = {
 	label: "AI key",
 	type: "dynamic",
 	dynamic: "ai_keys",
-	help: "Whose Claude, OpenAI or Gemini key writes this, or no key: the open models on the machine it runs on write it. Or, where offered, Action Editor's AI for a price for each finished run (translation: for each language). Empty = automatic: this location's own key, else the agency's, else no key, never a paid run. On Action Editor's machines not every step can do without a key: the app's settings name those that can.",
+	help: "Whose Claude, OpenAI or Gemini key writes this, or no key: the open models on the machine it runs on write it. Or, where offered, Action Editor's AI for a price for each finished run. Empty = automatic: this location's own key, else the agency's, else no key, never a paid run. On Action Editor's machines not every step can do without a key: the app's settings name those that can.",
 };
 const RUN_ON_FIELD: ActionField = {
 	key: "runOn",
@@ -139,6 +150,7 @@ const SAVE_TO_FIELD: ActionField = {
 export const UPCOMING_MINUTES = [15, 60, 1440] as const;
 
 const common = { event: "video_ready_for_review", occurredAt: "2026-12-11T09:00:00.000Z", accountEmail: "owner@example.com" };
+const COMMON_VARIABLES: Variables = { accountEmail: "Account email", occurredAt: "Happened at" };
 
 export const TRIGGERS: readonly TriggerDef[] = [
 	{
@@ -156,6 +168,17 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			previewUrl: "https://www.example.com/p/abc",
 			thumbnailUrl: "https://cdn.example.com/thumb.jpg",
 			durationSec: 42,
+		},
+		// Not thumbnailUrl: no fire has one yet.
+		variables: {
+			videoId: "Video id",
+			title: "Title",
+			previewUrl: "Preview link",
+			durationSec: "Length in seconds",
+			pipelineId: "Pipeline id",
+			pipelineName: "Pipeline name",
+			templateId: "Template id",
+			...COMMON_VARIABLES,
 		},
 	},
 	{
@@ -183,6 +206,7 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			decidedBy: "owner@example.com",
 			pipelineId: "b1d2c3e4-0000-4000-8000-000000000002",
 		},
+		variables: { videoId: "Video id", title: "Title", decision: "Decision", decidedBy: "Decided by", pipelineId: "Pipeline id", ...COMMON_VARIABLES },
 	},
 	{
 		key: "post_published",
@@ -203,6 +227,15 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			caption: "3 hooks that doubled our views #shorts",
 			videoId: "6f1c2b9e-0000-4000-8000-000000000001",
 		},
+		variables: {
+			videoId: "Video id",
+			platform: "Platform",
+			accountName: "Account name",
+			accountId: "Account id",
+			postUrl: "Post link",
+			caption: "Caption",
+			...COMMON_VARIABLES,
+		},
 	},
 	{
 		key: "post_failed",
@@ -214,10 +247,12 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			event: "post_failed",
 			postId: "6f1c2b9e-0000-4000-8000-000000000001",
 			platform: "youtube",
+			accountId: "acc_2",
 			accountName: "Brand channel",
 			error: "The account needs to be reconnected.",
 			videoId: "6f1c2b9e-0000-4000-8000-000000000001",
 		},
+		variables: { videoId: "Video id", platform: "Platform", accountName: "Account name", accountId: "Account id", error: "Error", ...COMMON_VARIABLES },
 	},
 	{
 		key: "render_finished",
@@ -255,6 +290,16 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			durationSec: 42,
 			error: "",
 		},
+		variables: {
+			fileUrl: "File link",
+			status: "Status",
+			format: "Format",
+			durationSec: "Length in seconds",
+			error: "Error",
+			templateId: "Template id",
+			jobId: "Job id",
+			...COMMON_VARIABLES,
+		},
 	},
 	{
 		key: "clip_ideas_ready",
@@ -273,6 +318,7 @@ export const TRIGGERS: readonly TriggerDef[] = [
 				{ title: "Why it works", startSec: 80, endSec: 112, score: 0.84 },
 			],
 		},
+		variables: { count: "How many", ideas: "Ideas", sourceId: "Source id", pipelineId: "Pipeline id", jobId: "Job id", ...COMMON_VARIABLES },
 	},
 	{
 		key: "source_transcribed",
@@ -289,6 +335,15 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			durationSec: 1830,
 			textPreview: "Welcome back to the show…",
 		},
+		variables: {
+			sourceId: "Source id",
+			title: "Title",
+			wordCount: "Words",
+			durationSec: "Length in seconds",
+			textPreview: "Start of the text",
+			jobId: "Job id",
+			...COMMON_VARIABLES,
+		},
 	},
 	{
 		key: "feed_item_new",
@@ -304,6 +359,15 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			itemUrl: "https://example.com/blog/launch",
 			summary: "Today we…",
 			publishedAt: "2026-12-11T08:30:00.000Z",
+		},
+		variables: {
+			itemTitle: "Item title",
+			itemUrl: "Item link",
+			summary: "Summary",
+			publishedAt: "Published at",
+			feedName: "Feed name",
+			feedId: "Feed id",
+			...COMMON_VARIABLES,
 		},
 	},
 	{
@@ -333,6 +397,16 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			previewUrl: "https://www.example.com/p/abc",
 			minutesBefore: "60",
 		},
+		// A post's id is its video's, and that is what the steps ask for.
+		variables: {
+			postId: "Video id",
+			title: "Title",
+			platform: "Platform",
+			scheduledAt: "Goes out at",
+			minutesBefore: "Minutes before",
+			previewUrl: "Preview link",
+			...COMMON_VARIABLES,
+		},
 	},
 	{
 		key: "storage_threshold",
@@ -350,6 +424,7 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			},
 		],
 		sample: { ...common, event: "storage_threshold", usedBytes: 4_200_000_000, limitBytes: 5_000_000_000, percent: 84, level: "80" },
+		variables: { percent: "Percent used", level: "Level", usedBytes: "Used (bytes)", limitBytes: "Limit (bytes)", ...COMMON_VARIABLES },
 	},
 	{
 		key: "plan_changed",
@@ -370,8 +445,12 @@ export const TRIGGERS: readonly TriggerDef[] = [
 			},
 		],
 		sample: { ...common, event: "plan_changed", plan: "STARTER", change: "started", periodEnd: "2027-01-11T09:00:00.000Z" },
+		variables: { plan: "Plan", change: "Change", periodEnd: "Period ends", ...COMMON_VARIABLES },
 	},
 ];
+
+/** Why a step took the branch Limit reached or Failed. */
+const REASON_VARIABLE: Variables = { reason: "Reason" };
 
 export const ACTIONS: readonly ActionDef[] = [
 	{
@@ -402,6 +481,7 @@ export const ACTIONS: readonly ActionDef[] = [
 		],
 		long: true,
 		sample: { jobId: "6f1c2b9e-0000-4000-8000-000000000003", fileUrl: "https://cdn.example.com/render.mp4", status: "done" },
+		variables: { fileUrl: "File link", status: "Status", jobId: "Job id", ...REASON_VARIABLE },
 	},
 	{
 		key: "generate_pipeline_videos",
@@ -424,6 +504,16 @@ export const ACTIONS: readonly ActionDef[] = [
 			videoIds: ["6f1c2b9e-0000-4000-8000-000000000001", "6f1c2b9e-0000-4000-8000-000000000002"],
 			problems: "",
 		},
+		variables: {
+			count: "Videos made",
+			videoId: "First video's id",
+			videoUrl: "First video's link",
+			videoIds: "All video ids",
+			problems: "Problems",
+			status: "Status",
+			jobId: "Job id",
+			...REASON_VARIABLE,
+		},
 	},
 	{
 		key: "add_source",
@@ -443,14 +533,15 @@ export const ACTIONS: readonly ActionDef[] = [
 					{ label: "Document", value: "document" },
 				],
 			},
+			{ key: "transcribe", label: "Transcribe it", type: "toggle" },
 			{ key: "folderId", label: "Folder", type: "dynamic", dynamic: "folders" },
 			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
-			{ key: "transcribe", label: "Transcribe it", type: "toggle" },
 			{ ...RUN_ON_FIELD, label: "Where transcribing runs" },
 			SAVE_TO_FIELD,
 		],
 		long: true,
 		sample: { sourceId: "lib_1", title: "Product demo", url: "https://cdn.example.com/demo.mp4", jobId: "" },
+		variables: { sourceId: "Source id", title: "Title", url: "Link", jobId: "Job id", ...REASON_VARIABLE },
 	},
 	{
 		key: "review_video",
@@ -472,6 +563,7 @@ export const ACTIONS: readonly ActionDef[] = [
 		],
 		long: false,
 		sample: { videoId: "6f1c2b9e-0000-4000-8000-000000000001", status: "approved" },
+		variables: { videoId: "Video id", status: "Status", ...REASON_VARIABLE },
 	},
 	{
 		key: "post_video",
@@ -484,10 +576,11 @@ export const ACTIONS: readonly ActionDef[] = [
 			{ key: "accountIds", label: "Accounts", type: "dynamic-multi", dynamic: "social_accounts", required: true },
 			{ key: "caption", label: "Caption", type: "textarea" },
 			{ key: "pipelineId", label: "Pipeline (for a link)", type: "dynamic", dynamic: "pipelines" },
-			{ key: "scheduledFor", label: "Time (empty = now)", type: "string", help: "e.g. 2026-12-24T15:00:00-05:00" },
+			{ key: "scheduledFor", label: "Time (empty = now)", type: "string", help: "e.g. 2027-12-24T15:00:00-05:00" },
 		],
 		long: false,
 		sample: { videoId: "6f1c2b9e-0000-4000-8000-000000000001", status: "scheduled", scheduledFor: "2026-12-24T20:00:00.000Z" },
+		variables: { videoId: "Video id", status: "Status", scheduledFor: "Scheduled for", ...REASON_VARIABLE },
 	},
 	{
 		key: "write_social_copy",
@@ -501,6 +594,7 @@ export const ACTIONS: readonly ActionDef[] = [
 		],
 		long: true,
 		sample: { videoId: "6f1c2b9e-0000-4000-8000-000000000001", title: "3 hooks that doubled our views", caption: "…", hashtags: "#shorts #marketing" },
+		variables: { videoId: "Video id", title: "Title", caption: "Caption", hashtags: "Hashtags", ...REASON_VARIABLE },
 	},
 	{
 		key: "generate_clip_ideas",
@@ -508,32 +602,34 @@ export const ACTIONS: readonly ActionDef[] = [
 		description: "Find clip ideas in a transcribed source. Transcribe it first (Add a source → Transcribe it). Needs a machine (a Hugging Face Space on CPU Basic is enough) that you or your agency connected in the app's settings (Where the work runs), or, where offered, Action Editor's machines and AI for a price for each finished run. Without one it takes Limit reached. An AI key (Claude, OpenAI or Gemini) is optional: without it the open models on the machine find the ideas, which takes minutes.",
 		fields: [
 			{ key: "sourceId", label: "Source id", type: "string", required: true },
-			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
 			{ key: "count", label: "How many", type: "number" },
+			{ key: "pipelineId", label: "Pipeline", type: "dynamic", dynamic: "pipelines" },
 			AI_KEY_FIELD,
 			RUN_ON_FIELD,
 		],
 		long: true,
 		sample: { count: 2, ideas: [{ title: "The one mistake", startSec: 12.5, endSec: 41, score: 0.91 }] },
+		variables: { count: "How many", ideas: "Ideas", ...REASON_VARIABLE },
 	},
 	{
 		key: "narrate",
 		name: "Narrate text",
-		description: "Turn up to 400 characters of text into speech with one of the account's voices and return the audio file's link. Runs on the Hugging Face, Clore or SaladCloud machines you or your agency connected in the app's settings (Where the work runs), or, where offered, on Action Editor's machines for a price for each finished run.",
+		description: "Turn up to 400 characters of text into speech with one of the account's voices and return the audio file's link. Runs on the Hugging Face, Clore or SaladCloud machines you or your agency connected in the app's settings (Where the work runs), or, where offered, on Action Editor's machines for a price for each finished run. With neither it takes Limit reached.",
 		fields: [
 			{ key: "text", label: "Text", type: "textarea", required: true },
-			{ key: "voiceId", label: "Voice", type: "dynamic", dynamic: "voices" },
 			{ key: "speed", label: "Speed (0.5–2)", type: "number" },
+			{ key: "voiceId", label: "Voice", type: "dynamic", dynamic: "voices" },
 			RUN_ON_FIELD,
 			SAVE_TO_FIELD,
 		],
 		long: true,
 		sample: { audioUrl: "https://cdn.example.com/voice.mp3" },
+		variables: { audioUrl: "Audio link", ...REASON_VARIABLE },
 	},
 	{
 		key: "translate",
 		name: "Translate text",
-		description: "Translate text into one or more languages. Written with the AI key (Claude, OpenAI or Gemini) you or your agency connected in the app's settings (Where the work runs), or without one by the open models on the machine connected there, or, where offered, by Action Editor's AI for a price for each language.",
+		description: "Translate text into one or more languages. Written with the AI key (Claude, OpenAI or Gemini) you or your agency connected in the app's settings (Where the work runs), or without one by the open models on the machine connected there, or, where offered, by Action Editor's AI for a price for each finished run. With none of these it takes Limit reached.",
 		fields: [
 			{ key: "text", label: "Text", type: "textarea", required: true },
 			{ key: "languages", label: "Languages", type: "multiselect", required: true, options: LANGUAGE_CHOICES },
@@ -543,6 +639,7 @@ export const ACTIONS: readonly ActionDef[] = [
 		// Without an AI key a machine makes it, for minutes.
 		long: true,
 		sample: { results: [{ language: "es", text: "Hola" }], text: "Hola" },
+		variables: { text: "Translated text", results: "Results", ...REASON_VARIABLE },
 	},
 	{
 		key: "run_saved_call",
@@ -556,12 +653,13 @@ export const ACTIONS: readonly ActionDef[] = [
 		],
 		long: true,
 		sample: { result: {} },
+		variables: { ...REASON_VARIABLE },
 	},
 	{
 		key: "account_status",
 		name: "Get account status",
 		description: "Read the account's plan, storage and queue counts.",
-		fields: [],
+		fields: [{ key: "pipelineId", label: "Pipeline (empty = all)", type: "dynamic", dynamic: "pipelines", help: "Whose videos are counted: those in review, scheduled and failed." }],
 		long: false,
 		free: true,
 		sample: {
@@ -572,6 +670,16 @@ export const ACTIONS: readonly ActionDef[] = [
 			queueReviewing: 3,
 			queueScheduled: 5,
 			queueFailed: 0,
+		},
+		variables: {
+			queueReviewing: "Videos in review",
+			queueScheduled: "Videos scheduled",
+			queueFailed: "Videos failed",
+			plan: "Plan",
+			paid: "Paid",
+			storageUsedBytes: "Storage used (bytes)",
+			storageLimitBytes: "Storage limit (bytes)",
+			...REASON_VARIABLE,
 		},
 	},
 ];

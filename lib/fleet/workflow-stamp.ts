@@ -23,6 +23,8 @@ export const WORKFLOW_MACHINE_ARG = "__workflowMachine";
 export const WORKFLOW_RUN_ARG = "__workflowRun";
 /** On such a job: this site's accounts that could not run it (lib/site/paid-accounts.ts accountRef), so that it is not sent back to one. */
 export const WORKFLOW_TRIED_ARG = "__workflowTried";
+/** On the call with which a step lets out a video it added itself (post_video with a link): nobody decided on that video. Not signed either. */
+export const WORKFLOW_POST_ARG = "__workflowPost";
 
 /** A stamp is good this long after the action queued the job. */
 export const WORKFLOW_STAMP_TTL_MS = 24 * 60 * 60_000;

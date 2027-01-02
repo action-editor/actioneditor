@@ -27,7 +27,7 @@ import { wholeRunParts } from "@/lib/site/workflow-price-table";
 import { getStorageUsage } from "@/lib/storage/usage";
 import { getServiceSupabase } from "@/lib/supabase/service";
 import { OwnKeyAccountError } from "@/lib/llm/own-keys";
-import { hasWorkflowMachineArg, keyedScopeId, WORKFLOW_HOUSE, WORKFLOW_RUN_ARG, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
+import { hasWorkflowMachineArg, keyedScopeId, WORKFLOW_HOUSE, WORKFLOW_POST_ARG, WORKFLOW_RUN_ARG, type WorkflowSave, workflowMachineArgs, workflowMachineId, workflowPoolId, workflowSaveArgs } from "@/lib/fleet/workflow-stamp";
 import { type WorkflowKeyRef, workflowKeyArgs, workflowKeyNote } from "@/lib/llm/own-keys/job-tools";
 import { backendSecret, completeWithWorkflowKey, forwardToSite, loadBackendRows, loadHouse, workflowKeyLabel } from "./backend-store";
 import {
@@ -145,8 +145,8 @@ export async function loadLimitRows(supabase: SupabaseClient, companyId: string 
 	return (data ?? []) as LimitRow[];
 }
 
-/** The account's status, for the account_status action. */
-async function accountStatus(supabase: SupabaseClient, userId: string): Promise<Record<string, unknown>> {
+/** The account's status, for the account_status action. `pipelineId`: count that pipeline's videos alone. */
+async function accountStatus(supabase: SupabaseClient, userId: string, pipelineId: string): Promise<Record<string, unknown>> {
 	const [ent, usage, plan] = await Promise.all([
 		getEntitlements(userId, supabase),
 		getStorageUsage(userId, supabase).catch(() => null),
@@ -160,11 +160,8 @@ async function accountStatus(supabase: SupabaseClient, userId: string): Promise<
 			.maybeSingle(),
 	]);
 	const count = async (status: string) => {
-		const { count: n } = await supabase
-			.from("pipeline_queue")
-			.select("id", { count: "exact", head: true })
-			.eq("user_id", userId)
-			.eq("status", status);
+		const videos = supabase.from("pipeline_queue").select("id", { count: "exact", head: true }).eq("user_id", userId).eq("status", status);
+		const { count: n } = await (pipelineId ? videos.eq("pipeline_id", pipelineId) : videos);
 		return n ?? 0;
 	};
 	const [reviewing, scheduled, failed] = await Promise.all([count("reviewing"), count("scheduled"), count("failed")]);
@@ -266,7 +263,7 @@ export async function performAction(
 		return out;
 	};
 	if (key === "account_status") {
-		return { outcome: { kind: "done", result: null }, fields: await accountStatus(supabase, userId) };
+		return { outcome: { kind: "done", result: null }, fields: await accountStatus(supabase, userId, text(data.pipelineId)) };
 	}
 	if (key === "add_source") {
 		const url = text(data.url);
@@ -317,6 +314,8 @@ export async function performAction(
 		if (accountIds.length === 0) throw new ActionInputError("Pick at least one account.");
 		let videoId = text(data.videoId);
 		const caption = text(data.caption);
+		// Nobody decides on a video this step adds itself: that starts no workflow waiting for an approval.
+		const own = videoId ? {} : { [WORKFLOW_POST_ARG]: true };
 		if (!videoId) {
 			const videoUrl = text(data.videoUrl);
 			if (!videoUrl) throw new ActionInputError("Give a video id or a video link.");
@@ -337,12 +336,12 @@ export async function performAction(
 		// The person set the step up to post this video: their own yes (lib/mcp/approval.ts).
 		const userApproved = true;
 		if (scheduledFor) {
-			const outcome = await run(invoke, userId, { tool: "queue_schedule", args: { id: videoId, scheduledFor, accountIds, userApproved } });
+			const outcome = await run(invoke, userId, { tool: "queue_schedule", args: { id: videoId, scheduledFor, accountIds, userApproved, ...own } });
 			return { outcome, fields: { videoId, status: "scheduled", scheduledFor } };
 		}
 		// Approve, then post: not the `publish` macro, which runs QC and writes social copy with our
 		// models (never our machines, W2) and would replace copy the workflow wrote with Write a caption.
-		const approved = await run(invoke, userId, { tool: "queue_approve", args: { id: videoId, accountIds, userApproved } });
+		const approved = await run(invoke, userId, { tool: "queue_approve", args: { id: videoId, accountIds, userApproved, ...own } });
 		if (approved.kind !== "done") return { outcome: approved, fields: { videoId, status: "", scheduledFor: "" } };
 		const outcome = await run(invoke, userId, { tool: "queue_post_now", args: { id: videoId } });
 		const posted = outcome.kind === "done" ? (outcome.result as { ok?: unknown; status?: unknown } | null) : null;

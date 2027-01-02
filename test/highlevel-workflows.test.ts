@@ -10,8 +10,10 @@ import {
 
 	ActionInputError,
 	actionOutput,
+	approvalEvent,
 	classifyInvoke,
 	effectiveLimits,
+	feedItemEvent,
 	isHighLevelTargetUrl,
 	jobEvent,
 	limitRefusal,
@@ -48,6 +50,46 @@ test("catalog: 11 triggers and 11 actions, unique keys, filters name sample fiel
 		assert.equal(t.sample.event, t.key, `${t.key} sample event`);
 		for (const f of t.filters) assert.ok(f.field in t.sample, `${t.key} filter ${f.field} is in its sample`);
 		assert.ok(t.filters.filter((f) => f.type === "dynamic").length <= 1, `${t.key}: one dynamic filter at most`);
+	}
+});
+
+test("catalog: what later steps can use is in the sample, each under one name, and every step has a field", () => {
+	const usable = (v: unknown) => (Array.isArray(v) ? v.length > 0 : ["string", "number", "boolean"].includes(typeof v));
+	for (const entry of [...TRIGGERS, ...ACTIONS]) {
+		const names = Object.values(entry.variables);
+		assert.ok(names.length > 0, entry.key);
+		assert.equal(new Set(names).size, names.length, `${entry.key}: a name for one value`);
+		for (const field of Object.keys(entry.variables)) {
+			if (!("fields" in entry && field === "reason")) assert.ok(usable(entry.sample[field]), `${entry.key}.${field} is a value HighLevel takes`);
+		}
+	}
+	// HighLevel's portal takes no step for review that has none.
+	for (const a of ACTIONS) assert.ok(a.fields.length > 0, a.key);
+});
+
+test("catalog: a fire carries every value its trigger promises to later steps", () => {
+	const job = (tool: string, result: Record<string, unknown>) =>
+		jobEvent({ id: "j1", user_id: "u1", tool, status: "done", args: {}, result, error: null, finished_at: null, updated_at: "2026-12-11T09:00:00.000Z" });
+	const now = new Date("2026-12-11T09:00:00.000Z");
+	const fired = [
+		...queueRowEvents(queueRow({})),
+		rejectionEvent(queueRow({}), "", now),
+		approvalEvent(queueRow({}), "", now),
+		...queueRowEvents(queueRow({ status: "posted", post_result: { results: [{ accountId: "a1", ok: true }] } })),
+		...queueRowEvents(queueRow({ status: "failed", post_result: { results: [{ accountId: "a1", ok: false }] } })),
+		upcomingEvent({ id: "q1", user_id: "u1", status: "scheduled", scheduled_for: "2026-12-11T09:10:00.000Z", clip_title: null, preview_link: null }, now),
+		job("template_render_video", {}),
+		job("clip_generate_ideas", {}),
+		job("source_transcribe", {}),
+		feedItemEvent({ id: "i1", feed_id: "f1", title: null, item_url: null, published_at: null, body_text: null, created_at: "2026-12-11T09:00:00.000Z" }, { user_id: "u1", title: null, url: "https://f.test" }),
+		storageEvent("u1", 90, 100, now),
+		...planEvents({ id: "s1", user_id: "u1", product_id: "STARTER", status: "cancelled", current_period_end: null, started_at: null, cancelled_at: null, reminder_period_end: null, reminder_days: null, updated_at: "2026-12-11T09:00:00.000Z" }),
+	].filter((e) => e !== null);
+	assert.deepEqual([...new Set(fired.map((e) => e.trigger))].sort(), TRIGGERS.map((t) => t.key).sort());
+	// Filled in by the sweep for every event, and for a review.
+	const later = new Set(["accountEmail", "pipelineName"]);
+	for (const e of fired) {
+		for (const field of Object.keys(TRIGGERS.find((t) => t.key === e.trigger)?.variables ?? {})) assert.ok(later.has(field) || field in e.payload, `${e.trigger}.${field}`);
 	}
 });
 
@@ -159,15 +201,15 @@ const queueRow = (over: Partial<QueueRow>): QueueRow => ({
 	...over,
 });
 
-test("queue rows: review, approval, posts and failures", () => {
+test("queue rows: review, posts and failures", () => {
 	const [review] = queueRowEvents(queueRow({}));
 	assert.equal(review.trigger, "video_ready_for_review");
 	assert.equal(review.dedupe, "video_ready_for_review:q1");
 	assert.equal(review.payload.durationSec, 42);
 	assert.equal(review.payload.previewUrl, "https://example.com/p");
 
-	const [approved] = queueRowEvents(queueRow({ status: "approved" }));
-	assert.equal(approved.payload.decision, "approved");
+	// What a row says once it was approved does not say who decided, or whether anybody did.
+	for (const status of ["approved", "scheduled"]) assert.deepEqual(queueRowEvents(queueRow({ status })), []);
 
 	const posted = queueRowEvents(
 		queueRow({
@@ -189,16 +231,28 @@ test("queue rows: review, approval, posts and failures", () => {
 	assert.equal(failed.length, 1);
 	assert.equal(failed[0].trigger, "post_failed");
 	assert.equal(failed[0].payload.error, "Token expired");
+	const [refused] = queueRowEvents(queueRow({ status: "failed", post_result: { results: [{ accountId: "a2", platform: "youtube", ok: false, error: "nope" }] } }));
+	assert.equal(refused.payload.accountId, "a2", "which account it was: the sweep finds its name by this");
 
 	assert.deepEqual(queueRowEvents(queueRow({ status: "pending" })), []);
 });
 
-test("a rejection fires only for a video that was still waiting", () => {
+test("a decision fires only for a video that was still waiting", () => {
 	const now = new Date("2026-12-11T10:00:00Z");
-	const e = rejectionEvent({ id: "q1", user_id: "u1", status: "reviewing", clip_title: "Hook", pipeline_id: "p1" }, "me@example.com", now);
-	assert.equal(e?.payload.decision, "rejected");
-	assert.equal(e?.payload.decidedBy, "me@example.com");
-	assert.equal(rejectionEvent({ id: "q1", user_id: "u1", status: "posted", clip_title: null, pipeline_id: null }, "", now), null);
+	const row = { id: "q1", user_id: "u1", status: "reviewing", clip_title: "Hook", pipeline_id: "p1" };
+	const said = { videoId: "q1", title: "Hook", pipelineId: "p1", decidedBy: "me@example.com" };
+	const rejected = rejectionEvent(row, "me@example.com", now);
+	const approved = approvalEvent(row, "me@example.com", now);
+	for (const [e, decision] of [[rejected, "rejected"], [approved, "approved"]] as const) {
+		assert.equal(e?.trigger, "video_reviewed");
+		assert.deepEqual({ ...e?.payload, ...said, decision }, e?.payload, decision);
+	}
+	assert.notEqual(rejected?.dedupe, approved?.dedupe);
+	assert.equal(rejectionEvent({ ...row, status: "posted" }, "", now), null);
+	for (const status of ["approved", "scheduled", "posting", "posted"]) assert.equal(approvalEvent({ ...row, status }, "", now), null, status);
+	// Its post failed, which was approved; its render failed, which nobody saw.
+	assert.equal(approvalEvent({ ...row, status: "failed", post_result: { results: [] } }, "", now), null);
+	assert.ok(approvalEvent({ ...row, status: "failed", post_result: null }, "", now));
 });
 
 test("upcoming posts fire in the smallest window the time left falls in", () => {
@@ -1144,6 +1198,90 @@ test("a location's triggers fire for its own account and for those signed in the
 	assert.deepEqual(got.sort(), theirs.filter(([, title]) => title !== "by bob"));
 });
 
+test("an approval starts the workflows that wait for one: once, when a person decided, and after the video has its time", async (t) => {
+	const { queueTools } = await import("../lib/mcp/tools/queue");
+	const { PATCH } = await import("../app/api/pipeline-queue/route");
+	const { callRoute } = await import("./helpers/route-call");
+	const before = { fetch: globalThis.fetch, url: process.env.PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY, shared: process.env.GHL_SHARED_SECRET };
+	const quiet = { log: console.log, warn: console.warn, error: console.error };
+	t.after(() => {
+		globalThis.fetch = before.fetch;
+		Object.assign(console, quiet);
+		for (const [name, value] of [["PUBLIC_SUPABASE_URL", before.url], ["SUPABASE_SERVICE_ROLE_KEY", before.key], ["GHL_SHARED_SECRET", before.shared]] as const) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+	});
+	for (const name of ["log", "warn", "error"] as const) console[name] = () => undefined;
+	Object.assign(process.env, { PUBLIC_SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "service-role", GHL_SHARED_SECRET: "a-secret-of-this-test" });
+	const target = "https://services.leadconnectorhq.com/workflows-marketplace/triggers/execute/t1";
+	const LATER = "2099-01-06T09:00:00.000Z";
+	const posting = { publish: "next_slot", autoApprove: true, slots: [{ hour: 9 }], activeDays: [0, 1, 2, 3, 4, 5, 6], timezone: "UTC" };
+
+	/** One video of ana's in review, and what started when `decide` was done with it. */
+	const started = async (decide: (db: ReturnType<typeof agencyWorld>) => Promise<unknown>, row: Record<string, unknown> = {}) => {
+		const db = agencyWorld({
+			ghl_workflow_subscriptions: [{ subscription_id: "s1", location_id: "loc1", company_id: "co1", workflow_id: "wf", trigger_key: "video_reviewed", target_url: target, filters: [] }],
+			pipeline_configs: [{ id: "p1", user_id: "ana", name: "Shorts", generation_settings: { publishingProfiles: [{ scope: "account", accountId: "yt", platform: "youtube", post: true }], agent: { posting } } }],
+			pipeline_queue: [{ id: "q1", user_id: "ana", pipeline_id: "p1", status: "reviewing", clip_title: "Hook", trimmed_video_url: "https://cdn.test/v.mp4", selected_account_ids: [], social_meta: {}, post_result: null, updated_at: new Date().toISOString(), ...row }],
+			mcp_jobs: [
+				{ id: "text", user_id: "ana", tool: "generate_social_meta", status: "done", args: { queueItemId: "q1" } },
+				{ id: "check", user_id: "ana", tool: "queue_qc_render", status: "done", args: { queueItemId: "q1", videoUrl: "https://cdn.test/v.mp4" } },
+			],
+		});
+		const got: string[] = [];
+		globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+			if (String(input) !== target) return fakeRest(db, new Request(input, init));
+			const { decision, decidedBy } = JSON.parse(String(init?.body)) as Record<string, string>;
+			got.push(`${decision} by ${decidedBy}, ${db.tables.pipeline_queue[0].status}`);
+			return new Response("{}", { status: 200 });
+		}) as typeof fetch;
+		await decide(db);
+		return got;
+	};
+	const press = (body: Record<string, unknown>) => async () => {
+		const { status, json } = await callRoute(PATCH, "/api/pipeline-queue", { userId: "ana", method: "PATCH", body: { id: "q1", ...body } });
+		assert.equal(status, 200, JSON.stringify(json));
+	};
+	const ask = (tool: string, args: Record<string, unknown>) => (db: ReturnType<typeof agencyWorld>) =>
+		queueTools.find((x) => x.name === tool)?.handler?.({ id: "q1", ...args }, { supabase: db.client, userId: "ana" }) as Promise<unknown>;
+
+	// In the app: without a time, with the pipeline's next one, and with one that was chosen.
+	assert.deepEqual(await started(press({ status: "approved", autoSchedule: false })), ["approved by ana@x.test, approved"]);
+	assert.deepEqual(await started(press({ status: "approved", selectedAccountIds: ["yt"] })), ["approved by ana@x.test, scheduled"]);
+	assert.deepEqual(await started(press({ status: "scheduled", scheduledFor: LATER })), ["approved by ana@x.test, scheduled"]);
+	// An AI app that passes the person's yes on.
+	assert.deepEqual(await started(ask("queue_approve", { userApproved: true })), ["approved by ana@x.test, approved"]);
+	assert.deepEqual(await started(ask("queue_schedule", { scheduledFor: LATER, userApproved: true })), ["approved by ana@x.test, scheduled"]);
+	// Once: another time, other accounts or another approval later is no new decision.
+	assert.deepEqual(
+		await started(async (db) => {
+			await press({ status: "approved", autoSchedule: false })();
+			await press({ status: "scheduled", scheduledFor: LATER })();
+			db.tables.pipeline_queue[0].status = "reviewing";
+			await press({ status: "approved", autoSchedule: false })();
+		}),
+		["approved by ana@x.test, approved"],
+	);
+	assert.deepEqual(await started(press({ status: "scheduled", scheduledFor: LATER }), { status: "approved" }), []);
+	assert.deepEqual(await started(ask("queue_schedule", { scheduledFor: LATER, userApproved: true }), { status: "approved" }), []);
+	// Nobody decided: a text that was changed, and a video that a workflow's own step added and posts.
+	assert.deepEqual(await started(press({ clipTitle: "Another" })), []);
+	for (const tool of ["queue_approve", "queue_schedule"]) assert.deepEqual(await started(ask(tool, { scheduledFor: LATER, userApproved: true, __workflowPost: true })), [], tool);
+	// Nor here: After videos lets a checked video go out by itself, so an AI app sends it without anybody's yes.
+	const checked = { social_meta: { platforms: [{ platform: "youtube", title: "T", description: "Hello." }] }, qc: { pass: true, jobId: "check" } };
+	for (const [tool, then] of [["queue_approve", "approved"], ["queue_schedule", "scheduled"]] as const) {
+		const sent = async (db: ReturnType<typeof agencyWorld>) => {
+			await ask(tool, { accountIds: ["yt"], scheduledFor: LATER })(db);
+			assert.equal(db.tables.pipeline_queue[0].status, then);
+		};
+		assert.deepEqual(await started(sent, checked), [], tool);
+	}
+	// The sweep finds nothing to add, whatever state a video is in.
+	const { sweepWorkflowTriggers } = await import("../integrations/highlevel-workflows/sweep");
+	for (const status of ["reviewing", "approved", "scheduled"]) assert.deepEqual(await started((db) => sweepWorkflowTriggers(db.client), { status }), [], status);
+});
+
 test("settings: a limit for one account is for one of the location, or for one of any of the agency's locations", async (t) => {
 	const { loadWorkflowSettings, saveWorkflowLimit } = await import("../integrations/highlevel-workflows/settings");
 	const db = agencyWorld();
@@ -1235,9 +1373,106 @@ test("the module list for a site points every entry at that site", async () => {
 		assert.equal(a.sampleResponse.branchId, "done");
 		assert.deepEqual(a.branches.map((b) => b.id), ["done", "limit_reached", "failed"]);
 	}
-	const urls = [...m.triggers.flatMap((t) => t.filters), ...m.actions.flatMap((a) => a.fields)].flatMap((f) => (f.optionsUrl ? [f.optionsUrl] : []));
-	assert.ok(urls.length > 0 && urls.every((u) => u.startsWith("https://example.test/api/highlevel-workflows/options?source=")));
+	// The lists of an entry are its one field of HighLevel's type Dynamic, at the place of the first of them.
+	const dynamic = (entry: { fields: typeof m.actions[number]["fields"] } | { filters: typeof m.triggers[number]["filters"] }) =>
+		("fields" in entry ? entry.fields.map((f) => ({ ...f, field: f.referenceKey })) : entry.filters).filter((f) => f.url || f.shows || f.field === "DYNAMIC" || f.type === "DYNAMIC");
+	assert.deepEqual(
+		m.triggers.flatMap((t) => dynamic(t).map((f) => [t.key, f.field, f.type, f.url, f.shows])),
+		[["video_ready_for_review", "Pipeline"], ["video_reviewed", "Pipeline"], ["post_published", "Account"], ["clip_ideas_ready", "Pipeline"], ["feed_item_new", "Feed"]].map(([key, list]) => [key, "DYNAMIC", "DYNAMIC", `https://example.test/api/highlevel-workflows/options?trigger=${key}`, [list]]),
+	);
+	for (const a of m.actions) {
+		const lists = ACTIONS.find((x) => x.key === a.key)?.fields.filter((f) => f.dynamic) ?? [];
+		assert.deepEqual(dynamic(a).map((f) => [f.field, f.type, f.url, f.shows]), [["DYNAMIC", "DYNAMIC", `https://example.test/api/highlevel-workflows/options?action=${a.key}`, lists.map((f) => f.label)]], a.key);
+		assert.equal(a.fields.find((f) => f.type === "DYNAMIC")?.required, false, "HighLevel takes no required one");
+	}
+	assert.deepEqual(m.actions.find((a) => a.key === "render_template")?.fields.map((f) => f.referenceKey), ["DYNAMIC", "format", "quality"]);
+	assert.deepEqual(m.actions.find((a) => a.key === "post_video")?.fields.map((f) => f.referenceKey), ["videoId", "videoUrl", "DYNAMIC", "caption", "scheduledFor"]);
+	// HighLevel checks a variable's type against the sample.
+	assert.deepEqual(m.actions.find((a) => a.key === "account_status")?.variables.map((v) => [v.reference, v.type]), [
+		["queueReviewing", "numerical"], ["queueScheduled", "numerical"], ["queueFailed", "numerical"], ["plan", "string"], ["paid", "boolean"], ["storageUsedBytes", "numerical"], ["storageLimitBytes", "numerical"], ["reason", "string"],
+	]);
+	assert.deepEqual(m.triggers.find((t) => t.key === "clip_ideas_ready")?.variables.slice(0, 2), [{ name: "How many", reference: "count", type: "numerical" }, { name: "Ideas", reference: "ideas", type: "array" }]);
 	assert.ok(!JSON.stringify(m).includes(process.env.GHL_WORKFLOW_ACTION_SECRET || "never-set-in-tests"));
+});
+
+test("the account's status counts one pipeline's videos when the step names it, else all of them", async () => {
+	const { handleActionCall } = await import("../integrations/highlevel-workflows/actions");
+	const db = agencyWorld({
+		pipeline_queue: [
+			{ id: "v1", user_id: "ana", status: "reviewing", pipeline_id: "p1" },
+			{ id: "v2", user_id: "ana", status: "reviewing", pipeline_id: "p2" },
+			{ id: "v3", user_id: "ana", status: "failed", pipeline_id: "p1" },
+			{ id: "v4", user_id: "carl", status: "reviewing", pipeline_id: "p1" },
+		],
+	});
+	const counted = async (data: Record<string, unknown>) => {
+		const { body } = await handleActionCall("account_status", { data, extras: { locationId: "loc1" } }, { supabase: db.client });
+		const answer = body as Record<string, unknown>;
+		return [answer.branchId, answer.queueReviewing, answer.queueScheduled, answer.queueFailed];
+	};
+	assert.deepEqual(await counted({}), ["done", 2, 0, 1]);
+	assert.deepEqual(await counted({ pipelineId: "p1" }), ["done", 1, 0, 1], "and never another account's");
+	assert.deepEqual(await counted({ pipelineId: "p3" }), ["done", 0, 0, 0]);
+});
+
+test("the lists of a step and a trigger come in HighLevel's format, for the location that asks", async (t) => {
+	const { handleDynamicRequest } = await import("../integrations/highlevel-workflows/options");
+	const db = agencyWorld({
+		pipeline_rss_feeds: [
+			{ id: "f1", user_id: "ana", title: "Company blog", url: "https://blog.test/feed" },
+			{ id: "f2", user_id: "carl", title: "Carl's", url: "https://carl.test/feed" },
+		],
+		ghl_workflow_backends: [{ company_id: "co1", location_id: null, key_id: "", provider: "huggingface", status: "ok", details: {} }],
+	});
+	const before = { fetch: globalThis.fetch, warn: console.warn, url: process.env.PUBLIC_SUPABASE_URL, key: process.env.SUPABASE_SERVICE_ROLE_KEY };
+	t.after(() => {
+		[globalThis.fetch, console.warn] = [before.fetch, before.warn];
+		for (const [name, value] of [["PUBLIC_SUPABASE_URL", before.url], ["SUPABASE_SERVICE_ROLE_KEY", before.key]] as const) {
+			if (value === undefined) delete process.env[name];
+			else process.env[name] = value;
+		}
+	});
+	console.warn = () => undefined;
+	Object.assign(process.env, { PUBLIC_SUPABASE_URL: "https://sb.test", SUPABASE_SERVICE_ROLE_KEY: "service-role" });
+	globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => fakeRest(db, new Request(input, init))) as typeof fetch;
+	const ask = async (kind: "action" | "trigger", key: string, location: string | null = "loc1") => handleDynamicRequest(kind, key, location, null);
+
+	assert.deepEqual(await ask("trigger", "feed_item_new"), {
+		status: 200,
+		body: { filters: [{ field: "feedId", title: "Feed", fieldType: "select", required: false, options: [{ label: "Company blog", value: "f1" }] }] },
+	});
+	// Nothing to choose from, or not our location: no filter, rather than one without choices.
+	db.tables.pipeline_rss_feeds = [];
+	assert.deepEqual((await ask("trigger", "feed_item_new")).body, { filters: [] });
+	assert.deepEqual((await ask("trigger", "feed_item_new", "elsewhere")).body, { filters: [] });
+
+	type Section = { section: string; fields: Array<{ field: string; title: string; fieldType: string; required: boolean; helpText?: string; options: Array<{ label: string; value: string; disabled?: boolean }> }> };
+	const sections = async (key: string, location?: string) => (await ask("action", key, location)).body.inputs as Section[];
+	const [mine, where, ...more] = await sections("render_template");
+	assert.deepEqual([mine.section, where.section, more.length], ["From your Action Editor account", "Where it runs", 0]);
+	assert.deepEqual(mine.fields.map((f) => [f.field, f.title, f.fieldType, f.required]), [["templateId", "Template", "select", true]]);
+	assert.deepEqual(where.fields.map((f) => [f.field, f.options.map((o) => o.value)]), [["runOn", ["auto", "company:huggingface"]], ["saveTo", ["highlevel", "company:huggingface"]]]);
+	assert.match(where.fields[0].helpText ?? "", /never a paid run/);
+	// Every step: each of its lists once, with at least one choice, and no field twice.
+	for (const a of ACTIONS) {
+		for (const location of ["loc1", "elsewhere"]) {
+			const fields = (await sections(a.key, location)).flatMap((s) => s.fields);
+			assert.deepEqual(fields.map((f) => f.field).sort(), a.fields.filter((f) => f.dynamic).map((f) => f.key).sort(), a.key);
+			for (const f of fields) {
+				const many = a.fields.find((x) => x.key === f.field)?.type === "dynamic-multi";
+				assert.deepEqual([f.fieldType, f.options.length > 0], [many ? "multiselect" : "select", true], `${a.key}.${f.field}`);
+			}
+		}
+	}
+	// Where the site is not installed, the step says what to do, and offers nothing that could run or cost.
+	const [told, safe] = await sections("render_template", "elsewhere");
+	assert.match(told.section, /^Open Action Editor in this location once/);
+	assert.deepEqual(told.fields[0].options.map((o) => o.disabled), [true]);
+	assert.deepEqual(safe.fields.map((f) => f.options.map((o) => o.value)), [["auto"], ["highlevel"]]);
+
+	assert.equal((await ask("action", "nope")).status, 404);
+	assert.equal((await ask("trigger", "render_template")).status, 404);
+	assert.equal((await ask("action", "render_template", null)).status, 400);
 });
 
 test("answers name HighLevel's own branch ids, matched by branch name", async () => {
@@ -1297,6 +1532,16 @@ test("actions: post a video approves and posts it, never through publish (no QC 
 	// Every tool call says where a file would go: the workflow's own location, never the account's other places.
 	const { verifyWorkflowSave } = await import("../lib/fleet/workflow-stamp");
 	assert.deepEqual(verifyWorkflowSave(stamp, "u-paid"), { target: "highlevel", scope: "location", id: "loc1", location: "loc1" });
+	// A video from a link is added first. Nobody decided on it, which the approval says (lib/mcp/approval.ts noteApproval).
+	const allOf = async (data: Record<string, unknown>) => {
+		calls.length = 0;
+		await handleActionCall("post_video", call({ accountIds: ["a1"], ...data }), { supabase: fakeSupabase({}).supabase, locations, invoke, backends: none });
+		return calls.map((c) => [c.tool, c.args?.__workflowPost]);
+	};
+	const scheduledFor = "2099-01-06T09:00:00.000Z";
+	assert.deepEqual(await allOf({ videoUrl: "https://cdn.test/v.mp4" }), [["queue_add_video", undefined], ["queue_approve", true], ["queue_post_now", undefined]]);
+	assert.deepEqual(await allOf({ videoUrl: "https://cdn.test/v.mp4", scheduledFor }), [["queue_add_video", undefined], ["queue_schedule", true]]);
+	assert.deepEqual(await allOf({ videoId: "q1", scheduledFor }), [["queue_schedule", undefined]]);
 	// No account took it: Failed, not Done.
 	const refused = (async (_u: string, body: { tool?: string }) => ({
 		status: 200,

@@ -10,6 +10,7 @@ import { clipHasGoneOut, GONE_OUT_MESSAGE } from "@/lib/posting/receipts";
 import { assertPipelineAccess, resolvePipelineQueueActor, getPipelineMembership, PipelineAccessError } from "@/lib/pipeline/access";
 import { loadRulesForQueueItem } from "@/lib/clip/copy-context-db";
 import { applyRulesToSocialMeta, readdedNote } from "@/lib/posting/required-text-rules";
+import { wasApproved } from "@/lib/pipeline/approval";
 import { queuePauseOf, resumeTimeOf, withQueuePause, withoutQueuePause } from "@/lib/pipeline/queue-pause";
 import { followUpUnattendedRender } from "@/lib/pipeline/agent/finish-render";
 import { footageGapsFromSocialMeta, withoutFootageGaps } from "@/lib/render/gate";
@@ -605,13 +606,16 @@ export async function PATCH(request: AppRequest) {
 			? Response.json({ error: GONE_OUT_MESSAGE, code: "gone_out" }, { status: 409 })
 			: null;
 	};
+	/** The row as it was, when this lets it out of review. */
+	let wasWaiting: { status: string; post_result: unknown } | null = null;
 	if (pauseAction || typeof update.status === "string" || update.social_meta) {
 		const { data: current } = await supabase
 			.from("pipeline_queue")
-			.select("status, scheduled_for, social_meta, selected_account_ids")
+			.select("status, scheduled_for, social_meta, selected_account_ids, post_result")
 			.eq("id", id)
 			.eq("user_id", effectiveUserId)
 			.maybeSingle();
+		if (current && goesOutAgain() && !wasApproved(current)) wasWaiting = { status: String(current.status), post_result: current.post_result };
 		if (pauseAction === "pause" || (!pauseAction && goesOutAgain())) {
 			const refused = await goneOut(current);
 			if (refused) return refused;
@@ -1084,6 +1088,12 @@ export async function PATCH(request: AppRequest) {
 				error: "Could not cancel the post in HighLevel, so it may still go out at its time. Try again, or remove it in HighLevel's Social Planner.",
 			};
 		}
+	}
+
+	// A HighLevel workflow listening for approvals hears it once the video has its time.
+	if (wasWaiting) {
+		const before = { ...wasWaiting, id, user_id: effectiveUserId, clip_title: (data.clip_title as string | null) ?? null, pipeline_id: (data.pipeline_id as string | null) ?? null };
+		await import("@/integrations/highlevel-workflows").then((m) => m.noteQueueItemApproved(supabase, before, userId));
 	}
 
 	return Response.json({

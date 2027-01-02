@@ -1,14 +1,16 @@
 import type { AppRequest } from "@/src/web/http";
 import { proveCall } from "../auth";
-import { handleOptionsRequest } from "../options";
+import { handleDynamicRequest, handleOptionsRequest } from "../options";
 
 /**
- * GET or POST /api/highlevel-workflows/options?source=<source>&locationId=<id>
+ * /api/highlevel-workflows/options: the lists in a step or a trigger, as the location's account sees them.
  *
- * Choices for a dynamic field or filter (templates, pipelines, social_accounts,
- * feeds, voices, folders, saved_calls), as the location's account sees them.
- * The location comes from the address or from a POST body's extras. Answers
- * only with the X-AE-Workflow-Secret header: the address is not part of what
+ *   POST ?action=<key>   all lists of a step, for HighLevel's field type "Dynamic": `{ inputs: [{ section, fields }] }`
+ *   POST ?trigger=<key>  those of a trigger, for its filter type "Dynamic": `{ filters }`
+ *   GET or POST ?source=<source>  one list: `{ options }`
+ *
+ * The location comes from a POST body's extras, which HighLevel sends for the type "Dynamic" alone, or from the
+ * address (`&locationId=`). Answers only with the X-AE-Workflow-Secret header: the address is not part of what
  * HighLevel signs, so a signature could never say which location was meant.
  */
 async function handle(request: AppRequest, body: Record<string, unknown>) {
@@ -18,11 +20,12 @@ async function handle(request: AppRequest, body: Record<string, unknown>) {
 	const params = request.nextUrl.searchParams;
 	const extras = (body.extras && typeof body.extras === "object" ? body.extras : {}) as Record<string, unknown>;
 	const pick = (v: unknown) => (typeof v === "string" && v.trim() ? v.trim() : null);
-	const result = await handleOptionsRequest(
-		params.get("source") ?? "",
-		pick(params.get("locationId")) ?? pick(extras.locationId) ?? pick(body.locationId),
-		pick(params.get("contactId")) ?? pick(extras.contactId),
-	);
+	const locationId = pick(params.get("locationId")) ?? pick(extras.locationId) ?? pick(body.locationId);
+	const contactId = pick(params.get("contactId")) ?? pick(extras.contactId);
+	const kind = (["action", "trigger"] as const).find((k) => params.has(k));
+	const result = kind
+		? await handleDynamicRequest(kind, params.get(kind) ?? "", locationId, contactId)
+		: await handleOptionsRequest(params.get("source") ?? "", locationId, contactId);
 	return Response.json(result.body, { status: result.status });
 }
 

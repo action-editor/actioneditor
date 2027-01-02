@@ -320,6 +320,10 @@ test("the offer is what has a price; AI for captions and ideas only with a machi
 	assert.deepEqual(anyPaidOffer({ voice: 1 }, ACCOUNT), { ...none, machine: true, kinds: ["voice"] });
 	assert.deepEqual(anyPaidOffer(PRICES, ACCOUNT), { machine: true, ai: true, kinds: ["writing", "render", "voice"], both: ["write_social_copy", "generate_clip_ideas"], own: [] });
 	assert.deepEqual(anyPaidOffer({ copyMachine: 1, clipsMachine: 1, clipsAi: 1 }, ACCOUNT).both, ["generate_clip_ideas"], "captions have no price for the AI");
+	// Of one action: what it has a price for itself. A saved call has none.
+	const of = (action: string, prices = PRICES as Parameters<typeof anyPaidOffer>[0]) => anyPaidOffer(prices, ACCOUNT, undefined, action);
+	assert.deepEqual([of("render_template"), of("narrate").kinds, of("render_template", { voice: 1 })], [{ ...none, machine: true, kinds: ["render"] }, ["voice"], none]);
+	assert.deepEqual([of("run_saved_call"), of("post_video")], [none, none]);
 	// Without a machine ready, an account does what needs none: a translation, when it has a price.
 	const only = (kind: AccountKind) => (part: WorkflowPriceKey) => kindOfJob(part) === kind;
 	assert.deepEqual(anyPaidOffer(PRICES, ACCOUNT, only("ai")), { ...none, ai: true, kinds: ["writing"] });
@@ -2177,8 +2181,16 @@ test("the lists HighLevel shows in a step offer a paid run where one may be used
 		assert.deepEqual([await offered("run_on"), await offered("ai_keys"), await offered("save_to")], [["auto", "paid"], ["auto", "paid"], ["highlevel"]]);
 		settings({ workflowPaidAiSteps: [...OWN], workflowPaidPrices: OWN_PRICES });
 		assert.deepEqual([await offered("run_on"), await offered("ai_keys")], [["auto", "paid"], ["auto", "own", "paid"]], "this site's own models write without a key");
+		// A step's own lists (HighLevel's type Dynamic): paid where that step has a price, whatever else has one.
+		const { handleDynamicRequest } = await import("../integrations/highlevel-workflows/options");
+		const inStep = async (action: string) => {
+			const { inputs } = (await handleDynamicRequest("action", action, "loc1", null)).body as { inputs: Array<{ fields: Array<{ field: string; options: Array<{ value: string }> }> }> };
+			return inputs.flatMap((s) => s.fields).filter((f) => f.options.some((o) => o.value === "paid")).map((f) => f.field);
+		};
+		settings({ workflowPaidAiSteps: [], workflowPaidPrices: { render: 20_000 } });
+		assert.deepEqual([await inStep("render_template"), await inStep("narrate"), await inStep("translate"), await inStep("run_saved_call")], [["runOn"], [], [], []], "a saved call is never a paid run");
 		db.tables.ghl_workflow_paid[0].allowed = false;
-		assert.deepEqual([await offered("run_on"), await offered("ai_keys")], [["auto"], ["auto"]]);
+		assert.deepEqual([await offered("run_on"), await offered("ai_keys"), await inStep("render_template")], [["auto"], ["auto"], []]);
 	} finally {
 		globalThis.fetch = realFetch;
 		for (const name of ["PUBLIC_SUPABASE_URL", "SUPABASE_SERVICE_ROLE_KEY", "GHL_CLIENT_ID"]) delete process.env[name];

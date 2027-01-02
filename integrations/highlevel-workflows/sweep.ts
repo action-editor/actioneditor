@@ -44,7 +44,7 @@ const MAX_ATTEMPTS = 3;
 type Source = "queue" | "jobs" | "rss" | "plans" | "storage" | "upcoming";
 
 const SOURCE_TRIGGERS: Record<Source, readonly string[]> = {
-	queue: ["video_ready_for_review", "video_reviewed", "post_published", "post_failed"],
+	queue: ["video_ready_for_review", "post_published", "post_failed"],
 	upcoming: ["post_upcoming"],
 	jobs: ["render_finished", "clip_ideas_ready", "source_transcribed"],
 	rss: ["feed_item_new"],
@@ -92,7 +92,7 @@ async function queueEvents(supabase: SupabaseClient, users: Set<string> | "all",
 			"id, user_id, status, pipeline_id, template_id, clip_title, start_sec, end_sec, preview_link, trimmed_video_url, scheduled_for, social_meta, post_result, error, updated_at",
 		)
 		.gt("updated_at", since)
-		.in("status", ["reviewing", "approved", "posted", "failed"])
+		.in("status", ["reviewing", "posted", "failed"])
 		.order("updated_at", { ascending: true })
 		.limit(ROWS_PER_SOURCE);
 	const { data, error } = await forUsers(q, "user_id", users);
@@ -373,7 +373,7 @@ export async function sweepWorkflowTriggers(supabase: SupabaseClient, nowDate = 
 	return sent;
 }
 
-/** Fire one event now, outside the sweep (a rejection: the row is deleted, so no sweep sees it). */
+/** Fire one event now, outside the sweep: what somebody decided on a video, which the row does not say afterwards. */
 export async function fireEventNow(supabase: SupabaseClient, event: WorkflowEvent): Promise<number> {
 	const subs = (await loadSubscriptions(supabase)).filter((s) => s.trigger_key === event.trigger);
 	if (subs.length === 0) return 0;

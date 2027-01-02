@@ -118,9 +118,13 @@ export interface PaidOffers {
 	own: string[];
 }
 
-/** What the site offers for any action at all, as paidOffer says for one. */
-export function anyPaidOffer(prices: WorkflowPrices | null, aiSteps: AiSteps, ready?: (part: WorkflowPriceKey) => boolean): PaidOffers {
-	const offers = PRICED_STEPS.map((step) => {
+/**
+ * What the site offers for any action at all, as paidOffer says for one. `of`: only for this one. That is nothing for an
+ * action without a price, such as Run a saved call, which is never a paid run.
+ */
+export function anyPaidOffer(prices: WorkflowPrices | null, aiSteps: AiSteps, ready?: (part: WorkflowPriceKey) => boolean, of?: string): PaidOffers {
+	const its = of === undefined ? PRICED_STEPS : PRICED_STEPS.filter((step) => stepAction(step) === of);
+	const offers = its.map((step) => {
 		const action = stepAction(step);
 		const { machine, ai, own } = paidOffer(action, prices, aiSteps, ready);
 		const machinePart = stepParts(step, aiSteps).machine;
